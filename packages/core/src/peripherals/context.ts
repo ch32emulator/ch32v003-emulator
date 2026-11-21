@@ -1,0 +1,59 @@
+// Services of one chip used by its peripherals (decouples peripherals from Machine).
+import type { WarningLog } from '../assumptions';
+import type { Bus } from '../bus/bus';
+import type { Cpu } from '../cpu/cpu';
+import type { Scheduler } from '../scheduler/scheduler';
+import type { TimeBase } from '../time/timebase';
+
+export interface ChipContext {
+  readonly chipId: string | undefined;
+  readonly index: number;
+  readonly bus: Bus;
+  readonly cpu: Cpu;
+  readonly sched: Scheduler;
+  readonly time: TimeBase;
+  readonly warnings: WarningLog;
+  readonly strict: boolean;
+  /** HCLK changed: starts a new time-base segment at the current cycle (ZADANI.md §6.2, §5.11.5). */
+  setHclk(hz: number): void;
+  /** Reset the chip (SYSRESET) after the current instruction; `source` selects the reset flag. */
+  requestReset(source: 'software' | 'watchdog'): void;
+  /** Cycle at which `ns` nanoseconds from now have elapsed (exact, via the time base). */
+  cycleAfterNs(ns: number): number;
+  warn(id: string, message: string): void;
+}
+
+/** Event kinds in the chip scheduler (numbers are part of snapshots: never renumber). */
+export const EventKind = {
+  SYSTICK_MATCH: 1,
+  RCC_HSI_READY: 2,
+  RCC_HSE_READY: 3,
+  RCC_PLL_READY: 4,
+  RCC_LSI_READY: 5,
+  CHIP_RESET: 6,
+} as const;
+
+/** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */
+export const Irq = {
+  NMI: 2,
+  EXC: 3,
+  SYSTICK: 12,
+  SWI: 14,
+  WWDG: 16,
+  PVD: 17,
+  FLASH: 18,
+  RCC: 19,
+  EXTI7_0: 20,
+  AWU: 21,
+  DMA1_CH1: 22,
+  ADC1: 29,
+  I2C1_EV: 30,
+  I2C1_ER: 31,
+  USART1: 32,
+  SPI1: 33,
+  TIM1_BRK: 34,
+  TIM1_UP: 35,
+  TIM1_TRG_COM: 36,
+  TIM1_CC: 37,
+  TIM2: 38,
+} as const;

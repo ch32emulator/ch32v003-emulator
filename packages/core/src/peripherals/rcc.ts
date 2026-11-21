@@ -1,0 +1,360 @@
+// RCC: clocks and resets (TRM chapter 3; ZADANI.md §8.1). Minimum for the ch32fun start:
+// oscillator/PLL ready flags with start-up delays in NANOSECONDS (converted to chip cycles
+// through the time base, so a frequency change cannot stretch them), clock switching,
+// HCLK computation and the peripheral clock enable registers (stored). Full RCC (HSE bypass,
+// CSS, MCO, reset flags handling) is M14.
+import { Peripheral32 } from '../bus/peripheral';
+import { EventKind } from './context';
+import type { ChipContext } from './context';
+
+/**
+ * RCC_CFGR0 reset value. ZADANI.md §5.8/§6.2/§8.1 state 0x00000020 (HPRE = 0010: HSI/3 = 8 MHz
+ * after reset); the TRM V1.3 (table 3-1) and the datasheet (clock section) say 0x00000000
+ * (24 MHz HSI directly). The conflict is recorded in docs/QUESTIONS.md Q-004 and A-031;
+ * the zadání value is used until `HWCHECK.RESET_STATE` shows the real chip.
+ */
+export const RCC_CFGR0_RESET = 0x0000_0020;
+
+// RCC_CTLR bits (TRM 3.4.1)
+const HSION = 1 << 0;
+const HSIRDY = 1 << 1;
+const HSEON = 1 << 16;
+const HSERDY = 1 << 17;
+const HSEBYP = 1 << 18;
+const CSSON = 1 << 19;
+const PLLON = 1 << 24;
+const PLLRDY = 1 << 25;
+const CTLR_WRITABLE = HSION | (0x1f << 3) | HSEON | HSEBYP | CSSON | PLLON;
+
+// RCC_CFGR0 (TRM 3.4.2)
+const CFGR0_WRITABLE = (7 << 24) | (1 << 16) | (0x1f << 11) | (7 << 8) | (0xf << 4) | 3;
+// RCC_INTR flags / enables (TRM 3.4.3, table 3-1 gives the offset 0x08)
+const INTR_FLAGS = (1 << 0) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 7);
+const INTR_ENABLES = (1 << 8) | (1 << 10) | (1 << 11) | (1 << 12);
+const HPRE_DIV = [1, 2, 3, 4, 5, 6, 7, 8, 2, 4, 8, 16, 32, 64, 128, 256];
+/** HSI frequency step of one HSITRIM unit (TRM 3.4.1: "about 60 KHz per step"). */
+const HSITRIM_STEP_HZ = 60_000;
+const HSITRIM_DEFAULT = 16;
+
+export interface ClockConfig {
+  /** Actual HSI frequency at the default trim, Hz (nominal 24 MHz; the variation mode changes it, ZADANI.md §6.8). */
+  hsiHz: number;
+  /** HSE frequency in Hz. */
+  hseHz: number;
+  /** Does an HSE oscillator oscillate? When false HSERDY never comes (ZADANI.md §8.1). */
+  hseAvailable: boolean;
+  /** Start-up times (datasheet 3.3.6: tSU(HSI) 10 µs, tSU(HSE) ≤ 2 ms, tSU(LSI) 80 µs; PLL: estimate, A-028). */
+  hsiStartupNs: number;
+  hseStartupNs: number;
+  pllStartupNs: number;
+  lsiStartupNs: number;
+}
+
+export const DEFAULT_CLOCK: ClockConfig = {
+  hsiHz: 24_000_000,
+  hseHz: 24_000_000,
+  hseAvailable: false,
+  hsiStartupNs: 10_000,
+  hseStartupNs: 2_000_000,
+  pllStartupNs: 100_000,
+  lsiStartupNs: 80_000,
+};
+
+export interface RccState {
+  ctlr: number;
+  cfgr0: number;
+  intr: number;
+  apb2prstr: number;
+  apb1prstr: number;
+  ahbpcenr: number;
+  apb2pcenr: number;
+  apb1pcenr: number;
+  rstsckr: number;
+  readyAt: { hsi: number; hse: number; pll: number; lsi: number };
+  hclk: number;
+}
+
+const NOT_PENDING = -1;
+
+export class Rcc extends Peripheral32 {
+  readonly name = 'RCC';
+  readonly base = 0x40021000;
+  readonly size = 0x400;
+
+  private ctlr = 0;
+  private cfgr0 = 0;
+  private intr = 0;
+  apb2prstr = 0;
+  apb1prstr = 0;
+  ahbpcenr = 0;
+  apb2pcenr = 0;
+  apb1pcenr = 0;
+  private rstsckr = 0;
+  /** Board time at which each source becomes ready, or NOT_PENDING. */
+  private readyAt = { hsi: NOT_PENDING, hse: NOT_PENDING, pll: NOT_PENDING, lsi: NOT_PENDING };
+  private hclk = 0;
+
+  constructor(
+    private readonly ctx: ChipContext,
+    readonly clock: ClockConfig,
+  ) {
+    super();
+    const s = ctx.sched;
+    s.setHandler(EventKind.RCC_HSI_READY, () => this.becomeReady('hsi'));
+    s.setHandler(EventKind.RCC_HSE_READY, () => this.becomeReady('hse'));
+    s.setHandler(EventKind.RCC_PLL_READY, () => this.becomeReady('pll'));
+    s.setHandler(EventKind.RCC_LSI_READY, () => this.becomeReady('lsi'));
+    this.powerOn();
+  }
+
+  /** Power-on reset: all registers, reset flags PINRSTF | PORRSTF. */
+  powerOn(): void {
+    this.resetRegs();
+    this.rstsckr = 0x0c000000;
+    this.applyHclk();
+  }
+
+  /** Chip reset (SYSRESET, watchdog): registers to reset values, the reset source flag is set. */
+  reset(source: 'software' | 'watchdog' | 'pin' = 'software'): void {
+    const flags = this.rstsckr & 0xfc000000;
+    this.resetRegs();
+    this.rstsckr = flags | (source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : 0x04000000);
+    this.applyHclk();
+  }
+
+  private resetRegs(): void {
+    this.ctlr = HSION | HSIRDY | (HSITRIM_DEFAULT << 3) | (0x80 << 8); // 0x0000xx83; HSICAL (factory) = 0x80
+    this.cfgr0 = RCC_CFGR0_RESET;
+    this.intr = 0;
+    this.apb2prstr = this.apb1prstr = 0;
+    this.ahbpcenr = 0x14;
+    this.apb2pcenr = this.apb1pcenr = 0;
+    this.readyAt = { hsi: NOT_PENDING, hse: NOT_PENDING, pll: NOT_PENDING, lsi: NOT_PENDING };
+    for (const k of [EventKind.RCC_HSI_READY, EventKind.RCC_HSE_READY, EventKind.RCC_PLL_READY, EventKind.RCC_LSI_READY]) this.ctx.sched.cancel(k);
+  }
+
+  // --------------------------------------------------------------- clocks
+
+  private hsiFreq(): number {
+    const trim = (this.ctlr >>> 3) & 0x1f;
+    return this.clock.hsiHz + (trim - HSITRIM_DEFAULT) * HSITRIM_STEP_HZ;
+  }
+
+  private sysclkSource(): number {
+    return (this.cfgr0 >>> 2) & 3; // SWS
+  }
+
+  /** SYSCLK in Hz from SWS (TRM 3.3.5.1); the PLL multiplies its source by 2 (TRM 3.3.4). */
+  sysclkHz(): number {
+    switch (this.sysclkSource()) {
+      case 1: return this.clock.hseHz;
+      case 2: return ((this.cfgr0 >>> 16) & 1) !== 0 ? this.clock.hseHz * 2 : this.hsiFreq() * 2;
+      default: return this.hsiFreq();
+    }
+  }
+
+  /** HCLK in Hz (integer, floor of SYSCLK / HPRE divider, TRM 3.4.2). */
+  hclkHz(): number {
+    return Math.floor(this.sysclkHz() / HPRE_DIV[(this.cfgr0 >>> 4) & 0xf]!);
+  }
+
+  private applyHclk(): void {
+    const hz = this.hclkHz();
+    if (hz !== this.hclk) {
+      this.hclk = hz;
+      this.ctx.setHclk(hz);
+      this.rescheduleStartups(); // start-up times are real time: keep them when the frequency changes
+    }
+  }
+
+  // ------------------------------------------------------------ start-up
+
+  private startup(which: 'hsi' | 'hse' | 'pll' | 'lsi', delayNs: number): void {
+    const ctx = this.ctx;
+    const nowNs = ctx.time.timeOf(ctx.cpu.cycles);
+    this.readyAt[which] = nowNs + delayNs;
+    this.scheduleReady(which);
+  }
+
+  private kindOf(which: 'hsi' | 'hse' | 'pll' | 'lsi'): number {
+    return which === 'hsi' ? EventKind.RCC_HSI_READY : which === 'hse' ? EventKind.RCC_HSE_READY : which === 'pll' ? EventKind.RCC_PLL_READY : EventKind.RCC_LSI_READY;
+  }
+
+  private scheduleReady(which: 'hsi' | 'hse' | 'pll' | 'lsi'): void {
+    const ctx = this.ctx;
+    ctx.sched.cancel(this.kindOf(which));
+    const t = this.readyAt[which];
+    if (t === NOT_PENDING) return;
+    ctx.sched.schedule(Math.max(ctx.time.firstCycleAtOrAfter(t), ctx.cpu.cycles), this.kindOf(which));
+  }
+
+  private rescheduleStartups(): void {
+    for (const w of ['hsi', 'hse', 'pll', 'lsi'] as const) if (this.readyAt[w] !== NOT_PENDING) this.scheduleReady(w);
+  }
+
+  private becomeReady(which: 'hsi' | 'hse' | 'pll' | 'lsi'): void {
+    this.readyAt[which] = NOT_PENDING;
+    switch (which) {
+      case 'hsi': this.ctlr |= HSIRDY; this.intr |= 1 << 2; break;
+      case 'hse': this.ctlr |= HSERDY; this.intr |= 1 << 3; this.maybeStartPll(); break;
+      case 'pll': this.ctlr |= PLLRDY; this.intr |= 1 << 4; break;
+      case 'lsi': this.rstsckr |= 2; this.intr |= 1 << 0; break;
+    }
+  }
+
+  /** The PLL locks after its input is stable (TRM 3.3.4). */
+  private maybeStartPll(): void {
+    if ((this.ctlr & PLLON) === 0 || (this.ctlr & PLLRDY) !== 0 || this.readyAt.pll !== NOT_PENDING) return;
+    const srcReady = ((this.cfgr0 >>> 16) & 1) !== 0 ? (this.ctlr & HSERDY) !== 0 : (this.ctlr & HSIRDY) !== 0;
+    if (srcReady) this.startup('pll', this.clock.pllStartupNs);
+  }
+
+  // ------------------------------------------------------------ registers
+
+  peek32(off: number): number {
+    switch (off) {
+      case 0x00: return this.ctlr >>> 0;
+      case 0x04: return this.cfgr0 >>> 0;
+      case 0x08: return (this.intr & (INTR_FLAGS | INTR_ENABLES)) >>> 0;
+      case 0x0c: return this.apb2prstr;
+      case 0x10: return this.apb1prstr;
+      case 0x14: return this.ahbpcenr;
+      case 0x18: return this.apb2pcenr;
+      case 0x1c: return this.apb1pcenr;
+      case 0x24: return this.rstsckr >>> 0;
+      default: return 0;
+    }
+  }
+  read32(off: number): number {
+    return this.peek32(off);
+  }
+
+  write32(off: number, v: number): void {
+    const value = v >>> 0;
+    switch (off) {
+      case 0x00: return this.writeCtlr(value);
+      case 0x04: return this.writeCfgr0(value);
+      case 0x08: {
+        this.intr = (this.intr & ~INTR_ENABLES) | (value & INTR_ENABLES);
+        if (value & (1 << 16)) this.intr &= ~(1 << 0);
+        if (value & (1 << 18)) this.intr &= ~(1 << 2);
+        if (value & (1 << 19)) this.intr &= ~(1 << 3);
+        if (value & (1 << 20)) this.intr &= ~(1 << 4);
+        if (value & (1 << 23)) this.intr &= ~(1 << 7);
+        return;
+      }
+      case 0x0c: this.apb2prstr = value & 0x00005a35; return; // implemented module bits (TRM 3.4.4)
+      case 0x10: this.apb1prstr = value & 0x10200801; return; // TRM 3.4.5
+      case 0x14: this.ahbpcenr = value & 0x5; return; // DMA1EN, SRAMEN (TRM 3.4.6)
+      case 0x18: this.apb2pcenr = value & 0x00005a35; return;
+      case 0x1c: this.apb1pcenr = value & 0x10200801; return;
+      case 0x24: {
+        if (value & (1 << 24)) this.rstsckr &= 0x03ffffff; // RMVF clears the reset flags
+        const lsion = value & 1;
+        if (lsion && !(this.rstsckr & 1)) this.startup('lsi', this.clock.lsiStartupNs);
+        if (!lsion) this.rstsckr &= ~2;
+        this.rstsckr = (this.rstsckr & ~1) | lsion;
+        return;
+      }
+    }
+  }
+
+  private writeCtlr(value: number): void {
+    const old = this.ctlr;
+    let nv = (old & ~CTLR_WRITABLE) | (value & CTLR_WRITABLE);
+    // HSI: "recommended not to turn off"; it cannot be switched off while it is SYSCLK or the PLL input.
+    if ((value & HSION) === 0 && (old & HSION) !== 0) {
+      if (this.sysclkSource() === 0 || (this.ctlr & PLLON) !== 0) {
+        nv |= HSION;
+        this.ctx.warn('W-RCC-HSIOFF', 'HSION cleared while the HSI is in use: ignored');
+      } else nv &= ~HSIRDY;
+    }
+    if ((value & HSION) !== 0 && (old & HSION) === 0) this.ctlrApply(nv, 'hsi');
+    // HSE
+    if ((value & HSEON) !== 0 && (old & HSEON) === 0) {
+      nv &= ~HSERDY;
+      this.ctlr = nv;
+      if (this.clock.hseAvailable) this.startup('hse', this.clock.hseStartupNs); // otherwise HSERDY never comes (ZADANI.md §8.1)
+    } else if ((value & HSEON) === 0 && (old & HSEON) !== 0) {
+      if (this.sysclkSource() === 1 || (this.sysclkSource() === 2 && ((this.cfgr0 >>> 16) & 1) !== 0)) {
+        nv |= HSEON;
+        this.ctx.warn('W-RCC-HSEOFF', 'HSEON cleared while the HSE is in use: ignored');
+      } else {
+        nv &= ~HSERDY;
+        this.readyAt.hse = NOT_PENDING;
+        this.ctx.sched.cancel(EventKind.RCC_HSE_READY);
+      }
+    }
+    // PLL
+    if ((value & PLLON) === 0 && (old & PLLON) !== 0) {
+      if (this.sysclkSource() === 2) {
+        nv |= PLLON;
+        this.ctx.warn('W-RCC-PLLOFF', 'PLLON cleared while the PLL is SYSCLK: ignored');
+      } else {
+        nv &= ~PLLRDY;
+        this.readyAt.pll = NOT_PENDING;
+        this.ctx.sched.cancel(EventKind.RCC_PLL_READY);
+      }
+    }
+    this.ctlr = nv;
+    if ((value & PLLON) !== 0 && (old & PLLON) === 0) this.maybeStartPll();
+    this.applyHclk(); // HSITRIM may have changed the frequency
+  }
+
+  private ctlrApply(nv: number, _what: 'hsi'): void {
+    this.ctlr = nv;
+    this.startup('hsi', this.clock.hsiStartupNs);
+  }
+
+  private writeCfgr0(value: number): void {
+    const old = this.cfgr0;
+    let nv = (old & ~CFGR0_WRITABLE) | (value & CFGR0_WRITABLE);
+    if (((old >>> 16) & 1) !== ((nv >>> 16) & 1) && (this.ctlr & PLLON) !== 0) {
+      nv = (nv & ~(1 << 16)) | (old & (1 << 16)); // PLLSRC is write-only while the PLL is off (TRM 3.4.2)
+      this.ctx.warn('W-RCC-PLLSRC', 'PLLSRC written while the PLL is on: ignored');
+    }
+    // system clock switch: SWS follows SW once the target is ready (TRM 3.3.5.1)
+    const sw = nv & 3;
+    const ready = sw === 0 ? (this.ctlr & HSIRDY) !== 0 : sw === 1 ? (this.ctlr & HSERDY) !== 0 : sw === 2 ? (this.ctlr & PLLRDY) !== 0 : false;
+    if (sw === 3) {
+      this.ctx.warn('W-RCC-SW', 'SW = 3 is not available (TRM 3.4.2)');
+    } else if (!ready) {
+      this.ctx.warn('W-RCC-SW', `system clock switched to a source that is not ready (SW = ${sw}); the switch does not happen`);
+    } else {
+      nv = (nv & ~(3 << 2)) | (sw << 2);
+    }
+    this.cfgr0 = nv;
+    this.applyHclk();
+  }
+
+  saveState(): RccState {
+    return {
+      ctlr: this.ctlr,
+      cfgr0: this.cfgr0,
+      intr: this.intr,
+      apb2prstr: this.apb2prstr,
+      apb1prstr: this.apb1prstr,
+      ahbpcenr: this.ahbpcenr,
+      apb2pcenr: this.apb2pcenr,
+      apb1pcenr: this.apb1pcenr,
+      rstsckr: this.rstsckr,
+      readyAt: { ...this.readyAt },
+      hclk: this.hclk,
+    };
+  }
+
+  loadState(state: unknown): void {
+    const s = state as RccState;
+    this.ctlr = s.ctlr;
+    this.cfgr0 = s.cfgr0;
+    this.intr = s.intr;
+    this.apb2prstr = s.apb2prstr;
+    this.apb1prstr = s.apb1prstr;
+    this.ahbpcenr = s.ahbpcenr;
+    this.apb2pcenr = s.apb2pcenr;
+    this.apb1pcenr = s.apb1pcenr;
+    this.rstsckr = s.rstsckr;
+    this.readyAt = { ...s.readyAt };
+    this.hclk = s.hclk; // the time base is restored by the machine; events by the scheduler
+  }
+}

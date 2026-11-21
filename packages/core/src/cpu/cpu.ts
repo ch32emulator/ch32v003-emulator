@@ -37,6 +37,8 @@ export const StopReason = {
   HALTED: 1,
   /** Asleep (wfi) with no event before the limit and an infinite limit. */
   SLEEPING_FOREVER: 2,
+  /** A peripheral read needs the board to synchronize first; the instruction was NOT executed (ZADANI.md §5.4, §5.12). */
+  NEED_SYNC: 3,
 } as const;
 
 export interface CpuConfig {
@@ -113,6 +115,8 @@ export class Cpu {
   wakePending = false;
   /** Called when an interrupt is taken (the controller marks it active). */
   interruptAck: ((irq: number) => void) | null = null;
+  /** Called by `mret` after the PC/MIE update (the controller ends the service routine). */
+  mretHook: (() => void) | null = null;
 
   /** Address of a breakpoint that must be ignored once when resuming from it. */
   bpSkipPc = -1;
@@ -305,6 +309,7 @@ export class Cpu {
     this.mpie = 1; // A-029: standard RISC-V (the manual only says MIE is restored)
     this.mpop = this.mppop;
     this.mppop = 0;
+    this.mretHook?.();
   }
 
   // ----------------------------------------------------------------- CSR

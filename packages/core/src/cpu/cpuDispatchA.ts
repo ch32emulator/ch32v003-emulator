@@ -160,6 +160,7 @@ export function runA(cpu: Cpu, limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 1);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -193,6 +194,7 @@ export function runA(cpu: Cpu, limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 2);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -226,6 +228,7 @@ export function runA(cpu: Cpu, limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 4);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -250,6 +253,7 @@ export function runA(cpu: Cpu, limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 1);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -282,6 +286,7 @@ export function runA(cpu: Cpu, limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 2);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;

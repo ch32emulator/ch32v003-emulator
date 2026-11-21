@@ -1,5 +1,7 @@
 // Peripheral interface on the bus (ZADANI.md §5.4).
 
+import type { Bus } from './bus';
+
 export interface Peripheral {
   readonly name: string;
   readonly base: number;
@@ -14,6 +16,12 @@ export interface Peripheral {
   peek8(offset: number): number;
   peek16(offset: number): number;
   peek32(offset: number): number;
+  /**
+   * Optional interruptible-read hook (ZADANI.md §5.4, §6.4): called before `read*`. Return true,
+   * after setting `bus.syncNetId` / `bus.syncTimeNs`, when the value depends on a net whose
+   * history is not yet valid at the time of this access. It MUST NOT change any state.
+   */
+  syncCheck?(offset: number, width: number, bus: Bus): boolean;
   reset(): void;
   /** Plain data (numbers, strings, arrays, typed arrays) for snapshots (ZADANI.md §5.2 bod 7). */
   saveState(): unknown;

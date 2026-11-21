@@ -2,7 +2,6 @@
 // compressed forms, 280 million instructions per run. Run with:
 //   pnpm --filter @ch32v003/core bench
 import { runA } from '../src/cpu/cpuDispatchA';
-import { runB } from '../src/cpu/cpuDispatchB';
 import { hexToBytes } from '../test/helpers/asm';
 import { loadBytes, makeRig } from '../test/helpers/harness';
 
@@ -27,13 +26,8 @@ console.log(`node ${process.version}, ${(ITER * PER_ITER) / 1e6} M instructions 
 for (const timing of (process.env.BENCH_QUICK ? ["instruction"] : ["instruction", "calibrated"]) as Array<"instruction" | "calibrated">) {
   for (const [name, hex] of [['32-bit', K32], ['16-bit (RVC)', K16]] as const) {
     once(hex, runA, timing); // warm-up
-    once(hex, runB, timing);
     let a = 0;
-    let b = 0;
-    for (let i = 0; i < RUNS; i++) {
-      a = Math.max(a, once(hex, runA, timing));
-      b = Math.max(b, once(hex, runB, timing));
-    }
-    console.log(`${timing.padEnd(11)} ${name.padEnd(13)} A (switch) ${a.toFixed(0).padStart(4)} MIPS   B (handlers) ${b.toFixed(0).padStart(4)} MIPS`);
+    for (let i = 0; i < RUNS; i++) a = Math.max(a, once(hex, runA, timing));
+    console.log(`${timing.padEnd(11)} ${name.padEnd(13)} ${a.toFixed(0).padStart(4)} MIPS`);
   }
 }

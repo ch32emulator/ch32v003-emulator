@@ -7,7 +7,12 @@ import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from './memmap';
 import type { Peripheral } from './peripheral';
 
 /** `Bus.status` after a slow-path access. */
-export const BusStatus = { OK: 0, FAULT: 1 } as const;
+export const BusStatus = {
+  OK: 0,
+  FAULT: 1,
+  /** A peripheral read must wait for the board to synchronize; nothing has been read or changed (ZADANI.md §5.4). */
+  NEED_SYNC: 2,
+} as const;
 
 // Typed-array views are host-endian; the emulator relies on little-endian hosts
 // (every platform Electron runs on). Misaligned accesses never reach the views
@@ -33,6 +38,9 @@ export class Bus {
   chipId: string | undefined;
   /** Result of the last slow-path access (`BusStatus`). */
   status: number = BusStatus.OK;
+  /** Set together with `NEED_SYNC`: the net whose history is not yet valid and the board time of the access. */
+  syncNetId = -1;
+  syncTimeNs = 0;
   /** Bumped whenever flash contents change (ZADANI.md §5.6, §7.1). */
   flashGeneration = 0;
   /**
@@ -90,6 +98,12 @@ export class Bus {
     const p = this.findPeripheral(addr);
     if (p) {
       const off = addr - p.base;
+      // Interruptible read (ZADANI.md §5.4): the peripheral decides BEFORE any side effect
+      // whether the board has to synchronize first. Only this slow path pays for it.
+      if (p.syncCheck !== undefined && p.syncCheck(off, width, this)) {
+        this.status = BusStatus.NEED_SYNC;
+        return 0;
+      }
       return (width === 4 ? p.read32(off) : width === 2 ? p.read16(off) : p.read8(off)) >>> 0;
     }
     return this.unmapped(addr, width, false);
