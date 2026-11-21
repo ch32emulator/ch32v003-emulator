@@ -17,3 +17,4 @@ Thumbs.db
 firmware/**/*.o
 firmware/**/*.map
 firmware/**/build/
+firmware/.deps/
