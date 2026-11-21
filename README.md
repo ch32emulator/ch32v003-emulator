@@ -1,0 +1,52 @@
+# Emulátor CH32V003 se simulací desky
+
+TypeScript + Electron + Vue 3 + Pinia. Zadání: [`ZADANI.md`](ZADANI.md), postup po fázích: [`faze/`](faze/), vstup pro agenta: [`CLAUDE.md`](CLAUDE.md).
+
+## Zprovoznění na Ubuntu (primární prostředí)
+
+```bash
+# Node.js (LTS ≥ 22.12) a pnpm
+sudo apt install nodejs npm
+sudo npm install -g pnpm
+
+# RISC-V toolchain pro překlad testovacích firmwarů (firmware/build.sh)
+sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf make
+#   alternativa: xPack riscv-none-elf-gcc (stejný i na Windows)
+
+# GDB (od M5) a volitelně referenční disassembler XW
+sudo apt install gdb-multiarch llvm
+
+# závislosti, testy, aplikace
+pnpm install
+pnpm test
+pnpm dev
+```
+
+Poznámky:
+
+- Repozitář nepatří na síťový disk bez podpory symlinků (SMB/gvfs): `pnpm install` symlinky potřebuje.
+- Chromium v Electronu může na novějších Ubuntu selhat na sandboxu (AppArmor omezuje user namespaces). Pro vývoj spusť s `EMU_NO_SANDBOX=1 pnpm dev`.
+- Bez grafické relace (CI, SSH): `xvfb-run -a pnpm --filter @ch32v003/desktop smoke` (headless test ping/pong a ukončení utility procesu; `sudo apt install xvfb`).
+- Měření na skutečném čipu (`minichlink`, WCH-LinkE): `docs/CALIBRATION.md` (od M1).
+
+## Windows (stručně)
+
+1. Node.js LTS (≥ 22.12) z nodejs.org, pak `npm install -g pnpm` (nebo `corepack enable`).
+2. xPack `riscv-none-elf-gcc` (jen pokud se mají překládat firmwary; předpřeložená `.elf` jsou v repozitáři). `firmware/build.sh` je určený pro Linux/WSL.
+3. `pnpm install`, `pnpm test`, `pnpm dev`.
+
+## Příkazy
+
+| Příkaz | Účel |
+|---|---|
+| `pnpm test` | testy všech balíčků (Vitest) |
+| `pnpm lint` | ESLint (včetně tvrdých pravidel pro `packages/core`) |
+| `pnpm typecheck` | TypeScript (`strict`) |
+| `pnpm dev` | Electron aplikace ve vývojovém režimu |
+
+## Struktura
+
+- `packages/core` – čistý TS emulátor (žádné Node/Electron/DOM)
+- `packages/gdb` – GDB Remote Serial Protocol server
+- `apps/desktop` – Electron (main, preload, utility proces) + Vue 3 renderer
+- `firmware/`, `calibration/`, `docs/`, `faze/`

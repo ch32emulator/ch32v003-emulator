@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.elf binary
+*.bin binary
+*.hex binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.emusession binary

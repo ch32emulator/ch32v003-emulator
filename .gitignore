@@ -1,0 +1,19 @@
+node_modules/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+!calibration/*.log
+# local configuration
+.env
+.env.*
+.claude/
+# firmware build intermediates (the prebuilt .elf files ARE versioned, ZADANI.md §0.5)
+firmware/**/*.o
+firmware/**/*.map
+firmware/**/build/
