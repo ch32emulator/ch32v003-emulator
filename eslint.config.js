@@ -124,6 +124,11 @@ export default tseslint.config(
     ],
     languageOptions: { globals: { ...globals.node } },
   },
+  // Tests may use `any` for loosely typed JSON mutation.
+  {
+    files: ['packages/*/test/**/*.ts', 'apps/*/test/**/*.ts'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+  },
   // Renderer: DOM.
   {
     files: ['apps/desktop/src/renderer/**/*.{ts,vue}'],

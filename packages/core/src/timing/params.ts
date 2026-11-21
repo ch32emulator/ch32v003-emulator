@@ -1,0 +1,43 @@
+// Identifiers of the timing parameters known to the model (ZADANI.md §5.11.2).
+// The numbers live ONLY in tables/ch32v003.timing.json; this file lists the IDs
+// the model structure uses. An unknown or missing ID in a table is an error.
+
+export interface ParamInfo {
+  readonly id: string;
+  readonly doc: string;
+}
+
+const p = (id: string, doc: string): ParamInfo => ({ id, doc });
+
+export const TIMING_PARAMS: readonly ParamInfo[] = [
+  // §5.11.1 bod 1: execution cycles by operation class and instruction form
+  p('exec.alu.c16', 'ALU operation, 16-bit (compressed) form'),
+  p('exec.alu.c32', 'ALU operation, 32-bit form'),
+  p('exec.shift.c16', 'shift, 16-bit form'),
+  p('exec.shift.c32', 'shift, 32-bit form'),
+  p('exec.upper.c16', 'lui/auipc, 16-bit form (c.lui)'),
+  p('exec.upper.c32', 'lui/auipc, 32-bit form'),
+  p('exec.branch.nt.c16', 'conditional branch not taken, 16-bit form'),
+  p('exec.branch.nt.c32', 'conditional branch not taken, 32-bit form'),
+  p('exec.branch.t.c16', 'conditional branch taken (without pipeline refill), 16-bit form'),
+  p('exec.branch.t.c32', 'conditional branch taken (without pipeline refill), 32-bit form'),
+  p('exec.jal.c16', 'jal (c.j / c.jal), 16-bit form, without pipeline refill'),
+  p('exec.jal.c32', 'jal, 32-bit form, without pipeline refill'),
+  p('exec.jalr.c16', 'jalr (c.jr / c.jalr), 16-bit form, without pipeline refill'),
+  p('exec.jalr.c32', 'jalr, 32-bit form, without pipeline refill'),
+  p('exec.load.c16', 'load, 16-bit form, without data-access wait states'),
+  p('exec.load.c32', 'load, 32-bit form, without data-access wait states'),
+  p('exec.store.c16', 'store, 16-bit form, without data-access wait states'),
+  p('exec.store.c32', 'store, 32-bit form, without data-access wait states'),
+  p('exec.csr.c32', 'CSR instruction'),
+  p('exec.mret.c32', 'mret, without pipeline refill'),
+  p('exec.ecall.c16', 'c.ebreak'),
+  p('exec.ecall.c32', 'ecall / ebreak'),
+  p('exec.fence.c32', 'fence'),
+  p('exec.wfi.c32', 'wfi'),
+  // §5.11.1 bod 3: control transfers
+  p('ctrl.trap', 'cycles charged for entering a synchronous exception (illegal instruction, fault, ecall); interrupt latency joins in M6'),
+  p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill)'),
+];
+
+export const TIMING_PARAM_IDS: ReadonlySet<string> = new Set(TIMING_PARAMS.map((x) => x.id));

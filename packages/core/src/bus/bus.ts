@@ -1,0 +1,196 @@
+// Bus: the only access path to memory for the CPU (ZADANI.md §5.2 bod 4, §5.4).
+// Flash and SRAM are read directly from typed arrays by the CPU fast path;
+// everything else goes through `read` / `write` / `peek` below.
+import { WarningLog } from '../assumptions';
+import { DecodeCache } from './decodeCache';
+import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from './memmap';
+import type { Peripheral } from './peripheral';
+
+/** `Bus.status` after a slow-path access. */
+export const BusStatus = { OK: 0, FAULT: 1 } as const;
+
+// Typed-array views are host-endian; the emulator relies on little-endian hosts
+// (every platform Electron runs on). Misaligned accesses never reach the views
+// (they trap first, A-001), so naturally aligned 16/32-bit views are exact.
+if (new Uint8Array(new Uint32Array([1]).buffer)[0] !== 1) {
+  throw new Error('big-endian host is not supported');
+}
+
+export class Bus {
+  readonly flashBuf = new ArrayBuffer(FLASH_SIZE);
+  readonly flash8 = new Uint8Array(this.flashBuf);
+  readonly flash16 = new Uint16Array(this.flashBuf);
+  readonly flash32 = new Uint32Array(this.flashBuf);
+  readonly ramBuf = new ArrayBuffer(RAM_SIZE);
+  readonly ram8 = new Uint8Array(this.ramBuf);
+  readonly ram16 = new Uint16Array(this.ramBuf);
+  readonly ram32 = new Uint32Array(this.ramBuf);
+
+  readonly cache = new DecodeCache();
+  readonly warnings: WarningLog;
+  /** Strict mode: unmapped accesses fault instead of reading 0 (ZADANI.md §5.3, §11). */
+  strict = false;
+  chipId: string | undefined;
+  /** Result of the last slow-path access (`BusStatus`). */
+  status: number = BusStatus.OK;
+  /** Bumped whenever flash contents change (ZADANI.md §5.6, §7.1). */
+  flashGeneration = 0;
+  /**
+   * Watch hook for watchpoints (ZADANI.md §5.4). While it is set the CPU sends
+   * all SRAM accesses through the slow path (it shrinks its fast-path span to 0),
+   * so a disabled hook costs nothing.
+   */
+  watch: ((addr: number, width: number, write: boolean, value: number) => void) | null = null;
+
+  private readonly periph: Peripheral[] = [];
+
+  constructor(warnings: WarningLog = new WarningLog()) {
+    this.warnings = warnings;
+  }
+
+  addPeripheral(p: Peripheral): void {
+    for (const q of this.periph) {
+      if (p.base < q.base + q.size && q.base < p.base + p.size) {
+        throw new Error(`peripheral ${p.name} overlaps ${q.name}`);
+      }
+    }
+    this.periph.push(p);
+    this.periph.sort((a, b) => a.base - b.base);
+  }
+
+  get peripherals(): readonly Peripheral[] {
+    return this.periph;
+  }
+
+  /** Peripheral containing `addr` (binary search over the sorted list), or null. */
+  findPeripheral(addr: number): Peripheral | null {
+    const list = this.periph;
+    let lo = 0;
+    let hi = list.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const p = list[mid]!;
+      if (addr < p.base) hi = mid - 1;
+      else if (addr - p.base >= p.size) lo = mid + 1;
+      else return p;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ slow path
+
+  /** Read `width` (1/2/4) bytes at a naturally aligned address; result is unsigned. */
+  read(addr: number, width: number): number {
+    this.status = BusStatus.OK;
+    if (this.watch) this.watch(addr, width, false, 0);
+    const ro = (addr - RAM_BASE) >>> 0;
+    if (ro < RAM_SIZE) return this.readRam(ro, width);
+    const fo = addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0;
+    if (fo < FLASH_SIZE) return this.readFlash(fo, width);
+    const p = this.findPeripheral(addr);
+    if (p) {
+      const off = addr - p.base;
+      return (width === 4 ? p.read32(off) : width === 2 ? p.read16(off) : p.read8(off)) >>> 0;
+    }
+    return this.unmapped(addr, width, false);
+  }
+
+  write(addr: number, width: number, value: number): void {
+    this.status = BusStatus.OK;
+    if (this.watch) this.watch(addr, width, true, value);
+    const ro = (addr - RAM_BASE) >>> 0;
+    if (ro < RAM_SIZE) {
+      this.writeRam(ro, width, value);
+      return;
+    }
+    const fo = addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0;
+    if (fo < FLASH_SIZE) {
+      // The flash is programmed through the FLASH peripheral (M14) or by a
+      // debugger (`writeFlashDirect`); CPU stores are ignored.
+      this.warnings.warn('W-FLASHWRITE', `store to flash address 0x${addr.toString(16)} ignored`, this.chipId);
+      if (this.strict) this.status = BusStatus.FAULT;
+      return;
+    }
+    const p = this.findPeripheral(addr);
+    if (p) {
+      const off = addr - p.base;
+      if (width === 4) p.write32(off, value | 0);
+      else if (width === 2) p.write16(off, value & 0xffff);
+      else p.write8(off, value & 0xff);
+      return;
+    }
+    this.unmapped(addr, width, true);
+  }
+
+  /** Debugger read without side effects (ZADANI.md §10.1). Never faults: 0 when unmapped. */
+  peek(addr: number, width: number): number {
+    const ro = (addr - RAM_BASE) >>> 0;
+    if (ro < RAM_SIZE) return this.readRam(ro, width);
+    const fo = addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0;
+    if (fo < FLASH_SIZE) return this.readFlash(fo, width);
+    const p = this.findPeripheral(addr);
+    if (!p) return 0;
+    const off = addr - p.base;
+    return (width === 4 ? p.peek32(off) : width === 2 ? p.peek16(off) : p.peek8(off)) >>> 0;
+  }
+
+  /** Byte-wise peek of an arbitrary range (alignment-free), for debugger and UI. */
+  peekBytes(addr: number, len: number): Uint8Array {
+    const out = new Uint8Array(len);
+    for (let i = 0; i < len; i++) out[i] = this.peek((addr + i) >>> 0, 1);
+    return out;
+  }
+
+  // ---------------------------------------------------- memory primitives
+
+  private readRam(off: number, width: number): number {
+    return width === 4 ? this.ram32[off >> 2]! : width === 2 ? this.ram16[off >> 1]! : this.ram8[off]!;
+  }
+
+  private readFlash(off: number, width: number): number {
+    return width === 4 ? this.flash32[off >> 2]! : width === 2 ? this.flash16[off >> 1]! : this.flash8[off]!;
+  }
+
+  private writeRam(off: number, width: number, value: number): void {
+    if (width === 4) this.ram32[off >> 2] = value;
+    else if (width === 2) this.ram16[off >> 1] = value;
+    else this.ram8[off] = value;
+    this.cache.invalidateRam(off, width);
+  }
+
+  private unmapped(addr: number, width: number, isWrite: boolean): number {
+    this.warnings.warn(
+      'A-008',
+      `${isWrite ? 'write to' : 'read of'} unmapped address 0x${addr.toString(16)} (width ${width})`,
+      this.chipId,
+    );
+    if (this.strict) this.status = BusStatus.FAULT;
+    return 0;
+  }
+
+  // ------------------------------------------------ programmer-style writes
+
+  /**
+   * Write into flash like a programmer / debugger does (no FLASH peripheral,
+   * ZADANI.md §10.1, A-025): invalidates the cache and bumps the generation.
+   * `off` is relative to the start of the flash.
+   */
+  writeFlashDirect(off: number, bytes: Uint8Array): void {
+    if (off < 0 || off + bytes.length > FLASH_SIZE) {
+      throw new RangeError(`flash write out of range: ${off}+${bytes.length}`);
+    }
+    this.flash8.set(bytes, off);
+    this.cache.invalidateFlash(off, bytes.length);
+    if (bytes.length > 0) this.cache.invalidateFlash(off + bytes.length - 1, 1);
+    this.flashGeneration++;
+  }
+
+  /** Write bytes to RAM without any side effect other than cache invalidation (debugger, tests). */
+  writeRamDirect(off: number, bytes: Uint8Array): void {
+    if (off < 0 || off + bytes.length > RAM_SIZE) {
+      throw new RangeError(`RAM write out of range: ${off}+${bytes.length}`);
+    }
+    this.ram8.set(bytes, off);
+    this.cache.invalidateRam(off, Math.max(1, bytes.length));
+  }
+}

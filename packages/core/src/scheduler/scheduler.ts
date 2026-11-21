@@ -1,0 +1,205 @@
+// Local event scheduler of one chip (ZADANI.md §5.2 bod 3).
+// Min-heap ordered by (cycle, insertion number). Events are plain DATA
+// `{ cycle, kind, targetId, payload }`; handlers are looked up by `kind` and
+// are registered by the owner at construction, so the queue is serializable.
+
+export type EventHandler = (cycle: number, targetId: number, payload: number) => void;
+
+export interface SchedulerState {
+  readonly seq: number;
+  readonly cycle: number[];
+  readonly order: number[];
+  readonly kind: number[];
+  readonly target: number[];
+  readonly payload: number[];
+}
+
+export class Scheduler {
+  /** Cycle of the earliest event, `Infinity` when the queue is empty (read by the CPU loop). */
+  nextCycle = Infinity;
+
+  private n = 0;
+  private cap = 64;
+  private cycleA = new Float64Array(this.cap);
+  private orderA = new Float64Array(this.cap);
+  private kindA = new Int32Array(this.cap);
+  private targetA = new Int32Array(this.cap);
+  private payloadA = new Float64Array(this.cap);
+  private seq = 0;
+  private readonly handlers: Array<EventHandler | undefined> = [];
+
+  /** Register the handler of event `kind` (not part of the saved state). */
+  setHandler(kind: number, handler: EventHandler): void {
+    this.handlers[kind] = handler;
+  }
+
+  get size(): number {
+    return this.n;
+  }
+
+  schedule(cycle: number, kind: number, targetId = 0, payload = 0): void {
+    if (this.n === this.cap) this.grow();
+    let i = this.n++;
+    this.cycleA[i] = cycle;
+    this.orderA[i] = this.seq++;
+    this.kindA[i] = kind;
+    this.targetA[i] = targetId;
+    this.payloadA[i] = payload;
+    // sift up
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (!this.less(i, parent)) break;
+      this.swap(i, parent);
+      i = parent;
+    }
+    this.nextCycle = this.cycleA[0]!;
+  }
+
+  /** Remove all events of `kind` (and `targetId` unless it is -1); returns how many. */
+  cancel(kind: number, targetId = -1): number {
+    let removed = 0;
+    let w = 0;
+    for (let r = 0; r < this.n; r++) {
+      if (this.kindA[r] === kind && (targetId === -1 || this.targetA[r] === targetId)) {
+        removed++;
+        continue;
+      }
+      if (w !== r) this.copy(r, w);
+      w++;
+    }
+    if (removed > 0) {
+      this.n = w;
+      this.heapify();
+    }
+    return removed;
+  }
+
+  /** Execute all events with `cycle <= now` in (cycle, insertion) order. */
+  runDue(now: number): void {
+    while (this.n > 0 && this.cycleA[0]! <= now) {
+      const cycle = this.cycleA[0]!;
+      const kind = this.kindA[0]!;
+      const target = this.targetA[0]!;
+      const payload = this.payloadA[0]!;
+      this.popTop();
+      const h = this.handlers[kind];
+      if (!h) throw new Error(`no handler registered for event kind ${kind}`);
+      h(cycle, target, payload); // may schedule further events
+    }
+    this.nextCycle = this.n > 0 ? this.cycleA[0]! : Infinity;
+  }
+
+  reset(): void {
+    this.n = 0;
+    this.seq = 0;
+    this.nextCycle = Infinity;
+  }
+
+  saveState(): SchedulerState {
+    const n = this.n;
+    return {
+      seq: this.seq,
+      cycle: Array.from(this.cycleA.subarray(0, n)),
+      order: Array.from(this.orderA.subarray(0, n)),
+      kind: Array.from(this.kindA.subarray(0, n)),
+      target: Array.from(this.targetA.subarray(0, n)),
+      payload: Array.from(this.payloadA.subarray(0, n)),
+    };
+  }
+
+  loadState(s: SchedulerState): void {
+    const n = s.cycle.length;
+    while (this.cap < n) this.grow();
+    this.n = n;
+    this.seq = s.seq;
+    for (let i = 0; i < n; i++) {
+      this.cycleA[i] = s.cycle[i]!;
+      this.orderA[i] = s.order[i]!;
+      this.kindA[i] = s.kind[i]!;
+      this.targetA[i] = s.target[i]!;
+      this.payloadA[i] = s.payload[i]!;
+    }
+    this.heapify();
+  }
+
+  // ---------------------------------------------------------------- heap
+
+  private less(a: number, b: number): boolean {
+    const ca = this.cycleA[a]!;
+    const cb = this.cycleA[b]!;
+    return ca < cb || (ca === cb && this.orderA[a]! < this.orderA[b]!);
+  }
+
+  private swap(a: number, b: number): void {
+    const c = this.cycleA[a]!;
+    this.cycleA[a] = this.cycleA[b]!;
+    this.cycleA[b] = c;
+    const o = this.orderA[a]!;
+    this.orderA[a] = this.orderA[b]!;
+    this.orderA[b] = o;
+    const k = this.kindA[a]!;
+    this.kindA[a] = this.kindA[b]!;
+    this.kindA[b] = k;
+    const t = this.targetA[a]!;
+    this.targetA[a] = this.targetA[b]!;
+    this.targetA[b] = t;
+    const p = this.payloadA[a]!;
+    this.payloadA[a] = this.payloadA[b]!;
+    this.payloadA[b] = p;
+  }
+
+  private copy(from: number, to: number): void {
+    this.cycleA[to] = this.cycleA[from]!;
+    this.orderA[to] = this.orderA[from]!;
+    this.kindA[to] = this.kindA[from]!;
+    this.targetA[to] = this.targetA[from]!;
+    this.payloadA[to] = this.payloadA[from]!;
+  }
+
+  private popTop(): void {
+    this.n--;
+    if (this.n > 0) {
+      this.copy(this.n, 0);
+      this.siftDown(0);
+    }
+  }
+
+  private siftDown(i: number): void {
+    const n = this.n;
+    for (;;) {
+      const l = 2 * i + 1;
+      const r = l + 1;
+      let m = i;
+      if (l < n && this.less(l, m)) m = l;
+      if (r < n && this.less(r, m)) m = r;
+      if (m === i) return;
+      this.swap(i, m);
+      i = m;
+    }
+  }
+
+  private heapify(): void {
+    for (let i = (this.n >> 1) - 1; i >= 0; i--) this.siftDown(i);
+    this.nextCycle = this.n > 0 ? this.cycleA[0]! : Infinity;
+  }
+
+  private grow(): void {
+    const cap = this.cap * 2;
+    const f64 = (a: Float64Array) => {
+      const b = new Float64Array(cap);
+      b.set(a);
+      return b;
+    };
+    const i32 = (a: Int32Array) => {
+      const b = new Int32Array(cap);
+      b.set(a);
+      return b;
+    };
+    this.cycleA = f64(this.cycleA);
+    this.orderA = f64(this.orderA);
+    this.kindA = i32(this.kindA);
+    this.targetA = i32(this.targetA);
+    this.payloadA = f64(this.payloadA);
+    this.cap = cap;
+  }
+}

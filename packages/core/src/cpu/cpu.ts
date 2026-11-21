@@ -1,0 +1,607 @@
+// CPU state, CSRs, traps and the slow paths shared by both dispatch variants
+// (ZADANI.md §5.5, §5.8–§5.10). The hot loops live in cpuDispatchA.ts / cpuDispatchB.ts.
+import type { WarningLog } from '../assumptions';
+import { BusStatus } from '../bus/bus';
+import type { Bus } from '../bus/bus';
+import { BP_FLAG, FLASH_ENTRIES } from '../bus/decodeCache';
+import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from '../bus/memmap';
+import type { Scheduler } from '../scheduler/scheduler';
+import type { TimingModel } from '../timing/model';
+import {
+  CSR,
+  Cause,
+  EXC_VECTOR,
+  INTSYSCR_INESTEN,
+  INTSYSCR_STORED_MASK,
+  MARCHID_VALUE,
+  MHARTID_VALUE,
+  MIMPID_VALUE,
+  MISA_VALUE,
+  MSTATUS_MIE,
+  MSTATUS_MPIE,
+  MSTATUS_MPOP,
+  MSTATUS_MPP,
+  MSTATUS_MPPOP,
+  MVENDORID_VALUE,
+} from './csr';
+import { Decoded, decode } from './decode';
+import { Op, OP_CLASS, OpClass, SINK } from './ops';
+
+export const CpuState = { RUNNING: 0, SLEEP: 1, HALTED: 2 } as const;
+export const HaltReason = { NONE: 0, BREAKPOINT: 1, EBREAK: 2, STEP: 3 } as const;
+/** Why `runUntil` returned. */
+export const StopReason = {
+  /** `cycles >= limit` reached. */
+  LIMIT: 0,
+  /** Breakpoint, ebreak or other halt; see `Cpu.haltReason`. */
+  HALTED: 1,
+  /** Asleep (wfi) with no event before the limit and an infinite limit. */
+  SLEEPING_FOREVER: 2,
+} as const;
+
+export interface CpuConfig {
+  /** Strict mode: unknown CSRs / unmapped accesses raise exceptions (ZADANI.md §11). */
+  strict?: boolean;
+  /** Decode XW encodings (always true on CH32V003; false only in tests). */
+  xw?: boolean;
+  /** A debugger is attached: `ebreak` halts instead of raising exception 3 (ZADANI.md §5.9). */
+  haltOnEbreak?: boolean;
+  chipId?: string;
+}
+
+export interface CpuSnapshot {
+  readonly regs: number[];
+  readonly pc: number;
+  readonly cycles: number;
+  readonly state: number;
+  readonly haltReason: number;
+  readonly mie: number;
+  readonly mpie: number;
+  readonly mpop: number;
+  readonly mppop: number;
+  readonly mtvec: number;
+  readonly mscratch: number;
+  readonly mepc: number;
+  readonly mcause: number;
+  readonly mtval: number;
+  readonly intsyscr: number;
+  readonly dbgmcuCr: number;
+  readonly dcsr: number;
+  readonly dpc: number;
+  readonly dscratch0: number;
+  readonly dscratch1: number;
+  readonly irqPending: boolean;
+  readonly wakePending: boolean;
+  readonly irqNumber: number;
+  readonly bpSkipPc: number;
+}
+
+/** Dispatch variant (ZADANI.md §5.7): selected once, `A` is the `switch` loop. */
+export type RunFunction = (cpu: Cpu, limit: number) => number;
+
+export class Cpu {
+  /** x0–x15 plus the sink register at index 16 (ZADANI.md §5.5). */
+  readonly regs = new Int32Array(17);
+  pc = 0;
+  cycles = 0;
+  state: number = CpuState.RUNNING;
+  haltReason: number = HaltReason.NONE;
+
+  // --- CSRs (separate fields, mstatus is composed on read; ZADANI.md §5.5)
+  mie = 0;
+  mpie = 0;
+  mpop = 0;
+  mppop = 0;
+  mtvec = 0;
+  mscratch = 0;
+  mepc = 0;
+  mcause = 0;
+  mtval = 0;
+  intsyscr = 0;
+  dbgmcuCr = 0;
+  dcsr = 0;
+  dpc = 0;
+  dscratch0 = 0;
+  dscratch1 = 0;
+
+  // --- interrupt interface (PFIC arrives in M2/M6): the CPU tests only these booleans
+  /** An interrupt is pending and enabled by the interrupt controller (taken when MIE = 1). */
+  irqPending = false;
+  /** Number of the pending interrupt (mcause code, vector index). */
+  irqNumber = 0;
+  /** A wake-up condition for `wfi` exists (also when MIE = 0 or the interrupt is masked). */
+  wakePending = false;
+  /** Called when an interrupt is taken (the controller marks it active). */
+  interruptAck: ((irq: number) => void) | null = null;
+
+  /** Address of a breakpoint that must be ignored once when resuming from it. */
+  bpSkipPc = -1;
+  /** Cycle at which the hot loop must call `service` (min of limit and next event, or −1). */
+  stopAt = 0;
+  /** `limit` of the running `runUntil`. */
+  runLimit = 0;
+
+  strict: boolean;
+  xw: boolean;
+  haltOnEbreak: boolean;
+  readonly chipId: string | undefined;
+
+  readonly bus: Bus;
+  readonly sched: Scheduler;
+  private timing: TimingModel;
+  private readonly warnings: WarningLog;
+  private readonly dec = new Decoded();
+  private run: RunFunction;
+  /** Cycles added to every taken branch/jump (copied from the timing model). */
+  private takenPenalty = 0;
+  /** Cycles charged for entering a synchronous exception (from the timing model). */
+  private trapCycles = 0;
+
+  constructor(
+    bus: Bus,
+    sched: Scheduler,
+    timing: TimingModel,
+    run: RunFunction,
+    cfg: CpuConfig = {},
+  ) {
+    this.bus = bus;
+    this.sched = sched;
+    this.timing = timing;
+    this.run = run;
+    this.warnings = bus.warnings;
+    this.strict = cfg.strict ?? false;
+    this.xw = cfg.xw ?? true;
+    this.haltOnEbreak = cfg.haltOnEbreak ?? false;
+    this.chipId = cfg.chipId;
+    this.takenPenalty = timing.takenPenalty;
+    this.trapCycles = timing.trapCycles;
+    bus.strict = this.strict;
+    bus.chipId = this.chipId;
+  }
+
+  /** Reset values (manual chapter 7): PC = 0 (ZADANI.md §5.3), CSRs 0. Cycles keep running. */
+  reset(): void {
+    this.pc = 0;
+    this.state = CpuState.RUNNING;
+    this.haltReason = HaltReason.NONE;
+    this.mie = this.mpie = this.mpop = this.mppop = 0;
+    this.mtvec = this.mscratch = this.mepc = this.mcause = this.mtval = 0;
+    this.intsyscr = 0;
+    this.irqPending = false;
+    this.wakePending = false;
+    this.bpSkipPc = -1;
+    // dbgmcuCr and the debug CSRs are not reset (debug module state, A-020 is analogous).
+  }
+
+  setStrict(strict: boolean): void {
+    this.strict = strict;
+    this.bus.strict = strict;
+  }
+
+  /** Change timing model; the decoded cycle counts are invalidated. */
+  setTimingModel(timing: TimingModel): void {
+    this.timing = timing;
+    this.takenPenalty = timing.takenPenalty;
+    this.trapCycles = timing.trapCycles;
+    this.bus.cache.clear();
+  }
+
+  getTimingModel(): TimingModel {
+    return this.timing;
+  }
+
+  // ---------------------------------------------------------------- run
+
+  /**
+   * Execute instructions while `cycles < limit` (ZADANI.md §5.12): every
+   * instruction whose start is before the limit runs. Returns a `StopReason`.
+   */
+  runUntil(limit: number): number {
+    if (this.state === CpuState.HALTED) return StopReason.HALTED;
+    this.runLimit = limit;
+    return this.run(this, limit);
+  }
+
+  /** `stopAt` for the hot loop: −1 forces a visit of `service` (interrupt takeable). */
+  calcStop(): number {
+    if (this.state === CpuState.SLEEP || (this.irqPending && this.mie !== 0)) return -1;
+    const next = this.sched.nextCycle;
+    return next < this.runLimit ? next : this.runLimit;
+  }
+
+  /**
+   * Slow path between instructions: events, interrupts, sleep, limit.
+   * Returns −1 to continue the hot loop (with `stopAt` updated) or a `StopReason`.
+   */
+  service(limit: number): number {
+    for (;;) {
+      if (this.state === CpuState.HALTED) return StopReason.HALTED;
+      if (this.cycles >= this.sched.nextCycle) this.sched.runDue(this.cycles);
+      if (this.state === CpuState.SLEEP) {
+        if (this.wakePending || (this.irqPending && this.mie !== 0)) {
+          this.state = CpuState.RUNNING;
+        } else {
+          const next = this.sched.nextCycle;
+          const target = next < limit ? next : limit;
+          if (target === Infinity) return StopReason.SLEEPING_FOREVER;
+          if (target > this.cycles) this.cycles = target; // idle time skips ahead (ZADANI.md §5.10)
+          if (this.cycles >= limit) return StopReason.LIMIT;
+          continue; // an event is due at `cycles`; it runs at the top of the loop
+        }
+      }
+      if (this.irqPending && this.mie !== 0) {
+        this.takeInterrupt();
+        continue;
+      }
+      if (this.cycles >= limit) return StopReason.LIMIT;
+      this.stopAt = this.calcStop();
+      if (this.cycles < this.stopAt) return -1;
+      // an event became due while we were handling others
+    }
+  }
+
+  private takeInterrupt(): void {
+    const n = this.irqNumber;
+    this.irqPending = false;
+    this.wakePending = false;
+    this.trap(n, true, 0);
+    this.interruptAck?.(n);
+  }
+
+  // --------------------------------------------------------------- traps
+
+  /**
+   * Enter an exception or interrupt (ZADANI.md §5.9, manual chapter 2.2).
+   * For exceptions `pc` is the faulting instruction; for interrupts the caller
+   * has already advanced `pc` to the next unexecuted instruction.
+   */
+  trap(cause: number, isInterrupt: boolean, tval: number): void {
+    this.mepc = this.pc & ~1;
+    this.mcause = isInterrupt ? (0x8000_0000 | cause) >>> 0 : cause;
+    this.mtval = tval >>> 0;
+    this.mpie = this.mie;
+    // Without nesting MIE is cleared; with INESTEN the exact rule (cleared only
+    // before the last nesting level) is completed together with the PFIC in M6.
+    if ((this.intsyscr & INTSYSCR_INESTEN) === 0) this.mie = 0;
+    this.mppop = this.mpop;
+    this.mpop = 0; // HPE "stack-out" flag of the entered interrupt: M6
+    if (this.state === CpuState.SLEEP) this.state = CpuState.RUNNING;
+    const mtvec = this.mtvec;
+    const base = mtvec & ~3;
+    if ((mtvec & 1) === 0) {
+      this.pc = base >>> 0; // MODE0 = 0: unified entry
+      return;
+    }
+    // MODE0 = 1: base + 4 × n; synchronous exceptions use entry 3 (EXC), §5.9 bod 6.
+    const n = isInterrupt ? cause : EXC_VECTOR;
+    const entry = (base + 4 * n) >>> 0;
+    if ((mtvec & 2) === 0) {
+      this.pc = entry; // MODE1 = 0: the entry holds an instruction
+    } else {
+      // MODE1 = 1: the entry holds the absolute address of the handler.
+      this.pc = (this.bus.read(entry, 4) & ~1) >>> 0;
+    }
+    // VTF (direct vector addresses) is handled by the PFIC in M6.
+  }
+
+  /** Raise a synchronous exception at the current PC and charge its entry cost (timing model). */
+  raise(cause: number, tval: number): void {
+    this.trap(cause, false, tval);
+    this.cycles += this.trapCycles;
+  }
+
+  /** Resume after a halt; a breakpoint at the current PC is skipped once (ZADANI.md §10.1). */
+  resume(): void {
+    if (this.state !== CpuState.HALTED) return;
+    this.state = CpuState.RUNNING;
+    if (this.haltReason === HaltReason.BREAKPOINT) this.bpSkipPc = this.pc;
+    this.haltReason = HaltReason.NONE;
+  }
+
+  /** `mret`: PC ← mepc, MIE ← MPIE, MPOP ← MPPOP (ZADANI.md §5.9; HPE restore and PFIC notification: M6). */
+  mret(): void {
+    this.pc = this.mepc >>> 0;
+    this.mie = this.mpie;
+    this.mpie = 1; // A-029: standard RISC-V (the manual only says MIE is restored)
+    this.mpop = this.mppop;
+    this.mppop = 0;
+  }
+
+  // ----------------------------------------------------------------- CSR
+
+  private csrWarn(id: string, msg: string): void {
+    this.warnings.warn(id, msg, this.chipId, this.pc);
+  }
+
+  /** mstatus as composed from its bits (manual Table 7-5; MPP is fixed to 0b11). */
+  mstatus(): number {
+    return (
+      (MSTATUS_MPP |
+        (this.mie ? MSTATUS_MIE : 0) |
+        (this.mpie ? MSTATUS_MPIE : 0) |
+        (this.mpop ? MSTATUS_MPOP : 0) |
+        (this.mppop ? MSTATUS_MPPOP : 0)) >>>
+      0
+    );
+  }
+
+  /**
+   * Read a CSR. Returns the value, or −1 when the access must raise an illegal-instruction
+   * exception (strict mode, unknown/debug CSR). Values are unsigned 32-bit.
+   */
+  csrRead(addr: number): number {
+    switch (addr) {
+      case CSR.MSTATUS: return this.mstatus();
+      case CSR.MISA: return MISA_VALUE;
+      case CSR.MTVEC: return this.mtvec >>> 0;
+      case CSR.MSCRATCH: return this.mscratch >>> 0;
+      case CSR.MEPC: return this.mepc >>> 0;
+      case CSR.MCAUSE: return this.mcause >>> 0;
+      case CSR.MTVAL: return this.mtval >>> 0;
+      case CSR.INTSYSCR: return this.intsyscr >>> 0;
+      case CSR.DBGMCU_CR: return this.dbgmcuCr >>> 0;
+      case CSR.MARCHID: return MARCHID_VALUE;
+      case CSR.MIMPID: return MIMPID_VALUE;
+      case CSR.MVENDORID: return MVENDORID_VALUE;
+      case CSR.MHARTID: return MHARTID_VALUE;
+      case CSR.DCSR:
+      case CSR.DPC:
+      case CSR.DSCRATCH0:
+      case CSR.DSCRATCH1: {
+        // Debug-mode registers (manual: DRW). From M-mode: tolerant storage + warning, strict: illegal (A-022).
+        if (this.strict) return -1;
+        this.csrWarn('A-022', `read of debug CSR 0x${addr.toString(16)} from machine mode`);
+        return (addr === CSR.DCSR ? this.dcsr : addr === CSR.DPC ? this.dpc : addr === CSR.DSCRATCH0 ? this.dscratch0 : this.dscratch1) >>> 0;
+      }
+      default:
+        if (this.strict) return -1;
+        this.csrWarn('A-003', `read of unknown CSR 0x${addr.toString(16)} returns 0`);
+        return 0;
+    }
+  }
+
+  /** Write a CSR. Returns false when the access must raise exception 2 (strict mode). */
+  csrWrite(addr: number, value: number): boolean {
+    const v = value | 0;
+    switch (addr) {
+      case CSR.MSTATUS:
+        this.mie = (v & MSTATUS_MIE) !== 0 ? 1 : 0;
+        this.mpie = (v & MSTATUS_MPIE) !== 0 ? 1 : 0;
+        this.mpop = (v & MSTATUS_MPOP) !== 0 ? 1 : 0;
+        this.mppop = (v & MSTATUS_MPPOP) !== 0 ? 1 : 0;
+        return true; // MPP is hard-wired to 0b11
+      case CSR.MISA:
+        return true; // legal, WARL: write ignored, no warning (ZADANI.md §5.8)
+      case CSR.MTVEC:
+        this.mtvec = v >>> 0;
+        if ((v & 0x3fc) !== 0) {
+          // manual chapter 3.2: the vector table base must be 1 KB aligned (A-021)
+          this.csrWarn('A-021', `mtvec base 0x${((v & ~3) >>> 0).toString(16)} is not 1 KB aligned; used as written`);
+        }
+        return true;
+      case CSR.MSCRATCH:
+        this.mscratch = v >>> 0;
+        return true;
+      case CSR.MEPC:
+        this.mepc = (v & ~1) >>> 0; // bit 0 is always 0
+        return true;
+      case CSR.MCAUSE:
+        this.mcause = v >>> 0;
+        return true;
+      case CSR.MTVAL:
+        this.mtval = v >>> 0;
+        return true;
+      case CSR.INTSYSCR:
+        // bits 3:0 stored (bit 3 is reserved but written by ch32fun, A-004); bits 31:4 read as 0.
+        this.intsyscr = v & INTSYSCR_STORED_MASK;
+        return true;
+      case CSR.DBGMCU_CR:
+        this.dbgmcuCr = v >>> 0;
+        return true;
+      case CSR.DCSR:
+      case CSR.DPC:
+      case CSR.DSCRATCH0:
+      case CSR.DSCRATCH1:
+        if (this.strict) return false;
+        this.csrWarn('A-022', `write of debug CSR 0x${addr.toString(16)} from machine mode (stored)`);
+        if (addr === CSR.DCSR) this.dcsr = v >>> 0;
+        else if (addr === CSR.DPC) this.dpc = v >>> 0;
+        else if (addr === CSR.DSCRATCH0) this.dscratch0 = v >>> 0;
+        else this.dscratch1 = v >>> 0;
+        return true;
+      case CSR.MARCHID:
+      case CSR.MIMPID:
+      case CSR.MVENDORID:
+      case CSR.MHARTID:
+        // Read-only CSR: a real write is ignored with a warning, strict mode raises exception 2.
+        if (this.strict) return false;
+        this.csrWarn('A-003', `write to read-only CSR 0x${addr.toString(16)} ignored`);
+        return true;
+      default:
+        if (this.strict) return false;
+        this.csrWarn('A-003', `write to unknown CSR 0x${addr.toString(16)} ignored`);
+        return true;
+    }
+  }
+
+  /**
+   * Execute a CSR instruction (ZADANI.md §5.8 access rules). `src` is the value of
+   * rs1 (register forms) or the zero-extended 5-bit immediate. `flags`: bit 0 = do not
+   * read (csrrw/csrrwi with rd = x0), bit 1 = do not write (csrrs/csrrc with rs1 = x0,
+   * *i forms with uimm = 0). Returns false when exception 2 must be raised.
+   */
+  execCsr(op: number, addr: number, src: number, flags: number, rd: number): boolean {
+    const kind = (op - Op.CSRRW) % 3; // CSRRW/CSRRWI = 0, rs = 1, rc = 2
+    let old = 0;
+    if ((flags & 1) === 0) {
+      old = this.csrRead(addr);
+      if (old < 0) return false;
+    }
+    if ((flags & 2) === 0) {
+      // csrrs/csrrc always read first (flag bit 0 is never set for them).
+      const nv = kind === 0 ? src : kind === 1 ? old | src : old & ~src;
+      if (!this.csrWrite(addr, nv)) return false;
+    }
+    this.regs[rd] = old | 0;
+    return true;
+  }
+
+  /** Reconstruct the 32-bit encoding of a CSR instruction (for mtval of an illegal-instruction exception). */
+  csrInsnBits(ci: number): number {
+    const c = this.bus.cache;
+    const op = c.op[ci]! & 0x7f;
+    const kind = (op - Op.CSRRW) % 3;
+    const isImm = op >= Op.CSRRWI;
+    const rd = c.rd[ci]! === SINK ? 0 : c.rd[ci]!;
+    const f3 = kind + 1 + (isImm ? 4 : 0);
+    return (0x73 | (rd << 7) | (f3 << 12) | (c.rs1[ci]! << 15) | (c.imm[ci]! << 20)) >>> 0;
+  }
+
+  // ------------------------------------------------------------- decode
+
+  /**
+   * Decode the instruction at `pc` into cache entry `ci` (called on a cache miss).
+   * Returns false after raising instruction access fault when the parcels cannot be
+   * fetched (cannot happen for valid `ci`, except a 32-bit instruction on the last halfword).
+   */
+  decodeMiss(pc: number, ci: number): boolean {
+    const bus = this.bus;
+    let lo: number;
+    let hi = 0;
+    let room: number; // bytes available up to the end of the region
+    if (ci < FLASH_ENTRIES) {
+      const off = pc & (FLASH_SIZE - 1);
+      lo = bus.flash16[off >> 1]!;
+      room = FLASH_SIZE - off;
+      if ((lo & 3) === 3 && room >= 4) hi = bus.flash16[(off >> 1) + 1]!;
+    } else {
+      const off = pc & (RAM_SIZE - 1);
+      lo = bus.ram16[off >> 1]!;
+      room = RAM_SIZE - off;
+      if ((lo & 3) === 3 && room >= 4) hi = bus.ram16[(off >> 1) + 1]!;
+    }
+    if ((lo & 3) === 3 && room < 4) {
+      this.pc = pc;
+      this.raise(Cause.INSN_ACCESS, (pc + 2) >>> 0);
+      return false;
+    }
+    const d = this.dec;
+    decode(lo, hi, d, this.xw);
+    const cache = bus.cache;
+    const len = d.len;
+    const cls: number = OP_CLASS[d.op]!;
+    let cyc: number;
+    let cyc2: number;
+    if (cls === OpClass.BRANCH_NT) {
+      cyc = this.timing.execCycles(OpClass.BRANCH_NT, len);
+      cyc2 = this.timing.execCycles(OpClass.BRANCH_T, len) + this.takenPenalty;
+    } else {
+      cyc = this.timing.execCycles(cls, len);
+      if (cls === OpClass.JAL || cls === OpClass.JALR || cls === OpClass.MRET) cyc += this.takenPenalty;
+      cyc2 = cyc;
+    }
+    cache.rd[ci] = d.rd;
+    cache.rs1[ci] = d.rs1;
+    cache.rs2[ci] = d.rs2;
+    cache.imm[ci] = d.imm;
+    cache.len[ci] = len;
+    cache.cyc[ci] = cyc;
+    cache.cyc2[ci] = cyc2;
+    cache.op[ci] = cache.bp[ci] !== 0 ? d.op | BP_FLAG : d.op;
+    return true;
+  }
+
+  /** Map an executable address to its cache index, or −1 (not executable: A-030). */
+  cacheIndex(pc: number): number {
+    if (pc < FLASH_SIZE) return pc >> 1;
+    if (((pc - FLASH_BASE) >>> 0) < FLASH_SIZE) return (pc & (FLASH_SIZE - 1)) >> 1;
+    if (((pc - RAM_BASE) >>> 0) < RAM_SIZE) return FLASH_ENTRIES + ((pc & (RAM_SIZE - 1)) >> 1);
+    return -1;
+  }
+
+  // -------------------------------------------------------- breakpoints
+
+  addBreakpoint(addr: number): void {
+    const ci = this.cacheIndex(addr);
+    if (ci < 0) throw new RangeError(`breakpoint address 0x${addr.toString(16)} is not in flash or SRAM`);
+    const cache = this.bus.cache;
+    cache.bp[ci] = 1;
+    if (cache.op[ci] !== 0) cache.op[ci] = cache.op[ci]! | BP_FLAG;
+  }
+
+  removeBreakpoint(addr: number): void {
+    const ci = this.cacheIndex(addr);
+    if (ci < 0) return;
+    const cache = this.bus.cache;
+    cache.bp[ci] = 0;
+    cache.op[ci] = cache.op[ci]! & ~BP_FLAG;
+  }
+
+  // ----------------------------------------------------- bus convenience
+
+  /** Memory read with fault reporting for the slow paths; returns −1 on fault (strict mode). */
+  busRead(addr: number, width: number): number {
+    const v = this.bus.read(addr, width);
+    return this.bus.status === BusStatus.OK ? v : -1;
+  }
+
+  // ------------------------------------------------------------- state
+
+  saveState(): CpuSnapshot {
+    return {
+      regs: Array.from(this.regs),
+      pc: this.pc,
+      cycles: this.cycles,
+      state: this.state,
+      haltReason: this.haltReason,
+      mie: this.mie,
+      mpie: this.mpie,
+      mpop: this.mpop,
+      mppop: this.mppop,
+      mtvec: this.mtvec,
+      mscratch: this.mscratch,
+      mepc: this.mepc,
+      mcause: this.mcause,
+      mtval: this.mtval,
+      intsyscr: this.intsyscr,
+      dbgmcuCr: this.dbgmcuCr,
+      dcsr: this.dcsr,
+      dpc: this.dpc,
+      dscratch0: this.dscratch0,
+      dscratch1: this.dscratch1,
+      irqPending: this.irqPending,
+      wakePending: this.wakePending,
+      irqNumber: this.irqNumber,
+      bpSkipPc: this.bpSkipPc,
+    };
+  }
+
+  loadState(s: CpuSnapshot): void {
+    this.regs.set(s.regs);
+    this.pc = s.pc;
+    this.cycles = s.cycles;
+    this.state = s.state;
+    this.haltReason = s.haltReason;
+    this.mie = s.mie;
+    this.mpie = s.mpie;
+    this.mpop = s.mpop;
+    this.mppop = s.mppop;
+    this.mtvec = s.mtvec;
+    this.mscratch = s.mscratch;
+    this.mepc = s.mepc;
+    this.mcause = s.mcause;
+    this.mtval = s.mtval;
+    this.intsyscr = s.intsyscr;
+    this.dbgmcuCr = s.dbgmcuCr;
+    this.dcsr = s.dcsr;
+    this.dpc = s.dpc;
+    this.dscratch0 = s.dscratch0;
+    this.dscratch1 = s.dscratch1;
+    this.irqPending = s.irqPending;
+    this.wakePending = s.wakePending;
+    this.irqNumber = s.irqNumber;
+    this.bpSkipPc = s.bpSkipPc;
+    // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
+    this.bus.cache.clear();
+  }
+}

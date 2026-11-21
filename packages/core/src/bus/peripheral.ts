@@ -1,0 +1,62 @@
+// Peripheral interface on the bus (ZADANI.md §5.4).
+
+export interface Peripheral {
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
+  read8(offset: number): number;
+  read16(offset: number): number;
+  read32(offset: number): number;
+  write8(offset: number, value: number): void;
+  write16(offset: number, value: number): void;
+  write32(offset: number, value: number): void;
+  /** Debugger read without side effects (ZADANI.md §10.1). */
+  peek8(offset: number): number;
+  peek16(offset: number): number;
+  peek32(offset: number): number;
+  reset(): void;
+  /** Plain data (numbers, strings, arrays, typed arrays) for snapshots (ZADANI.md §5.2 bod 7). */
+  saveState(): unknown;
+  loadState(state: unknown): void;
+}
+
+/**
+ * Convenience base class for 32-bit register blocks: 8/16-bit accesses are
+ * composed from `read32` / `write32` (read-modify-write through `peek32`).
+ * Registers with side effects on read or write must override the narrow
+ * accessors (ZADANI.md §5.4).
+ */
+export abstract class Peripheral32 implements Peripheral {
+  abstract readonly name: string;
+  abstract readonly base: number;
+  abstract readonly size: number;
+  abstract read32(offset: number): number;
+  abstract write32(offset: number, value: number): void;
+  abstract peek32(offset: number): number;
+  abstract reset(): void;
+  abstract saveState(): unknown;
+  abstract loadState(state: unknown): void;
+
+  read8(offset: number): number {
+    return (this.read32(offset & ~3) >>> ((offset & 3) << 3)) & 0xff;
+  }
+  read16(offset: number): number {
+    return (this.read32(offset & ~3) >>> ((offset & 2) << 3)) & 0xffff;
+  }
+  write8(offset: number, value: number): void {
+    const sh = (offset & 3) << 3;
+    const w = offset & ~3;
+    this.write32(w, ((this.peek32(w) & ~(0xff << sh)) | ((value & 0xff) << sh)) | 0);
+  }
+  write16(offset: number, value: number): void {
+    const sh = (offset & 2) << 3;
+    const w = offset & ~3;
+    this.write32(w, ((this.peek32(w) & ~(0xffff << sh)) | ((value & 0xffff) << sh)) | 0);
+  }
+  peek8(offset: number): number {
+    return (this.peek32(offset & ~3) >>> ((offset & 3) << 3)) & 0xff;
+  }
+  peek16(offset: number): number {
+    return (this.peek32(offset & ~3) >>> ((offset & 2) << 3)) & 0xffff;
+  }
+}
