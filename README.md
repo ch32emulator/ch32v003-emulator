@@ -42,7 +42,10 @@ Poznámky:
 | `pnpm test` | testy všech balíčků (Vitest) |
 | `pnpm lint` | ESLint (včetně tvrdých pravidel pro `packages/core`) |
 | `pnpm typecheck` | TypeScript (`strict`) |
-| `pnpm dev` | Electron aplikace ve vývojovém režimu |
+| `pnpm dev` | Electron aplikace ve vývojovém režimu (`EMU_ELF=firmware/prebuilt/blink.elf pnpm dev` načte firmware) |
+| `pnpm gen:dispatch` | přegeneruje horké smyčky CPU ze šablony (`check:generated` v CI hlídá, že jsou aktuální) |
+| `pnpm --filter @ch32v003/core bench` | benchmarky (`bench:bus`, `bench:time`), výsledky v `docs/BENCHMARKS.md` |
+| `node scripts/calibration-import.mjs <log>` | import protokolu měření na čipu (`docs/CALIBRATION.md`) |
 
 ## Struktura
 

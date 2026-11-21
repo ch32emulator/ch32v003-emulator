@@ -35,3 +35,17 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Možnosti:** (a) zůstat u vlastní sady; (b) v pozdější fázi (např. při M16) vygenerovat ACT4 ELF pro `rv32e` jednorázově, uložit je do repa a spouštět je v emulátoru jako další regresní sadu.
 - **Doporučení:** (b) po M2 jako nepovinný úkol; rozhodnutí je na zadavateli.
 - **Blokuje:** nic.
+
+### Q-004: Reset hodnota `RCC_CFGR0` a HCLK po resetu (rozpor zadání × TRM)
+- **Stav:** otevřená (neblokuje; implementováno podle zadání)
+- **Kontext:** ZADANI.md říká, že po resetu je `RCC_CFGR0 = 0x00000020` (HPRE = /3, HCLK = 8 MHz) „podle TRM“. TRM V1.3 (zrcadlo `wuxx/nanoCH32V003`, `CH32V003RM_EN.PDF`, tab. 3-1 a kap. 3.4.2: HPRE reset 0000 = „prescaler off“) a datasheet (kap. 3.3.3: „After the clock is not configured or reset, the internal 24MHz RC oscillator is used as the default CPU clock“) uvádějí **0x00000000, tedy 24 MHz**. Můžete mít novější verzi TRM, nebo se skutečný křemík liší od dokumentace (v ch32fun se `SysTick->CTLR = 1` zapisuje před `SystemInit`, takže to na běh firmwaru vliv nemá).
+- **Možnosti:** (a) ponechat 8 MHz (zadání, nyní); (b) přepnout na 24 MHz (TRM V1.3 + datasheet); (c) ověřit na čipu: `calibration.elf` nyní vypíše `HWCHECK.RESET_STATE … rcc ctlr=… cfgr0=… rstsckr=…` zachycené na první instrukci po resetu.
+- **Doporučení:** (c), pak podle výsledku přepsat jedinou konstantu `RCC_CFGR0_RESET` v `packages/core/src/peripherals/rcc.ts` a upravit testy „8 MHz po resetu“.
+- **Blokuje:** nic (SystemInit i `blink` fungují stejně; mění se jen délka úvodní části startu a časová osa do první změny frekvence).
+
+### Q-005: Doba zachycení PLL
+- **Stav:** otevřená (neblokuje)
+- **Kontext:** datasheet doby náběhu HSI (10 µs), HSE (≤ 2 ms) a LSI (80 µs) uvádí, **dobu zachycení PLL ne**. Použito 100 µs (odhad, A-028) s rozsahem 20–200 µs pro režim variací.
+- **Možnosti:** ponechat odhad, nebo změřit (`SysTick` mezi zápisem `PLLON` a `PLLRDY`; přidám případ do kalibračního firmwaru při dalším rozšíření).
+- **Doporučení:** změřit v etapě 2 kalibračního firmwaru (M6).
+- **Blokuje:** nic.

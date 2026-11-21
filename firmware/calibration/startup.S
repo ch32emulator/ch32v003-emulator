@@ -12,6 +12,7 @@
 #   +0x40 .. +0x4f  first 16 bytes of SRAM (before any initialisation)
 #   +0x50, +0x54    "survived" marker words written by main() before SYSRESET
 #   +0x58           1 if the marker was found after this reset (SRAM contents preserved)
+#   +0x5c, +0x60, +0x64  RCC_CTLR, RCC_CFGR0, RCC_RSTSCKR as they were at reset
 
 	.option arch, +zicsr
 	.set CAPTURE, 0x780            # offset from 0x2000_0000 (fits a 12-bit immediate)
@@ -72,6 +73,14 @@ handle_reset:
 	sw    t2,  CAPTURE+0x48(t0)
 	lw    t2, 12(t0)
 	sw    t2,  CAPTURE+0x4c(t0)
+	# RCC state at reset (docs/QUESTIONS.md Q-004: is HCLK 8 MHz (CFGR0 = 0x20) or 24 MHz (0) after reset?)
+	lui   t1, 0x40021
+	lw    t2, 0(t1)
+	sw    t2,  CAPTURE+0x5c(t0)    # RCC_CTLR
+	lw    t2, 4(t1)
+	sw    t2,  CAPTURE+0x60(t0)    # RCC_CFGR0
+	lw    t2, 0x24(t1)
+	sw    t2,  CAPTURE+0x64(t0)    # RCC_RSTSCKR
 	# was the marker preserved across this reset?
 	lw    t1, CAPTURE+0x50(t0)
 	lw    t2, CAPTURE+0x54(t0)

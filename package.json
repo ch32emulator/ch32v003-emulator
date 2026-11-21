@@ -14,7 +14,9 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
-    "check:calibration": "node scripts/check-calibration-disasm.mjs"
+    "check:calibration": "node scripts/check-calibration-disasm.mjs",
+    "gen:dispatch": "node scripts/gen-dispatch.mjs",
+    "check:generated": "node scripts/gen-dispatch.mjs --check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

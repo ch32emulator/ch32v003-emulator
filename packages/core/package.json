@@ -11,6 +11,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
-    "bench": "node ../../scripts/run-bench.mjs bench/dispatch.bench.ts"
+    "bench": "node ../../scripts/run-bench.mjs bench/dispatch.bench.ts",
+    "bench:bus": "node ../../scripts/run-bench.mjs bench/bus.bench.ts",
+    "bench:time": "node ../../scripts/run-bench.mjs bench/time.bench.ts"
   }
 }

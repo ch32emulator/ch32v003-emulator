@@ -19,9 +19,12 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-007', title: 'Values of mimpid / mvendorid / mhartid', hwCase: 'HWCHECK.IDREGS' },
   { id: 'A-008', title: 'Read of an unmapped address returns 0, write is ignored', hwCase: 'HWCHECK.UNMAPPED' },
   { id: 'A-013', title: 'Board time resolution 1 ns, floor rounding, ordering key', hwCase: '—' },
+  { id: 'A-028', title: 'Variation ranges and nominal start-up times (HSI, HSE, PLL)', hwCase: 'HWCHECK.CLOCKS (M16)' },
   { id: 'A-021', title: 'mtvec: unaligned base and MODE1 interpretation', hwCase: 'HWCHECK.MTVEC' },
   { id: 'A-022', title: 'Debug CSRs (dcsr, dpc, dscratch0/1) accessed from M-mode', hwCase: 'HWCHECK.DEBUGCSR' },
   { id: 'A-023', title: 'XW encodings and semantics (LLVM, not the manual)', hwCase: 'HWCHECK.XW' },
+  { id: 'A-031', title: 'RCC_CFGR0 reset value: 0x20 (HCLK 8 MHz) per ZADANI.md vs 0 (24 MHz) per TRM V1.3', hwCase: 'HWCHECK.RESET_STATE' },
+  { id: 'A-032', title: 'SysTick: CNT derived from cycles, STRE period CMP+1, CNTIF set at CNT == CMP', hwCase: 'CAL.SYSTICK (stage 2)' },
   { id: 'A-029', title: 'mret sets MPIE to 1 (standard RISC-V; manual silent)', hwCase: 'HWCHECK.MRET' },
   { id: 'A-030', title: 'Fetch from a non-executable address raises instruction access fault (exception 1)', hwCase: 'HWCHECK.FETCHFAULT' },
 ];
@@ -47,20 +50,40 @@ export class WarningLog {
   readonly records: WarningRecord[] = [];
   onNew: ((record: WarningRecord) => void) | null = null;
 
+  private lastId = '';
+  private lastChip: string | undefined;
+  private lastPc: number | undefined;
+  private last: WarningRecord | null = null;
+
   warn(id: string, message: string, chipId?: string, pc?: number): void {
+    // Repeated warnings of one instruction (a polling loop) take this cheap path: no key string is built.
+    const last = this.last;
+    if (last !== null && id === this.lastId && chipId === this.lastChip && pc === this.lastPc) {
+      last.count++;
+      return;
+    }
     const key = `${id}|${chipId ?? ''}|${pc ?? ''}`;
     const existing = this.byKey.get(key);
     if (existing) {
       existing.count++;
+      this.last = existing;
+      this.lastId = id;
+      this.lastChip = chipId;
+      this.lastPc = pc;
       return;
     }
     const rec: WarningRecord = { id, chipId, pc, message, count: 1 };
+    this.last = rec;
+    this.lastId = id;
+    this.lastChip = chipId;
+    this.lastPc = pc;
     this.byKey.set(key, rec);
     this.records.push(rec);
     this.onNew?.(rec);
   }
 
   clear(): void {
+    this.last = null;
     this.byKey.clear();
     this.records.length = 0;
   }

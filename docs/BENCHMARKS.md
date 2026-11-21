@@ -10,15 +10,51 @@ Výsledky měření výkonu (ZADANI.md §13). Stroj: Intel Core i7-3770 @ 3,4 GH
 |---|---|---|---|
 | instrukční | 32 bit | **50 MIPS** | 27 MIPS |
 | instrukční | 16 bit (RVC) | **52 MIPS** | 27 MIPS |
-| kalibrovaný | 32 bit | **52 MIPS** | 27 MIPS |
-| kalibrovaný | 16 bit (RVC) | **52 MIPS** | 27 MIPS |
+| kalibrovaný (v M1 jen výkonná část, bez fetch) | 32 bit | **52 MIPS** | 27 MIPS |
+| kalibrovaný (v M1 jen výkonná část, bez fetch) | 16 bit (RVC) | **52 MIPS** | 27 MIPS |
 
-**Volba: varianta A** (jedna horká funkce se `switch` přes husté číselné kódy s literálními `case` štítky). Je téměř 2× rychlejší než B (volání handleru přes pole funkcí + stav v polích objektu místo v lokálních proměnných). Obě varianty jsou ve shodě (430 náhodných programů, `dispatch-variants.test.ts`).
-
-Kalibrovaný model je v M1 stejně rychlý jako instrukční: takty instrukce se předpočítají do záznamu cache (`cyc`, `cyc2`) při dekódování, za běhu se jen přičítají.
+**Volba: varianta A** (jedna horká funkce se `switch` přes husté číselné kódy s literálními `case` štítky). Je téměř 2× rychlejší než B (volání handleru přes pole funkcí + stav v polích objektu místo v lokálních proměnných). Obě varianty byly ve shodě (430 náhodných programů včetně výjimek). Varianta B po rozhodnutí z kódu zmizela; je k nalezení v gitu na tagu `m1` (`packages/core/src/cpu/cpuDispatchB.ts`, `test/dispatch-variants.test.ts`).
 
 Poznámky k výkonu (nejsou splněním žádného prahu, jen podklad pro pozdější ladění):
 - 50 MIPS odpovídá zhruba reálné rychlosti jednoho čipu (≈ 40 MIPS při 48 MHz). Mikroměření na tomto stroji: prázdná smyčka s třemi čtenými `Int32Array` 3 ns/iteraci; `switch` se 50 literálními případy 4–7 ns/iteraci (V8 pro takový `switch` nedělá skokovou tabulku s konstantní cenou); zbytek dělá osm paralelních typovaných polí záznamu cache.
 - Náměty na zrychlení (zatím neprovedeno): balit záznam cache do jednoho `Int32Array` se 4 slovy (3 načtení místo 8), fúze častých dvojic instrukcí, vynechání kontroly regionu pro PC ve flash. Změna je interní (nemění API ani chování), takže se dá udělat kdykoli.
 
-(M2: rychlá cesta sběrnice s přerušitelným čtením, převod takty ↔ čas, model časování s fetch.)
+
+## M2: instrukční a kalibrovaný model, rychlá cesta sběrnice, čas
+
+`pnpm --filter @ch32v003/core bench` (stejná smyčka jako výše, `BENCH_RUNS=2`):
+
+| Model časování | Forma | Výkon |
+|---|---|---|
+| instrukční (`runFast`) | 32 bit | 48 MIPS |
+| instrukční (`runFast`) | 16 bit (RVC) | 54 MIPS |
+| kalibrovaný (`runCal`) | 32 bit | 18 MIPS |
+| kalibrovaný (`runCal`) | 16 bit (RVC) | 24 MIPS |
+
+- Horká smyčka se generuje ze šablony (`dispatch.template.txt`, `scripts/gen-dispatch.mjs`) na dvě funkce: **instrukční model nesmí platit za kód fetch a datových čekacích taktů**. Jedna společná funkce se oběma částmi běžela o čtvrtinu pomaleji i v instrukčním modelu (víc živých hodnot, než je registrů).
+- Kalibrovaný model je 2–3× pomalejší než instrukční: výpočet předvýběru (stav ve `Float64Array`, kruhy příchodů a spotřeby) se provádí u každé instrukce. Volání metody modelu z horké smyčky bylo ještě horší (−40 % samo o sobě), proto je výpočet vložený (inline). **Kalibrovaný model je výchozí, takže jeden čip v běhu naplno zvládá zhruba 0,5× reálného času** (pro firmware, který většinu času spí nebo čeká na přerušení, je to v pořádku; nejhorší případ jsou aktivní čekací smyčky na SysTick).
+- Náměty na zrychlení (neprovedeno): (1) držet skalární stav předvýběru v lokálních proměnných smyčky a zapisovat ho zpět jen při výstupu (odstraní řetěz store→load přes pole), (2) předpočítat chování rovných bloků, (3) rozpoznat a přeskočit čekací smyčky na SysTick (idle-loop detection), (4) balit záznam cache do jednoho `Int32Array`.
+
+**Rychlá cesta sběrnice s přerušitelným čtením** (`pnpm --filter @ch32v003/core bench:bus`, smyčka 2 načtení + 2 zápisy + `addi` + `bne`, 120 M instrukcí, nejlepší ze 3):
+
+| Přístup | Výkon |
+|---|---|
+| SRAM (načtení i zápis) | 55 MIPS |
+| flash (načtení, zápisy do SRAM) | 48 MIPS |
+| periferie bez háčku `syncCheck` | 39 MIPS |
+| periferie s háčkem `syncCheck` | 30 MIPS |
+
+Mechanismus (volitelná metoda `syncCheck(offset, width, bus)` periferie, volaná v `Bus.read` před jakýmkoli vedlejším efektem) se projeví **jen v pomalé cestě periferií** a jen u periferií, které háček mají (vstupy, od M4). Rychlá cesta flash/SRAM je beze změny (55 MIPS proti 50–56 MIPS v benchmarku dispatch z M1).
+
+**Převod takty ↔ čas** (`pnpm --filter @ch32v003/core bench:time`, 5 M volání):
+
+| Varianta | Cena |
+|---|---|
+| `scaleCyclesToNs`, přesný rozklad v `number` | 42 ns |
+| totéž v `BigInt` | 107 ns |
+| `TimeBase.timeOf` (3 úseky, binární hledání) | 55 ns |
+| `TimeBase.firstCycleAtOrAfter` (odhad + ověření přes `timeOf`) | 105 ns |
+
+**Volba: rozklad v `number`** (2,5× rychlejší než `BigInt`, stejná přesnost; ověřeno vlastnostním testem proti `BigInt`, včetně horní meze rozsahu).
+
+Benchmark desky 1, 2, 10 a 20 čipů a paralelních sérií přibude v M8/M9.

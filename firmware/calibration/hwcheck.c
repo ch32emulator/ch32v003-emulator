@@ -213,6 +213,7 @@ static void print_capture(const char *tag) {
 	for (int i = 0; i < 15; i++) printf(" x%d=%08x", i + 1, (unsigned)c[i]);
 	printf("\nHWCHECK.RESET_STATE %s ramsum=%08x sample=%08x,%08x,%08x,%08x marker-survived=%d\n", tag, (unsigned)c[15],
 	       (unsigned)c[16], (unsigned)c[17], (unsigned)c[18], (unsigned)c[19], (int)c[22]);
+	printf("HWCHECK.RESET_STATE %s rcc ctlr=%08x cfgr0=%08x rstsckr=%08x\n", tag, (unsigned)c[23], (unsigned)c[24], (unsigned)c[25]);
 }
 
 /* Called early in main(): if this boot follows our own SYSRESET, print its capture and stop. */

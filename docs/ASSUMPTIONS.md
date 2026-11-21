@@ -15,8 +15,6 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 
 ## Záznamy
 
-(Záznamy A-008 a A-013 přibudou v M2.)
-
 ### A-001: Nezarovnaný load/store
 - **Popis:** Manuál QingKe V2 (tab. 2-1) uvádí výjimky 4 (load misaligned) a 6 (store misaligned), ale nepopisuje, zda jádro nezarovnaný přístup skutečně odmítne nebo ho obslouží.
 - **Zvolené chování:** Každý load/store s adresou nezarovnanou na šířku přístupu vyvolá výjimku 4 / 6, `mtval` = adresa, `mepc` = PC instrukce, bez zápisu do `rd` a bez zápisu do paměti.
@@ -47,7 +45,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 
 ### A-005: Struktura a hodnoty modelu časování; viditelnost zápisu do RAM pro fetch
 - **Popis:** Manuál uvádí jen dvoustupňovou pipeline a statickou predikci skoků, žádné počty taktů. Model je řízený tabulkou `ch32v003.timing.json`, struktura v kódu (ZADANI.md §5.11); každá hodnota má `source` (`measured`/`published`/`estimate`) a `ref`. Zápis do SRAM je pro fetch viditelný hned u další instrukce (reálné jádro může mít předvýběr; `examples/self_modify_code` proto používá `fence`).
-- **Zvolené chování:** M1: výkonná část (třídy operací, penalizace provedeného skoku, vstup do výjimky). Hodnoty: komprimovaná ALU 1 takt (published, CaiB), ostatní odhady dokud zadavatel neprovede měření etapy 1 (Q-002). Fetch a datové přístupy: M2.
+- **Zvolené chování:** M1: výkonná část (třídy operací, penalizace provedeného skoku, vstup do výjimky). M2: **fetch** (předvýběr s hloubkou, čas slova podle oblasti a `FLASH->ACTLR`, restart proudu při každém provedeném skoku, instrukce začíná, když dorazila všechna její slova) a **datové přístupy** (čekací takty podle oblasti: SRAM, flash, APB, AHB, PFIC/SysTick, debug modul). Nemodeluje se souběh datových přístupů a fetch na stejné sběrnici (možné rozšíření podle měření, §5.11.4). Hodnoty: komprimovaná ALU 1 takt a čas slova flash při 48 MHz (2 takty) z CaiB (published), ostatní odhady dokud zadavatel neprovede měření etapy 1 (Q-002).
 - **Zdroj nejistoty:** CaiB/CH32V003-Architecture-Exploration, `examples/function_in_ram` (komentář), `examples/self_modify_code`.
 - **Ověření na HW:** `CAL.*` (etapa 1), `docs/TIMING.md`.
 - **Výsledek ověření:** neověřeno (do M16)
@@ -106,5 +104,40 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Ignoruje se s varováním `W-FLASHWRITE`, v přísném režimu access fault 7. Programování flash řeší M14 (FLASH periferie).
 - **Zdroj nejistoty:** TRM (FLASH), zadání §10.1.
 - **Ověření na HW:** —
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-008: Čtení nenamapované adresy
+- **Popis:** Manuál nepopisuje chování CPU při přístupu na adresu bez paměti nebo periferie (mimo access fault v tab. 2-1).
+- **Zvolené chování:** Tolerantně čtení vrátí 0, zápis se ignoruje a vznikne varování `A-008` (deduplikované). Přísně nastane přesný access fault 5 / 7 s adresou v `mtval` (A-006). Zápis CPU do flash bez řadiče FLASH se chová stejně (varování `W-FLASHWRITE`).
+- **Zdroj nejistoty:** QingKe manuál kap. 2.1 (tab. 2-1).
+- **Ověření na HW:** `HWCHECK.UNMAPPED` (`lw` / `sw` na `0x50000000`).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-013: Rozlišení času desky, zaokrouhlení, pořadí událostí (návrh)
+- **Popis:** Čas desky je celé číslo v nanosekundách (`number`, rozsah 2⁵³ ns ≈ 104 dní). Převod taktů na čas je po částech lineární (úsek na každou frekvenci HCLK), `timeOf(c) = startTimeNs + floor((c − startCycle) × 10⁹ / freqHz)` počítané přesně bez `BigInt` (zbytek + dělení po třech číslicích základu 1000). `firstCycleAtOrAfter(t)` je definovaná výhradně přes `timeOf`.
+- **Zvolené chování:** (1) Rozlišení 1 ns je asi 1/20 taktu při 48 MHz; pořadí událostí ve stejné nanosekundě určuje klíč `(čas, index, pořadí)` (M8). (2) **Instrukce přistupuje ke sběrnici v čase svého začátku**; začátek je poté, co dorazila všechna její slova z předvýběru (instrukce se zdrženou fetchí začne později a hranice dávky se vztahuje k tomuto začátku; zdržená instrukce se u limitu nespustí a stav modelu zůstane nezměněn). (3) Změna HCLK začíná nový úsek na taktu, ve kterém běží zapisující instrukce (její začátek). (4) Doba náběhu oscilátorů a PLL je ve skutečném čase (ns), ne v taktech: při změně frekvence se naplánované události přepočítají. (5) Při překročení rozsahu se deska zastaví s důvodem `timeRange`.
+- **Zdroj nejistoty:** vlastní rozhodnutí (ZADANI.md §6.2).
+- **Ověření na HW:** — (jde o konvenci emulátoru)
+- **Výsledek ověření:** —
+
+### A-028: Rozsahy variací a nominální doby náběhu (částečně, rozsahy variací v M8)
+- **Popis:** Nominální doby náběhu v hodinové konfiguraci čipu: HSI 10 µs (datasheet tab. 3-11 `tSU(HSI)`), HSE 2 ms (datasheet tab. 3-10 `tSU(HSE)`, maximum, typ. hodnota není uvedena), LSI 80 µs (tab. 3-12). **Doba zachycení PLL datasheet neuvádí**; nominálně 100 µs (odhad; řádově jako u srovnatelných RC PLL, rozsah 20–200 µs).
+- **Zvolené chování:** Hodnoty jsou v `DEFAULT_CLOCK` (`packages/core/src/peripherals/rcc.ts`); rozsahy pro režim variací (§6.8) přibudou v M8.
+- **Zdroj nejistoty:** CH32V003 Datasheet V1.1 kap. 3.3.6; PLL: odhad.
+- **Ověření na HW:** `HWCHECK.CLOCKS` (M16: změřit dobu `PLLRDY` po `PLLON`).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-031: Reset hodnota `RCC_CFGR0` (HCLK po resetu)
+- **Popis:** ZADANI.md (§5.8, §6.2, §8.1) uvádí `RCC_CFGR0` po resetu `0x00000020` (HPRE = 0010: HCLK = HSI/3 = 8 MHz) s odkazem na TRM. **TRM V1.3 (tab. 3-1, kap. 3.4.2) i datasheet (kap. 3.3.3: „24MHz RC oscillator is used as the default CPU clock“) uvádějí `0x00000000`, tj. 24 MHz.** Viz Q-004.
+- **Zvolené chování:** Platí hodnota ze zadání (`RCC_CFGR0_RESET = 0x20` v `rcc.ts`) a testy HCLK 8 MHz po resetu. Změna je jedna konstanta.
+- **Zdroj nejistoty:** rozpor zadání × TRM/datasheet (zrcadlo TRM V1.3: github.com/wuxx/nanoCH32V003/doc/CH32V003RM_EN.PDF).
+- **Ověření na HW:** `HWCHECK.RESET_STATE` (kalibrační firmware zachytí `RCC_CTLR`, `RCC_CFGR0`, `RCC_RSTSCKR` na první instrukci po resetu).
+- **Výsledek ověření:** neověřeno (do M16, ale lze dříve z měření etapy 1)
+
+### A-032: Sémantika SysTick
+- **Popis:** TRM (kap. 6.5.4) popisuje registry `CTLR`, `SR`, `CNT`, `CMP`, nepopisuje přesně periodu při `STRE`, fázi děličky /8 ani okamžik nastavení `CNTIF`.
+- **Zvolené chování:** `CNT` se odvozuje z čítače taktů: po nastavení `STE` počítá od aktuální hodnoty, jeden tik na takt (`STCLK = 1`) nebo na 8 taktů (fáze děličky vychází z posledního zápisu `CTLR`/`CNT`). `CNTIF` se nastaví, když `CNT` dosáhne `CMP` (viditelné pro instrukce začínající od tohoto taktu); bez `STRE` čítač pokračuje (přetéká v 2³²), s `STRE` se po dosažení `CMP` o jeden tik později vrátí na 0 (perioda `CMP + 1` tiků). `CNTIF` se maže zápisem 0, zápis 1 je bez účinku. `SWIE` nastaví čekající SW přerušení (14).
+- **Zdroj nejistoty:** TRM kap. 6.5.4.
+- **Ověření na HW:** `CAL.SYSTICK` (etapa 2, M6).
 - **Výsledek ověření:** neověřeno (do M16)
 
