@@ -3,8 +3,9 @@ import { WarningLog } from '../../src/assumptions';
 import { Bus } from '../../src/bus/bus';
 import { FLASH_SIZE, RAM_BASE, RAM_SIZE } from '../../src/bus/memmap';
 import { Cpu, StopReason } from '../../src/cpu/cpu';
-import type { RunFunction } from '../../src/cpu/cpu';
-import { runA } from '../../src/cpu/cpuDispatchA';
+import type { RunFunctions } from '../../src/cpu/cpu';
+import { runCal } from '../../src/cpu/cpuDispatchCal';
+import { runFast } from '../../src/cpu/cpuDispatchFast';
 import { Scheduler } from '../../src/scheduler/scheduler';
 import { CalibratedTimingModel, InstructionTimingModel } from '../../src/timing/model';
 import type { TimingModel } from '../../src/timing/model';
@@ -19,7 +20,7 @@ export interface Rig {
 }
 
 export interface RigOptions {
-  run?: RunFunction;
+  run?: RunFunctions;
   strict?: boolean;
   timing?: 'instruction' | 'calibrated' | TimingModel;
   haltOnEbreak?: boolean;
@@ -33,7 +34,7 @@ export function makeRig(opts: RigOptions = {}): Rig {
   const t = opts.timing ?? 'instruction';
   const timing: TimingModel =
     t === 'instruction' ? new InstructionTimingModel() : t === 'calibrated' ? new CalibratedTimingModel(defaultTimingTable()) : t;
-  const cpu = new Cpu(bus, sched, timing, opts.run ?? runA, {
+  const cpu = new Cpu(bus, sched, timing, opts.run ?? { fast: runFast, cal: runCal }, {
     strict: opts.strict ?? false,
     haltOnEbreak: opts.haltOnEbreak ?? false,
     xw: opts.xw ?? true,

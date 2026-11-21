@@ -15,7 +15,7 @@ function newRig(prog: number[]): Rig {
 
 /** Everything that defines a chip in M1: CPU, scheduler queue, SRAM. */
 function chipState(rig: Rig) {
-  return { cpu: rig.cpu.saveState(), sched: rig.sched.saveState(), ram: Array.from(rig.bus.ram8) };
+  return { cpu: rig.cpu.saveState(), sched: rig.sched.saveState(), timing: rig.cpu.getTimingModel().saveState(), ram: Array.from(rig.bus.ram8) };
 }
 
 describe('independent instances (ZADANI.md §5.2 bod 6)', () => {
@@ -68,6 +68,7 @@ describe('save / load state (ZADANI.md §5.2 bod 7)', () => {
       const b = newRig(prog); // a fresh instance, restored from the snapshot
       b.cpu.loadState(snap.cpu);
       b.sched.loadState(snap.sched);
+      b.cpu.getTimingModel().loadState(snap.timing);
       b.bus.ram8.set(snap.ram);
       b.cpu.runUntil(total);
 
@@ -98,6 +99,7 @@ describe('save / load state (ZADANI.md §5.2 bod 7)', () => {
     b.sched.reset();
     b.cpu.loadState(snap.cpu);
     b.sched.loadState(snap.sched);
+    b.cpu.getTimingModel().loadState(snap.timing);
     b.cpu.runUntil(1000);
     expect(chipState(b)).toEqual(chipState(a));
     expect(b.cpu.mcause >>> 0).toBe(0x8000000c);

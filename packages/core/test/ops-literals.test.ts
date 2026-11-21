@@ -6,10 +6,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Op } from '../src/cpu/ops';
 
-const src = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/cpu/cpuDispatchA.ts'), 'utf8');
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/cpu');
+const sources = ['dispatch.template.txt', 'cpuDispatchFast.ts', 'cpuDispatchCal.ts'].map((f) => readFileSync(path.join(dir, f), 'utf8'));
 
-describe('cpuDispatchA case labels', () => {
-  it('every `case N: // NAME` matches Op.NAME', () => {
+describe('hot loop case labels', () => {
+  it.each([0, 1, 2])('every `case N: // NAME` matches Op.NAME (source %i)', (i) => {
+    const src = sources[i]!;
     const re = /case (\d+):\s*\{?\s*\/\/\s*([A-Z0-9_]+)/g;
     const seen = new Map<string, number>();
     let m: RegExpExecArray | null;

@@ -78,8 +78,13 @@ export interface CpuSnapshot {
   readonly bpSkipPc: number;
 }
 
-/** Dispatch variant (ZADANI.md §5.7): selected once, `A` is the `switch` loop. */
+/** A hot loop (`runFast`: instruction model, `runCal`: calibrated model; ZADANI.md §5.7). */
 export type RunFunction = (cpu: Cpu, limit: number) => number;
+
+export interface RunFunctions {
+  readonly fast: RunFunction;
+  readonly cal: RunFunction;
+}
 
 export class Cpu {
   /** x0–x15 plus the sink register at index 16 (ZADANI.md §5.5). */
@@ -124,6 +129,11 @@ export class Cpu {
   stopAt = 0;
   /** `limit` of the running `runUntil`. */
   runLimit = 0;
+  /**
+   * Set when `runUntil` returned `LIMIT` because the next instruction, stalled by instruction fetch,
+   * would only START at or after the limit: the cycle at which it will start (otherwise 0).
+   */
+  stallStart = 0;
 
   strict: boolean;
   xw: boolean;
@@ -135,7 +145,7 @@ export class Cpu {
   private timing: TimingModel;
   private readonly warnings: WarningLog;
   private readonly dec = new Decoded();
-  private run: RunFunction;
+  private readonly runs: RunFunctions;
   /** Cycles added to every taken branch/jump (copied from the timing model). */
   private takenPenalty = 0;
   /** Cycles charged for entering a synchronous exception (from the timing model). */
@@ -145,13 +155,13 @@ export class Cpu {
     bus: Bus,
     sched: Scheduler,
     timing: TimingModel,
-    run: RunFunction,
+    runs: RunFunctions,
     cfg: CpuConfig = {},
   ) {
     this.bus = bus;
     this.sched = sched;
     this.timing = timing;
-    this.run = run;
+    this.runs = runs;
     this.warnings = bus.warnings;
     this.strict = cfg.strict ?? false;
     this.xw = cfg.xw ?? true;
@@ -174,6 +184,7 @@ export class Cpu {
     this.irqPending = false;
     this.wakePending = false;
     this.bpSkipPc = -1;
+    this.timing.resetFetch();
     // dbgmcuCr and the debug CSRs are not reset (debug module state, A-020 is analogous).
   }
 
@@ -203,7 +214,8 @@ export class Cpu {
   runUntil(limit: number): number {
     if (this.state === CpuState.HALTED) return StopReason.HALTED;
     this.runLimit = limit;
-    return this.run(this, limit);
+    this.stallStart = 0;
+    return (this.timing.fetchEnabled ? this.runs.cal : this.runs.fast)(this, limit);
   }
 
   /** `stopAt` for the hot loop: −1 forces a visit of `service` (interrupt takeable). */
@@ -606,6 +618,7 @@ export class Cpu {
     this.wakePending = s.wakePending;
     this.irqNumber = s.irqNumber;
     this.bpSkipPc = s.bpSkipPc;
+    // (the timing model state is restored by the machine)
     // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
     this.bus.cache.clear();
   }

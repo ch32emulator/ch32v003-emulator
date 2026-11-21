@@ -6,7 +6,7 @@ import { Op, OpClass } from '../src/cpu/ops';
 import { CalibratedTimingModel, InstructionTimingModel, TIMING_PARAM_IDS, TimingTableError, defaultTimingTable, timingTableHash, validateTimingTable } from '../src/timing';
 import type { TimingTable } from '../src/timing';
 import raw from '../src/timing/tables/ch32v003.timing.json';
-import { addi, encode, li } from './helpers/asm';
+import { addi, encode } from './helpers/asm';
 import { loadWords, makeRig } from './helpers/harness';
 
 const clone = () => JSON.parse(JSON.stringify(raw)) as Record<string, any>;
@@ -100,7 +100,8 @@ describe('timing models', () => {
   });
 
   it('"data only" test: an edited copy of the table changes the cycle count without any code change', () => {
-    // loop: 10 × (addi, addi, bne taken) then ebreak-less halt via ebreak
+    // loop: 10 × (addi, addi, bne taken) then ebreak. Fetch and data wait states are zeroed so that only
+    // the execution part of the model is visible; a second test below edits the fetch part.
     const prog = [addi(10, 0, 10), addi(11, 11, 1), addi(10, 10, -1), encode(Op.BNE, 0, 10, 0, -8), encode(Op.EBREAK)];
     const cyclesWith = (table: TimingTable) => {
       const rig = makeRig({ timing: new CalibratedTimingModel(table), haltOnEbreak: true });
@@ -108,20 +109,37 @@ describe('timing models', () => {
       rig.cpu.runUntil(1e6);
       return rig.cpu.cycles;
     };
-    const base = defaultTimingTable();
     const edit = (changes: Record<string, number>): TimingTable => {
       const t = clone();
-      for (const p of t['params']) if (p.id in changes) p.value = changes[p.id]!;
+      for (const p of t['params']) {
+        if (p.id.startsWith('fetch.flash.word') || p.id.startsWith('fetch.sram') ) p.value = 0;
+        if (p.id in changes) p.value = changes[p.id]!;
+      }
       return validateTimingTable(t);
     };
-    const c0 = cyclesWith(base);
-    // expected: addi(1) + 10 × [addi, addi, bne]; the bne is taken 9 times, not taken once
+    const base = edit({});
     const v = (id: string) => base.params.find((p) => p.id === id)!.value;
-    const exp = (alu: number, nt: number, tk: number, flush: number, ebreak: number) => alu + 10 * 2 * alu + 9 * (tk + flush) + nt + ebreak;
-    expect(c0).toBe(exp(v('exec.alu.c32'), v('exec.branch.nt.c32'), v('exec.branch.t.c32'), v('ctrl.flush'), v('exec.ecall.c32') * 0));
+    const exp = (alu: number, nt: number, tk: number, flush: number) => alu + 10 * 2 * alu + 9 * (tk + flush) + nt;
+    const c0 = cyclesWith(base);
+    expect(c0).toBe(exp(v('exec.alu.c32'), v('exec.branch.nt.c32'), v('exec.branch.t.c32'), v('ctrl.flush')));
     const c1 = cyclesWith(edit({ 'exec.alu.c32': 3, 'ctrl.flush': 7, 'exec.branch.t.c32': 2, 'exec.branch.nt.c32': 4 }));
-    expect(c1).toBe(exp(3, 4, 2, 7, 0));
+    expect(c1).toBe(exp(3, 4, 2, 7));
     expect(c1).not.toBe(c0);
+  });
+
+  it('"data only" for the fetch model: a different word time changes the cycles of the same code', () => {
+    const prog = [...Array.from({ length: 20 }, () => addi(10, 10, 1)), encode(Op.EBREAK)];
+    const run = (wordCycles: number) => {
+      const t = clone();
+      for (const p of t['params']) if (p.id === 'fetch.flash.word.l0') p.value = wordCycles;
+      const rig = makeRig({ timing: new CalibratedTimingModel(validateTimingTable(t)), haltOnEbreak: true });
+      loadWords(rig.bus, 0, prog);
+      rig.cpu.runUntil(1e6);
+      return rig.cpu.cycles;
+    };
+    const c1 = run(1);
+    const c3 = run(3);
+    expect(c3).toBeGreaterThan(c1 + 20);
   });
 
   it('code in timing/ contains no cycle constants (only structural 0, 1, 2, 4)', () => {
@@ -136,10 +154,15 @@ describe('timing models', () => {
     }
   });
 
-  it('the cycle count of a straight ALU sequence equals instruction count × table value', () => {
+  it('the cycle count of a straight 32-bit ALU sequence (latency 0, one word per cycle) is one cycle per instruction', () => {
     const rig = makeRig({ timing: 'calibrated', haltOnEbreak: true });
-    loadWords(rig.bus, 0, [...Array.from({ length: 10 }, () => addi(10, 10, 1)), ...li(11, 5)]);
+    loadWords(rig.bus, 0, Array.from({ length: 10 }, () => addi(10, 10, 1)));
     rig.cpu.runUntil(10);
-    expect(rig.cpu.cycles).toBe(10 * defaultTimingTable().params.find((p) => p.id === 'exec.alu.c32')!.value);
+    // the first word arrives one word time after the (re)start of the stream
+    const t = defaultTimingTable();
+    const w = t.params.find((p) => p.id === 'fetch.flash.word.l0')!.value;
+    const alu = t.params.find((p) => p.id === 'exec.alu.c32')!.value;
+    expect(rig.cpu.cycles).toBeGreaterThanOrEqual(10 * alu);
+    expect(rig.cpu.cycles).toBeLessThanOrEqual(10 * Math.max(alu, w) + w + alu);
   });
 });

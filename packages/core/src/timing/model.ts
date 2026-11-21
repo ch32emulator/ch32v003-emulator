@@ -1,26 +1,63 @@
-// TimingModel interface (ZADANI.md §5.11.1): pure function of the decoded
-// instruction and chip state; own state (M2: prefetch buffer) belongs to the
-// chip state and the snapshot.
+// TimingModel interface (ZADANI.md §5.11.1): a function of the decoded instruction and the chip
+// state; its own state (the prefetch buffer) belongs to the chip state and the snapshot.
+import { FLASH_SIZE, RAM_BASE, RAM_SIZE, Region, regionOf } from '../bus/memmap';
 import { OpClass } from '../cpu/ops';
+import { FETCH_RING, FETCH_RING_MASK, FS } from '../cpu/fetchslots';
 import { TimingValues, timingTableHash } from './table';
 import type { TimingTable } from './table';
 
 export type TimingKind = 'instruction' | 'calibrated';
 
+export interface FetchState {
+  /** Scalar state, see `FS`. */
+  fs: number[];
+  arrive: number[];
+  consume: number[];
+}
+
 export interface TimingModelState {
   readonly kind: TimingKind;
+  readonly latency: number;
+  readonly fetch: FetchState | null;
 }
 
 export interface TimingModel {
   readonly kind: TimingKind;
   /** Fingerprint of the timing table; empty for the instruction model. */
   readonly tableHash: string;
+  /** Does the model delay instructions by instruction fetch? (the hot loop skips `fetchStart` otherwise) */
+  readonly fetchEnabled: boolean;
   /** Cycles of the instruction itself for `cls` (an `OpClass`) and form `len` (2 or 4 bytes). */
   execCycles(cls: number, len: number): number;
   /** Extra cycles of every taken branch / jal / jalr / mret (pipeline refill). */
   readonly takenPenalty: number;
   /** Cycles charged for entering a synchronous exception (interrupt latency: M6). */
   readonly trapCycles: number;
+  /**
+   * Cycle at which the instruction at `pc` (length `len`) can start, given that the previous
+   * instruction ended at `now`: waits for the instruction words to arrive from the prefetcher.
+   * Updates the prefetch state. Never earlier than `now`. (The CPU loop performs the same
+   * computation inline on `fs` and the rings; this method is the reference implementation.)
+   */
+  fetchStart(pc: number, len: number, now: number): number;
+  /** Scalar prefetch state (see `FS`), the arrival and consumption rings, and parameters for the inline copy. */
+  readonly fs: Float64Array;
+  readonly arriveRing: Float64Array;
+  readonly consumeRing: Float64Array;
+  readonly fetchDepth: number;
+  /** Cycles per word from flash at the current ACTLR latency. */
+  readonly flashWordCycles: number;
+  readonly sramWordCycles: number;
+  /** Forget the prefetch stream (chip reset). */
+  resetFetch(): void;
+  /** Extra cycles of a data access in the fast paths (constants for SRAM, flash depends on ACTLR). */
+  readonly dataSramLoad: number;
+  readonly dataSramStore: number;
+  readonly dataFlashLoad: number;
+  /** Extra cycles of a data access to `addr` (slow path: peripherals and everything else). */
+  dataCycles(addr: number, isStore: boolean): number;
+  /** FLASH_ACTLR.LATENCY changed (0 or 1). */
+  setFlashLatency(latency: number): void;
   saveState(): TimingModelState;
   loadState(state: TimingModelState): void;
 }
@@ -29,16 +66,38 @@ export interface TimingModel {
 export class InstructionTimingModel implements TimingModel {
   readonly kind = 'instruction' as const;
   readonly tableHash = '';
+  readonly fetchEnabled = false;
   readonly takenPenalty = 0;
   readonly trapCycles = 1;
+  readonly dataSramLoad = 0;
+  readonly dataSramStore = 0;
+  readonly dataFlashLoad = 0;
+  private latency = 0;
   execCycles(_cls: number, _len: number): number {
     return 1;
   }
+  readonly fs = new Float64Array(FS.COUNT);
+  readonly arriveRing = new Float64Array(FETCH_RING);
+  readonly consumeRing = new Float64Array(FETCH_RING);
+  readonly fetchDepth = 1;
+  readonly flashWordCycles = 0;
+  readonly sramWordCycles = 0;
+  fetchStart(_pc: number, _len: number, now: number): number {
+    return now;
+  }
+  resetFetch(): void {}
+  dataCycles(_addr: number, _isStore: boolean): number {
+    return 0;
+  }
+  setFlashLatency(latency: number): void {
+    this.latency = latency;
+  }
   saveState(): TimingModelState {
-    return { kind: this.kind };
+    return { kind: this.kind, latency: this.latency, fetch: null };
   }
   loadState(state: TimingModelState): void {
     if (state.kind !== this.kind) throw new Error(`timing model mismatch: ${state.kind} vs ${this.kind}`);
+    this.latency = state.latency;
   }
 }
 
@@ -63,23 +122,69 @@ const PARAM_BY_CLASS: ReadonlyArray<readonly [string | null, string | null]> = (
   return t;
 })();
 
+const NEVER = -1;
+
 /**
- * Calibrated model: structure in code, all numbers in the table
- * (ZADANI.md §5.11.1, §5.11.2). M1 covers execution by class and taken
- * control transfers; fetch and data accesses join in M2.
+ * Calibrated model: structure in code, all numbers in the table (ZADANI.md §5.11.1, §5.11.2).
+ *
+ * Fetch (bod 2): a prefetcher delivers one 32-bit word per `wordCycles` of the region and runs
+ * ahead of execution by at most `depth` words. A taken control transfer (any PC that is not the
+ * address following the previous instruction) restarts the stream: the target word arrives one
+ * word time after the redirect. An instruction starts when all words it spans have arrived.
+ * Instructions in SRAM are fetched like flash with the SRAM word time. Contention between data
+ * accesses and fetch is not modelled (candidate extension, docs/TIMING.md).
  */
 export class CalibratedTimingModel implements TimingModel {
   readonly kind = 'calibrated' as const;
   readonly tableHash: string;
+  readonly fetchEnabled = true;
   readonly takenPenalty: number;
   readonly trapCycles: number;
+  dataSramLoad: number;
+  dataSramStore: number;
+  dataFlashLoad: number;
+  readonly fs = new Float64Array(FS.COUNT);
+  readonly arriveRing = new Float64Array(FETCH_RING);
+  readonly consumeRing = new Float64Array(FETCH_RING);
+  readonly fetchDepth: number;
+  flashWordCycles: number;
+  readonly sramWordCycles: number;
   private readonly values: TimingValues;
+  private readonly flashWord: [number, number];
+  private readonly flashLoad: [number, number];
+  private readonly apbL: number;
+  private readonly apbS: number;
+  private readonly ahbL: number;
+  private readonly ahbS: number;
+  private readonly coreL: number;
+  private readonly coreS: number;
+  private readonly dbgL: number;
+  private readonly dbgS: number;
+  private latency = 0;
 
   constructor(readonly table: TimingTable) {
-    this.values = new TimingValues(table);
+    const v = (this.values = new TimingValues(table));
     this.tableHash = timingTableHash(table);
-    this.takenPenalty = this.values.value('ctrl.flush');
-    this.trapCycles = this.values.value('ctrl.trap');
+    this.takenPenalty = v.value('ctrl.flush');
+    this.trapCycles = v.value('ctrl.trap');
+    this.fetchDepth = v.value('fetch.depth');
+    if (this.fetchDepth < 1 || this.fetchDepth > 4) throw new Error('fetch.depth must be 1..4');
+    this.flashWord = [v.value('fetch.flash.word.l0'), v.value('fetch.flash.word.l1')];
+    this.flashWordCycles = this.flashWord[0];
+    this.sramWordCycles = v.value('fetch.sram.word');
+    this.flashLoad = [v.value('data.flash.load.l0'), v.value('data.flash.load.l1')];
+    this.dataSramLoad = v.value('data.sram.load');
+    this.dataSramStore = v.value('data.sram.store');
+    this.dataFlashLoad = this.flashLoad[0];
+    this.apbL = v.value('data.apb.load');
+    this.apbS = v.value('data.apb.store');
+    this.ahbL = v.value('data.ahb.load');
+    this.ahbS = v.value('data.ahb.store');
+    this.coreL = v.value('data.core.load');
+    this.coreS = v.value('data.core.store');
+    this.dbgL = v.value('data.debug.load');
+    this.dbgS = v.value('data.debug.store');
+    this.resetFetch();
   }
 
   execCycles(cls: number, len: number): number {
@@ -92,10 +197,99 @@ export class CalibratedTimingModel implements TimingModel {
     return this.values.value(id);
   }
 
-  saveState(): TimingModelState {
-    return { kind: this.kind };
+  setFlashLatency(latency: number): void {
+    this.latency = latency === 0 ? 0 : 1;
+    this.dataFlashLoad = this.flashLoad[this.latency]!;
+    this.flashWordCycles = this.flashWord[this.latency]!;
   }
+
+  dataCycles(addr: number, isStore: boolean): number {
+    switch (regionOf(addr)) {
+      case Region.SRAM: return isStore ? this.dataSramStore : this.dataSramLoad;
+      case Region.FLASH: return isStore ? 0 : this.dataFlashLoad;
+      case Region.APB: return isStore ? this.apbS : this.apbL;
+      case Region.AHB: return isStore ? this.ahbS : this.ahbL;
+      case Region.CORE: return isStore ? this.coreS : this.coreL;
+      case Region.DEBUG: return isStore ? this.dbgS : this.dbgL;
+      default: return 0;
+    }
+  }
+
+  /** Reference implementation of the fetch computation (the CPU loop has an inline copy). */
+  fetchStart(pc: number, len: number, now: number): number {
+    const fs = this.fs;
+    const arrive = this.arriveRing;
+    const consume = this.consumeRing;
+    // word indices inside the region (flash aliases share the words); SRAM words are offset past flash
+    const sram = ((pc - RAM_BASE) >>> 0) < RAM_SIZE;
+    const off = sram ? FLASH_SIZE + (pc - RAM_BASE) : pc & (FLASH_SIZE - 1);
+    const w0 = off >>> 2;
+    const w1 = (off + len - 1) >>> 2;
+    const wn = (off + len) >>> 2;
+    const wordCycles = sram ? this.sramWordCycles : this.flashWordCycles;
+    let lastWord = fs[FS.LAST_WORD]!;
+    let lastArrive = fs[FS.LAST_ARRIVE]!;
+    let streamStart = fs[FS.STREAM_START]!;
+    let consumed = fs[FS.CONSUMED]!;
+    if (off !== fs[FS.SEQ_OFF]) {
+      // redirect: a new stream; its first word is requested now
+      lastWord = w0 - 1;
+      lastArrive = now;
+      streamStart = w0;
+      consumed = w0;
+    }
+    while (lastWord < w1) {
+      const next = lastWord + 1;
+      const freeWord = next - this.fetchDepth;
+      const slotFree = freeWord >= streamStart ? consume[freeWord & FETCH_RING_MASK]! : NEVER; // the first `depth` slots are free at once
+      const t = (lastArrive > slotFree ? lastArrive : slotFree) + wordCycles;
+      arrive[next & FETCH_RING_MASK] = t;
+      lastArrive = t;
+      lastWord = next;
+    }
+    let start = now;
+    const a0 = arrive[w0 & FETCH_RING_MASK]!;
+    const a1 = arrive[w1 & FETCH_RING_MASK]!;
+    if (a0 > start) start = a0;
+    if (a1 > start) start = a1;
+    // Once this instruction has issued, every word wholly before the next instruction is free for the prefetcher.
+    for (let k = consumed; k < wn; k++) consume[k & FETCH_RING_MASK] = start;
+    if (wn > consumed) consumed = wn;
+    fs[FS.SEQ_OFF] = off + len;
+    fs[FS.LAST_WORD] = lastWord;
+    fs[FS.LAST_ARRIVE] = lastArrive;
+    fs[FS.STREAM_START] = streamStart;
+    fs[FS.CONSUMED] = consumed;
+    return start;
+  }
+
+  resetFetch(): void {
+    this.fs.fill(0);
+    this.fs[FS.SEQ_OFF] = NEVER;
+    this.fs[FS.LAST_WORD] = NEVER;
+    this.arriveRing.fill(0);
+    this.consumeRing.fill(0);
+  }
+
+  saveState(): TimingModelState {
+    return {
+      kind: this.kind,
+      latency: this.latency,
+      fetch: {
+        fs: Array.from(this.fs),
+        arrive: Array.from(this.arriveRing),
+        consume: Array.from(this.consumeRing),
+      },
+    };
+  }
+
   loadState(state: TimingModelState): void {
     if (state.kind !== this.kind) throw new Error(`timing model mismatch: ${state.kind} vs ${this.kind}`);
+    this.setFlashLatency(state.latency);
+    const f = state.fetch;
+    if (f === null) throw new Error('calibrated timing model state without fetch state');
+    this.fs.set(f.fs);
+    this.arriveRing.set(f.arrive);
+    this.consumeRing.set(f.consume);
   }
 }

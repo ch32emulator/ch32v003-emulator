@@ -6,7 +6,8 @@ import { Bus, BusStatus } from './bus/bus';
 import { FLASH_BASE, FLASH_SIZE, RAM_SIZE } from './bus/memmap';
 import { Cpu, StopReason } from './cpu/cpu';
 import type { CpuSnapshot } from './cpu/cpu';
-import { runA } from './cpu/cpuDispatchA';
+import { runCal } from './cpu/cpuDispatchCal';
+import { runFast } from './cpu/cpuDispatchFast';
 import { parseElf } from './loader/elf';
 import type { LoadedElf } from './loader/elf';
 import { DebugModule } from './peripherals/debugmod';
@@ -97,7 +98,7 @@ export class Machine {
     const t = config.timing ?? { model: 'calibrated' };
     this.timing = t.model === 'instruction' ? new InstructionTimingModel() : new CalibratedTimingModel(t.table === undefined ? defaultTimingTable() : validateTimingTable(t.table));
 
-    this.cpu = new Cpu(this.bus, this.sched, this.timing, runA, {
+    this.cpu = new Cpu(this.bus, this.sched, this.timing, { fast: runFast, cal: runCal }, {
       strict: config.strict ?? false,
       xw: config.xw ?? true,
       haltOnEbreak: config.debuggerAttached ?? true,
@@ -143,7 +144,7 @@ export class Machine {
       { key: 'exten', p: this.exten },
     ];
 
-    this.flashRegs.onLatency = () => {};
+    this.flashRegs.onLatency = (latency) => this.timing.setFlashLatency(latency);
     this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : 'software'));
     this.cpu.interruptAck = (n) => this.pfic.onInterruptTaken(n);
     this.cpu.mretHook = () => this.pfic.onMret();

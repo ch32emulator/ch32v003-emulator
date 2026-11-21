@@ -8,31 +8,260 @@
     "calibrationFirmware": null
   },
   "params": [
-    { "id": "exec.alu.c16", "value": 1, "source": "published", "ref": "CaiB/CH32V003-Architecture-Exploration@e293b2a Analysis/InstructionTimingProcess.md: compressed ALU instructions run at 1 CPI in series (5x = 5 cycles, 9x = 9 cycles)", "tolerance": 0 },
-    { "id": "exec.alu.c32", "value": 1, "source": "estimate", "ref": "Execution part only. CaiB measured 8 cycles for 5 and 16 for 9 uncompressed ALU instructions in series; this is attributed to instruction fetch throughput (2 cycles per 32-bit word from flash), which the fetch model (M2) reproduces. To be confirmed by CAL.ALU32.*", "note": "hypothesis, ZADANI.md 5.11.1 bod 2" },
-    { "id": "exec.shift.c16", "value": 1, "source": "estimate", "ref": "Assumed equal to ALU (single-cycle shifter assumed); CAL.SHIFT.C16" },
-    { "id": "exec.shift.c32", "value": 1, "source": "estimate", "ref": "Assumed equal to ALU; CAL.SHIFT.C32" },
-    { "id": "exec.upper.c16", "value": 1, "source": "estimate", "ref": "c.lui executes like an ALU operation; CAL.UPPER.C16" },
-    { "id": "exec.upper.c32", "value": 1, "source": "estimate", "ref": "lui/auipc execute like an ALU operation; CAL.UPPER.C32" },
-    { "id": "exec.branch.nt.c16", "value": 1, "source": "estimate", "ref": "Static prediction: not-taken branch continues the sequential fetch without a bubble; CAL.BRANCH.NT.C16" },
-    { "id": "exec.branch.nt.c32", "value": 1, "source": "estimate", "ref": "As above; CAL.BRANCH.NT.C32" },
-    { "id": "exec.branch.t.c16", "value": 1, "source": "estimate", "ref": "Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C16" },
-    { "id": "exec.branch.t.c32", "value": 1, "source": "estimate", "ref": "Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C32" },
-    { "id": "exec.jal.c16", "value": 1, "source": "estimate", "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C16" },
-    { "id": "exec.jal.c32", "value": 1, "source": "estimate", "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C32" },
-    { "id": "exec.jalr.c16", "value": 1, "source": "estimate", "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JALR.C16" },
-    { "id": "exec.jalr.c32", "value": 1, "source": "estimate", "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JALR.C32" },
-    { "id": "exec.load.c16", "value": 1, "source": "estimate", "ref": "Issue cycle only; wait states of the data access are added by the data-access model (M2); CAL.LOAD.*" },
-    { "id": "exec.load.c32", "value": 1, "source": "estimate", "ref": "As above; CAL.LOAD.*" },
-    { "id": "exec.store.c16", "value": 1, "source": "estimate", "ref": "Issue cycle only; ch32fun function_in_ram.c:47 reports about 2 cycles for a c.sw to GPIO BSHR in total (issue 1 + APB wait 1); CAL.STORE.*" },
-    { "id": "exec.store.c32", "value": 1, "source": "estimate", "ref": "As above; CAL.STORE.*" },
-    { "id": "exec.csr.c32", "value": 1, "source": "estimate", "ref": "No published value; CAL.CSR" },
-    { "id": "exec.mret.c32", "value": 1, "source": "estimate", "ref": "mret itself; refill in ctrl.flush (HPE restore cycles join in M6); CAL.MRET (stage 2)" },
-    { "id": "exec.ecall.c16", "value": 1, "source": "estimate", "ref": "No published value; not measured (exception entry cost belongs to the interrupt model, M6)" },
-    { "id": "exec.ecall.c32", "value": 1, "source": "estimate", "ref": "As above" },
-    { "id": "exec.fence.c32", "value": 1, "source": "estimate", "ref": "No published value; CAL.FENCE" },
-    { "id": "exec.wfi.c32", "value": 1, "source": "estimate", "ref": "wfi itself; wake-up latency belongs to the interrupt model (M6)" },
-    { "id": "ctrl.trap", "value": 1, "source": "estimate", "ref": "Placeholder charged for entering a synchronous exception so that time always advances; the real entry latency is measured in calibration stage 2 (M6)" },
-    { "id": "ctrl.flush", "value": 1, "source": "estimate", "ref": "Two-stage pipeline (QingKe V2 manual, chapter 1): a taken control transfer discards one fetched instruction; the refetch wait of the target is added by the fetch model (M2). CAL.BRANCH.T.*, CAL.JAL.*, CAL.JALR.*", "tolerance": 0 }
+    {
+      "id": "exec.alu.c16",
+      "value": 1,
+      "source": "published",
+      "ref": "CaiB/CH32V003-Architecture-Exploration@e293b2a Analysis/InstructionTimingProcess.md: compressed ALU instructions run at 1 CPI in series (5x = 5 cycles, 9x = 9 cycles)",
+      "tolerance": 0
+    },
+    {
+      "id": "exec.alu.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Execution part only. CaiB measured 8 cycles for 5 and 16 for 9 uncompressed ALU instructions in series; this is attributed to instruction fetch throughput (2 cycles per 32-bit word from flash), which the fetch model (M2) reproduces. To be confirmed by CAL.ALU32.*",
+      "note": "hypothesis, ZADANI.md 5.11.1 bod 2"
+    },
+    {
+      "id": "exec.shift.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Assumed equal to ALU (single-cycle shifter assumed); CAL.SHIFT.C16"
+    },
+    {
+      "id": "exec.shift.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Assumed equal to ALU; CAL.SHIFT.C32"
+    },
+    {
+      "id": "exec.upper.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "c.lui executes like an ALU operation; CAL.UPPER.C16"
+    },
+    {
+      "id": "exec.upper.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "lui/auipc execute like an ALU operation; CAL.UPPER.C32"
+    },
+    {
+      "id": "exec.branch.nt.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Static prediction: not-taken branch continues the sequential fetch without a bubble; CAL.BRANCH.NT.C16"
+    },
+    {
+      "id": "exec.branch.nt.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As above; CAL.BRANCH.NT.C32"
+    },
+    {
+      "id": "exec.branch.t.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C16"
+    },
+    {
+      "id": "exec.branch.t.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C32"
+    },
+    {
+      "id": "exec.jal.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C16"
+    },
+    {
+      "id": "exec.jal.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C32"
+    },
+    {
+      "id": "exec.jalr.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JALR.C16"
+    },
+    {
+      "id": "exec.jalr.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JALR.C32"
+    },
+    {
+      "id": "exec.load.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Issue cycle only; wait states of the data access are added by the data-access model (M2); CAL.LOAD.*"
+    },
+    {
+      "id": "exec.load.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As above; CAL.LOAD.*"
+    },
+    {
+      "id": "exec.store.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Issue cycle only; ch32fun function_in_ram.c:47 reports about 2 cycles for a c.sw to GPIO BSHR in total (issue 1 + APB wait 1); CAL.STORE.*"
+    },
+    {
+      "id": "exec.store.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As above; CAL.STORE.*"
+    },
+    {
+      "id": "exec.csr.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "No published value; CAL.CSR"
+    },
+    {
+      "id": "exec.mret.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "mret itself; refill in ctrl.flush (HPE restore cycles join in M6); CAL.MRET (stage 2)"
+    },
+    {
+      "id": "exec.ecall.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "No published value; not measured (exception entry cost belongs to the interrupt model, M6)"
+    },
+    {
+      "id": "exec.ecall.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As above"
+    },
+    {
+      "id": "exec.fence.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "No published value; CAL.FENCE"
+    },
+    {
+      "id": "exec.wfi.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "wfi itself; wake-up latency belongs to the interrupt model (M6)"
+    },
+    {
+      "id": "fetch.flash.word.l0",
+      "value": 1,
+      "source": "estimate",
+      "ref": "At 24 MHz or less with LATENCY = 0 the flash is assumed to deliver one 32-bit word per cycle (no wait state). CAL.ALU32 in 24M.ACTLR0.FLASH"
+    },
+    {
+      "id": "fetch.flash.word.l1",
+      "value": 2,
+      "source": "published",
+      "ref": "CaiB InstructionTimingProcess.md: compressed ALU runs at 1 cycle per instruction and uncompressed ALU at 2 cycles in series (5 \u2192 8, 9 \u2192 16 cycles at 48 MHz): one 32-bit word per 2 cycles. Hypothesis of the author, to be confirmed by CAL.ALU.C16/C32 (ZADANI.md 5.11.1 bod 2)"
+    },
+    {
+      "id": "fetch.sram.word",
+      "value": 1,
+      "source": "estimate",
+      "ref": "SRAM assumed to deliver a word per cycle; CAL.ALU.C32 in 48M.ACTLR1.RAM"
+    },
+    {
+      "id": "fetch.depth",
+      "value": 2,
+      "source": "published",
+      "ref": "CaiB: after a slow prefix the first two uncompressed instructions of a series take 1 cycle each (8 cycles for 5, 7 for the aligned first series): two words buffered. Hypothesis, CAL.ALU.C32.COLD"
+    },
+    {
+      "id": "data.sram.load",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Two-stage pipeline: load data returns one cycle after the access; CAL.LOAD.SRAM.W32 minus CAL.ALU.C32 (RAM execution)"
+    },
+    {
+      "id": "data.sram.store",
+      "value": 0,
+      "source": "estimate",
+      "ref": "Stores are assumed to be posted; CAL.STORE.SRAM.W32 minus CAL.ALU.C32"
+    },
+    {
+      "id": "data.flash.load.l0",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Flash data read, no latency: one extra cycle; CAL.LOAD.FLASH.W32 (24M.ACTLR0.RAM)"
+    },
+    {
+      "id": "data.flash.load.l1",
+      "value": 2,
+      "source": "estimate",
+      "ref": "Flash data read with one wait state; CAL.LOAD.FLASH.W32 (48M.ACTLR1.RAM)"
+    },
+    {
+      "id": "data.apb.load",
+      "value": 2,
+      "source": "estimate",
+      "ref": "APB access through the bridge: two extra cycles; CAL.LOAD.GPIO.W32"
+    },
+    {
+      "id": "data.apb.store",
+      "value": 1,
+      "source": "published",
+      "ref": "ch32fun examples/function_in_ram/function_in_ram.c:47: a c.sw to GPIO BSHR takes about 2 cycles in total (1 + 1 here); CAL.STORE.GPIO.W32"
+    },
+    {
+      "id": "data.ahb.load",
+      "value": 2,
+      "source": "estimate",
+      "ref": "As APB; CAL (RCC/FLASH reads are not in stage 1)"
+    },
+    {
+      "id": "data.ahb.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As APB"
+    },
+    {
+      "id": "data.core.load",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Core-private PFIC / SysTick are close to the core: one extra cycle; CAL.LOAD.SYSTICK.W32"
+    },
+    {
+      "id": "data.core.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As the load; CAL.STORE.SYSTICK.W32"
+    },
+    {
+      "id": "data.debug.load",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Debug module registers; not measured"
+    },
+    {
+      "id": "data.debug.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Debug module registers; not measured"
+    },
+    {
+      "id": "ctrl.trap",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Placeholder charged for entering a synchronous exception so that time always advances; the real entry latency is measured in calibration stage 2 (M6)"
+    },
+    {
+      "id": "ctrl.flush",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Two-stage pipeline (QingKe V2 manual, chapter 1): a taken control transfer discards one fetched instruction; the refetch wait of the target is added by the fetch model (M2). CAL.BRANCH.T.*, CAL.JAL.*, CAL.JALR.*",
+      "tolerance": 0
+    }
   ]
 }
