@@ -229,7 +229,8 @@ export class Cpu {
    * Slow path between instructions: events, interrupts, sleep, limit.
    * Returns −1 to continue the hot loop (with `stopAt` updated) or a `StopReason`.
    */
-  service(limit: number): number {
+  service(): number {
+    const limit = this.runLimit;
     for (;;) {
       if (this.state === CpuState.HALTED) return StopReason.HALTED;
       if (this.cycles >= this.sched.nextCycle) this.sched.runDue(this.cycles);

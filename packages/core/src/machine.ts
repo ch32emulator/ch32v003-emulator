@@ -86,6 +86,8 @@ export class Machine {
   readonly esig: Esig;
   readonly exten: Exten;
   elf: LoadedElf | null = null;
+  /** Board-time limit of the running `runUntilNs`, or null. */
+  private timeLimitNs: number | null = null;
 
   private readonly peripherals: ReadonlyArray<{ key: string; p: { saveState(): unknown; loadState(s: unknown): void } }>;
   private readonly ctx: ChipContext;
@@ -117,7 +119,11 @@ export class Machine {
       time: this.time,
       warnings: this.warnings,
       strict: config.strict ?? false,
-      setHclk: (hz) => this.time.setFrequency(this.cpu.cycles, hz),
+      setHclk: (hz) => {
+        this.time.setFrequency(this.cpu.cycles, hz);
+        // a run that is limited by board time must end at the same instant under the new frequency
+        if (this.timeLimitNs !== null) this.cpu.runLimit = this.time.firstCycleAtOrAfter(this.timeLimitNs);
+      },
       requestReset: (source) => this.sched.schedule(this.cpu.cycles, EventKind.CHIP_RESET, 0, RESET_SOURCE[source]),
       cycleAfterNs: (ns) => this.time.firstCycleAtOrAfter(this.time.timeOf(this.cpu.cycles) + ns),
       warn: (id, message) => this.warnings.warn(id, message, config.chipId, this.cpu.pc),
@@ -239,6 +245,20 @@ export class Machine {
     } catch (e) {
       if (e instanceof TimeRangeError) return { reason: 'timeRange', message: e.message };
       throw e;
+    }
+  }
+
+  /**
+   * Run until every instruction that starts before board time `limitNs` has executed (the cut
+   * (T, −∞) of ZADANI.md §6.2). The cycle limit is derived by the exact inverse of the time
+   * conversion and re-derived whenever HCLK changes during the run.
+   */
+  runUntilNs(limitNs: number): RunResult {
+    this.timeLimitNs = limitNs;
+    try {
+      return this.runUntil(this.time.firstCycleAtOrAfter(limitNs));
+    } finally {
+      this.timeLimitNs = null;
     }
   }
 

@@ -20,7 +20,7 @@ import { Cause } from './csr';
 import { CpuState, HaltReason, StopReason } from './cpu';
 import type { Cpu } from './cpu';
 
-export function runCal(cpu: Cpu, limit: number): number {
+export function runCal(cpu: Cpu, _limit: number): number {
   const bus = cpu.bus;
   const cache = bus.cache;
   const regs = cpu.regs;
@@ -60,7 +60,7 @@ export function runCal(cpu: Cpu, limit: number): number {
     if (cycles >= stopAt) {
       cpu.pc = pc;
       cpu.cycles = cycles;
-      const r = cpu.service(limit);
+      const r = cpu.service();
       pc = cpu.pc;
       cycles = cpu.cycles;
       if (r >= 0) return r;
@@ -155,13 +155,13 @@ export function runCal(cpu: Cpu, limit: number): number {
           // the (uncommitted) fetch state is left as it was.
           const ev = sched.nextCycle;
           cpu.pc = pc;
-          if (limit <= ev) {
+          if (cpu.runLimit <= ev) {
             cpu.cycles = cycles;
             cpu.stallStart = s0;
             return StopReason.LIMIT;
           }
           cpu.cycles = ev; // idle until the event is due; it runs before the instruction starts
-          const r = cpu.service(limit);
+          const r = cpu.service();
           pc = cpu.pc;
           cycles = cpu.cycles;
           if (r >= 0) return r;

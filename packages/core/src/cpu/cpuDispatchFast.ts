@@ -19,7 +19,7 @@ import { Cause } from './csr';
 import { CpuState, HaltReason, StopReason } from './cpu';
 import type { Cpu } from './cpu';
 
-export function runFast(cpu: Cpu, limit: number): number {
+export function runFast(cpu: Cpu, _limit: number): number {
   const bus = cpu.bus;
   const cache = bus.cache;
   const regs = cpu.regs;
@@ -48,7 +48,7 @@ export function runFast(cpu: Cpu, limit: number): number {
     if (cycles >= stopAt) {
       cpu.pc = pc;
       cpu.cycles = cycles;
-      const r = cpu.service(limit);
+      const r = cpu.service();
       pc = cpu.pc;
       cycles = cpu.cycles;
       if (r >= 0) return r;
