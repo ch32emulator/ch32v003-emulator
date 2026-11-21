@@ -9,7 +9,8 @@
     "preview": "electron-vite preview",
     "smoke": "node scripts/smoke.mjs",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.node.json --noEmit && vue-tsc -p tsconfig.web.json --noEmit"
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && vue-tsc -p tsconfig.web.json --noEmit",
+    "postinstall": "node scripts/ensure-electron.mjs"
   },
   "dependencies": {
     "@ch32v003/core": "workspace:*",
