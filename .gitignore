@@ -9,6 +9,7 @@ Thumbs.db
 .idea/
 *.log
 !calibration/*.log
+!packages/core/test/vectors/*.log
 # local configuration
 .env
 .env.*
