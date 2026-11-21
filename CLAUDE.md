@@ -4,7 +4,8 @@
 1. Přečti celé `ZADANI.md` (jediný zdroj pravdy). `ZMENY.md` je jen informativní přehled změn.
 2. Zjisti aktuální milník: poslední tag `mN` v gitu → pracuješ na `M(N+1)`. Bez tagu pracuješ na M0.
 3. Přečti soubor fáze, do které milník patří (`faze/F1-zaklad.md` … `faze/F7-kalibrace.md`, přehled v ZADANI.md §14). Pozor: od verze 2.4 je F4 = více čipů a automatizace (M8–M10), F5 = periferie (M11–M14).
-4. Projdi `docs/QUESTIONS.md`: nezodpovězené otázky blokují části, které na nich závisí. Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku; „čeká na měření zadavatelem“ milník neblokuje (ZADANI.md §5.11.3).
+4. Přečti `docs/PREDANI.md` (kde se pracuje, pasti, odchylky od zadání, stav po poslední fázi).
+5. Projdi `docs/QUESTIONS.md`: nezodpovězené otázky blokují části, které na nich závisí. Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku; „čeká na měření zadavatelem“ milník neblokuje (ZADANI.md §5.11.3).
 
 ## Pravidla (podrobně v ZADANI.md §0)
 - Nejdřív studuj zdroje (§2), pak programuj. Rozpor zdroje se zadáním nahlas, neřeš ho po svém.
