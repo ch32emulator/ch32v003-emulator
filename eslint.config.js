@@ -120,7 +120,7 @@ export default tseslint.config(
       'packages/gdb/src/**/*.ts',
       'apps/desktop/src/{main,preload,utility}/**/*.ts',
       'apps/desktop/scripts/**/*.mjs',
-      'apps/desktop/*.config.ts',
+      'apps/desktop/*.config.{ts,mts}',
     ],
     languageOptions: { globals: { ...globals.node } },
   },

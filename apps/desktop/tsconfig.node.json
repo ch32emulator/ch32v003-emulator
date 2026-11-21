@@ -3,7 +3,7 @@
   "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node", "electron-vite/node"] },
   "include": [
     "electron.vite.config.ts",
-    "vitest.config.ts",
+    "vitest.config.mts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/utility/**/*.ts",

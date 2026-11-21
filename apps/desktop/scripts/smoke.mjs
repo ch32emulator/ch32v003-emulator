@@ -14,7 +14,7 @@ const viteCli = path.join(path.dirname(require.resolve('electron-vite/package.js
 const build = spawnSync(process.execPath, [viteCli, 'build'], { cwd: root, stdio: 'inherit' });
 if (build.status !== 0) process.exit(build.status ?? 1);
 
-const env = { ...process.env, EMU_SMOKE: '1' };
+const env = { ...process.env, EMU_SMOKE: '1', EMU_ELF: path.resolve(root, '../../firmware/prebuilt/blink.elf') };
 if (process.platform === 'linux') env.EMU_NO_SANDBOX = '1';
 const child = spawn(electronBin, ['.'], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
 let out = '';

@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import type { EmuEvent } from '@ch32v003/core';
+import type { BoardStateEvent, EmuEvent, SpeedMode } from '@ch32v003/core';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
 import type { EmuLink, PortLike } from '../emuLink';
 
@@ -16,6 +16,7 @@ export const useEmuStore = defineStore('emu', () => {
   const pingsSent = ref(0);
   const lastPong = ref<PongInfo | null>(null);
   const link = shallowRef<EmuLink | null>(null);
+  const board = ref<BoardStateEvent | null>(null);
   const sentAt = new Map<number, number>();
 
   const pongCount = ref(0);
@@ -24,7 +25,9 @@ export const useEmuStore = defineStore('emu', () => {
   );
 
   function onEvent(event: EmuEvent): void {
-    if (event.type === 'pong') {
+    if (event.type === 'boardState') {
+      board.value = event;
+    } else if (event.type === 'pong') {
       const t0 = sentAt.get(event.seq);
       sentAt.delete(event.seq);
       pongCount.value++;
@@ -45,10 +48,20 @@ export const useEmuStore = defineStore('emu', () => {
     link.value.send({ type: 'ping', seq });
   }
 
+  function run(): void {
+    link.value?.send({ type: 'run' });
+  }
+  function pause(): void {
+    link.value?.send({ type: 'pause' });
+  }
+  function setSpeed(mode: SpeedMode, factor = 1): void {
+    link.value?.send({ type: 'setSpeed', mode, factor });
+  }
+
   /** Start listening for the MessagePort delivered by main/preload. */
   function init(): () => void {
     return listenForEmuPort(attach);
   }
 
-  return { connected, pingsSent, pongCount, lastPong, status, attach, ping, init };
+  return { connected, pingsSent, pongCount, lastPong, status, board, attach, ping, run, pause, setSpeed, init };
 });

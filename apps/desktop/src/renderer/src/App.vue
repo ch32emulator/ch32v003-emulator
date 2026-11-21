@@ -5,6 +5,10 @@ import { useEmuStore } from './stores/emu';
 const emu = useEmuStore();
 let stop: (() => void) | undefined;
 
+function onSpeed(mode: string): void {
+  emu.setSpeed(mode === 'max' ? 'max' : 'realtime');
+}
+
 onMounted(() => {
   stop = emu.init();
 });
@@ -20,8 +24,15 @@ watch(
 watch(
   () => emu.pongCount,
   (n) => {
-    if (n > 0 && window.emuHost?.smoke) {
-      window.emuHost.reportSmoke({ ok: true, detail: `pong from ${emu.lastPong?.host}` });
+    if (n > 0 && window.emuHost?.smoke) emu.run(); // the board must also run (M2)
+  },
+);
+watch(
+  () => emu.board?.timeNs ?? 0,
+  (t) => {
+    if (t > 5e6 && window.emuHost?.smoke) {
+      emu.pause();
+      window.emuHost.reportSmoke({ ok: true, detail: `pong from ${emu.lastPong?.host}, board time ${(t / 1e6).toFixed(1)} ms` });
     }
   },
 );
@@ -36,7 +47,23 @@ watch(
         <button type="button" :disabled="!emu.connected" @click="emu.ping()">Ping</button>
         <span data-testid="status">{{ emu.status }}</span>
       </div>
+      <div class="row">
+        <button type="button" :disabled="!emu.connected || emu.board?.running" @click="emu.run()">Run</button>
+        <button type="button" :disabled="!emu.connected || !emu.board?.running" @click="emu.pause()">Pause</button>
+        <select :disabled="!emu.connected" @change="onSpeed(($event.target as HTMLSelectElement).value)">
+          <option value="realtime">real time</option>
+          <option value="max">max speed</option>
+        </select>
+      </div>
       <dl>
+        <dt>board</dt>
+        <dd data-testid="board">
+          {{ emu.board ? (emu.board.running ? 'running' : emu.board.stopped ? `stopped (${emu.board.stopped})` : 'paused') : '–' }}
+        </dd>
+        <dt>board time</dt>
+        <dd data-testid="boardtime">{{ emu.board ? (emu.board.timeNs / 1e6).toFixed(3) + ' ms' : '–' }}</dd>
+        <dt>emulated / real</dt>
+        <dd data-testid="ratio">{{ emu.board ? emu.board.ratio.toFixed(2) + '×' : '–' }}</dd>
         <dt>pings sent</dt>
         <dd data-testid="pings">{{ emu.pingsSent }}</dd>
         <dt>pongs received</dt>

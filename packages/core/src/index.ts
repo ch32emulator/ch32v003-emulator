@@ -1,9 +1,11 @@
 export type {
   ChipId,
   ChipScoped,
+  BoardStateEvent,
   EmuCommand,
   EmuEvent,
   EmuMessage,
+  SpeedMode,
 } from './protocol';
 export * from './assumptions';
 export * from './bus/bus';
