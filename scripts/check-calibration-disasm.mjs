@@ -53,21 +53,18 @@ for (const line of sh('riscv64-unknown-elf-nm', ['-n', elf]).split('\n')) {
   const m = /^([0-9a-f]+) \w (\S+)$/.exec(line);
   if (m) syms.set(m[2], parseInt(m[1], 16));
 }
-const dis = sh(objdump, ['-d', '-M', 'no-aliases,numeric', '--no-show-raw-insn', elf]);
 // objdump: "  10d4:\tc.addi\ta0,1" (numeric register names off: use abi names)
 const insns = new Map();
 for (const line of sh(objdump, ['-d', '-M', 'no-aliases', elf]).split('\n')) {
   const m = /^\s*([0-9a-f]+):\t([0-9a-f ]+)\t(.*)$/.exec(line);
   if (m) insns.set(parseInt(m[1], 16), { size: m[2].replace(/ /g, '').length / 2, text: m[3].trim().replace(/\s+/g, ' ').replace(/\t/g, ' ') });
 }
-void dis;
 
 let failures = 0;
 const fail = (msg) => {
   failures++;
   console.error('FAIL', msg);
 };
-const norm = (t) => t.replace(/\s*#.*$/, '').replace(/ /g, '').replace(/^(\S+?)(?=[a-z0-9])/, '$1');
 
 for (const [name, [unitText, unitBytes, first]] of Object.entries(BLOCKS)) {
   const base = syms.get(name);
