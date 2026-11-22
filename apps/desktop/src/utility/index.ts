@@ -7,6 +7,8 @@ import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { UtilityControl } from '../shared/ipc';
 import { nodeEnv } from './nodeEnv';
 import { BoardController } from './controller';
+import { loadBoardFile } from './loadBoard';
+import type { LoadedBoard } from './loadBoard';
 
 const host = `utility:${process.pid}`;
 const ports = new Set<Electron.MessagePortMain>();
@@ -17,12 +19,25 @@ function broadcast(event: EmuEvent): void {
 
 // The default board: one chip, profile `dev` (ZADANI.md §6.8): tolerant mode, calibrated timing,
 // SRAM filled from the draw with seed 0, debugger attached.
-const board = new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' });
-const controller = new BoardController(board, nodeEnv, broadcast);
+let controller = makeController(new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' }));
 
-// Development aid: EMU_ELF=<path to a firmware .elf>
+function makeController(board: Board): BoardController {
+  return new BoardController(board, nodeEnv, broadcast);
+}
+
+/** Replace the board by another one (a board file was opened): every window gets the new state. */
+function installBoard(loaded: LoadedBoard): void {
+  controller.driver.dispose();
+  controller = makeController(loaded.board);
+  controller.setFirmwareNames(loaded.firmware);
+  for (const e of controller.snapshotEvents()) broadcast(e);
+}
+
+// Development aids: EMU_ELF=<firmware .elf> for the default board, EMU_BOARD=<board.json>
 const elfPath = process.env['EMU_ELF'];
 if (elfPath) controller.loadElf('chip0', new Uint8Array(readFileSync(elfPath)), path.basename(elfPath));
+const boardPath = process.env['EMU_BOARD'];
+if (boardPath) installBoard(loadBoardFile(boardPath));
 
 process.parentPort.on('message', (event) => {
   const control = event.data as UtilityControl;
@@ -33,6 +48,14 @@ process.parentPort.on('message', (event) => {
     port.on('message', (e) => {
       const command = e.data as EmuCommand;
       if (command.type === 'ping') port.postMessage({ type: 'pong', seq: command.seq, host } satisfies EmuEvent);
+      if (command.type === 'loadBoard') {
+        try {
+          installBoard(loadBoardFile(command.path));
+        } catch (err) {
+          port.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) } satisfies EmuEvent);
+        }
+        return;
+      }
       controller.handle(command, (reply) => port.postMessage(reply));
     });
     port.on('close', () => ports.delete(port));

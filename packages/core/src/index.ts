@@ -5,6 +5,8 @@ export type {
   ChipInfoEvent,
   ChipRunState,
   ChipStateEvent,
+  ComponentInfo,
+  PinInfo,
   HoldInfo,
   SymbolInfo,
   WarningInfo,

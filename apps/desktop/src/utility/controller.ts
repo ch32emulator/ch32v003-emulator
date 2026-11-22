@@ -87,6 +87,16 @@ export class BoardController {
       case 'refresh':
         for (const e of this.snapshotEvents()) reply(e);
         break;
+      case 'setButton':
+        b.setButton(c.componentId, c.pressed);
+        this.publishPins();
+        break;
+      case 'setPin':
+        b.forcePin(c.chipId, c.pin, c.drive);
+        this.publishPins();
+        break;
+      case 'loadBoard':
+        throw new Error('loadBoard is handled by the utility process entry');
       case 'clearWarnings':
         for (const chip of b.chips) chip.warnings.clear();
         this.lastWarnSignature = '';
@@ -114,6 +124,11 @@ export class BoardController {
     this.driver.pause();
     this.board.step(chipId);
     this.publish();
+  }
+
+  /** Names of the firmware files per chip (the UI shows them); set when a board file is opened. */
+  setFirmwareNames(names: ReadonlyMap<string, string>): void {
+    for (const [k, v] of names) this.firmwareNames.set(k, v);
   }
 
   loadElf(chipId: string, bytes: Uint8Array, name?: string): void {
@@ -149,7 +164,18 @@ export class BoardController {
     this.lastPublish = this.now();
     for (const o of this.board.takeConfirmedOutput()) this.broadcast({ type: 'console', chipId: o.chipId, timeNs: o.timeNs, bytes: o.bytes });
     for (const chip of this.board.chips) this.broadcast(this.chipState(chip.config.chipId!));
+    this.publishPins();
     this.publishWarnings();
+  }
+
+  /** Pins and components at the confirmed time (the UI shows pin levels, LEDs, buttons). */
+  publishPins(): void {
+    this.broadcast(this.pinsEvent());
+  }
+
+  pinsEvent(): EmuEvent {
+    const v = this.board.pinsView();
+    return { type: 'pins', timeNs: this.board.confirmedTimeNs, chips: v.chips, components: v.components };
   }
 
   private publishChip(chipId: string): void {
@@ -227,6 +253,7 @@ export class BoardController {
       out.push(this.chipInfo(chip.config.chipId!));
       out.push(this.chipState(chip.config.chipId!));
     }
+    out.push(this.pinsEvent());
     out.push({ type: 'warnings', warnings: this.warningList() });
     return out;
   }

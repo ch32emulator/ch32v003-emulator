@@ -4,8 +4,9 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 
 | Příklad | Milník | Stav | Poznámka |
 |---|---|---|---|
-| `blink` | M2 | auto (jen start) | `packages/core/test/machine-blink.test.ts`: dosáhne `main`, projde `SystemInit` (8 → 24 → 48 MHz), smyčka čekání na SysTick běží; průběh pinů přibude v M4 (GPIO) |
+| `blink` | M2, M4 | auto | `machine-blink.test.ts`: start a `SystemInit` (8 → 24 → 48 MHz); `board-gpio.test.ts`: PD0/PD4/PD6/PC0 se přepínají s periodou `Delay_Ms(250)` (historie sítě, čas desky v ns), oba modely časování |
 | `debugprintfdemo` | M3 | auto | `packages/core/test/debug-host.test.ts`: střídavě `+N` a `-N[c]`, vstup z konzole přes deník, průchod `DebugPrintfBufferFree` do 1000 taktů |
 | `self_modify_code` | M3 | auto | tamtéž: výpis nenulových CSR odpovídá modelu (§5.8), varování jsou deduplikovaná (A-003 ×4079) |
-| `function_in_ram` | M4 | — | přeložený, test s GPIO přibude v M4 |
+| `function_in_ram` | M4 | auto | `board-gpio.test.ts`: PD0/PD4/PC0 s periodou 250 ms, PD0 a PD4 jedním zápisem `BSHR`, dávka `c.sw` po ≈ 2 taktech |
+| (vlastní) `button_input` | M4 | auto | tlačítko z UI přes deník, vypíše změnu `PD3` na nejbližší hranici dávky |
 

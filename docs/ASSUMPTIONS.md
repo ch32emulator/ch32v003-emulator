@@ -177,3 +177,25 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** vlastní rozhodnutí (emulátor není programátor).
 - **Ověření na HW:** — (konvence emulátoru)
 - **Výsledek ověření:** —
+
+### A-010: Synchronizace vstupu GPIO (INDR)
+- **Popis:** TRM (obr. 7-2, kap. 7.2.6) kreslí vstupní cestu jen jako Schmittův klopný obvod a vstupní datový registr; počet taktů mezi změnou úrovně na pinu a jejím viditelným efektem v `GPIOx_INDR` (a v EXTI) neuvádí.
+- **Zvolené chování:** `INDR` čte síť v čase `čas(takt − sync.gpio.indr)`, tj. s křemíkovým zpožděním dvou klopných obvodů HCLK (`sync.gpio.indr`, výchozí 2 takty, odhad, tabulka časování; instrukční model 0). Čtení čipu tedy nevidí změnu, která nastala v posledních `sync` taktech, a to **ani vlastního výstupu** pinu (čtení hned po zápisu vrátí starou hodnotu). Zápis pinu je viditelný od času začátku zapisující instrukce (A-013). EXTI (M6) použije stejný parametr. Módu „analog“ (CNF = 00) odpovídá `INDR` = 0 (Schmittův obvod vypnutý; chování jako u srovnatelných GPIO, TRM neříká).
+- **Zdroj nejistoty:** TRM; měření latence EXTI → pin v `examples/exti_pin_change_isr/README.md` (15–29 taktů) zahrnuje synchronizaci i tělo obsluhy.
+- **Ověření na HW:** `CAL.SYNC.GPIO` (etapa 2, M6: zápis vlastního výstupu a čtení `INDR` s posouvanou fází po 1 taktu).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-015: Plovoucí vstup (síť bez budiče) a alternativní funkce bez periferie
+- **Popis:** Plovoucí vstup na skutečném čipu čte náhodně (šum, svod). Emulátor musí být deterministický.
+- **Zvolené chování:** Síť, kterou nic nebudí (nebo ji budí dva protichůdné slabé budiče), čte 0 (`NetSet.floatingLevel`, konfigurovatelné) a každé čtení `INDR` s takovým pinem (ve vstupním módu, ne analogovém) vyvolá varování A-015 se seznamem pinů (deduplikované podle id, čipu a pc). Pin v módu „alternativní funkce“, jehož periferie ještě není emulovaná (do M7/M11), nebudí nic a varuje `W-GPIO-AF`.
+- **Zdroj nejistoty:** vlastní rozhodnutí (ZADANI.md §6.3).
+- **Ověření na HW:** `HWCHECK.FLOAT` (čtení nezapojeného pinu; neurčité, jen zda se čte stabilně).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-016: Zkrat dvou silných budičů
+- **Popis:** Dva push-pull výstupy (nebo výstup a sepnuté tlačítko) s různou úrovní na jedné síti spojí VDD a GND; skutečný čip by se poškodil nebo napětí uvázne mezi.
+- **Zvolené chování:** Tolerantně varování A-016 (při změně budiče a při čtení `INDR`) a síť čte **nízkou úroveň** (`NetSet.shortLevel`, nižší výstupní odpor N-MOS je jen předpoklad). Přísně: instrukce se dokončí a čip se zastaví s důvodem `fault`. Zkrat dvou slabých budičů je plovoucí síť (A-015).
+- **Zdroj nejistoty:** vlastní rozhodnutí (ZADANI.md §6.3, §11); datasheet neuvádí výstupní odpory.
+- **Ověření na HW:** — (zkrat se na čipu neověřuje).
+- **Výsledek ověření:** —
+

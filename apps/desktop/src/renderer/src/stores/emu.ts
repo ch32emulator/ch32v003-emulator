@@ -87,6 +87,9 @@ export const useEmuStore = defineStore('emu', () => {
   const setBreakpoint = (chipId: string, addr: number, enabled: boolean): void => send({ type: 'setBreakpoint', chipId, addr, enabled });
   const loadElf = (chipId: string, bytes: ArrayBuffer, name: string): void => send({ type: 'loadElf', chipId, bytes, name });
   const clearWarnings = (): void => send({ type: 'clearWarnings' });
+  const setButton = (componentId: string, pressed: boolean): void => send({ type: 'setButton', componentId, pressed });
+  const setPin = (chipId: string, pin: string, drive: 'z' | '0' | '1'): void => send({ type: 'setPin', chipId, pin, drive });
+  const loadBoard = (path: string): void => send({ type: 'loadBoard', path });
 
   /** Read memory of a chip (no side effects). Resolves when the utility process answers. */
   function readMemory(chipId: string, addr: number, len: number): Promise<Uint8Array> {
@@ -104,6 +107,6 @@ export const useEmuStore = defineStore('emu', () => {
 
   return {
     connected, pingsSent, pongCount, lastPong, status, board, lastError, waitingFor,
-    attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, readMemory, init,
+    attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setPin, loadBoard, readMemory, init,
   };
 });

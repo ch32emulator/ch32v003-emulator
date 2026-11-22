@@ -1,7 +1,7 @@
 // Browser-only demo host (`?mock&elf=blink.elf`): the board runs inside the page instead of the
 // utility process. Used to look at and test the UI in a plain browser (no Electron); the Electron app
 // never loads this module. The controller is the very same code as in the utility process.
-import { Board } from '@ch32v003/core';
+import { Board, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import { BoardController } from '../../utility/controller';
 import type { DriverEnv } from '../../utility/boardDriver';
@@ -18,7 +18,42 @@ const browserEnv: DriverEnv = {
   },
 };
 
-export async function startMock(attach: (port: PortLike) => void, elf: string | null): Promise<BoardController> {
+/** Demo boards for the browser mock (`?mock&demo=blink`): the same format as board.json files. */
+const DEMOS: Record<string, { board: unknown; firmware: Record<string, string> }> = {
+  blink: {
+    firmware: { chip0: 'blink.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'blink with LEDs',
+      chips: [{ id: 'chip0' }],
+      components: [
+        { id: 'led_pd6', type: 'led', color: 'orange' },
+        { id: 'led_pc0', type: 'led', color: 'limegreen' },
+      ],
+      nets: [
+        { id: 'PD6', pins: ['chip0.PD6', 'led_pd6.a'] },
+        { id: 'PC0', pins: ['chip0.PC0', 'led_pc0.a'] },
+      ],
+    },
+  },
+  button: {
+    firmware: { chip0: 'button_input.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'button with pull-up',
+      chips: [{ id: 'chip0' }],
+      components: [{ id: 'pu', type: 'pullup' }, { id: 'sw1', type: 'button' }],
+      nets: [{ id: 'BTN', pins: ['chip0.PD3', 'pu.a', 'sw1.a'] }],
+    },
+  },
+};
+
+async function loadElfBytes(name: string): Promise<Uint8Array | null> {
+  const key = Object.keys(elfUrls).find((k) => k.endsWith(`/${name}`));
+  return key ? new Uint8Array(await (await fetch(await elfUrls[key]!())).arrayBuffer()) : null;
+}
+
+export async function startMock(attach: (port: PortLike) => void, elf: string | null, demo: string | null = null): Promise<BoardController> {
   const port: PortLike = {
     onmessage: null,
     postMessage(m) {
@@ -29,14 +64,17 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
     close() {},
   };
   const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
-  const board = new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' });
+  const d = demo ? DEMOS[demo] : undefined;
+  const board = new Board(d ? specToBoardConfig(parseBoardJson(d.board)) : { chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' });
   const controller = new BoardController(board, browserEnv, deliver);
-  if (elf) {
-    const key = Object.keys(elfUrls).find((k) => k.endsWith(`/${elf}`));
-    if (key) {
-      const url = await elfUrls[key]!();
-      controller.loadElf('chip0', new Uint8Array(await (await fetch(url)).arrayBuffer()), elf);
+  if (d) {
+    for (const [chipId, file] of Object.entries(d.firmware)) {
+      const bytes = await loadElfBytes(file);
+      if (bytes) controller.loadElf(chipId, bytes, file);
     }
+  } else if (elf) {
+    const bytes = await loadElfBytes(elf);
+    if (bytes) controller.loadElf('chip0', bytes, elf);
   }
   attach(port);
   for (const e of controller.snapshotEvents()) deliver(e);

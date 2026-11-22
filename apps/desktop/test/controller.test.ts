@@ -137,6 +137,48 @@ describe('BoardController', () => {
   it('refresh gives a new window the full state', () => {
     const s = setup('blink.elf');
     const types = s.send({ type: 'refresh' }).map((e) => e.type);
-    expect(types).toEqual(['boardState', 'chipInfo', 'chipState', 'warnings']);
+    expect(types).toEqual(['boardState', 'chipInfo', 'chipState', 'pins', 'warnings']);
+  });
+});
+
+describe('BoardController: pins and components', () => {
+  function boardSetup() {
+    const board = new Board({
+      chips: [{ chipId: 'chip0' }],
+      components: [{ id: 'pu', type: 'pullup' }, { id: 'sw1', type: 'button' }, { id: 'led1', type: 'led', color: 'red' }],
+      nets: [{ id: 'BTN', pins: ['chip0.PD3', 'pu.a', 'sw1.a'] }, { id: 'L', pins: ['chip0.PD4', 'led1.a'] }],
+    });
+    const f = fakeEnv(5, board);
+    const events: EmuEvent[] = [];
+    const c = new BoardController(board, f.env, (e) => events.push(e));
+    c.loadElf('chip0', fw('button_input.elf'), 'button_input.elf');
+    const last = <T extends EmuEvent['type']>(type: T): Extract<EmuEvent, { type: T }> => [...events].reverse().find((e) => e.type === type) as Extract<EmuEvent, { type: T }>;
+    return { board, f, c, events, last };
+  }
+
+  it('publishes pins and components; a button and a forced pin from the UI change the level', () => {
+    const { f, c, last } = boardSetup();
+    c.handle({ type: 'setSpeed', mode: 'max' }, () => {});
+    c.handle({ type: 'run' }, () => {});
+    f.advance(f.wallNow() + 100); // advance() takes an absolute wall time; state is published every 33 ms
+    const pd3 = () => last('pins').chips[0]!.pins.find((p) => p.name === 'PD3')!;
+    expect(pd3()).toMatchObject({ mode: 'input', level: 1, net: 'BTN', forced: 'z' });
+    c.handle({ type: 'setButton', componentId: 'sw1', pressed: true }, () => {});
+    f.advance(f.wallNow() + 100); // advance() takes an absolute wall time; state is published every 33 ms
+    expect(pd3().level).toBe(0);
+    expect(last('pins').components.find((x) => x.id === 'sw1')).toMatchObject({ type: 'button', props: { pressed: true } });
+    c.handle({ type: 'setButton', componentId: 'sw1', pressed: false }, () => {});
+    c.handle({ type: 'setPin', chipId: 'chip0', pin: 'PD3', drive: '0' }, () => {});
+    f.advance(f.wallNow() + 100); // advance() takes an absolute wall time; state is published every 33 ms
+    expect(pd3()).toMatchObject({ level: 0, forced: '0' });
+    c.handle({ type: 'pause' }, () => {});
+  });
+
+  it('errors (unknown component, bad pin) come back as error events', () => {
+    const { c } = boardSetup();
+    const replies: EmuEvent[] = [];
+    c.handle({ type: 'setButton', componentId: 'nope', pressed: true }, (e) => replies.push(e));
+    c.handle({ type: 'setPin', chipId: 'chip0', pin: 'PA0', drive: '1' }, (e) => replies.push(e));
+    expect(replies.map((e) => e.type)).toEqual(['error', 'error']);
   });
 });

@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import type { ChipInfoEvent, ChipStateEvent, EmuEvent, WarningInfo } from '@ch32v003/core';
+import type { ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, PinInfo, WarningInfo } from '@ch32v003/core';
 
 /** Everything the panels of one chip show (ZADANI.md §12). */
 export interface ChipView {
@@ -27,6 +27,9 @@ function emptyView(chipId: string): ChipView {
 export const useChipsStore = defineStore('chips', () => {
   const views = shallowRef<readonly ChipView[]>([]);
   const warnings = shallowRef<readonly WarningInfo[]>([]);
+  /** Pins of every chip and the components at the confirmed time (ZADANI.md §12). */
+  const pins = shallowRef<ReadonlyArray<{ readonly chipId: string; readonly pins: readonly PinInfo[] }>>([]);
+  const components = shallowRef<readonly ComponentInfo[]>([]);
   const decoders = new Map<string, TextDecoder>();
   const selected = ref<string | null>(null);
 
@@ -64,6 +67,10 @@ export const useChipsStore = defineStore('chips', () => {
       case 'warnings':
         warnings.value = e.warnings;
         break;
+      case 'pins':
+        pins.value = e.chips;
+        components.value = e.components;
+        break;
       default:
         break;
     }
@@ -73,7 +80,7 @@ export const useChipsStore = defineStore('chips', () => {
     update(chipId, (v) => ({ ...v, console: '' }));
   }
 
-  return { views, warnings, selected, chipIds, current, onEvent, clearConsole };
+  return { views, warnings, pins, components, selected, chipIds, current, onEvent, clearConsole };
 });
 
 /**

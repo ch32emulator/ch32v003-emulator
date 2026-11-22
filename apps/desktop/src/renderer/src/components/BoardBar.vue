@@ -6,7 +6,9 @@ import { useChipsStore } from '../stores/chips';
 const emu = useEmuStore();
 const chips = useChipsStore();
 const fileInput = ref<HTMLInputElement | null>(null);
+const boardInput = ref<HTMLInputElement | null>(null);
 
+const windowHasHost = window.emuHost !== undefined;
 const running = computed(() => emu.board?.running === true);
 const stateText = computed(() => {
   const b = emu.board;
@@ -16,6 +18,14 @@ const stateText = computed(() => {
   if (b.stopped) return `stopped (${b.stopped})`;
   return 'paused';
 });
+
+function onBoardFile(e: Event): void {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file || !window.emuHost) return;
+  emu.loadBoard(window.emuHost.pathForFile(file));
+  input.value = '';
+}
 
 async function onFile(e: Event): Promise<void> {
   const input = e.target as HTMLInputElement;
@@ -46,6 +56,8 @@ async function onFile(e: Event): Promise<void> {
       </select>
       <button type="button" class="secondary" :disabled="!emu.connected || !chips.current" @click="fileInput?.click()">Open ELF…</button>
       <input ref="fileInput" type="file" accept=".elf,application/x-elf" hidden data-testid="elf-input" @change="onFile" />
+      <button type="button" class="secondary" :disabled="!emu.connected || !boardInput || !windowHasHost" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
+      <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
     </div>
     <div class="row mono">
       <span data-testid="board">{{ stateText }}</span>

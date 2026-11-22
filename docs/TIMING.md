@@ -13,6 +13,8 @@ Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou
 
 **Zdržená instrukce a hranice dávky.** Instrukce se spustí v okamžiku, kdy dorazila všechna její slova; ten okamžik je její čas pro sběrnici a pro hranice dávek (ZADANI.md §6.2). Jestliže by se spustila až na nebo za limitem `runUntil` (nebo před ní má proběhnout událost plánovače), nespustí se: stav předvýběru zůstane beze změny, `runUntil` skončí a `Cpu.stallStart` říká, kdy instrukce začne. Výsledek proto nezávisí na délce dávek (test `fetch-model.test.ts`: kroky po 1–9 taktech dávají přesně stav jednoho dlouhého běhu).
 
+6. **Vstupy (M4):** `sync.gpio.indr` = takty mezi změnou úrovně na pinu a viditelností v `GPIOx_INDR` (vstupní synchronizér, A-010). Instrukční model: 0. Odvození z měření: etapa 2 (M6).
+
 **Není modelováno** (kandidáti na rozšíření podle měření, §5.11.4): souběh datových přístupů a fetch na stejné sběrnici (načtení z flash při běhu z flash, přístup do SRAM při běhu ze SRAM), závislost na zarovnání v rámci řádku flash, rozdíl „první série v běhu“ (7 vs. 8 taktů v CaiB), vliv předchozí instrukce na latenci.
 
 Instrukční model (`instruction`) počítá 1 takt na instrukci a výjimku též 1 takt. Kalibrovaný model (`calibrated`) čte všechny hodnoty z tabulky; chybějící nebo neznámý parametr je chyba (`TimingTableError`).

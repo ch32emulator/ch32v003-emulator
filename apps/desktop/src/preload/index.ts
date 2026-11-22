@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { EMU_PORT_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult } from '../shared/ipc';
 
@@ -11,4 +11,6 @@ ipcRenderer.on(EMU_PORT_CHANNEL, (event) => {
 contextBridge.exposeInMainWorld('emuHost', {
   smoke: process.argv.includes('--emu-smoke'),
   reportSmoke: (result: SmokeResult) => ipcRenderer.send(SMOKE_RESULT_CHANNEL, result),
+  /** Path of a file picked in an <input type=file> (File.path is gone in current Electron). */
+  pathForFile: (file: File) => webUtils.getPathForFile(file),
 });

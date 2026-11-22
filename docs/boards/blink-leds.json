@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "name": "blink with two LEDs",
+  "profile": "dev",
+  "seed": 0,
+  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/blink.elf", "gdbPort": 3333 }],
+  "components": [
+    { "id": "led_pd6", "type": "led", "color": "orange" },
+    { "id": "led_pc0", "type": "led", "color": "limegreen" }
+  ],
+  "nets": [
+    { "id": "PD6", "pins": ["chip0.PD6", "led_pd6.a"] },
+    { "id": "PC0", "pins": ["chip0.PC0", "led_pc0.a"] }
+  ]
+}

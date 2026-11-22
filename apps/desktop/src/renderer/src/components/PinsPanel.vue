@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useEmuStore } from '../stores/emu';
+import { useChipsStore } from '../stores/chips';
+
+const props = defineProps<{ chipId: string }>();
+const emu = useEmuStore();
+const chips = useChipsStore();
+
+const pins = computed(() => chips.pins.find((c) => c.chipId === props.chipId)?.pins ?? []);
+const MODE_TEXT: Record<string, string> = {
+  input: 'input', 'input-pull': 'input, pull', analog: 'analog', output: 'output', 'output-od': 'output, open-drain', af: 'alternate', 'af-od': 'alternate, open-drain', unavailable: '–',
+};
+const isInput = (mode: string): boolean => mode === 'input' || mode === 'input-pull' || mode === 'analog';
+const levelText = (p: { level: number; floating: boolean; short: boolean }): string => (p.short ? 'short' : p.floating ? `${p.level} (floating)` : String(p.level));
+</script>
+
+<template>
+  <section class="pins card">
+    <div class="head"><strong>Pins</strong> <span class="muted">(an input can be forced from here)</span></div>
+    <table class="mono" data-testid="pins">
+      <thead>
+        <tr><th>pin</th><th>mode</th><th>level</th><th>net</th><th>force</th></tr>
+      </thead>
+      <tbody>
+        <tr v-for="p in pins" :key="p.name" :data-pin="p.name">
+          <td>{{ p.name }}</td>
+          <td class="muted">{{ MODE_TEXT[p.mode] }}</td>
+          <td>
+            <span class="dot" :class="{ hi: p.level === 1, fl: p.floating, sh: p.short }" :data-level="p.level" />
+            {{ levelText(p) }}
+          </td>
+          <td class="muted">{{ p.net.replace(/^chip\d+\./, '') === p.name ? '' : p.net }}</td>
+          <td>
+            <select :disabled="!isInput(p.mode)" :value="p.forced" :data-force="p.name" @change="emu.setPin(chipId, p.name, ($event.target as HTMLSelectElement).value as 'z' | '0' | '1')">
+              <option value="z">–</option>
+              <option value="0">0</option>
+              <option value="1">1</option>
+            </select>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</template>
+
+<style scoped>
+.head { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 8px; }
+td { padding: 1px 8px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); margin-right: 4px; vertical-align: middle; }
+.dot.hi { background: var(--ok); border-color: var(--ok); }
+.dot.fl { border-style: dotted; }
+.dot.sh { background: var(--bad); border-color: var(--bad); }
+select { padding: 0 2px; font-size: 12px; }
+</style>

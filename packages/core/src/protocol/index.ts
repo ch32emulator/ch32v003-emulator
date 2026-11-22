@@ -40,7 +40,13 @@ export type EmuCommand =
   /** Ask for the full current state of the board and of the chip (a new window). */
   | { readonly type: 'refresh' }
   /** Clear the warning log counters (the list starts anew). */
-  | { readonly type: 'clearWarnings' };
+  | { readonly type: 'clearWarnings' }
+  // --- pins and components (ZADANI.md §6.3, §6.6, §7.1): inputs from the UI get the nearest batch boundary as their time
+  | { readonly type: 'setButton'; readonly componentId: string; readonly pressed: boolean }
+  /** Force a pin from the UI: strong 0 / 1, or `z` to let go. */
+  | { readonly type: 'setPin'; readonly chipId: ChipId; readonly pin: string; readonly drive: 'z' | '0' | '1' }
+  /** Open a board file (`board.json`); the utility process reads it and the firmware images named in it. */
+  | { readonly type: 'loadBoard'; readonly path: string };
 
 /** A hold that keeps the board stopped (ZADANI.md §10.2). */
 export interface HoldInfo {
@@ -64,6 +70,32 @@ export interface BoardStateEvent {
   /** Active profile (ZADANI.md §6.8) and board seed, always visible in the UI. */
   readonly profile: string;
   readonly seed: number;
+}
+
+/** One pin as the UI shows it. */
+export interface PinInfo {
+  readonly name: string;
+  readonly mode: 'input' | 'input-pull' | 'analog' | 'output' | 'output-od' | 'af' | 'af-od' | 'unavailable';
+  /** Level of the pin's net. */
+  readonly level: 0 | 1;
+  /** Nothing drives the net (reads as the default level, A-015). */
+  readonly floating: boolean;
+  readonly short: boolean;
+  readonly net: string;
+  /** What the UI forces on the pin. */
+  readonly forced: 'z' | '0' | '1';
+}
+
+/** One component of the board as the UI draws it. */
+export interface ComponentInfo {
+  readonly id: string;
+  readonly type: string;
+  readonly props: Readonly<Record<string, string | number | boolean>>;
+  /** Net of its first terminal. */
+  readonly net: string | null;
+  readonly level: number;
+  /** Fraction of the last 50 ms of board time the net was high (an LED blinking fast looks dimmed). */
+  readonly duty: number;
 }
 
 export type ChipRunState = 'running' | 'sleeping' | 'halted';
@@ -125,6 +157,8 @@ export type EmuEvent =
   /** Console output of a chip up to the confirmed time (ZADANI.md §6.5). */
   | ({ readonly type: 'console'; readonly timeNs: number; readonly bytes: Uint8Array } & ChipScoped)
   | ({ readonly type: 'memory'; readonly reqId: number; readonly addr: number; readonly bytes: Uint8Array } & ChipScoped)
+  /** Pins and components at the confirmed time. */
+  | { readonly type: 'pins'; readonly timeNs: number; readonly chips: ReadonlyArray<{ readonly chipId: ChipId; readonly pins: readonly PinInfo[] }>; readonly components: readonly ComponentInfo[] }
   /** All confirmed warnings with their counts (ZADANI.md §11). */
   | { readonly type: 'warnings'; readonly warnings: readonly WarningInfo[] }
   /** A warning from the emulator (ZADANI.md §11); de-duplicated, `count` grows. */

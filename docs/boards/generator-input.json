@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "name": "a 1 kHz square wave on PD3",
+  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/button_input.elf" }],
+  "components": [{ "id": "gen", "type": "generator", "waveform": { "kind": "square", "periodNs": 1000000, "duty": 50 } }],
+  "nets": [{ "id": "IN", "pins": ["chip0.PD3", "gen.out"] }]
+}

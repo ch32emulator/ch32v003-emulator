@@ -15,7 +15,7 @@ onMounted(() => {
   const q = new URLSearchParams(window.location.search);
   if (q.has('mock') && !window.emuHost) {
     // plain browser: the board runs in the page (development aid, see mockHost.ts)
-    void import('./mockHost').then((m) => m.startMock((p) => emu.attach(p), q.get('elf')));
+    void import('./mockHost').then((m) => m.startMock((p) => emu.attach(p), q.get('elf'), q.get('demo')));
   } else {
     stop = emu.init();
   }
