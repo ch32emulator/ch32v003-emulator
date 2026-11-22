@@ -9,4 +9,7 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `self_modify_code` | M3 | auto | tamtéž: výpis nenulových CSR odpovídá modelu (§5.8), varování jsou deduplikovaná (A-003 ×4079) |
 | `function_in_ram` | M4 | auto | `board-gpio.test.ts`: PD0/PD4/PC0 s periodou 250 ms, PD0 a PD4 jedním zápisem `BSHR`, dávka `c.sw` po ≈ 2 taktech |
 | (vlastní) `button_input` | M4 | auto | tlačítko z UI přes deník, vypíše změnu `PD3` na nejbližší hranici dávky |
+| (vlastní) `debug_target` | M5 | auto | `packages/gdb/test/gdb-batch.test.ts` (gdb-multiarch): reset halt, load, breakpoint, step/next/finish, proměnné, struktura, Ctrl-C |
+| (vlastní) `pio_blink` | M5 | auto (náhradní ELF) | `packages/gdb/test/pio-blink.test.ts`: XW instrukce běží a jdou krokovat přes stub; skutečný ELF z PlatformIO: Q-007 |
+| `blink` (ladění) | M5 | auto | breakpoint do C kódu a krokování po řádcích přes gdb-multiarch |
 

@@ -7,6 +7,7 @@ import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { UtilityControl } from '../shared/ipc';
 import { nodeEnv } from './nodeEnv';
 import { BoardController } from './controller';
+import { GdbServers } from './gdbServers';
 import { loadBoardFile } from './loadBoard';
 import type { LoadedBoard } from './loadBoard';
 
@@ -20,6 +21,7 @@ function broadcast(event: EmuEvent): void {
 // The default board: one chip, profile `dev` (ZADANI.md §6.8): tolerant mode, calibrated timing,
 // SRAM filled from the draw with seed 0, debugger attached.
 let controller = makeController(new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' }));
+const gdb = new GdbServers();
 
 function makeController(board: Board): BoardController {
   return new BoardController(board, nodeEnv, broadcast);
@@ -30,6 +32,15 @@ function installBoard(loaded: LoadedBoard): void {
   controller.driver.dispose();
   controller = makeController(loaded.board);
   controller.setFirmwareNames(loaded.firmware);
+  const ports = new Map<string, number>();
+  for (const c of loaded.spec.chips) if (c.gdbPort !== undefined) ports.set(c.id, c.gdbPort);
+  void startGdb(ports);
+}
+
+/** (Re)start the GDB servers of the current board; a taken port is shown in the UI, the board runs on without it. */
+async function startGdb(ports: ReadonlyMap<string, number> = new Map()): Promise<void> {
+  const error = await gdb.start(controller, ports);
+  if (error !== null) broadcast({ type: 'error', message: error });
   for (const e of controller.snapshotEvents()) broadcast(e);
 }
 
@@ -38,6 +49,7 @@ const elfPath = process.env['EMU_ELF'];
 if (elfPath) controller.loadElf('chip0', new Uint8Array(readFileSync(elfPath)), path.basename(elfPath));
 const boardPath = process.env['EMU_BOARD'];
 if (boardPath) installBoard(loadBoardFile(boardPath));
+else void startGdb();
 
 process.parentPort.on('message', (event) => {
   const control = event.data as UtilityControl;
@@ -65,7 +77,7 @@ process.parentPort.on('message', (event) => {
     controller.driver.dispose();
     for (const port of ports) port.close();
     ports.clear();
-    // Later: close every GDB TCP server here (ZADANI.md §3.1 bod 7).
-    process.exit(0);
+    // every TCP server is closed before the process ends (ZADANI.md §3.1 bod 7)
+    void gdb.stop().finally(() => process.exit(0));
   }
 });

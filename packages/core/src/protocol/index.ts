@@ -137,6 +137,10 @@ export interface ChipInfoEvent extends ChipScoped {
   readonly flashSize: number;
   readonly ramBase: number;
   readonly ramSize: number;
+  /** TCP port of the GDB server of this chip on 127.0.0.1 (ZADANI.md §10.3), or null while it is not listening. */
+  readonly gdbPort: number | null;
+  /** The flash no longer holds the loaded ELF (e.g. after a `load` from GDB): symbols and DWARF may disagree (§10.3). */
+  readonly flashModified: boolean;
 }
 
 export interface WarningInfo {

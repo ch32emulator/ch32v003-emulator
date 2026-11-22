@@ -199,3 +199,17 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** — (zkrat se na čipu neověřuje).
 - **Výsledek ověření:** —
 
+### A-009: Target description pro RV32E (GDB)
+- **Popis:** GDB musí znát sadu registrů RV32E (x0–x15 + pc, 32 bit). Zadání (§10.3) předpokládá, že aktuální GDB přijme `riscv:rv32e` s 16 registry; jinak se použije varianta s 32 registry.
+- **Zvolené chování:** `target.xml` s `<architecture>riscv:rv32e</architecture>` a feature `org.gnu.gdb.riscv.cpu` (16 registrů + `pc`, pořadí paketu `g`). **Ověřeno s `gdb-multiarch` 17.1 (Ubuntu 26.04)**, i s `set arch riscv:rv32` z výchozích příkazů PlatformIO; varianta s 32 registry se nepoužívá. Neověřeno: `riscv-none-elf-gdb` (xPack) a GDB od WCH (Q-007).
+- **Zdroj nejistoty:** GDB `riscv-tdep.c` / `features/riscv/rv32e-xregs.xml`; chování starších GDB.
+- **Ověření na HW:** — (týká se jen GDB; ověření ručně podle `docs/GDB.md`).
+- **Výsledek ověření:** `gdb-multiarch` 17.1 ✓ (`packages/gdb/test/gdb-batch.test.ts`)
+
+### A-025: Zápis do flash z debuggeru a obsah systémové flash
+- **Popis:** Programátor zapisuje flash přes FLASH periferii a bootloader; GDB `load` posílá obyčejné zápisy do paměti (`M`/`X`) na adresy flash.
+- **Zvolené chování:** Zápis do uživatelské flash (alias 0x0 i 0x0800_0000) z debuggeru je povolený jen za zastavení čipu; jde přímo do pole flash bez FLASH periferie, zneplatní cache dekódovaných instrukcí (`[A − 2, A + w)`), zvýší generaci flash a zapíše `flashWrite` do deníku vstupů. Za běhu je odmítnutý (`E01`). Mazání se neemuluje (zápis přepíše bajty). Po zápisu UI ukazuje „flash differs from ELF“. Systémová flash a option bytes: M14.
+- **Zdroj nejistoty:** vlastní rozhodnutí (emulátor není programátor); rychlost zápisu a omezení stránek HW se nemodelují.
+- **Ověření na HW:** — (konvence emulátoru).
+- **Výsledek ověření:** —
+

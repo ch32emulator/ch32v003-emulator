@@ -46,6 +46,9 @@ Poznámky:
 | `pnpm gen:dispatch` | přegeneruje horké smyčky CPU ze šablony (`check:generated` v CI hlídá, že jsou aktuální) |
 | `pnpm --filter @ch32v003/core bench` | benchmarky (`bench:bus`, `bench:time`), výsledky v `docs/BENCHMARKS.md` |
 | `node scripts/calibration-import.mjs <log>` | import protokolu měření na čipu (`docs/CALIBRATION.md`) |
+| `EMU_BOARD=docs/boards/blink-leds.json pnpm dev` | aplikace s deskou z `board.json` (`docs/BOARD-JSON.md`); GDB server na `127.0.0.1:3333` (`docs/GDB.md`) |
+| `pnpm --filter @ch32v003/desktop mock` | jen renderer v běžném prohlížeči (`?mock&demo=blink`, `docs/UI.md`) |
+| `firmware/build.sh [název]` | přeloží testovací firmwary (jen Linux/WSL) |
 
 ## Struktura
 

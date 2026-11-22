@@ -26,6 +26,10 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
       </span>
       <span v-if="st?.heldBy" class="badge">held by {{ st.heldBy === 'gdb' ? 'GDB session' : 'UI' }}</span>
       <span class="muted">{{ view?.info?.firmware ?? 'no firmware' }}</span>
+      <span v-if="view?.info?.flashModified" class="badge halted" title="The flash no longer holds the loaded ELF (a load from GDB, a debugger write): symbols and line information may not match the code">flash differs from ELF</span>
+      <span class="badge" :title="view?.info?.gdbPort ? 'GDB server of this chip (target extended-remote)' : 'The GDB server is not listening (port taken?)'" data-testid="gdb-port">
+        GDB {{ view?.info?.gdbPort ? '127.0.0.1:' + view.info.gdbPort : 'off' }}
+      </span>
       <span class="grow" />
       <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
       <button type="button" :disabled="!halted" data-testid="step" title="Execute one instruction" @click="emu.step(chipId)">Step</button>

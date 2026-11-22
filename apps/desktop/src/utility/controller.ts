@@ -14,6 +14,8 @@ export class BoardController {
   private lastPublish = -Infinity;
   private lastWarnSignature = '';
   private readonly firmwareNames = new Map<string, string>();
+  /** GDB ports per chip once the servers listen (shown by the UI). */
+  readonly gdbPorts = new Map<string, number>();
   private lastRunning = false;
 
   constructor(
@@ -151,9 +153,19 @@ export class BoardController {
     if (e.type === 'halted') {
       // a halt that did not come from the loop itself (GDB Ctrl-C, step): the loop must not go on
       if (this.driver.state.running) this.driver.pause();
+      // a stop caused by GDB shows in the UI, like a stop caused by the UI shows in GDB (§10.4)
+      this.broadcast(this.boardState(this.driver.state));
+      this.publish();
+      return;
     }
     if (e.type === 'waitingFor' || e.type === 'resumed') this.broadcast(this.boardState(this.driver.state));
   }
+
+  /** Run control for the GDB servers (they are not the owners of the board's loop, ZADANI.md §6.6). */
+  readonly runControl = {
+    requestRun: (): void => this.driver.run(),
+    requestPause: (): void => this.pause(),
+  };
 
   private onSlice(nowMs: number): void {
     if (nowMs - this.lastPublish >= PUBLISH_PERIOD_MS) this.publish();
@@ -243,6 +255,8 @@ export class BoardController {
       flashSize: 0x4000,
       ramBase: 0x2000_0000,
       ramSize: 0x800,
+      gdbPort: this.gdbPorts.get(chipId) ?? null,
+      flashModified: chip.flashModifiedSinceElf(),
     };
   }
 

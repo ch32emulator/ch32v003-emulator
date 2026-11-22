@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@ch32v003/core": "workspace:*",
+    "@ch32v003/gdb": "workspace:*",
     "pinia": "^4.1.0",
     "vue": "^3.5.46"
   },

@@ -1,4 +1,4 @@
-# Uživatelské rozhraní (stav M3)
+# Uživatelské rozhraní (stav M5)
 
 Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=firmware/prebuilt/debugprintfdemo.elf pnpm dev`, nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
 
@@ -13,6 +13,9 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
   - **Registers**: x0–x15 s ABI názvy, pc a hlavní CSR; barevně vyznačené změny od posledního zastavení;
   - **Disassembly**: okolí pc se symboly z ELF (včetně XW, `c.lbu`…), klik na okraj přepíná breakpoint;
   - **Memory**: hexdump, adresa nebo název symbolu, zkratky SRAM / Flash / RCC / SysTick (čtení bez vedlejších efektů);
+- **Pins** (M4): PA/PC/PD (vstup / výstup / alternativní funkce, úroveň z **sítě** pinu, plovoucí a zkrat jsou vyznačené); u vstupu volba `–` / `0` / `1` (vynucení budičem z UI, přes deník vstupů, v čase nejbližší hranice dávky);
+- **Pohled na desku** (M4): čipy a součástky z `board.json`: **LED** (jas = podíl posledních 50 ms ve stavu 1, bliká přesně s historií sítě), **tlačítko** (stisk myší nebo „hold“), generátor a rezistory; spojení sítí v textu pod nimi. **Open board…** otevře `board.json` (`docs/BOARD-JSON.md`), **Open ELF…** firmware pro vybraný čip;
+- **GDB** (M5): hlavička panelu ukazuje `GDB 127.0.0.1:3333`, „held by GDB session“ a „flash differs from ELF“ (po `load`); zastavení z GDB se projeví v UI a Pause v UI v GDB (`docs/GDB.md`);
 - **Warnings**: deduplikovaný log (id, čip, pc, počet), `Clear` ho vyprázdní.
 
 ## Vývoj bez Electronu

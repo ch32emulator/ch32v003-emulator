@@ -214,7 +214,33 @@ export class Machine {
       this.bus.writeFlashDirect(off, seg.data);
     }
     this.elf = elf;
+    this.elfFlashGeneration = this.bus.flashGeneration;
+    this.flashCheck = null;
     return elf;
+  }
+
+  private elfFlashGeneration = -1;
+  private flashCheck: { generation: number; modified: boolean } | null = null;
+
+  /**
+   * Does the flash differ from the image of the loaded ELF (a `load` from GDB, a flash write of the debugger)?
+   * Symbols and DWARF may then disagree with the code (ZADANI.md §10.3). Cached per flash generation.
+   */
+  flashModifiedSinceElf(): boolean {
+    if (this.elf === null) return false;
+    if (this.bus.flashGeneration === this.elfFlashGeneration) return false;
+    if (this.flashCheck?.generation === this.bus.flashGeneration) return this.flashCheck.modified;
+    let modified = false;
+    for (const seg of this.elf.segments) {
+      if (seg.data.length === 0) continue;
+      const a = seg.paddr;
+      const off = a < FLASH_SIZE ? a : a - FLASH_BASE;
+      if (off < 0 || off + seg.data.length > FLASH_SIZE) continue;
+      for (let i = 0; i < seg.data.length && !modified; i++) if (this.bus.flash8[off + i] !== seg.data[i]) modified = true;
+      if (modified) break;
+    }
+    this.flashCheck = { generation: this.bus.flashGeneration, modified };
+    return modified;
   }
 
   symbolAddress(name: string): number | undefined {

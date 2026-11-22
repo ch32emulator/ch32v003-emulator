@@ -1,0 +1,44 @@
+// What the GDB session needs from one chip (ZADANI.md §10.1–§10.4). The implementation over the board is
+// `BoardTarget`; tests use their own.
+
+/** Signals of the stop replies (§10.3): SIGINT for a pause / Ctrl-C, SIGTRAP for breakpoints and steps, SIGABRT for a fault. */
+export const SIGINT = 2;
+export const SIGTRAP = 5;
+export const SIGABRT = 6;
+
+export interface StopInfo {
+  readonly signal: number;
+  readonly reason: 'breakpoint' | 'step' | 'interrupt' | 'ebreak' | 'reset' | 'fault';
+}
+
+export interface GdbTarget {
+  readonly chipId: string;
+  /**
+   * A client connected: the chip is halted and held by the session (§10.2); `onStop` is called whenever a running
+   * chip stops (breakpoint, ebreak, pause, fault). Returns the state the client sees at the beginning.
+   */
+  attach(onStop: (info: StopInfo) => void): StopInfo;
+  /** The client left (`D`, closed connection): the hold is released, the chip continues with the board. */
+  detach(): void;
+  readRegisters(): number[];
+  writeRegisters(values: readonly number[]): void;
+  readRegister(index: number): number;
+  writeRegister(index: number, value: number): void;
+  readMemory(addr: number, len: number): Uint8Array;
+  /** Throws on a failure (flash while running, …); flash writes go to the journal (A-025). */
+  writeMemory(addr: number, bytes: Uint8Array): void;
+  setBreakpoint(addr: number): void;
+  clearBreakpoint(addr: number): void;
+  /** Continue: the chip runs until it stops (reported through `onStop`). */
+  resume(): void;
+  /** Execute one instruction; the stop is returned (no `onStop`). */
+  step(): StopInfo;
+  /** Ctrl-C: stop at the nearest batch boundary; reported through `onStop` with SIGINT. */
+  interrupt(): void;
+  /** `monitor reset`: reset the chip like SYSRESET; with `halt` it stays stopped before the first instruction. */
+  resetChip(halt: boolean): void;
+  /** `monitor halt`. */
+  halt(): StopInfo;
+  /** Is the chip stopped right now? */
+  readonly halted: boolean;
+}

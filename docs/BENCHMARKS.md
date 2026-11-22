@@ -58,3 +58,8 @@ Mechanismus (volitelná metoda `syncCheck(offset, width, bus)` periferie, volan�
 **Volba: rozklad v `number`** (2,5× rychlejší než `BigInt`, stejná přesnost; ověřeno vlastnostním testem proti `BigInt`, včetně horní meze rozsahu).
 
 Benchmark desky 1, 2, 10 a 20 čipů a paralelních sérií přibude v M8/M9.
+
+## Firmware s čekáním na SysTick a s pomalou cestou (M3/M4)
+
+`examples/blink` (kalibrovaný model, `Delay_Ms(250)` čte `SysTick->CNT` v těsné smyčce, tj. každá iterace je čtení periferie přes pomalou cestu): v samostatném Node ≈ 15 Mcykl/s (≈ 0,3× reálného času při 48 MHz), pod Vitestem ≈ 3 Mcykl/s. Kalibrační firmware (celý běh 350 ms času desky, 645 měření + `HWCHECK`) trvá ≈ 3 s. Kandidáti na zrychlení: cache nalezené periferie podle adresy, `calcStop` jen když se změnila fronta plánovače, vstupní synchronizace GPIO (`timeOf`) jen při čtení `INDR`.
+
