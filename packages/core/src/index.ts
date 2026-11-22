@@ -33,3 +33,5 @@ export * from './peripherals/systick';
 export * from './random/draw';
 export * from './time/timebase';
 export * from './board/board';
+export * from './debug/chipDebug';
+export * from './util/utf8';

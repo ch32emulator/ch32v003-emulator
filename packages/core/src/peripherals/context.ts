@@ -31,6 +31,8 @@ export const EventKind = {
   RCC_PLL_READY: 4,
   RCC_LSI_READY: 5,
   CHIP_RESET: 6,
+  /** The emulated debug host fetches the printf data and acknowledges (ZADANI.md §8.1). */
+  DEBUG_HOST_ACK: 7,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */

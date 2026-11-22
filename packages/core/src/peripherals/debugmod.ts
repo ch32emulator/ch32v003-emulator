@@ -1,13 +1,38 @@
-// Debug module data registers (ZADANI.md §8.1 "Debug schránka"): DMDATA0/1 and the
-// sentinel. In M2 only the storage exists (ch32fun's SetupDebugPrintf, ch32fun.c:1821-1826,
-// writes them during SystemInit); the emulated host that acknowledges printf is M3.
-// The registers survive a chip reset (A-020).
+// Debug module data registers and the emulated debug host (ZADANI.md §8.1 "Debug schránka").
+//
+// Firmware side (ch32fun.c:1704–1826): printf writes up to 7 characters into DMDATA0 (bytes 1–3) and
+// DMDATA1 (bytes 0–3), the status byte of DMDATA0 is `0x80 | (n + 4)`. Bit 7 means "data waiting for
+// the host"; the host acknowledges by clearing it. `SetupDebugPrintf` writes 0x80 (ch32fun.c:1821–1826),
+// `poll_input` writes 0x84 (ch32fun.c:1725), a printf that waited too long ORs in 0xC0 (ch32fun.c:1744–1764).
+//
+// Host side (minichlink/minichlink.c:3167–3209, input 571–593): whenever DMDATA0 has bit 7 set, the host
+//   1. takes n = (DMDATA0 & 0xF) − 4; for 1 ≤ n ≤ 7 the characters are bytes 1–3 of DMDATA0 followed by
+//      the bytes of DMDATA1 (the first three characters are in DMDATA0, the rest in DMDATA1),
+//   2. writes DMDATA1 = 0 and then DMDATA0 = pending input (bytes 1–3, status byte = count + 4, bit 7
+//      clear) when the console has input waiting, otherwise DMDATA0 = 0.
+// So EVERY state with bit 7 is acknowledged: 0x80 (after SetupDebugPrintf), 0x84 (poll_input) and 0xC0/0xCx
+// (printf timeout), exactly like minichlink — otherwise `while( !DebugPrintfBufferFree() )` would hang.
+//
+// The host is part of the chip model and runs on the chip's scheduler: the acknowledgement comes a fixed
+// number of cycles after the firmware's write (A-018: much faster than a real programmer that polls with
+// millisecond granularity). Without a debugger (`debuggerAttached = false`) there is no host at all and
+// DMSTATUS_SENTINEL reads 1 (A-019, ch32fun.h:1104). The data registers survive a chip reset (A-020).
 import { Peripheral32 } from '../bus/peripheral';
+import { EventKind } from './context';
+import type { ChipContext } from './context';
 
 export interface DebugModuleState {
   dmdata0: number;
   dmdata1: number;
+  ackPending: boolean;
+  /** Bytes typed into the console that the firmware has not yet received. */
+  input: number[];
 }
+
+/** Default delay of the emulated host, in chip cycles ("tens of cycles", ZADANI.md §8.1, A-018). */
+export const DEFAULT_DEBUG_HOST_DELAY_CYCLES = 64;
+
+const STATUS_VALID = 0x80;
 
 export class DebugModule extends Peripheral32 {
   readonly name = 'DebugModule';
@@ -17,6 +42,18 @@ export class DebugModule extends Peripheral32 {
   dmdata1 = 0;
   /** DMSTATUS_SENTINEL reads 0 when a debugger is attached (ch32fun.h:1104, A-019). */
   debuggerAttached = true;
+  /** Cycles between the firmware's write and the host's acknowledgement (A-018). */
+  hostDelayCycles = DEFAULT_DEBUG_HOST_DELAY_CYCLES;
+  /** Receives the characters printed by the firmware, with the chip cycle of the acknowledgement. */
+  onOutput: ((cycle: number, bytes: Uint8Array) => void) | null = null;
+
+  private ackPending = false;
+  private input: number[] = [];
+
+  constructor(private readonly ctx?: ChipContext) {
+    super();
+    ctx?.sched.setHandler(EventKind.DEBUG_HOST_ACK, (cycle) => this.hostAck(cycle));
+  }
 
   peek32(off: number): number {
     if (off === 0x4) return this.dmdata0 >>> 0;
@@ -28,22 +65,79 @@ export class DebugModule extends Peripheral32 {
     return this.peek32(off);
   }
   write32(off: number, value: number): void {
-    if (off === 0x4) this.dmdata0 = value | 0;
-    else if (off === 0x8) this.dmdata1 = value | 0;
+    if (off === 0x4) {
+      this.dmdata0 = value | 0;
+      this.armHost();
+    } else if (off === 0x8) this.dmdata1 = value | 0;
   }
+
+  /** Console input for the firmware (text typed in the UI), delivered with the next acknowledgement. */
+  pushInput(bytes: ArrayLike<number>): void {
+    for (let i = 0; i < bytes.length; i++) this.input.push(bytes[i]! & 0xff);
+    // the firmware may already be waiting in `poll_input`-style code: nothing to do until it writes bit 7
+  }
+
+  get pendingInput(): number {
+    return this.input.length;
+  }
+
+  /** A write with bit 7 set makes the host come by (once). */
+  private armHost(): void {
+    if (!this.debuggerAttached || this.ctx === undefined) return;
+    if ((this.dmdata0 & STATUS_VALID) === 0 || this.ackPending) return;
+    this.ackPending = true;
+    this.ctx.sched.schedule(this.ctx.cpu.cycles + this.hostDelayCycles, EventKind.DEBUG_HOST_ACK);
+  }
+
+  /** The host's poll (minichlink.c `DefaultPollTerminal`). */
+  private hostAck(cycle: number): void {
+    this.ackPending = false;
+    if (!this.debuggerAttached) return;
+    const rr = this.dmdata0 >>> 0;
+    if ((rr & STATUS_VALID) === 0) return;
+    const n = (rr & 0xf) - 4;
+    if (n >= 1 && n <= 7) {
+      const out = new Uint8Array(n);
+      const first = n > 3 ? 3 : n;
+      for (let i = 0; i < first; i++) out[i] = (rr >>> (8 + 8 * i)) & 0xff;
+      const r2 = this.dmdata1 >>> 0;
+      for (let i = 3; i < n; i++) out[i] = (r2 >>> (8 * (i - 3))) & 0xff;
+      this.onOutput?.(cycle, out);
+    }
+    if (this.input.length > 0) {
+      // minichlink.c:571–593: up to three bytes into bytes 1–3, count + 4 in the status byte, bit 7 clear
+      let w = 0;
+      let i = 0;
+      while (i < 3 && this.input.length > 0) w |= this.input.shift()! << (8 + 8 * i++);
+      this.dmdata1 = 0;
+      this.dmdata0 = (w | (i + 4)) | 0;
+    } else {
+      this.dmdata0 = 0;
+    }
+  }
+
   /** A chip reset does not clear DMDATA0/1 (A-020). */
-  reset(): void {}
-  /** Power-on clears them. */
+  reset(): void {
+    // a pending acknowledgement belonged to the scheduler queue, which the chip reset dropped
+    this.ackPending = false;
+    // data waiting in the registers is acknowledged again right away
+    this.armHost();
+  }
+  /** Power-on clears them (and the console input queue). */
   powerOn(): void {
     this.dmdata0 = 0;
     this.dmdata1 = 0;
+    this.ackPending = false;
+    this.input = [];
   }
   saveState(): DebugModuleState {
-    return { dmdata0: this.dmdata0, dmdata1: this.dmdata1 };
+    return { dmdata0: this.dmdata0, dmdata1: this.dmdata1, ackPending: this.ackPending, input: this.input.slice() };
   }
   loadState(state: unknown): void {
     const s = state as DebugModuleState;
     this.dmdata0 = s.dmdata0;
     this.dmdata1 = s.dmdata1;
+    this.ackPending = s.ackPending ?? false;
+    this.input = (s.input ?? []).slice();
   }
 }

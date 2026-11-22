@@ -4,13 +4,14 @@
 import { WarningLog } from './assumptions';
 import { Bus, BusStatus } from './bus/bus';
 import { FLASH_BASE, FLASH_SIZE, RAM_SIZE } from './bus/memmap';
-import { Cpu, StopReason } from './cpu/cpu';
+import { Cpu, CpuState, HaltReason, StopReason } from './cpu/cpu';
 import type { CpuSnapshot } from './cpu/cpu';
 import { runCal } from './cpu/cpuDispatchCal';
 import { runFast } from './cpu/cpuDispatchFast';
 import { parseElf } from './loader/elf';
 import type { LoadedElf } from './loader/elf';
-import { DebugModule } from './peripherals/debugmod';
+import { ChipDebug } from './debug/chipDebug';
+import { DEFAULT_DEBUG_HOST_DELAY_CYCLES, DebugModule } from './peripherals/debugmod';
 import { EventKind } from './peripherals/context';
 import type { ChipContext } from './peripherals/context';
 import { Esig } from './peripherals/esig';
@@ -46,6 +47,8 @@ export interface MachineConfig {
   /** Board seed for the stateless draws (ZADANI.md §6.8). */
   seed?: number;
   ramInit?: RamInit;
+  /** Delay of the emulated debug host in chip cycles (ZADANI.md §8.1, A-018). */
+  debugHostDelayCycles?: number;
 }
 
 export type RunResult =
@@ -85,6 +88,10 @@ export class Machine {
   readonly debugmod: DebugModule;
   readonly esig: Esig;
   readonly exten: Exten;
+  /** Debug API (ZADANI.md §10.1), shared by the UI and the GDB stub. */
+  readonly debug: ChipDebug = new ChipDebug(this);
+  /** Console output of the firmware (debug printf): board time of the host's acknowledgement and the characters. */
+  onDebugOutput: ((timeNs: number, bytes: Uint8Array) => void) | null = null;
   elf: LoadedElf | null = null;
   /** Board-time limit of the running `runUntilNs`, or null. */
   private timeLimitNs: number | null = null;
@@ -133,8 +140,10 @@ export class Machine {
     this.systick = new SysTick(this.ctx, this.pfic);
     this.rcc = new Rcc(this.ctx, clock);
     this.flashRegs = new FlashRegs(this.ctx);
-    this.debugmod = new DebugModule();
+    this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
+    this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
+    this.debugmod.onOutput = (cycle, bytes) => this.onDebugOutput?.(this.time.timeOf(cycle), bytes);
     this.exten = new Exten();
     const idx = this.config.index;
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
@@ -157,6 +166,7 @@ export class Machine {
 
     // the time base starts at the reset HCLK
     this.time.setFrequency(0, this.rcc.hclkHz());
+    this.warnings.clock = () => this.timeNs;
     this.powerOn();
   }
 
@@ -225,7 +235,7 @@ export class Machine {
     this.flashRegs.reset();
     this.exten.reset();
     this.rcc.reset(source);
-    // the debug module is not reset (A-020)
+    this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
   }
 
   // ------------------------------------------------------------------ run
@@ -265,6 +275,62 @@ export class Machine {
   /** Board time (ns) of the beginning of the chip's current cycle. */
   get timeNs(): number {
     return this.time.timeOf(this.cpu.cycles);
+  }
+
+  // ------------------------------------------------------- debug / console
+
+  /** Attach or detach the (emulated) debugger: DMSTATUS_SENTINEL, the printf host and `ebreak` follow (A-019). */
+  setDebuggerAttached(attached: boolean): void {
+    this.debugmod.debuggerAttached = attached;
+    this.cpu.haltOnEbreak = attached;
+  }
+
+  /** Text typed into the console: delivered to the firmware at the host's next acknowledgement (ZADANI.md §8.1). */
+  sendConsoleInput(bytes: ArrayLike<number>): void {
+    this.debugmod.pushInput(bytes);
+  }
+
+  /**
+   * Execute exactly one instruction (an interrupt entry plus the first instruction of its handler counts
+   * as one step) and halt with `HaltReason.STEP`. A sleeping chip first idles until a wake-up condition
+   * arises; if none comes within `maxIdleNs` of chip time it stops where it is with a warning (ZADANI.md §10.4).
+   */
+  step(maxIdleNs = 1_000_000): RunResult {
+    const cpu = this.cpu;
+    if (cpu.state === CpuState.HALTED) cpu.resume();
+    const idleLimit = this.time.firstCycleAtOrAfter(this.timeNs + maxIdleNs);
+    for (;;) {
+      const wasAsleep = cpu.state === CpuState.SLEEP;
+      const pc0 = cpu.pc;
+      let limit = cpu.cycles + 1;
+      if (wasAsleep) {
+        const next = this.sched.nextCycle;
+        if (next === Infinity) {
+          cpu.halt(HaltReason.STEP);
+          this.warnings.warn('W-STEP-SLEEP', 'step: the sleeping chip has no event that could wake it', this.config.chipId, cpu.pc);
+          return { reason: 'halted', haltReason: HaltReason.STEP };
+        }
+        if (next >= idleLimit) {
+          cpu.halt(HaltReason.STEP);
+          this.warnings.warn('W-STEP-SLEEP', 'step: the sleeping chip did not wake up within the idle limit', this.config.chipId, cpu.pc);
+          return { reason: 'halted', haltReason: HaltReason.STEP };
+        }
+        limit = next + 1;
+      }
+      const r = this.runUntil(limit);
+      if (r.reason !== 'limit') return r; // breakpoint-free halt (ebreak), needSync, …
+      if (cpu.stallStart > 0) {
+        // the instruction is still waiting for its fetch: let it start (cycle `stallStart`) and run it
+        const start = cpu.stallStart;
+        const r2 = this.runUntil(start + 1);
+        if (r2.reason !== 'limit') return r2;
+        if (cpu.stallStart > 0) continue;
+      } else if (wasAsleep && cpu.state === CpuState.SLEEP && cpu.pc === pc0) {
+        continue; // idled without executing anything: look again
+      }
+      cpu.halt(HaltReason.STEP);
+      return { reason: 'halted', haltReason: HaltReason.STEP };
+    }
   }
 
   // ------------------------------------------------------------- snapshots

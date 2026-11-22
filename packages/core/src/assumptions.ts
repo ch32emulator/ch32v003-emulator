@@ -26,6 +26,11 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-031', title: 'RCC_CFGR0 reset value: 0x20 (HCLK 8 MHz) per ZADANI.md vs 0 (24 MHz) per TRM V1.3', hwCase: 'HWCHECK.RESET_STATE' },
   { id: 'A-032', title: 'SysTick: CNT derived from cycles, STRE period CMP+1, CNTIF set at CNT == CMP', hwCase: 'CAL.SYSTICK (stage 2)' },
   { id: 'A-029', title: 'mret sets MPIE to 1 (standard RISC-V; manual silent)', hwCase: 'HWCHECK.MRET' },
+  { id: 'A-018', title: 'Emulated debug host acknowledges printf data after tens of cycles (a real programmer polls in ms)', hwCase: 'HWCHECK.DEBUGHOST' },
+  { id: 'A-019', title: 'DMSTATUS_SENTINEL reads 0 with a debugger attached (ch32fun only, not in the debug manual)', hwCase: 'HWCHECK.SENTINEL' },
+  { id: 'A-020', title: 'DMDATA0/1 survive a chip reset', hwCase: 'HWCHECK.DMDATA_RESET' },
+  { id: 'A-027', title: 'SRAM and registers after power-on and after chip reset', hwCase: 'HWCHECK.RESET_STATE' },
+  { id: 'A-033', title: 'Debugger semantics: resume after ebreak skips it, halting a sleeping core keeps the sleep', hwCase: '—' },
   { id: 'A-030', title: 'Fetch from a non-executable address raises instruction access fault (exception 1)', hwCase: 'HWCHECK.FETCHFAULT' },
 ];
 
@@ -38,6 +43,8 @@ export interface WarningRecord {
   readonly chipId: string | undefined;
   readonly pc: number | undefined;
   readonly message: string;
+  /** Board time (ns) of the first occurrence, or −1 when the log has no clock. */
+  readonly timeNs: number;
   count: number;
 }
 
@@ -49,6 +56,8 @@ export class WarningLog {
   private readonly byKey = new Map<string, WarningRecord>();
   readonly records: WarningRecord[] = [];
   onNew: ((record: WarningRecord) => void) | null = null;
+  /** Board time of the owning chip (ns); set by the Machine, used for the time stamp of new records. */
+  clock: (() => number) | null = null;
 
   private lastId = '';
   private lastChip: string | undefined;
@@ -72,7 +81,7 @@ export class WarningLog {
       this.lastPc = pc;
       return;
     }
-    const rec: WarningRecord = { id, chipId, pc, message, count: 1 };
+    const rec: WarningRecord = { id, chipId, pc, message, timeNs: this.clock ? this.clock() : -1, count: 1 };
     this.last = rec;
     this.lastId = id;
     this.lastChip = chipId;

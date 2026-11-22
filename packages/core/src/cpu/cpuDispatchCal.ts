@@ -155,6 +155,8 @@ export function runCal(cpu: Cpu, _limit: number): number {
           // the (uncommitted) fetch state is left as it was.
           const ev = sched.nextCycle;
           cpu.pc = pc;
+          // the instruction did not start: a breakpoint skip that was spent on it is still due
+          if (opA[ci]! > 127) cpu.bpSkipPc = pc;
           if (cpu.runLimit <= ev) {
             cpu.cycles = cycles;
             cpu.stallStart = s0;

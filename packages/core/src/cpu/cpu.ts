@@ -28,7 +28,16 @@ import { Decoded, decode } from './decode';
 import { Op, OP_CLASS, OpClass, SINK } from './ops';
 
 export const CpuState = { RUNNING: 0, SLEEP: 1, HALTED: 2 } as const;
-export const HaltReason = { NONE: 0, BREAKPOINT: 1, EBREAK: 2, STEP: 3 } as const;
+export const HaltReason = {
+  NONE: 0,
+  BREAKPOINT: 1,
+  EBREAK: 2,
+  STEP: 3,
+  /** Halt requested by the user / debugger (pause, Ctrl-C). */
+  PAUSE: 4,
+  /** `reset halt`: stopped before the first instruction after a chip reset. */
+  RESET: 5,
+} as const;
 /** Why `runUntil` returned. */
 export const StopReason = {
   /** `cycles >= limit` reached. */
@@ -76,6 +85,8 @@ export interface CpuSnapshot {
   readonly wakePending: boolean;
   readonly irqNumber: number;
   readonly bpSkipPc: number;
+  /** The chip was asleep (`wfi`) when it was halted: it falls asleep again on resume. */
+  readonly resumeSleep?: boolean;
 }
 
 /** A hot loop (`runFast`: instruction model, `runCal`: calibrated model; ZADANI.md §5.7). */
@@ -125,6 +136,8 @@ export class Cpu {
 
   /** Address of a breakpoint that must be ignored once when resuming from it. */
   bpSkipPc = -1;
+  /** The core was in `SLEEP` when a debugger halted it (A-033: sleep cannot be applied while halted). */
+  resumeSleep = false;
   /** Cycle at which the hot loop must call `service` (min of limit and next event, or −1). */
   stopAt = 0;
   /** `limit` of the running `runUntil`. */
@@ -184,6 +197,7 @@ export class Cpu {
     this.irqPending = false;
     this.wakePending = false;
     this.bpSkipPc = -1;
+    this.resumeSleep = false;
     this.timing.resetFetch();
     // dbgmcuCr and the debug CSRs are not reset (debug module state, A-020 is analogous).
   }
@@ -307,11 +321,29 @@ export class Cpu {
     this.cycles += this.trapCycles;
   }
 
-  /** Resume after a halt; a breakpoint at the current PC is skipped once (ZADANI.md §10.1). */
+  /** Halt the core from outside (pause, step end, reset-halt). A sleeping core remembers its sleep (A-033). */
+  halt(reason: number): void {
+    if (this.state === CpuState.HALTED) return;
+    this.resumeSleep = this.state === CpuState.SLEEP;
+    this.state = CpuState.HALTED;
+    this.haltReason = reason;
+  }
+
+  /**
+   * Resume after a halt (ZADANI.md §10.1). A breakpoint at the current PC is skipped once, whatever the
+   * halt reason was (stepping onto a breakpoint address and then running must not stop again at once).
+   * After an `ebreak` halt the `ebreak` itself is skipped (A-033), otherwise the core would halt on it forever.
+   */
   resume(): void {
     if (this.state !== CpuState.HALTED) return;
-    this.state = CpuState.RUNNING;
-    if (this.haltReason === HaltReason.BREAKPOINT) this.bpSkipPc = this.pc;
+    if (this.haltReason === HaltReason.EBREAK) {
+      this.pc = (this.pc + ((this.bus.peek(this.pc, 2) & 3) === 3 ? 4 : 2)) >>> 0;
+      this.bpSkipPc = -1;
+    } else {
+      this.bpSkipPc = this.pc;
+    }
+    this.state = this.resumeSleep ? CpuState.SLEEP : CpuState.RUNNING;
+    this.resumeSleep = false;
     this.haltReason = HaltReason.NONE;
   }
 
@@ -591,6 +623,7 @@ export class Cpu {
       wakePending: this.wakePending,
       irqNumber: this.irqNumber,
       bpSkipPc: this.bpSkipPc,
+      resumeSleep: this.resumeSleep,
     };
   }
 
@@ -619,6 +652,7 @@ export class Cpu {
     this.wakePending = s.wakePending;
     this.irqNumber = s.irqNumber;
     this.bpSkipPc = s.bpSkipPc;
+    this.resumeSleep = s.resumeSleep ?? false;
     // (the timing model state is restored by the machine)
     // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
     this.bus.cache.clear();
