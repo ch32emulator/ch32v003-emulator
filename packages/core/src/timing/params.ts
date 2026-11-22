@@ -55,6 +55,8 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('data.debug.store', 'extra cycles of a store to the debug module registers'),
   // §5.11.1 bod 3: control transfers
   p('ctrl.trap', 'cycles charged for entering a synchronous exception (illegal instruction, fault, ecall); interrupt latency joins in M6'),
+  // §5.11.1 bod 6: inputs (A-010)
+  p('sync.gpio.indr', 'cycles between a change of the level on a pin and its visibility in GPIOx_INDR (input synchronizer)'),
   p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill)'),
 ];
 

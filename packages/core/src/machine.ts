@@ -16,6 +16,9 @@ import { EventKind } from './peripherals/context';
 import type { ChipContext } from './peripherals/context';
 import { Esig } from './peripherals/esig';
 import { Exten } from './peripherals/exten';
+import { Gpio } from './peripherals/gpio';
+import type { PortName } from './peripherals/gpio';
+import { NetSet } from './nets/netset';
 import { FlashRegs } from './peripherals/flashreg';
 import { Pfic } from './peripherals/pfic';
 import { DEFAULT_CLOCK, Rcc } from './peripherals/rcc';
@@ -71,6 +74,8 @@ export interface MachineSnapshot {
   /** Present only when the flash changed since the snapshot base (or when requested). */
   readonly flash: Uint8Array | null;
   readonly peripherals: Record<string, unknown>;
+  /** Order counter of the chip's net accesses (missing in snapshots from before M4). */
+  readonly netSeq?: number;
 }
 
 const RESET_SOURCE = { software: 1, watchdog: 2 } as const;
@@ -90,6 +95,12 @@ export class Machine {
   readonly debugmod: DebugModule;
   readonly esig: Esig;
   readonly exten: Exten;
+  /** GPIO ports A, C, D (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
+  readonly gpio: Readonly<Record<PortName, Gpio>>;
+  /** The nets this chip is on: the board's, or a private set of one-pin nets for a lone chip. */
+  readonly nets: NetSet;
+  /** Order counter of the chip's accesses to nets (the third part of the key, §6.2). */
+  private readonly netSeq = { value: 0 };
   /** Debug API (ZADANI.md §10.1), shared by the UI and the GDB stub. */
   readonly debug: ChipDebug = new ChipDebug(this);
   /** Console output of the firmware (debug printf): board time of the host's acknowledgement and the characters. */
@@ -101,7 +112,8 @@ export class Machine {
   private readonly peripherals: ReadonlyArray<{ key: string; p: { saveState(): unknown; loadState(s: unknown): void } }>;
   private readonly ctx: ChipContext;
 
-  constructor(config: MachineConfig = {}) {
+  constructor(config: MachineConfig = {}, shared: { nets?: NetSet } = {}) {
+    this.nets = shared.nets ?? new NetSet();
     this.config = { ...config, index: config.index ?? 0, seed: config.seed ?? 0 };
     this.warnings = new WarningLog();
     this.bus = new Bus(this.warnings);
@@ -136,12 +148,22 @@ export class Machine {
       requestReset: (source) => this.sched.schedule(this.cpu.cycles, EventKind.CHIP_RESET, 0, RESET_SOURCE[source]),
       cycleAfterNs: (ns) => this.time.firstCycleAtOrAfter(this.time.timeOf(this.cpu.cycles) + ns),
       warn: (id, message) => this.warnings.warn(id, message, config.chipId, this.cpu.pc),
+      nets: this.nets,
+      netSeq: this.netSeq,
+      keyTimeNs: () => this.time.timeOf(this.cpu.cycles),
+      shortCircuit: (message) => {
+        this.warnings.warn('A-016', message, config.chipId, this.cpu.pc);
+        // strict mode: the instruction completes, then the chip halts with reason FAULT (ZADANI.md §6.3, §11)
+        if (config.strict === true) this.cpu.halt(HaltReason.FAULT);
+      },
     };
 
     this.pfic = new Pfic(this.ctx);
     this.systick = new SysTick(this.ctx, this.pfic);
     this.rcc = new Rcc(this.ctx, clock);
     this.flashRegs = new FlashRegs(this.ctx);
+    const apb2 = () => this.rcc.apb2pcenr;
+    this.gpio = { A: new Gpio(this.ctx, 'A', apb2), C: new Gpio(this.ctx, 'C', apb2), D: new Gpio(this.ctx, 'D', apb2) };
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
@@ -151,7 +173,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -159,6 +181,9 @@ export class Machine {
       { key: 'flash', p: this.flashRegs },
       { key: 'debugmod', p: this.debugmod },
       { key: 'exten', p: this.exten },
+      { key: 'gpioA', p: this.gpio.A },
+      { key: 'gpioC', p: this.gpio.C },
+      { key: 'gpioD', p: this.gpio.D },
     ];
 
     this.flashRegs.onLatency = (latency) => this.timing.setFlashLatency(latency);
@@ -226,6 +251,7 @@ export class Machine {
     this.flashRegs.reset();
     this.exten.reset();
     this.rcc.powerOn();
+    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
   }
 
   /** Chip reset (SYSRESET, watchdog): SRAM, registers and the debug module data registers survive (A-027, A-020). */
@@ -237,6 +263,7 @@ export class Machine {
     this.flashRegs.reset();
     this.exten.reset();
     this.rcc.reset(source);
+    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
   }
 
@@ -354,6 +381,7 @@ export class Machine {
       flashGeneration: this.bus.flashGeneration,
       flash: baseFlashGeneration === this.bus.flashGeneration ? null : this.bus.flash8.slice(),
       peripherals,
+      netSeq: this.netSeq.value,
     };
   }
 
@@ -371,7 +399,8 @@ export class Machine {
     this.cpu.loadState(s.cpu); // also drops the whole decode cache (ZADANI.md §5.6)
     this.sched.loadState(s.sched);
     this.timing.loadState(s.timing);
-    for (const { key, p } of this.peripherals) p.loadState(s.peripherals[key]);
+    for (const { key, p } of this.peripherals) if (s.peripherals[key] !== undefined) p.loadState(s.peripherals[key]);
+    this.netSeq.value = s.netSeq ?? 0;
     this.pfic.recompute();
   }
 

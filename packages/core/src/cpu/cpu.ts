@@ -37,6 +37,8 @@ export const HaltReason = {
   PAUSE: 4,
   /** `reset halt`: stopped before the first instruction after a chip reset. */
   RESET: 5,
+  /** Strict mode found an error in the emulated hardware (short circuit, …): the instruction completed, then the chip halted. */
+  FAULT: 6,
 } as const;
 /** Why `runUntil` returned. */
 export const StopReason = {
@@ -234,7 +236,7 @@ export class Cpu {
 
   /** `stopAt` for the hot loop: −1 forces a visit of `service` (interrupt takeable). */
   calcStop(): number {
-    if (this.state === CpuState.SLEEP || (this.irqPending && this.mie !== 0)) return -1;
+    if (this.state !== CpuState.RUNNING || (this.irqPending && this.mie !== 0)) return -1;
     const next = this.sched.nextCycle;
     return next < this.runLimit ? next : this.runLimit;
   }

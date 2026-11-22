@@ -6,11 +6,20 @@
 // M3 adds the debug API of the board (§10.2): holds, halt / resume / step / reset, the confirmed time
 // (§6.5) with the console output and warnings released only up to it, and the input journal (§7.1).
 import type { WarningRecord } from '../assumptions';
+import { createComponent } from '../components/parts';
+import { Button } from '../components/parts';
+import type { Component, ComponentSpec, ComponentView } from '../components/component';
 import { HaltReason } from '../cpu/cpu';
 import type { JournalWrite } from '../debug/chipDebug';
 import type { LoadedElf } from '../loader/elf';
 import { Machine } from '../machine';
 import type { MachineConfig, MachineSnapshot } from '../machine';
+import { BoundaryDriver } from '../nets/drivers';
+import { Drive } from '../nets/history';
+import { NetSet } from '../nets/netset';
+import type { Net } from '../nets/netset';
+import { PORT_PINS } from '../peripherals/gpio';
+import type { PinMode, PortName } from '../peripherals/gpio';
 import { TimeRangeError } from '../time/timebase';
 import { applyProfile } from './profiles';
 import type { ProfileName } from './profiles';
@@ -28,6 +37,12 @@ export interface BoardConfig {
   readonly batchNs?: number;
   /** Profile (ZADANI.md §6.8), default `dev`: its settings are the defaults of every chip. */
   readonly profile?: ProfileName;
+  /** Components (`board.json`, §6.1); their key indices follow the chips (§6.2). */
+  readonly components?: readonly ComponentSpec[];
+  /** Nets joining chip pins (`chipId.PXn`) and component terminals (`componentId.terminal`); every other pin has a net of its own. */
+  readonly nets?: ReadonlyArray<{ readonly id: string; readonly pins: readonly string[] }>;
+  /** Memory limit of the net histories: changes kept per driver (§6.3, default 100 000). */
+  readonly netHistoryMaxEntries?: number;
 }
 
 export type BatchResult =
@@ -55,13 +70,41 @@ export interface BoardOutput {
 }
 
 /** One entry of the input journal (ZADANI.md §7.1): everything from outside the board with its board time. */
-export type JournalEntry = { readonly timeNs: number; readonly chipId: string } & (
-  | { readonly kind: 'console'; readonly bytes: Uint8Array }
-  | { readonly kind: 'debugger'; readonly attached: boolean }
-  | { readonly kind: 'coldReset' }
-  | { readonly kind: 'loadElf'; readonly size: number }
-  | JournalWrite
+export type JournalEntry = { readonly timeNs: number } & (
+  | ({ readonly chipId: string } & (
+      | { readonly kind: 'console'; readonly bytes: Uint8Array }
+      | { readonly kind: 'debugger'; readonly attached: boolean }
+      | { readonly kind: 'coldReset' }
+      | { readonly kind: 'loadElf'; readonly size: number }
+      /** A pin forced from the UI (`z` releases it). */
+      | { readonly kind: 'pin'; readonly pin: string; readonly drive: PinDrive }
+      | JournalWrite
+    ))
+  /** A button / switch pressed or released in the UI. */
+  | { readonly kind: 'button'; readonly componentId: string; readonly pressed: boolean }
 );
+
+/** What the UI forces on a pin: nothing (high impedance), a strong low or a strong high level. */
+export type PinDrive = 'z' | '0' | '1';
+
+/** State of one pin for the UI (pin panel, board view). */
+export interface PinView {
+  readonly name: string;
+  readonly mode: PinMode;
+  /** Level of the pin's net (0 / 1); `floating` when nothing drives it, `short` on a short circuit. */
+  readonly level: 0 | 1;
+  readonly floating: boolean;
+  readonly short: boolean;
+  readonly net: string;
+  /** What the UI forces on the pin. */
+  readonly forced: PinDrive;
+}
+
+/** State of the nets and components for the UI at the confirmed time. */
+export interface BoardPinsView {
+  readonly chips: ReadonlyArray<{ readonly chipId: string; readonly pins: readonly PinView[] }>;
+  readonly components: ReadonlyArray<ComponentView & { readonly net: string | null; readonly level: number; readonly duty: number }>;
+}
 
 export type BoardEvent =
   | { readonly type: 'halted'; readonly chipId: string; readonly timeNs: number; readonly reason: number }
@@ -75,6 +118,7 @@ export function haltReasonName(reason: number): string {
     case HaltReason.STEP: return 'step';
     case HaltReason.PAUSE: return 'pause';
     case HaltReason.RESET: return 'reset';
+    case HaltReason.FAULT: return 'fault';
     default: return 'none';
   }
 }
@@ -91,13 +135,56 @@ export class Board {
   private readonly sessions = new Set<string>();
   private outputs: BoardOutput[] = [];
   private readonly listeners = new Set<(e: BoardEvent) => void>();
+  /** The nets of the board (§6.3): chip pins, component terminals. */
+  readonly nets = new NetSet();
+  readonly components: Component[] = [];
+  private readonly stimuli = new Map<string, BoundaryDriver>();
+  private readonly historyMax: number;
+  private readonly terminalNets = new Map<string, Net>();
 
   constructor(config: BoardConfig) {
     if (config.chips.length < 1) throw new Error('a board needs at least one chip');
     this.seed = config.seed ?? 0;
     this.batchNs = config.batchNs ?? DEFAULT_BATCH_NS;
     this.profile = config.profile ?? 'dev';
-    this.chips = config.chips.map((c, index) => new Machine({ ...applyProfile(this.profile, c, this.seed), index, seed: this.seed, chipId: c.chipId ?? `chip${index}` }));
+    this.historyMax = config.netHistoryMaxEntries ?? 100_000;
+    const chipIds = config.chips.map((c, index) => c.chipId ?? `chip${index}`);
+    const specs = config.components ?? [];
+    // 1. nets of the configuration; every member pin is assigned before the chips create their drivers
+    const memberOfComponent = new Map<string, Net>();
+    for (const n of config.nets ?? []) {
+      const net = this.nets.addNet(n.id);
+      for (const ref of n.pins) {
+        const dot = ref.indexOf('.');
+        const owner = ref.slice(0, dot);
+        const pin = ref.slice(dot + 1);
+        const ci = chipIds.indexOf(owner);
+        if (ci >= 0) {
+          this.nets.assignPin(ci, pin, net);
+          for (const other of n.pins) {
+            const oc = chipIds.indexOf(other.slice(0, other.indexOf('.')));
+            if (oc >= 0 && oc !== ci) throw new Error(`net "${n.id}" joins pins of different chips: connections between chips need the lockstep scheduler (M8)`);
+          }
+        } else memberOfComponent.set(ref, net);
+      }
+    }
+    // 2. chips (they attach their pin drivers to the nets)
+    this.chips = config.chips.map((c, index) => new Machine({ ...applyProfile(this.profile, c, this.seed), index, seed: this.seed, chipId: chipIds[index]! }, { nets: this.nets }));
+    // 3. components: key index N + order (§6.2); their drivers join the nets of their terminals
+    specs.forEach((spec, k) => {
+      const comp = createComponent(spec, { index: this.chips.length + k, batchEnd: () => this.nets.batchEndNs });
+      this.components.push(comp);
+      for (const term of comp.terminals) {
+        const ref = `${comp.id}.${term}`;
+        const net = memberOfComponent.get(ref) ?? this.nets.addNet(ref);
+        this.terminalNets.set(ref, net);
+        const drv = comp.driver(term);
+        if (drv) this.nets.attach(net, drv);
+      }
+    });
+    for (const ref of memberOfComponent.keys()) {
+      if (!this.terminalNets.has(ref)) throw new Error(`net member "${ref}": no such component terminal`);
+    }
     for (const chip of this.chips) {
       const chipId = chip.config.chipId!;
       chip.onDebugOutput = (timeNs, bytes) => this.outputs.push({ chipId, timeNs, bytes });
@@ -141,6 +228,8 @@ export class Board {
     let end = this.time + this.batchNs;
     if (untilNs !== undefined && untilNs < end) end = untilNs;
     if (end <= this.time) return { reason: 'batch', timeNs: this.time };
+    // inputs from the UI change only at batch boundaries: components that depend on them are valid until `end` (§6.6)
+    this.nets.batchEndNs = end;
     try {
       for (let i = 0; i < this.chips.length; i++) {
         const chip = this.chips[i]!;
@@ -158,8 +247,9 @@ export class Board {
             return { reason: 'halted', chipId, chipIndex: i, timeNs: this.time, haltReason: r.haltReason };
           }
           case 'needSync':
-            // no nets in M2: nothing can make a read valid later
-            throw new Error(`chip ${i} asked for a synchronization with net ${r.netId} but the board has no nets yet`);
+            // a driver of the net is behind: the lockstep scheduler of M8 lets it catch up. Until then the nets of a
+            // board never have a second running driver, so this cannot happen (components are valid for the whole batch).
+            throw new Error(`chip ${i} must wait for net ${this.nets.nets[r.netId]?.name ?? r.netId} (driver behind): synchronization between chips needs the lockstep scheduler (M8)`);
           case 'timeRange':
             return { reason: 'timeRange', message: r.message, timeNs: this.time };
         }
@@ -169,6 +259,7 @@ export class Board {
       throw e;
     }
     this.time = end;
+    this.nets.limitHistory(this.historyMax);
     return { reason: 'batch', timeNs: end };
   }
 
@@ -325,6 +416,75 @@ export class Board {
     return elf;
   }
 
+  // --------------------------------------------------- components, pins
+
+  component(id: string): Component {
+    const c = this.components.find((x) => x.id === id);
+    if (!c) throw new Error(`unknown component "${id}"`);
+    return c;
+  }
+
+  /** Press or release a button / switch from the UI: the change gets the nearest batch boundary as its time (§6.6, §7.1). */
+  setButton(componentId: string, pressed: boolean): void {
+    const c = this.component(componentId);
+    if (!(c instanceof Button)) throw new Error(`component "${componentId}" is not a button`);
+    c.setPressed(this.time, pressed);
+    this.journal.push({ timeNs: this.time, kind: 'button', componentId, pressed });
+  }
+
+  /** Force a pin from the UI (`1` / `0` drive it strongly, `z` lets go), a stimulus that changes at batch boundaries (§6.6, §7.1). */
+  forcePin(chipId: string, pin: string, drive: PinDrive): void {
+    const chip = this.chip(chipId);
+    const m = /^P([ACD])([0-7])$/.exec(pin);
+    if (!m || (PORT_PINS[m[1] as PortName] & (1 << Number(m[2]))) === 0) throw new Error(`chip "${chipId}" has no pin "${pin}"`);
+    const key = `${chipId}.${pin}`;
+    let d = this.stimuli.get(key);
+    if (!d) {
+      const net = this.nets.pinNet(chip.config.index, pin);
+      d = new BoundaryDriver(`ui.${key}`, this.chips.length + this.components.length + this.stimuli.size, () => this.nets.batchEndNs);
+      this.nets.attach(net, d);
+      this.stimuli.set(key, d);
+    }
+    d.set(this.time, drive === 'z' ? Drive.Z : drive === '0' ? Drive.LOW : Drive.HIGH);
+    this.journal.push({ timeNs: this.time, chipId, kind: 'pin', pin, drive });
+  }
+
+  /** State of the pins and components at the confirmed time, for the UI (§12). */
+  pinsView(): BoardPinsView {
+    const t = this.confirmedTimeNs;
+    const from = Math.max(0, t - 50_000_000); // LED brightness: fraction of the last 50 ms spent high
+    const chips = this.chips.map((chip) => {
+      const pins: PinView[] = [];
+      for (const port of ['A', 'C', 'D'] as const) {
+        const g = chip.gpio[port];
+        for (let i = 0; i < 8; i++) {
+          const net = g.netOf(i);
+          if (!net) continue;
+          const code = this.nets.read(net, t, 0, 0);
+          const pin = `P${port}${i}`;
+          const f = this.stimuli.get(`${chip.config.chipId}.${pin}`);
+          pins.push({
+            name: pin,
+            mode: g.pinMode(i),
+            level: (code & 1) as 0 | 1,
+            floating: ((code >> 1) & 1) !== 0,
+            short: ((code >> 1) & 2) !== 0,
+            net: net.name,
+            forced: !f || f.state === Drive.Z ? 'z' : f.state === Drive.LOW ? '0' : '1',
+          });
+        }
+      }
+      return { chipId: chip.config.chipId!, pins };
+    });
+    const components = this.components.map((c) => {
+      const term = c.terminals[0]!;
+      const net = this.terminalNets.get(`${c.id}.${term}`) ?? null;
+      const code = net ? this.nets.read(net, t, 0, 0) : 0;
+      return { ...c.view(), net: net ? net.name : null, level: code & 1, duty: net ? this.nets.highFraction(net, from, t) : 0 };
+    });
+    return { chips, components };
+  }
+
   // ------------------------------------------------------------- console
 
   /**
@@ -378,7 +538,9 @@ export class Board {
   // ------------------------------------------------------------ snapshots
 
   /** Snapshot of every chip (the board is between batches, so this is a consistent cut). */
-  saveState(): { timeNs: number; chips: MachineSnapshot[] } {
-    return { timeNs: this.time, chips: this.chips.map((c) => c.saveState()) };
+  saveState(): { timeNs: number; chips: MachineSnapshot[]; components: unknown[]; stimuli: Record<string, unknown> } {
+    const stimuli: Record<string, unknown> = {};
+    for (const [k, d] of this.stimuli) stimuli[k] = d.saveState();
+    return { timeNs: this.time, chips: this.chips.map((c) => c.saveState()), components: this.components.map((c) => c.saveState()), stimuli };
   }
 }

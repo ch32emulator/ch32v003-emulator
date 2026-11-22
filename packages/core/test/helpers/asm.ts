@@ -78,6 +78,7 @@ export function encode(op: number, rd = 0, rs1 = 0, rs2 = 0, imm = 0): number {
 
 // Convenience wrappers (registers are numbers: x0 = 0, ra = 1, sp = 2, a0 = 10 …)
 export const addi = (rd: number, rs1: number, imm: number) => encode(Op.ADDI, rd, rs1, 0, imm);
+export const andi = (rd: number, rs1: number, imm: number) => encode(Op.ANDI, rd, rs1, 0, imm);
 export const add = (rd: number, rs1: number, rs2: number) => encode(Op.ADD, rd, rs1, rs2);
 export const sub = (rd: number, rs1: number, rs2: number) => encode(Op.SUB, rd, rs1, rs2);
 export const lui = (rd: number, imm20: number) => encode(Op.LUI, rd, 0, 0, imm20 << 12);

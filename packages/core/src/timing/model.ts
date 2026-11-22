@@ -31,6 +31,8 @@ export interface TimingModel {
   execCycles(cls: number, len: number): number;
   /** Extra cycles of every taken branch / jal / jalr / mret (pipeline refill). */
   readonly takenPenalty: number;
+  /** Cycles between a pin level change and its visibility in GPIOx_INDR (§5.11.1 bod 6, A-010). */
+  readonly inputSyncCycles: number;
   /** Cycles charged for entering a synchronous exception (interrupt latency: M6). */
   readonly trapCycles: number;
   /**
@@ -68,6 +70,7 @@ export class InstructionTimingModel implements TimingModel {
   readonly tableHash = '';
   readonly fetchEnabled = false;
   readonly takenPenalty = 0;
+  readonly inputSyncCycles = 0;
   readonly trapCycles = 1;
   readonly dataSramLoad = 0;
   readonly dataSramStore = 0;
@@ -139,6 +142,7 @@ export class CalibratedTimingModel implements TimingModel {
   readonly tableHash: string;
   readonly fetchEnabled = true;
   readonly takenPenalty: number;
+  readonly inputSyncCycles: number;
   readonly trapCycles: number;
   dataSramLoad: number;
   dataSramStore: number;
@@ -167,6 +171,7 @@ export class CalibratedTimingModel implements TimingModel {
     this.tableHash = timingTableHash(table);
     this.takenPenalty = v.value('ctrl.flush');
     this.trapCycles = v.value('ctrl.trap');
+    this.inputSyncCycles = v.value('sync.gpio.indr');
     this.fetchDepth = v.value('fetch.depth');
     if (this.fetchDepth < 1 || this.fetchDepth > 4) throw new Error('fetch.depth must be 1..4');
     this.flashWord = [v.value('fetch.flash.word.l0'), v.value('fetch.flash.word.l1')];

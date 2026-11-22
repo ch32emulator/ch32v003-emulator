@@ -47,6 +47,7 @@ build_example() { # <ch32fun example name>
 WHAT="${1:-all}"
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration calibration; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 for ex in blink debugprintfdemo self_modify_code function_in_ram; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done

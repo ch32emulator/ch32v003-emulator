@@ -1,0 +1,175 @@
+// Nets, their drivers and the evaluation of a net's value (ZADANI.md §6.3, §6.4 pravidlo 1).
+//
+// A net is an ideal wire joining pins (of one or more chips) and terminals of components. Every driver keeps
+// its OWN history of changes ordered by the key (time ns, index, order) (§6.2); there is no common history,
+// because drivers write at different moments of the real run. The value of a net for a read with key k is
+// computed from the states the drivers had at k, and it is VALID only if every driver has already executed
+// everything with a key < k (its progress key is >= k). Otherwise the reader must wait (`needSync`).
+import type { NetDriver } from './driver';
+import { Drive } from './history';
+
+/** Result flags of `NetSet.read` (bit 0 of the code is the level). */
+export const NetFlag = {
+  /** No driver at all (or only conflicting weak ones): the value is the deterministic default (A-015). */
+  FLOATING: 1,
+  /** Two strong drivers with different values: short circuit (A-016). */
+  SHORT: 2,
+} as const;
+
+export class Net {
+  readonly drivers: NetDriver[] = [];
+  /** True when any driver is not owned by the chip(s) that read the net: reads must check validity (§6.4). */
+  external = false;
+  constructor(
+    readonly id: number,
+    readonly name: string,
+  ) {}
+}
+
+export interface NetSetConfig {
+  /** Level read from a net that nobody drives (A-015). */
+  floatingLevel?: 0 | 1;
+  /** Level of a net with two conflicting strong drivers (A-016: low wins, like a stronger pull-down). */
+  shortLevel?: 0 | 1;
+}
+
+export class NetSet {
+  readonly nets: Net[] = [];
+  private readonly byName = new Map<string, Net>();
+  private readonly pinNets = new Map<string, Net>();
+  private nextDriverId = 0;
+  readonly floatingLevel: 0 | 1;
+  readonly shortLevel: 0 | 1;
+  /**
+   * Time (ns) until which inputs from the UI cannot change: the end of the running batch (§6.6). Drivers that
+   * change only at batch boundaries (buttons) are valid for reads before it.
+   */
+  batchEndNs = Infinity;
+
+  constructor(cfg: NetSetConfig = {}) {
+    this.floatingLevel = cfg.floatingLevel ?? 0;
+    this.shortLevel = cfg.shortLevel ?? 0;
+  }
+
+  addNet(name: string): Net {
+    if (this.byName.has(name)) throw new Error(`duplicate net "${name}"`);
+    const net = new Net(this.nets.length, name);
+    this.nets.push(net);
+    this.byName.set(name, net);
+    return net;
+  }
+
+  net(name: string): Net | undefined {
+    return this.byName.get(name);
+  }
+
+  /** The net of a chip pin; every pin has one (created on demand: pins of a lone chip are nets too, §6.3). */
+  pinNet(chipIndex: number, pinName: string): Net {
+    const key = `${chipIndex}.${pinName}`;
+    let n = this.pinNets.get(key);
+    if (!n) {
+      n = this.byName.get(key) ?? this.addNet(`chip${chipIndex}.${pinName}`);
+      this.pinNets.set(key, n);
+    }
+    return n;
+  }
+
+  /** Place a chip pin on an existing net (board configuration); must happen before the pin is first used. */
+  assignPin(chipIndex: number, pinName: string, net: Net): void {
+    const key = `${chipIndex}.${pinName}`;
+    const prev = this.pinNets.get(key);
+    if (prev && prev !== net) throw new Error(`pin ${pinName} of chip ${chipIndex} is already on net "${prev.name}"`);
+    this.pinNets.set(key, net);
+  }
+
+  /** Attach a driver to a net. `own` marks drivers of the chip that reads the net (no validity check needed for them). */
+  attach(net: Net, driver: NetDriver): void {
+    driver.id = this.nextDriverId++;
+    net.drivers.push(driver);
+    this.updateExternal(net);
+  }
+
+  private updateExternal(net: Net): void {
+    // a net is "external" when it has drivers of more than one source (chip or component)
+    const first = net.drivers[0];
+    net.external = net.drivers.some((d) => d.source !== first!.source);
+  }
+
+  /**
+   * Value of `net` for a read with key (t, index, seq): bit 0 = level, bits 1.. = `NetFlag`s (shifted left by 1).
+   * Pure: no state changes (the interruptible read of §5.4 depends on it).
+   */
+  read(net: Net, t: number, index: number, seq: number): number {
+    let strongLow = false;
+    let strongHigh = false;
+    let weakLow = false;
+    let weakHigh = false;
+    const ds = net.drivers;
+    for (let k = 0; k < ds.length; k++) {
+      switch (ds[k]!.stateAt(t, index, seq)) {
+        case Drive.LOW: strongLow = true; break;
+        case Drive.HIGH: strongHigh = true; break;
+        case Drive.WLOW: weakLow = true; break;
+        case Drive.WHIGH: weakHigh = true; break;
+        default: break;
+      }
+    }
+    if (strongLow || strongHigh) {
+      if (strongLow && strongHigh) return this.shortLevel | (NetFlag.SHORT << 1);
+      return strongHigh ? 1 : 0;
+    }
+    if (weakLow !== weakHigh) return weakHigh ? 1 : 0;
+    return this.floatingLevel | (NetFlag.FLOATING << 1);
+  }
+
+  /**
+   * The first driver of `net` that has not yet executed everything with a key < (t, index, seq), or null when the
+   * value read at that key is valid (§6.3, §6.4 pravidlo 1; `lookahead` L shifts the requested key to (t − L, …)).
+   */
+  firstInvalid(net: Net, t: number, index: number, seq: number, lookahead = 0): NetDriver | null {
+    if (!net.external) return null;
+    const ds = net.drivers;
+    for (let k = 0; k < ds.length; k++) if (!ds[k]!.validAt(t - lookahead, index, seq)) return ds[k]!;
+    return null;
+  }
+
+  /**
+   * Waveform of a net between `t0` and `t1`: the level at `t0` and every change of the level or flags
+   * after it, in key order. Used by the UI (pins, LED, logic analyzer).
+   */
+  waveform(net: Net, t0: number, t1: number): Array<{ timeNs: number; code: number }> {
+    const times: Array<[number, number, number]> = [];
+    for (const d of net.drivers) d.forEachChange(t0, t1, (t, i, s) => times.push([t, i, s]));
+    times.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    const out: Array<{ timeNs: number; code: number }> = [{ timeNs: t0, code: this.read(net, t0, -1, -1) }];
+    for (const [t, i, s] of times) {
+      // the new state is visible to a read with a key just behind the change
+      const code = this.read(net, t, i, s + 1);
+      if (code !== out[out.length - 1]!.code) out.push({ timeNs: t, code });
+    }
+    return out;
+  }
+
+  /** Fraction of [t0, t1) the net was high (for dimming an LED while it blinks fast). */
+  highFraction(net: Net, t0: number, t1: number): number {
+    if (t1 <= t0) return this.read(net, t0, -1, -1) & 1;
+    const w = this.waveform(net, t0, t1);
+    let high = 0;
+    for (let k = 0; k < w.length; k++) {
+      const a = w[k]!.timeNs;
+      const b = k + 1 < w.length ? w[k + 1]!.timeNs : t1;
+      if (w[k]!.code & 1) high += b - a;
+    }
+    return high / (t1 - t0);
+  }
+
+  /** Memory limit (§6.3): no driver keeps more than `max` changes. */
+  limitHistory(max: number): void {
+    for (const n of this.nets) for (const d of n.drivers) d.limit?.(max);
+  }
+
+  /** Drop history older than `beforeNs` in every driver (§6.3 cleanup). */
+  trim(beforeNs: number): void {
+    for (const n of this.nets) for (const d of n.drivers) d.trim(beforeNs);
+  }
+}

@@ -1,0 +1,382 @@
+// GPIO ports A, C, D (TRM chapter 7 "GPIO and Alternate function", tables 7-8…7-16; ZADANI.md §8.1).
+//
+// Every pin is a net driver and a reader (§6.3): CFGLR/OUTDR/BSHR/BCR decide what the pin drives, and its
+// state is appended to the pin's own history with the key (board time of the writing instruction, chip index,
+// order) (§6.2). INDR is read from the NET of the pin, also when the pin is an output (`examples/vector_free_table_irq`
+// triggers EXTI with its own output). Reading INDR is interruptible (§5.4, §6.4 pravidlo 1): when another driver of
+// one of the nets is behind, `syncCheck` asks the board to synchronize first and the instruction is repeated.
+//
+// TRM 7.3.1: CFGLR reset 0x44444444 (floating inputs); MODEy: 00 input, 01/10/11 output (speed only);
+// input CNF: 00 analog, 01 floating, 10 pull (OUTDR picks pull-up / pull-down), 11 reserved;
+// output CNF: 00 push-pull, 01 open-drain, 10 alternate push-pull, 11 alternate open-drain.
+// OUTDR bits 7:0; BSHR: BS[7:0] sets, BR[23:16] clears, BS wins; BCR: BR[7:0] clears; LCKR: lock sequence
+// write 1 – write 0 – write 1 – read 0 – read 1. INDR[7:0] read-only.
+import { BusStatus } from '../bus/bus';
+import type { Bus } from '../bus/bus';
+import { Peripheral32 } from '../bus/peripheral';
+import { PinDriver } from '../nets/drivers';
+import type { HistoryState } from '../nets/history';
+import { Drive } from '../nets/history';
+import type { Net } from '../nets/netset';
+import { NetFlag } from '../nets/netset';
+import type { ChipContext } from './context';
+
+export type PortName = 'A' | 'C' | 'D';
+
+/** Pins that exist on the CH32V003 (datasheet: PA1–PA2, PC0–PC7, PD0–PD7). */
+export const PORT_PINS: Readonly<Record<PortName, number>> = { A: 0b0000_0110, C: 0xff, D: 0xff };
+export const PORT_BASE: Readonly<Record<PortName, number>> = { A: 0x40010800, C: 0x40011000, D: 0x40011400 };
+/** RCC_APB2PCENR bits (TRM 3.4.7): IOPAEN 2, IOPCEN 4, IOPDEN 5. */
+export const PORT_CLOCK_BIT: Readonly<Record<PortName, number>> = { A: 1 << 2, C: 1 << 4, D: 1 << 5 };
+
+export const CFGLR_RESET = 0x4444_4444;
+
+/** Pin configuration as shown by the UI. */
+export type PinMode = 'input' | 'input-pull' | 'analog' | 'output' | 'output-od' | 'af' | 'af-od' | 'unavailable';
+
+export interface GpioState {
+  cfglr: number;
+  outdr: number;
+  lckBits: number;
+  lockActive: boolean;
+  lockStep: number;
+  lockSeq: number;
+  lockReadPhase: number;
+  afLevel: number[];
+  histories: Array<HistoryState | null>;
+}
+
+export class Gpio extends Peripheral32 {
+  readonly name: string;
+  readonly base: number;
+  readonly size = 0x400;
+  private cfglr = CFGLR_RESET;
+  private outdr = 0;
+  private lckBits = 0;
+  private lockActive = false;
+  private lockStep = 0;
+  private lockSeq = 0;
+  private lockReadPhase = 0;
+  /** Output level requested by an alternate-function peripheral per pin (−1: none, set by M7/M11 peripherals). */
+  private readonly afLevel = new Int8Array(8).fill(-1);
+  private readonly drivers: Array<PinDriver | null> = new Array<PinDriver | null>(8).fill(null);
+  private readonly nets: Array<Net | null> = new Array<Net | null>(8).fill(null);
+
+  constructor(
+    private readonly ctx: ChipContext,
+    readonly port: PortName,
+    /** Value of RCC_APB2PCENR: the port's clock gate (§8, tolerant: warning only). */
+    private readonly apb2enr: () => number,
+  ) {
+    super();
+    this.name = `GPIO${port}`;
+    this.base = PORT_BASE[port];
+    for (let i = 0; i < 8; i++) {
+      if ((PORT_PINS[port] & (1 << i)) === 0) continue;
+      const pinName = `P${port}${i}`;
+      const net = ctx.nets.pinNet(ctx.index, pinName);
+      const drv = new PinDriver(`chip${ctx.index}.${pinName}`, ctx.index, { keyTimeNs: () => ctx.keyTimeNs(), seq: () => ctx.netSeq.value });
+      ctx.nets.attach(net, drv);
+      this.drivers[i] = drv;
+      this.nets[i] = net;
+    }
+  }
+
+  // ------------------------------------------------------------ pin model
+
+  /** Net of pin `i` (null when the pin does not exist on this package). */
+  netOf(i: number): Net | null {
+    return this.nets[i] ?? null;
+  }
+
+  driverOf(i: number): PinDriver | null {
+    return this.drivers[i] ?? null;
+  }
+
+  private cnf(i: number): number {
+    return (this.cfglr >>> (4 * i + 2)) & 3;
+  }
+  private mode(i: number): number {
+    return (this.cfglr >>> (4 * i)) & 3;
+  }
+
+  /** Configuration of pin `i` for the UI. */
+  pinMode(i: number): PinMode {
+    if (!this.drivers[i]) return 'unavailable';
+    const cnf = this.cnf(i);
+    if (this.mode(i) === 0) return cnf === 0 ? 'analog' : cnf === 2 ? 'input-pull' : 'input';
+    return cnf === 0 ? 'output' : cnf === 1 ? 'output-od' : cnf === 2 ? 'af' : 'af-od';
+  }
+
+  /** What pin `i` drives, from CFGLR / OUTDR (TRM 7.2.6–7.2.8). */
+  private driveState(i: number): number {
+    const out = (this.outdr >>> i) & 1;
+    const cnf = this.cnf(i);
+    if (this.mode(i) === 0) {
+      if (cnf === 2) return out ? Drive.WHIGH : Drive.WLOW; // pull-up / pull-down chosen by OUTDR
+      return Drive.Z; // analog, floating, reserved
+    }
+    switch (cnf) {
+      case 0: return out ? Drive.HIGH : Drive.LOW;
+      case 1: return out ? Drive.Z : Drive.LOW;
+      default: {
+        // alternate function: the peripheral decides (M7/M11); without one nothing drives the pin (warning)
+        const lv = this.afLevel[i]!;
+        if (lv < 0) {
+          this.ctx.warn('W-GPIO-AF', `${this.name} pin ${i} is an alternate-function output, but no peripheral drives it (not emulated yet): the pin is left floating`);
+          return Drive.Z;
+        }
+        if (cnf === 2) return lv ? Drive.HIGH : Drive.LOW;
+        return lv ? Drive.Z : Drive.LOW;
+      }
+    }
+  }
+
+  /** An alternate-function peripheral sets the level it outputs on pin `i` (−1: releases it). Used from M7. */
+  setAfLevel(i: number, level: -1 | 0 | 1): void {
+    this.afLevel[i] = level;
+    this.commit(1 << i);
+  }
+
+  /** Recompute and record the driver state of the pins in `mask` at the key of the current access (§6.2). */
+  private commit(mask: number): void {
+    const ctx = this.ctx;
+    const t = ctx.keyTimeNs();
+    const seq = ctx.netSeq.value++;
+    for (let i = 0; i < 8; i++) {
+      if ((mask & (1 << i)) === 0) continue;
+      const d = this.drivers[i];
+      if (!d) continue;
+      if (d.set(t, seq, this.driveState(i))) this.checkShort(i, t, seq);
+    }
+  }
+
+  /** Two strong drivers with different values on a net: short circuit (A-016); strict mode halts the chip (§6.3). */
+  private checkShort(i: number, t: number, seq: number): void {
+    const net = this.nets[i]!;
+    if (net.drivers.length < 2) return;
+    // the new change is visible to a read just behind it; drivers that are not valid yet cannot be judged now
+    if (net.external && this.ctx.nets.firstInvalid(net, t, this.ctx.index, seq + 1) !== null) return;
+    const code = this.ctx.nets.read(net, t, this.ctx.index, seq + 1);
+    if ((code >> 1) & NetFlag.SHORT) this.ctx.shortCircuit(`short circuit on net "${net.name}": two strong drivers disagree (pin P${this.port}${i}); the net reads ${this.ctx.nets.shortLevel}`);
+  }
+
+  // ------------------------------------------------------- input data reg
+
+  /** INDR as the firmware sees it at the current access (delayed by the input synchronizer, A-010). */
+  private indr(report: boolean): number {
+    const ctx = this.ctx;
+    const cycles = ctx.cpu.cycles;
+    const sync = ctx.cpu.getTimingModel().inputSyncCycles;
+    const t = ctx.time.timeOf(cycles > sync ? cycles - sync : 0);
+    const seq = ctx.netSeq.value;
+    let v = 0;
+    let floating = '';
+    let shorted = '';
+    for (let i = 0; i < 8; i++) {
+      const net = this.nets[i];
+      if (!net) continue;
+      if (this.mode(i) === 0 && this.cnf(i) === 0) continue; // analog mode: the Schmitt trigger is off, INDR reads 0
+      const code = ctx.nets.read(net, t, ctx.index, seq);
+      if (code & 1) v |= 1 << i;
+      if (report) {
+        const flags = code >> 1;
+        if (flags & NetFlag.FLOATING) floating += ` ${i}`;
+        if (flags & NetFlag.SHORT) shorted += ` ${i}`;
+      }
+    }
+    if (floating) ctx.warn('A-015', `${this.name}->INDR: pin(s)${floating} are floating (nothing drives them); read as ${ctx.nets.floatingLevel}`);
+    if (shorted) ctx.shortCircuit(`short circuit seen on ${this.name} pin(s)${shorted}`);
+    return v;
+  }
+
+  /** Interruptible read (§5.4): INDR needs every other driver of the pins' nets to have reached this instruction. */
+  syncCheck(offset: number, _width: number, bus: Bus): boolean {
+    if ((offset & ~3) !== 0x08) return false;
+    const ctx = this.ctx;
+    const t = ctx.keyTimeNs();
+    const seq = ctx.netSeq.value;
+    for (let i = 0; i < 8; i++) {
+      const net = this.nets[i];
+      if (!net) continue;
+      // L = 0 for INDR and direct sampling (§6.4): the value of the net is needed at the key of this access
+      if (ctx.nets.firstInvalid(net, t, ctx.index, seq) !== null) {
+        bus.syncNetId = net.id;
+        bus.syncTimeNs = t;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------- registers
+
+  private checkClock(): void {
+    if ((this.apb2enr() & PORT_CLOCK_BIT[this.port]) !== 0) return;
+    this.ctx.warn('W-CLK', `${this.name} accessed while its clock is disabled (RCC_APB2PCENR)`);
+    if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
+  }
+
+  peek32(off: number): number {
+    switch (off & ~3) {
+      case 0x00: return this.cfglr | 0;
+      case 0x08: return this.indr(false);
+      case 0x0c: return this.outdr;
+      case 0x18: return (this.lckBits | (this.lockActive ? 0x100 : 0)) >>> 0;
+      default: return 0; // BSHR / BCR are write-only; the rest is reserved
+    }
+  }
+
+  read32(off: number): number {
+    this.checkClock();
+    switch (off & ~3) {
+      case 0x08: return this.indr(true);
+      case 0x18: {
+        // TRM: write 1 – write 0 – write 1 – read 0 – read 1: the first read after the sequence shows LCKK = 0
+        if (this.lockStep === 3 && this.lockReadPhase === 0) {
+          this.lockReadPhase = 1;
+          return this.lckBits;
+        }
+        return (this.lckBits | (this.lockActive ? 0x100 : 0)) >>> 0;
+      }
+      default: return this.peek32(off);
+    }
+  }
+
+  write32(off: number, value: number): void {
+    this.checkClock();
+    const v = value >>> 0;
+    switch (off & ~3) {
+      case 0x00: {
+        // locked pins keep their configuration until the next reset (TRM 7.3.1.6)
+        let next = v;
+        if (this.lockActive) {
+          for (let i = 0; i < 8; i++) if (this.lckBits & (1 << i)) next = (next & ~(0xf << (4 * i))) | (this.cfglr & (0xf << (4 * i)));
+        }
+        const changed = this.changedNibbles(this.cfglr, next);
+        this.cfglr = next | 0;
+        if (changed) this.commit(changed);
+        break;
+      }
+      case 0x0c: {
+        const before = this.outdr;
+        this.outdr = v & 0xff;
+        const changed = before ^ this.outdr;
+        // a pull-mode input also changes with OUTDR (pull-up / pull-down), so every pin that differs is recomputed
+        if (changed) this.commit(changed);
+        break;
+      }
+      case 0x10: {
+        const set = v & 0xff;
+        const reset = (v >>> 16) & 0xff;
+        const before = this.outdr;
+        this.outdr = ((this.outdr & ~reset) | set) & 0xff; // BS wins over BR (TRM 7.3.1.4)
+        const changed = before ^ this.outdr;
+        if (changed) this.commit(changed);
+        break;
+      }
+      case 0x14: {
+        const before = this.outdr;
+        this.outdr = this.outdr & ~(v & 0xff);
+        const changed = before ^ this.outdr;
+        if (changed) this.commit(changed);
+        break;
+      }
+      case 0x18:
+        this.writeLckr(v);
+        break;
+      default:
+        break; // INDR is read-only; the rest is reserved
+    }
+  }
+
+  private changedNibbles(a: number, b: number): number {
+    let m = 0;
+    for (let i = 0; i < 8; i++) if (((a ^ b) >>> (4 * i)) & 0xf) m |= 1 << i;
+    return m;
+  }
+
+  /** Lock key sequence (TRM 7.3.1.6): any error aborts it; while it runs LCK[7:0] must not change. */
+  private writeLckr(v: number): void {
+    const lckk = (v >>> 8) & 1;
+    const mask = v & 0xff;
+    if (this.lockActive) return; // locked until the next reset
+    switch (this.lockStep) {
+      case 0:
+        if (lckk === 1) {
+          this.lockStep = 1;
+          this.lockSeq = mask;
+          this.lckBits = mask;
+        } else this.lckBits = mask;
+        break;
+      case 1:
+        if (lckk === 0 && mask === this.lockSeq) this.lockStep = 2;
+        else this.abortLock(mask);
+        break;
+      case 2:
+        if (lckk === 1 && mask === this.lockSeq) {
+          this.lockStep = 3;
+          this.lockActive = true;
+          this.lockReadPhase = 0;
+        } else this.abortLock(mask);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private abortLock(mask: number): void {
+    this.lockStep = 0;
+    if (!this.lockActive) this.lckBits = mask;
+  }
+
+  // ------------------------------------------------------ reset / state
+
+  /** Reset values: floating inputs, OUTDR 0, no lock; every pin stops driving (at the key of the reset). */
+  reset(): void {
+    this.cfglr = CFGLR_RESET;
+    this.outdr = 0;
+    this.lckBits = 0;
+    this.lockActive = false;
+    this.lockStep = 0;
+    this.lockSeq = 0;
+    this.lockReadPhase = 0;
+    this.afLevel.fill(-1);
+    this.commit(0xff);
+  }
+
+  /** Bits of OUTDR / pin level requested, for the UI. */
+  get outputData(): number {
+    return this.outdr;
+  }
+
+  saveState(): GpioState {
+    return {
+      cfglr: this.cfglr,
+      outdr: this.outdr,
+      lckBits: this.lckBits,
+      lockActive: this.lockActive,
+      lockStep: this.lockStep,
+      lockSeq: this.lockSeq,
+      lockReadPhase: this.lockReadPhase,
+      afLevel: Array.from(this.afLevel),
+      histories: this.drivers.map((d) => (d ? d.saveState() : null)),
+    };
+  }
+
+  loadState(state: unknown): void {
+    const s = state as GpioState;
+    this.cfglr = s.cfglr | 0;
+    this.outdr = s.outdr;
+    this.lckBits = s.lckBits;
+    this.lockActive = s.lockActive;
+    this.lockStep = s.lockStep;
+    this.lockSeq = s.lockSeq;
+    this.lockReadPhase = s.lockReadPhase;
+    this.afLevel.set(s.afLevel);
+    for (let i = 0; i < 8; i++) {
+      const h = s.histories[i];
+      if (h && this.drivers[i]) this.drivers[i]!.loadState(h);
+    }
+  }
+}

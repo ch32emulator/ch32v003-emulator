@@ -1,0 +1,169 @@
+// Board configuration `board.json` (ZADANI.md §6.1): chips, components, nets. Core receives it as DATA; files
+// (the JSON itself, the firmware images named in it) are read by the desktop app or `apps/cli`. The format is
+// versioned (`formatVersion`) and documented in docs/BOARD-JSON.md.
+import type { ComponentSpec } from '../components/component';
+import type { MachineConfig, RamInit } from '../machine';
+import type { ClockConfig } from '../peripherals/rcc';
+import type { BoardConfig } from './board';
+import type { ProfileName } from './profiles';
+
+export const BOARD_FORMAT_VERSION = 1;
+
+export interface ChipSpec {
+  readonly id: string;
+  readonly name?: string;
+  /** Path of the firmware (ELF), resolved by the host application relative to the board file. */
+  readonly firmware?: string;
+  readonly clock?: Partial<ClockConfig>;
+  readonly uid?: readonly [number, number, number];
+  readonly gdbPort?: number;
+  readonly timing?: 'instruction' | 'calibrated';
+  readonly debuggerAttached?: boolean;
+  readonly strict?: boolean;
+  readonly ramInit?: RamInit;
+  readonly debugHostDelayCycles?: number;
+}
+
+export interface NetSpec {
+  readonly id: string;
+  /** Members: `chipId.PXn` (a chip pin) or `componentId.terminal`. */
+  readonly pins: readonly string[];
+}
+
+export interface BoardSpec {
+  readonly formatVersion: 1;
+  readonly name?: string;
+  readonly profile?: ProfileName;
+  readonly seed?: number;
+  readonly batchNs?: number;
+  readonly chips: readonly ChipSpec[];
+  readonly components: readonly ComponentSpec[];
+  readonly nets: readonly NetSpec[];
+}
+
+export class BoardConfigError extends Error {
+  constructor(message: string) {
+    super(`board.json: ${message}`);
+    this.name = 'BoardConfigError';
+  }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const PIN = /^P([ACD])([0-7])$/;
+
+/** Does the pin exist on the CH32V003F4P6 (PA1–PA2, PC0–PC7, PD0–PD7)? */
+export function isValidPin(name: string): boolean {
+  const m = PIN.exec(name);
+  if (!m) return false;
+  return m[1] !== 'A' || m[2] === '1' || m[2] === '2';
+}
+
+/** Validate untrusted data and return the typed specification; any problem is an error with a precise message. */
+export function parseBoardJson(data: unknown): BoardSpec {
+  const raw: unknown = typeof data === 'string' ? JSON.parse(data) : data;
+  if (!isObj(raw)) throw new BoardConfigError('the root must be an object');
+  if (raw['formatVersion'] !== BOARD_FORMAT_VERSION) {
+    throw new BoardConfigError(`unsupported formatVersion ${String(raw['formatVersion'])} (this version reads ${BOARD_FORMAT_VERSION})`);
+  }
+  const chipsRaw = raw['chips'];
+  if (!Array.isArray(chipsRaw) || chipsRaw.length < 1) throw new BoardConfigError('"chips" must be a non-empty array');
+  const ids = new Set<string>();
+  const chips: ChipSpec[] = (chipsRaw as unknown[]).map((c, k) => {
+    if (!isObj(c)) throw new BoardConfigError(`chips[${k}] must be an object`);
+    const id = c['id'];
+    if (typeof id !== 'string' || !ID.test(id)) throw new BoardConfigError(`chips[${k}].id must be a name (letters, digits, - and _)`);
+    if (ids.has(id)) throw new BoardConfigError(`duplicate id "${id}"`);
+    ids.add(id);
+    const timing = c['timing'];
+    if (timing !== undefined && timing !== 'instruction' && timing !== 'calibrated') throw new BoardConfigError(`chip "${id}": timing must be "instruction" or "calibrated"`);
+    const port = c['gdbPort'];
+    if (port !== undefined && !(Number.isInteger(port) && (port as number) > 0 && (port as number) < 65536)) throw new BoardConfigError(`chip "${id}": gdbPort must be a port number`);
+    const uid = c['uid'];
+    if (uid !== undefined && !(Array.isArray(uid) && uid.length === 3 && uid.every((x) => Number.isInteger(x)))) throw new BoardConfigError(`chip "${id}": uid must be three integers`);
+    return c as unknown as ChipSpec;
+  });
+  const components: ComponentSpec[] = [];
+  const compRaw = raw['components'] ?? [];
+  if (!Array.isArray(compRaw)) throw new BoardConfigError('"components" must be an array');
+  for (const [k, c] of (compRaw as unknown[]).entries()) {
+    if (!isObj(c)) throw new BoardConfigError(`components[${k}] must be an object`);
+    const id = c['id'];
+    if (typeof id !== 'string' || !ID.test(id)) throw new BoardConfigError(`components[${k}].id must be a name`);
+    if (ids.has(id)) throw new BoardConfigError(`duplicate id "${id}"`);
+    ids.add(id);
+    if (typeof c['type'] !== 'string') throw new BoardConfigError(`component "${id}": "type" is required`);
+    components.push(c as unknown as ComponentSpec);
+  }
+  const nets: NetSpec[] = [];
+  const netRaw = raw['nets'] ?? [];
+  if (!Array.isArray(netRaw)) throw new BoardConfigError('"nets" must be an array');
+  const netIds = new Set<string>();
+  const members = new Map<string, string>();
+  for (const [k, n] of (netRaw as unknown[]).entries()) {
+    if (!isObj(n)) throw new BoardConfigError(`nets[${k}] must be an object`);
+    const id = n['id'];
+    if (typeof id !== 'string' || id.length === 0) throw new BoardConfigError(`nets[${k}].id must be a non-empty string`);
+    if (netIds.has(id)) throw new BoardConfigError(`duplicate net "${id}"`);
+    netIds.add(id);
+    const pins = n['pins'];
+    if (!Array.isArray(pins) || pins.length < 1 || !pins.every((p) => typeof p === 'string')) throw new BoardConfigError(`net "${id}": "pins" must be a non-empty array of strings`);
+    for (const ref of pins as string[]) {
+      const dot = ref.indexOf('.');
+      if (dot <= 0) throw new BoardConfigError(`net "${id}": "${ref}" is not of the form owner.pin`);
+      const owner = ref.slice(0, dot);
+      const pin = ref.slice(dot + 1);
+      if (chips.some((c) => c.id === owner)) {
+        if (!isValidPin(pin)) throw new BoardConfigError(`net "${id}": chip "${owner}" has no pin "${pin}" (PA1–PA2, PC0–PC7, PD0–PD7)`);
+      } else {
+        const comp = components.find((c) => c.id === owner);
+        if (!comp) throw new BoardConfigError(`net "${id}": "${owner}" is neither a chip nor a component`);
+        void pin; // the terminal names are checked by the board when the component is created
+      }
+      const prev = members.get(ref);
+      if (prev !== undefined) throw new BoardConfigError(`"${ref}" is on two nets ("${prev}" and "${id}")`);
+      members.set(ref, id);
+    }
+    nets.push({ id, pins: pins as string[] });
+  }
+  const profile = raw['profile'];
+  if (profile !== undefined && profile !== 'dev' && profile !== 'standalone') throw new BoardConfigError('profile must be "dev" or "standalone"');
+  const seed = raw['seed'];
+  if (seed !== undefined && !Number.isInteger(seed)) throw new BoardConfigError('seed must be an integer');
+  return {
+    formatVersion: 1,
+    ...(typeof raw['name'] === 'string' ? { name: raw['name'] } : {}),
+    ...(profile !== undefined ? { profile: profile as ProfileName } : {}),
+    ...(seed !== undefined ? { seed: seed as number } : {}),
+    ...(typeof raw['batchNs'] === 'number' ? { batchNs: raw['batchNs'] } : {}),
+    chips,
+    components,
+    nets,
+  };
+}
+
+/** The chip part of a specification as machine configuration (everything except `firmware`, `name`, `gdbPort`). */
+export function chipSpecToMachineConfig(c: ChipSpec): MachineConfig {
+  return {
+    chipId: c.id,
+    ...(c.clock !== undefined ? { clock: c.clock } : {}),
+    ...(c.uid !== undefined ? { uid: c.uid } : {}),
+    ...(c.timing !== undefined ? { timing: { model: c.timing } } : {}),
+    ...(c.debuggerAttached !== undefined ? { debuggerAttached: c.debuggerAttached } : {}),
+    ...(c.strict !== undefined ? { strict: c.strict } : {}),
+    ...(c.ramInit !== undefined ? { ramInit: c.ramInit } : {}),
+    ...(c.debugHostDelayCycles !== undefined ? { debugHostDelayCycles: c.debugHostDelayCycles } : {}),
+  };
+}
+
+/** Board configuration (as `Board` takes it) from a validated specification. */
+export function specToBoardConfig(spec: BoardSpec): BoardConfig {
+  return {
+    chips: spec.chips.map(chipSpecToMachineConfig),
+    ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
+    ...(spec.profile !== undefined ? { profile: spec.profile } : {}),
+    ...(spec.batchNs !== undefined ? { batchNs: spec.batchNs } : {}),
+    components: spec.components,
+    nets: spec.nets,
+  };
+}

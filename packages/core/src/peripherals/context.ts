@@ -2,6 +2,7 @@
 import type { WarningLog } from '../assumptions';
 import type { Bus } from '../bus/bus';
 import type { Cpu } from '../cpu/cpu';
+import type { NetSet } from '../nets/netset';
 import type { Scheduler } from '../scheduler/scheduler';
 import type { TimeBase } from '../time/timebase';
 
@@ -21,6 +22,14 @@ export interface ChipContext {
   /** Cycle at which `ns` nanoseconds from now have elapsed (exact, via the time base). */
   cycleAfterNs(ns: number): number;
   warn(id: string, message: string): void;
+  /** The nets of the board (the chip's pins are nets too, ZADANI.md §6.3). */
+  readonly nets: NetSet;
+  /** Order counter of the chip's net accesses (part of the key of §6.2; saved with the chip). */
+  readonly netSeq: { value: number };
+  /** Board time (ns) of the instruction that is accessing the bus: the time of its start (§6.2). */
+  keyTimeNs(): number;
+  /** A short circuit was found: a warning (A-016), in strict mode the chip halts (§6.3, §11). */
+  shortCircuit(message: string): void;
 }
 
 /** Event kinds in the chip scheduler (numbers are part of snapshots: never renumber). */

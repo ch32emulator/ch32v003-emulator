@@ -262,6 +262,13 @@
       "source": "estimate",
       "ref": "Two-stage pipeline (QingKe V2 manual, chapter 1): a taken control transfer discards one fetched instruction; the refetch wait of the target is added by the fetch model (M2). CAL.BRANCH.T.*, CAL.JAL.*, CAL.JALR.*",
       "tolerance": 0
+    },
+    {
+      "id": "sync.gpio.indr",
+      "value": 2,
+      "source": "estimate",
+      "ref": "Two-flip-flop input synchronizer on HCLK (usual for GPIO input paths; the TRM figure 7-2 shows only the Schmitt trigger and the data register). The pin-to-pin latency of examples/exti_pin_change_isr/README.md (15\u201329 cycles) includes it. To be measured in calibration stage 2 (M6), A-010",
+      "tolerance": 1
     }
   ]
 }
