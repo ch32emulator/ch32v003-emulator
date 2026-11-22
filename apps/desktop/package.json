@@ -10,7 +10,8 @@
     "smoke": "node scripts/smoke.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && vue-tsc -p tsconfig.web.json --noEmit",
-    "postinstall": "node scripts/ensure-electron.mjs"
+    "postinstall": "node scripts/ensure-electron.mjs",
+    "mock": "vite --config vite.mock.config.ts"
   },
   "dependencies": {
     "@ch32v003/core": "workspace:*",

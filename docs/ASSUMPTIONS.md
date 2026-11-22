@@ -141,3 +141,39 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** `CAL.SYSTICK` (etapa 2, M6).
 - **Výsledek ověření:** neověřeno (do M16)
 
+
+### A-018: Zpoždění emulovaného debug hostitele
+- **Popis:** `printf` z ch32fun jde přes registry `DMDATA0/1`; skutečný programátor (minichlink, `DefaultPollTerminal`, `minichlink.c:3167–3209`) je čte v dotazovací smyčce po milisekundách. Emulátor hraje roli hostitele od taktu 0 (ZADANI.md §8.1).
+- **Zvolené chování:** Zápis do `DMDATA0` s nastaveným bitem 7 naplánuje potvrzení za `debugHostDelayCycles` taktů (výchozí 64, `DEFAULT_DEBUG_HOST_DELAY_CYCLES`, konfigurovatelné per čip). Hostitel potvrzuje **každý** stav s bitem 7: `0x80` (po `SetupDebugPrintf`), `0x84` (`poll_input`), `0xC0`/`0xCx` (timeout) i zprávy s 1–7 znaky; vyzvedne znaky podle `(DMDATA0 & 0xF) − 4`, zapíše `DMDATA1 = 0` a `DMDATA0` = čekající vstup (bajty 1–3, počet + 4, bit 7 = 0) nebo 0. Časování firmwaru s `printf` je proto rychlejší než na HW. V režimu variací (M8) se zpoždění losuje z rozsahu od desítek taktů po jednotky ms.
+- **Zdroj nejistoty:** minichlink (zdroj), skutečná doba odezvy závisí na programátoru a USB.
+- **Ověření na HW:** `HWCHECK.DEBUGHOST` (M16; měření doby mezi zápisem a potvrzením přes SysTick).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-019: `DMSTATUS_SENTINEL`
+- **Popis:** `DidDebuggerAttach()` (`ch32fun.h:1104`) čte `0xE00000FC`; význam registru není v debug manuálu.
+- **Zvolené chování:** 0 = debugger připojen, 1 = nepřipojen (`debuggerAttached`, výchozí připojen; profil `standalone` ho vypíná). Bez připojeného debuggeru hostitel nepotvrzuje nic (printf skončí timeoutem `0xC0`, `ch32fun.c:1761–1767`) a `ebreak` vyvolá výjimku 3 místo zastavení.
+- **Zdroj nejistoty:** ch32fun.
+- **Ověření na HW:** `HWCHECK.SENTINEL` (čtení bez a s připojeným programátorem).
+- **Výsledek ověření:** neověřeno (do M16)
+- **Poznámka k `examples/debugprintfdemo`:** smyčka `while( !DebugPrintfBufferFree() )` (`!(*DMDATA0 & 0x80)`) bez hostitele nikdy neskončí (`SetupDebugPrintf` zapíše `0x80`, nikdo ho nepotvrdí). Kritérium ZADANI.md §13 „`debugprintfdemo` v `standalone` nevisí“ proto platí jen, pokud skutečný čip bez programátoru `DMDATA0` zápis zahodí; viz Q-006.
+
+### A-020: Registry debug modulu přežijí reset čipu
+- **Popis:** Manuál nepopisuje, zda `SYSRESET` nuluje `DMDATA0/1`.
+- **Zvolené chování:** Nenuluje (data čekající na potvrzení se potvrdí znovu); nuluje je jen zapnutí (`powerOn`). GDB relace dostane po `monitor reset halt` stop reply jen při zastavení před první instrukcí (ZADANI.md §8.1).
+- **Zdroj nejistoty:** debug manuál mlčí.
+- **Ověření na HW:** `HWCHECK.DMDATA_RESET`.
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-027: Obsah SRAM a registrů po zapnutí a po resetu
+- **Popis:** RISC-V hodnotu registrů x1–x15 a SRAM po zapnutí nedefinuje; TRM neuvádí, zda reset (SYSRESET, watchdog, probuzení ze standby) SRAM zachová.
+- **Zvolené chování:** Po zapnutí a „studeném startu“ se SRAM a x1–x15 naplní podle `ramInit` (`zero`, `fill`, `random` = bezstavové losování `draw(ramSeed, čip, ram, adresa)`; profil `dev` používá `random` se semínkem 0, `standalone` se semínkem desky). Reset čipu (SYSRESET, watchdog) a reset desky bez studeného startu SRAM zachová; registry x1–x15 po resetu zachovají také (jádro je při resetu nenuluje, nebylo ověřeno).
+- **Zdroj nejistoty:** vlastní rozhodnutí; kalibrační firmware zachytí x1–x15 na první instrukci po resetu a otisk SRAM po zapnutí a po SYSRESET.
+- **Ověření na HW:** `HWCHECK.RESET_STATE`.
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-033: Sémantika ladění: `ebreak`, spánek a krok
+- **Popis:** Chování ladicího rozhraní reálného čipu při pokračování po `ebreak`, při zastavení spícího jádra a při kroku přes `wfi` je dáno programátorem a debug modulem, ne manuálem.
+- **Zvolené chování:** (1) Pokračování po zastavení na `ebreak` ho přeskočí (jinak by jádro zastavilo na téže instrukci donekonečna). (2) Zastavené spící jádro si spánek pamatuje a po pokračování usne znovu (žádné falešné probuzení). (3) Krok vykoná jednu instrukci; vstup do přerušení a první instrukce obsluhy se počítají jako jeden krok. (4) Krok spícího čipu čeká na jeho probuzení, nejvýš `maxIdleNs` (1 ms času čipu); pak čip zůstane na místě s varováním `W-STEP-SLEEP` (ZADANI.md §10.4). (5) Breakpoint na aktuálním PC se při pokračování a při kroku jednou přeskočí, ať zastavení způsobilo cokoli.
+- **Zdroj nejistoty:** vlastní rozhodnutí (emulátor není programátor).
+- **Ověření na HW:** — (konvence emulátoru)
+- **Výsledek ověření:** —

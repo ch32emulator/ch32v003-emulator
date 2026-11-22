@@ -1,0 +1,235 @@
+// Controller of the board in the utility process: executes the commands of the windows (and, from M5,
+// of the GDB stubs) against the board and its driver and publishes what changed (ZADANI.md §4, §6.5).
+// Node-free, so it can be tested with a fake environment (test/controller.test.ts).
+import { HaltReason, haltReasonName } from '@ch32v003/core';
+import type { Board, BoardEvent, BoardStateEvent, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, WarningInfo } from '@ch32v003/core';
+import { BoardDriver } from './boardDriver';
+import type { DriverEnv, DriverState } from './boardDriver';
+
+/** Chip state and output are published at most this often while the board runs. */
+const PUBLISH_PERIOD_MS = 33;
+
+export class BoardController {
+  readonly driver: BoardDriver;
+  private lastPublish = -Infinity;
+  private lastWarnSignature = '';
+  private readonly firmwareNames = new Map<string, string>();
+  private lastRunning = false;
+
+  constructor(
+    readonly board: Board,
+    env: DriverEnv,
+    private readonly broadcast: (event: EmuEvent) => void,
+  ) {
+    this.driver = new BoardDriver(
+      board,
+      env,
+      (s) => this.onDriverState(s),
+      () => this.onSlice(env.now()),
+    );
+    board.onEvent((e) => this.onBoardEvent(e));
+    this.now = env.now;
+  }
+
+  private readonly now: () => number;
+
+  // ------------------------------------------------------------ commands
+
+  handle(command: EmuCommand, reply: (event: EmuEvent) => void): void {
+    try {
+      this.dispatch(command, reply);
+    } catch (e) {
+      reply({ type: 'error', message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  private dispatch(c: EmuCommand, reply: (event: EmuEvent) => void): void {
+    const b = this.board;
+    switch (c.type) {
+      case 'ping':
+        break; // answered by the transport (it knows the host name)
+      case 'run':
+        this.run();
+        break;
+      case 'pause':
+        this.pause();
+        break;
+      case 'setSpeed':
+        this.driver.setSpeed(c.mode, c.factor ?? 1);
+        break;
+      case 'loadElf':
+        this.loadElf(c.chipId, new Uint8Array(c.bytes), c.name);
+        break;
+      case 'step':
+        this.step(c.chipId);
+        break;
+      case 'reset':
+        this.driver.pause();
+        b.reset({ cold: c.cold === true });
+        this.publish();
+        break;
+      case 'resetChip':
+        this.driver.pause();
+        b.resetChip(c.chipId, { halt: c.halt === true });
+        this.publish();
+        break;
+      case 'consoleInput':
+        b.sendConsoleInput(c.chipId, c.text);
+        break;
+      case 'setBreakpoint':
+        if (c.enabled) b.chip(c.chipId).debug.addBreakpoint(c.addr);
+        else b.chip(c.chipId).debug.removeBreakpoint(c.addr);
+        this.publishChip(c.chipId);
+        break;
+      case 'readMemory':
+        reply({ type: 'memory', chipId: c.chipId, reqId: c.reqId, addr: c.addr, bytes: b.chip(c.chipId).debug.readMemory(c.addr, Math.min(c.len, 65536)) });
+        break;
+      case 'refresh':
+        for (const e of this.snapshotEvents()) reply(e);
+        break;
+      case 'clearWarnings':
+        for (const chip of b.chips) chip.warnings.clear();
+        this.lastWarnSignature = '';
+        this.publishWarnings();
+        break;
+    }
+  }
+
+  // --------------------------------------------------------- operations
+
+  /** Run: release the UI's holds and let the driver run; a hold by a GDB session keeps the board stopped. */
+  run(): void {
+    this.board.resumeOwner('ui');
+    this.driver.run();
+  }
+
+  /** Pause at the nearest batch boundary: the loop stops and every chip is halted between instructions (ZADANI.md §6.6). */
+  pause(): void {
+    this.driver.pause();
+    this.board.halt(HaltReason.PAUSE);
+    this.publish();
+  }
+
+  step(chipId: string): void {
+    this.driver.pause();
+    this.board.step(chipId);
+    this.publish();
+  }
+
+  loadElf(chipId: string, bytes: Uint8Array, name?: string): void {
+    this.driver.pause();
+    this.board.loadElf(chipId, bytes);
+    if (name !== undefined) this.firmwareNames.set(chipId, name);
+    this.broadcast(this.chipInfo(chipId));
+    this.publish();
+  }
+
+  // -------------------------------------------------------------- state
+
+  private onDriverState(s: DriverState): void {
+    this.broadcast(this.boardState(s));
+    if (this.lastRunning && !s.running) this.publish();
+    this.lastRunning = s.running;
+  }
+
+  private onBoardEvent(e: BoardEvent): void {
+    if (e.type === 'halted') {
+      // a halt that did not come from the loop itself (GDB Ctrl-C, step): the loop must not go on
+      if (this.driver.state.running) this.driver.pause();
+    }
+    if (e.type === 'waitingFor' || e.type === 'resumed') this.broadcast(this.boardState(this.driver.state));
+  }
+
+  private onSlice(nowMs: number): void {
+    if (nowMs - this.lastPublish >= PUBLISH_PERIOD_MS) this.publish();
+  }
+
+  /** Publish console output, chip states and warnings (all of them confirmed by the board). */
+  publish(_force = true): void {
+    this.lastPublish = this.now();
+    for (const o of this.board.takeConfirmedOutput()) this.broadcast({ type: 'console', chipId: o.chipId, timeNs: o.timeNs, bytes: o.bytes });
+    for (const chip of this.board.chips) this.broadcast(this.chipState(chip.config.chipId!));
+    this.publishWarnings();
+  }
+
+  private publishChip(chipId: string): void {
+    this.broadcast(this.chipState(chipId));
+  }
+
+  private publishWarnings(): void {
+    const list = this.warningList();
+    const signature = list.map((w) => `${w.chipId}|${w.id}|${w.pc}|${w.count}`).join(';');
+    if (signature === this.lastWarnSignature) return;
+    this.lastWarnSignature = signature;
+    this.broadcast({ type: 'warnings', warnings: list });
+  }
+
+  private warningList(): WarningInfo[] {
+    return this.board.warnings().map((w) => ({ id: w.id, ...(w.chipId !== undefined ? { chipId: w.chipId } : {}), ...(w.pc !== undefined ? { pc: w.pc } : {}), timeNs: w.timeNs, message: w.message, count: w.count }));
+  }
+
+  boardState(s: DriverState = this.driver.state): BoardStateEvent {
+    return {
+      type: 'boardState',
+      running: s.running,
+      timeNs: this.board.confirmedTimeNs,
+      mode: s.mode,
+      factor: s.factor,
+      ratio: s.ratio,
+      stopped: s.stopped ? s.stopped.reason : null,
+      holds: this.board.holds(),
+      profile: this.board.profile,
+      seed: this.board.seed,
+    };
+  }
+
+  chipState(chipId: string): ChipStateEvent {
+    const chip = this.board.chip(chipId);
+    const cpu = chip.cpu;
+    const regs = chip.debug.readRegisters();
+    const held = this.board.holds().find((h) => h.chipId === chipId);
+    const halted = chip.debug.halted;
+    return {
+      type: 'chipState',
+      chipId,
+      state: halted ? 'halted' : cpu.state === 1 ? 'sleeping' : 'running',
+      haltReason: halted ? haltReasonName(cpu.haltReason) : null,
+      regs,
+      csrs: chip.debug.readCsrs(),
+      cycles: cpu.cycles,
+      hclkHz: chip.time.freqHz,
+      timeNs: chip.timeNs,
+      breakpoints: chip.debug.breakpoints(),
+      debuggerAttached: chip.debugmod.debuggerAttached,
+      heldBy: held ? held.owner : null,
+    };
+  }
+
+  chipInfo(chipId: string): ChipInfoEvent {
+    const chip = this.board.chip(chipId);
+    const symbols = (chip.elf?.symbols ?? []).filter((s) => (s.type === 'func' || s.type === 'object') && s.name !== '').map((s) => ({ name: s.name, addr: s.addr, size: s.size, type: s.type }));
+    return {
+      type: 'chipInfo',
+      chipId,
+      firmware: this.firmwareNames.get(chipId) ?? null,
+      symbols,
+      flashBase: 0x0800_0000,
+      flashSize: 0x4000,
+      ramBase: 0x2000_0000,
+      ramSize: 0x800,
+    };
+  }
+
+  /** Everything a new window needs. */
+  snapshotEvents(): EmuEvent[] {
+    const out: EmuEvent[] = [this.boardState()];
+    for (const chip of this.board.chips) {
+      out.push(this.chipInfo(chip.config.chipId!));
+      out.push(this.chipState(chip.config.chipId!));
+    }
+    out.push({ type: 'warnings', warnings: this.warningList() });
+    return out;
+  }
+}
+
+

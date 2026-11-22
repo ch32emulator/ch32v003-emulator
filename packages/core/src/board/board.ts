@@ -8,9 +8,12 @@
 import type { WarningRecord } from '../assumptions';
 import { HaltReason } from '../cpu/cpu';
 import type { JournalWrite } from '../debug/chipDebug';
+import type { LoadedElf } from '../loader/elf';
 import { Machine } from '../machine';
 import type { MachineConfig, MachineSnapshot } from '../machine';
 import { TimeRangeError } from '../time/timebase';
+import { applyProfile } from './profiles';
+import type { ProfileName } from './profiles';
 import { utf8Encode } from '../util/utf8';
 
 /** Default batch length: 1 ms of board time (ZADANI.md §6.6). */
@@ -23,6 +26,8 @@ export interface BoardConfig {
   readonly seed?: number;
   /** Batch length in nanoseconds (default 1 ms). The result must not depend on it. */
   readonly batchNs?: number;
+  /** Profile (ZADANI.md §6.8), default `dev`: its settings are the defaults of every chip. */
+  readonly profile?: ProfileName;
 }
 
 export type BatchResult =
@@ -54,6 +59,7 @@ export type JournalEntry = { readonly timeNs: number; readonly chipId: string } 
   | { readonly kind: 'console'; readonly bytes: Uint8Array }
   | { readonly kind: 'debugger'; readonly attached: boolean }
   | { readonly kind: 'coldReset' }
+  | { readonly kind: 'loadElf'; readonly size: number }
   | JournalWrite
 );
 
@@ -76,6 +82,7 @@ export function haltReasonName(reason: number): string {
 export class Board {
   readonly chips: Machine[];
   readonly seed: number;
+  readonly profile: ProfileName;
   batchNs: number;
   /** The input journal: console input, debugger writes and resets with their board time (ZADANI.md §7.1). */
   readonly journal: JournalEntry[] = [];
@@ -89,7 +96,8 @@ export class Board {
     if (config.chips.length < 1) throw new Error('a board needs at least one chip');
     this.seed = config.seed ?? 0;
     this.batchNs = config.batchNs ?? DEFAULT_BATCH_NS;
-    this.chips = config.chips.map((c, index) => new Machine({ ...c, index, seed: this.seed, chipId: c.chipId ?? `chip${index}` }));
+    this.profile = config.profile ?? 'dev';
+    this.chips = config.chips.map((c, index) => new Machine({ ...applyProfile(this.profile, c, this.seed), index, seed: this.seed, chipId: c.chipId ?? `chip${index}` }));
     for (const chip of this.chips) {
       const chipId = chip.config.chipId!;
       chip.onDebugOutput = (timeNs, bytes) => this.outputs.push({ chipId, timeNs, bytes });
@@ -299,6 +307,22 @@ export class Board {
       if (this.holdSet.delete(chipId)) this.emit({ type: 'resumed', chipId });
     }
     this.emit({ type: 'waitingFor', holds: this.holds() });
+  }
+
+  /**
+   * Load a firmware image into the flash of `chipId` and power-cycle that chip (a cold start: SRAM and
+   * registers get the configured pattern). Any hold of the chip is dropped.
+   */
+  loadElf(chipId: string, bytes: Uint8Array): LoadedElf {
+    const chip = this.chip(chipId);
+    const elf = chip.loadElf(bytes);
+    chip.powerOn();
+    this.journal.push({ timeNs: this.time, chipId, kind: 'loadElf', size: bytes.length });
+    if (this.holdSet.delete(chipId)) {
+      this.emit({ type: 'resumed', chipId });
+      this.emit({ type: 'waitingFor', holds: this.holds() });
+    }
+    return elf;
   }
 
   // ------------------------------------------------------------- console

@@ -29,6 +29,8 @@ export default defineConfig({
   renderer: {
     plugins: [vue()],
     root: resolve(import.meta.dirname, 'src/renderer'),
+    // the in-page mock host (mockHost.ts) reads the prebuilt firmware images of the repository
+    server: { fs: { allow: [resolve(import.meta.dirname, '../..')] } },
     build: {
       rollupOptions: { input: { index: resolve(import.meta.dirname, 'src/renderer/index.html') } },
     },

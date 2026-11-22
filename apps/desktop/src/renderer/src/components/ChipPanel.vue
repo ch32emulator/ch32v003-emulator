@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useEmuStore } from '../stores/emu';
+import { useChipsStore } from '../stores/chips';
+import ConsolePanel from './ConsolePanel.vue';
+import DisasmPanel from './DisasmPanel.vue';
+import MemoryPanel from './MemoryPanel.vue';
+import RegistersPanel from './RegistersPanel.vue';
+
+const props = defineProps<{ chipId: string }>();
+const emu = useEmuStore();
+const chips = useChipsStore();
+const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
+const st = computed(() => view.value?.state ?? null);
+const halted = computed(() => st.value?.state === 'halted');
+const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MHz' : '–'));
+</script>
+
+<template>
+  <section class="chip">
+    <div class="card top row">
+      <strong>{{ chipId }}</strong>
+      <span class="badge" :class="st?.state" data-testid="chip-state">
+        {{ st ? st.state + (st.haltReason ? ` (${st.haltReason})` : '') : '–' }}
+      </span>
+      <span v-if="st?.heldBy" class="badge">held by {{ st.heldBy === 'gdb' ? 'GDB session' : 'UI' }}</span>
+      <span class="muted">{{ view?.info?.firmware ?? 'no firmware' }}</span>
+      <span class="grow" />
+      <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
+      <button type="button" :disabled="!halted" data-testid="step" title="Execute one instruction" @click="emu.step(chipId)">Step</button>
+      <button type="button" :disabled="halted" @click="emu.pause()">Halt</button>
+      <button type="button" :disabled="!halted || emu.board?.holds.some((h) => h.owner === 'gdb')" data-testid="continue" @click="emu.run()">Continue</button>
+      <button type="button" class="secondary" title="Reset the chip (SYSRESET)" @click="emu.resetChip(chipId, false)">Reset chip</button>
+      <button type="button" class="secondary" title="Reset and stop before the first instruction" @click="emu.resetChip(chipId, true)">Reset &amp; halt</button>
+    </div>
+    <div class="cols">
+      <div class="col">
+        <ConsolePanel :chip-id="chipId" />
+        <DisasmPanel :chip-id="chipId" />
+      </div>
+      <div class="col side">
+        <RegistersPanel :chip-id="chipId" />
+        <MemoryPanel :chip-id="chipId" />
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.chip { display: flex; flex-direction: column; gap: 8px; }
+.top { padding: 8px 12px; }
+.grow { flex: 1; }
+.cols { display: grid; grid-template-columns: minmax(360px, 1.3fr) minmax(300px, 1fr); gap: 8px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+</style>

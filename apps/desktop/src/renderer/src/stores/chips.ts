@@ -1,0 +1,97 @@
+import { computed, ref, shallowRef } from 'vue';
+import { defineStore } from 'pinia';
+import type { ChipInfoEvent, ChipStateEvent, EmuEvent, WarningInfo } from '@ch32v003/core';
+
+/** Everything the panels of one chip show (ZADANI.md §12). */
+export interface ChipView {
+  readonly chipId: string;
+  readonly info: ChipInfoEvent | null;
+  readonly state: ChipStateEvent | null;
+  /** Register values at the previous stop: what "changed since the last stop" is measured against. */
+  readonly stopRegs: readonly number[] | null;
+  /** Indices (0–15 = x0–x15, 16 = pc) that differ from `stopRegs`; only meaningful while halted. */
+  readonly changedRegs: readonly number[];
+  readonly changedCsrs: readonly string[];
+  readonly stopCsrs: Readonly<Record<string, number>> | null;
+  /** Console text, newest last (ZADANI.md §6.5: only confirmed output arrives here). */
+  readonly console: string;
+}
+
+const CONSOLE_LIMIT = 400_000;
+
+function emptyView(chipId: string): ChipView {
+  return { chipId, info: null, state: null, stopRegs: null, changedRegs: [], changedCsrs: [], stopCsrs: null, console: '' };
+}
+
+/** State of all chips as shown by the panels. Fed with events by the `emu` store (the only owner of the port). */
+export const useChipsStore = defineStore('chips', () => {
+  const views = shallowRef<readonly ChipView[]>([]);
+  const warnings = shallowRef<readonly WarningInfo[]>([]);
+  const decoders = new Map<string, TextDecoder>();
+  const selected = ref<string | null>(null);
+
+  const chipIds = computed(() => views.value.map((v) => v.chipId));
+  const current = computed(() => views.value.find((v) => v.chipId === selected.value) ?? views.value[0] ?? null);
+
+  function update(chipId: string, f: (v: ChipView) => ChipView): void {
+    const i = views.value.findIndex((v) => v.chipId === chipId);
+    const next = views.value.slice();
+    if (i < 0) next.push(f(emptyView(chipId)));
+    else next[i] = f(next[i]!);
+    views.value = next;
+    if (selected.value === null) selected.value = chipId;
+  }
+
+  function onEvent(e: EmuEvent): void {
+    switch (e.type) {
+      case 'chipInfo':
+        update(e.chipId, (v) => ({ ...v, info: e }));
+        break;
+      case 'chipState':
+        update(e.chipId, (v) => applyState(v, e));
+        break;
+      case 'console': {
+        let d = decoders.get(e.chipId);
+        if (!d) decoders.set(e.chipId, (d = new TextDecoder('utf-8')));
+        const text = d.decode(e.bytes, { stream: true });
+        update(e.chipId, (v) => {
+          let c = v.console + text;
+          if (c.length > CONSOLE_LIMIT) c = c.slice(c.length - CONSOLE_LIMIT / 2);
+          return { ...v, console: c };
+        });
+        break;
+      }
+      case 'warnings':
+        warnings.value = e.warnings;
+        break;
+      default:
+        break;
+    }
+  }
+
+  function clearConsole(chipId: string): void {
+    update(chipId, (v) => ({ ...v, console: '' }));
+  }
+
+  return { views, warnings, selected, chipIds, current, onEvent, clearConsole };
+});
+
+/**
+ * Take over a new chip state. Changes are measured between stops: when the chip halts (or steps while
+ * halted) the registers are compared with the values at the previous stop (ZADANI.md §12).
+ */
+export function applyState(v: ChipView, s: ChipStateEvent): ChipView {
+  if (s.state !== 'halted') {
+    // running: keep the last stop as the reference, show no changes until the next stop
+    return { ...v, state: s, changedRegs: [], changedCsrs: [] };
+  }
+  const prevWasHalted = v.state?.state === 'halted';
+  const sameStop = prevWasHalted && v.state!.cycles === s.cycles && v.state!.regs[16] === s.regs[16] && v.state!.haltReason === s.haltReason;
+  if (sameStop) return { ...v, state: s }; // a repeated publication of the same stop (e.g. after a breakpoint toggle)
+  const ref = v.stopRegs;
+  const changedRegs: number[] = [];
+  if (ref) for (let i = 0; i < s.regs.length; i++) if (s.regs[i] !== ref[i]) changedRegs.push(i);
+  const changedCsrs: string[] = [];
+  if (v.stopCsrs) for (const k of Object.keys(s.csrs)) if (s.csrs[k] !== v.stopCsrs[k]) changedCsrs.push(k);
+  return { ...v, state: s, stopRegs: s.regs, stopCsrs: s.csrs, changedRegs, changedCsrs };
+}

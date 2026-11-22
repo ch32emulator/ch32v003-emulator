@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useEmuStore } from '../stores/emu';
+import { useChipsStore } from '../stores/chips';
+
+const emu = useEmuStore();
+const chips = useChipsStore();
+const fileInput = ref<HTMLInputElement | null>(null);
+
+const running = computed(() => emu.board?.running === true);
+const stateText = computed(() => {
+  const b = emu.board;
+  if (!b) return '–';
+  if (b.running) return 'running';
+  if (b.stopped === 'held' || b.holds.length > 0) return `stopped, waiting for ${emu.waitingFor.join(', ')}`;
+  if (b.stopped) return `stopped (${b.stopped})`;
+  return 'paused';
+});
+
+async function onFile(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  const chip = chips.current;
+  if (!file || !chip) return;
+  emu.loadElf(chip.chipId, await file.arrayBuffer(), file.name);
+  input.value = '';
+}
+</script>
+
+<template>
+  <header class="bar card">
+    <div class="row">
+      <strong>CH32V003 emulator</strong>
+      <span class="badge" data-testid="profile" title="Profile (ZADANI.md §6.8)">profile: {{ emu.board?.profile ?? '–' }}</span>
+      <span class="badge" data-testid="seed" title="Board seed">seed: {{ emu.board?.seed ?? '–' }}</span>
+      <span class="muted">{{ emu.status }}</span>
+    </div>
+    <div class="row">
+      <button type="button" :disabled="!emu.connected || running" data-testid="run" @click="emu.run()">Run</button>
+      <button type="button" :disabled="!emu.connected || !running" data-testid="pause" @click="emu.pause()">Pause</button>
+      <button type="button" class="secondary" :disabled="!emu.connected" title="Reset the board (SRAM survives)" @click="emu.reset(false)">Reset</button>
+      <button type="button" class="secondary" :disabled="!emu.connected" title="Power cycle: SRAM and registers get the start-up pattern" @click="emu.reset(true)">Cold start</button>
+      <select :disabled="!emu.connected" title="Speed" @change="emu.setSpeed(($event.target as HTMLSelectElement).value === 'max' ? 'max' : 'realtime')">
+        <option value="realtime">real time</option>
+        <option value="max">max speed</option>
+      </select>
+      <button type="button" class="secondary" :disabled="!emu.connected || !chips.current" @click="fileInput?.click()">Open ELF…</button>
+      <input ref="fileInput" type="file" accept=".elf,application/x-elf" hidden data-testid="elf-input" @change="onFile" />
+    </div>
+    <div class="row mono">
+      <span data-testid="board">{{ stateText }}</span>
+      <span class="muted">board time</span>
+      <span data-testid="boardtime">{{ emu.board ? (emu.board.timeNs / 1e6).toFixed(3) + ' ms' : '–' }}</span>
+      <span class="muted">emulated / real</span>
+      <span data-testid="ratio">{{ emu.board ? emu.board.ratio.toFixed(2) + '×' : '–' }}</span>
+    </div>
+    <div v-if="emu.lastError" class="row" style="color: var(--bad)">{{ emu.lastError }}</div>
+  </header>
+</template>
+
+<style scoped>
+.bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+</style>

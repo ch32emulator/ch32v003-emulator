@@ -50,6 +50,8 @@ export class BoardDriver {
     private readonly board: Board,
     private readonly env: DriverEnv,
     private readonly onState: (state: DriverState) => void = () => {},
+    /** Called after every slice of the loop and when the loop stops: the owner publishes output and state. */
+    private readonly onSlice: () => void = () => {},
   ) {}
 
   get state(): DriverState {
@@ -81,6 +83,7 @@ export class BoardDriver {
     this.cancelWait?.();
     this.cancelWait = null;
     this.publish();
+    this.onSlice();
   }
 
   /** Stop everything (process shutdown). */
@@ -110,6 +113,7 @@ export class BoardDriver {
           // ahead of real time: wait (at least 1 ms granularity of the OS timer) and look again
           const waitMs = Math.max(1, Math.min(ahead / 1e6 / this.factor, 20));
           this.updateRatio();
+          this.onSlice();
           this.cancelWait = this.env.later(() => {
             this.cancelWait = null;
             this.pass(gen);
@@ -125,11 +129,13 @@ export class BoardDriver {
         this.stopped = r;
         this.updateRatio();
         this.publish();
+        this.onSlice();
         return;
       }
       if (this.env.now() - t0 >= SLICE_MS) break;
     }
     this.updateRatio();
+    this.onSlice();
     this.env.yieldThen(() => this.pass(gen));
   }
 
@@ -150,15 +156,3 @@ export class BoardDriver {
     this.onState(this.state);
   }
 }
-
-/** The real environment (Node). */
-export const nodeEnv: DriverEnv = {
-  now: () => performance.now(),
-  yieldThen: (fn) => {
-    setImmediate(fn);
-  },
-  later: (fn, ms) => {
-    const t = setTimeout(fn, ms);
-    return () => clearTimeout(t);
-  },
-};

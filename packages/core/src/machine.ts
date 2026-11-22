@@ -47,6 +47,8 @@ export interface MachineConfig {
   /** Board seed for the stateless draws (ZADANI.md §6.8). */
   seed?: number;
   ramInit?: RamInit;
+  /** Seed of the `ramInit = random` pattern (default: the board seed; profile `dev` uses 0, ZADANI.md §6.8). */
+  ramSeed?: number;
   /** Delay of the emulated debug host in chip cycles (ZADANI.md §8.1, A-018). */
   debugHostDelayCycles?: number;
 }
@@ -207,14 +209,14 @@ export class Machine {
     else if (mode.mode === 'fill') ram.fill(mode.byte & 0xff);
     else {
       const w = this.bus.ram32;
-      for (let i = 0; i < RAM_SIZE / 4; i++) w[i] = draw(this.config.seed, this.config.index, Purpose.ram, 0x2000_0000 + i * 4);
+      for (let i = 0; i < RAM_SIZE / 4; i++) w[i] = draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.ram, 0x2000_0000 + i * 4);
     }
     this.bus.cache.clearRam();
     const regs = this.cpu.regs;
     regs.fill(0);
     for (let r = 1; r <= 15; r++) {
       if (mode.mode === 'fill') regs[r] = (mode.byte & 0xff) * 0x01010101;
-      else if (mode.mode === 'random') regs[r] = draw(this.config.seed, this.config.index, Purpose.reg, r);
+      else if (mode.mode === 'random') regs[r] = draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.reg, r);
     }
     this.debugmod.powerOn();
     this.sched.reset();

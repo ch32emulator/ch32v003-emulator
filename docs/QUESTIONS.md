@@ -49,3 +49,10 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Možnosti:** ponechat odhad, nebo změřit (`SysTick` mezi zápisem `PLLON` a `PLLRDY`; přidám případ do kalibračního firmwaru při dalším rozšíření).
 - **Doporučení:** změřit v etapě 2 kalibračního firmwaru (M6).
 - **Blokuje:** nic.
+
+### Q-006: `debugprintfdemo` v profilu `standalone` visí na `DebugPrintfBufferFree()`
+- **Stav:** otevřená (neblokuje M3–M5; týká se M8)
+- **Kontext:** ZADANI.md §13 požaduje, aby `examples/debugprintfdemo` v profilu `standalone` (bez programátoru) nevisel, a §6.8 říká, že `printf` skončí timeoutem. Příklad ale čeká ve smyčce `while( !DebugPrintfBufferFree() );` (`debugprintfdemo.c`), kde `DebugPrintfBufferFree()` = `!(*DMDATA0 & 0x80)` (`ch32fun.h:1107`), a `SetupDebugPrintf` (z `SystemInit`) zapsal `0x80`. Bez hostitele nikdo bit 7 nevymaže, takže smyčka v emulátoru nikdy neskončí (test `debug-host.test.ts`, „without a host the firmware would wait for ever“). Timeout `_write` (`0xC0`) se uplatní jen u `printf` bez této smyčky (např. `firmware/printf_probe`).
+- **Možnosti:** (a) ponechat (model odpovídá popisu ch32fun; kritérium §13 upravit na „`printf_probe` v `standalone` nevisí“); (b) bez připojeného debuggeru ignorovat zápisy do `DMDATA0` (registr čte 0), pak `debugprintfdemo` neuvízne, ale `printf` by nikdy nevypršel (`_write` by nikdy nespatřilo bit 7).
+- **Doporučení:** (a), a po M16 podle `HWCHECK.SENTINEL` / `HWCHECK.DMDATA_RESET` zjistit, co skutečný čip bez programátoru dělá.
+- **Blokuje:** nic (jen znění kritéria v M8).

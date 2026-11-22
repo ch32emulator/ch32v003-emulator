@@ -24,7 +24,29 @@ export type EmuCommand =
   /** `factor` is the speed multiple in real-time mode (1 = real time). */
   | { readonly type: 'setSpeed'; readonly mode: SpeedMode; readonly factor?: number }
   // --- chip: load a firmware image
-  | { readonly type: 'loadElf'; readonly chipId: ChipId; readonly bytes: ArrayBuffer };
+  | { readonly type: 'loadElf'; readonly chipId: ChipId; readonly bytes: ArrayBuffer; readonly name?: string }
+  // --- debugging (ZADANI.md §10.2): chip commands carry chipId, board commands do not
+  /** Execute one instruction of the chip and hold it. */
+  | { readonly type: 'step'; readonly chipId: ChipId }
+  /** Reset the whole board; `cold` is a power cycle (RAM pattern, ZADANI.md §6.8). */
+  | { readonly type: 'reset'; readonly cold?: boolean }
+  /** Reset one chip like SYSRESET; `halt` stops it before the first instruction. */
+  | { readonly type: 'resetChip'; readonly chipId: ChipId; readonly halt?: boolean }
+  /** Text from the console input line; reaches the firmware through the input journal (ZADANI.md §7.1). */
+  | { readonly type: 'consoleInput'; readonly chipId: ChipId; readonly text: string }
+  | { readonly type: 'setBreakpoint'; readonly chipId: ChipId; readonly addr: number; readonly enabled: boolean }
+  /** Read memory (no side effects); answered by a `memory` event with the same `reqId`. */
+  | { readonly type: 'readMemory'; readonly chipId: ChipId; readonly addr: number; readonly len: number; readonly reqId: number }
+  /** Ask for the full current state of the board and of the chip (a new window). */
+  | { readonly type: 'refresh' }
+  /** Clear the warning log counters (the list starts anew). */
+  | { readonly type: 'clearWarnings' };
+
+/** A hold that keeps the board stopped (ZADANI.md §10.2). */
+export interface HoldInfo {
+  readonly chipId: ChipId;
+  readonly owner: 'ui' | 'gdb';
+}
 
 export interface BoardStateEvent {
   readonly type: 'boardState';
@@ -35,15 +57,79 @@ export interface BoardStateEvent {
   readonly factor: number;
   /** Emulated time / real time. */
   readonly ratio: number;
-  /** Why the board stopped on its own (`halted`, `timeRange`), or null. */
+  /** Why the board stopped on its own (`halted`, `held`, `timeRange`), or null. */
   readonly stopped: string | null;
+  /** Chips that keep the board stopped; the UI shows who is waited for (ZADANI.md §10.2). */
+  readonly holds: readonly HoldInfo[];
+  /** Active profile (ZADANI.md §6.8) and board seed, always visible in the UI. */
+  readonly profile: string;
+  readonly seed: number;
+}
+
+export type ChipRunState = 'running' | 'sleeping' | 'halted';
+
+/** One symbol of the loaded ELF (functions and objects), for the disassembly and the memory view. */
+export interface SymbolInfo {
+  readonly name: string;
+  readonly addr: number;
+  readonly size: number;
+  readonly type: string;
+}
+
+/** State of one chip for its panel. Sent when the chip stops and 30× per second while it runs. */
+export interface ChipStateEvent extends ChipScoped {
+  readonly type: 'chipState';
+  readonly state: ChipRunState;
+  /** `breakpoint`, `ebreak`, `step`, `pause`, `reset` when halted, else null. */
+  readonly haltReason: string | null;
+  /** x0–x15 and the pc (17 values). */
+  readonly regs: readonly number[];
+  readonly csrs: Readonly<Record<string, number>>;
+  readonly cycles: number;
+  readonly hclkHz: number;
+  /** Board time of the chip's next instruction (ns). */
+  readonly timeNs: number;
+  readonly breakpoints: readonly number[];
+  /** Is a debugger (emulated programmer) attached? */
+  readonly debuggerAttached: boolean;
+  /** Is the chip held by a GDB session? */
+  readonly heldBy: 'ui' | 'gdb' | null;
+}
+
+/** Description of a chip and its firmware; sent when the ELF is (re)loaded and on `refresh`. */
+export interface ChipInfoEvent extends ChipScoped {
+  readonly type: 'chipInfo';
+  readonly firmware: string | null;
+  readonly symbols: readonly SymbolInfo[];
+  readonly flashBase: number;
+  readonly flashSize: number;
+  readonly ramBase: number;
+  readonly ramSize: number;
+}
+
+export interface WarningInfo {
+  readonly id: string;
+  readonly chipId?: ChipId;
+  readonly pc?: number;
+  readonly timeNs: number;
+  readonly message: string;
+  readonly count: number;
 }
 
 export type EmuEvent =
   /** Answer to `ping`; `host` identifies the answering process. */
   | { readonly type: 'pong'; readonly seq: number; readonly host: string }
   | BoardStateEvent
+  | ChipStateEvent
+  | ChipInfoEvent
+  /** Console output of a chip up to the confirmed time (ZADANI.md §6.5). */
+  | ({ readonly type: 'console'; readonly timeNs: number; readonly bytes: Uint8Array } & ChipScoped)
+  | ({ readonly type: 'memory'; readonly reqId: number; readonly addr: number; readonly bytes: Uint8Array } & ChipScoped)
+  /** All confirmed warnings with their counts (ZADANI.md §11). */
+  | { readonly type: 'warnings'; readonly warnings: readonly WarningInfo[] }
   /** A warning from the emulator (ZADANI.md §11); de-duplicated, `count` grows. */
-  | { readonly type: 'warning'; readonly id: string; readonly chipId?: ChipId; readonly pc?: number; readonly timeNs: number; readonly message: string; readonly count: number };
+  | ({ readonly type: 'warning' } & WarningInfo)
+  /** A command failed (bad address, flash write while running, …). */
+  | { readonly type: 'error'; readonly message: string };
 
 export type EmuMessage = EmuCommand | EmuEvent;

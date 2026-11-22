@@ -1,0 +1,62 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { ChipStateEvent } from '@ch32v003/core';
+import { useChipsStore } from '../src/renderer/src/stores/chips';
+
+function state(over: Partial<ChipStateEvent> & { regs?: number[] }): ChipStateEvent {
+  const regs = Array.from({ length: 17 }, (_, i) => over.regs?.[i] ?? 0);
+  return { type: 'chipState', chipId: 'chip0', state: 'halted', haltReason: 'step', csrs: { mstatus: 0, mepc: 0 }, cycles: 10, hclkHz: 48_000_000, timeNs: 100, breakpoints: [], debuggerAttached: true, heldBy: 'ui', ...over, regs };
+}
+
+describe('chips store', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it('highlights registers that changed since the previous stop, and clears the highlight while running', () => {
+    const s = useChipsStore();
+    s.onEvent(state({ regs: [0, 1, 2], cycles: 10 }));
+    expect(s.current?.changedRegs).toEqual([]); // nothing to compare with yet
+    s.onEvent(state({ regs: [0, 1, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4], cycles: 12 }));
+    expect(s.current?.changedRegs).toEqual([2, 16]);
+    s.onEvent(state({ state: 'running', haltReason: null, cycles: 99, regs: [0, 5, 7] }));
+    expect(s.current?.changedRegs).toEqual([]);
+    // the reference is still the last stop: x1 differs from 1 in the next stop
+    s.onEvent(state({ regs: [0, 5, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8], cycles: 120, haltReason: 'breakpoint' }));
+    expect(s.current?.changedRegs).toEqual([1, 16]);
+  });
+
+  it('a repeated publication of the same stop does not move the reference', () => {
+    const s = useChipsStore();
+    s.onEvent(state({ regs: [0, 1], cycles: 10 }));
+    s.onEvent(state({ regs: [0, 2], cycles: 11 }));
+    expect(s.current?.changedRegs).toEqual([1]);
+    s.onEvent(state({ regs: [0, 2], cycles: 11, breakpoints: [4] })); // e.g. a breakpoint was toggled
+    expect(s.current?.changedRegs).toEqual([1]);
+  });
+
+  it('changed CSRs are tracked the same way', () => {
+    const s = useChipsStore();
+    s.onEvent(state({ csrs: { mstatus: 0, mepc: 0 }, cycles: 1 }));
+    s.onEvent(state({ csrs: { mstatus: 8, mepc: 0 }, cycles: 2 }));
+    expect(s.current?.changedCsrs).toEqual(['mstatus']);
+  });
+
+  it('console output is decoded as UTF-8 even when a character is split between chunks', () => {
+    const s = useChipsStore();
+    const euro = new TextEncoder().encode('€');
+    s.onEvent({ type: 'console', chipId: 'chip0', timeNs: 1, bytes: Uint8Array.of(0x41, euro[0]!) });
+    s.onEvent({ type: 'console', chipId: 'chip0', timeNs: 2, bytes: Uint8Array.of(euro[1]!, euro[2]!, 0x0a) });
+    expect(s.current?.console).toBe('A€\n');
+    s.clearConsole('chip0');
+    expect(s.current?.console).toBe('');
+  });
+
+  it('keeps one view per chip and selects the first one', () => {
+    const s = useChipsStore();
+    s.onEvent(state({ chipId: 'a' }));
+    s.onEvent(state({ chipId: 'b' }));
+    expect(s.chipIds).toEqual(['a', 'b']);
+    expect(s.current?.chipId).toBe('a');
+    s.selected = 'b';
+    expect(s.current?.chipId).toBe('b');
+  });
+});

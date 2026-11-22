@@ -1,0 +1,142 @@
+// The board controller of the utility process (ZADANI.md §4, §10.2) with a fake clock: commands in,
+// events out; real firmware on the board.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { Board } from '@ch32v003/core';
+import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import { describe, expect, it } from 'vitest';
+import { BoardController } from '../src/utility/controller';
+import { fakeEnv } from './fakeEnv';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const fw = (name: string): Uint8Array => new Uint8Array(readFileSync(path.resolve(here, '../../../firmware/prebuilt', name)));
+
+function setup(elf: string) {
+  const board = new Board({ chips: [{ chipId: 'chip0' }] });
+  const f = fakeEnv(5, board); // every 1 ms batch costs 5 ms of fake wall time
+  const events: EmuEvent[] = [];
+  const c = new BoardController(board, f.env, (e) => events.push(e));
+  c.loadElf('chip0', fw(elf), elf);
+  const send = (cmd: EmuCommand): EmuEvent[] => {
+    const replies: EmuEvent[] = [];
+    c.handle(cmd, (e) => replies.push(e));
+    return replies;
+  };
+  const text = (): string => events.filter((e) => e.type === 'console').map((e) => new TextDecoder().decode((e as { bytes: Uint8Array }).bytes)).join('');
+  const last = <T extends EmuEvent['type']>(type: T): Extract<EmuEvent, { type: T }> => [...events].reverse().find((e) => e.type === type) as Extract<EmuEvent, { type: T }>;
+  return { board, f, c, events, send, text, last };
+}
+
+describe('BoardController', () => {
+  it('loading an ELF announces the chip with its symbols', () => {
+    const s = setup('blink.elf');
+    const info = s.last('chipInfo');
+    expect(info.firmware).toBe('blink.elf');
+    expect(info.symbols.some((x) => x.name === 'main' && x.type === 'func')).toBe(true);
+    expect(info.flashSize).toBe(0x4000);
+  });
+
+  it('run → console output arrives, pause halts the chip and publishes its state', () => {
+    const s = setup('debugprintfdemo.elf');
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(250); // 50 batches = 50 ms of board time
+    expect(s.last('boardState').running).toBe(true);
+    s.send({ type: 'pause' });
+    const st = s.last('chipState');
+    expect(st.state).toBe('halted');
+    expect(st.haltReason).toBe('pause');
+    expect(st.regs).toHaveLength(17);
+    expect(s.last('boardState').running).toBe(false);
+    expect(s.last('boardState').holds).toEqual([{ chipId: 'chip0', owner: 'ui' }]);
+    expect(s.text().startsWith('+0\n')).toBe(true);
+  });
+
+  it('breakpoint set from the UI stops the run; step and run again', () => {
+    const s = setup('blink.elf');
+    const main = s.board.chip('chip0').symbolAddress('main')!;
+    s.send({ type: 'setBreakpoint', chipId: 'chip0', addr: main, enabled: true });
+    expect(s.last('chipState').breakpoints).toEqual([main]);
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(100);
+    expect(s.last('boardState').running).toBe(false);
+    expect(s.last('boardState').stopped).toBe('halted');
+    expect(s.last('chipState')).toMatchObject({ state: 'halted', haltReason: 'breakpoint' });
+    expect(s.last('chipState').regs[16]).toBe(main);
+    s.send({ type: 'step', chipId: 'chip0' });
+    expect(s.last('chipState')).toMatchObject({ state: 'halted', haltReason: 'step' });
+    expect(s.last('chipState').regs[16]).not.toBe(main);
+    s.send({ type: 'setBreakpoint', chipId: 'chip0', addr: main, enabled: false });
+    s.send({ type: 'run' });
+    s.f.advance(100);
+    expect(s.last('boardState').running).toBe(true);
+    s.send({ type: 'pause' });
+  });
+
+  it('console input goes through the journal to the firmware', () => {
+    const s = setup('debugprintfdemo.elf');
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'consoleInput', chipId: 'chip0', text: 'q' });
+    expect(s.board.journal.at(-1)).toMatchObject({ kind: 'console', chipId: 'chip0' });
+    s.send({ type: 'run' });
+    s.f.advance(800); // 160 ms of board time: past the first Delay_Ms(100) and the poll loop
+    s.send({ type: 'pause' });
+    expect(s.text()).toMatch(/\[q\]/);
+  });
+
+  it('readMemory answers the requester only, without side effects', () => {
+    const s = setup('blink.elf');
+    const replies = s.send({ type: 'readMemory', chipId: 'chip0', addr: 0, len: 8, reqId: 7 });
+    expect(replies).toHaveLength(1);
+    expect(replies[0]).toMatchObject({ type: 'memory', reqId: 7, addr: 0 });
+    expect((replies[0] as { bytes: Uint8Array }).bytes).toHaveLength(8);
+    expect(s.events.some((e) => e.type === 'memory')).toBe(false);
+  });
+
+  it('a hold by a GDB session keeps Run from starting the board; the UI shows who is waited for', () => {
+    const s = setup('blink.elf');
+    s.board.attachSession('chip0');
+    s.board.halt();
+    s.send({ type: 'run' });
+    s.f.advance(10);
+    expect(s.last('boardState').holds).toEqual([{ chipId: 'chip0', owner: 'gdb' }]);
+    expect(s.last('boardState').running).toBe(false);
+    expect(s.last('boardState').stopped).toBe('held');
+  });
+
+  it('reset and reset-halt', () => {
+    const s = setup('blink.elf');
+    s.send({ type: 'resetChip', chipId: 'chip0', halt: true });
+    expect(s.last('chipState')).toMatchObject({ state: 'halted', haltReason: 'reset' });
+    expect(s.last('chipState').regs[16]).toBe(0);
+    s.send({ type: 'reset', cold: true });
+    expect(s.last('chipState').state).toBe('running');
+  });
+
+  it('errors are reported as events, not thrown', () => {
+    const s = setup('blink.elf');
+    const replies = s.send({ type: 'readMemory', chipId: 'nope', addr: 0, len: 1, reqId: 1 });
+    expect(replies[0]).toMatchObject({ type: 'error' });
+  });
+
+  it('warnings are published with counts, only when they change', () => {
+    const s = setup('self_modify_code.elf');
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(100);
+    s.send({ type: 'pause' });
+    const w = s.last('warnings').warnings;
+    expect(w.find((x) => x.id === 'A-003')?.count).toBeGreaterThan(100);
+    const n = s.events.filter((e) => e.type === 'warnings').length;
+    s.send({ type: 'refresh' });
+    expect(s.events.filter((e) => e.type === 'warnings').length).toBe(n); // refresh replies only to the requester
+  });
+
+  it('refresh gives a new window the full state', () => {
+    const s = setup('blink.elf');
+    const types = s.send({ type: 'refresh' }).map((e) => e.type);
+    expect(types).toEqual(['boardState', 'chipInfo', 'chipState', 'warnings']);
+  });
+});

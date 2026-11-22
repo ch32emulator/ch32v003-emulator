@@ -2,6 +2,12 @@ export type {
   ChipId,
   ChipScoped,
   BoardStateEvent,
+  ChipInfoEvent,
+  ChipRunState,
+  ChipStateEvent,
+  HoldInfo,
+  SymbolInfo,
+  WarningInfo,
   EmuCommand,
   EmuEvent,
   EmuMessage,
@@ -17,6 +23,7 @@ export * from './cpu/cpuDispatchCal';
 export * from './cpu/cpuDispatchFast';
 export * from './cpu/csr';
 export * from './cpu/decode';
+export * from './cpu/disasm';
 export * from './cpu/ops';
 export * from './scheduler/scheduler';
 export * from './timing';
@@ -33,5 +40,6 @@ export * from './peripherals/systick';
 export * from './random/draw';
 export * from './time/timebase';
 export * from './board/board';
+export * from './board/profiles';
 export * from './debug/chipDebug';
 export * from './util/utf8';

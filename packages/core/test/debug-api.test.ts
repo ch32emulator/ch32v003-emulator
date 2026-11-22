@@ -189,7 +189,7 @@ describe('ChipDebug: breakpoints, step, resume', () => {
 });
 
 function twoChipBoard(): Board {
-  const b = new Board({ chips: [{ chipId: 'a', timing: { model: 'instruction' } }, { chipId: 'b', timing: { model: 'instruction' } }] });
+  const b = new Board({ chips: [{ chipId: 'a', timing: { model: 'instruction' }, ramInit: { mode: 'zero' } }, { chipId: 'b', timing: { model: 'instruction' }, ramInit: { mode: 'zero' } }] });
   for (const c of b.chips) c.bus.writeFlashDirect(0, wordsToBytes(LOOP));
   return b;
 }

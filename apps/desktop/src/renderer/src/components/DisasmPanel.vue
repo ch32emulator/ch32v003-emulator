@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { disassemble, makeSymbolizer } from '@ch32v003/core';
+import type { DisasmLine } from '@ch32v003/core';
+import { useEmuStore } from '../stores/emu';
+import { useChipsStore } from '../stores/chips';
+
+const props = defineProps<{ chipId: string }>();
+const emu = useEmuStore();
+const chips = useChipsStore();
+
+const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
+const pc = computed(() => view.value?.state?.regs[16] ?? 0);
+const bps = computed(() => new Set(view.value?.state?.breakpoints ?? []));
+const symbolize = computed(() => makeSymbolizer(view.value?.info?.symbols ?? []));
+
+/** Bytes around the pc, read from the chip when it is not running (the code does not change under a halted chip). */
+const code = ref<{ base: number; bytes: Uint8Array } | null>(null);
+const WINDOW = 1024;
+
+function windowBase(): number {
+  const p = pc.value;
+  const f = (view.value?.info?.symbols ?? []).find((s) => s.type === 'func' && p >= s.addr && p < s.addr + Math.max(s.size, 2));
+  const flash = p < 0x4000 || (p >= 0x0800_0000 && p < 0x0800_4000);
+  const base = f ? f.addr : Math.max(flash ? 0 : 0x2000_0000, (p - 32) & ~1);
+  return base;
+}
+
+async function refresh(): Promise<void> {
+  const st = view.value?.state;
+  if (!st || st.state === 'running') return;
+  const base = windowBase();
+  const bytes = await emu.readMemory(props.chipId, base, WINDOW);
+  code.value = { base, bytes };
+}
+
+watch(
+  () => [view.value?.state?.cycles, view.value?.state?.state, view.value?.info?.symbols.length],
+  () => void refresh(),
+  { immediate: true },
+);
+
+const lines = computed<DisasmLine[]>(() => {
+  const c = code.value;
+  if (!c) return [];
+  const read16 = (a: number): number => {
+    const o = a - c.base;
+    return o >= 0 && o + 1 < c.bytes.length ? c.bytes[o]! | (c.bytes[o + 1]! << 8) : 0;
+  };
+  const out: DisasmLine[] = [];
+  let a = c.base;
+  while (a - c.base < c.bytes.length - 4 && out.length < 400) {
+    const l = disassemble(a, read16, symbolize.value);
+    out.push(l);
+    a += l.len;
+  }
+  const idx = out.findIndex((l) => l.addr >= pc.value);
+  const from = Math.max(0, (idx < 0 ? 0 : idx) - 8);
+  return out.slice(from, from + 40);
+});
+
+const hex = (v: number, w = 8): string => (v >>> 0).toString(16).padStart(w, '0');
+function toggle(addr: number): void {
+  emu.setBreakpoint(props.chipId, addr, !bps.value.has(addr));
+}
+</script>
+
+<template>
+  <section class="dis card">
+    <div class="head"><strong>Disassembly</strong> <span class="muted">click the margin to toggle a breakpoint</span></div>
+    <div class="code mono" data-testid="disasm">
+      <div v-for="l in lines" :key="l.addr" class="line" :class="{ current: l.addr === pc }">
+        <span class="bp" :class="{ on: bps.has(l.addr) }" :data-bp="hex(l.addr)" @click="toggle(l.addr)">{{ bps.has(l.addr) ? '●' : '' }}</span>
+        <span class="addr">{{ hex(l.addr) }}</span>
+        <span class="raw muted">{{ hex(l.raw, l.len * 2) }}</span>
+        <span class="text">{{ l.text }}</span>
+        <span v-if="symbolize(l.addr) && symbolize(l.addr)!.indexOf('+') < 0" class="muted label">&lt;{{ symbolize(l.addr) }}&gt;</span>
+      </div>
+      <div v-if="lines.length === 0" class="muted pad">The chip is running (or no code was read yet).</div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.head { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.code { padding: 4px 0; max-height: 360px; overflow: auto; }
+.line { display: flex; gap: 10px; padding: 0 8px; white-space: pre; }
+.line.current { background: var(--current); }
+.bp { width: 14px; color: var(--bad); cursor: pointer; text-align: center; user-select: none; }
+.bp:hover { background: var(--border); }
+.addr { color: var(--accent); }
+.raw { min-width: 72px; }
+.pad { padding: 8px 12px; }
+</style>
