@@ -81,3 +81,9 @@ HWCHECK.<id> <položka> exc=<0|n> value=<hex> | mcause=… mepc=… mtval=…
 - Terminál je prázdný: spusťte znovu `$MINICHLINK -T`; po nahrání čip restartujte `-b`.
 - Chybí řádky: firmware je stejný jako při měření, `printf` přes debug modul má timeout, když host nečte; nechte terminál otevřený po celou dobu.
 - Firmware znovu přeložit (Linux/WSL): `firmware/build.sh calibration` (vyžaduje `gcc-riscv64-unknown-elf`, `libnewlib-dev`, `make`); předpřeložené `.elf` je ale v repozitáři.
+
+## Stav firmwaru (M3)
+
+- **Verze 1.0.1** (`firmware/calibration/cal.h`): oprava případu `JALR.PAIR.C32` ve SRAM (v 1.0.0 se do 272bajtového bufferu kopíroval začátek bloku, vstup ale leží na jeho konci). Blok se do SRAM nevejde celý, proto se kopíruje jeho **konec** a případ `n=64` se ze SRAM neměří: protokol ho vypíše s `min=med=max=65535` a importér takový řádek přeskočí (směrnice se pak počítá z `n=1` a `n=8`).
+- Firmware běží celý v emulátoru (≈ 350 ms času desky, 645 měření + řádky `HWCHECK`); `packages/core/test/calibration-emulator.test.ts` porovná výstup s uloženou předpovědí tabulky (`packages/core/test/vectors/emulator-protocol.log`, přegenerování: `UPDATE_EMULATOR_PROTOCOL=1 pnpm --filter @ch32v003/core exec vitest run test/calibration-emulator.test.ts`) a ověří zpětný import. Jakmile v `calibration/` leží naměřený protokol téže verze firmwaru, test porovná emulátor přímo s ním (medián v rozsahu `max − min` měření).
+

@@ -3,7 +3,9 @@
 // when one exists in calibration/*.log, otherwise (b) the stored prediction of the timing table
 // (a regression test of the model); (c) importing the emulator's own protocol must give back the
 // table it was made from (round trip of scripts/calibration-import.mjs).
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -84,4 +86,16 @@ describe('firmware/calibration in the emulator', () => {
     // every parameter keeps its value, so the proposal differs from the table only in provenance
     for (const p of proposed.params) expect([p.id, p.value]).toEqual([p.id, baseValue.get(p.id)]);
   });
+
+  it('scripts/calibration-import.mjs processes the emulator protocol; the proposed table equals the shipped one value for value', () => {
+    const out = mkdtempSync(path.join(tmpdir(), 'cal-import-'));
+    const script = path.join(here, '../../../scripts/calibration-import.mjs');
+    execFileSync(process.execPath, [script, fixturePath, '--out', out], { encoding: 'utf8' });
+    const proposed = JSON.parse(readFileSync(path.join(out, 'emulator-protocol.timing.json'), 'utf8')) as { params: Array<{ id: string; value: number; source: string }> };
+    const base = defaultTimingTable();
+    const baseValue = new Map(base.params.map((p) => [p.id, p.value]));
+    expect(proposed.params.length).toBe(base.params.length);
+    for (const p of proposed.params) expect([p.id, p.value]).toEqual([p.id, baseValue.get(p.id)]);
+    expect(proposed.params.filter((p) => p.source === 'measured').length).toBeGreaterThan(20);
+  }, 60_000);
 });
