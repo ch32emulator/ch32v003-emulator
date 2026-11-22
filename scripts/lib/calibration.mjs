@@ -27,6 +27,8 @@ export function parseProtocol(text) {
     }
     const c = /^CAL (\S+) (\S+) n=(\d+) min=(\d+) med=(\d+) max=(\d+)$/.exec(line);
     if (c) {
+      // 0xffff = "not measured in this configuration" (JALR.PAIR does not fit into the SRAM buffer for N = 64)
+      if (Number(c[5]) === 0xffff) continue;
       cases.push({ id: c[1], config: c[2], n: Number(c[3]), min: Number(c[4]), med: Number(c[5]), max: Number(c[6]) });
       continue;
     }
@@ -61,19 +63,26 @@ export function deriveParameters(cases) {
 
   const T = (id, config, n) => idx.get(`${id}|${config}|${n}`);
   const unit = (id, config) => {
-    const a = T(id, config, 8);
-    const b = T(id, config, 64);
+    let a = T(id, config, 8);
+    let b = T(id, config, 64);
+    let span = 56;
+    if (a && !b) {
+      // N = 64 was not measured (SRAM buffer too small): use the 1 → 8 slope
+      b = a;
+      a = T(id, config, 1);
+      span = 7;
+    }
     if (!a || !b) return null;
-    const u = (b.med - a.med) / 56;
+    const u = (b.med - a.med) / span;
     // linearity: the 1 → 8 slope must agree with the 8 → 64 slope within 5 % (or 0.25 cycle)
-    const one = T(id, config, 1);
+    const one = span === 56 ? T(id, config, 1) : null;
     if (one) {
       const u2 = (a.med - one.med) / 7;
       if (Math.abs(u - u2) > Math.max(0.25, 0.05 * u)) {
         mismatches.push(`${id} ${config}: not linear in N (slope N=1→8 ${u2.toFixed(2)} vs N=8→64 ${u.toFixed(2)})`);
       }
     }
-    return { u, spread: Math.ceil((b.max - b.min) / 56), cfg: config, id };
+    return { u, spread: Math.ceil((b.max - b.min) / span), cfg: config, id };
   };
   const set = (pid, value, tolerance, ref) => {
     params[pid] = { value: Math.max(0, Math.round(value)), tolerance, ref };

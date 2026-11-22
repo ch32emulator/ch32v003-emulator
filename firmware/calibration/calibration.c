@@ -104,16 +104,19 @@ static void measure_group(int in_ram) {
 		for (int ni = 0; ni < 3; ni++) {
 			uint16_t n = NS[ni];
 			const char *base = c->blk;
+			uint32_t entry = (uint32_t)base + (c->unit ? c->first + (uint32_t)(NUNITS - n) * c->unit : 0);
 			if (in_ram) {
 				uint32_t sz = block_bytes(c);
-				if (sz > RAM_BUF_BYTES) { /* JALR.PAIR does not fit: only the small N are measured from SRAM */
-					if (c->unit == 8 && n == 64) { res[ci][ni][0] = res[ci][ni][1] = res[ci][ni][2] = 0xffff; continue; }
+				uint32_t skip = 0; /* bytes of the block start that are not copied */
+				if (sz > RAM_BUF_BYTES) {
+					/* JALR.PAIR does not fit: its TAIL is copied, so only the small N are measured from SRAM */
+					skip = sz - RAM_BUF_BYTES;
 					sz = RAM_BUF_BYTES;
+					if (entry - (uint32_t)c->blk < skip) { res[ci][ni][0] = res[ci][ni][1] = res[ci][ni][2] = 0xffff; continue; }
 				}
-				for (uint32_t i = 0; i < sz; i++) ram_buf[i] = ((const uint8_t *)c->blk)[i];
-				base = (const char *)ram_buf;
+				for (uint32_t i = 0; i < sz; i++) ram_buf[i] = ((const uint8_t *)c->blk)[skip + i];
+				entry = (uint32_t)ram_buf + (entry - (uint32_t)c->blk - skip);
 			}
-			uint32_t entry = (uint32_t)base + (c->unit ? c->first + (uint32_t)(NUNITS - n) * c->unit : 0);
 			uint32_t s[REPS];
 			if (!(c->flags & F_COLD)) cal_call(entry, regs); /* warm-up */
 			for (int r = 0; r < REPS; r++) {

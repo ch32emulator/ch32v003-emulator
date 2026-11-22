@@ -46,6 +46,9 @@ build_example() { # <ch32fun example name>
 
 WHAT="${1:-all}"
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration calibration; fi
-if [ "$WHAT" = all ] || [ "$WHAT" = blink ]; then build_example blink; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
+for ex in blink debugprintfdemo self_modify_code function_in_ram; do
+  if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
+done
 git -C "$CH32FUN_DIR" checkout --quiet -- . 2>/dev/null || true
 echo "done: $(ls "$HERE/prebuilt")"

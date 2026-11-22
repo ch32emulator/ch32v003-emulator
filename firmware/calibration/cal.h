@@ -2,7 +2,7 @@
 #define CAL_H
 #include <stdint.h>
 
-#define CAL_FW_VERSION "1.0.0"
+#define CAL_FW_VERSION "1.0.1"
 #define CAL_FORMAT "CAL v1"
 
 /* Capture area written by startup.S */
