@@ -36,6 +36,8 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-035', title: 'Priorities, threshold and nesting: preemption bit 7 with INESTEN, two levels, NMI/EXC fixed', hwCase: 'HWCHECK.NEST' },
   { id: 'A-036', title: 'EXTI: INTFR only with INTENR, EVENR gives an event, SWIEVR like an edge, level-sensitive request', hwCase: 'HWCHECK.EXTI' },
   { id: 'A-037', title: 'Event register: SETEVENT / EXTI event / SEVONPEND; wfi as WFE consumes it; SLEEPONEXIT', hwCase: 'HWCHECK.WFE' },
+  { id: 'A-017', title: 'USART RX decoded from the net history: 3 samples at 8,9,10/16 of a bit, IDLE one frame after the stop bit', hwCase: 'HWCHECK.USART_SAMPLE' },
+  { id: 'A-039', title: 'USART transmitter: bit = BRR cycles, frame starts 1 cycle after the DATAR write; unsupported modes', hwCase: 'HWCHECK.USART_TX' },
   { id: 'A-038', title: 'Interrupt entry / return timing (irq.* parameters) fitted to the published pin-to-pin latency', hwCase: 'CAL.IRQ.*' },
   { id: 'A-030', title: 'Fetch from a non-executable address raises instruction access fault (exception 1)', hwCase: 'HWCHECK.FETCHFAULT' },
 ];

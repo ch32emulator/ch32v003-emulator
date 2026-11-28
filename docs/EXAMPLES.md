@@ -19,4 +19,5 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | (vlastní) `hpe_test` | M6 | auto | HPE s vnořením 2 úrovní (priority, práh), obnova x1, x5–x7, x10–x15, pořadí obsluhy |
 | (vlastní) `exti_latency` | M6 | auto | 6 variant obsluhy (flash/SRAM, „naked“/`interrupt`, HPE) pro fit latence |
 | (vlastní) `calibration2` | M6 | auto | etapa 2 kalibrace v emulátoru (`calibration2-emulator.test.ts`); měření na čipu: Q-008 |
+| `uartdemo` | M7 | auto | `usart-firmware.test.ts`: výstup PD5 dekódovaný nezávislým dekodérem z historie sítě = `Count: N`, 115200 Bd, `BRR` = 417, oba modely časování |
 

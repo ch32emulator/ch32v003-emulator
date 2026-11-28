@@ -135,15 +135,21 @@ export class Gpio extends Peripheral32 {
   }
 
   /** An alternate-function peripheral sets the level it outputs on pin `i` (−1: releases it). Used from M7. */
-  setAfLevel(i: number, level: -1 | 0 | 1): void {
+  setAfLevel(i: number, level: -1 | 0 | 1, timeNs?: number): void {
     this.afLevel[i] = level;
-    this.commit(1 << i);
+    this.commit(1 << i, timeNs);
+  }
+
+  /** Level an alternate-function peripheral currently requests on pin `i` (−1: none). */
+  afLevelOf(i: number): number {
+    return this.afLevel[i]!;
   }
 
   /** Recompute and record the driver state of the pins in `mask` at the key of the current access (§6.2). */
-  private commit(mask: number): void {
+  private commit(mask: number, timeNs?: number): void {
     const ctx = this.ctx;
-    const t = ctx.keyTimeNs();
+    // a peripheral that acts at its own event time (USART bits) passes it; CPU accesses use the time of the instruction
+    const t = timeNs ?? ctx.keyTimeNs();
     const seq = ctx.netSeq.value++;
     let changed = false;
     for (let i = 0; i < 8; i++) {

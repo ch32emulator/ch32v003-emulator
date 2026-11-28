@@ -9,8 +9,17 @@ export interface SensitiveInput {
   readonly netId: number;
   /** Which peripheral watches it, e.g. `EXTI3`, `USART1.RX`. */
   readonly source: string;
-  /** Semantic lookahead in nanoseconds for the CURRENT state of the peripheral (a lower bound, ≥ 0). */
+  /**
+   * Semantic lookahead in nanoseconds for the CURRENT state of the peripheral (a lower bound, ≥ 0; Infinity: no
+   * asynchronous effect is enabled, only reads by the CPU (§6.4 pravidlo 1) depend on the input).
+   */
   readonly lookaheadNs: number;
+  /**
+   * Board time before which this input cannot have any effect, whatever the driver does (0: no such bound): a frame that
+   * is being received completes at a known time, an idle window ends at a known time. The scheduler of M9 limits the
+   * chip to the horizon `max(notBeforeNs, E + lookaheadNs)` of every entry, E = earliest possible change of the driver.
+   */
+  readonly notBeforeNs: number;
 }
 
 /** A peripheral that watches nets. */

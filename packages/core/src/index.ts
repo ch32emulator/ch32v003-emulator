@@ -41,6 +41,7 @@ export * from './peripherals/flashreg';
 export * from './peripherals/pfic';
 export * from './peripherals/rcc';
 export * from './peripherals/systick';
+export * from './peripherals/usart';
 export * from './random/draw';
 export * from './time/timebase';
 export * from './board/board';

@@ -26,6 +26,7 @@ import { Pfic } from './peripherals/pfic';
 import { DEFAULT_CLOCK, Rcc } from './peripherals/rcc';
 import type { ClockConfig } from './peripherals/rcc';
 import { SysTick } from './peripherals/systick';
+import { Usart } from './peripherals/usart';
 import { Purpose, draw } from './random/draw';
 import { Scheduler } from './scheduler/scheduler';
 import type { SchedulerState } from './scheduler/scheduler';
@@ -99,6 +100,7 @@ export class Machine {
   readonly exten: Exten;
   readonly afio: Afio;
   readonly exti: Exti;
+  readonly usart: Usart;
   /** GPIO ports A, C, D (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
   readonly gpio: Readonly<Record<PortName, Gpio>>;
   /** The nets this chip is on: the board's, or a private set of one-pin nets for a lone chip. */
@@ -147,6 +149,7 @@ export class Machine {
       setHclk: (hz) => {
         this.time.setFrequency(this.cpu.cycles, hz);
         this.exti?.onClockChange(); // looks planned with the old time base must be moved
+        this.usart?.onClockChange();
         // a run that is limited by board time must end at the same instant under the new frequency
         if (this.timeLimitNs !== null) this.cpu.runLimit = this.time.firstCycleAtOrAfter(this.timeLimitNs);
       },
@@ -171,6 +174,7 @@ export class Machine {
     this.gpio = { A: new Gpio(this.ctx, 'A', apb2), C: new Gpio(this.ctx, 'C', apb2), D: new Gpio(this.ctx, 'D', apb2) };
     this.afio = new Afio(this.ctx, apb2);
     this.exti = new Exti(this.ctx, this.pfic, this.afio, apb2);
+    this.usart = new Usart(this.ctx, this.pfic, this.afio, this.gpio, apb2);
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
@@ -180,7 +184,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -190,6 +194,7 @@ export class Machine {
       { key: 'exten', p: this.exten },
       { key: 'afio', p: this.afio },
       { key: 'exti', p: this.exti },
+      { key: 'usart', p: this.usart },
       { key: 'gpioA', p: this.gpio.A },
       { key: 'gpioC', p: this.gpio.C },
       { key: 'gpioD', p: this.gpio.D },
@@ -203,10 +208,16 @@ export class Machine {
     };
     this.cpu.mretHook = (n) => {
       const sleep = this.pfic.onMret(n);
-      if (n >= 0) this.exti.onInterruptReturn(n);
+      if (n >= 0) {
+        this.exti.onInterruptReturn(n);
+        this.usart.onInterruptReturn(n);
+      }
       return sleep;
     };
-    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.onPinChange = () => this.exti.onLocalChange();
+    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.onPinChange = () => {
+        this.exti.onLocalChange();
+        this.usart.onLocalChange();
+      };
     this.cpu.vtfLookup = (n) => this.pfic.vtfTarget(n);
     this.cpu.recomputeHook = () => this.pfic.recompute();
 
@@ -299,6 +310,7 @@ export class Machine {
     this.exti.reset();
     this.rcc.powerOn();
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
+    this.usart.reset(); // after the ports: the TX pin idles high
   }
 
   /** Chip reset (SYSRESET, watchdog): SRAM, registers and the debug module data registers survive (A-027, A-020). */
@@ -313,6 +325,7 @@ export class Machine {
     this.exti.reset();
     this.rcc.reset(source);
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
+    this.usart.reset();
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
   }
 
@@ -321,6 +334,7 @@ export class Machine {
   /** Board-independent run until `limitCycle` (ZADANI.md §5.12). */
   runUntil(limitCycle: number): RunResult {
     this.exti.onRunStart();
+    this.usart.onRunStart();
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {

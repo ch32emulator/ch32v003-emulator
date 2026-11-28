@@ -223,7 +223,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
       if (this.level[line]! < 0) continue;
       const net = this.lineNet(line);
       // semantic lookahead ≈ 0: the flag follows the edge by the synchronizer delay, and a wake-up can follow at once (§6.4 table)
-      if (net !== null) out.push({ netId: net.id, source: `EXTI${line}`, lookaheadNs: 0 });
+      if (net !== null) out.push({ netId: net.id, source: `EXTI${line}`, lookaheadNs: 0, notBeforeNs: 0 });
     }
     return out;
   }

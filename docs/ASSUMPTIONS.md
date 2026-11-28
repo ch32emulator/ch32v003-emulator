@@ -248,3 +248,17 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** `CAL IRQ.SW.*`, `IRQ.RET.*`, `IRQ.PHASE.*`, `IRQ.TICK.*`, `IRQ.EXTI.*` (kalibrace etapa 2).
 - **Výsledek ověření:** neověřeno (do M16)
 
+### A-017: Vzorkování a dekódování USART RX (zjednodušení oproti TRM)
+- **Popis:** TRM kap. 12 neuvádí, ve kterých z 16 vzorků za bit rozhoduje přijímač, jak se detekuje start bit, ani kdy přesně se nastaví `IDLE` a `NE`.
+- **Zvolené chování:** RX se dekóduje z **historie sítě** (ZADANI.md §6.4): start bit = první sestupná hrana po zapnutí přijímače (přesně), tři vzorky každého bitu v 8/16, 9/16, 10/16 v taktech přijímače, většina, neshoda → `NE`; rámec končí u vzorku stop bitu (`RXNE` nebo `ORE`, `FE`, `PE`); `IDLE` o jeden rámec (10, s `M` 11 dob bitu) po konci posledního stop bitu, jen po přijatém rámci a jen když nepřišla hrana. Podrobně a se sémantickým lookaheadem jako funkcí stavu: `docs/USART.md`.
+- **Zdroj nejistoty:** TRM kap. 12.3 (tolerance ≥ 3 %), chování srovnatelných USART; polohu vzorků a okamžik `IDLE` TRM nedává.
+- **Ověření na HW:** `HWCHECK.USART_SAMPLE` (M16: rámce s postupně posouvanou dobou bitu, kde se objeví první `FE`/`NE`), `HWCHECK.USART_IDLE` (okamžik `IDLE` po stop bitu).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-039: USART vysílač a nepodporované režimy
+- **Popis:** TRM neuvádí fázi generátoru přenosové rychlosti vůči zápisu do `DATAR`, klidovou úroveň TX při vypnutém USART ani chování nepodporovaných režimů.
+- **Zvolené chování:** doba bitu je přesně `BRR` taktů HCLK; zápis do `DATAR` při volném posuvném registru začne start bit o 1 takt později (skutečný čip čeká na další takt generátoru, ≤ 1 bit); TX pin ve režimu alternativní funkce je v klidu vysoko i při vypnutém USART; zápis do `DATAR` bez `UE`/`TE` se ignoruje s varováním `W-USART`; synchronní režim (CK), LIN, chytrá karta, IrDA, hardwarové řízení toku (CTS, RTS), jednodrátový režim a DMA se neemulují (varování `W-USART`). Přerušení USART je úrovňové (`flag ∧ enable`).
+- **Zdroj nejistoty:** TRM kap. 12; vlastní rozhodnutí.
+- **Ověření na HW:** `HWCHECK.USART_TX` (M16: čas od zápisu `DATAR` do start bitu na logickém analyzátoru / SysTick).
+- **Výsledek ověření:** neověřeno (do M16)
+

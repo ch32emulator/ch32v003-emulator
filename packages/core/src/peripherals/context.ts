@@ -46,6 +46,16 @@ export const EventKind = {
   EXTI_PLAN: 8,
   /** EXTI: the flag of line `targetId` is set (an edge has passed the input synchronizer). */
   EXTI_FLAG: 9,
+  /** USART1 transmitter: level of bit `targetId` of the frame starts (0 = start bit). */
+  USART_TX_BIT: 10,
+  /** USART1 transmitter: the frame (stop bit) ends. */
+  USART_TX_END: 11,
+  /** USART1 receiver: look at the history of the RX net up to now (start bit search, idle window). */
+  USART_RX_PLAN: 12,
+  /** USART1 receiver: the stop bit of the frame in progress has been sampled. */
+  USART_RX_DONE: 13,
+  /** USART1 receiver: a flag (payload mask) is set (IDLE). */
+  USART_RX_FLAG: 14,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */
