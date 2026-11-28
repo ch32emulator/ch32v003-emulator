@@ -67,7 +67,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (tag `m5` odblokován).
 
 ### Q-008: Měření kalibrační etapy 2 na čipu zadavatele
-- **Stav:** čeká na měření zadavatelem (etapa 2)
+- **Stav:** čeká na měření zadavatelem (etapa 2); 2026-11-28 zadavatel: hardware teď není k dispozici, měření odloženo
 - **Kontext:** `firmware/prebuilt/calibration2.elf` (verze 2.0.0) a postup v `docs/CALIBRATION.md` (část „Etapa 2“) jsou připravené. Do doby měření používá kalibrovaný model hodnoty `irq.*` a `sync.exti` dofitované na zveřejněné měření latence EXTI (`docs/TIMING.md`, A-038). Protokol po importu (`scripts/calibration-import.mjs`) navrhne novou tabulku; odchylky, které struktura nevysvětlí (rozptyl podle rozpracované instrukce, rozdíl obsluhy ve flash a ve SRAM u běžných skoků), se hlásí jako nesoulad struktury (§5.11.4).
 - **Možnosti:** změřit (do 10 minut) před M8, nebo později.
 - **Doporučení:** změřit; hlavně `IRQ.PHASE.*` (rozptyl latence) a `HWCHECK.NEST`, `.HPE_FRAME`, `.WFE`, `.EXTI` (chování, které manuál neurčuje).

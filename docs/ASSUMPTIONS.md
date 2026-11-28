@@ -237,6 +237,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 ### A-037: Spánek, událostní registr a WFE
 - **Popis:** Manuál (kap. 5, PFIC_SCTLR) popisuje WFITOWFE, SEVONPEND, SETEVENT, SLEEPONEXIT, SLEEPDEEP, ne to, zda je událost latch a kdy se spotřebuje. ZADANI.md §5.10 říká, že SEVONPEND probouzí i nepovolená přerušení; manuál to uvádí u WFE.
 - **Zvolené chování:** Událostní registr (1 bit) nastaví zápis SETEVENT, událost EXTI (`EVENR`) a nový pending signál nepovoleného přerušení při SEVONPEND. `wfi` s WFITOWFE (= WFE) spotřebuje registrovanou událost bez spánku (ch32fun `__WFE`: SETEVENT + dvě `wfi`: první se vrátí hned, druhá spí); jinak spí, dokud nepřijde událost nebo povolené čekající přerušení. Běžné `wfi` probudí povolené čekající přerušení (i při MIE = 0: pokračuje se za `wfi`), a při SEVONPEND = 1 také událost z nového pending signálu. SLEEPONEXIT uspí jádro po `mret` z poslední úrovně. SLEEPDEEP se chová jako sleep s varováním `W-SLEEPDEEP` do M14.
+- **Rozhodnutí zadavatele:** 2026-11-28 potvrzeno, že se má implementovat podle manuálu, ne podle formulace v ZADANI.md §5.10.
 - **Zdroj nejistoty:** QingKe manuál kap. 5, 3.1; ch32fun.h:574–582; TRM 6.4.2.
 - **Ověření na HW:** `HWCHECK.WFE` (`firmware/calibration2`).
 - **Výsledek ověření:** neověřeno (do M16)
