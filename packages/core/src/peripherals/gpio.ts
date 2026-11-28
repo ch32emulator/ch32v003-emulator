@@ -43,7 +43,8 @@ export interface GpioState {
   lockSeq: number;
   lockReadPhase: number;
   afLevel: number[];
-  histories: Array<HistoryState | null>;
+  /** Histories of the pin drivers; absent in the snapshots of a board, which truncates them instead (§7.2). */
+  histories?: Array<HistoryState | null>;
 }
 
 export class Gpio extends Peripheral32 {
@@ -374,7 +375,7 @@ export class Gpio extends Peripheral32 {
     return this.outdr;
   }
 
-  saveState(): GpioState {
+  saveState(withHistories = true): GpioState {
     return {
       cfglr: this.cfglr,
       outdr: this.outdr,
@@ -384,7 +385,7 @@ export class Gpio extends Peripheral32 {
       lockSeq: this.lockSeq,
       lockReadPhase: this.lockReadPhase,
       afLevel: Array.from(this.afLevel),
-      histories: this.drivers.map((d) => (d ? d.saveState() : null)),
+      ...(withHistories ? { histories: this.drivers.map((d) => (d ? d.saveState() : null)) } : {}),
     };
   }
 
@@ -399,7 +400,7 @@ export class Gpio extends Peripheral32 {
     this.lockReadPhase = s.lockReadPhase;
     this.afLevel.set(s.afLevel);
     for (let i = 0; i < 8; i++) {
-      const h = s.histories[i];
+      const h = s.histories?.[i];
       if (h && this.drivers[i]) this.drivers[i]!.loadState(h);
     }
   }

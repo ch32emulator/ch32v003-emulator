@@ -101,6 +101,20 @@ export class WarningLog {
     this.onNew?.(rec);
   }
 
+  /** Copy of the log for the snapshot of a board (a rollback must not leave the counts of the undone run, §7.2). */
+  saveState(): WarningRecord[] {
+    return this.records.map((r) => ({ ...r }));
+  }
+
+  loadState(records: readonly WarningRecord[]): void {
+    this.clear();
+    for (const r of records) {
+      const rec = { ...r };
+      this.records.push(rec);
+      this.byKey.set(`${rec.id}|${rec.chipId ?? ''}|${rec.pc ?? ''}`, rec);
+    }
+  }
+
   clear(): void {
     this.last = null;
     this.byKey.clear();

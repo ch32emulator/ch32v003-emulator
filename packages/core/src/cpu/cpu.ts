@@ -100,6 +100,8 @@ export interface CpuSnapshot {
   readonly sleepWfe?: boolean;
   /** Number of synchronous exceptions taken so far (diagnostics: `emu --expect nofault`, M8). */
   readonly exceptions?: number;
+  readonly stallPc?: number;
+  readonly stallBase?: number;
 }
 
 /** A hot loop (`runFast`: instruction model, `runCal`: calibrated model; ZADANI.md §5.7). */
@@ -195,6 +197,9 @@ export class Cpu {
    * would only START at or after the limit: the cycle at which it will start (otherwise 0).
    */
   stallStart = 0;
+  /** An instruction at `stallPc` (a jump target) waits for its fetch since `stallBase`: the stream restarts at that cycle whatever events interrupt the wait (−1: none). */
+  stallPc = -1;
+  stallBase = 0;
 
   strict: boolean;
   xw: boolean;
@@ -249,6 +254,7 @@ export class Cpu {
     this.sleepWfe = false;
     this.bpSkipPc = -1;
     this.resumeSleep = false;
+    this.stallPc = -1;
     this.timing.resetFetch();
     // dbgmcuCr and the debug CSRs are not reset (debug module state, A-020 is analogous).
   }
@@ -779,6 +785,8 @@ export class Cpu {
       eventLatch: this.eventLatch,
       sleepWfe: this.sleepWfe,
       exceptions: this.exceptions,
+      stallPc: this.stallPc,
+      stallBase: this.stallPc >= 0 ? this.stallBase : 0,
     };
   }
 
@@ -812,6 +820,8 @@ export class Cpu {
     this.eventLatch = s.eventLatch ?? false;
     this.sleepWfe = s.sleepWfe ?? false;
     this.exceptions = s.exceptions ?? 0;
+    this.stallPc = s.stallPc ?? -1;
+    this.stallBase = s.stallBase ?? 0;
     // (the timing model state is restored by the machine)
     // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
     this.bus.cache.clear();

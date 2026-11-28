@@ -21,6 +21,7 @@ import type { Net } from '../nets/netset';
 import { PORT_PINS } from '../peripherals/gpio';
 import type { PinMode, PortName } from '../peripherals/gpio';
 import { runCausal } from './causal';
+import { cutLimitNs } from './lockstep';
 import type { CausalOptions, CausalStats } from './causal';
 import { runLockstep } from './lockstep';
 import type { Cut, LockstepOutcome } from './lockstep';
@@ -260,6 +261,7 @@ export class Board {
     // inputs from the UI change only at batch boundaries: components that depend on them are valid until `end` (§6.6)
     this.nets.batchEndNs = end;
     if (this.pendingStep !== null) return this.continueStep(end);
+    this.snapshotPhase();
     const out = this.schedule(end, {});
     return this.finishBatch(out, end);
   }
@@ -274,17 +276,78 @@ export class Board {
   /** Which scheduler runs the board. */
   readonly scheduler: SchedulerKind;
   /** Slices (switches between chips) and interrupted reads of the causal scheduler (benchmarks). */
-  readonly stats: CausalStats = { slices: 0, needSync: 0 };
+  readonly stats: CausalStats & { rollbacks: number } = { slices: 0, needSync: 0, rollbacks: 0 };
   /** Test hooks of the causal scheduler: seeded permissible choices and slice lengths (§13, never used by the application). */
   schedulerHooks: Pick<CausalOptions, 'pick' | 'sliceCap'> = {};
 
   /** Test hook: cap the length of every slice of a chip (ns); the result must not depend on it (§13). */
   maxSliceNs: number | undefined;
 
+  /** The canonical state of the chips at a cut (sleeping chips idle up to it, receivers look at all of the history): independent of the scheduler. */
+  private normalizeAtCut(cut: Cut): void {
+    for (let i = 0; i < this.chips.length; i++) {
+      const c = this.chips[i]!;
+      if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(cutLimitNs(cut, i), { cutEvents: true });
+    }
+    for (let i = 0; i < this.chips.length; i++) this.chips[i]!.settle(cutLimitNs(cut, i));
+  }
+
+  // ------------------------------------------------------------ alignment (§7.2)
+
+  /** Snapshot of every chip at the start of a phase of the run (a batch, a step): the state to which the chips that ran ahead are restored. */
+  private phase: { timeNs: number; chips: MachineSnapshot[] } | null = null;
+
+  private snapshotPhase(): void {
+    if (this.scheduler !== 'causal' || this.chips.length < 2) {
+      this.phase = null;
+      return;
+    }
+    // histories of the pin drivers are not copied: a restored chip truncates them (they only grow); the flash is not copied (unchanged)
+    this.phase = { timeNs: this.time, chips: this.chips.map((c) => c.saveState(c.bus.flashGeneration, { histories: false, warnings: true })) };
+  }
+
+  /** Put chip `i` back into the state at the start of the phase and forget what it produced since. */
+  private restoreChip(i: number): void {
+    const ph = this.phase!;
+    const chip = this.chips[i]!;
+    const chipId = this.chipIdOf(i);
+    chip.loadState(ph.chips[i]!);
+    this.nets.truncateSource(i, ph.timeNs);
+    this.outputs = this.outputs.filter((o) => !(o.chipId === chipId && o.timeNs >= ph.timeNs));
+    this.stats.rollbacks++;
+  }
+
+  /**
+   * Alignment at a stop (§7.2, causal scheduler): chip `winner` stands at its stop, the key `kA`. Chips that are BEHIND the cut run up
+   * to it; chips that are AHEAD (they executed something with a key ≥ kA) are restored from the snapshot of the phase, their own
+   * histories are cut back to its time and they are replayed together to the cut. The earliest stop wins: a chip that halts on the way
+   * to the cut (a breakpoint with a smaller key, found only during the replay) becomes the winner and everybody is aligned to it.
+   * `exempt` is a chip that has just executed a step and stands behind its instruction (it stays where it is).
+   */
+  private align(winner: number, haltReason: number, exempt: number): { chip: number; haltReason: number } {
+    if (this.phase === null) return { chip: winner, haltReason };
+    const n = this.chips.length;
+    for (let guard = 0; guard < 4 * n + 8; guard++) {
+      const cut: Cut = { timeNs: this.chips[winner]!.timeNs, index: winner };
+      for (let i = 0; i < n; i++) {
+        if (i === winner || i === exempt) continue;
+        if (this.chips[i]!.progressNs() > cutLimitNs(cut, i) || this.chips[i]!.cpu.state === CpuState.HALTED) this.restoreChip(i);
+      }
+      const out = runCausal(this.chips, cut, { frozenChip: winner, ...(exempt >= 0 ? {} : {}) }, this.onSlice, this.stats);
+      if (out.kind === 'halted') {
+        winner = out.chip;
+        haltReason = out.haltReason;
+        continue;
+      }
+      return { chip: winner, haltReason };
+    }
+    throw new Error('alignment of the board does not converge (bug)');
+  }
+
   /** Statistics hook: called after every slice of a chip (benchmarks). */
   onSlice: ((chip: number) => void) | undefined;
 
-  private finishBatch(out: LockstepOutcome, end: number): BatchResult {
+  private finishBatch(out: LockstepOutcome, end: number, aligned = false): BatchResult {
     switch (out.kind) {
       case 'end':
       case 'barrier':
@@ -296,12 +359,15 @@ export class Board {
         this.nets.limitHistory(this.historyMax);
         return { reason: 'batch', timeNs: end };
       case 'halted': {
-        const chip = this.chips[out.chip]!;
-        const chipId = this.chipIdOf(out.chip);
+        // the causal scheduler lets chips run ahead: bring every chip into the cut of the stop (§7.2)
+        const won = aligned ? { chip: out.chip, haltReason: out.haltReason } : this.align(out.chip, out.haltReason, -1);
+        const chip = this.chips[won.chip]!;
+        const chipId = this.chipIdOf(won.chip);
+        this.normalizeAtCut({ timeNs: chip.timeNs, index: won.chip });
         this.time = Math.min(end, chip.timeNs);
         this.holdChip(chipId, this.sessions.has(chipId) ? 'gdb' : 'ui');
-        this.emit({ type: 'halted', chipId, timeNs: this.time, reason: out.haltReason });
-        return { reason: 'halted', chipId, chipIndex: out.chip, timeNs: this.time, haltReason: out.haltReason };
+        this.emit({ type: 'halted', chipId, timeNs: this.time, reason: won.haltReason });
+        return { reason: 'halted', chipId, chipIndex: won.chip, timeNs: this.time, haltReason: won.haltReason };
       }
       case 'timeRange':
         return { reason: 'timeRange', message: out.message, timeNs: this.time };
@@ -425,6 +491,7 @@ export class Board {
     const ps = this.pendingStep!;
     const idx = this.chip(ps.chipId).config.index;
     const chip = this.chips[idx]!;
+    this.snapshotPhase();
     const out = this.schedule(end, { stepChip: idx });
     if (out.kind === 'halted' && out.chip !== idx) return this.finishBatch(out, end); // another chip stops the board first: the step stays pending
     this.pendingStep = null;
@@ -443,15 +510,25 @@ export class Board {
     }
     this.holdChip(ps.chipId, ps.owner);
     // the board catches up with the next instruction of the stepped chip
-    const out3 = out.kind === 'stepped' ? this.schedule(end, { frozenChip: idx }) : ({ kind: 'end' } as LockstepOutcome);
+    let out3: LockstepOutcome = { kind: 'end' };
+    let aligned = false;
+    if (out.kind === 'stepped') {
+      if (this.phase !== null) {
+        // causal scheduler: the other chips may have run ahead of the next instruction of the stepped chip: align them to its cut (§7.2)
+        const won = this.align(idx, stepReason, idx);
+        out3 = won.chip === idx ? { kind: 'barrier', chip: idx } : { kind: 'halted', chip: won.chip, haltReason: won.haltReason };
+        aligned = true;
+      } else out3 = this.schedule(end, { frozenChip: idx });
+    }
     if (out3.kind === 'halted' && out3.chip !== idx) {
       // another chip halted first: its stop wins, the step of this chip is done and stands behind its instruction (§10.4)
       this.emit({ type: 'halted', chipId: ps.chipId, timeNs: chip.timeNs, reason: stepReason });
-      const r = this.finishBatch(out3, end);
+      const r = this.finishBatch(out3, end, aligned);
       return r;
     }
     if (out3.kind === 'timeRange') return this.finishBatch(out3, end);
-    for (const c of this.chips) if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(end, { cutEvents: true });
+    if (out3.kind === 'barrier') this.normalizeAtCut({ timeNs: chip.timeNs, index: idx });
+    else for (const c of this.chips) if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(end, { cutEvents: true });
     this.time = out3.kind === 'barrier' ? Math.min(end, chip.timeNs) : end;
     this.emit({ type: 'halted', chipId: ps.chipId, timeNs: this.time, reason: stepReason });
     return { reason: 'halted', chipId: ps.chipId, chipIndex: idx, timeNs: this.time, haltReason: stepReason };

@@ -227,6 +227,16 @@ export class NetSet {
     for (const n of this.nets) for (const d of n.drivers) d.limit?.(max);
   }
 
+  /** Drop everything the drivers of `source` recorded at or after `fromNs` (a chip is restored from a snapshot, §7.2). */
+  truncateSource(source: number, fromNs: number): void {
+    for (const n of this.nets) {
+      for (const d of n.drivers) {
+        const h = (d as { history?: { truncateFrom(t: number, i: number, s: number): void } }).history;
+        if (d.source === source && h !== undefined) h.truncateFrom(fromNs, -1, -1);
+      }
+    }
+  }
+
   /** Drop history older than `beforeNs` in every driver (§6.3 cleanup). */
   trim(beforeNs: number): void {
     for (const n of this.nets) for (const d of n.drivers) d.trim(beforeNs);

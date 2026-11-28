@@ -2,6 +2,7 @@
 // (RCC, FLASH, SysTick, PFIC, debug module data registers, ESIG, EXTEN); ZADANI.md §5.1, §5.12.
 // A Machine contains NO module-level state: any number of instances may coexist (§5.2 bod 6).
 import { WarningLog } from './assumptions';
+import type { WarningRecord } from './assumptions';
 import { Bus, BusStatus } from './bus/bus';
 import { FLASH_BASE, FLASH_SIZE, RAM_SIZE } from './bus/memmap';
 import { Cpu, CpuState, HaltReason, StopReason } from './cpu/cpu';
@@ -83,6 +84,8 @@ export interface MachineSnapshot {
   readonly peripherals: Record<string, unknown>;
   /** Order counter of the chip's net accesses (missing in snapshots from before M4). */
   readonly netSeq?: number;
+  /** The warning log (snapshots of a board only). */
+  readonly warnings?: WarningRecord[];
 }
 
 const RESET_SOURCE = { software: 1, watchdog: 2 } as const;
@@ -519,9 +522,9 @@ export class Machine {
    * Complete state of the chip as plain data and typed arrays (ZADANI.md §5.2 bod 7, §7.1).
    * The flash is included only if it changed since `baseFlashGeneration` (or when that is undefined).
    */
-  saveState(baseFlashGeneration?: number): MachineSnapshot {
+  saveState(baseFlashGeneration?: number, opts: { histories?: boolean; warnings?: boolean } = {}): MachineSnapshot {
     const peripherals: Record<string, unknown> = {};
-    for (const { key, p } of this.peripherals) peripherals[key] = p.saveState();
+    for (const { key, p } of this.peripherals) peripherals[key] = key.startsWith('gpio') && opts.histories === false ? (p as Gpio).saveState(false) : p.saveState();
     return {
       version: 1,
       cpu: this.cpu.saveState(),
@@ -533,6 +536,7 @@ export class Machine {
       flash: baseFlashGeneration === this.bus.flashGeneration ? null : this.bus.flash8.slice(),
       peripherals,
       netSeq: this.netSeq.value,
+      ...(opts.warnings === true ? { warnings: this.warnings.saveState() } : {}),
     };
   }
 
@@ -552,6 +556,7 @@ export class Machine {
     this.timing.loadState(s.timing);
     for (const { key, p } of this.peripherals) if (s.peripherals[key] !== undefined) p.loadState(s.peripherals[key]);
     this.netSeq.value = s.netSeq ?? 0;
+    if (s.warnings !== undefined) this.warnings.loadState(s.warnings);
     this.pfic.recompute();
   }
 
