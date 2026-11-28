@@ -34,6 +34,17 @@ build_own() { # <dir name> <elf name> [<name in prebuilt/>]
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
+# exti_latency: one source, six variants (handler in flash / RAM, naked / compiler `interrupt`, HPE off / on)
+build_latency() { # <name> <cflags>
+  local dir="$HERE/exti_latency"
+  echo "== exti_latency variant $1"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s EXTRA_CFLAGS="$2" exti_latency.elf
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/exti_latency.elf" "$HERE/prebuilt/$1.elf"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+}
+
 build_example() { # <ch32fun example name>
   local dir="$CH32FUN_DIR/examples/$1"
   echo "== ch32fun example $1"
@@ -44,15 +55,41 @@ build_example() { # <ch32fun example name>
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
+# A variant of a ch32fun example: the original is copied next to the examples, a sed expression changes it, then it is built.
+# (ZADANI.md §13: `vector_free_table_irq_vtf` = the original with TEST_VTF 1.)
+build_variant() { # <example> <variant name> <sed expression>
+  local src="$CH32FUN_DIR/examples/$1" dir="$CH32FUN_DIR/examples/$2"
+  echo "== variant $2 of $1"
+  rm -rf "$dir"; cp -r "$src" "$dir"
+  sed -i "s/^all : flash/all : $2.elf/; s/^TARGET:=.*/TARGET:=$2/" "$dir/Makefile"
+  sed -i -e "$3" "$dir/$1.c"
+  mv "$dir/$1.c" "$dir/$2.c"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s "$2.elf"
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/$2.elf" "$HERE/prebuilt/$2.elf"
+  rm -rf "$dir"
+}
+
 WHAT="${1:-all}"
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration calibration; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = hpe_test ]; then build_own hpe_test hpe_test; fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
-for ex in blink debugprintfdemo self_modify_code function_in_ram; do
+for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done
+if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then
+  build_latency exti_lat_flash_naked "-DLAT_RAM=0 -DLAT_HPE=0"
+  build_latency exti_lat_flash_naked_hpe "-DLAT_RAM=0 -DLAT_HPE=1"
+  build_latency exti_lat_ram_naked "-DLAT_RAM=1 -DLAT_HPE=0"
+  build_latency exti_lat_ram_naked_hpe "-DLAT_RAM=1 -DLAT_HPE=1"
+  build_latency exti_lat_flash_irq "-DLAT_RAM=0 -DLAT_IRQ=1"
+  build_latency exti_lat_ram_irq "-DLAT_RAM=1 -DLAT_IRQ=1"
+fi
+if [ "$WHAT" = all ] || [ "$WHAT" = vector_free_table_irq_vtf ]; then build_variant vector_free_table_irq vector_free_table_irq_vtf 's/^#define TEST_VTF 0/#define TEST_VTF 1/'; fi
 git -C "$CH32FUN_DIR" checkout --quiet -- . 2>/dev/null || true
 echo "done: $(ls "$HERE/prebuilt")"
