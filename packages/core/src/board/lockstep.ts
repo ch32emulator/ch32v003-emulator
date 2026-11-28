@@ -34,6 +34,24 @@ export function cutLimitNs(cut: Cut, chip: number): number {
   return cut.index >= 0 && chip < cut.index ? cut.timeNs + 1 : cut.timeNs;
 }
 
+/**
+ * Does another chip watch (EXTI, USART RX) a net that chip `m` drives? Then an edge written by `m` gives that chip work at once
+ * (its key drops to the edge), so in lockstep `m` must not run ahead of it by more than one instruction (the reference does not
+ * rely on horizons, §6.7).
+ */
+export function hasWatcher(chips: readonly Machine[], m: number): boolean {
+  for (let i = 0; i < chips.length; i++) {
+    if (i === m) continue;
+    const inputs = chips[i]!.sensitiveInputs();
+    if (inputs.length === 0) continue;
+    const nets = chips[i]!.nets.nets;
+    for (const s of inputs) {
+      for (const d of nets[s.netId]!.drivers) if (d.source === m) return true;
+    }
+  }
+  return false;
+}
+
 export interface LockstepOptions {
   /** This chip executes exactly one instruction (an interrupt entry plus the first handler instruction count as one) when it is the smallest and awake: stepping (§10.4). */
   stepChip?: number;
@@ -73,6 +91,8 @@ export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, o
   for (let i = 0; i < n; i++) keys[i] = keyOf(i);
   try {
     for (;;) {
+      // the keys can change without the chip running (a change of another driver it has not looked at yet, `Machine.unscannedNs`)
+      for (let i = 0; i < n; i++) keys[i] = keyOf(i);
       // the smallest key among the chips that still have something before the cut, and the smallest key of all the others (ties: the smaller index first)
       let m = -1;
       let mt = Infinity;
@@ -102,6 +122,7 @@ export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, o
         const l = sliceLimitNs(st, s, m);
         if (l < limit) limit = l;
       }
+      if (limit > mt + 1 && hasWatcher(chips, m)) limit = mt + 1;
       if (opts.maxSliceNs !== undefined && mt + opts.maxSliceNs < limit) limit = mt + opts.maxSliceNs;
       if (m === stepChip && chip.cpu.state === CpuState.SLEEP && mt + 1 < limit) limit = mt + 1; // a sleeping stepper wakes up, nothing more
       if (m === stepChip && chip.cpu.state !== CpuState.SLEEP) {

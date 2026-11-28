@@ -349,6 +349,13 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     ctx.sched.schedule(cycle, EventKind.USART_RX_PLAN);
   }
 
+  /** Earliest change of the RX net that is in the history but has not been examined yet (see `Exti.unscannedNs`). */
+  unscannedNs(): number {
+    if (this.rxMode !== Rx.WAIT) return Infinity;
+    const c = this.ctx.nets.nextChange(this.rxNet()!, this.scanNs);
+    return c === Infinity ? Infinity : this.ctx.time.timeOf(this.ctx.time.firstCycleAtOrAfter(c) + 1);
+  }
+
   private onRxPlan(cycle: number): void {
     this.advanceRx(this.ctx.time.timeOf(cycle));
     this.planRx();
@@ -360,6 +367,12 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       this.advanceRx(this.ctx.keyTimeNs());
       this.planRx();
     }
+  }
+
+  /** At a cut of the board the histories are final up to `toNs`: look at all of it, drop the planned look (see `Exti.settle`). */
+  settle(toNs: number): void {
+    this.ctx.sched.cancel(EventKind.USART_RX_PLAN);
+    if (this.rxMode === Rx.WAIT) this.advanceRx(toNs, false);
   }
 
   onClockChange(): void {
@@ -374,13 +387,13 @@ export class Usart extends Peripheral32 implements SensitiveSource {
    * Examine the history of the RX net up to `toNs` (exclusive): the idle window may end (IDLE), or a falling edge starts a
    * frame. Everything before `toNs` is final (the chip has executed all instructions that start before it).
    */
-  private advanceRx(toNs: number): void {
+  private advanceRx(toNs: number, clamp = true): void {
     const ctx = this.ctx;
     if (this.rxMode !== Rx.WAIT) return;
     const net = this.rxNet()!;
     // never look beyond the range in which the other drivers' histories are complete (§6.4 pravidlo 4)
     const covered = ctx.nets.coveredUntil(net, ctx.index);
-    if (covered < toNs) toNs = covered;
+    if (clamp && covered < toNs) toNs = covered;
     if (toNs <= this.scanNs) return;
     let edge = Infinity;
     const end = ctx.nets.levelChanges(net, this.scanNs, toNs, this.level as 0 | 1, (te, lv) => {

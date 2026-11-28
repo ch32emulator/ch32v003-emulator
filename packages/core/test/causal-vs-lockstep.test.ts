@@ -1,0 +1,60 @@
+// M9: the causal scheduler gives bit for bit the result of the lockstep (ZADANI.md §6.4, §6.7, §13): identical histories of all nets, outputs and
+// final states of chips, for every firmware of firmware/multi, with variations and seeds, for any length of the batch and any permissible
+// choice of the scheduler.
+import { describe, expect, it } from 'vitest';
+import type { BoardConfig } from '../src/board/board';
+import { diffBoards } from './helpers/compare';
+import { PING_NETS, multiBoard, ringChips, ringNets } from './helpers/multi';
+import type { ChipDef, MultiBoard } from './helpers/multi';
+
+const MS = 1_000_000;
+
+interface Scenario {
+  readonly name: string;
+  readonly chips: ChipDef[];
+  readonly nets: BoardConfig['nets'];
+  readonly ms: number;
+}
+
+const SCENARIOS: Scenario[] = [
+  { name: 'uart_ping', chips: [{ id: 'A', elf: 'uart_ping_a.elf' }, { id: 'B', elf: 'uart_ping_b.elf' }], nets: PING_NETS, ms: 12 },
+  { name: 'uart_ping_idle', chips: [{ id: 'A', elf: 'uart_ping_idle_a.elf' }, { id: 'B', elf: 'uart_ping_idle_b.elf' }], nets: PING_NETS, ms: 20 },
+  { name: 'uart_ring 5', chips: ringChips(5), nets: ringNets(5), ms: 14 },
+  { name: 'gpio_exti_handshake', chips: [{ id: 'A', elf: 'gpio_exti_handshake_a.elf' }, { id: 'B', elf: 'gpio_exti_handshake_b.elf' }], nets: [{ id: 'REQ', pins: ['A.PD2', 'B.PD3'] }, { id: 'ACK', pins: ['B.PD2', 'A.PD3'] }], ms: 6 },
+  { name: 'bitbang_uart', chips: [{ id: 'A', elf: 'bitbang_uart_a.elf' }, { id: 'B', elf: 'bitbang_uart_b.elf' }], nets: [{ id: 'LINE', pins: ['A.PD0', 'B.PD6'] }], ms: 14 },
+];
+
+function make(s: Scenario, cfg: Partial<BoardConfig>): MultiBoard {
+  return multiBoard(s.chips, s.nets, cfg);
+}
+
+function same(a: MultiBoard, b: MultiBoard, s: Scenario): void {
+  expect(diffBoards(a.board, b.board)).toBeNull();
+  for (const c of s.chips) expect(a.text(c.id)).toBe(b.text(c.id));
+}
+
+describe.each(SCENARIOS)('causal = lockstep: $name', (s) => {
+  it('dev profile', () => {
+    const l = make(s, { scheduler: 'lockstep' });
+    const c = make(s, { scheduler: 'causal' });
+    l.board.runUntilTime(s.ms * MS);
+    c.board.runUntilTime(s.ms * MS);
+    same(l, c, s);
+  }, 180_000);
+
+  it.each([3, 11])('standalone profile with variations, seed %i', (seed) => {
+    const l = make(s, { scheduler: 'lockstep', profile: 'standalone', seed });
+    const c = make(s, { scheduler: 'causal', profile: 'standalone', seed });
+    l.board.runUntilTime(s.ms * MS);
+    c.board.runUntilTime(s.ms * MS);
+    same(l, c, s);
+  }, 180_000);
+
+  it('another length of the batch gives the same result', () => {
+    const l = make(s, { scheduler: 'lockstep' });
+    const c = make(s, { scheduler: 'causal', batchNs: 173_000 });
+    l.board.runUntilTime(s.ms * MS);
+    c.board.runUntilTime(s.ms * MS);
+    same(l, c, s);
+  }, 180_000);
+});

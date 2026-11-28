@@ -20,8 +20,10 @@ import { NetSet } from '../nets/netset';
 import type { Net } from '../nets/netset';
 import { PORT_PINS } from '../peripherals/gpio';
 import type { PinMode, PortName } from '../peripherals/gpio';
+import { runCausal } from './causal';
+import type { CausalOptions, CausalStats } from './causal';
 import { runLockstep } from './lockstep';
-import type { LockstepOutcome } from './lockstep';
+import type { Cut, LockstepOutcome } from './lockstep';
 import { applyProfile, PROFILES } from './profiles';
 import { drawHsiHz, resolveVariations } from './variations';
 import type { ResolvedVariations, VariationsSpec } from './variations';
@@ -46,9 +48,13 @@ export interface BoardConfig {
   readonly nets?: ReadonlyArray<{ readonly id: string; readonly pins: readonly string[] }>;
   /** Memory limit of the net histories: changes kept per driver (§6.3, default 100 000). */
   readonly netHistoryMaxEntries?: number;
+  /** Scheduler of the board (§6.4, §6.7): `causal` (default) or `lockstep` (the reference, slower). The result is the same. */
+  readonly scheduler?: SchedulerKind;
   /** Variation mode (§6.8): on / off, or a selection of items; the profile gives the default. */
   readonly variations?: VariationsSpec;
 }
+
+export type SchedulerKind = 'causal' | 'lockstep';
 
 /** The values the variation mode drew at power-on, for the log of the UI and of `apps/cli` (§6.8). */
 export interface DrawnValues {
@@ -165,6 +171,7 @@ export class Board {
     this.batchNs = config.batchNs ?? DEFAULT_BATCH_NS;
     this.profile = config.profile ?? 'dev';
     this.historyMax = config.netHistoryMaxEntries ?? 100_000;
+    this.scheduler = config.scheduler ?? 'causal';
     const chipIds = config.chips.map((c, index) => c.chipId ?? `chip${index}`);
     const specs = config.components ?? [];
     // 1. nets of the configuration; every member pin is assigned before the chips create their drivers
@@ -258,9 +265,18 @@ export class Board {
   }
 
   /** The scheduler of the board (lockstep; the causal scheduler of M9 plugs in here). */
-  private schedule(end: number, opts: { stepChip?: number; frozenChip?: number }): LockstepOutcome {
-    return runLockstep(this.chips, end, this.maxSliceNs !== undefined ? { ...opts, maxSliceNs: this.maxSliceNs } : opts, this.onSlice);
+  private schedule(cut: number | Cut, opts: { stepChip?: number; frozenChip?: number }): LockstepOutcome {
+    if (this.scheduler === 'lockstep') return runLockstep(this.chips, cut, this.maxSliceNs !== undefined ? { ...opts, maxSliceNs: this.maxSliceNs } : opts, this.onSlice);
+    const o: CausalOptions = { ...opts, ...(this.maxSliceNs !== undefined ? { maxSliceNs: this.maxSliceNs } : {}), ...this.schedulerHooks };
+    return runCausal(this.chips, cut, o, this.onSlice, this.stats);
   }
+
+  /** Which scheduler runs the board. */
+  readonly scheduler: SchedulerKind;
+  /** Slices (switches between chips) and interrupted reads of the causal scheduler (benchmarks). */
+  readonly stats: CausalStats = { slices: 0, needSync: 0 };
+  /** Test hooks of the causal scheduler: seeded permissible choices and slice lengths (§13, never used by the application). */
+  schedulerHooks: Pick<CausalOptions, 'pick' | 'sliceCap'> = {};
 
   /** Test hook: cap the length of every slice of a chip (ns); the result must not depend on it (§13). */
   maxSliceNs: number | undefined;
@@ -275,6 +291,7 @@ export class Board {
       case 'stepped':
         // sleeping chips idle up to the cut, so that their cycle counters do not depend on how the run was sliced
         for (const c of this.chips) if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(end, { cutEvents: true });
+        for (const c of this.chips) c.settle(end);
         this.time = end;
         this.nets.limitHistory(this.historyMax);
         return { reason: 'batch', timeNs: end };

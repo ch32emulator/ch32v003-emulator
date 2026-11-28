@@ -407,7 +407,22 @@ export class Machine {
     if (cpu.stallStart > c && cpu.state !== CpuState.SLEEP) c = cpu.stallStart;
     if (cpu.state === CpuState.SLEEP && !cpu.wakeCondition()) c = next;
     else if (next < c) c = next;
-    return c === Infinity ? Infinity : this.time.timeOf(c);
+    const t = c === Infinity ? Infinity : this.time.timeOf(c);
+    // a change already recorded on a watched net that the chip has not looked at yet is work to do at its time
+    // (a chip that idled ahead within its horizon, §6.4, comes back to it)
+    const u = this.unscannedNs();
+    return u < t ? u : t;
+  }
+
+  /** Bring the receivers to the canonical state at a cut `(toNs, …)` of the board (see `Exti.settle`). */
+  settle(toNs: number): void {
+    this.exti.settle(toNs);
+    this.usart.settle(toNs);
+  }
+
+  /** Time of the look the chip still owes at a change of a watched net that is already recorded (Infinity: none). */
+  unscannedNs(): number {
+    return Math.min(this.exti.unscannedNs(), this.usart.unscannedNs());
   }
 
   /**

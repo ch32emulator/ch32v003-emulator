@@ -38,6 +38,8 @@ export interface BoardSpec {
   readonly profile?: ProfileName;
   readonly seed?: number;
   readonly batchNs?: number;
+  /** `causal` (default) or `lockstep` (§6.7). */
+  readonly scheduler?: 'causal' | 'lockstep';
   /** Variation mode (§6.8): `true` / `false`, or `{ items: {hsi: false, …}, hsiRange: "room" | "full" }`; the profile gives the default. */
   readonly variations?: VariationsSpec;
   readonly chips: readonly ChipSpec[];
@@ -162,6 +164,8 @@ export function parseBoardJson(data: unknown): BoardSpec {
   const seed = raw['seed'];
   if (seed !== undefined && !Number.isInteger(seed)) throw new BoardConfigError('seed must be an integer');
   const variations = parseVariations(raw['variations']);
+  const scheduler = raw['scheduler'];
+  if (scheduler !== undefined && scheduler !== 'causal' && scheduler !== 'lockstep') throw new BoardConfigError('scheduler must be "causal" or "lockstep"');
   return {
     formatVersion: 1,
     ...(typeof raw['name'] === 'string' ? { name: raw['name'] } : {}),
@@ -169,6 +173,7 @@ export function parseBoardJson(data: unknown): BoardSpec {
     ...(seed !== undefined ? { seed: seed as number } : {}),
     ...(typeof raw['batchNs'] === 'number' ? { batchNs: raw['batchNs'] } : {}),
     ...(variations !== undefined ? { variations } : {}),
+    ...(scheduler !== undefined ? { scheduler } : {}),
     chips,
     components,
     nets,
@@ -214,6 +219,7 @@ export function specToBoardConfig(spec: BoardSpec): BoardConfig {
     ...(spec.profile !== undefined ? { profile: spec.profile } : {}),
     ...(spec.batchNs !== undefined ? { batchNs: spec.batchNs } : {}),
     ...(spec.variations !== undefined ? { variations: spec.variations } : {}),
+    ...(spec.scheduler !== undefined ? { scheduler: spec.scheduler } : {}),
     components: spec.components,
     nets: spec.nets,
   };

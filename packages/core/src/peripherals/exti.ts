@@ -101,7 +101,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   }
 
   /** Examine the history of every tracked line up to `toNs` (exclusive): see the header. */
-  advance(toNs: number): void {
+  advance(toNs: number, clamp = true): void {
     const ctx = this.ctx;
     for (let line = 0; line < 8; line++) {
       if (this.level[line]! < 0 || toNs <= this.scanNs[line]!) continue;
@@ -109,7 +109,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
       if (net === null) continue;
       // never look beyond the range in which the other drivers' histories are complete (§6.4 pravidlo 4)
       const covered = ctx.nets.coveredUntil(net, ctx.index);
-      const upTo = toNs < covered ? toNs : covered;
+      const upTo = clamp && covered < toNs ? covered : toNs;
       if (upTo <= this.scanNs[line]!) continue;
       const bit = 1 << line;
       const initial = this.level[line] as 0 | 1;
@@ -154,6 +154,23 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     ctx.sched.schedule(cycle, EventKind.EXTI_PLAN);
   }
 
+  /**
+   * Time of the earliest change of a watched net that is already in its history but has not been examined yet (Infinity: none).
+   * A chip that has run past it (idling within its horizon, §6.4) owes a look at it, so its key cannot be later (`Machine.progressNs`).
+   */
+  unscannedNs(): number {
+    let m = Infinity;
+    for (let line = 0; line < 8; line++) {
+      if (this.level[line]! < 0) continue;
+      const net = this.lineNet(line);
+      if (net === null) continue;
+      const c = this.ctx.nets.nextChange(net, this.scanNs[line]!);
+      // the look at it is the event `EXTI_PLAN` one cycle after the change (see `plan`)
+      if (c < Infinity) m = Math.min(m, this.ctx.time.timeOf(this.ctx.time.firstCycleAtOrAfter(c) + 1));
+    }
+    return m;
+  }
+
   /** Is `want` the time of a known change (so that looking at it makes progress)? */
   private knownBefore(want: number): boolean {
     for (let line = 0; line < 8; line++) {
@@ -167,6 +184,15 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   private onPlan(cycle: number): void {
     this.advance(this.ctx.time.timeOf(cycle));
     this.plan();
+  }
+
+  /**
+   * At a cut of the board (end of a batch, a stop) every driver's history is final up to `toNs`: look at all of it and drop the planned
+   * looks. The state of the receiver is then the same whichever scheduler ran the board and however it sliced the run (§13).
+   */
+  settle(toNs: number): void {
+    this.ctx.sched.cancel(EventKind.EXTI_PLAN);
+    if (this.anyActive()) this.advance(toNs, false);
   }
 
   /** The chip's own pins changed (GPIO write at the current access): edges before it are final, plan again. */

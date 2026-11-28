@@ -1,0 +1,37 @@
+// Comparison of two runs of a board (causal vs. lockstep, different slicing): the first difference, not just "not equal".
+import type { Board } from '../../src/board/board';
+
+export function describeBoard(b: Board): Record<string, string> {
+  const out: Record<string, string> = {};
+  b.nets.nets.forEach((n) => {
+    n.drivers.forEach((d) => {
+      if ('saveState' in d) out[`net ${d.name}`] = JSON.stringify((d as unknown as { saveState(): unknown }).saveState());
+    });
+  });
+  b.chips.forEach((c) => {
+    out[`chip ${c.config.chipId} cpu`] = JSON.stringify({ cycles: c.cpu.cycles, pc: c.cpu.pc, state: c.cpu.state, regs: Array.from(c.cpu.regs), mepc: c.cpu.mepc, mcause: c.cpu.mcause });
+    out[`chip ${c.config.chipId} ram`] = Buffer.from(c.bus.ram8).toString('base64');
+    const s = c.saveState();
+    out[`chip ${c.config.chipId} peripherals`] = JSON.stringify(s.peripherals, (k, v) => (k === 'histories' ? undefined : v));
+    // the insertion counters of the scheduler are internal ordinals: compare the events in their order
+    const ev = s.sched.cycle.map((cy, i) => [cy, s.sched.order[i]!, s.sched.kind[i]!, s.sched.target[i]!, s.sched.payload[i]!] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    out[`chip ${c.config.chipId} sched`] = JSON.stringify(ev.map(([cy, , k, t, p]) => [cy, k, t, p]));
+  });
+  return out;
+}
+
+/** `null` when the boards are identical, else a message with the first difference. */
+export function diffBoards(a: Board, b: Board): string | null {
+  const x = describeBoard(a);
+  const y = describeBoard(b);
+  for (const k of Object.keys(x)) {
+    if (x[k] !== y[k]) {
+      let i = 0;
+      const s = x[k]!;
+      const t = y[k] ?? '';
+      while (i < s.length && s[i] === t[i]) i++;
+      return `${k} differs at char ${i}:\n  A ...${s.slice(Math.max(0, i - 80), i + 120)}\n  B ...${t.slice(Math.max(0, i - 80), i + 120)}`;
+    }
+  }
+  return null;
+}

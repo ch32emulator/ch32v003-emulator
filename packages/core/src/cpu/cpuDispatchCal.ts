@@ -264,7 +264,12 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 1);
           if (bus.status !== BusStatus.OK) {
-            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // instruction not executed, pc unchanged; its fetch state is already committed, so it must look like the
+              // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
+              fs[FS.SEQ_OFF] = ci << 1;
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -308,7 +313,12 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 2);
           if (bus.status !== BusStatus.OK) {
-            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // instruction not executed, pc unchanged; its fetch state is already committed, so it must look like the
+              // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
+              fs[FS.SEQ_OFF] = ci << 1;
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -352,7 +362,12 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 4);
           if (bus.status !== BusStatus.OK) {
-            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // instruction not executed, pc unchanged; its fetch state is already committed, so it must look like the
+              // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
+              fs[FS.SEQ_OFF] = ci << 1;
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -387,7 +402,12 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 1);
           if (bus.status !== BusStatus.OK) {
-            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // instruction not executed, pc unchanged; its fetch state is already committed, so it must look like the
+              // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
+              fs[FS.SEQ_OFF] = ci << 1;
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -430,7 +450,12 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cpu.cycles = cycles;
           v = bus.read(a >>> 0, 2);
           if (bus.status !== BusStatus.OK) {
-            if (bus.status === BusStatus.NEED_SYNC) return StopReason.NEED_SYNC; // instruction not executed, pc unchanged
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // instruction not executed, pc unchanged; its fetch state is already committed, so it must look like the
+              // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
+              fs[FS.SEQ_OFF] = ci << 1;
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
