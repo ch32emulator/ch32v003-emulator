@@ -62,3 +62,11 @@ export function ringNets(n: number): NonNullable<BoardConfig['nets']> {
 export function ringChips(n: number): ChipDef[] {
   return Array.from({ length: n }, (_, k) => ({ id: `c${k}`, elf: k === 0 ? 'uart_ring_head.elf' : 'uart_ring_node.elf' }));
 }
+
+/** Everything a run leaves behind: the histories of all drivers of all nets, the console texts, the final states of the chips. */
+export function fingerprint(b: Board): string {
+  const nets = b.nets.nets.map((n) => n.drivers.map((d) => ('saveState' in d ? JSON.stringify((d as unknown as { saveState(): unknown }).saveState()) : d.name)).join('|'));
+  const chips = b.chips.map((c) => JSON.stringify({ cycles: c.cpu.cycles, pc: c.cpu.pc, regs: Array.from(c.cpu.regs), ram: Array.from(c.bus.ram8) }));
+  return JSON.stringify({ nets, chips });
+}
+

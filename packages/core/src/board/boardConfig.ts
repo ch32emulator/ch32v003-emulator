@@ -81,7 +81,34 @@ export function parseBoardJson(data: unknown): BoardSpec {
     if (port !== undefined && !(Number.isInteger(port) && (port as number) > 0 && (port as number) < 65536)) throw new BoardConfigError(`chip "${id}": gdbPort must be a port number`);
     const uid = c['uid'];
     if (uid !== undefined && !(Array.isArray(uid) && uid.length === 3 && uid.every((x) => Number.isInteger(x)))) throw new BoardConfigError(`chip "${id}": uid must be three integers`);
+    for (const flag of ['debuggerAttached', 'strict'] as const) {
+      if (c[flag] !== undefined && typeof c[flag] !== 'boolean') throw new BoardConfigError(`chip "${id}": ${flag} must be true or false`);
+    }
+    const clock = c['clock'];
+    if (clock !== undefined) {
+      if (!isObj(clock)) throw new BoardConfigError(`chip "${id}": clock must be an object`);
+      for (const [key, v] of Object.entries(clock)) {
+        if (key === 'hseAvailable') {
+          if (typeof v !== 'boolean') throw new BoardConfigError(`chip "${id}": clock.hseAvailable must be true or false`);
+        } else if (['hsiHz', 'hseHz', 'hsiStartupNs', 'hseStartupNs', 'pllStartupNs', 'lsiStartupNs'].includes(key)) {
+          // frequencies are whole Hz (§6.2); start-up times whole nanoseconds
+          if (typeof v !== 'number' || !Number.isInteger(v) || v <= 0 || v > 1e12) throw new BoardConfigError(`chip "${id}": clock.${key} must be a positive whole number`);
+        } else throw new BoardConfigError(`chip "${id}": unknown clock setting "${key}"`);
+      }
+    }
+    const ram = c['ramInit'];
+    if (ram !== undefined && !(isObj(ram) && (ram['mode'] === 'zero' || ram['mode'] === 'random' || (ram['mode'] === 'fill' && Number.isInteger(ram['byte']))))) {
+      throw new BoardConfigError(`chip "${id}": ramInit must be {"mode":"zero"|"random"} or {"mode":"fill","byte":n}`);
+    }
     return c as unknown as ChipSpec;
+  });
+  // GDB ports (§10.3): explicit or 3333 + chip index; two chips must not share one
+  const ports = new Map<number, string>();
+  chips.forEach((c, k) => {
+    const port = c.gdbPort ?? 3333 + k;
+    const other = ports.get(port);
+    if (other !== undefined) throw new BoardConfigError(`chips "${other}" and "${c.id}" use the same GDB port ${port}`);
+    ports.set(port, c.id);
   });
   const components: ComponentSpec[] = [];
   const compRaw = raw['components'] ?? [];
