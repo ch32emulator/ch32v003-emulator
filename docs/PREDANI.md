@@ -35,7 +35,7 @@ Poznámky pro agenta, který pokračuje (F4: M8 deska s více čipy v lockstepu 
 
 ## Odchylky od zadání a otevřené otázky
 
-- **Q-008** (měření etapy 2 na čipu) a **Q-002** (etapa 1) jsou „čeká na měření zadavatelem“, neblokují. **Q-009** (etapa 2 jako samostatný obraz, protože etapa 1 plní flash): neblokuje, rozhodnutí zadavatele. Q-001, Q-003, Q-004, Q-005, Q-006 jsou neblokující, Q-007 zodpovězená.
+- **Q-008** (měření etapy 2 na čipu) a **Q-002** (etapa 1) jsou „čeká na měření zadavatelem“, neblokují. **Q-009** (etapa 2 jako samostatný obraz, protože etapa 1 plní flash): zodpovězená, zadavatel schválil dva obrazy. Q-008 odloženo (zadavatel teď nemá hardware). Q-001, Q-003, Q-004, Q-005, Q-006 jsou neblokující, Q-007 zodpovězená.
 - Navíc oproti zadání: `W-SLEEPDEEP`, `W-USART`, `A-034` … `A-039`, `SensitiveInput.notBeforeNs` (zadání má jen lookahead; efekt, který nemůže nastat před známým časem, se tak vyjádří přesně), `docs/boards/exti-generator.json`, `firmware/exti_latency` a `debug_target_dwarf4`.
 - ZADANI.md §5.10 říká, že SEVONPEND probouzí i nepovolená přerušení; manuál to uvádí u WFE. Implementováno podle manuálu s událostním registrem (A-037); pro `wfi` bez WFITOWFE platí SEVONPEND jen pro **nový** pending signál.
 - Rozdíl obsluhy ve flash a v SRAM (5 taktů, `irq.entry.flash`) naznačuje, že přesměrování fetch do flash stojí víc než model M2 (hypotéza; obecný model se nezměnil, §5.11.4). Měření `CAL.JAL.*` (etapa 1) a `CAL.IRQ.*` (etapa 2) to rozhodnou.

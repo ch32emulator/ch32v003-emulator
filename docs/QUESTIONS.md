@@ -74,7 +74,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (milníky neblokuje, §5.11.3).
 
 ### Q-009: Kalibrační etapa 2 jako samostatný obraz `calibration2.elf`
-- **Stav:** otevřená (neblokuje; implementováno takto)
+- **Stav:** zodpovězená 2026-11-28: zadavatel schválil možnost (a), dva obrazy
 - **Kontext:** ZADANI.md §5.11.3 říká „nová verze `calibration.elf`“. `calibration.elf` etapy 1 má 15 796 B z 16 384 B flash, takže se případy etapy 2 (smyčky, obsluhy, vektorové tabulky zarovnané na 1 KB) do téhož obrazu nevejdou. Etapa 1 zůstala beze změny (verze 1.0.1), aby případné měření z Q-002 zůstalo srovnatelné.
 - **Možnosti:** (a) dva obrazy (nyní), (b) zmenšit etapu 1 (např. `NUNITS` 32 místo 64 u bloků instrukcí, nebo vyhodit duplicitní bloky) a spojit je do jednoho obrazu; mění se tím měření etapy 1.
 - **Doporučení:** (a).
