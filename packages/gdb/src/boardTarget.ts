@@ -28,8 +28,11 @@ export function stopInfoOf(haltReason: number): StopInfo {
 export class BoardTarget implements GdbTarget {
   private onStop: ((info: StopInfo) => void) | null = null;
   private unsubscribe: (() => void) | null = null;
-  /** After `resume()` until the chip stops. */
+  /** After `resume()` (or a step that has not completed) until the chip stops. */
   private waiting = false;
+  /** Inside `step()`: the stop of this chip is the result of the call, not a message. */
+  private stepping = false;
+  private stepResult: StopInfo | null = null;
 
   constructor(
     private readonly board: Board,
@@ -55,9 +58,19 @@ export class BoardTarget implements GdbTarget {
     // a hold of the UI passes to the session: the session decides when the chip goes on
     if (b.holds().some((h) => h.chipId === this.chipId && h.owner === 'ui')) b.release(this.chipId, 'ui');
     this.unsubscribe = b.onEvent((e: BoardEvent) => {
-      if (e.type === 'halted' && e.chipId === this.chipId && this.waiting) {
+      if (e.type !== 'halted') return;
+      if (e.chipId === this.chipId) {
+        if (!this.waiting) return;
+        const info = stopInfoOf(e.reason);
+        if (this.stepping) {
+          this.stepResult = info;
+          return;
+        }
         this.waiting = false;
-        this.onStop?.(stopInfoOf(e.reason));
+        this.onStop?.(info);
+      } else if (this.waiting && !this.stepping && this.board.stopAllSessions && this.board.hasSession(this.chipId)) {
+        // mode "stop all sessions" (§10.4, A-014): the stop of another chip stops this one too (SIGINT), the session holds it
+        this.board.halt(HaltReason.PAUSE, this.chipId);
       }
     });
     return { signal: SIGTRAP, reason: 'interrupt' };
@@ -103,13 +116,35 @@ export class BoardTarget implements GdbTarget {
     this.run.requestRun();
   }
 
-  step(): StopInfo {
-    const r = this.board.step(this.chipId, 'gdb');
-    if (r.reason === 'halted') return stopInfoOf(r.haltReason);
-    return { signal: SIGABRT, reason: 'fault' };
+  step(): StopInfo | null {
+    this.waiting = true;
+    this.stepping = true;
+    this.stepResult = null;
+    let r;
+    try {
+      r = this.board.step(this.chipId, 'gdb');
+    } finally {
+      this.stepping = false;
+    }
+    if (this.stepResult !== null) {
+      this.waiting = false;
+      return this.stepResult;
+    }
+    if (r.reason === 'timeRange') {
+      this.waiting = false;
+      return { signal: SIGABRT, reason: 'fault' };
+    }
+    // another chip stopped the board first, or a session holds another chip: the step goes on when the board runs (§10.4)
+    this.run.requestRun();
+    return null;
   }
 
   interrupt(): void {
+    if (!this.board.running) {
+      // the board stands (some chip is held): Pause of this chip stops IT in the cut where the board stands; the board does not go on (§10.4)
+      this.board.halt(HaltReason.PAUSE, this.chipId);
+      return;
+    }
     this.run.requestPause();
   }
 

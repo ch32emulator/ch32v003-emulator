@@ -38,6 +38,8 @@ export interface BoardSpec {
   readonly profile?: ProfileName;
   readonly seed?: number;
   readonly batchNs?: number;
+  /** GDB settings: `stopAll` = mode "stop all sessions" (§10.4). */
+  readonly gdb?: { readonly stopAll?: boolean };
   /** `causal` (default) or `lockstep` (§6.7). */
   readonly scheduler?: 'causal' | 'lockstep';
   /** Variation mode (§6.8): `true` / `false`, or `{ items: {hsi: false, …}, hsiRange: "room" | "full" }`; the profile gives the default. */
@@ -164,6 +166,8 @@ export function parseBoardJson(data: unknown): BoardSpec {
   const seed = raw['seed'];
   if (seed !== undefined && !Number.isInteger(seed)) throw new BoardConfigError('seed must be an integer');
   const variations = parseVariations(raw['variations']);
+  const gdbRaw = raw['gdb'];
+  if (gdbRaw !== undefined && !(isObj(gdbRaw) && (gdbRaw['stopAll'] === undefined || typeof gdbRaw['stopAll'] === 'boolean') && Object.keys(gdbRaw).every((k) => k === 'stopAll'))) throw new BoardConfigError('gdb must be {"stopAll": true|false}');
   const scheduler = raw['scheduler'];
   if (scheduler !== undefined && scheduler !== 'causal' && scheduler !== 'lockstep') throw new BoardConfigError('scheduler must be "causal" or "lockstep"');
   return {
@@ -174,6 +178,7 @@ export function parseBoardJson(data: unknown): BoardSpec {
     ...(typeof raw['batchNs'] === 'number' ? { batchNs: raw['batchNs'] } : {}),
     ...(variations !== undefined ? { variations } : {}),
     ...(scheduler !== undefined ? { scheduler } : {}),
+    ...(gdbRaw !== undefined ? { gdb: gdbRaw as { stopAll?: boolean } } : {}),
     chips,
     components,
     nets,
@@ -220,6 +225,7 @@ export function specToBoardConfig(spec: BoardSpec): BoardConfig {
     ...(spec.batchNs !== undefined ? { batchNs: spec.batchNs } : {}),
     ...(spec.variations !== undefined ? { variations: spec.variations } : {}),
     ...(spec.scheduler !== undefined ? { scheduler: spec.scheduler } : {}),
+    ...(spec.gdb !== undefined ? { gdb: spec.gdb } : {}),
     components: spec.components,
     nets: spec.nets,
   };

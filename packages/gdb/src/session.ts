@@ -224,7 +224,11 @@ export class GdbSession {
   }
 
   private doStep(): void {
+    // `null`: the step waits for the board (a breakpoint of another chip came first, §10.4); the stop reply follows through `onStop`
+    this.running = true;
     const info = this.o.target.step();
+    if (info === null) return;
+    this.running = false;
     this.lastStop = info;
     this.reply(this.stopReply(info));
   }

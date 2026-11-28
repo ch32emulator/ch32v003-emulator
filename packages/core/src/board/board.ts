@@ -49,6 +49,8 @@ export interface BoardConfig {
   readonly nets?: ReadonlyArray<{ readonly id: string; readonly pins: readonly string[] }>;
   /** Memory limit of the net histories: changes kept per driver (§6.3, default 100 000). */
   readonly netHistoryMaxEntries?: number;
+  /** GDB settings of the board (`board.json` `gdb`). */
+  readonly gdb?: { readonly stopAll?: boolean };
   /** Scheduler of the board (§6.4, §6.7): `causal` (default) or `lockstep` (the reference, slower). The result is the same. */
   readonly scheduler?: SchedulerKind;
   /** Variation mode (§6.8): on / off, or a selection of items; the profile gives the default. */
@@ -173,6 +175,7 @@ export class Board {
     this.profile = config.profile ?? 'dev';
     this.historyMax = config.netHistoryMaxEntries ?? 100_000;
     this.scheduler = config.scheduler ?? 'causal';
+    this.stopAllSessions = config.gdb?.stopAll === true;
     const chipIds = config.chips.map((c, index) => c.chipId ?? `chip${index}`);
     const specs = config.components ?? [];
     // 1. nets of the configuration; every member pin is assigned before the chips create their drivers
@@ -275,6 +278,8 @@ export class Board {
 
   /** Which scheduler runs the board. */
   readonly scheduler: SchedulerKind;
+  /** GDB (§10.4): when a chip stops, ALL sessions that wait for a stop get a stop reply (mode "stop all sessions", A-014); default: only the session that caused it. */
+  stopAllSessions: boolean;
   /** Slices (switches between chips) and interrupted reads of the causal scheduler (benchmarks). */
   readonly stats: CausalStats & { rollbacks: number } = { slices: 0, needSync: 0, rollbacks: 0 };
   /** Test hooks of the causal scheduler: seeded permissible choices and slice lengths (§13, never used by the application). */
@@ -500,16 +505,9 @@ export class Board {
    * button advances the whole board).
    */
   step(chipId: string, owner: HoldOwner = 'ui'): BatchResult {
-    const idx = this.chip(chipId).config.index;
-    const blocking = this.holds().filter((h) => h.chipId !== chipId && h.owner === 'gdb');
-    if (blocking.length > 0) return { reason: 'held', holds: blocking, timeNs: this.time };
-    for (const h of this.holds()) if (h.chipId !== chipId && h.owner === 'ui') this.release(h.chipId, 'ui');
-    const chip = this.chips[idx]!;
-    if (chip.debug.halted) chip.cpu.resume();
+    this.chip(chipId);
     this.pendingStep = { chipId, owner };
-    const end = this.time + this.batchNs;
-    this.nets.batchEndNs = end;
-    return this.continueStep(end);
+    return this.continueStep(this.time + this.batchNs);
   }
 
   private pendingStep: { chipId: string; owner: HoldOwner } | null = null;
@@ -518,9 +516,18 @@ export class Board {
     const ps = this.pendingStep!;
     const idx = this.chip(ps.chipId).config.index;
     const chip = this.chips[idx]!;
-    this.snapshotPhase();
-    const out = this.schedule(end, { stepChip: idx });
-    if (out.kind === 'halted' && out.chip !== idx) return this.finishBatch(out, end); // another chip stops the board first: the step stays pending
+    // chips held by a GDB session block the step (the board does not run, §10.4); it stays pending and goes on when the board runs again
+    const blocking = this.holds().filter((h) => h.chipId !== ps.chipId && h.owner === 'gdb');
+    if (blocking.length > 0) return { reason: 'held', holds: blocking, timeNs: this.time };
+    for (const h of this.holds()) if (h.chipId !== ps.chipId && h.owner === 'ui') this.release(h.chipId, 'ui');
+    if (chip.debug.halted) chip.cpu.resume();
+    this.nets.batchEndNs = end;
+    // Until the stepped chip has had its turn the chips run in the exact order of the keys (lockstep, nothing to align): the
+    // causal scheduler could let another chip run ahead and stop at a later key before the step. After the step the causal scheduler
+    // brings the others to the cut of the next instruction of the stepped chip.
+    this.phase = null;
+    const out = runLockstep(this.chips, end, { stepChip: idx }, this.onSlice);
+    if (out.kind === 'halted' && out.chip !== idx) return this.finishBatch(out, end, true); // another chip stops the board first: the step stays pending
     this.pendingStep = null;
     if (out.kind === 'timeRange') return this.finishBatch(out, end);
     let stepReason: number;
@@ -540,6 +547,7 @@ export class Board {
     let out3: LockstepOutcome = { kind: 'end' };
     let aligned = false;
     if (out.kind === 'stepped') {
+      this.snapshotPhase();
       if (this.phase !== null) {
         // causal scheduler: the other chips may have run ahead of the next instruction of the stepped chip: align them to its cut (§7.2)
         const won = this.align(idx, stepReason, idx);

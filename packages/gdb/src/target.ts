@@ -31,8 +31,11 @@ export interface GdbTarget {
   clearBreakpoint(addr: number): void;
   /** Continue: the chip runs until it stops (reported through `onStop`). */
   resume(): void;
-  /** Execute one instruction; the stop is returned (no `onStop`). */
-  step(): StopInfo;
+  /**
+   * Execute one instruction; the stop is returned. `null`: the step cannot complete now (another chip stopped the board first, or a session
+   * of another chip holds it): it is reported through `onStop` when it is done (ZADANI.md §10.4).
+   */
+  step(): StopInfo | null;
   /** Ctrl-C: stop at the nearest batch boundary; reported through `onStop` with SIGINT. */
   interrupt(): void;
   /** `monitor reset`: reset the chip like SYSRESET; with `halt` it stays stopped before the first instruction. */
