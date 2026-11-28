@@ -6,10 +6,14 @@ import BoardBar from './components/BoardBar.vue';
 import BoardView from './components/BoardView.vue';
 import ChipPanel from './components/ChipPanel.vue';
 import WarningsPanel from './components/WarningsPanel.vue';
+import LogicAnalyzer from './components/LogicAnalyzer.vue';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
 let stop: (() => void) | undefined;
+/** The chip whose panel this window shows alone (a detached panel, ZADANI.md §12), or null for the main window. */
+const panelOf = window.emuHost?.panelOf ?? new URLSearchParams(window.location.search).get('chip');
+if (panelOf) chips.selected = panelOf;
 
 onMounted(() => {
   const q = new URLSearchParams(window.location.search);
@@ -18,6 +22,7 @@ onMounted(() => {
     void import('./mockHost').then((m) => m.startMock((p) => emu.attach(p), q.get('elf'), q.get('demo')));
   } else {
     stop = emu.init();
+    window.emuHost?.onDetached((ids) => emu.setDetached(ids));
   }
 });
 onUnmounted(() => stop?.());
@@ -52,15 +57,32 @@ watch(
 </script>
 
 <template>
-  <main class="shell">
+  <main v-if="panelOf" class="shell" data-testid="panel-window">
+    <div class="card row bar">
+      <strong>chip {{ panelOf }}</strong>
+      <span class="mono muted">board time {{ emu.board ? (emu.board.timeNs / 1e6).toFixed(3) + ' ms' : '–' }} · {{ emu.board?.running ? 'running' : 'stopped' }}</span>
+      <span v-if="emu.waitingFor.length" class="muted">waiting for {{ emu.waitingFor.join(', ') }}</span>
+    </div>
+    <ChipPanel v-if="chips.views.some((v) => v.chipId === panelOf)" :key="panelOf" :chip-id="panelOf" :in-window="true" />
+    <p v-else class="muted">Waiting for the board…</p>
+  </main>
+  <main v-else class="shell">
     <BoardBar />
     <BoardView />
-    <ChipPanel v-if="chips.current" :key="chips.current.chipId" :chip-id="chips.current.chipId" />
+    <template v-if="chips.current">
+      <p v-if="emu.detached.includes(chips.current.chipId)" class="muted card pad" data-testid="detached-note">
+        The panel of {{ chips.current.chipId }} is in its own window (close the window to bring it back).
+      </p>
+      <ChipPanel v-else :key="chips.current.chipId" :chip-id="chips.current.chipId" />
+    </template>
     <p v-else class="muted">Waiting for the board…</p>
+    <LogicAnalyzer />
     <WarningsPanel />
   </main>
 </template>
 
 <style scoped>
+.bar { padding: 6px 12px; }
+.pad { padding: 8px 12px; }
 .shell { max-width: 1280px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 </style>

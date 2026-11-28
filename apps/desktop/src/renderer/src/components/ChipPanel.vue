@@ -9,7 +9,7 @@ import PinsPanel from './PinsPanel.vue';
 import SourcePanel from './SourcePanel.vue';
 import RegistersPanel from './RegistersPanel.vue';
 
-const props = defineProps<{ chipId: string }>();
+const props = defineProps<{ chipId: string; inWindow?: boolean }>();
 const emu = useEmuStore();
 const chips = useChipsStore();
 const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
@@ -32,12 +32,14 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
         GDB {{ view?.info?.gdbPort ? '127.0.0.1:' + view.info.gdbPort : 'off' }}
       </span>
       <span class="grow" />
+      <span class="mono muted" data-testid="chip-time" title="Board time of the next instruction of this chip: at a stop of the board all chips stand in the same cut">t {{ st ? (st.timeNs / 1e6).toFixed(4) + ' ms' : '–' }}</span>
       <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
       <button type="button" :disabled="!halted" data-testid="step" title="Execute one instruction" @click="emu.step(chipId)">Step</button>
       <button type="button" :disabled="halted" @click="emu.pause()">Halt</button>
       <button type="button" :disabled="!halted || emu.board?.holds.some((h) => h.owner === 'gdb')" data-testid="continue" @click="emu.run()">Continue</button>
       <button type="button" class="secondary" title="Reset the chip (SYSRESET)" @click="emu.resetChip(chipId, false)">Reset chip</button>
       <button type="button" class="secondary" title="Reset and stop before the first instruction" @click="emu.resetChip(chipId, true)">Reset &amp; halt</button>
+      <button v-if="!inWindow" type="button" class="secondary" data-testid="detach" title="Open the panel of this chip in a window of its own" :disabled="emu.detached.includes(chipId)" @click="emu.detachChip(chipId)">⧉ detach</button>
     </div>
     <div class="cols">
       <div class="col">

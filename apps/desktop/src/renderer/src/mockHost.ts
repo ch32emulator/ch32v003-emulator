@@ -37,6 +37,27 @@ const DEMOS: Record<string, { board: unknown; firmware: Record<string, string> }
       ],
     },
   },
+  ping: {
+    firmware: { A: 'uart_ping_a.elf', B: 'uart_ping_b.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'two chips: A sends bytes over USART1, B answers with the echo (firmware/multi/uart_ping)',
+      chips: [{ id: 'A' }, { id: 'B' }],
+      nets: [
+        { id: 'AB', pins: ['A.PD5', 'B.PD6'] },
+        { id: 'BA', pins: ['B.PD5', 'A.PD6'] },
+      ],
+    },
+  },
+  ring: {
+    firmware: { c0: 'uart_ring_head.elf', c1: 'uart_ring_node.elf', c2: 'uart_ring_node.elf', c3: 'uart_ring_node.elf', c4: 'uart_ring_node.elf', c5: 'uart_ring_node.elf', c6: 'uart_ring_node.elf', c7: 'uart_ring_node.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'ring of eight chips on USART1',
+      chips: Array.from({ length: 8 }, (_, k) => ({ id: `c${k}` })),
+      nets: Array.from({ length: 8 }, (_, k) => ({ id: `R${k}`, pins: [`c${k}.PD5`, `c${(k + 1) % 8}.PD6`] })),
+    },
+  },
   button: {
     firmware: { chip0: 'button_input.elf' },
     board: {

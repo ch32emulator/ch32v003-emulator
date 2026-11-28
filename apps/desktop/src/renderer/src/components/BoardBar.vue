@@ -43,8 +43,22 @@ async function onFile(e: Event): Promise<void> {
       <strong>CH32V003 emulator</strong>
       <span class="badge" data-testid="profile" title="Profile (ZADANI.md §6.8)">profile: {{ emu.board?.profile ?? '–' }}</span>
       <span class="badge" data-testid="seed" title="Board seed">seed: {{ emu.board?.seed ?? '–' }}</span>
+      <span class="badge" data-testid="scheduler" title="Scheduler of the board: the result is the same, lockstep is the slow reference (docs/CAUSAL.md)">
+        scheduler:
+        <select :value="emu.board?.scheduler ?? 'causal'" :disabled="!emu.connected" data-testid="scheduler-select" @change="emu.setScheduler(($event.target as HTMLSelectElement).value === 'lockstep' ? 'lockstep' : 'causal')">
+          <option value="causal">causal</option>
+          <option value="lockstep">lockstep</option>
+        </select>
+      </span>
+      <label class="badge" data-testid="stop-all" title="Mode of the GDB servers: the stop of one chip sends a stop reply to every waiting session (docs/GDB.md, A-014)">
+        <input type="checkbox" :checked="emu.board?.stopAll === true" :disabled="!emu.connected" @change="emu.setStopAll(($event.target as HTMLInputElement).checked)" /> stop all GDB sessions
+      </label>
       <span class="muted">{{ emu.status }}</span>
     </div>
+    <details v-if="emu.board?.drawn?.length" class="drawn" data-testid="drawn">
+      <summary class="muted">values drawn by the variation mode ({{ emu.board.drawn.length }})</summary>
+      <div v-for="line in emu.board.drawn" :key="line" class="mono small">{{ line }}</div>
+    </details>
     <div class="row">
       <button type="button" :disabled="!emu.connected || running" data-testid="run" @click="emu.run()">Run</button>
       <button type="button" :disabled="!emu.connected || !running" data-testid="pause" @click="emu.pause()">Pause</button>

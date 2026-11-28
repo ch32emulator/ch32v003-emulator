@@ -1,7 +1,7 @@
 import { computed, markRaw, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { LineTable } from '@ch32v003/core';
-import type { ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, PinInfo, WarningInfo } from '@ch32v003/core';
+import type { ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, NetInfo, PinInfo, WarningInfo } from '@ch32v003/core';
 
 /** Everything the panels of one chip show (ZADANI.md §12). */
 export interface ChipView {
@@ -33,6 +33,8 @@ export const useChipsStore = defineStore('chips', () => {
   /** Pins of every chip and the components at the confirmed time (ZADANI.md §12). */
   const pins = shallowRef<ReadonlyArray<{ readonly chipId: string; readonly pins: readonly PinInfo[] }>>([]);
   const components = shallowRef<readonly ComponentInfo[]>([]);
+  /** The nets of the board with their members (the wires between chips, ZADANI.md §12). */
+  const nets = shallowRef<readonly NetInfo[]>([]);
   const decoders = new Map<string, TextDecoder>();
   const selected = ref<string | null>(null);
 
@@ -70,6 +72,9 @@ export const useChipsStore = defineStore('chips', () => {
       case 'warnings':
         warnings.value = e.warnings;
         break;
+      case 'boardNets':
+        nets.value = e.nets;
+        break;
       case 'pins':
         pins.value = e.chips;
         components.value = e.components;
@@ -83,7 +88,14 @@ export const useChipsStore = defineStore('chips', () => {
     update(chipId, (v) => ({ ...v, console: '' }));
   }
 
-  return { views, warnings, pins, components, selected, chipIds, current, onEvent, clearConsole };
+  /** Wires between chips: nets that join pins of at least two different chips. */
+  const wires = computed(() =>
+    nets.value
+      .map((n) => ({ name: n.name, pins: n.members.filter((m) => chipIds.value.includes(m.slice(0, m.indexOf('.')))), others: n.members.filter((m) => !chipIds.value.includes(m.slice(0, m.indexOf('.')))) }))
+      .filter((n) => new Set(n.pins.map((p) => p.slice(0, p.indexOf('.')))).size >= 2),
+  );
+
+  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, onEvent, clearConsole };
 });
 
 /**

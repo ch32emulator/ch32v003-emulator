@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import type { BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode } from '@ch32v003/core';
+import type { BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
 import type { EmuLink, PortLike } from '../emuLink';
 import { useChipsStore } from './chips';
@@ -10,6 +10,14 @@ export interface SourceReply {
   readonly text: string | null;
   readonly resolved: string | null;
   readonly message: string | null;
+}
+
+/** Answer to a request for waveforms. */
+export interface WaveformReply {
+  readonly fromNs: number;
+  readonly toNs: number;
+  readonly confirmedNs: number;
+  readonly nets: readonly WaveformInfo[];
 }
 
 export interface PongInfo {
@@ -32,6 +40,9 @@ export const useEmuStore = defineStore('emu', () => {
   const sentAt = new Map<number, number>();
   const memoryWaiters = new Map<number, (bytes: Uint8Array) => void>();
   const sourceWaiters = new Map<number, (r: SourceReply) => void>();
+  const waveWaiters = new Map<number, (r: WaveformReply) => void>();
+  /** Chips whose panel lives in a window of its own (ZADANI.md §12): the main window does not show them. */
+  const detached = ref<readonly string[]>([]);
   /** Source root mappings of the utility process (ZADANI.md §9: the UI maps the root of the sources). */
   const sourceRoots = shallowRef<readonly SourceRoot[]>([]);
   let reqCounter = 0;
@@ -71,6 +82,12 @@ export const useEmuStore = defineStore('emu', () => {
       case 'sourceRoots':
         sourceRoots.value = event.roots;
         break;
+      case 'waveforms': {
+        const w = waveWaiters.get(event.reqId);
+        waveWaiters.delete(event.reqId);
+        w?.({ fromNs: event.fromNs, toNs: event.toNs, confirmedNs: event.confirmedNs, nets: event.nets });
+        break;
+      }
       case 'error':
         lastError.value = event.message;
         break;
@@ -128,6 +145,26 @@ export const useEmuStore = defineStore('emu', () => {
     });
   }
 
+  /** Waveforms of nets of all chips on the board time axis, up to the confirmed time (logic analyzer). */
+  function readWaveforms(nets: readonly string[], fromNs: number, toNs: number): Promise<WaveformReply> {
+    return new Promise((resolve) => {
+      const reqId = ++reqCounter;
+      waveWaiters.set(reqId, resolve);
+      send({ type: 'readWaveforms', nets: [...nets], fromNs, toNs, reqId }); // a plain array: a reactive proxy cannot be posted
+    });
+  }
+
+  const setStopAll = (enabled: boolean): void => send({ type: 'setStopAll', enabled });
+  const setScheduler = (scheduler: 'causal' | 'lockstep'): void => send({ type: 'setScheduler', scheduler });
+
+  /** Detach the panel of a chip into its own window / take it back (Electron only: the main process owns the windows). */
+  function detachChip(chipId: string): void {
+    (globalThis as { emuHost?: { detachChip(id: string): void } }).emuHost?.detachChip(chipId);
+  }
+  function setDetached(ids: readonly string[]): void {
+    detached.value = ids;
+  }
+
   /** Map the directory `from` of the line table to `to` on this machine (`to` empty removes the mapping). */
   const setSourceRoot = (from: string, to: string): void => send({ type: 'setSourceRoot', from, to });
 
@@ -137,6 +174,7 @@ export const useEmuStore = defineStore('emu', () => {
   }
 
   return {
+    detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, waitingFor,
     attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };

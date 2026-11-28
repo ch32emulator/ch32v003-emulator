@@ -1,23 +1,31 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
-const total = computed(() => chips.warnings.reduce((n, w) => n + w.count, 0));
+/** Filter by chip (ZADANI.md §12): '' = all chips, '-' = warnings that belong to no chip. */
+const filter = ref('');
+const shown = computed(() => chips.warnings.filter((w) => filter.value === '' || (filter.value === '-' ? w.chipId === undefined : w.chipId === filter.value)));
+const total = computed(() => shown.value.reduce((n, w) => n + w.count, 0));
 </script>
 
 <template>
   <section class="warn card">
     <div class="head row">
       <strong>Warnings</strong>
-      <span class="muted" data-testid="warn-total">{{ chips.warnings.length }} distinct, {{ total }} in total (de-duplicated by id, chip and pc)</span>
+      <select v-model="filter" data-testid="warn-filter" title="Show the warnings of one chip">
+        <option value="">all chips</option>
+        <option v-for="id in chips.chipIds" :key="id" :value="id">{{ id }}</option>
+        <option value="-">no chip</option>
+      </select>
+      <span class="muted" data-testid="warn-total">{{ shown.length }} distinct, {{ total }} in total (de-duplicated by id, chip and pc)</span>
       <button type="button" class="secondary" @click="emu.clearWarnings()">Clear</button>
     </div>
     <table class="mono" data-testid="warnings">
       <tbody>
-        <tr v-for="(w, i) in chips.warnings" :key="i">
+        <tr v-for="(w, i) in shown" :key="i">
           <td class="id">{{ w.id }}</td>
           <td>{{ w.chipId ?? '' }}</td>
           <td>{{ w.pc !== undefined ? (w.pc >>> 0).toString(16).padStart(8, '0') : '' }}</td>
@@ -26,7 +34,7 @@ const total = computed(() => chips.warnings.reduce((n, w) => n + w.count, 0));
         </tr>
       </tbody>
     </table>
-    <div v-if="chips.warnings.length === 0" class="muted pad">No warnings.</div>
+    <div v-if="shown.length === 0" class="muted pad">No warnings.</div>
   </section>
 </template>
 

@@ -2,7 +2,7 @@
 // of the GDB stubs) against the board and its driver and publishes what changed (ZADANI.md §4, §6.5).
 // Node-free, so it can be tested with a fake environment (test/controller.test.ts).
 import { HaltReason, haltReasonName } from '@ch32v003/core';
-import type { Board, BoardEvent, BoardStateEvent, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo } from '@ch32v003/core';
+import type { Board, BoardEvent, BoardStateEvent, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo, WaveformInfo } from '@ch32v003/core';
 import { BoardDriver } from './boardDriver';
 import type { DriverEnv, DriverState } from './boardDriver';
 
@@ -115,6 +115,18 @@ export class BoardController {
         break;
       case 'loadBoard':
         throw new Error('loadBoard is handled by the utility process entry');
+      case 'setStopAll':
+        b.stopAllSessions = c.enabled;
+        this.broadcast(this.boardState());
+        break;
+      case 'setScheduler':
+        this.driver.pause(); // the scheduler changes between batches
+        b.scheduler = c.scheduler;
+        this.broadcast(this.boardState());
+        break;
+      case 'readWaveforms':
+        reply(this.waveforms(c.reqId, c.nets, c.fromNs, c.toNs));
+        break;
       case 'readSource': {
         const r = this.sources ? this.sources.read(c.path) : { text: null, resolved: null, message: 'this host cannot read source files' };
         const answer = (x: SourceResult): void => reply({ type: 'source', chipId: c.chipId, reqId: c.reqId, path: c.path, text: x.text, resolved: x.resolved, message: x.message });
@@ -233,6 +245,34 @@ export class BoardController {
     return this.board.warnings().map((w) => ({ id: w.id, ...(w.chipId !== undefined ? { chipId: w.chipId } : {}), ...(w.pc !== undefined ? { pc: w.pc } : {}), timeNs: w.timeNs, message: w.message, count: w.count }));
   }
 
+  /** Waveforms of nets up to the CONFIRMED time (ZADANI.md §6.5, §12): what the logic analyzer shows never gets undone. */
+  waveforms(reqId: number, names: readonly string[], fromNs: number, toNs: number): EmuEvent {
+    const confirmed = this.board.confirmedTimeNs;
+    const to = Math.min(toNs, confirmed);
+    const from = Math.max(0, Math.min(fromNs, to));
+    const nets: WaveformInfo[] = [];
+    for (const name of names) {
+      const net = this.board.nets.net(name);
+      if (!net) continue;
+      const w = this.board.nets.waveform(net, from, to);
+      const first = w[0]!;
+      let anomaly = (first.code >> 1) !== 0;
+      const edges: Array<readonly [number, 0 | 1]> = [];
+      let level = (first.code & 1) as 0 | 1;
+      for (const e of w.slice(1)) {
+        if ((e.code >> 1) !== 0) anomaly = true;
+        const l = (e.code & 1) as 0 | 1;
+        if (l !== level) {
+          edges.push([e.timeNs, l]);
+          level = l;
+        }
+        if (edges.length >= 20_000) break;
+      }
+      nets.push({ name, initial: (first.code & 1) as 0 | 1, edges, anomaly });
+    }
+    return { type: 'waveforms', reqId, fromNs: from, toNs: to, confirmedNs: confirmed, nets };
+  }
+
   boardState(s: DriverState = this.driver.state): BoardStateEvent {
     return {
       type: 'boardState',
@@ -245,6 +285,9 @@ export class BoardController {
       holds: this.board.holds(),
       profile: this.board.profile,
       seed: this.board.seed,
+      scheduler: this.board.scheduler,
+      stopAll: this.board.stopAllSessions,
+      drawn: this.board.drawnLines(),
     };
   }
 
@@ -295,6 +338,7 @@ export class BoardController {
       out.push(this.chipInfo(chip.config.chipId!));
       out.push(this.chipState(chip.config.chipId!));
     }
+    out.push({ type: 'boardNets', nets: this.board.netList() });
     out.push(this.pinsEvent());
     out.push({ type: 'warnings', warnings: this.warningList() });
     if (this.sources) out.push({ type: 'sourceRoots', roots: this.sources.roots() });

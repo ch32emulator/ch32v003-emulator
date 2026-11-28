@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain, MessageChannelMain, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
-import { EMU_PORT_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
 
 const smoke = process.env['EMU_SMOKE'] === '1';
@@ -40,19 +40,52 @@ async function stopUtility(): Promise<number | null> {
   return code;
 }
 
-function createWindow(): BrowserWindow {
+/** Windows of detached chip panels (ZADANI.md §4, §12): one `BrowserWindow` per chip, its own MessagePort into the utility process. */
+const panelWindows = new Map<string, BrowserWindow>();
+let mainWindow: BrowserWindow | null = null;
+
+function broadcastDetached(): void {
+  const ids = [...panelWindows.keys()];
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(DETACHED_CHANNEL, ids);
+}
+
+function openPanelWindow(chipId: string): void {
+  const existing = panelWindows.get(chipId);
+  if (existing && !existing.isDestroyed()) {
+    existing.focus();
+    return;
+  }
+  const win = createWindow(chipId);
+  panelWindows.set(chipId, win);
+  // closing the window gives the panel back to the main window
+  win.on('closed', () => {
+    panelWindows.delete(chipId);
+    broadcastDetached();
+  });
+  win.webContents.on('did-finish-load', broadcastDetached);
+}
+
+function createWindow(panelOf?: string): BrowserWindow {
   const win = new BrowserWindow({
-    width: 1100,
+    width: panelOf ? 900 : 1100,
     height: 720,
-    title: 'CH32V003 emulator',
+    title: panelOf ? `chip ${panelOf} – CH32V003 emulator` : 'CH32V003 emulator',
     show: !smoke,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,
-      additionalArguments: smoke ? ['--emu-smoke'] : [],
+      additionalArguments: [...(smoke ? ['--emu-smoke'] : []), ...(panelOf ? [`--emu-panel=${panelOf}`] : [])],
     },
   });
+  if (!panelOf) {
+    mainWindow = win;
+    // the panels live and die with the main window
+    win.on('closed', () => {
+      mainWindow = null;
+      for (const w of panelWindows.values()) if (!w.isDestroyed()) w.close();
+    });
+  }
   // Every window gets its own MessagePort into the utility process.
   win.webContents.on('did-finish-load', () => {
     if (!utility) return;
@@ -61,6 +94,7 @@ function createWindow(): BrowserWindow {
     utility.postMessage(control, [port1]);
     win.webContents.postMessage(EMU_PORT_CHANNEL, null, [port2]);
   });
+  win.webContents.on('did-finish-load', broadcastDetached);
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
   if (devUrl) void win.loadURL(devUrl);
   else void win.loadFile(path.join(__dirname, '../renderer/index.html'));
@@ -85,6 +119,9 @@ void app.whenReady().then(() => {
       shuttingDown = true;
       app.quit();
     });
+  });
+  ipcMain.on(DETACH_CHIP_CHANNEL, (_event, chipId: unknown) => {
+    if (typeof chipId === 'string' && chipId.length > 0 && mainWindow) openPanelWindow(chipId);
   });
   createWindow();
 });

@@ -49,6 +49,13 @@ export type EmuCommand =
   | { readonly type: 'setPin'; readonly chipId: ChipId; readonly pin: string; readonly drive: 'z' | '0' | '1' }
   /** Open a board file (`board.json`); the utility process reads it and the firmware images named in it. */
   | { readonly type: 'loadBoard'; readonly path: string }
+  // --- several chips (ZADANI.md §6.4, §10.4, §12, M10)
+  /** Mode "stop all sessions" of the GDB servers: the stop of one chip sends a stop reply to every waiting session (A-014). */
+  | { readonly type: 'setStopAll'; readonly enabled: boolean }
+  /** Scheduler of the board: causal (default) or lockstep (the slow reference, same result). */
+  | { readonly type: 'setScheduler'; readonly scheduler: 'causal' | 'lockstep' }
+  /** Waveforms of nets for the logic analyzer, up to the confirmed time; answered by a `waveforms` event with the same `reqId`. */
+  | { readonly type: 'readWaveforms'; readonly nets: readonly string[]; readonly fromNs: number; readonly toNs: number; readonly reqId: number }
   // --- source view (ZADANI.md §9, §12, M7)
   /** Read a source file named by the line table; answered by a `source` event with the same `reqId`. */
   | { readonly type: 'readSource'; readonly chipId: ChipId; readonly path: string; readonly reqId: number }
@@ -83,6 +90,26 @@ export interface BoardStateEvent {
   /** Active profile (ZADANI.md §6.8) and board seed, always visible in the UI. */
   readonly profile: string;
   readonly seed: number;
+  /** Scheduler of the board and the GDB mode (M9, M10). */
+  readonly scheduler?: 'causal' | 'lockstep';
+  readonly stopAll?: boolean;
+  /** What the variation mode drew at power-on (HSI of the chips, RAM pattern seed), one line per chip (ZADANI.md §6.8). */
+  readonly drawn?: readonly string[];
+}
+
+/** One net of the board: its name and the pins / terminals on it (`chip.PD5`, `component.a`). */
+export interface NetInfo {
+  readonly name: string;
+  readonly members: readonly string[];
+}
+
+/** The level of a net over time for the logic analyzer: the level at `fromNs` and every change after it. */
+export interface WaveformInfo {
+  readonly name: string;
+  readonly initial: 0 | 1;
+  readonly edges: ReadonlyArray<readonly [timeNs: number, level: 0 | 1]>;
+  /** The net floats / shorts at some time of the range (A-015, A-016). */
+  readonly anomaly: boolean;
 }
 
 /** One pin as the UI shows it. */
@@ -180,6 +207,9 @@ export type EmuEvent =
   | ({ readonly type: 'source'; readonly reqId: number; readonly path: string; readonly text: string | null; readonly resolved: string | null; readonly message: string | null } & ChipScoped)
   /** The source root mappings in force. */
   | { readonly type: 'sourceRoots'; readonly roots: readonly SourceRoot[] }
+  /** The nets of the board (static for a loaded board). */
+  | { readonly type: 'boardNets'; readonly nets: readonly NetInfo[] }
+  | { readonly type: 'waveforms'; readonly reqId: number; readonly fromNs: number; readonly toNs: number; readonly confirmedNs: number; readonly nets: readonly WaveformInfo[] }
   /** Pins and components at the confirmed time. */
   | { readonly type: 'pins'; readonly timeNs: number; readonly chips: ReadonlyArray<{ readonly chipId: ChipId; readonly pins: readonly PinInfo[] }>; readonly components: readonly ComponentInfo[] }
   /** All confirmed warnings with their counts (ZADANI.md §11). */

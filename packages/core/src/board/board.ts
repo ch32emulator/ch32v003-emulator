@@ -277,7 +277,7 @@ export class Board {
   }
 
   /** Which scheduler runs the board. */
-  readonly scheduler: SchedulerKind;
+  scheduler: SchedulerKind;
   /** GDB (§10.4): when a chip stops, ALL sessions that wait for a stop get a stop reply (mode "stop all sessions", A-014); default: only the session that caused it. */
   stopAllSessions: boolean;
   /** Slices (switches between chips) and interrupted reads of the causal scheduler (benchmarks). */
@@ -643,6 +643,33 @@ export class Board {
     }
     d.set(this.time, drive === 'z' ? Drive.Z : drive === '0' ? Drive.LOW : Drive.HIGH);
     this.journal.push({ timeNs: this.time, chipId, kind: 'pin', pin, drive });
+  }
+
+  /** The values the variation mode drew, as text lines for the log of the UI (§6.8). */
+  drawnLines(): string[] {
+    return this.drawn.map((d) => `${d.chipId}: HSI ${String(d.hsiHz).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${(d.hsiDeviationPpm / 10_000).toFixed(2)} %), RAM pattern seed ${d.ramSeed}`);
+  }
+
+  /** The nets with their members (`chip.PD5`, `component.terminal`), for the board view and the logic analyzer. */
+  netList(): Array<{ name: string; members: string[] }> {
+    const members = new Map<string, string[]>();
+    for (const [i, chip] of this.chips.entries()) {
+      for (const port of ['A', 'C', 'D'] as const) {
+        for (let k = 0; k < 8; k++) {
+          const net = chip.gpio[port].netOf(k);
+          if (!net) continue;
+          let a = members.get(net.name);
+          if (!a) members.set(net.name, (a = []));
+          a.push(`${this.chipIdOf(i)}.P${port}${k}`);
+        }
+      }
+    }
+    for (const [ref, net] of this.terminalNets) {
+      let a = members.get(net.name);
+      if (!a) members.set(net.name, (a = []));
+      a.push(ref);
+    }
+    return this.nets.nets.filter((n) => members.has(n.name)).map((n) => ({ name: n.name, members: members.get(n.name)! }));
   }
 
   /** State of the pins and components at the confirmed time, for the UI (§12). */

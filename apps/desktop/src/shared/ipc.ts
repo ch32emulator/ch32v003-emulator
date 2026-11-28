@@ -12,3 +12,7 @@ export interface SmokeResult {
   readonly ok: boolean;
   readonly detail: string;
 }
+/** renderer → main: open or focus the window of the panel of a chip. */
+export const DETACH_CHIP_CHANNEL = 'emu-detach-chip';
+/** main → renderer: the chips whose panel lives in a window of its own. */
+export const DETACHED_CHANNEL = 'emu-detached';

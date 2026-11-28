@@ -15,6 +15,14 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-010: Ruční ověření M10 (deska s více čipy v aplikaci, VS Code, odtržení panelu)
+- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m10`, ZADANI.md §0 bod 6)
+- **Kontext:** Automaticky ověřeno: GDB se dvěma relacemi proti jedné desce (`packages/gdb/test/multi.test.ts`, oba režimy, krok s breakpointem jiného čipu, rozpracovaný krok, Pause relace za zastavení desky), se dvěma skutečnými `gdb-multiarch` (`gdb-multi.test.ts`: signál SIGINT v režimu „Zastavit všechny relace“, Ctrl-C ve výchozím režimu bez dalšího běhu desky), UI v prohlížeči přes `?mock&demo=ping` a `?mock&demo=ring&chip=c3` (dva čipy, dráty, logický analyzátor s dekodérem UART, osm čipů v kruhu, panel jednoho čipu v samostatném okně), Electron smoke test. **Neověřeno** (agent nemá VS Code ani PlatformIO a v Electronu neklikal): ladění dvou čipů ve VS Code s `compounds`, režim „Zastavit všechny relace“ ve VS Code (A-014), odtržení a vrácení panelu skutečným oknem Electronu, otevření `board.json` selhání z `apps/cli` a zopakování selhání.
+- **Možnosti:** (a) projít kontrolní seznam v `docs/UI.md` („Kontrolní seznam ručního ověření M10“) a potvrdit nebo nahlásit, co nefunguje; (b) schválit tag `m10` bez ruční části.
+- **Doporučení:** (a), zhruba 30 minut.
+- **Blokuje:** tag `m10`.
+
+
 ### Q-001: Hodnota `mimpid`
 - **Stav:** otevřená (neblokuje)
 - **Kontext:** ZADANI.md §5.8 říká, že manuál u `mimpid` dává jen rozložení polí, ne hodnotu, a předepisuje čtení 0 (A-007). Tabulka 7-4 manuálu QingKe V2 (kap. 7.2) ale uvádí u polí *reset hodnoty*: bit 31 = 1, Vender0 = 0x17 („W“), Vender1 = 0x03 („C“), Vender2 = 0x08 („H“), bit 15 = 1, bity 14:1 = 0, bit 0 = 1. Složením vychází `0xDC688001`. Podobně u `marchid` tabulka 7-2 uvádí „Serial = 4“, kdežto příklad hodnoty `0xDC68D841` odpovídá Serial = 2; použita je hodnota z manuálu (`0xDC68D841`, shodná se zadáním).

@@ -8,6 +8,8 @@ export type {
   ComponentInfo,
   PinInfo,
   HoldInfo,
+  NetInfo,
+  WaveformInfo,
   SymbolInfo,
   SourceRoot,
   WarningInfo,

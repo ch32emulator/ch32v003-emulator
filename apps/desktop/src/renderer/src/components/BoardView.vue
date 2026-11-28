@@ -33,11 +33,13 @@ const pressed = (c: { props: Readonly<Record<string, string | number | boolean>>
 <template>
   <section class="board card">
     <strong>Board</strong>
-    <div class="row">
-      <button v-for="v in list" :key="v.chipId" type="button" class="chip" :class="{ sel: chips.current?.chipId === v.chipId }" @click="chips.selected = v.chipId">
+    <div class="row" :class="{ dense: list.length > 6 }" data-testid="chips">
+      <button v-for="v in list" :key="v.chipId" type="button" class="chip" :class="{ sel: chips.current?.chipId === v.chipId, dense: list.length > 6 }" :data-chip="v.chipId" @click="chips.selected = v.chipId">
         <span class="name">{{ v.chipId }}</span>
-        <span class="mono small">CH32V003</span>
+        <span class="mono small">{{ v.info?.firmware ?? 'CH32V003' }}</span>
         <span class="badge" :class="v.state?.state">{{ v.state?.state ?? '–' }}</span>
+        <span v-if="emu.detached.includes(v.chipId)" class="small muted">⧉ own window</span>
+        <span v-if="list.length <= 6 || v.state?.heldBy" class="mono small muted">t {{ v.state ? (v.state.timeNs / 1e6).toFixed(3) + ' ms' : '–' }}</span>
       </button>
       <div v-for="c in comps" :key="c.id" class="part" :data-component="c.id">
         <template v-if="c.type === 'led'">
@@ -61,6 +63,11 @@ const pressed = (c: { props: Readonly<Record<string, string | number | boolean>>
         <span class="small muted">{{ c.id }}<template v-if="c.net"> → {{ c.net }}</template></span>
       </div>
     </div>
+    <div v-if="chips.wires.length" class="mono small" data-testid="wires">
+      <div v-for="w in chips.wires" :key="w.name" class="wire">
+        <span class="muted">{{ w.name }}:</span> {{ w.pins.join(' ⟷ ') }}<template v-if="w.others.length"> ⟷ {{ w.others.join(', ') }}</template>
+      </div>
+    </div>
     <div v-if="wiring.length" class="mono small muted">
       <div v-for="w in wiring" :key="w.net">{{ w.net }}: {{ w.pins.join(', ') }} ⟷ {{ w.comps.join(', ') }} (level {{ w.level }})</div>
     </div>
@@ -72,6 +79,9 @@ const pressed = (c: { props: Readonly<Record<string, string | number | boolean>>
 .chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: var(--card); color: var(--fg); border: 2px solid var(--border); border-radius: 6px; padding: 6px 12px; min-width: 120px; }
 .chip.sel { border-color: var(--accent); }
 .name { font-weight: 600; }
+.dense { gap: 3px; }
+.chip.dense { min-width: 78px; padding: 3px 6px; font-size: 11px; }
+.wire { line-height: 1.4; }
 .small { font-size: 11px; }
 .part { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 10px; border: 1px dashed var(--border); border-radius: 6px; }
 .led { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--muted); box-shadow: 0 0 6px currentColor; }
