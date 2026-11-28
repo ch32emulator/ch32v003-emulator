@@ -18,7 +18,7 @@ volatile uint32_t xw_result;
 #ifdef PIO_BLINK_SUBSTITUTE
 extern uint32_t xw_sum( const uint8_t *p, int n ); // substitute/xw_sum.S
 #else
-uint32_t xw_sum( const uint8_t *p, int n )
+__attribute__(( noinline )) uint32_t xw_sum( const uint8_t *p, int n ) // not inlined: debuggers and tests look for the symbol
 {
 	uint32_t s = 0;
 	while( n-- ) s += *p++;

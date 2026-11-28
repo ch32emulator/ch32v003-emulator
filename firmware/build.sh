@@ -24,13 +24,13 @@ git -C "$CH32FUN_DIR" checkout --quiet "$CH32FUN_COMMIT"
 export CH32FUN_ROOT="$CH32FUN_DIR"
 export CH32FUN_COMMIT
 
-build_own() { # <dir name> <elf name>
+build_own() { # <dir name> <elf name> [<name in prebuilt/>]
   local dir="$HERE/$1"
   echo "== $1"
   make -C "$dir" clean >/dev/null 2>&1 || true
   make -C "$dir" -s all
   mkdir -p "$HERE/prebuilt"
-  cp "$dir/$2.elf" "$HERE/prebuilt/$2.elf"
+  cp "$dir/$2.elf" "$HERE/prebuilt/${3:-$2}.elf"
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
@@ -49,8 +49,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration ca
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi
-# substitute of the PlatformIO ELF (docs/GDB.md): the real one is built by PlatformIO with the WCH compiler and replaces it
-if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink; fi
+# pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
+if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
 for ex in blink debugprintfdemo self_modify_code function_in_ram; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done

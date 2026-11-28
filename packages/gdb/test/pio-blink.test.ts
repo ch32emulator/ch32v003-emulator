@@ -1,7 +1,6 @@
-// The ELF of the PlatformIO check (firmware/prebuilt/pio_blink.elf, ZADANI.md §10.5, §5.6): compiled for -march=rv32ecxw it
-// contains XW instructions (`c.lbu` …). Here the emulator runs it and the GDB stub steps through the XW code. The file is the
-// substitute built by firmware/build.sh (GCC + a raw XW halfword) until the real one built by PlatformIO with the WCH
-// compiler replaces it (docs/GDB.md, Q-007).
+// The PlatformIO check (ZADANI.md §10.5, §5.6): `pio_blink.elf` is built by PlatformIO with the WCH compiler for -march=rv32ecxw
+// (docs/GDB.md) and contains XW instructions (`c.lbu` …); `pio_blink_gcc.elf` is the GCC substitute with a raw XW halfword
+// (firmware/build.sh pio_blink). The emulator runs both and the GDB stub steps through the XW code.
 import { afterEach, describe, expect, it } from 'vitest';
 import { disassemble } from '@ch32v003/core';
 import { Harness, SimpleRunner, makeBoard } from './helpers';
@@ -13,9 +12,9 @@ afterEach(() => {
   h = null;
 });
 
-describe('pio_blink.elf (rv32ecxw)', () => {
+describe.each(['pio_blink.elf', 'pio_blink_gcc.elf'])('%s (rv32ecxw)', (elf) => {
   it('runs in the emulator: PD6 blinks and the XW loads produce the right sum', () => {
-    const board = makeBoard('pio_blink.elf', { chips: [{ chipId: 'chip0', timing: { model: 'calibrated' } }] });
+    const board = makeBoard(elf, { chips: [{ chipId: 'chip0', timing: { model: 'calibrated' } }] });
     board.runUntilTime(150_000_000);
     const chip = board.chips[0]!;
     expect(chip.bus.peek(chip.symbolAddress('xw_result')!, 4)).toBe(136); // 1 + 2 + … + 16
@@ -25,7 +24,7 @@ describe('pio_blink.elf (rv32ecxw)', () => {
   }, 60_000);
 
   it('contains a 16-bit XW load and no illegal instruction is raised while it runs', () => {
-    const board = makeBoard('pio_blink.elf');
+    const board = makeBoard(elf);
     const chip = board.chips[0]!;
     const xw = chip.symbolAddress('xw_sum')!;
     const lines: string[] = [];
@@ -34,13 +33,13 @@ describe('pio_blink.elf (rv32ecxw)', () => {
       lines.push(`${l.len} ${l.text}`);
       a += l.len;
     }
-    expect(lines).toContain('2 c.lbu a3, 0(a0)');
+    expect(lines.some((l) => /^2 c\.lbu \w+, 0\(\w+\)$/.test(l))).toBe(true); // the registers depend on the compiler
     board.runUntilTime(5_000_000);
     expect(chip.cpu.mcause).toBe(0); // no exception was taken
   });
 
   it('steps through the XW code over GDB: a3 gets the table bytes one by one', async () => {
-    const board = makeBoard('pio_blink.elf');
+    const board = makeBoard(elf);
     h = new Harness(board, new SimpleRunner(board));
     const chip = board.chip('chip0');
     const xw = chip.symbolAddress('xw_sum')!;
