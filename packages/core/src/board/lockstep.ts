@@ -19,9 +19,26 @@ export function sliceLimitNs(otherNs: number, otherIndex: number, index: number)
   return index < otherIndex ? otherNs + 1 : otherNs;
 }
 
+/**
+ * A cut of the board (§6.2): every chip has executed everything with a key `< (timeNs, index)`. The end of a batch is the cut
+ * `(T, −∞)` (index −1); a stop of chip `index` at time `t` is the cut `(t, index)`: chips with a smaller index also execute what
+ * starts exactly at `t`.
+ */
+export interface Cut {
+  readonly timeNs: number;
+  readonly index: number;
+}
+
+/** End of the run of chip `chip` for the cut (exclusive time: its instructions and events start before it). */
+export function cutLimitNs(cut: Cut, chip: number): number {
+  return cut.index >= 0 && chip < cut.index ? cut.timeNs + 1 : cut.timeNs;
+}
+
 export interface LockstepOptions {
   /** This chip executes exactly one instruction (an interrupt entry plus the first handler instruction count as one) when it is the smallest and awake: stepping (§10.4). */
   stepChip?: number;
+  /** Test hook: no slice is longer than this (ns). Shorter slices must not change anything (the result is independent of the slicing, §13). */
+  maxSliceNs?: number;
   /** This chip does not run; its key is a barrier up to which the others run (the stepped chip while the board catches up with its next instruction). */
   frozenChip?: number;
 }
@@ -41,8 +58,9 @@ export type LockstepOutcome =
  * Run the chips in lockstep until every one of them stands at the cut `(endNs, −∞)` (or something stops the run).
  * `onSlice` is called after each slice with the number of the chip that ran (statistics for the benchmark).
  */
-export function runLockstep(chips: readonly Machine[], endNs: number, opts: LockstepOptions = {}, onSlice?: (chip: number) => void): LockstepOutcome {
+export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, opts: LockstepOptions = {}, onSlice?: (chip: number) => void): LockstepOutcome {
   const n = chips.length;
+  const cut: Cut = typeof cutOrEnd === 'number' ? { timeNs: cutOrEnd, index: -1 } : cutOrEnd;
   const keys = new Float64Array(n);
   const stepChip = opts.stepChip ?? -1;
   const frozen = opts.frozenChip ?? -1;
@@ -55,32 +73,36 @@ export function runLockstep(chips: readonly Machine[], endNs: number, opts: Lock
   for (let i = 0; i < n; i++) keys[i] = keyOf(i);
   try {
     for (;;) {
-      // the two smallest keys (ties: the smaller index first)
+      // the smallest key among the chips that still have something before the cut, and the smallest key of all the others (ties: the smaller index first)
       let m = -1;
       let mt = Infinity;
+      for (let i = 0; i < n; i++) {
+        const k = keys[i]!;
+        if (k < mt && (k < cutLimitNs(cut, i) || i === frozen)) {
+          m = i;
+          mt = k;
+        }
+      }
+      if (m < 0) return { kind: 'end' };
+      if (m === frozen) return { kind: 'barrier', chip: m };
       let s = -1;
       let st = Infinity;
       for (let i = 0; i < n; i++) {
         const k = keys[i]!;
-        if (k < mt) {
-          s = m;
-          st = mt;
-          m = i;
-          mt = k;
-        } else if (k < st) {
+        if (i !== m && k < st) {
           s = i;
           st = k;
         }
       }
-      if (m < 0 || mt >= endNs) return { kind: 'end' };
-      if (m === frozen) return { kind: 'barrier', chip: m };
+      const endM = cutLimitNs(cut, m);
       const chip = chips[m]!;
-      // the others stand at keys ≥ the smallest; a frozen chip stops us at its key like any other, `end` bounds everyone
-      let limit = endNs;
+      // the others stand at keys ≥ the smallest; a frozen chip stops us at its key like any other, the cut bounds everyone
+      let limit = endM;
       if (s >= 0) {
         const l = sliceLimitNs(st, s, m);
         if (l < limit) limit = l;
       }
+      if (opts.maxSliceNs !== undefined && mt + opts.maxSliceNs < limit) limit = mt + opts.maxSliceNs;
       if (m === stepChip && chip.cpu.state === CpuState.SLEEP && mt + 1 < limit) limit = mt + 1; // a sleeping stepper wakes up, nothing more
       if (m === stepChip && chip.cpu.state !== CpuState.SLEEP) {
         // one instruction; the chip stays halted (reason STEP) until the board lets it go

@@ -162,3 +162,15 @@ describe('the draws do not depend on how the run is sliced (preparation for M9)'
     expect(JSON.stringify(parts.saveState())).toBe(JSON.stringify(whole.saveState()));
   }, 60_000);
 });
+
+describe('slicing of the chips by the scheduler (preparation for M9)', () => {
+  it.each([1, 137, 5000])('slices cut to %i ns give the same histories, drawn values and final state (board with variations, 2 chips)', (cap) => {
+    const run = (maxSlice: number | undefined): string => {
+      const mb = pingBoard(23);
+      mb.board.maxSliceNs = maxSlice;
+      mb.board.runUntilTime(2 * MS);
+      return fingerprint(mb.board);
+    };
+    expect(run(cap)).toBe(run(undefined));
+  }, 180_000);
+});

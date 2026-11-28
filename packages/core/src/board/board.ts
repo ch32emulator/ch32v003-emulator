@@ -259,8 +259,11 @@ export class Board {
 
   /** The scheduler of the board (lockstep; the causal scheduler of M9 plugs in here). */
   private schedule(end: number, opts: { stepChip?: number; frozenChip?: number }): LockstepOutcome {
-    return runLockstep(this.chips, end, opts, this.onSlice);
+    return runLockstep(this.chips, end, this.maxSliceNs !== undefined ? { ...opts, maxSliceNs: this.maxSliceNs } : opts, this.onSlice);
   }
+
+  /** Test hook: cap the length of every slice of a chip (ns); the result must not depend on it (§13). */
+  maxSliceNs: number | undefined;
 
   /** Statistics hook: called after every slice of a chip (benchmarks). */
   onSlice: ((chip: number) => void) | undefined;

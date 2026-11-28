@@ -10,8 +10,8 @@ describe('board files of docs/boards', () => {
   for (const file of readdirSync(boards).filter((f) => f.endsWith('.json'))) {
     it(`${file} loads: firmware resolved relative to the file, nets and components built`, () => {
       const l = loadBoardFile(path.join(boards, file));
-      expect(l.firmware.get('chip0')).toMatch(/\.elf$/);
-      expect(l.board.chips[0]!.elf).not.toBeNull();
+      for (const c of l.spec.chips) expect(l.firmware.get(c.id)).toMatch(/\.elf$/);
+      expect(l.board.chips.every((c) => c.elf !== null)).toBe(true);
       expect(l.board.nets.nets.length).toBeGreaterThan(0);
     });
   }

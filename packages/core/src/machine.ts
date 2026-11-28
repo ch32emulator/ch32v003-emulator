@@ -21,6 +21,7 @@ import { Exten } from './peripherals/exten';
 import { Gpio } from './peripherals/gpio';
 import type { PortName } from './peripherals/gpio';
 import { NetSet } from './nets/netset';
+import type { SensitiveInput } from './nets/sensitive';
 import { FlashRegs } from './peripherals/flashreg';
 import { Pfic } from './peripherals/pfic';
 import { DEFAULT_CLOCK, Rcc } from './peripherals/rcc';
@@ -407,6 +408,23 @@ export class Machine {
     if (cpu.state === CpuState.SLEEP && !cpu.wakeCondition()) c = next;
     else if (next < c) c = next;
     return c === Infinity ? Infinity : this.time.timeOf(c);
+  }
+
+  /**
+   * Board time of the earliest event of the chip that can change something on its own: the events that only LOOK at the
+   * histories of the input nets (EXTI_PLAN, USART_RX_PLAN) are left out, they can wake the chip only through an edge of another
+   * driver, which is the horizon's business (§6.4 pravidlo 2). Infinity: none.
+   */
+  ownEventNs(): number {
+    const c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN);
+    return c === Infinity ? Infinity : this.time.timeOf(c);
+  }
+
+  /** The nets this chip reacts to without a CPU read, with their semantic lookahead (§6.4 pravidlo 2). */
+  sensitiveInputs(): readonly SensitiveInput[] {
+    const a = this.exti.sensitiveInputs();
+    const b = this.usart.sensitiveInputs();
+    return a.length === 0 ? b : b.length === 0 ? a : [...a, ...b];
   }
 
   /** Run the events that are already due (a halted chip does not run them by itself); no instruction, no interrupt entry. */
