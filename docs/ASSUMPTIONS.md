@@ -120,11 +120,25 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** — (jde o konvenci emulátoru)
 - **Výsledek ověření:** —
 
-### A-028: Rozsahy variací a nominální doby náběhu (částečně, rozsahy variací v M8)
+### A-011: Zmrazení celé desky při ladění bez ohledu na `DBGMCU_CR`
+- **Popis:** Na skutečném čipu se při zastavení jádra debuggerem časovače a watchdogy zastaví jen podle `DBGMCU_CR` (ch32fun ho čte i zapisuje, `ch32fun.h:819–827`); manuál QingKe V2 to nepopisuje úplně.
+- **Zvolené chování:** Při zastavení (breakpoint kteréhokoli čipu, pauza, krok) **stojí čas celé desky**: žádný čip nic nevykoná, nenaskočí SysTick, TIM, USART ani watchdog, bez ohledu na `DBGMCU_CR`. Zastavení je řez v klíči zastavení (A-012). `DBGMCU_CR` se zatím jen ukládá. Záměrná odchylka od HW.
+- **Zdroj nejistoty:** ZADANI.md §10.4, §15 bod 16; `ch32fun.h:819–827`.
+- **Ověření na HW:** — (jde o konvenci emulátoru; `DBGMCU_CR` přibude s watchdogy, M14)
+- **Výsledek ověření:** —
+
+### A-012: Zastavení desky je řez v klíči zastavení
+- **Popis:** Čip A zastaví s klíčem `kA = (tA, A, …)` (breakpoint, `ebreak`, krok, chyba v přísném režimu). Instrukce A s klíčem `kA` se nevykoná.
+- **Zvolené chování:** V lockstepu je zastavení přesně v okamžiku, kdy je instrukce s klíčem `kA` globálně nejmenší: každý čip vykonal všechny instrukce a události s klíčem `< kA`, žádnou s klíčem `≥ kA` (čip s nižším indexem tedy vykonal i instrukci ve stejné nanosekundě, čip s vyšším ne). Čas desky je `tA`. Nic se nevrací ani nezarovnává (`docs/LOCKSTEP.md`). Kauzální plánovač (M9) dává stejný stav zarovnáním ze snímků. Čip s instrukcí zdrženou čekáním na fetch má klíč v čase jejího začátku; instrukce, která limit přesáhla, „odnese“ čítač taktů čipu za řez (instrukce je nedělitelná).
+- **Zdroj nejistoty:** vlastní rozhodnutí (ZADANI.md §6.2, §7.2).
+- **Ověření na HW:** — (konvence emulátoru)
+- **Výsledek ověření:** —
+
+### A-028: Rozsahy variací a nominální doby náběhu
 - **Popis:** Nominální doby náběhu v hodinové konfiguraci čipu: HSI 10 µs (datasheet tab. 3-11 `tSU(HSI)`), HSE 2 ms (datasheet tab. 3-10 `tSU(HSE)`, maximum, typ. hodnota není uvedena), LSI 80 µs (tab. 3-12). **Doba zachycení PLL datasheet neuvádí**; nominálně 100 µs (odhad; řádově jako u srovnatelných RC PLL, rozsah 20–200 µs).
-- **Zvolené chování:** Hodnoty jsou v `DEFAULT_CLOCK` (`packages/core/src/peripherals/rcc.ts`); rozsahy pro režim variací (§6.8) přibudou v M8.
+- **Zvolené chování:** Nominální hodnoty jsou v `DEFAULT_CLOCK` (`packages/core/src/peripherals/rcc.ts`). Režim variací (`packages/core/src/board/variations.ts`, §6.8) losuje bezstavově `draw(semínko, index čipu, účel, klíč jevu)`: **HSI** jednou při zapnutí v rozsahu datasheetu V1.1 tab. 3-11 (`room`: −1,2 … +1,6 %, 0…70 °C; `full`: ±2,2 %, −40…85 °C; rozlišení 1 ppm, výsledek v celých Hz); **doba PLL** při každém `PLLON` 20…200 µs (odhad, Q-005; klíč = čas zapisující instrukce); **latence přerušení** ± `tolerance` parametru `irq.entry.base` (1 takt; klíč = čas vstupu do přerušení); **synchronizace vstupů** ± `tolerance` `sync.exti` (pro každou hranu EXTI) a `sync.gpio.indr` (pro poslední hranu pinu čtenou z `INDR`; hrany generátoru, které jsou funkcí času, jitter `INDR` nemají); **zpoždění debug hostitele** 1 µs … 1 ms (A-018: od desítek taktů po ms jako minichlink; klíč = čas zápisu `DMDATA0`); **vzor RAM a registrů** `ramInit = random` se semínkem desky (profil `dev`: semínko 0). Doba náběhu HSE a frekvence HSE přibudou s HSE (M14), HSI startup se nelosuje (datasheet uvádí jen typickou hodnotu). Lookahead se počítá z dolní meze rozsahu (EXTI má 0, USART RX z nejvyšší frekvence 48 MHz + tolerance).
 - **Zdroj nejistoty:** CH32V003 Datasheet V1.1 kap. 3.3.6; PLL: odhad.
-- **Ověření na HW:** `HWCHECK.CLOCKS` (M16: změřit dobu `PLLRDY` po `PLLON`).
+- **Ověření na HW:** `HWCHECK.CLOCKS` (M16: změřit dobu `PLLRDY` po `PLLON`; rozptyl HSI ze `SysTick` proti krystalu).
 - **Výsledek ověření:** neověřeno (do M16)
 
 ### A-031: Reset hodnota `RCC_CFGR0` (HCLK po resetu)

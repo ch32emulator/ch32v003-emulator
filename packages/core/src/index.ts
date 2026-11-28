@@ -60,3 +60,4 @@ export * from './peripherals/gpio';
 export * from './debug/chipDebug';
 export * from './util/utf8';
 export * from './board/lockstep';
+export * from './board/variations';

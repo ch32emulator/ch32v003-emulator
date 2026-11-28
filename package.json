@@ -16,7 +16,9 @@
     "typecheck": "pnpm -r typecheck",
     "check:calibration": "node scripts/check-calibration-disasm.mjs",
     "gen:dispatch": "node scripts/gen-dispatch.mjs",
-    "check:generated": "node scripts/gen-dispatch.mjs --check"
+    "check:generated": "node scripts/gen-dispatch.mjs --check",
+    "emu": "node apps/cli/bin/emu.mjs",
+    "ci:series": "node scripts/ci-series.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

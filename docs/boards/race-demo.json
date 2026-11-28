@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "name": "race_demo: an interrupt of EXTI3 and the main loop race for one variable (firmware/race_demo); fails only for some seeds of profile standalone",
+  "profile": "standalone",
+  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/race_demo.elf" }],
+  "components": [
+    {
+      "id": "gen",
+      "type": "generator",
+      "waveform": { "kind": "edges", "initial": 0, "edges": [
+        { "tNs": 200000, "level": 1 }, { "tNs": 210000, "level": 0 },
+        { "tNs": 700000, "level": 1 }, { "tNs": 710000, "level": 0 },
+        { "tNs": 1300000, "level": 1 }, { "tNs": 1310000, "level": 0 }
+      ] }
+    }
+  ],
+  "nets": [{ "id": "IRQ", "pins": ["chip0.PD3", "gen.out"] }]
+}

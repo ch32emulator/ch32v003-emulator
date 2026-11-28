@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "name": "examples/blink without a programmer (profile standalone)",
+  "profile": "standalone",
+  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/blink.elf" }],
+  "nets": [{ "id": "LED", "pins": ["chip0.PD6"] }]
+}

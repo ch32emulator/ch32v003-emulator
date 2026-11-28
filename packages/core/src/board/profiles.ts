@@ -2,6 +2,7 @@
 // chip configuration. `dev` is the default. Variations (HSI deviation, start-up times, …) arrive with M8,
 // the flag is kept here already so that a profile describes the complete intent.
 import type { MachineConfig } from '../machine';
+import type { ResolvedVariations } from './variations';
 
 export type ProfileName = 'dev' | 'standalone';
 
@@ -22,15 +23,22 @@ export const PROFILES: Readonly<Record<ProfileName, Profile>> = Object.freeze({
   standalone: Object.freeze({ name: 'standalone', debuggerAttached: false, strict: true, ramSeed: 'board', variations: true } as const),
 });
 
-/** Chip configuration with the profile's settings as defaults; explicit settings of `chip` win. */
-export function applyProfile(profile: ProfileName, chip: MachineConfig, boardSeed: number): MachineConfig {
+/**
+ * Chip configuration with the profile's settings as defaults; explicit settings of `chip` win. `variations` (when the board
+ * resolved them) decide whether the RAM pattern follows the board seed and which items of the variation mode the chip applies.
+ */
+export function applyProfile(profile: ProfileName, chip: MachineConfig, boardSeed: number, variations?: ResolvedVariations): MachineConfig {
   const p = PROFILES[profile];
+  const ramFromBoard = variations !== undefined ? variations.items.ram : p.ramSeed === 'board';
   return {
     debuggerAttached: p.debuggerAttached,
     strict: p.strict,
     ramInit: { mode: 'random' },
-    ramSeed: p.ramSeed === 'zero' ? 0 : boardSeed,
+    ramSeed: ramFromBoard ? boardSeed : 0,
     timing: { model: 'calibrated' },
+    ...(variations !== undefined
+      ? { variations: { pllStartup: variations.items.pllStartup, irqLatency: variations.items.irqLatency, inputSync: variations.items.inputSync, debugHost: variations.items.debugHost } }
+      : {}),
     ...chip,
   };
 }

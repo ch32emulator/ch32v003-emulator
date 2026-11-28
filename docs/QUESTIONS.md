@@ -56,6 +56,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Možnosti:** (a) ponechat (model odpovídá popisu ch32fun; kritérium §13 upravit na „`printf_probe` v `standalone` nevisí“); (b) bez připojeného debuggeru ignorovat zápisy do `DMDATA0` (registr čte 0), pak `debugprintfdemo` neuvízne, ale `printf` by nikdy nevypršel (`_write` by nikdy nespatřilo bit 7).
 - **Doporučení:** (a), a po M16 podle `HWCHECK.SENTINEL` / `HWCHECK.DMDATA_RESET` zjistit, co skutečný čip bez programátoru dělá.
 - **Blokuje:** nic (jen znění kritéria v M8).
+- **M8 (2026-11-28):** implementováno podle (a). Test §13 „`debugprintfdemo` v `standalone` nevisí“ proto platí pro `firmware/printf_probe` (ověřuje `usart-firmware`/`debug-host` testy a série CI `ci-systick_irq`, kde `printf` skončí timeoutem); série CI nad `debugprintfdemo` v `standalone` ověřuje jen „žádná výjimka a žádné zastavení“ (firmware čeká na hostitele v `DebugPrintfBufferFree()`, jak to dělá i skutečný `ch32fun`). Rozhodnutí o (b) čeká na zadavatele.
 
 ### Q-007: Ruční ověření ladění ve VS Code a PlatformIO (M5)
 - **Stav:** zodpovězená (zadavatel potvrdil 2026-11-28: Cortex-Debug, Native Debug, PlatformIO CLI i F5 v PlatformIO IDE fungují)

@@ -45,6 +45,10 @@ export interface TimingModel {
   readonly irqWakeCycles: number;
   /** Cycles between a pin change and the EXTI flag (§5.11.1 bod 6, A-010). */
   readonly extiSyncCycles: number;
+  /** `tolerance` of the table (cycles): the range of the variation mode (§6.8). */
+  readonly irqTolerance: number;
+  readonly inputSyncTolerance: number;
+  readonly extiSyncTolerance: number;
   /**
    * Cycle at which the instruction at `pc` (length `len`) can start, given that the previous
    * instruction ended at `now`: waits for the instruction words to arrive from the prefetcher.
@@ -90,6 +94,9 @@ export class InstructionTimingModel implements TimingModel {
   readonly hpePopCycles = 0;
   readonly irqWakeCycles = 0;
   readonly extiSyncCycles = 0;
+  readonly irqTolerance = 0;
+  readonly inputSyncTolerance = 0;
+  readonly extiSyncTolerance = 0;
   readonly dataSramLoad = 0;
   readonly dataSramStore = 0;
   readonly dataFlashLoad = 0;
@@ -170,6 +177,9 @@ export class CalibratedTimingModel implements TimingModel {
   readonly hpePopCycles: number;
   readonly irqWakeCycles: number;
   readonly extiSyncCycles: number;
+  readonly irqTolerance: number;
+  readonly inputSyncTolerance: number;
+  readonly extiSyncTolerance: number;
   dataSramLoad: number;
   dataSramStore: number;
   dataFlashLoad: number;
@@ -206,6 +216,9 @@ export class CalibratedTimingModel implements TimingModel {
     this.hpePopCycles = v.value('irq.hpe.pop');
     this.irqWakeCycles = v.value('irq.wake');
     this.extiSyncCycles = v.value('sync.exti');
+    this.irqTolerance = v.tolerance('irq.entry.base');
+    this.inputSyncTolerance = v.tolerance('sync.gpio.indr');
+    this.extiSyncTolerance = v.tolerance('sync.exti');
     this.fetchDepth = v.value('fetch.depth');
     if (this.fetchDepth < 1 || this.fetchDepth > 4) throw new Error('fetch.depth must be 1..4');
     this.flashWord = [v.value('fetch.flash.word.l0'), v.value('fetch.flash.word.l1')];

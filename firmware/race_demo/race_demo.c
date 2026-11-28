@@ -33,10 +33,10 @@ int main()
 
 	for ( uint32_t i = 0; i < ITERATIONS; i++ )
 	{
-		uint32_t t = shared;
-		asm volatile( "nop\n nop\n nop\n nop\n" ); // the window in which an interrupt loses an update
+		uint32_t t = shared;                // an interrupt between this load and the store loses an update (a window of a few cycles) ...
 		shared = t + 1;
 		main_n++;
+		asm volatile( "nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n nop\n" ); // ... the rest of the loop is long, so most interrupts miss it
 	}
 	g_lost = main_n + isr_n - shared;
 	g_done = 1;

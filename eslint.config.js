@@ -121,6 +121,8 @@ export default tseslint.config(
       'apps/desktop/src/{main,preload,utility}/**/*.ts',
       'apps/desktop/scripts/**/*.mjs',
       'apps/desktop/*.config.{ts,mts}',
+      'apps/cli/{src,test,scripts,bin}/**/*.{ts,mjs,mts}',
+      'apps/cli/*.config.ts',
     ],
     languageOptions: { globals: { ...globals.node } },
   },

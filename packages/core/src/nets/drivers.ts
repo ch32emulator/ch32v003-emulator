@@ -29,6 +29,9 @@ export abstract class HistoryDriver implements NetDriver {
     return this.history.firstTimeAtOrAfter(t);
   }
   abstract coveredUntilNs(): number;
+  lastChangeAtOrBefore(t: number): number {
+    return this.history.lastTimeAtOrBefore(t);
+  }
   forEachChange(t0: number, t1: number, f: (t: number, index: number, seq: number) => void): void {
     this.history.forEachBetween(t0, t1, (t, i, s) => f(t, i, s));
   }
@@ -124,6 +127,9 @@ export class ConstantDriver implements NetDriver {
   nextChangeAtOrAfter(): number {
     return Infinity;
   }
+  lastChangeAtOrBefore(): number {
+    return -1;
+  }
   coveredUntilNs(): number {
     return Infinity;
   }
@@ -156,6 +162,10 @@ export class WaveformDriver implements NetDriver {
   }
   nextChangeAtOrAfter(t: number): number {
     return this.levelAt(t) !== this.levelAt(t - 1) ? t : this.nextEdgeAfter(t);
+  }
+  /** A function of time has no stored changes: no per-edge variation of INDR for a generator (the EXTI path of a generator edge has one). */
+  lastChangeAtOrBefore(): number {
+    return -1;
   }
   coveredUntilNs(): number {
     return Infinity;

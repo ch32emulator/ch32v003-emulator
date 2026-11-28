@@ -206,7 +206,7 @@ export class Rcc extends Peripheral32 {
   private maybeStartPll(): void {
     if ((this.ctlr & PLLON) === 0 || (this.ctlr & PLLRDY) !== 0 || this.readyAt.pll !== NOT_PENDING) return;
     const srcReady = ((this.cfgr0 >>> 16) & 1) !== 0 ? (this.ctlr & HSERDY) !== 0 : (this.ctlr & HSIRDY) !== 0;
-    if (srcReady) this.startup('pll', this.clock.pllStartupNs);
+    if (srcReady) this.startup('pll', this.ctx.vary.pllStartupNs(this.ctx.keyTimeNs(), this.clock.pllStartupNs));
   }
 
   // ------------------------------------------------------------ registers

@@ -24,6 +24,8 @@ jobs:
       - run: pnpm check:generated
       - run: pnpm typecheck
       - run: pnpm test
+      - name: series of apps/cli (profile standalone, many seeds)
+        run: pnpm ci:series
 
   smoke:
     name: Electron smoke test (ubuntu, xvfb)

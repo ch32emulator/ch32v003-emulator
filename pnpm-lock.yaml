@@ -212,6 +212,12 @@ importers:
         specifier: ^10.4.2
         version: 10.4.2(eslint@10.15.0)
 
+  apps/cli:
+    dependencies:
+      '@ch32v003/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   apps/desktop:
     dependencies:
       '@ch32v003/core':

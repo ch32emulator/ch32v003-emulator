@@ -92,6 +92,12 @@ export class History {
     return k < this.n ? this.t[k]! : Infinity;
   }
 
+  /** Time of the last change at or before `t`, or −1 when there is none (older changes may have been dropped). */
+  lastTimeAtOrBefore(t: number): number {
+    const k = this.lowerBound(t + 1, -1, -1);
+    return k === 0 ? -1 : this.t[k - 1]!;
+  }
+
   /** Visit the changes with `t0 <= time < t1` in key order. */
   forEachBetween(t0: number, t1: number, f: (t: number, index: number, seq: number, state: number) => void): void {
     for (let k = this.lowerBound(t0, -1, -1); k < this.n && this.t[k]! < t1; k++) f(this.t[k]!, this.i[k]!, this.s[k]!, this.st[k]!);

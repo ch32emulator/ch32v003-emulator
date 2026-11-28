@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "bench": "node ../../scripts/run-bench.mjs bench/dispatch.bench.ts",
     "bench:bus": "node ../../scripts/run-bench.mjs bench/bus.bench.ts",
-    "bench:time": "node ../../scripts/run-bench.mjs bench/time.bench.ts"
+    "bench:time": "node ../../scripts/run-bench.mjs bench/time.bench.ts",
+    "bench:board": "node ../../scripts/run-bench.mjs packages/core/bench/board.bench.ts"
   }
 }

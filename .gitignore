@@ -19,3 +19,6 @@ firmware/**/*.o
 firmware/**/*.map
 firmware/**/build/
 firmware/.deps/
+
+# headless runs of apps/cli
+emu-failures/

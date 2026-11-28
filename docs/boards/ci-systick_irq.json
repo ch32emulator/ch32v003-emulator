@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "name": "examples/systick_irq (profile standalone): SysTick interrupt every millisecond",
+  "profile": "standalone",
+  "chips": [
+    {
+      "id": "chip0",
+      "firmware": "../../firmware/prebuilt/systick_irq.elf"
+    }
+  ],
+  "nets": []
+}

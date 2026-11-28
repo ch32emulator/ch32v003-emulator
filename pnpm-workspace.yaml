@@ -6,3 +6,5 @@ packages:
 # compilation is involved (ZADANI.md §3.1 bod 3).
 allowBuilds:
   electron: true
+  # esbuild's postinstall only checks that its platform binary runs; the binary itself comes from the optional platform package
+  esbuild: false

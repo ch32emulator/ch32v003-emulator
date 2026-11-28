@@ -335,13 +335,17 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const net = this.rxNet()!;
     const known = ctx.nets.nextChange(net, this.scanNs);
     const covered = ctx.nets.coveredUntil(net, ctx.index);
-    let want = known < covered ? known : covered;
-    const progress = known < covered || this.idleDeadlineNs < want;
-    if (this.idleDeadlineNs < want) want = this.idleDeadlineNs;
+    const deadline = this.idleDeadlineNs;
+    if (deadline < known && deadline <= covered) {
+      // the idle window ends before anything can happen on the line: look exactly at its end (the flag belongs to that instant)
+      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), EventKind.USART_RX_PLAN);
+      return;
+    }
+    const want = known < covered ? known : covered;
     if (want === Infinity) return;
     const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
     // waiting for coverage that cannot arrive during this run: the next run looks again (`onRunStart`), see EXTI
-    if (!progress && cycle <= ctx.cpu.cycles) return;
+    if (known >= covered && cycle <= ctx.cpu.cycles) return;
     ctx.sched.schedule(cycle, EventKind.USART_RX_PLAN);
   }
 
@@ -384,7 +388,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     });
     // IDLE: the line stayed high for a whole frame after the last stop bit (no falling edge before the deadline)
     const deadline = this.idleDeadlineNs;
-    if (deadline < toNs && deadline < edge) {
+    if (deadline <= toNs && deadline < edge) {
       ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), EventKind.USART_RX_FLAG, 0, IDLE);
       this.idleDeadlineNs = Infinity;
       this.idleArmed = false;

@@ -27,6 +27,7 @@ import { DEFAULT_CLOCK, Rcc } from './peripherals/rcc';
 import type { ClockConfig } from './peripherals/rcc';
 import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
+import { ChipVariations } from './board/variations';
 import { Purpose, draw } from './random/draw';
 import { Scheduler } from './scheduler/scheduler';
 import type { SchedulerState } from './scheduler/scheduler';
@@ -57,6 +58,8 @@ export interface MachineConfig {
   ramSeed?: number;
   /** Delay of the emulated debug host in chip cycles (ZADANI.md §8.1, A-018). */
   debugHostDelayCycles?: number;
+  /** Variation mode of this chip (ZADANI.md §6.8): the items that are on (HSI and RAM are applied when the board is built). */
+  variations?: { readonly pllStartup?: boolean; readonly irqLatency?: boolean; readonly inputSync?: boolean; readonly debugHost?: boolean };
 }
 
 export type RunResult =
@@ -105,6 +108,8 @@ export class Machine {
   readonly gpio: Readonly<Record<PortName, Gpio>>;
   /** The nets this chip is on: the board's, or a private set of one-pin nets for a lone chip. */
   readonly nets: NetSet;
+  /** Draws of the variation mode (all nominal when it is off). */
+  readonly vary: ChipVariations;
   /** Order counter of the chip's accesses to nets (the third part of the key, §6.2). */
   private readonly netSeq = { value: 0 };
   /** Debug API (ZADANI.md §10.1), shared by the UI and the GDB stub. */
@@ -134,6 +139,19 @@ export class Machine {
       chipId: config.chipId,
     });
 
+    const v = config.variations ?? {};
+    this.vary = new ChipVariations({
+      seed: this.config.seed,
+      index: this.config.index,
+      pllStartup: v.pllStartup === true,
+      irqLatency: v.irqLatency === true,
+      inputSync: v.inputSync === true,
+      debugHost: v.debugHost === true,
+      irqTolerance: this.timing.irqTolerance,
+      inputSyncTolerance: this.timing.inputSyncTolerance,
+      extiSyncTolerance: this.timing.extiSyncTolerance,
+    });
+    if (v.irqLatency === true) this.cpu.irqJitter = (cycle) => this.vary.irqExtraCycles(this.time.timeOf(cycle));
     const clock: ClockConfig = { ...DEFAULT_CLOCK, ...config.clock };
     // The time base starts with the reset HCLK, known only after the RCC exists: bootstrap with 1 Hz, fixed below.
     this.time = new TimeBase(1);
@@ -163,6 +181,7 @@ export class Machine {
       netSeq: this.netSeq,
       keyTimeNs: () => this.time.timeOf(this.cpu.cycles),
       progressNs: () => this.progressNs(),
+      vary: this.vary,
       shortCircuit: (message) => {
         this.warnings.warn('A-016', message, config.chipId, this.cpu.pc);
         // strict mode: the instruction completes, then the chip halts with reason FAULT (ZADANI.md §6.3, §11)

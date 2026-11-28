@@ -6,6 +6,8 @@ import type { MachineConfig, RamInit } from '../machine';
 import type { ClockConfig } from '../peripherals/rcc';
 import type { BoardConfig } from './board';
 import type { ProfileName } from './profiles';
+import { VARIATION_ITEMS } from './variations';
+import type { VariationsSpec } from './variations';
 
 export const BOARD_FORMAT_VERSION = 1;
 
@@ -36,6 +38,8 @@ export interface BoardSpec {
   readonly profile?: ProfileName;
   readonly seed?: number;
   readonly batchNs?: number;
+  /** Variation mode (§6.8): `true` / `false`, or `{ items: {hsi: false, …}, hsiRange: "room" | "full" }`; the profile gives the default. */
+  readonly variations?: VariationsSpec;
   readonly chips: readonly ChipSpec[];
   readonly components: readonly ComponentSpec[];
   readonly nets: readonly NetSpec[];
@@ -157,16 +161,35 @@ export function parseBoardJson(data: unknown): BoardSpec {
   if (profile !== undefined && profile !== 'dev' && profile !== 'standalone') throw new BoardConfigError('profile must be "dev" or "standalone"');
   const seed = raw['seed'];
   if (seed !== undefined && !Number.isInteger(seed)) throw new BoardConfigError('seed must be an integer');
+  const variations = parseVariations(raw['variations']);
   return {
     formatVersion: 1,
     ...(typeof raw['name'] === 'string' ? { name: raw['name'] } : {}),
     ...(profile !== undefined ? { profile: profile as ProfileName } : {}),
     ...(seed !== undefined ? { seed: seed as number } : {}),
     ...(typeof raw['batchNs'] === 'number' ? { batchNs: raw['batchNs'] } : {}),
+    ...(variations !== undefined ? { variations } : {}),
     chips,
     components,
     nets,
   };
+}
+
+function parseVariations(v: unknown): VariationsSpec | undefined {
+  if (v === undefined || typeof v === 'boolean') return v;
+  if (!isObj(v)) throw new BoardConfigError('variations must be true, false or an object');
+  for (const k of Object.keys(v)) if (!['enabled', 'items', 'hsiRange'].includes(k)) throw new BoardConfigError(`variations: unknown setting "${k}"`);
+  if (v['enabled'] !== undefined && typeof v['enabled'] !== 'boolean') throw new BoardConfigError('variations.enabled must be true or false');
+  if (v['hsiRange'] !== undefined && v['hsiRange'] !== 'room' && v['hsiRange'] !== 'full') throw new BoardConfigError('variations.hsiRange must be "room" or "full"');
+  const items = v['items'];
+  if (items !== undefined) {
+    if (!isObj(items)) throw new BoardConfigError('variations.items must be an object');
+    for (const [k, on] of Object.entries(items)) {
+      if (!(VARIATION_ITEMS as readonly string[]).includes(k)) throw new BoardConfigError(`variations.items: unknown item "${k}" (${VARIATION_ITEMS.join(', ')})`);
+      if (typeof on !== 'boolean') throw new BoardConfigError(`variations.items.${k} must be true or false`);
+    }
+  }
+  return v as VariationsSpec;
 }
 
 /** The chip part of a specification as machine configuration (everything except `firmware`, `name`, `gdbPort`). */
@@ -190,6 +213,7 @@ export function specToBoardConfig(spec: BoardSpec): BoardConfig {
     ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
     ...(spec.profile !== undefined ? { profile: spec.profile } : {}),
     ...(spec.batchNs !== undefined ? { batchNs: spec.batchNs } : {}),
+    ...(spec.variations !== undefined ? { variations: spec.variations } : {}),
     components: spec.components,
     nets: spec.nets,
   };

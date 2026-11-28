@@ -9,6 +9,7 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
   "profile": "dev",               // dev (výchozí) | standalone, ZADANI.md §6.8
   "seed": 0,                      // semínko desky (losování, §6.8)
   "batchNs": 1000000,             // délka dávky; výsledek na ní nesmí záviset
+  "variations": true,             // režim variací (§6.8): true / false, nebo { "items": { "hsi": false, … }, "hsiRange": "room" | "full" }; výchozí podle profilu
   "chips": [
     {
       "id": "chip0",              // písmena, číslice, - a _; jedinečné v celé desce
@@ -18,7 +19,7 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
       "debuggerAttached": true,   // přepisuje profil (A-019)
       "strict": false,            // přepisuje profil (tolerantní / přísný režim, §11)
       "ramInit": { "mode": "random" },   // zero | fill (+ "byte") | random, přepisuje profil
-      "clock": { "hsiHz": 24000000 },    // skutečná frekvence HSI atd. v celých Hz (ClockConfig)
+      "clock": { "hsiHz": 24300000, "pllStartupNs": 80000 },   // skutečná frekvence HSI / HSE v celých Hz a doby náběhu v ns (ClockConfig); platí místo losované hodnoty
       "uid": [1, 2, 3],           // ESIG UID, výchozí odvozené z indexu čipu
       "debugHostDelayCycles": 64  // zpoždění emulovaného hostitele printf (A-018)
     }
@@ -32,7 +33,7 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
 
 ## Sítě
 
-Síť je ideální drát (bez zpoždění a délky, ZADANI.md §6.3). Členem je pin čipu `chipId.PXn` (PA1–PA2, PC0–PC7, PD0–PD7) nebo vývod součástky `idSoučástky.vývod`. Pin, který v žádné síti není, má vlastní vnitřní síť. Pin ani vývod nesmí být ve dvou sítích. **Do M8 nesmí síť spojovat piny různých čipů** (spojení čipů potřebuje lockstep plánovač); součástky a více pinů jednoho čipu jsou v pořádku.
+Síť je ideální drát (bez zpoždění a délky, ZADANI.md §6.3). Členem je pin čipu `chipId.PXn` (PA1–PA2, PC0–PC7, PD0–PD7) nebo vývod součástky `idSoučástky.vývod`. Pin, který v žádné síti není, má vlastní vnitřní síť. Pin ani vývod nesmí být ve dvou sítích. Síť smí spojovat **piny různých čipů** (od M8, `docs/LOCKSTEP.md`): deska běží v lockstepu na jedné časové ose, ve stejné nanosekundě rozhoduje klíč `(čas, index čipu, pořadí)`. Příklady: `docs/boards/uart-ping.json` (dva čipy po USART), `docs/boards/uart-ring.gen.mjs` (kruh z `n` čipů, generátor).
 
 Hodnota sítě: silný budič (push-pull, součástka) převáží slabý (pull-up/pull-down, vstup s pull režimem). Dva silné budiče s různou hodnotou jsou **zkrat** (A-016: varování, v přísném režimu zastavení čipu s důvodem `fault`; čte se nízká úroveň). Síť bez budiče (plovoucí vstup) čte 0 s varováním A-015.
 
@@ -55,3 +56,15 @@ Pořadí událostí ve stejné nanosekundě určuje klíč `(čas, index, pořad
 ## Vstupy z UI a deník
 
 Tlačítko a vynucení pinu (`setButton`, `setPin`) dostanou čas **nejbližší hranice dávky** a jdou do deníku vstupů (§7.1): `{ kind: 'button', componentId, pressed }`, `{ kind: 'pin', chipId, pin, drive }`. Vynucení pinu je silný budič `0` / `1` (nebo `z` = pustit) navíc na síti pinu.
+
+## Více čipů a kontroly (M8)
+
+- `id` čipů, součástek a sítí jsou jedinečné, členy sítě jsou existující piny (`PA1`–`PA2`, `PC0`–`PC7`, `PD0`–`PD7`) a vývody součástek, pin je nejvýš v jedné síti. Chyba je `BoardConfigError` s přesnou zprávou (např. `net "X": chip "c0" has no pin "PA5"`).
+- **Porty GDB**: výchozí `3333 + index čipu`; dva čipy na stejném portu (i výslovném a výchozím) jsou chyba.
+- `clock`: `hsiHz`, `hseHz` (celé Hz), `hseAvailable` (boolean), `hsiStartupNs`, `hseStartupNs`, `pllStartupNs`, `lsiStartupNs` (celé ns); neznámé nebo neceločíselné hodnoty jsou chyba. **Výslovné `hsiHz` má přednost před losovaným** (režim variací ho pak pro čip nelosuje).
+- `ramInit`: `{ "mode": "zero" }`, `{ "mode": "fill", "byte": n }`, `{ "mode": "random" }`.
+- UID každého čipu je výchozí odvozené z indexu (různé); jde ho zadat (`uid`).
+
+## Režim variací (`variations`, §6.8)
+
+Profil `standalone` zapíná všechny položky, `dev` žádnou. `"variations": true | false` přepíše profil, `"items"` jednotlivé položky (`hsi`, `pllStartup`, `irqLatency`, `inputSync`, `debugHost`, `ram`; neuvedené zůstávají podle profilu), `"hsiRange"` volí rozsah HSI z datasheetu: `room` (0…70 °C, −1,2 … +1,6 %) nebo `full` (−40…85 °C, ±2,2 %). Rozsahy a zdroje: A-028. Vše se losuje z `seed` desky bezstavově (`draw`), takže stejné semínko je stejný běh; `Board.drawn` a `apps/cli` vypisují, co se vylosovalo (HSI každého čipu, semínko vzoru RAM).

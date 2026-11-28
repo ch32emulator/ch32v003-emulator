@@ -182,6 +182,8 @@ export class Gpio extends Peripheral32 {
     const cycles = ctx.cpu.cycles;
     const sync = ctx.cpu.getTimingModel().inputSyncCycles;
     const t = ctx.time.timeOf(cycles > sync ? cycles - sync : 0);
+    const vary = ctx.vary.inputSyncActive;
+    const nowNs = vary ? ctx.keyTimeNs() : 0;
     const seq = ctx.netSeq.value;
     let v = 0;
     let floating = '';
@@ -190,7 +192,16 @@ export class Gpio extends Peripheral32 {
       const net = this.nets[i];
       if (!net) continue;
       if (this.mode(i) === 0 && this.cnf(i) === 0) continue; // analog mode: the Schmitt trigger is off, INDR reads 0
-      const code = ctx.nets.read(net, t, ctx.index, seq);
+      let tp = t;
+      if (vary) {
+        // variation mode: the synchronizer delay of the latest edge of this pin differs from the nominal one (§6.8, per edge)
+        const tl = ctx.nets.lastChange(net, nowNs);
+        if (tl >= 0) {
+          const d = ctx.vary.indrSyncExtraCycles(tl, i);
+          if (d !== 0) tp = ctx.time.timeOf(Math.max(0, cycles - sync - d));
+        }
+      }
+      const code = ctx.nets.read(net, tp, ctx.index, seq);
       if (code & 1) v |= 1 << i;
       if (report) {
         const flags = code >> 1;

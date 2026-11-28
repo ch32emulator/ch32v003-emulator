@@ -3,6 +3,7 @@ import type { WarningLog } from '../assumptions';
 import type { Bus } from '../bus/bus';
 import type { Cpu } from '../cpu/cpu';
 import type { NetSet } from '../nets/netset';
+import type { ChipVariations } from '../board/variations';
 import type { Scheduler } from '../scheduler/scheduler';
 import type { TimeBase } from '../time/timebase';
 
@@ -30,6 +31,8 @@ export interface ChipContext {
   keyTimeNs(): number;
   /** Board time up to which this chip's outputs are final (§6.4): the validity of its pin histories for other chips. */
   progressNs(): number;
+  /** Variation mode of the chip (§6.8): the draws for start-up times, latencies and delays; all nominal when off. */
+  readonly vary: ChipVariations;
   /** A short circuit was found: a warning (A-016), in strict mode the chip halts (§6.3, §11). */
   shortCircuit(message: string): void;
 }

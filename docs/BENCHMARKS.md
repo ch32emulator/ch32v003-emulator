@@ -57,7 +57,7 @@ Mechanismus (volitelná metoda `syncCheck(offset, width, bus)` periferie, volan�
 
 **Volba: rozklad v `number`** (2,5× rychlejší než `BigInt`, stejná přesnost; ověřeno vlastnostním testem proti `BigInt`, včetně horní meze rozsahu).
 
-Benchmark desky 1, 2, 10 a 20 čipů a paralelních sérií přibude v M8/M9.
+Benchmark desky 1, 2, 10 a 20 čipů a paralelních sérií je níže (M8, lockstep); kauzální plánovač přibude v M9.
 
 ## Firmware s čekáním na SysTick a s pomalou cestou (M3/M4)
 
@@ -67,3 +67,29 @@ Benchmark desky 1, 2, 10 a 20 čipů a paralelních sérií přibude v M8/M9.
 
 `pnpm --filter @ch32v003/core bench` po změnách horké smyčky (`mret` s HPE, `wfi` s událostním registrem, vstup do přerušení v `service()`): instrukční model 56 / 57 MIPS (32bit / RVC), kalibrovaný 23 / 26 MIPS (M2: 48 / 54 a 18 / 24; rozdíl je rozptyl stroje a běhu, ne změna kódu: horká smyčka se v M6 změnila jen ve dvou voláních pomalé cesty). EXTI a USART nic neplatí, dokud jsou vypnuté (`anyActive()`, `rxActive()`); plánování pohledu do historie sítě (`plan()`) se děje jen při změně konfigurace, změně pinů čipu a na začátku běhu.
 
+
+## M8: deska s více čipy v lockstepu a paralelní série
+
+`pnpm --filter @ch32v003/core bench:board` (kalibrovaný model, jedno vlákno, samostatný Node; „× reálný čas“ = emulovaný čas / skutečný čas, 1,0 je tak rychlé jako skutečné čipy; „úseků“ = přepnutí mezi čipy plánovačem):
+
+| scénář | čipů | emulováno | skutečně | × reálný čas | úseků |
+|---|---:|---:|---:|---:|---:|
+| spící, bez komunikace (`uart_ring_node`, nic nepřipojeno) | 1 | 1000 ms | 0,03 s | 35,8 | 1 |
+| | 2 | 1000 ms | 0,03 s | 31,6 | 2 954 |
+| | 10 | 1000 ms | 0,07 s | 14,4 | 14 770 |
+| | 20 | 1000 ms | 0,05 s | 21,6 | 29 540 |
+| spící na EXTI, dvojice čekající jedna na druhou | 2 | 50 ms | 2,08 s | 0,024 | 2 403 591 |
+| | 10 | 50 ms | 11,1 s | 0,005 | 12 093 270 |
+| | 20 | 50 ms | 24,9 s | 0,002 | 24 186 540 |
+| běží, bez komunikace (`blink`) | 1 | 20 ms | 0,07 s | 0,301 | 20 |
+| | 2 | 20 ms | 0,51 s | 0,039 | 1 094 052 |
+| | 10 | 20 ms | 2,70 s | 0,007 | 5 470 260 |
+| | 20 | 20 ms | 6,16 s | 0,003 | 10 940 520 |
+| běží s komunikací (`uart_ring`) | 2 | 40 ms | 1,56 s | 0,026 | 1 892 757 |
+| | 10 | 40 ms | 2,97 s | 0,013 | 2 453 010 |
+| | 20 | 40 ms | 3,57 s | 0,011 | 2 970 270 |
+| dva čipy si povídají (`uart_ping`) | 2 | 40 ms | 1,65 s | 0,024 | 1 876 338 |
+
+Lockstep dává instrukci po instrukci (běžící čipy), takže rychlost klesá zhruba s počtem běžících čipů a s tím, jak často se střídají; jeden čip vykonává přes 10 MIPS (`× 0,3` reálného času při 48 MHz), 20 běžících čipů ≈ 0,5 MIPS celkem. **Nejhorší případ je spící čip s aktivním EXTI nebo USART RX**: jeho událost „podívat se do historie sítě“ stojí na konci pokrytého rozsahu, tj. u souseda s takt po taktu. To je přesně to, co řeší kauzální plánovač (M9, horizonty).
+
+**Paralelní série** (`emu run` se `uart_ping` v profilu `standalone`, 100 semínek po 12 ms emulovaného času, 4 jádra hostitele): `--jobs 1` 45,2 s (133 běhů/min), `--jobs 2` 24,7 s (243 běhů/min), `--jobs 4` 18,2 s (330 běhů/min). Běh je dobře paralelizovatelný (nezávislé desky); škálování brzdí hyperthreading hostitele.

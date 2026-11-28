@@ -116,7 +116,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
       const end = ctx.nets.levelChanges(net, this.scanNs[line]!, upTo, initial, (te, lv) => {
         if (lv === 1 ? (this.rtenr & bit) !== 0 : (this.ftenr & bit) !== 0) {
           // the edge reaches the flag after the input synchronizer (A-010, `sync.exti`)
-          const cycle = ctx.time.firstCycleAtOrAfter(te) + ctx.cpu.getTimingModel().extiSyncCycles;
+          const cycle = ctx.time.firstCycleAtOrAfter(te) + ctx.cpu.getTimingModel().extiSyncCycles + ctx.vary.inputSyncExtraCycles(te, line);
           ctx.sched.schedule(cycle, EventKind.EXTI_FLAG, line);
         }
       });

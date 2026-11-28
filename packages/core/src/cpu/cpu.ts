@@ -98,6 +98,8 @@ export interface CpuSnapshot {
   /** WFE event register and the kind of the current sleep (M6). */
   readonly eventLatch?: boolean;
   readonly sleepWfe?: boolean;
+  /** Number of synchronous exceptions taken so far (diagnostics: `emu --expect nofault`, M8). */
+  readonly exceptions?: number;
 }
 
 /** A hot loop (`runFast`: instruction model, `runCal`: calibrated model; ZADANI.md §5.7). */
@@ -168,6 +170,8 @@ export class Cpu {
   /** Number of interrupt entries so far and the PC of the last one (single-stepping counts entry + first instruction as one step). */
   irqEntries = 0;
   irqEntryPc = -1;
+  /** Synchronous exceptions taken (illegal instruction, faults, ecall, ebreak without a debugger): `--expect nofault`. */
+  exceptions = 0;
 
   /** Address of a breakpoint that must be ignored once when resuming from it. */
   bpSkipPc = -1;
@@ -184,6 +188,8 @@ export class Cpu {
    * no limit (a chip that runs alone).
    */
   eventLimit = Infinity;
+  /** Variation mode (§6.8): extra cycles of an interrupt entry, a stateless function of the key (cycle) of the entry. */
+  irqJitter: ((cycle: number) => number) | null = null;
   /**
    * Set when `runUntil` returned `LIMIT` because the next instruction, stalled by instruction fetch,
    * would only START at or after the limit: the cycle at which it will start (otherwise 0).
@@ -365,6 +371,7 @@ export class Cpu {
    * entry costs `irq.entry.*` cycles (§5.11.1 bod 5).
    */
   trap(cause: number, isInterrupt: boolean, tval: number): void {
+    if (!isInterrupt) this.exceptions++;
     const outerMepc = this.mepc; // the return address of the interrupted handler (HPE keeps it in the frame)
     this.mepc = this.pc & ~1;
     this.mcause = isInterrupt ? (0x8000_0000 | cause) >>> 0 : cause;
@@ -381,6 +388,7 @@ export class Cpu {
     if (isInterrupt) {
       const t = this.timing;
       extra = t.irqEntryBase;
+      if (this.irqJitter !== null) extra += this.irqJitter(this.cycles);
       if ((this.intsyscr & INTSYSCR_HWSTKEN) !== 0) {
         this.hpePush(outerMepc);
         this.mpop = 1; // the entered interrupt must be unstacked by mret
@@ -770,6 +778,7 @@ export class Cpu {
       trapStack: [...this.trapStack],
       eventLatch: this.eventLatch,
       sleepWfe: this.sleepWfe,
+      exceptions: this.exceptions,
     };
   }
 
@@ -802,6 +811,7 @@ export class Cpu {
     this.trapStack = s.trapStack ? [...s.trapStack] : [];
     this.eventLatch = s.eventLatch ?? false;
     this.sleepWfe = s.sleepWfe ?? false;
+    this.exceptions = s.exceptions ?? 0;
     // (the timing model state is restored by the machine)
     // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
     this.bus.cache.clear();

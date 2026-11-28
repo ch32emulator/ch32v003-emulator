@@ -86,7 +86,10 @@ export class DebugModule extends Peripheral32 {
     if (!this.debuggerAttached || this.ctx === undefined) return;
     if ((this.dmdata0 & STATUS_VALID) === 0 || this.ackPending) return;
     this.ackPending = true;
-    this.ctx.sched.schedule(this.ctx.cpu.cycles + this.hostDelayCycles, EventKind.DEBUG_HOST_ACK);
+    // variation mode: the delay is drawn from the key of the write that made the host come (A-018, A-028)
+    const vary = this.ctx.vary;
+    const at = vary.debugHostActive ? this.ctx.cycleAfterNs(vary.debugHostDelayNs(this.ctx.keyTimeNs(), 0)) : this.ctx.cpu.cycles + this.hostDelayCycles;
+    this.ctx.sched.schedule(at, EventKind.DEBUG_HOST_ACK);
   }
 
   /** The host's poll (minichlink.c `DefaultPollTerminal`). */

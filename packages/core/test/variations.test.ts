@@ -1,0 +1,164 @@
+// M8 step 4: variation mode and profiles (ZADANI.md §6.8, §13): the same seed is the same run, different seeds change only the items
+// of the table and only within their ranges, the draws do not depend on how the run is sliced.
+import { describe, expect, it } from 'vitest';
+import { Board } from '../src/board/board';
+import type { BoardConfig } from '../src/board/board';
+import { HSI_DEVIATION_PPM, PLL_STARTUP_RANGE_NS, drawHsiHz, resolveVariations } from '../src/board/variations';
+import { Machine } from '../src/machine';
+import { PING_NETS, fingerprint, multiBoard } from './helpers/multi';
+import { firmware } from './helpers/machine';
+
+const MS = 1_000_000;
+const pingChips = [{ id: 'A', elf: 'uart_ping_a.elf' }, { id: 'B', elf: 'uart_ping_b.elf' }];
+
+function pingBoard(seed: number, extra: Partial<BoardConfig> = {}): ReturnType<typeof multiBoard> {
+  return multiBoard(pingChips, PING_NETS, { profile: 'standalone', seed, ...extra });
+}
+
+describe('profiles (§6.8)', () => {
+  it('dev: no variations, RAM pattern of seed 0; standalone: variations on, RAM pattern of the board seed', () => {
+    expect(resolveVariations(false).items).toEqual({ hsi: false, pllStartup: false, irqLatency: false, inputSync: false, debugHost: false, ram: false });
+    expect(Object.values(resolveVariations(true).items).every(Boolean)).toBe(true);
+    const dev = new Board({ chips: [{}, {}], seed: 77 });
+    expect(dev.drawn.map((d) => d.hsiHz)).toEqual([24_000_000, 24_000_000]);
+    expect(dev.drawn.every((d) => d.ramSeed === 0)).toBe(true);
+    const sa = new Board({ chips: [{}, {}], seed: 77, profile: 'standalone' });
+    expect(sa.drawn.every((d) => d.ramSeed === 77)).toBe(true);
+    expect(sa.drawn[0]!.hsiHz).not.toBe(sa.drawn[1]!.hsiHz);
+  });
+
+  it('single items can be switched off and the dev profile can switch them on', () => {
+    expect(resolveVariations(true, { items: { hsi: false } }).items.hsi).toBe(false);
+    expect(resolveVariations(true, { items: { hsi: false } }).items.pllStartup).toBe(true);
+    expect(resolveVariations(false, { items: { hsi: true } }).items).toMatchObject({ hsi: true, pllStartup: false });
+    expect(resolveVariations(false, true).items.irqLatency).toBe(true);
+    const b = new Board({ chips: [{}], seed: 5, variations: { items: { hsi: true } } });
+    expect(b.drawn[0]!.hsiHz).not.toBe(24_000_000);
+    const c = new Board({ chips: [{ clock: { hsiHz: 23_000_000 } }], seed: 5, profile: 'standalone' });
+    expect(c.drawn[0]!.hsiHz).toBe(23_000_000); // an explicit setting wins
+  });
+});
+
+describe('the drawn values stay in the documented ranges', () => {
+  it('HSI over 2000 seeds: −1.2 … +1.6 % (0…70 °C) or ±2.2 % (full range), both ends are approached', () => {
+    for (const range of ['room', 'full'] as const) {
+      const [lo, hi] = HSI_DEVIATION_PPM[range];
+      let min = Infinity;
+      let max = -Infinity;
+      for (let seed = 0; seed < 2000; seed++) {
+        const hz = drawHsiHz(seed, 0, range);
+        const ppm = ((hz - 24_000_000) * 1e6) / 24_000_000;
+        expect(ppm).toBeGreaterThanOrEqual(lo - 1);
+        expect(ppm).toBeLessThanOrEqual(hi + 1);
+        min = Math.min(min, ppm);
+        max = Math.max(max, ppm);
+      }
+      expect(min).toBeLessThan(lo * 0.95);
+      expect(max).toBeGreaterThan(hi * 0.95);
+    }
+  });
+
+  it('PLL start-up time 20 … 200 µs, drawn per switch-on from the key of the PLLON write', () => {
+    const m = new Machine({ chipId: 'x', seed: 9, variations: { pllStartup: true } });
+    const seen = new Set<number>();
+    for (let t = 0; t < 400; t++) {
+      const ns = m.vary.pllStartupNs(t * 1000, 100_000);
+      expect(ns).toBeGreaterThanOrEqual(PLL_STARTUP_RANGE_NS[0]);
+      expect(ns).toBeLessThanOrEqual(PLL_STARTUP_RANGE_NS[1]);
+      seen.add(ns);
+      expect(m.vary.pllStartupNs(t * 1000, 100_000)).toBe(ns); // stateless: the same question, the same answer
+    }
+    expect(seen.size).toBeGreaterThan(300);
+    expect(new Machine({ seed: 9 }).vary.pllStartupNs(5, 100_000)).toBe(100_000); // off: nominal
+  });
+
+  it('interrupt latency and synchronizer: within ± the tolerance of the timing table', () => {
+    const m = new Machine({ seed: 3, variations: { irqLatency: true, inputSync: true } });
+    expect(m.timing.kind).toBe('calibrated');
+    const values = new Set<number>();
+    for (let k = 0; k < 300; k++) {
+      const a = m.vary.irqExtraCycles(k * 977);
+      const b = m.vary.inputSyncExtraCycles(k * 977, 3);
+      expect(Math.abs(a)).toBeLessThanOrEqual(1);
+      expect(Math.abs(b)).toBeLessThanOrEqual(1);
+      values.add(a);
+    }
+    expect([...values].sort()).toEqual([-1, 0, 1]);
+  });
+});
+
+describe('the same seed is the same run, different seeds differ only in the drawn items', () => {
+  it('uart_ping in standalone: same seed → identical histories, outputs and final states', () => {
+    const run = (seed: number): string => {
+      const mb = pingBoard(seed);
+      mb.board.runUntilTime(12 * MS);
+      expect(mb.word('A', 'g_done')).toBe(1);
+      return fingerprint(mb.board);
+    };
+    expect(run(7)).toBe(run(7));
+    expect(run(7)).not.toBe(run(8));
+  }, 120_000);
+
+  it('the drawn values are listed for the log, and the chips really run at the drawn HSI', () => {
+    const mb = pingBoard(11);
+    const d = mb.board.drawn;
+    expect(d).toHaveLength(2);
+    for (const x of d) {
+      expect(mb.board.chip(x.chipId).rcc.clock.hsiHz).toBe(x.hsiHz);
+      expect(x.hsiDeviationPpm).toBeGreaterThanOrEqual(-12_000);
+      expect(x.hsiDeviationPpm).toBeLessThanOrEqual(16_000);
+    }
+    mb.board.runUntilTime(0.5 * MS);
+    expect(mb.board.chip('A').time.freqHz).toBeGreaterThan(0);
+  });
+
+  it('a snapshot with variations: run → snapshot → continue equals restore → continue (the draws have no state)', () => {
+    const cfg = { chipId: 'x', seed: 21, variations: { pllStartup: true, irqLatency: true, inputSync: true, debugHost: true }, clock: { hsiHz: 23_900_000 } };
+    const make = (): Machine => {
+      const m = new Machine(cfg);
+      m.loadElf(firmware('systick_irq.elf'));
+      m.powerOn();
+      return m;
+    };
+    const a = make();
+    a.runUntilNs(600_000);
+    const snap = a.saveState();
+    a.runUntilNs(4 * MS);
+    const b = make();
+    b.loadState(snap);
+    b.runUntilNs(4 * MS);
+    expect(JSON.stringify(b.saveState())).toBe(JSON.stringify(a.saveState()));
+    expect(a.cpu.cycles).toBeGreaterThan(100_000);
+  }, 60_000);
+});
+
+describe('the draws do not depend on how the run is sliced (preparation for M9)', () => {
+  it('the length of the batch of the board does not change draws or result', () => {
+    const run = (batchNs: number): string => {
+      const mb = pingBoard(5, { batchNs });
+      mb.board.runUntilTime(8 * MS);
+      return fingerprint(mb.board);
+    };
+    expect(run(1 * MS)).toBe(run(91_000));
+  }, 120_000);
+
+  it('a chip run in pieces of random length (runUntil with many limits) ends in the same state as one long run', () => {
+    const make = (): Machine => {
+      const m = new Machine({ chipId: 'x', seed: 31, timing: { model: 'calibrated' }, variations: { pllStartup: true, irqLatency: true }, clock: { hsiHz: 24_100_000 } });
+      m.loadElf(firmware('systick_irq.elf'));
+      m.powerOn();
+      return m;
+    };
+    const whole = make();
+    whole.runUntilNs(5 * MS);
+    const parts = make();
+    let t = 0;
+    let x = 12345;
+    while (t < 5 * MS) {
+      x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+      t = Math.min(5 * MS, t + 1 + (x % 40_000));
+      parts.runUntilNs(t);
+    }
+    expect(JSON.stringify(parts.saveState())).toBe(JSON.stringify(whole.saveState()));
+  }, 60_000);
+});

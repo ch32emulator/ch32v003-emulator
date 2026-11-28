@@ -1,0 +1,15 @@
+{
+  "name": "@ch32v003/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "emu": "./bin/emu.mjs" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ch32v003/core": "workspace:*"
+  }
+}

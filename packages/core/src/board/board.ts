@@ -22,7 +22,9 @@ import { PORT_PINS } from '../peripherals/gpio';
 import type { PinMode, PortName } from '../peripherals/gpio';
 import { runLockstep } from './lockstep';
 import type { LockstepOutcome } from './lockstep';
-import { applyProfile } from './profiles';
+import { applyProfile, PROFILES } from './profiles';
+import { drawHsiHz, resolveVariations } from './variations';
+import type { ResolvedVariations, VariationsSpec } from './variations';
 import type { ProfileName } from './profiles';
 import { utf8Encode } from '../util/utf8';
 
@@ -44,6 +46,16 @@ export interface BoardConfig {
   readonly nets?: ReadonlyArray<{ readonly id: string; readonly pins: readonly string[] }>;
   /** Memory limit of the net histories: changes kept per driver (§6.3, default 100 000). */
   readonly netHistoryMaxEntries?: number;
+  /** Variation mode (§6.8): on / off, or a selection of items; the profile gives the default. */
+  readonly variations?: VariationsSpec;
+}
+
+/** The values the variation mode drew at power-on, for the log of the UI and of `apps/cli` (§6.8). */
+export interface DrawnValues {
+  readonly chipId: string;
+  readonly hsiHz: number;
+  readonly hsiDeviationPpm: number;
+  readonly ramSeed: number;
 }
 
 export type BatchResult =
@@ -142,6 +154,10 @@ export class Board {
   private readonly stimuli = new Map<string, BoundaryDriver>();
   private readonly historyMax: number;
   private readonly terminalNets = new Map<string, Net>();
+  /** The variation mode as resolved from the profile and the configuration (§6.8). */
+  readonly variations: ResolvedVariations;
+  /** What the variation mode drew for every chip at power-on. */
+  readonly drawn: DrawnValues[] = [];
 
   constructor(config: BoardConfig) {
     if (config.chips.length < 1) throw new Error('a board needs at least one chip');
@@ -165,7 +181,17 @@ export class Board {
       }
     }
     // 2. chips (they attach their pin drivers to the nets)
-    this.chips = config.chips.map((c, index) => new Machine({ ...applyProfile(this.profile, c, this.seed), index, seed: this.seed, chipId: chipIds[index]! }, { nets: this.nets }));
+    this.variations = resolveVariations(PROFILES[this.profile].variations, config.variations);
+    this.chips = config.chips.map((c, index) => {
+      // HSI of the chip: drawn once at power-on unless the configuration fixes it (explicit settings win)
+      let chip = c;
+      const nominal = (c.clock?.hsiHz ?? 24_000_000);
+      if (this.variations.items.hsi && c.clock?.hsiHz === undefined) chip = { ...c, clock: { ...c.clock, hsiHz: drawHsiHz(this.seed, index, this.variations.hsiRange) } };
+      const machine = new Machine({ ...applyProfile(this.profile, chip, this.seed, this.variations), index, seed: this.seed, chipId: chipIds[index]! }, { nets: this.nets });
+      const hsiHz = machine.rcc.clock.hsiHz;
+      this.drawn.push({ chipId: chipIds[index]!, hsiHz, hsiDeviationPpm: Math.round(((hsiHz - nominal) * 1e6) / nominal), ramSeed: machine.config.ramSeed ?? 0 });
+      return machine;
+    });
     // 3. components: key index N + order (§6.2); their drivers join the nets of their terminals
     specs.forEach((spec, k) => {
       const comp = createComponent(spec, { index: this.chips.length + k, batchEnd: () => this.nets.batchEndNs });

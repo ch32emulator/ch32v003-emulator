@@ -1,0 +1,73 @@
+// `emu run` / `emu sweep` (ZADANI.md §6.9): headless series and exploration of boards. See docs/CLI.md.
+import { availableParallelism } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { USAGE, UsageError, parseArgs } from './args';
+import { openBoardSource } from './boardSource';
+import { formatDuration } from './duration';
+import { writeFailure, writeReport } from './report';
+import { RuleError } from './rules';
+import { buildTasks, runSeries } from './series';
+
+async function main(argv: string[]): Promise<number> {
+  const opts = parseArgs(argv, availableParallelism());
+  if (opts.help) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  const source = await openBoardSource(opts.board);
+  const plan = {
+    source,
+    params: opts.params,
+    seeds: opts.seeds,
+    ...(opts.sample !== undefined ? { sample: opts.sample } : {}),
+    sampleSeed: opts.sampleSeed,
+    ...(opts.profile !== undefined ? { profile: opts.profile } : {}),
+    untilNs: opts.untilNs,
+    expect: opts.expect,
+    measure: opts.measure,
+    stopWhenMet: opts.stopWhenMet,
+  };
+  const { tasks, combos } = await buildTasks(plan);
+  const out = (s: string): void => void process.stdout.write(s + '\n');
+  if (!opts.quiet) out(`emu ${opts.command}: ${tasks.length} runs (${combos} combination${combos === 1 ? '' : 's'} × ${opts.seeds.length} seed${opts.seeds.length === 1 ? '' : 's'}), until ${formatDuration(opts.untilNs)}, jobs ${Math.min(opts.jobs, tasks.length)}`);
+  const t0 = Date.now();
+  const workerFile = new URL('./worker.mjs', import.meta.url);
+  const results = await runSeries(tasks, opts.jobs, workerFile);
+  const label = (o: (typeof results)[number]): string => `${Object.entries(o.params).map(([k, v]) => `${k}=${v}`).join(' ')}${Object.keys(o.params).length > 0 ? ' ' : ''}seed=${o.seed}`;
+  let failed = 0;
+  for (const o of results) {
+    if (!o.ok) failed++;
+    if (!opts.quiet || !o.ok) out(`${o.ok ? 'PASS' : o.error !== undefined ? 'ERROR' : 'FAIL'}  ${label(o)}  emu ${formatDuration(o.emuNs)}  real ${(o.realMs / 1000).toFixed(2)} s${o.ok ? '' : `\n      ${o.failures.join('\n      ')}`}`);
+  }
+  out(`${results.length} runs: ${results.length - failed} passed, ${failed} failed (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  if (opts.report !== undefined) {
+    writeReport(opts.report, results);
+    out(`report: ${opts.report}`);
+  }
+  if (failed > 0) {
+    const dir = opts.failDir ?? (opts.report !== undefined ? path.join(path.dirname(opts.report), 'failures') : 'emu-failures');
+    const here = fileURLToPath(import.meta.url);
+    const emu = `node ${path.relative(process.cwd(), path.join(path.dirname(here), '..', 'bin', 'emu.mjs'))}`;
+    for (const o of results) {
+      if (o.ok) continue;
+      const sub = writeFailure(dir, tasks[o.index]!, o, emu);
+      out(`failure ${o.index} (seed ${o.seed}): ${sub}`);
+    }
+    const first = results.find((o) => !o.ok)!;
+    out(`repeat the first failure: see ${path.join(dir, `run${String(first.index).padStart(3, '0')}-seed${first.seed}`, 'repeat.md')}`);
+  }
+  return failed > 0 ? 1 : 0;
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (e: unknown) => {
+    const message = e instanceof Error ? e.message : String(e);
+    process.stderr.write(`emu: ${message}\n`);
+    if (e instanceof UsageError || e instanceof RuleError) process.stderr.write('\n' + USAGE);
+    process.exitCode = 2;
+  },
+);

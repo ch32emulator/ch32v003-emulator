@@ -18,6 +18,8 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-006', title: 'Access fault is precise (manual: imprecise asynchronous)', hwCase: 'HWCHECK.ACCESSFAULT' },
   { id: 'A-007', title: 'Values of mimpid / mvendorid / mhartid', hwCase: 'HWCHECK.IDREGS' },
   { id: 'A-008', title: 'Read of an unmapped address returns 0, write is ignored', hwCase: 'HWCHECK.UNMAPPED' },
+  { id: 'A-011', title: 'The whole board stands while it is stopped, whatever DBGMCU_CR says (timers, watchdogs)', hwCase: '—' },
+  { id: 'A-012', title: 'A stop of the board is a cut in the key of the stopping chip (§6.2, §7.2)', hwCase: '—' },
   { id: 'A-013', title: 'Board time resolution 1 ns, floor rounding, ordering key', hwCase: '—' },
   { id: 'A-028', title: 'Variation ranges and nominal start-up times (HSI, HSE, PLL)', hwCase: 'HWCHECK.CLOCKS (M16)' },
   { id: 'A-021', title: 'mtvec: unaligned base and MODE1 interpretation', hwCase: 'HWCHECK.MTVEC' },

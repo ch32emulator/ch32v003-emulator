@@ -178,6 +178,16 @@ export class NetSet {
     return level;
   }
 
+  /** Time of the last change of any driver of `net` at or before `t` (−1: none), for per-edge variations (§6.8). */
+  lastChange(net: Net, t: number): number {
+    let m = -1;
+    for (const d of net.drivers) {
+      const c = d.lastChangeAtOrBefore?.(t) ?? -1;
+      if (c > m) m = c;
+    }
+    return m;
+  }
+
   /** Time of the first change of any driver of `net` at or after `t` (known so far), or Infinity. */
   nextChange(net: Net, t: number): number {
     let m = Infinity;

@@ -19,6 +19,8 @@ export interface NetDriver {
    * produced yet (a running chip) are not known (§6.4 pravidlo 4: the reader derives events only from covered history).
    */
   nextChangeAtOrAfter(t: number): number;
+  /** Time of the last change at or before `t` known to the driver (−1: none); used for per-edge variations (§6.8). */
+  lastChangeAtOrBefore?(t: number): number;
   /**
    * Board time (ns) up to which (exclusive) the history of this driver is complete: nothing can still be added
    * before it. Infinity for constants and pure functions of time (§6.3, §6.4 pravidlo 2).
