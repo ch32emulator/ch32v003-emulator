@@ -33,8 +33,18 @@ export interface TimingModel {
   readonly takenPenalty: number;
   /** Cycles between a pin level change and its visibility in GPIOx_INDR (§5.11.1 bod 6, A-010). */
   readonly inputSyncCycles: number;
-  /** Cycles charged for entering a synchronous exception (interrupt latency: M6). */
+  /** Cycles charged for entering a synchronous exception. */
   readonly trapCycles: number;
+  /** Interrupt entry (§5.11.1 bod 5): see the `irq.*` parameters. */
+  readonly irqEntryBase: number;
+  readonly irqEntryVectorAbs: number;
+  readonly irqEntryVtf: number;
+  readonly irqEntryFlash: number;
+  readonly hpePushCycles: number;
+  readonly hpePopCycles: number;
+  readonly irqWakeCycles: number;
+  /** Cycles between a pin change and the EXTI flag (§5.11.1 bod 6, A-010). */
+  readonly extiSyncCycles: number;
   /**
    * Cycle at which the instruction at `pc` (length `len`) can start, given that the previous
    * instruction ended at `now`: waits for the instruction words to arrive from the prefetcher.
@@ -72,6 +82,14 @@ export class InstructionTimingModel implements TimingModel {
   readonly takenPenalty = 0;
   readonly inputSyncCycles = 0;
   readonly trapCycles = 1;
+  readonly irqEntryBase = 1;
+  readonly irqEntryVectorAbs = 0;
+  readonly irqEntryVtf = 0;
+  readonly irqEntryFlash = 0;
+  readonly hpePushCycles = 0;
+  readonly hpePopCycles = 0;
+  readonly irqWakeCycles = 0;
+  readonly extiSyncCycles = 0;
   readonly dataSramLoad = 0;
   readonly dataSramStore = 0;
   readonly dataFlashLoad = 0;
@@ -144,6 +162,14 @@ export class CalibratedTimingModel implements TimingModel {
   readonly takenPenalty: number;
   readonly inputSyncCycles: number;
   readonly trapCycles: number;
+  readonly irqEntryBase: number;
+  readonly irqEntryVectorAbs: number;
+  readonly irqEntryVtf: number;
+  readonly irqEntryFlash: number;
+  readonly hpePushCycles: number;
+  readonly hpePopCycles: number;
+  readonly irqWakeCycles: number;
+  readonly extiSyncCycles: number;
   dataSramLoad: number;
   dataSramStore: number;
   dataFlashLoad: number;
@@ -172,6 +198,14 @@ export class CalibratedTimingModel implements TimingModel {
     this.takenPenalty = v.value('ctrl.flush');
     this.trapCycles = v.value('ctrl.trap');
     this.inputSyncCycles = v.value('sync.gpio.indr');
+    this.irqEntryBase = v.value('irq.entry.base');
+    this.irqEntryVectorAbs = v.value('irq.entry.vector.abs');
+    this.irqEntryVtf = v.value('irq.entry.vtf');
+    this.irqEntryFlash = v.value('irq.entry.flash');
+    this.hpePushCycles = v.value('irq.hpe.push');
+    this.hpePopCycles = v.value('irq.hpe.pop');
+    this.irqWakeCycles = v.value('irq.wake');
+    this.extiSyncCycles = v.value('sync.exti');
     this.fetchDepth = v.value('fetch.depth');
     if (this.fetchDepth < 1 || this.fetchDepth > 4) throw new Error('fetch.depth must be 1..4');
     this.flashWord = [v.value('fetch.flash.word.l0'), v.value('fetch.flash.word.l1')];

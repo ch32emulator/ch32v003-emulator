@@ -150,6 +150,55 @@ export class NetSet {
     return out;
   }
 
+  /**
+   * Level (0/1) of `net` just before time `t`: what a reader with the smallest key at `t` sees (all changes with time < t).
+   */
+  levelBefore(net: Net, t: number): 0 | 1 {
+    return (this.read(net, t, -1, -1) & 1) as 0 | 1;
+  }
+
+  /**
+   * Visit the changes of the LEVEL of `net` with `t0 <= time < t1` in key order; `initial` is the level before `t0`.
+   * Returns the level at `t1` (§6.4: receivers derive their events from the history of the nets they watch).
+   */
+  levelChanges(net: Net, t0: number, t1: number, initial: 0 | 1, f: (timeNs: number, level: 0 | 1) => void): 0 | 1 {
+    const keys: Array<[number, number, number]> = [];
+    for (const d of net.drivers) d.forEachChange(t0, t1, (t, i, s) => keys.push([t, i, s]));
+    if (keys.length === 0) return initial;
+    keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    let level = initial;
+    for (const [t, i, s] of keys) {
+      // the new state is visible to a read with a key just behind the change
+      const now = (this.read(net, t, i, s + 1) & 1) as 0 | 1;
+      if (now !== level) {
+        level = now;
+        f(t, now);
+      }
+    }
+    return level;
+  }
+
+  /** Time of the first change of any driver of `net` at or after `t` (known so far), or Infinity. */
+  nextChange(net: Net, t: number): number {
+    let m = Infinity;
+    for (const d of net.drivers) {
+      const c = d.nextChangeAtOrAfter(t);
+      if (c < m) m = c;
+    }
+    return m;
+  }
+
+  /** Time up to which the histories of all drivers of `net` except those of `exceptSource` are complete (§6.4 pravidlo 2). */
+  coveredUntil(net: Net, exceptSource: number): number {
+    let m = Infinity;
+    for (const d of net.drivers) {
+      if (d.source === exceptSource) continue;
+      const c = d.coveredUntilNs();
+      if (c < m) m = c;
+    }
+    return m;
+  }
+
   /** Fraction of [t0, t1) the net was high (for dimming an LED while it blinks fast). */
   highFraction(net: Net, t0: number, t1: number): number {
     if (t1 <= t0) return this.read(net, t0, -1, -1) & 1;

@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "header": {
-    "version": "0.1.0",
-    "date": "2026-11-21",
+    "version": "0.2.0",
+    "date": "2026-11-28",
     "origin": "published values (CaiB) and justified estimates; no measurement on the requester's chip yet (calibration stage 1 pending, Q-002)",
     "chipUid": null,
     "calibrationFirmware": null
@@ -164,7 +164,7 @@
       "id": "fetch.flash.word.l1",
       "value": 2,
       "source": "published",
-      "ref": "CaiB InstructionTimingProcess.md: compressed ALU runs at 1 cycle per instruction and uncompressed ALU at 2 cycles in series (5 \u2192 8, 9 \u2192 16 cycles at 48 MHz): one 32-bit word per 2 cycles. Hypothesis of the author, to be confirmed by CAL.ALU.C16/C32 (ZADANI.md 5.11.1 bod 2)"
+      "ref": "CaiB InstructionTimingProcess.md: compressed ALU runs at 1 cycle per instruction and uncompressed ALU at 2 cycles in series (5 → 8, 9 → 16 cycles at 48 MHz): one 32-bit word per 2 cycles. Hypothesis of the author, to be confirmed by CAL.ALU.C16/C32 (ZADANI.md 5.11.1 bod 2)"
     },
     {
       "id": "fetch.sram.word",
@@ -267,7 +267,63 @@
       "id": "sync.gpio.indr",
       "value": 2,
       "source": "estimate",
-      "ref": "Two-flip-flop input synchronizer on HCLK (usual for GPIO input paths; the TRM figure 7-2 shows only the Schmitt trigger and the data register). The pin-to-pin latency of examples/exti_pin_change_isr/README.md (15\u201329 cycles) includes it. To be measured in calibration stage 2 (M6), A-010",
+      "ref": "Two-flip-flop input synchronizer on HCLK (usual for GPIO input paths; the TRM figure 7-2 shows only the Schmitt trigger and the data register). The pin-to-pin latency of examples/exti_pin_change_isr/README.md (15–29 cycles) includes it. To be measured in calibration stage 2 (M6), A-010",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.entry.base",
+      "value": 7,
+      "source": "estimate",
+      "ref": "Fitted (docs/TIMING.md, M6) so that the pin-to-pin latency of the four naked-handler variants of examples/exti_pin_change_isr/README.md is reproduced within 1.5 cycles: flash 21 / 23 (HPE off / on), SRAM 16 / 15 at 48 MHz. Together with irq.entry.vector.abs (2) and sync.exti (2) it covers: wait for the running instruction, CSR update, pipeline flush, first fetch. CAL.IRQ.* (stage 2) will separate the parts",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.entry.vector.abs",
+      "value": 2,
+      "source": "estimate",
+      "ref": "The vector word is read from flash like a data read at 48 MHz (data.flash.load.l1 = 2); the sum with irq.entry.base is what the published latencies determine. CAL.IRQ.TABLE_ABS",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.entry.flash",
+      "value": 5,
+      "source": "estimate",
+      "ref": "Fitted with irq.entry.base to the published difference of the handler in flash and in SRAM (naked, HPE off: 21 vs 16 cycles; README of examples/exti_pin_change_isr). Hypothesis: random access to the flash after a redirect costs more than the sequential word time (fetch.flash.word.l1); the generic redirect is NOT changed for ordinary jumps (§5.11.4: needs the measurement CAL.JAL.* / CAL.IRQ.* and the requester's consent)",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.entry.vtf",
+      "value": 0,
+      "source": "estimate",
+      "ref": "A VTF entry has no vector table read; its saving against irq.entry.vector.abs is the only difference. No published value; CAL.IRQ.VTF",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.hpe.push",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Fitted: the published cost of HPE at the entry is +2 cycles in flash (23 vs 21) and −1 in SRAM (15 vs 16); the stacking is assumed to overlap the vector fetch, only the remainder counts. CAL.IRQ.HPE",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.hpe.pop",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Assumed equal to irq.hpe.push (no published value; the epilogue overlaps the refetch after mret). CAL.IRQ.HPE",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.wake",
+      "value": 2,
+      "source": "estimate",
+      "ref": "Cycles from the wake-up condition to the first action of the core after wfi (clock restart, no deep sleep); CAL.IRQ.WAKE",
+      "tolerance": 1
+    },
+    {
+      "id": "sync.exti",
+      "value": 2,
+      "source": "estimate",
+      "ref": "Cycles between a change of the level on a pin and the setting of the EXTI flag (edge detector behind the input synchronizer, TRM figure 6-1; same flip-flops as sync.gpio.indr); CAL.SYNC.EXTI (stage 2), A-010",
       "tolerance": 1
     }
   ]

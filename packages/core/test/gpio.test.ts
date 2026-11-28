@@ -145,7 +145,7 @@ describe('INDR reads the net (also of an output pin)', () => {
     const m = chip();
     const n = m.nets.pinNet(0, 'PD3');
     // a pull-up resistor of the board on the pin's net
-    m.nets.attach(n, { id: -1, name: 'r', source: 9, stateAt: () => Drive.WHIGH, validAt: () => true, forEachChange: () => {}, trim: () => {} });
+    m.nets.attach(n, { id: -1, name: 'r', source: 9, stateAt: () => Drive.WHIGH, validAt: () => true, forEachChange: () => {}, trim: () => {}, nextChangeAtOrAfter: () => Infinity, coveredUntilNs: () => Infinity });
     advance(m, 5);
     expect(r32(m, GPIOD + INDR) & 8).toBe(8);
     w32(m, GPIOD + CFGLR, (0x44444444 & ~(0xf << 12)) | (0b0101 << 12)); // PD3 open-drain output
@@ -160,7 +160,7 @@ describe('INDR reads the net (also of an output pin)', () => {
   it('analog input mode reads 0 in INDR', () => {
     const m = chip();
     const n = m.nets.pinNet(0, 'PD3');
-    m.nets.attach(n, { id: -1, name: 'r', source: 9, stateAt: () => Drive.WHIGH, validAt: () => true, forEachChange: () => {}, trim: () => {} });
+    m.nets.attach(n, { id: -1, name: 'r', source: 9, stateAt: () => Drive.WHIGH, validAt: () => true, forEachChange: () => {}, trim: () => {}, nextChangeAtOrAfter: () => Infinity, coveredUntilNs: () => Infinity });
     w32(m, GPIOD + CFGLR, 0x44444444 & ~(0xf << 12)); // analog
     advance(m, 5);
     expect(r32(m, GPIOD + INDR) & 8).toBe(0);

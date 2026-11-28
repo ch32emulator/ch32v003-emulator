@@ -175,11 +175,13 @@ describe('PFIC (QingKe V2 manual chapter 3)', () => {
     expect(m.cpu.irqPending).toBe(false);
   });
 
-  it('SEVONPEND (SCTLR bit 4) lets a pending but not enabled interrupt wake the CPU', () => {
+  it('SEVONPEND (SCTLR bit 4): a NEW pending signal of a disabled interrupt registers an event (manual 5.2), it is not a wake-up of its own', () => {
     const m = mk();
     w32(m, PFIC + 0xd10, 1 << 4);
     w32(m, PFIC + 0x200, 1 << 14);
-    expect(m.cpu.wakePending).toBe(true);
+    expect(m.cpu.eventLatch).toBe(true);
+    expect(m.cpu.sevOnPend).toBe(true);
+    expect(m.cpu.wakePending).toBe(false); // not enabled
     expect(m.cpu.irqPending).toBe(false);
   });
 

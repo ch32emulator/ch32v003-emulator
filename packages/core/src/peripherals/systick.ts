@@ -84,6 +84,11 @@ export class SysTick implements Peripheral {
     sched.schedule(this.baseCycle + ticks * this.div(), EventKind.SYSTICK_MATCH);
   }
 
+  /** The core took the software interrupt: while SWIE is still set it triggers again (manual 4.2). */
+  onSwiTaken(): void {
+    if ((this.ctlr & SWIE) !== 0) this.pfic.setPending(Irq.SWI);
+  }
+
   private onMatch(cycle: number): void {
     this.sr |= 1;
     if ((this.ctlr & STIE) !== 0) this.pfic.setPending(Irq.SYSTICK);
@@ -130,8 +135,11 @@ export class SysTick implements Peripheral {
     switch (off) {
       case 0x00: {
         this.rebase(); // keep CNT continuous across a clock-source change
+        const swieBefore = (this.ctlr & SWIE) !== 0;
         this.ctlr = value & (SWIE | STRE | STCLK | STIE | STE);
+        // SWIE is a level: manual 4.2 "after entering the software interrupt, software must clear it, otherwise it is triggered continuously"
         if ((this.ctlr & SWIE) !== 0) this.pfic.setPending(Irq.SWI);
+        else if (swieBefore) this.pfic.clearPending(Irq.SWI);
         this.baseCycle = this.ctx.cpu.cycles;
         this.schedule();
         break;

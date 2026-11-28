@@ -61,6 +61,8 @@ export class Gpio extends Peripheral32 {
   private readonly afLevel = new Int8Array(8).fill(-1);
   private readonly drivers: Array<PinDriver | null> = new Array<PinDriver | null>(8).fill(null);
   private readonly nets: Array<Net | null> = new Array<Net | null>(8).fill(null);
+  /** Called after a pin of this port changed what it drives (EXTI watches the chip's own pins too, §6.4). */
+  onPinChange: (() => void) | null = null;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -143,12 +145,17 @@ export class Gpio extends Peripheral32 {
     const ctx = this.ctx;
     const t = ctx.keyTimeNs();
     const seq = ctx.netSeq.value++;
+    let changed = false;
     for (let i = 0; i < 8; i++) {
       if ((mask & (1 << i)) === 0) continue;
       const d = this.drivers[i];
       if (!d) continue;
-      if (d.set(t, seq, this.driveState(i))) this.checkShort(i, t, seq);
+      if (d.set(t, seq, this.driveState(i))) {
+        changed = true;
+        this.checkShort(i, t, seq);
+      }
     }
+    if (changed) this.onPinChange?.();
   }
 
   /** Two strong drivers with different values on a net: short circuit (A-016); strict mode halts the chip (§6.3). */

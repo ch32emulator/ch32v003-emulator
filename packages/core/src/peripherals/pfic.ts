@@ -1,12 +1,33 @@
-// PFIC (QingKe V2 manual chapter 3.1, table 3-2). M2: register file, pending/enable
-// bookkeeping and the "something to take" flag for the CPU. VTF, nesting and HPE are M6.
+// PFIC (QingKe V2 manual chapter 3, tables 3-1 … 3-3; TRM 6.3 and 6.5.2; ZADANI.md §5.9, §5.10, §8.1).
+//
+// Registers: ISR (enable state), IPR (pending), ITHRESDR (threshold), CFGR (reset key), GISR (global state), VTFIDR /
+// VTFADDRR (two direct vector channels), IENR / IRER (enable set / clear), IPSR / IPRR (pending set / clear), IACTR
+// (active), IPRIOR (priorities), SCTLR (sleep control, events).
+//
+// Priority model (manual 3.1 IPRIOR, 3.3; A-035):
+//  - IPRIOR[7:6] is the priority, a smaller value is more urgent. Pending interrupts are served in the order
+//    (value, number). NMI (2) and EXC (3) are fixed at −2 and −1: above every programmable interrupt, no threshold.
+//  - ITHRESDR[7:6] ≠ 0: interrupts with a priority value ≥ threshold are not served.
+//  - Nesting needs INTSYSCR.INESTEN: bit 7 is then the preemption bit, an interrupt preempts the running one only
+//    when its preemption bit is smaller; at most two levels (exceptions count as levels). Without INESTEN nothing
+//    preempts (the core clears MIE on entry anyway).
+//
+// The CPU only tests the flags this class maintains in `Cpu` (`irqPending`, `irqNumber`, `wakePending`), ZADANI.md §5.9.
 import type { Peripheral } from '../bus/peripheral';
+import { INTSYSCR_INESTEN } from '../cpu/csr';
 import type { ChipContext } from './context';
 
 const IRQS = 256;
 const WORDS = IRQS / 32;
 /** `PFIC_CFGR` key (KEY3) that must accompany the SYSRESET bit (ch32fun.h:610–612, manual table PFIC_CFGR). */
 const KEY3 = 0xbeef;
+
+const SCTLR_SLEEPONEXIT = 1 << 1;
+const SCTLR_SLEEPDEEP = 1 << 2;
+const SCTLR_WFITOWFE = 1 << 3;
+const SCTLR_SEVONPEND = 1 << 4;
+const SCTLR_SETEVENT = 1 << 5;
+const SCTLR_SYSRESET = 0x8000_0000;
 
 export interface PficState {
   enabled: number[];
@@ -18,7 +39,10 @@ export interface PficState {
   vtfidr: number;
   vtfaddr: number[];
   sctlr: number;
-  activeIrq: number;
+  /** Interrupts being served, innermost last (M6; missing in snapshots of M2–M5: one level at most). */
+  levels?: number[];
+  /** Missing in snapshots of M2–M5. */
+  activeIrq?: number;
 }
 
 export class Pfic implements Peripheral {
@@ -35,8 +59,8 @@ export class Pfic implements Peripheral {
   private vtfidr = 0;
   private vtfaddr = new Uint32Array(2);
   private sctlr = 0;
-  /** Interrupt number being served (single level in M2; nesting is M6), or −1. */
-  private activeIrq = -1;
+  /** Interrupts being served, innermost last (at most 2 with nesting). */
+  private levels: number[] = [];
 
   constructor(private readonly ctx: ChipContext) {
     this.reset();
@@ -53,14 +77,20 @@ export class Pfic implements Peripheral {
     this.vtfidr = 0;
     this.vtfaddr.fill(0);
     this.sctlr = 0;
-    this.activeIrq = -1;
+    this.levels = [];
+    this.applySctlr();
     this.recompute();
   }
 
   // ------------------------------------------------- interface for peripherals
 
+  /** An interrupt request arrives (a peripheral sets its flag, or software writes IPSR). */
   setPending(n: number): void {
-    this.pending[n >> 5] = (this.pending[n >> 5]! | (1 << (n & 31))) >>> 0;
+    const bit = 1 << (n & 31);
+    const was = (this.pending[n >> 5]! & bit) !== 0;
+    this.pending[n >> 5] = (this.pending[n >> 5]! | bit) >>> 0;
+    // SEVONPEND: a NEW pending signal is an event, also of a disabled interrupt (manual 5.2, WFE wake-up (3))
+    if (!was && (this.sctlr & SCTLR_SEVONPEND) !== 0) this.ctx.cpu.eventLatch = true;
     this.recompute();
   }
 
@@ -77,53 +107,112 @@ export class Pfic implements Peripheral {
     return ((this.enabled[n >> 5]! >>> (n & 31)) & 1) !== 0;
   }
 
+  /** An event reaches the core (EXTI event line, SETEVENT): wakes a WFE (manual 5.2). */
+  signalEvent(): void {
+    this.ctx.cpu.eventLatch = true;
+    this.recompute();
+  }
+
   /** The CPU took interrupt `n`: it becomes active and its pending bit is cleared. */
   onInterruptTaken(n: number): void {
     this.pending[n >> 5] = (this.pending[n >> 5]! & ~(1 << (n & 31))) >>> 0;
     this.active[n >> 5] = (this.active[n >> 5]! | (1 << (n & 31))) >>> 0;
-    this.activeIrq = n;
+    this.levels.push(n);
     this.recompute();
   }
 
-  /** `mret` ended the service routine. */
-  onMret(): void {
-    if (this.activeIrq >= 0) {
-      const n = this.activeIrq;
+  /**
+   * `mret` ended the innermost context: interrupt `n`, or −1 for an exception handler. Returns true when the
+   * core must sleep now (SLEEPONEXIT after the last interrupt level, manual 5.2).
+   */
+  onMret(n: number): boolean {
+    let sleep = false;
+    if (n >= 0) {
       this.active[n >> 5] = (this.active[n >> 5]! & ~(1 << (n & 31))) >>> 0;
-      this.activeIrq = -1;
+      const k = this.levels.lastIndexOf(n);
+      if (k >= 0) this.levels.splice(k, 1);
+      sleep = this.levels.length === 0 && (this.sctlr & SCTLR_SLEEPONEXIT) !== 0 && this.ctx.cpu.trapStack.length === 0;
     }
     this.recompute();
+    return sleep;
+  }
+
+  /** Handler address of a VTF channel that serves interrupt `n`, or −1 (manual 3.5, ZADANI.md §5.9 bod 6). */
+  vtfTarget(n: number): number {
+    for (let ch = 0; ch < 2; ch++) {
+      const addr = this.vtfaddr[ch]!;
+      if ((addr & 1) !== 0 && ((this.vtfidr >>> (8 * ch)) & 0xff) === n) return (addr & ~1) >>> 0;
+    }
+    return -1;
+  }
+
+  /** Number of interrupts being served (0…2), for the UI and GISR. */
+  get nestLevel(): number {
+    return this.levels.length;
+  }
+
+  /** Priority of interrupt `n` as two bits (the value compared by priority and threshold). */
+  priorityOf(n: number): number {
+    return (this.prior[n]! & 0xc0) >> 6;
   }
 
   /** Recompute the flags the CPU tests between instructions (ZADANI.md §5.9 "Kontrola přerušení"). */
   recompute(): void {
     const cpu = this.ctx.cpu;
-    const sevonpend = (this.sctlr & 0x10) !== 0;
+    const nesting = (cpu.intsyscr & INTSYSCR_INESTEN) !== 0;
+    // The bar an interrupt must pass to preempt the innermost context (only while a context is active).
+    const stack = cpu.trapStack;
+    const depth = stack.length;
+    let canPreempt = true;
+    let topKey = Infinity;
+    if (depth > 0) {
+      const top = stack[depth - 1]!;
+      topKey = top < 0 ? -1 : top === 2 || top === 3 ? top - 4 : this.preemptKey(top, nesting);
+      canPreempt = nesting && depth < 2; // 2 levels at most, and only with INESTEN (manual 3.3, 3.4)
+    }
     let best = -1;
-    let bestPrio = 0x100;
+    let bestKey = 0x100;
     let wake = false;
     for (let w = 0; w < WORDS; w++) {
       const pend = this.pending[w]!;
       if (pend === 0) continue;
-      const mask = sevonpend ? pend : (pend & this.enabled[w]!) >>> 0;
-      if (mask !== 0) wake = true;
       const en = (pend & this.enabled[w]!) >>> 0;
       if (en === 0) continue;
+      wake = true;
       for (let b = 0; b < 32; b++) {
         if (((en >>> b) & 1) === 0) continue;
         const n = (w << 5) | b;
+        const fixed = n === 2 || n === 3; // NMI and EXC: above everything, no threshold (manual table 3-1)
         const prio = this.prior[n]! & 0xc0;
-        if (this.ithresdr !== 0 && prio >= this.ithresdr) continue; // priority value ≥ threshold: not executed
-        if (this.activeIrq >= 0 && n >= 4 && prio >= (this.prior[this.activeIrq]! & 0xc0)) continue; // no nesting in M2
-        if (prio < bestPrio || (prio === bestPrio && n < best)) {
+        if (!fixed && this.ithresdr !== 0 && prio >= this.ithresdr) continue; // priority value ≥ threshold: not served
+        if (depth > 0) {
+          if (!canPreempt && !(n === 2 && topKey > -2)) continue;
+          const key = fixed ? n - 4 : this.preemptKey(n, nesting);
+          if (!(key < topKey)) continue;
+        }
+        const order = fixed ? n - 4 : prio;
+        const total = order * 256 + n; // (priority, number) lexicographically; fixed ones are negative
+        if (best < 0 || total < bestKey) {
           best = n;
-          bestPrio = prio;
+          bestKey = total;
         }
       }
     }
     cpu.irqPending = best >= 0;
     cpu.irqNumber = best >= 0 ? best : 0;
     cpu.wakePending = wake;
+  }
+
+  /** Preemption level of an interrupt: bit 7 with nesting (manual IPRIOR), else the whole 2-bit priority. */
+  private preemptKey(n: number, nesting: boolean): number {
+    const p = this.prior[n]!;
+    return nesting ? (p >> 7) & 1 : (p & 0xc0) >> 6;
+  }
+
+  private applySctlr(): void {
+    const cpu = this.ctx.cpu;
+    cpu.wfiToWfe = (this.sctlr & SCTLR_WFITOWFE) !== 0;
+    cpu.sevOnPend = (this.sctlr & SCTLR_SEVONPEND) !== 0;
   }
 
   // ----------------------------------------------------------- bus interface
@@ -134,12 +223,15 @@ export class Pfic implements Peripheral {
     switch (off) {
       case 0x40: return this.ithresdr;
       case 0x48: return 0; // CFGR: write only (reads 0, KEYCODE is WO)
-      case 0x4c: // GISR
-        return ((this.pending.some((x) => x !== 0) ? 1 : 0) << 9) | ((this.activeIrq >= 0 ? 1 : 0) << 8) | (this.activeIrq >= 0 ? 1 : 0);
+      case 0x4c: {
+        // GISR: GPENDSTA bit 9, GACTSTA bit 8, NESTSTA [7:0] = 0x01 (level 1) / 0x03 (level 2) (manual 3.1)
+        const lv = this.levels.length;
+        return ((this.pending.some((x) => x !== 0) ? 1 : 0) << 9) | ((lv > 0 ? 1 : 0) << 8) | (lv >= 2 ? 3 : lv);
+      }
       case 0x50: return this.vtfidr;
       case 0x60: return this.vtfaddr[0]!;
       case 0x64: return this.vtfaddr[1]!;
-      case 0xd10: return this.sctlr & ~(1 << 31);
+      case 0xd10: return this.sctlr & (SCTLR_SLEEPONEXIT | SCTLR_SLEEPDEEP | SCTLR_WFITOWFE | SCTLR_SEVONPEND); // SETEVENT and SYSRESET are WO
     }
     if (off >= 0x100 && off < 0x120) return 0; // IENR: write only
     if (off >= 0x180 && off < 0x1a0) return 0; // IRER: write only
@@ -186,8 +278,7 @@ export class Pfic implements Peripheral {
       this.recompute();
     } else if (off >= 0x200 && off < 0x220) {
       const w = (off - 0x200) >> 2;
-      this.pending[w] = (this.pending[w]! | value) >>> 0;
-      this.recompute();
+      for (let b = 0; b < 32; b++) if ((value >>> b) & 1) this.setPending((w << 5) | b);
     } else if (off >= 0x280 && off < 0x2a0) {
       const w = (off - 0x280) >> 2;
       this.pending[w] = (this.pending[w]! & ~value) >>> 0;
@@ -205,11 +296,14 @@ export class Pfic implements Peripheral {
     } else if (off === 0x50) {
       this.vtfidr = value & 0xffff;
     } else if (off === 0x60 || off === 0x64) {
-      this.vtfaddr[(off - 0x60) >> 2] = value & ~0; // bit 0 = channel enable, [31:1] address
+      this.vtfaddr[(off - 0x60) >> 2] = value; // bit 0 = channel enable, [31:1] address
     } else if (off === 0xd10) {
-      this.sctlr = value & 0x3e; // WFITOWFE(3) SLEEPDEEP(2) SLEEPONEXIT(1) SEVONPEND(4) SETEVENT(5)
+      this.sctlr = value & (SCTLR_SLEEPONEXIT | SCTLR_SLEEPDEEP | SCTLR_WFITOWFE | SCTLR_SEVONPEND); // SETEVENT is a command, not a state
+      if (value & SCTLR_SETEVENT) this.ctx.cpu.eventLatch = true; // sets the event register (manual 3.1 SCTLR bit 5)
+      if ((this.sctlr & SCTLR_SLEEPDEEP) !== 0) this.ctx.warn('W-SLEEPDEEP', 'PFIC_SCTLR.SLEEPDEEP is set: deep sleep behaves like sleep until the PWR peripheral exists (M14)');
+      this.applySctlr();
       this.recompute();
-      if (value & 0x80000000) this.ctx.requestReset('software'); // SYSRESET, no key (manual)
+      if (value & SCTLR_SYSRESET) this.ctx.requestReset('software'); // SYSRESET, no key (manual)
     }
     // other registers (ISR, IPR, IACTR, GISR) are read-only
   }
@@ -251,7 +345,7 @@ export class Pfic implements Peripheral {
       vtfidr: this.vtfidr,
       vtfaddr: Array.from(this.vtfaddr),
       sctlr: this.sctlr,
-      activeIrq: this.activeIrq,
+      levels: [...this.levels],
     };
   }
 
@@ -265,8 +359,9 @@ export class Pfic implements Peripheral {
     this.cfgr = s.cfgr;
     this.vtfidr = s.vtfidr;
     this.vtfaddr.set(s.vtfaddr);
-    this.sctlr = s.sctlr;
-    this.activeIrq = s.activeIrq;
+    this.sctlr = s.sctlr & (SCTLR_SLEEPONEXIT | SCTLR_SLEEPDEEP | SCTLR_WFITOWFE | SCTLR_SEVONPEND);
+    this.levels = s.levels ? [...s.levels] : s.activeIrq !== undefined && s.activeIrq >= 0 ? [s.activeIrq] : [];
+    this.applySctlr();
     this.recompute();
   }
 }

@@ -25,6 +25,10 @@ export abstract class HistoryDriver implements NetDriver {
     return this.history.stateAt(t, index, seq);
   }
   abstract validAt(t: number, index: number, seq: number): boolean;
+  nextChangeAtOrAfter(t: number): number {
+    return this.history.firstTimeAtOrAfter(t);
+  }
+  abstract coveredUntilNs(): number;
   forEachChange(t0: number, t1: number, f: (t: number, index: number, seq: number) => void): void {
     this.history.forEachBetween(t0, t1, (t, i, s) => f(t, i, s));
   }
@@ -62,6 +66,9 @@ export class PinDriver extends HistoryDriver {
     // everything with a smaller key than the chip's next access has been executed
     return compareKeys(this.progress.keyTimeNs(), this.source, this.progress.seq(), t, index, seq) >= 0;
   }
+  coveredUntilNs(): number {
+    return this.progress.keyTimeNs();
+  }
 }
 
 /**
@@ -88,6 +95,9 @@ export class BoundaryDriver extends HistoryDriver {
   validAt(t: number, index: number, seq: number): boolean {
     return compareKeys(this.batchEnd(), -1, 0, t, index, seq) >= 0;
   }
+  coveredUntilNs(): number {
+    return this.batchEnd();
+  }
   override saveState(): HistoryState & { seq: number } {
     return { ...this.history.saveState(), seq: this.seq };
   }
@@ -111,6 +121,12 @@ export class ConstantDriver implements NetDriver {
   validAt(): boolean {
     return true;
   }
+  nextChangeAtOrAfter(): number {
+    return Infinity;
+  }
+  coveredUntilNs(): number {
+    return Infinity;
+  }
   forEachChange(): void {}
   trim(): void {}
 }
@@ -127,15 +143,22 @@ export class WaveformDriver implements NetDriver {
     private readonly levelAt: (t: number) => 0 | 1,
     private readonly nextEdgeAfter: (t: number) => number,
   ) {}
-  stateAt(t: number, index: number): number {
-    // An edge at time t has the key (t, source, 0): a read at exactly t does not see it when its own index is
-    // not larger than the component's (every chip index is smaller: component indices follow the chips, §6.2).
+  stateAt(t: number, index: number, seq: number): number {
+    // An edge at time t has the key (t, source, 0). A read sees it only when its own key is larger: a larger index, or the
+    // same index with a larger order (the waveform extraction reads "just behind" the change with order + 1). Every chip
+    // index is smaller than the component's, so a chip reading at exactly t does not see the edge (§6.2).
     let lv = this.levelAt(t);
-    if (index <= this.source && lv !== this.levelAt(t - 1)) lv = this.levelAt(t - 1);
+    if ((index < this.source || (index === this.source && seq <= 0)) && lv !== this.levelAt(t - 1)) lv = this.levelAt(t - 1);
     return lv ? Drive.HIGH : Drive.LOW;
   }
   validAt(): boolean {
     return true;
+  }
+  nextChangeAtOrAfter(t: number): number {
+    return this.levelAt(t) !== this.levelAt(t - 1) ? t : this.nextEdgeAfter(t);
+  }
+  coveredUntilNs(): number {
+    return Infinity;
   }
   forEachChange(t0: number, t1: number, f: (t: number, index: number, seq: number) => void): void {
     let t = this.levelAt(t0) !== this.levelAt(t0 - 1) ? t0 : this.nextEdgeAfter(t0);

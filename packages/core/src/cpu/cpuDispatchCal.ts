@@ -665,7 +665,9 @@ export function runCal(cpu: Cpu, _limit: number): number {
         continue;
       case 46: // MRET
         cpu.pc = pc;
-        cpu.mret();
+        cpu.cycles = cycles;
+        cpu.mret(); // may add the HPE epilogue cycles and put the core to sleep (SLEEPONEXIT)
+        cycles = cpu.cycles;
         next = cpu.pc;
         stopAt = cpu.calcStop();
         break;
@@ -674,7 +676,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
         cycles += cyc;
         cpu.pc = pc;
         cpu.cycles = cycles;
-        if (!cpu.wakePending && !(cpu.irqPending && cpu.mie !== 0)) cpu.state = CpuState.SLEEP;
+        cpu.wfi(); // sleeps unless a wake-up condition exists (WFE: event register)
         stopAt = -1; // visit service(): it handles sleep and pending interrupts
         continue;
       case 48: // FENCE

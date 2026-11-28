@@ -11,6 +11,7 @@ import {
   CSR,
   Cause,
   EXC_VECTOR,
+  INTSYSCR_HWSTKEN,
   INTSYSCR_INESTEN,
   INTSYSCR_STORED_MASK,
   MARCHID_VALUE,
@@ -26,6 +27,9 @@ import {
 } from './csr';
 import { Decoded, decode } from './decode';
 import { Op, OP_CLASS, OpClass, SINK } from './ops';
+
+/** Registers stacked by HPE, in stack order from N−4 downwards (manual table 3-3): x1, x5, x6, x7, x10–x15. */
+const HPE_REGS: readonly number[] = [1, 5, 6, 7, 10, 11, 12, 13, 14, 15];
 
 export const CpuState = { RUNNING: 0, SLEEP: 1, HALTED: 2 } as const;
 export const HaltReason = {
@@ -89,6 +93,11 @@ export interface CpuSnapshot {
   readonly bpSkipPc: number;
   /** The chip was asleep (`wfi`) when it was halted: it falls asleep again on resume. */
   readonly resumeSleep?: boolean;
+  /** Entered exception / interrupt contexts (interrupt number, −1 for an exception), innermost last (M6). */
+  readonly trapStack?: number[];
+  /** WFE event register and the kind of the current sleep (M6). */
+  readonly eventLatch?: boolean;
+  readonly sleepWfe?: boolean;
 }
 
 /** A hot loop (`runFast`: instruction model, `runCal`: calibrated model; ZADANI.md §5.7). */
@@ -133,8 +142,32 @@ export class Cpu {
   wakePending = false;
   /** Called when an interrupt is taken (the controller marks it active). */
   interruptAck: ((irq: number) => void) | null = null;
-  /** Called by `mret` after the PC/MIE update (the controller ends the service routine). */
-  mretHook: (() => void) | null = null;
+  /**
+   * Called by `mret` after the PC/MIE update with the interrupt that ended (−1: an exception or nothing
+   * was left); the controller ends the service routine. Returns true when the core must go to sleep
+   * (SLEEPONEXIT after the last level, ZADANI.md §5.9, §5.10).
+   */
+  mretHook: ((irq: number) => boolean) | null = null;
+  /** Direct handler address of `irq` when a VTF channel serves it, else −1 (ZADANI.md §5.9 bod 6). */
+  vtfLookup: ((irq: number) => number) | null = null;
+  /** The interrupt controller must recompute (INTSYSCR changed: nesting rules). */
+  recomputeHook: (() => void) | null = null;
+  /**
+   * Entered exception / interrupt contexts, innermost last: the interrupt number, or −1 for a synchronous
+   * exception (§5.9: `mret` ends the innermost one; at most 2 levels nest, manual chapter 3.3).
+   */
+  trapStack: number[] = [];
+  /** WFE event register: set by SETEVENT, EXTI events, SEVONPEND (manual chapter 5.2); consumed by WFE. */
+  eventLatch = false;
+  /** `PFIC_SCTLR.WFITOWFE`: a `wfi` is executed as WFE. */
+  wfiToWfe = false;
+  /** `PFIC_SCTLR.SEVONPEND`. */
+  sevOnPend = false;
+  /** The current sleep was entered like a WFE (it is also woken by the event register). */
+  sleepWfe = false;
+  /** Number of interrupt entries so far and the PC of the last one (single-stepping counts entry + first instruction as one step). */
+  irqEntries = 0;
+  irqEntryPc = -1;
 
   /** Address of a breakpoint that must be ignored once when resuming from it. */
   bpSkipPc = -1;
@@ -198,6 +231,9 @@ export class Cpu {
     this.intsyscr = 0;
     this.irqPending = false;
     this.wakePending = false;
+    this.trapStack = [];
+    this.eventLatch = false;
+    this.sleepWfe = false;
     this.bpSkipPc = -1;
     this.resumeSleep = false;
     this.timing.resetFetch();
@@ -251,8 +287,12 @@ export class Cpu {
       if (this.state === CpuState.HALTED) return StopReason.HALTED;
       if (this.cycles >= this.sched.nextCycle) this.sched.runDue(this.cycles);
       if (this.state === CpuState.SLEEP) {
-        if (this.wakePending || (this.irqPending && this.mie !== 0)) {
+        if (this.wakeCondition()) {
+          // wake-up: the event register is consumed by the sleep that it ended (manual chapter 5.2)
+          if (this.eventLatch && (this.sleepWfe || this.sevOnPend)) this.eventLatch = false;
           this.state = CpuState.RUNNING;
+          this.sleepWfe = false;
+          this.cycles += this.timing.irqWakeCycles;
         } else {
           const next = this.sched.nextCycle;
           const target = next < limit ? next : limit;
@@ -273,11 +313,36 @@ export class Cpu {
     }
   }
 
+  /** A sleeping core wakes on an enabled pending interrupt, or on the event register (WFE, or SEVONPEND). */
+  private wakeCondition(): boolean {
+    return this.wakePending || (this.irqPending && this.mie !== 0) || (this.eventLatch && (this.sleepWfe || this.sevOnPend));
+  }
+
+  /**
+   * `wfi` (manual chapter 5): sleep until a wake-up condition. With `PFIC_SCTLR.WFITOWFE` the instruction acts as
+   * WFE: an event that is already registered is consumed and the core does not sleep at all (ch32fun `__WFE`
+   * relies on it: SETEVENT, then two `wfi`). Called with `pc` already behind the `wfi`.
+   */
+  wfi(): void {
+    if (this.wfiToWfe && this.eventLatch) {
+      this.eventLatch = false;
+      return;
+    }
+    this.sleepWfe = this.wfiToWfe;
+    if (this.wakeCondition()) {
+      if (this.eventLatch && (this.sleepWfe || this.sevOnPend)) this.eventLatch = false;
+      return;
+    }
+    this.state = CpuState.SLEEP;
+  }
+
   private takeInterrupt(): void {
     const n = this.irqNumber;
     this.irqPending = false;
     this.wakePending = false;
     this.trap(n, true, 0);
+    this.irqEntries++;
+    this.irqEntryPc = this.pc;
     this.interruptAck?.(n);
   }
 
@@ -287,34 +352,90 @@ export class Cpu {
    * Enter an exception or interrupt (ZADANI.md §5.9, manual chapter 2.2).
    * For exceptions `pc` is the faulting instruction; for interrupts the caller
    * has already advanced `pc` to the next unexecuted instruction.
+   *
+   * Interrupts additionally: MIE stays set while the nesting level is below the last one (INESTEN, manual 2.2 bod 3,
+   * levels counted over exceptions and interrupts), HPE stacks 10 registers (HWSTKEN, manual 3.4) and the
+   * entry costs `irq.entry.*` cycles (§5.11.1 bod 5).
    */
   trap(cause: number, isInterrupt: boolean, tval: number): void {
+    const outerMepc = this.mepc; // the return address of the interrupted handler (HPE keeps it in the frame)
     this.mepc = this.pc & ~1;
     this.mcause = isInterrupt ? (0x8000_0000 | cause) >>> 0 : cause;
     this.mtval = tval >>> 0;
     this.mpie = this.mie;
-    // Without nesting MIE is cleared; with INESTEN the exact rule (cleared only
-    // before the last nesting level) is completed together with the PFIC in M6.
-    if ((this.intsyscr & INTSYSCR_INESTEN) === 0) this.mie = 0;
+    // Without nesting MIE is cleared; with INESTEN it stays set until the last of two levels is entered.
+    const levelAfter = this.trapStack.length + 1;
+    if ((this.intsyscr & INTSYSCR_INESTEN) === 0 || levelAfter >= 2) this.mie = 0;
+    this.trapStack.push(isInterrupt ? cause : -1);
     this.mppop = this.mpop;
-    this.mpop = 0; // HPE "stack-out" flag of the entered interrupt: M6
+    this.mpop = 0;
     if (this.state === CpuState.SLEEP) this.state = CpuState.RUNNING;
+    let extra = 0;
+    if (isInterrupt) {
+      const t = this.timing;
+      extra = t.irqEntryBase;
+      if ((this.intsyscr & INTSYSCR_HWSTKEN) !== 0) {
+        this.hpePush(outerMepc);
+        this.mpop = 1; // the entered interrupt must be unstacked by mret
+        extra += t.hpePushCycles;
+      }
+      const vtf = this.vtfLookup === null ? -1 : this.vtfLookup(cause);
+      if (vtf >= 0) {
+        this.pc = vtf >>> 0; // VTF: the handler address comes from the PFIC, whatever mtvec says (§5.9 bod 6)
+        extra += t.irqEntryVtf + this.entryFlashCycles();
+        this.cycles += extra;
+        return;
+      }
+    }
     const mtvec = this.mtvec;
     const base = mtvec & ~3;
     if ((mtvec & 1) === 0) {
       this.pc = base >>> 0; // MODE0 = 0: unified entry
-      return;
-    }
-    // MODE0 = 1: base + 4 × n; synchronous exceptions use entry 3 (EXC), §5.9 bod 6.
-    const n = isInterrupt ? cause : EXC_VECTOR;
-    const entry = (base + 4 * n) >>> 0;
-    if ((mtvec & 2) === 0) {
-      this.pc = entry; // MODE1 = 0: the entry holds an instruction
     } else {
-      // MODE1 = 1: the entry holds the absolute address of the handler.
-      this.pc = (this.bus.read(entry, 4) & ~1) >>> 0;
+      // MODE0 = 1: base + 4 × n; synchronous exceptions use entry 3 (EXC), §5.9 bod 6.
+      const n = isInterrupt ? cause : EXC_VECTOR;
+      const entry = (base + 4 * n) >>> 0;
+      if ((mtvec & 2) === 0) {
+        this.pc = entry; // MODE1 = 0: the entry holds an instruction
+      } else {
+        // MODE1 = 1: the entry holds the absolute address of the handler.
+        this.pc = (this.bus.read(entry, 4) & ~1) >>> 0;
+        if (isInterrupt) extra += this.timing.irqEntryVectorAbs;
+      }
     }
-    // VTF (direct vector addresses) is handled by the PFIC in M6.
+    if (isInterrupt) extra += this.entryFlashCycles();
+    this.cycles += extra;
+  }
+
+  /** `irq.entry.flash` when the handler starts in flash (alias 0x0 or 0x0800_0000), else 0. */
+  private entryFlashCycles(): number {
+    const pc = this.pc;
+    return pc < FLASH_SIZE || ((pc - FLASH_BASE) >>> 0) < FLASH_SIZE ? this.timing.irqEntryFlash : 0;
+  }
+
+  /**
+   * HPE prologue (manual 3.4, table 3-3): x1, x5, x6, x7, x10–x15 go to N−4 … N−40 of the user stack and SP becomes N−48.
+   * The word at N−44 receives the `mepc` of the interrupted context (the previous value of the CSR) so that a nested
+   * interrupt does not destroy the return address of the outer one (A-034); N−48 is left untouched.
+   */
+  private hpePush(outerMepc: number): void {
+    const regs = this.regs;
+    const n = regs[2]! >>> 0;
+    const bus = this.bus;
+    for (let k = 0; k < HPE_REGS.length; k++) bus.write((n - 4 - 4 * k) >>> 0, 4, regs[HPE_REGS[k]!]!);
+    bus.write((n - 44) >>> 0, 4, outerMepc);
+    regs[2] = (n - 48) | 0;
+  }
+
+  /** HPE epilogue of `mret`: the inverse of `hpePush`. */
+  private hpePop(): void {
+    const regs = this.regs;
+    const bus = this.bus;
+    const sp = regs[2]! >>> 0;
+    const n = (sp + 48) >>> 0;
+    for (let k = 0; k < HPE_REGS.length; k++) regs[HPE_REGS[k]!] = bus.read((n - 4 - 4 * k) >>> 0, 4) | 0;
+    this.mepc = bus.read((n - 44) >>> 0, 4) & ~1;
+    regs[2] = n | 0;
   }
 
   /** Raise a synchronous exception at the current PC and charge its entry cost (timing model). */
@@ -349,14 +470,26 @@ export class Cpu {
     this.haltReason = HaltReason.NONE;
   }
 
-  /** `mret`: PC ← mepc, MIE ← MPIE, MPOP ← MPPOP (ZADANI.md §5.9; HPE restore and PFIC notification: M6). */
+  /**
+   * `mret`: PC ← mepc, MIE ← MPIE, MPOP ← MPPOP (ZADANI.md §5.9). The innermost context ends: HPE restores the
+   * registers when the interrupt was stacked (MPOP), the interrupt controller ends the service routine and
+   * `SLEEPONEXIT` puts the core to sleep after the last level (§5.10). Adds `irq.hpe.pop` cycles to `cycles`.
+   */
   mret(): void {
     this.pc = this.mepc >>> 0;
+    const ended = this.trapStack.length > 0 ? this.trapStack.pop()! : -1;
+    if (this.mpop !== 0) {
+      this.hpePop();
+      this.cycles += this.timing.hpePopCycles;
+    }
     this.mie = this.mpie;
     this.mpie = 1; // A-029: standard RISC-V (the manual only says MIE is restored)
     this.mpop = this.mppop;
     this.mppop = 0;
-    this.mretHook?.();
+    if (this.mretHook?.(ended) === true) {
+      this.sleepWfe = false;
+      this.state = CpuState.SLEEP;
+    }
   }
 
   // ----------------------------------------------------------------- CSR
@@ -446,6 +579,7 @@ export class Cpu {
       case CSR.INTSYSCR:
         // bits 3:0 stored (bit 3 is reserved but written by ch32fun, A-004); bits 31:4 read as 0.
         this.intsyscr = v & INTSYSCR_STORED_MASK;
+        this.recomputeHook?.(); // the nesting rules of the interrupt controller depend on INESTEN
         return true;
       case CSR.DBGMCU_CR:
         this.dbgmcuCr = v >>> 0;
@@ -626,6 +760,9 @@ export class Cpu {
       irqNumber: this.irqNumber,
       bpSkipPc: this.bpSkipPc,
       resumeSleep: this.resumeSleep,
+      trapStack: [...this.trapStack],
+      eventLatch: this.eventLatch,
+      sleepWfe: this.sleepWfe,
     };
   }
 
@@ -655,6 +792,9 @@ export class Cpu {
     this.irqNumber = s.irqNumber;
     this.bpSkipPc = s.bpSkipPc;
     this.resumeSleep = s.resumeSleep ?? false;
+    this.trapStack = s.trapStack ? [...s.trapStack] : [];
+    this.eventLatch = s.eventLatch ?? false;
+    this.sleepWfe = s.sleepWfe ?? false;
     // (the timing model state is restored by the machine)
     // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
     this.bus.cache.clear();

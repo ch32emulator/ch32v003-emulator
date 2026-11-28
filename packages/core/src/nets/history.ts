@@ -86,6 +86,12 @@ export class History {
     return k === 0 ? this.base : this.st[k - 1]!;
   }
 
+  /** Time of the first change at or after `t`, or Infinity. */
+  firstTimeAtOrAfter(t: number): number {
+    const k = this.lowerBound(t, -1, -1);
+    return k < this.n ? this.t[k]! : Infinity;
+  }
+
   /** Visit the changes with `t0 <= time < t1` in key order. */
   forEachBetween(t0: number, t1: number, f: (t: number, index: number, seq: number, state: number) => void): void {
     for (let k = this.lowerBound(t0, -1, -1); k < this.n && this.t[k]! < t1; k++) f(this.t[k]!, this.i[k]!, this.s[k]!, this.st[k]!);

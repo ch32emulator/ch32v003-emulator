@@ -84,6 +84,12 @@ class TestDriver implements NetDriver {
   validAt(t: number, i: number, s: number): boolean {
     return compareKeys(this.progress[0], this.progress[1], this.progress[2], t, i, s) >= 0;
   }
+  nextChangeAtOrAfter(t: number): number {
+    return this.history.firstTimeAtOrAfter(t);
+  }
+  coveredUntilNs(): number {
+    return this.progress[0];
+  }
   forEachChange(t0: number, t1: number, f: (t: number, i: number, s: number) => void): void {
     this.history.forEachBetween(t0, t1, (t, i, s) => f(t, i, s));
   }
@@ -212,10 +218,13 @@ describe('drivers', () => {
 
   it('WaveformDriver: an edge at time T is not seen by a read at exactly T by a lower index, but by a later one', () => {
     const wf = new WaveformDriver('g', 2, (t) => (t >= 100 ? 1 : 0), (t) => (t < 100 ? 100 : Infinity));
-    expect(wf.stateAt(99, 0)).toBe(Drive.LOW);
-    expect(wf.stateAt(100, 0)).toBe(Drive.LOW);
-    expect(wf.stateAt(101, 0)).toBe(Drive.HIGH);
-    expect(wf.stateAt(100, 3)).toBe(Drive.HIGH);
+    expect(wf.stateAt(99, 0, 0)).toBe(Drive.LOW);
+    expect(wf.stateAt(100, 0, 0)).toBe(Drive.LOW);
+    expect(wf.stateAt(101, 0, 0)).toBe(Drive.HIGH);
+    expect(wf.stateAt(100, 3, 0)).toBe(Drive.HIGH);
+    // the key of the edge is (100, 2, 0): the same index with a larger order sees it, with order 0 it does not
+    expect(wf.stateAt(100, 2, 0)).toBe(Drive.LOW);
+    expect(wf.stateAt(100, 2, 1)).toBe(Drive.HIGH);
     const seen: number[] = [];
     wf.forEachChange(0, 1000, (t) => seen.push(t));
     expect(seen).toEqual([100]);

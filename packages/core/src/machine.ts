@@ -12,9 +12,11 @@ import { parseElf } from './loader/elf';
 import type { LoadedElf } from './loader/elf';
 import { ChipDebug } from './debug/chipDebug';
 import { DEFAULT_DEBUG_HOST_DELAY_CYCLES, DebugModule } from './peripherals/debugmod';
-import { EventKind } from './peripherals/context';
+import { EventKind, Irq } from './peripherals/context';
 import type { ChipContext } from './peripherals/context';
+import { Afio } from './peripherals/afio';
 import { Esig } from './peripherals/esig';
+import { Exti } from './peripherals/exti';
 import { Exten } from './peripherals/exten';
 import { Gpio } from './peripherals/gpio';
 import type { PortName } from './peripherals/gpio';
@@ -95,6 +97,8 @@ export class Machine {
   readonly debugmod: DebugModule;
   readonly esig: Esig;
   readonly exten: Exten;
+  readonly afio: Afio;
+  readonly exti: Exti;
   /** GPIO ports A, C, D (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
   readonly gpio: Readonly<Record<PortName, Gpio>>;
   /** The nets this chip is on: the board's, or a private set of one-pin nets for a lone chip. */
@@ -142,6 +146,7 @@ export class Machine {
       strict: config.strict ?? false,
       setHclk: (hz) => {
         this.time.setFrequency(this.cpu.cycles, hz);
+        this.exti?.onClockChange(); // looks planned with the old time base must be moved
         // a run that is limited by board time must end at the same instant under the new frequency
         if (this.timeLimitNs !== null) this.cpu.runLimit = this.time.firstCycleAtOrAfter(this.timeLimitNs);
       },
@@ -164,6 +169,8 @@ export class Machine {
     this.flashRegs = new FlashRegs(this.ctx);
     const apb2 = () => this.rcc.apb2pcenr;
     this.gpio = { A: new Gpio(this.ctx, 'A', apb2), C: new Gpio(this.ctx, 'C', apb2), D: new Gpio(this.ctx, 'D', apb2) };
+    this.afio = new Afio(this.ctx, apb2);
+    this.exti = new Exti(this.ctx, this.pfic, this.afio, apb2);
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
@@ -173,7 +180,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -181,6 +188,8 @@ export class Machine {
       { key: 'flash', p: this.flashRegs },
       { key: 'debugmod', p: this.debugmod },
       { key: 'exten', p: this.exten },
+      { key: 'afio', p: this.afio },
+      { key: 'exti', p: this.exti },
       { key: 'gpioA', p: this.gpio.A },
       { key: 'gpioC', p: this.gpio.C },
       { key: 'gpioD', p: this.gpio.D },
@@ -188,8 +197,18 @@ export class Machine {
 
     this.flashRegs.onLatency = (latency) => this.timing.setFlashLatency(latency);
     this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : 'software'));
-    this.cpu.interruptAck = (n) => this.pfic.onInterruptTaken(n);
-    this.cpu.mretHook = () => this.pfic.onMret();
+    this.cpu.interruptAck = (n) => {
+      this.pfic.onInterruptTaken(n);
+      if (n === Irq.SWI) this.systick.onSwiTaken();
+    };
+    this.cpu.mretHook = (n) => {
+      const sleep = this.pfic.onMret(n);
+      if (n >= 0) this.exti.onInterruptReturn(n);
+      return sleep;
+    };
+    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.onPinChange = () => this.exti.onLocalChange();
+    this.cpu.vtfLookup = (n) => this.pfic.vtfTarget(n);
+    this.cpu.recomputeHook = () => this.pfic.recompute();
 
     // the time base starts at the reset HCLK
     this.time.setFrequency(0, this.rcc.hclkHz());
@@ -276,6 +295,8 @@ export class Machine {
     this.systick.reset();
     this.flashRegs.reset();
     this.exten.reset();
+    this.afio.reset();
+    this.exti.reset();
     this.rcc.powerOn();
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
   }
@@ -288,6 +309,8 @@ export class Machine {
     this.systick.reset();
     this.flashRegs.reset();
     this.exten.reset();
+    this.afio.reset();
+    this.exti.reset();
     this.rcc.reset(source);
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
@@ -297,6 +320,7 @@ export class Machine {
 
   /** Board-independent run until `limitCycle` (ZADANI.md §5.12). */
   runUntil(limitCycle: number): RunResult {
+    this.exti.onRunStart();
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {
@@ -354,6 +378,7 @@ export class Machine {
     const cpu = this.cpu;
     if (cpu.state === CpuState.HALTED) cpu.resume();
     const idleLimit = this.time.firstCycleAtOrAfter(this.timeNs + maxIdleNs);
+    let entries = cpu.irqEntries;
     for (;;) {
       const wasAsleep = cpu.state === CpuState.SLEEP;
       const pc0 = cpu.pc;
@@ -382,6 +407,10 @@ export class Machine {
         if (cpu.stallStart > 0) continue;
       } else if (wasAsleep && cpu.state === CpuState.SLEEP && cpu.pc === pc0) {
         continue; // idled without executing anything: look again
+      } else if (cpu.irqEntries !== entries && cpu.pc === cpu.irqEntryPc) {
+        // an interrupt entry used up the budget: the first instruction of the handler belongs to this step (A-033)
+        entries = cpu.irqEntries;
+        continue;
       }
       cpu.halt(HaltReason.STEP);
       return { reason: 'halted', haltReason: HaltReason.STEP };

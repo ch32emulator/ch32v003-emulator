@@ -42,6 +42,10 @@ export const EventKind = {
   CHIP_RESET: 6,
   /** The emulated debug host fetches the printf data and acknowledges (ZADANI.md §8.1). */
   DEBUG_HOST_ACK: 7,
+  /** EXTI: look at the history of the watched nets up to now and plan the next edge (M6). */
+  EXTI_PLAN: 8,
+  /** EXTI: the flag of line `targetId` is set (an edge has passed the input synchronizer). */
+  EXTI_FLAG: 9,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */

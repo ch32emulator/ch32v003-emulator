@@ -58,6 +58,16 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   // §5.11.1 bod 6: inputs (A-010)
   p('sync.gpio.indr', 'cycles between a change of the level on a pin and its visibility in GPIOx_INDR (input synchronizer)'),
   p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill)'),
+  // §5.11.1 bod 5: interrupts (M6)
+  p('irq.entry.base', 'cycles from taking an interrupt to the redirect of the fetch stream (every entry mode), without vector read and handler fetch'),
+  p('irq.entry.vector.abs', 'extra cycles when the vector table holds absolute addresses (mtvec MODE1 = 1): the table read'),
+  p('irq.entry.flash', 'extra cycles when the first instruction of the handler is fetched from flash (not from SRAM): random access to the flash after the redirect'),
+  p('irq.entry.vtf', 'extra cycles of an interrupt entered through a VTF channel'),
+  p('irq.hpe.push', 'extra cycles of the hardware prologue (HPE stacking of 10 registers)'),
+  p('irq.hpe.pop', 'extra cycles of the hardware epilogue (HPE restore of 10 registers) in mret'),
+  p('irq.wake', 'cycles from a wake-up condition to the first action of the core after wfi'),
+  // §5.11.1 bod 6: inputs (M6)
+  p('sync.exti', 'cycles between a change of the level on a pin and the setting of the EXTI flag'),
 ];
 
 export const TIMING_PARAM_IDS: ReadonlySet<string> = new Set(TIMING_PARAMS.map((x) => x.id));

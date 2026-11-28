@@ -24,6 +24,12 @@ class BehindDriver implements NetDriver {
   validAt(t: number, i: number, s: number): boolean {
     return compareKeys(this.progress[0], this.progress[1], this.progress[2], t, i, s) >= 0;
   }
+  nextChangeAtOrAfter(): number {
+    return Infinity;
+  }
+  coveredUntilNs(): number {
+    return this.progress[0];
+  }
   forEachChange(): void {}
   trim(): void {}
 }

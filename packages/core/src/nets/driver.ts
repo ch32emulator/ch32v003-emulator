@@ -14,6 +14,16 @@ export interface NetDriver {
    * its state from the history (ZADANI.md §6.4 pravidlo 1). Pure.
    */
   validAt(t: number, index: number, seq: number): boolean;
+  /**
+   * Board time (ns) of the first change at or after `t` known so far, or Infinity. Changes the owner has not
+   * produced yet (a running chip) are not known (§6.4 pravidlo 4: the reader derives events only from covered history).
+   */
+  nextChangeAtOrAfter(t: number): number;
+  /**
+   * Board time (ns) up to which (exclusive) the history of this driver is complete: nothing can still be added
+   * before it. Infinity for constants and pure functions of time (§6.3, §6.4 pravidlo 2).
+   */
+  coveredUntilNs(): number;
   /** Visit the key of every change with `t0 <= time < t1`. */
   forEachChange(t0: number, t1: number, f: (t: number, index: number, seq: number) => void): void;
   /** Drop history before `beforeNs`. */
