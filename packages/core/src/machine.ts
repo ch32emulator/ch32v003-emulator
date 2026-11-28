@@ -151,7 +151,10 @@ export class Machine {
         this.exti?.onClockChange(); // looks planned with the old time base must be moved
         this.usart?.onClockChange();
         // a run that is limited by board time must end at the same instant under the new frequency
-        if (this.timeLimitNs !== null) this.cpu.runLimit = this.time.firstCycleAtOrAfter(this.timeLimitNs);
+        if (this.timeLimitNs !== null) {
+          this.cpu.runLimit = this.time.firstCycleAtOrAfter(this.timeLimitNs);
+          if (this.cpu.eventLimit !== Infinity) this.cpu.eventLimit = this.cpu.runLimit;
+        }
       },
       requestReset: (source) => this.sched.schedule(this.cpu.cycles, EventKind.CHIP_RESET, 0, RESET_SOURCE[source]),
       cycleAfterNs: (ns) => this.time.firstCycleAtOrAfter(this.time.timeOf(this.cpu.cycles) + ns),
@@ -159,6 +162,7 @@ export class Machine {
       nets: this.nets,
       netSeq: this.netSeq,
       keyTimeNs: () => this.time.timeOf(this.cpu.cycles),
+      progressNs: () => this.progressNs(),
       shortCircuit: (message) => {
         this.warnings.warn('A-016', message, config.chipId, this.cpu.pc);
         // strict mode: the instruction completes, then the chip halts with reason FAULT (ZADANI.md §6.3, §11)
@@ -356,13 +360,39 @@ export class Machine {
    * (T, −∞) of ZADANI.md §6.2). The cycle limit is derived by the exact inverse of the time
    * conversion and re-derived whenever HCLK changes during the run.
    */
-  runUntilNs(limitNs: number): RunResult {
+  runUntilNs(limitNs: number, opts: { cutEvents?: boolean } = {}): RunResult {
     this.timeLimitNs = limitNs;
     try {
-      return this.runUntil(this.time.firstCycleAtOrAfter(limitNs));
+      const limit = this.time.firstCycleAtOrAfter(limitNs);
+      // `cutEvents`: events whose key is not before the limit stay due (lockstep and causal slices, §6.7)
+      this.cpu.eventLimit = opts.cutEvents === true ? limit : Infinity;
+      return this.runUntil(limit);
     } finally {
       this.timeLimitNs = null;
+      this.cpu.eventLimit = Infinity;
     }
+  }
+
+  /**
+   * Board time up to which the chip's outputs are final: every instruction and event with a smaller time has been executed
+   * (ZADANI.md §6.4, §6.7; the key of the chip is `(progressNs, index, …)`). A running chip is at its next instruction, or at
+   * a due event that has not run yet; a sleeping chip changes nothing before its next event (Infinity: it has none and only
+   * an outside influence could wake it, which arrives as an event of this chip: pravidlo 4).
+   */
+  progressNs(): number {
+    const cpu = this.cpu;
+    const next = this.sched.nextCycle;
+    let c = cpu.cycles;
+    // an instruction that waits for its fetch starts later (`stallStart`): that is the time of its bus accesses (§6.2)
+    if (cpu.stallStart > c && cpu.state !== CpuState.SLEEP) c = cpu.stallStart;
+    if (cpu.state === CpuState.SLEEP && !cpu.wakeCondition()) c = next;
+    else if (next < c) c = next;
+    return c === Infinity ? Infinity : this.time.timeOf(c);
+  }
+
+  /** Run the events that are already due (a halted chip does not run them by itself); no instruction, no interrupt entry. */
+  runDueEvents(): void {
+    if (this.cpu.cycles >= this.sched.nextCycle) this.sched.runDue(this.cpu.cycles);
   }
 
   /** Board time (ns) of the beginning of the chip's current cycle. */

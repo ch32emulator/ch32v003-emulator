@@ -9,7 +9,7 @@ import type { WarningRecord } from '../assumptions';
 import { createComponent } from '../components/parts';
 import { Button } from '../components/parts';
 import type { Component, ComponentSpec, ComponentView } from '../components/component';
-import { HaltReason } from '../cpu/cpu';
+import { CpuState, HaltReason } from '../cpu/cpu';
 import type { JournalWrite } from '../debug/chipDebug';
 import type { LoadedElf } from '../loader/elf';
 import { Machine } from '../machine';
@@ -20,7 +20,8 @@ import { NetSet } from '../nets/netset';
 import type { Net } from '../nets/netset';
 import { PORT_PINS } from '../peripherals/gpio';
 import type { PinMode, PortName } from '../peripherals/gpio';
-import { TimeRangeError } from '../time/timebase';
+import { runLockstep } from './lockstep';
+import type { LockstepOutcome } from './lockstep';
 import { applyProfile } from './profiles';
 import type { ProfileName } from './profiles';
 import { utf8Encode } from '../util/utf8';
@@ -159,13 +160,8 @@ export class Board {
         const owner = ref.slice(0, dot);
         const pin = ref.slice(dot + 1);
         const ci = chipIds.indexOf(owner);
-        if (ci >= 0) {
-          this.nets.assignPin(ci, pin, net);
-          for (const other of n.pins) {
-            const oc = chipIds.indexOf(other.slice(0, other.indexOf('.')));
-            if (oc >= 0 && oc !== ci) throw new Error(`net "${n.id}" joins pins of different chips: connections between chips need the lockstep scheduler (M8)`);
-          }
-        } else memberOfComponent.set(ref, net);
+        if (ci >= 0) this.nets.assignPin(ci, pin, net);
+        else memberOfComponent.set(ref, net);
       }
     }
     // 2. chips (they attach their pin drivers to the nets)
@@ -223,44 +219,47 @@ export class Board {
    * does not run at all (ZADANI.md §10.2).
    */
   runBatch(untilNs?: number): BatchResult {
-    const held = this.holds();
+    const held = this.holds().filter((h) => this.pendingStep === null || h.chipId !== this.pendingStep.chipId);
     if (held.length > 0) return { reason: 'held', holds: held, timeNs: this.time };
     let end = this.time + this.batchNs;
     if (untilNs !== undefined && untilNs < end) end = untilNs;
     if (end <= this.time) return { reason: 'batch', timeNs: this.time };
     // inputs from the UI change only at batch boundaries: components that depend on them are valid until `end` (§6.6)
     this.nets.batchEndNs = end;
-    try {
-      for (let i = 0; i < this.chips.length; i++) {
-        const chip = this.chips[i]!;
-        // cut (T, −∞): the chip executes every instruction whose start time is before `end`
-        const r = chip.runUntilNs(end);
-        switch (r.reason) {
-          case 'limit':
-          case 'sleepingForever':
-            break;
-          case 'halted': {
-            const chipId = this.chipIdOf(i);
-            this.time = Math.min(end, chip.timeNs);
-            this.holdChip(chipId, this.sessions.has(chipId) ? 'gdb' : 'ui');
-            this.emit({ type: 'halted', chipId, timeNs: this.time, reason: r.haltReason });
-            return { reason: 'halted', chipId, chipIndex: i, timeNs: this.time, haltReason: r.haltReason };
-          }
-          case 'needSync':
-            // a driver of the net is behind: the lockstep scheduler of M8 lets it catch up. Until then the nets of a
-            // board never have a second running driver, so this cannot happen (components are valid for the whole batch).
-            throw new Error(`chip ${i} must wait for net ${this.nets.nets[r.netId]?.name ?? r.netId} (driver behind): synchronization between chips needs the lockstep scheduler (M8)`);
-          case 'timeRange':
-            return { reason: 'timeRange', message: r.message, timeNs: this.time };
-        }
+    if (this.pendingStep !== null) return this.continueStep(end);
+    const out = this.schedule(end, {});
+    return this.finishBatch(out, end);
+  }
+
+  /** The scheduler of the board (lockstep; the causal scheduler of M9 plugs in here). */
+  private schedule(end: number, opts: { stepChip?: number; frozenChip?: number }): LockstepOutcome {
+    return runLockstep(this.chips, end, opts, this.onSlice);
+  }
+
+  /** Statistics hook: called after every slice of a chip (benchmarks). */
+  onSlice: ((chip: number) => void) | undefined;
+
+  private finishBatch(out: LockstepOutcome, end: number): BatchResult {
+    switch (out.kind) {
+      case 'end':
+      case 'barrier':
+      case 'stepped':
+        // sleeping chips idle up to the cut, so that their cycle counters do not depend on how the run was sliced
+        for (const c of this.chips) if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(end, { cutEvents: true });
+        this.time = end;
+        this.nets.limitHistory(this.historyMax);
+        return { reason: 'batch', timeNs: end };
+      case 'halted': {
+        const chip = this.chips[out.chip]!;
+        const chipId = this.chipIdOf(out.chip);
+        this.time = Math.min(end, chip.timeNs);
+        this.holdChip(chipId, this.sessions.has(chipId) ? 'gdb' : 'ui');
+        this.emit({ type: 'halted', chipId, timeNs: this.time, reason: out.haltReason });
+        return { reason: 'halted', chipId, chipIndex: out.chip, timeNs: this.time, haltReason: out.haltReason };
       }
-    } catch (e) {
-      if (e instanceof TimeRangeError) return { reason: 'timeRange', message: e.message, timeNs: this.time };
-      throw e;
+      case 'timeRange':
+        return { reason: 'timeRange', message: out.message, timeNs: this.time };
     }
-    this.time = end;
-    this.nets.limitHistory(this.historyMax);
-    return { reason: 'batch', timeNs: end };
   }
 
   /** Run batches until board time `ns` (or a halt). Helper for tests and the CLI. */
@@ -353,24 +352,63 @@ export class Board {
   }
 
   /**
-   * Execute exactly one instruction of `chipId` and stop it again (ZADANI.md §10.2). Board time moves to
-   * the chip's time; the other chips run up to it unless they are halted (no nets yet: they are independent).
-   * The chip must be halted (held) or the call halts it first.
+   * Step `chipId` (ZADANI.md §10.2, §10.4): its next instruction executes (an interrupt entry plus the first instruction of the
+   * handler count as one), then the board runs to the cut of the key of its NEXT instruction: every other chip executes
+   * everything with a smaller key. A breakpoint of another chip in that interval stops the board earlier (the step of
+   * `chipId` is done anyway, it stands behind its instruction). While the stepped chip has not had its turn yet and another
+   * chip halts first, the step stays pending and continues when the board runs again.
+   * Chips held by a GDB session block the step (the board does not run, §10.4); chips held by the UI are released (the Step
+   * button advances the whole board).
    */
   step(chipId: string, owner: HoldOwner = 'ui'): BatchResult {
-    const chip = this.chip(chipId);
-    if (!chip.debug.halted) chip.debug.halt(HaltReason.PAUSE);
-    const r = chip.step();
-    this.holdChip(chipId, owner);
-    if (r.reason === 'timeRange') return { reason: 'timeRange', message: r.message, timeNs: this.time };
-    if (chip.timeNs > this.time) this.time = chip.timeNs;
-    for (const other of this.chips) {
-      if (other === chip || other.debug.halted) continue;
-      other.runUntilNs(this.time);
+    const idx = this.chip(chipId).config.index;
+    const blocking = this.holds().filter((h) => h.chipId !== chipId && h.owner === 'gdb');
+    if (blocking.length > 0) return { reason: 'held', holds: blocking, timeNs: this.time };
+    for (const h of this.holds()) if (h.chipId !== chipId && h.owner === 'ui') this.release(h.chipId, 'ui');
+    const chip = this.chips[idx]!;
+    if (chip.debug.halted) chip.cpu.resume();
+    this.pendingStep = { chipId, owner };
+    const end = this.time + this.batchNs;
+    this.nets.batchEndNs = end;
+    return this.continueStep(end);
+  }
+
+  private pendingStep: { chipId: string; owner: HoldOwner } | null = null;
+
+  private continueStep(end: number): BatchResult {
+    const ps = this.pendingStep!;
+    const idx = this.chip(ps.chipId).config.index;
+    const chip = this.chips[idx]!;
+    const out = this.schedule(end, { stepChip: idx });
+    if (out.kind === 'halted' && out.chip !== idx) return this.finishBatch(out, end); // another chip stops the board first: the step stays pending
+    this.pendingStep = null;
+    if (out.kind === 'timeRange') return this.finishBatch(out, end);
+    let stepReason: number;
+    if (out.kind === 'stepped') {
+      if (out.result.reason === 'timeRange') return { reason: 'timeRange', message: out.result.message, timeNs: this.time };
+      stepReason = chip.cpu.haltReason;
+    } else if (out.kind === 'halted') {
+      stepReason = out.haltReason; // the stepped chip itself halted (fault, breakpoint of a sleeping wake-up …)
+    } else {
+      // the chip did not wake up before the end of the batch: the step ends at the boundary on the `wfi` (§10.4)
+      chip.cpu.halt(HaltReason.STEP);
+      chip.warnings.warn('W-STEP-SLEEP', 'step: the sleeping chip did not wake up before the end of the batch', chip.config.chipId, chip.cpu.pc);
+      stepReason = HaltReason.STEP;
     }
-    const haltReason = chip.cpu.haltReason;
-    this.emit({ type: 'halted', chipId, timeNs: this.time, reason: haltReason });
-    return { reason: 'halted', chipId, chipIndex: chip.config.index, timeNs: this.time, haltReason };
+    this.holdChip(ps.chipId, ps.owner);
+    // the board catches up with the next instruction of the stepped chip
+    const out3 = out.kind === 'stepped' ? this.schedule(end, { frozenChip: idx }) : ({ kind: 'end' } as LockstepOutcome);
+    if (out3.kind === 'halted' && out3.chip !== idx) {
+      // another chip halted first: its stop wins, the step of this chip is done and stands behind its instruction (§10.4)
+      this.emit({ type: 'halted', chipId: ps.chipId, timeNs: chip.timeNs, reason: stepReason });
+      const r = this.finishBatch(out3, end);
+      return r;
+    }
+    if (out3.kind === 'timeRange') return this.finishBatch(out3, end);
+    for (const c of this.chips) if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(end, { cutEvents: true });
+    this.time = out3.kind === 'barrier' ? Math.min(end, chip.timeNs) : end;
+    this.emit({ type: 'halted', chipId: ps.chipId, timeNs: this.time, reason: stepReason });
+    return { reason: 'halted', chipId: ps.chipId, chipIndex: idx, timeNs: this.time, haltReason: stepReason };
   }
 
   /** Reset one chip like SYSRESET (SRAM survives, A-027); with `halt` it stops before the first instruction. */

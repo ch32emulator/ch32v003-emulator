@@ -336,9 +336,13 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const known = ctx.nets.nextChange(net, this.scanNs);
     const covered = ctx.nets.coveredUntil(net, ctx.index);
     let want = known < covered ? known : covered;
+    const progress = known < covered || this.idleDeadlineNs < want;
     if (this.idleDeadlineNs < want) want = this.idleDeadlineNs;
     if (want === Infinity) return;
-    ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(want) + 1, EventKind.USART_RX_PLAN);
+    const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
+    // waiting for coverage that cannot arrive during this run: the next run looks again (`onRunStart`), see EXTI
+    if (!progress && cycle <= ctx.cpu.cycles) return;
+    ctx.sched.schedule(cycle, EventKind.USART_RX_PLAN);
   }
 
   private onRxPlan(cycle: number): void {
@@ -368,8 +372,12 @@ export class Usart extends Peripheral32 implements SensitiveSource {
    */
   private advanceRx(toNs: number): void {
     const ctx = this.ctx;
-    if (this.rxMode !== Rx.WAIT || toNs <= this.scanNs) return;
+    if (this.rxMode !== Rx.WAIT) return;
     const net = this.rxNet()!;
+    // never look beyond the range in which the other drivers' histories are complete (§6.4 pravidlo 4)
+    const covered = ctx.nets.coveredUntil(net, ctx.index);
+    if (covered < toNs) toNs = covered;
+    if (toNs <= this.scanNs) return;
     let edge = Infinity;
     const end = ctx.nets.levelChanges(net, this.scanNs, toNs, this.level as 0 | 1, (te, lv) => {
       if (lv === 0 && edge === Infinity) edge = te;

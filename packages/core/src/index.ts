@@ -59,3 +59,4 @@ export * from './nets/sensitive';
 export * from './peripherals/gpio';
 export * from './debug/chipDebug';
 export * from './util/utf8';
+export * from './board/lockstep';

@@ -338,7 +338,8 @@ describe('board.json', () => {
   it('component problems are reported when the board is built', () => {
     expect(() => new Board(specToBoardConfig(parseBoardJson({ ...GOOD, components: [{ id: 'g', type: 'warp-core' }], nets: [] })))).toThrow(/unknown component type/);
     expect(() => new Board(specToBoardConfig(parseBoardJson({ ...GOOD, nets: [{ id: 'X', pins: ['chip0.PD3', 'sw1.zzz'] }] })))).toThrow(/no such component terminal/);
-    expect(() => new Board({ chips: [{}, {}], nets: [{ id: 'X', pins: ['chip0.PD0', 'chip1.PD0'] }] })).toThrow(/lockstep/);
+    // a net may join pins of different chips (M8)
+    expect(() => new Board({ chips: [{}, {}], nets: [{ id: 'X', pins: ['chip0.PD0', 'chip1.PD0'] }] })).not.toThrow();
     expect(() => new Board(specToBoardConfig(parseBoardJson({ ...GOOD, components: [{ id: 'g', type: 'generator', waveform: { kind: 'square', periodNs: 1 } }], nets: [] })))).toThrow(/periodNs/);
   });
 });

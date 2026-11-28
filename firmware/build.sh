@@ -46,6 +46,17 @@ build_latency() { # <name> <cflags>
 }
 
 # debug_target with DWARF 4 line tables (the loader supports versions 2-5, M7)
+# multi/: one source, one ELF per role (ZADANI.md §13, M8); the role is a -D on the command line
+build_multi() { # <source> <ELF name in prebuilt/> <cflags>
+  local dir="$HERE/multi"
+  echo "== multi/$1 -> $2 ($3)"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s SRC="$1" EXTRA_CFLAGS="$3" "$1.elf"
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/$1.elf" "$HERE/prebuilt/$2.elf"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+}
+
 build_dwarf4() {
   local dir="$HERE/debug_target"
   echo "== debug_target (DWARF 4)"
@@ -90,6 +101,19 @@ if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input 
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target_dwarf4 ]; then build_dwarf4; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = hpe_test ]; then build_own hpe_test hpe_test; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = race_demo ]; then build_own race_demo race_demo; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
+  build_multi uart_ping uart_ping_a "-DROLE=0 -DUSE_IDLE=0"
+  build_multi uart_ping uart_ping_b "-DROLE=1 -DUSE_IDLE=0"
+  build_multi uart_ping uart_ping_idle_a "-DROLE=0 -DUSE_IDLE=1"
+  build_multi uart_ping uart_ping_idle_b "-DROLE=1 -DUSE_IDLE=1"
+  build_multi uart_ring uart_ring_head "-DROLE=0"
+  build_multi uart_ring uart_ring_node "-DROLE=1"
+  build_multi gpio_exti_handshake gpio_exti_handshake_a "-DROLE=0"
+  build_multi gpio_exti_handshake gpio_exti_handshake_b "-DROLE=1"
+  build_multi bitbang_uart bitbang_uart_a "-DROLE=0"
+  build_multi bitbang_uart bitbang_uart_b "-DROLE=1"
+fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
 for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo; do

@@ -107,9 +107,13 @@ export class Exti extends Peripheral32 implements SensitiveSource {
       if (this.level[line]! < 0 || toNs <= this.scanNs[line]!) continue;
       const net = this.lineNet(line);
       if (net === null) continue;
+      // never look beyond the range in which the other drivers' histories are complete (§6.4 pravidlo 4)
+      const covered = ctx.nets.coveredUntil(net, ctx.index);
+      const upTo = toNs < covered ? toNs : covered;
+      if (upTo <= this.scanNs[line]!) continue;
       const bit = 1 << line;
       const initial = this.level[line] as 0 | 1;
-      const end = ctx.nets.levelChanges(net, this.scanNs[line]!, toNs, initial, (te, lv) => {
+      const end = ctx.nets.levelChanges(net, this.scanNs[line]!, upTo, initial, (te, lv) => {
         if (lv === 1 ? (this.rtenr & bit) !== 0 : (this.ftenr & bit) !== 0) {
           // the edge reaches the flag after the input synchronizer (A-010, `sync.exti`)
           const cycle = ctx.time.firstCycleAtOrAfter(te) + ctx.cpu.getTimingModel().extiSyncCycles;
@@ -117,7 +121,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
         }
       });
       this.level[line] = end;
-      this.scanNs[line] = toNs;
+      this.scanNs[line] = upTo;
     }
   }
 
@@ -143,7 +147,21 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     }
     if (want === Infinity) return;
     // all instructions that start before time `want` have executed when the cycle after its first cycle is reached
-    ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(want) + 1, EventKind.EXTI_PLAN);
+    const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
+    // waiting for coverage that cannot arrive during this run (the chip has gone past it with its last instruction): the next
+    // run starts with `onRunStart`, which looks again; scheduling it now would repeat the same event for ever
+    if (cycle <= ctx.cpu.cycles && !this.knownBefore(want)) return;
+    ctx.sched.schedule(cycle, EventKind.EXTI_PLAN);
+  }
+
+  /** Is `want` the time of a known change (so that looking at it makes progress)? */
+  private knownBefore(want: number): boolean {
+    for (let line = 0; line < 8; line++) {
+      if (this.level[line]! < 0) continue;
+      const net = this.lineNet(line);
+      if (net !== null && this.ctx.nets.nextChange(net, this.scanNs[line]!) === want) return true;
+    }
+    return false;
   }
 
   private onPlan(cycle: number): void {

@@ -77,7 +77,7 @@ export class Gpio extends Peripheral32 {
       if ((PORT_PINS[port] & (1 << i)) === 0) continue;
       const pinName = `P${port}${i}`;
       const net = ctx.nets.pinNet(ctx.index, pinName);
-      const drv = new PinDriver(`chip${ctx.index}.${pinName}`, ctx.index, { keyTimeNs: () => ctx.keyTimeNs(), seq: () => ctx.netSeq.value });
+      const drv = new PinDriver(`chip${ctx.index}.${pinName}`, ctx.index, { keyTimeNs: () => ctx.progressNs(), seq: () => ctx.netSeq.value });
       ctx.nets.attach(net, drv);
       this.drivers[i] = drv;
       this.nets[i] = net;

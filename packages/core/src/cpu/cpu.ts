@@ -178,6 +178,13 @@ export class Cpu {
   /** `limit` of the running `runUntil`. */
   runLimit = 0;
   /**
+   * Events of the chip scheduler with `cycle >= eventLimit` are NOT executed (they stay due until a later run). The lockstep
+   * scheduler sets it to the limit of a slice: an event is an action with a key (§6.2) and may run only while that key is
+   * the smallest of the board; an instruction that straddles the limit must not drag the events behind it along. Default:
+   * no limit (a chip that runs alone).
+   */
+  eventLimit = Infinity;
+  /**
    * Set when `runUntil` returned `LIMIT` because the next instruction, stalled by instruction fetch,
    * would only START at or after the limit: the cycle at which it will start (otherwise 0).
    */
@@ -285,7 +292,7 @@ export class Cpu {
     const limit = this.runLimit;
     for (;;) {
       if (this.state === CpuState.HALTED) return StopReason.HALTED;
-      if (this.cycles >= this.sched.nextCycle) this.sched.runDue(this.cycles);
+      if (this.cycles >= this.sched.nextCycle) this.sched.runDue(this.cycles < this.eventLimit ? this.cycles : this.eventLimit - 1);
       if (this.state === CpuState.SLEEP) {
         if (this.wakeCondition()) {
           // wake-up: the event register is consumed by the sleep that it ended (manual chapter 5.2)
@@ -314,7 +321,7 @@ export class Cpu {
   }
 
   /** A sleeping core wakes on an enabled pending interrupt, or on the event register (WFE, or SEVONPEND). */
-  private wakeCondition(): boolean {
+  wakeCondition(): boolean {
     return this.wakePending || (this.irqPending && this.mie !== 0) || (this.eventLatch && (this.sleepWfe || this.sevOnPend));
   }
 

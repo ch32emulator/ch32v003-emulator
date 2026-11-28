@@ -28,6 +28,8 @@ export interface ChipContext {
   readonly netSeq: { value: number };
   /** Board time (ns) of the instruction that is accessing the bus: the time of its start (§6.2). */
   keyTimeNs(): number;
+  /** Board time up to which this chip's outputs are final (§6.4): the validity of its pin histories for other chips. */
+  progressNs(): number;
   /** A short circuit was found: a warning (A-016), in strict mode the chip halts (§6.3, §11). */
   shortCircuit(message: string): void;
 }
