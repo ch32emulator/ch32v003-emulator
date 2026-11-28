@@ -6,6 +6,7 @@ import ConsolePanel from './ConsolePanel.vue';
 import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
 import PinsPanel from './PinsPanel.vue';
+import SourcePanel from './SourcePanel.vue';
 import RegistersPanel from './RegistersPanel.vue';
 
 const props = defineProps<{ chipId: string }>();
@@ -41,6 +42,7 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
     <div class="cols">
       <div class="col">
         <ConsolePanel :chip-id="chipId" />
+        <SourcePanel :chip-id="chipId" />
         <DisasmPanel :chip-id="chipId" />
       </div>
       <div class="col side">

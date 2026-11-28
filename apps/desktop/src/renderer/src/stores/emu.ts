@@ -1,9 +1,16 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import type { BoardStateEvent, EmuCommand, EmuEvent, SpeedMode } from '@ch32v003/core';
+import type { BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode } from '@ch32v003/core';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
 import type { EmuLink, PortLike } from '../emuLink';
 import { useChipsStore } from './chips';
+
+/** Answer to a request for a source file. */
+export interface SourceReply {
+  readonly text: string | null;
+  readonly resolved: string | null;
+  readonly message: string | null;
+}
 
 export interface PongInfo {
   readonly seq: number;
@@ -24,6 +31,9 @@ export const useEmuStore = defineStore('emu', () => {
   const lastError = ref<string | null>(null);
   const sentAt = new Map<number, number>();
   const memoryWaiters = new Map<number, (bytes: Uint8Array) => void>();
+  const sourceWaiters = new Map<number, (r: SourceReply) => void>();
+  /** Source root mappings of the utility process (ZADANI.md §9: the UI maps the root of the sources). */
+  const sourceRoots = shallowRef<readonly SourceRoot[]>([]);
   let reqCounter = 0;
 
   const pongCount = ref(0);
@@ -52,6 +62,15 @@ export const useEmuStore = defineStore('emu', () => {
         w?.(event.bytes);
         break;
       }
+      case 'source': {
+        const w = sourceWaiters.get(event.reqId);
+        sourceWaiters.delete(event.reqId);
+        w?.({ text: event.text, resolved: event.resolved, message: event.message });
+        break;
+      }
+      case 'sourceRoots':
+        sourceRoots.value = event.roots;
+        break;
       case 'error':
         lastError.value = event.message;
         break;
@@ -100,6 +119,18 @@ export const useEmuStore = defineStore('emu', () => {
     });
   }
 
+  /** Read a source file named by the line table of a chip; the utility process applies the source roots. */
+  function readSource(chipId: string, path: string): Promise<SourceReply> {
+    return new Promise((resolve) => {
+      const reqId = ++reqCounter;
+      sourceWaiters.set(reqId, resolve);
+      send({ type: 'readSource', chipId, path, reqId });
+    });
+  }
+
+  /** Map the directory `from` of the line table to `to` on this machine (`to` empty removes the mapping). */
+  const setSourceRoot = (from: string, to: string): void => send({ type: 'setSourceRoot', from, to });
+
   /** Start listening for the MessagePort delivered by main/preload. */
   function init(): () => void {
     return listenForEmuPort(attach);
@@ -107,6 +138,6 @@ export const useEmuStore = defineStore('emu', () => {
 
   return {
     connected, pingsSent, pongCount, lastPong, status, board, lastError, waitingFor,
-    attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setPin, loadBoard, readMemory, init,
+    attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

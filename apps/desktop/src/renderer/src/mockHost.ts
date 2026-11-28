@@ -4,6 +4,7 @@
 import { Board, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import { BoardController } from '../../utility/controller';
+import type { SourceProvider, SourceResult } from '../../utility/controller';
 import type { DriverEnv } from '../../utility/boardDriver';
 import type { PortLike } from './emuLink';
 
@@ -53,6 +54,31 @@ async function loadElfBytes(name: string): Promise<Uint8Array | null> {
   return key ? new Uint8Array(await (await fetch(await elfUrls[key]!())).arrayBuffer()) : null;
 }
 
+/** Source files of the mock: read through the dev server (`/@fs/…`), with the same root mappings as the real utility process. */
+class FetchSources implements SourceProvider {
+  private mappings: Array<{ from: string; to: string }> = [];
+  roots(): readonly { from: string; to: string }[] {
+    return this.mappings;
+  }
+  setRoot(from: string, to: string): void {
+    this.mappings = this.mappings.filter((m) => m.from !== from);
+    if (to !== '') this.mappings.push({ from, to });
+  }
+  async read(file: string): Promise<SourceResult> {
+    const candidates = [...this.mappings.filter((m) => file.startsWith(m.from)).map((m) => m.to + file.slice(m.from.length)), file];
+    for (const c of candidates) {
+      try {
+        const r = await fetch(`/@fs${c.startsWith('/') ? '' : '/'}${c}`);
+        const text = await r.text();
+        if (r.ok && !text.startsWith('<!doctype') && !text.startsWith('<!DOCTYPE')) return { text, resolved: c, message: null };
+      } catch {
+        /* next candidate */
+      }
+    }
+    return { text: null, resolved: null, message: `source file not found: ${file}; map its directory with a source root` };
+  }
+}
+
 export async function startMock(attach: (port: PortLike) => void, elf: string | null, demo: string | null = null): Promise<BoardController> {
   const port: PortLike = {
     onmessage: null,
@@ -66,7 +92,7 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
   const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
   const d = demo ? DEMOS[demo] : undefined;
   const board = new Board(d ? specToBoardConfig(parseBoardJson(d.board)) : { chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' });
-  const controller = new BoardController(board, browserEnv, deliver);
+  const controller = new BoardController(board, browserEnv, deliver, new FetchSources());
   if (d) {
     for (const [chipId, file] of Object.entries(d.firmware)) {
       const bytes = await loadElfBytes(file);

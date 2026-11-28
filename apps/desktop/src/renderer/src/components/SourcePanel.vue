@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue';
+import { useEmuStore } from '../stores/emu';
+import { useChipsStore } from '../stores/chips';
+
+const props = defineProps<{ chipId: string }>();
+const emu = useEmuStore();
+const chips = useChipsStore();
+
+const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
+const table = computed(() => view.value?.lines ?? null);
+const files = computed(() => table.value?.sourceFiles() ?? []);
+const state = computed(() => view.value?.state ?? null);
+const halted = computed(() => state.value?.state === 'halted');
+const pc = computed(() => state.value?.regs[16] ?? 0);
+/** Where the chip stands (only meaningful while it is stopped, ZADANI.md §12). */
+const here = computed(() => (halted.value ? (table.value?.addrToLine(pc.value) ?? null) : null));
+const bps = computed(() => new Set(state.value?.breakpoints ?? []));
+
+const file = ref<string | null>(null);
+const text = ref<string | null>(null);
+const message = ref<string | null>(null);
+const resolved = ref<string | null>(null);
+const follow = ref(true);
+const notice = ref('');
+const mapFrom = ref('');
+const mapTo = ref('');
+
+const lines = computed(() => (text.value === null ? [] : text.value.split(/\r?\n/)));
+
+async function load(): Promise<void> {
+  const f = file.value;
+  text.value = null;
+  message.value = null;
+  resolved.value = null;
+  if (f === null) return;
+  const r = await emu.readSource(props.chipId, f);
+  if (file.value !== f) return; // another file was chosen meanwhile
+  text.value = r.text;
+  message.value = r.message;
+  resolved.value = r.resolved;
+  mapFrom.value = f.slice(0, Math.max(0, f.lastIndexOf('/')));
+  await nextTick();
+  scrollToCurrent();
+}
+
+function scrollToCurrent(): void {
+  const el = document.querySelector?.('[data-testid="source"] .line.current');
+  el?.scrollIntoView?.({ block: 'center' });
+}
+
+// default file: the first one with code; while the chip is stopped the file of its pc follows (unless the user chose another)
+watch(
+  files,
+  (list) => {
+    if (file.value === null || !list.includes(file.value)) file.value = list.find((f) => /\.(c|cpp)$/.test(f) && !/ch32fun\.c$/.test(f)) ?? list[0] ?? null;
+  },
+  { immediate: true },
+);
+watch(here, (h) => {
+  if (h && follow.value && h.file !== file.value) file.value = h.file;
+  else void nextTick(scrollToCurrent);
+});
+watch(file, () => void load(), { immediate: true });
+watch(() => view.value?.info?.firmware, () => void load());
+
+/** Addresses of a line with code (statement rows), or none. */
+function addressesOf(line: number): readonly number[] {
+  return file.value === null ? [] : (table.value?.lineToAddrs(file.value, line, true)?.addresses ?? []);
+}
+
+const marks = computed(() => {
+  // per line: has code, has a breakpoint
+  const code = new Set<number>();
+  const set = new Set<number>();
+  if (file.value === null || table.value === null) return { code, set };
+  for (let n = 1; n <= lines.value.length; n++) {
+    const a = addressesOf(n);
+    if (a.length > 0) code.add(n);
+    if (a.some((x) => bps.value.has(x))) set.add(n);
+  }
+  return { code, set };
+});
+
+/** A click on the margin: a breakpoint on every address of the line (a loop line has several); no code → the next line with code. */
+function toggle(line: number): void {
+  if (file.value === null || table.value === null) return;
+  const r = table.value.lineToAddrs(file.value, line);
+  if (r === null) {
+    notice.value = `line ${line} has no code`;
+    return;
+  }
+  notice.value = r.line === line ? '' : `line ${line} has no code: the breakpoint is on line ${r.line}`;
+  const all = r.addresses.every((a) => bps.value.has(a));
+  for (const a of r.addresses) if (all || !bps.value.has(a)) emu.setBreakpoint(props.chipId, a, !all);
+}
+
+function applyMapping(): void {
+  emu.setSourceRoot(mapFrom.value, mapTo.value);
+  window.setTimeout(() => void load(), 50);
+}
+const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
+const short = (p: string): string => {
+  const parts = p.split('/');
+  return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : p;
+};
+</script>
+
+<template>
+  <section class="src card">
+    <div class="head row">
+      <strong>Source</strong>
+      <select v-model="file" data-testid="source-file" :disabled="files.length === 0" title="Files of the firmware that have code (DWARF .debug_line)">
+        <option v-for="f in files" :key="f" :value="f">{{ short(f) }}</option>
+      </select>
+      <label class="muted"><input v-model="follow" type="checkbox" /> follow pc</label>
+      <span v-if="here" class="mono" data-testid="source-here">{{ base(here.file) }}:{{ here.line }}</span>
+      <span v-else-if="halted" class="muted">no line information at pc</span>
+      <span class="grow" />
+      <span v-if="notice" class="muted" data-testid="source-notice">{{ notice }}</span>
+    </div>
+
+    <div v-if="table === null" class="pad muted">The firmware has no DWARF line information (build with <code>-g</code>).</div>
+    <div v-else-if="text === null && message" class="pad" data-testid="source-missing">
+      <p>{{ message }}</p>
+      <p class="muted">Map the directory of the build machine to this machine:</p>
+      <div class="row map">
+        <input v-model="mapFrom" class="mono" placeholder="directory in the firmware" data-testid="source-from" />
+        <span>→</span>
+        <input v-model="mapTo" class="mono" placeholder="directory on this machine" data-testid="source-to" @keyup.enter="applyMapping" />
+        <button type="button" data-testid="source-map" @click="applyMapping">Map</button>
+      </div>
+    </div>
+    <div v-else-if="text !== null" class="code mono" data-testid="source">
+      <div v-for="(l, i) in lines" :key="i" class="line" :class="{ current: here !== null && here.file === file && here.line === i + 1 }">
+        <span class="bp" :class="{ on: marks.set.has(i + 1), code: marks.code.has(i + 1) }" :data-line="i + 1" @click="toggle(i + 1)">{{ marks.set.has(i + 1) ? '●' : marks.code.has(i + 1) ? '·' : '' }}</span>
+        <span class="no muted">{{ i + 1 }}</span>
+        <span class="txt">{{ l }}</span>
+      </div>
+    </div>
+    <div v-else class="pad muted">Loading…</div>
+
+    <div v-if="emu.sourceRoots.length > 0" class="foot muted">
+      Source roots:
+      <span v-for="r in emu.sourceRoots" :key="r.from" class="mono">{{ r.from }} → {{ r.to }} <a href="#" @click.prevent="emu.setSourceRoot(r.from, '')">remove</a></span>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.head { padding: 6px 10px; border-bottom: 1px solid var(--border); gap: 8px; align-items: center; }
+.grow { flex: 1; }
+.code { padding: 4px 0; max-height: 360px; overflow: auto; }
+.line { display: flex; gap: 8px; padding: 0 8px; white-space: pre; }
+.line.current { background: var(--current); }
+.bp { width: 14px; color: var(--bad); cursor: pointer; text-align: center; user-select: none; }
+.bp.code:not(.on) { color: var(--muted); }
+.bp:hover { background: var(--border); }
+.no { min-width: 34px; text-align: right; }
+.pad { padding: 8px 12px; }
+.map { gap: 6px; }
+.map input { flex: 1; min-width: 0; }
+.foot { padding: 4px 10px; border-top: 1px solid var(--border); display: flex; gap: 12px; flex-wrap: wrap; }
+</style>

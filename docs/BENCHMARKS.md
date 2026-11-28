@@ -63,3 +63,7 @@ Benchmark desky 1, 2, 10 a 20 čipů a paralelních sérií přibude v M8/M9.
 
 `examples/blink` (kalibrovaný model, `Delay_Ms(250)` čte `SysTick->CNT` v těsné smyčce, tj. každá iterace je čtení periferie přes pomalou cestu): v samostatném Node ≈ 15 Mcykl/s (≈ 0,3× reálného času při 48 MHz), pod Vitestem ≈ 3 Mcykl/s. Kalibrační firmware (celý běh 350 ms času desky, 645 měření + `HWCHECK`) trvá ≈ 3 s. Kandidáti na zrychlení: cache nalezené periferie podle adresy, `calcStop` jen když se změnila fronta plánovače, vstupní synchronizace GPIO (`timeOf`) jen při čtení `INDR`.
 
+## M6/M7: přerušení, EXTI, USART
+
+`pnpm --filter @ch32v003/core bench` po změnách horké smyčky (`mret` s HPE, `wfi` s událostním registrem, vstup do přerušení v `service()`): instrukční model 56 / 57 MIPS (32bit / RVC), kalibrovaný 23 / 26 MIPS (M2: 48 / 54 a 18 / 24; rozdíl je rozptyl stroje a běhu, ne změna kódu: horká smyčka se v M6 změnila jen ve dvou voláních pomalé cesty). EXTI a USART nic neplatí, dokud jsou vypnuté (`anyActive()`, `rxActive()`); plánování pohledu do historie sítě (`plan()`) se děje jen při změně konfigurace, změně pinů čipu a na začátku běhu.
+

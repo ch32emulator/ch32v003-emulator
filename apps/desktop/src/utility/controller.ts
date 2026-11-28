@@ -2,9 +2,24 @@
 // of the GDB stubs) against the board and its driver and publishes what changed (ZADANI.md §4, §6.5).
 // Node-free, so it can be tested with a fake environment (test/controller.test.ts).
 import { HaltReason, haltReasonName } from '@ch32v003/core';
-import type { Board, BoardEvent, BoardStateEvent, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, WarningInfo } from '@ch32v003/core';
+import type { Board, BoardEvent, BoardStateEvent, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo } from '@ch32v003/core';
 import { BoardDriver } from './boardDriver';
 import type { DriverEnv, DriverState } from './boardDriver';
+
+/** Result of reading a source file (ZADANI.md §12): its text, or why it could not be read. */
+export interface SourceResult {
+  readonly text: string | null;
+  readonly resolved: string | null;
+  readonly message: string | null;
+}
+
+/** Where the source files come from (the utility process reads the disk; a test or the browser mock fake it). */
+export interface SourceProvider {
+  /** Synchronous on disk; the browser mock fetches the file, hence a promise is allowed. */
+  read(path: string): SourceResult | Promise<SourceResult>;
+  roots(): readonly SourceRoot[];
+  setRoot(from: string, to: string): void;
+}
 
 /** Chip state and output are published at most this often while the board runs. */
 const PUBLISH_PERIOD_MS = 33;
@@ -22,6 +37,7 @@ export class BoardController {
     readonly board: Board,
     env: DriverEnv,
     private readonly broadcast: (event: EmuEvent) => void,
+    private readonly sources: SourceProvider | null = null,
   ) {
     this.driver = new BoardDriver(
       board,
@@ -99,6 +115,17 @@ export class BoardController {
         break;
       case 'loadBoard':
         throw new Error('loadBoard is handled by the utility process entry');
+      case 'readSource': {
+        const r = this.sources ? this.sources.read(c.path) : { text: null, resolved: null, message: 'this host cannot read source files' };
+        const answer = (x: SourceResult): void => reply({ type: 'source', chipId: c.chipId, reqId: c.reqId, path: c.path, text: x.text, resolved: x.resolved, message: x.message });
+        if (r instanceof Promise) void r.then(answer);
+        else answer(r);
+        break;
+      }
+      case 'setSourceRoot':
+        this.sources?.setRoot(c.from, c.to);
+        this.broadcast({ type: 'sourceRoots', roots: this.sources?.roots() ?? [] });
+        break;
       case 'clearWarnings':
         for (const chip of b.chips) chip.warnings.clear();
         this.lastWarnSignature = '';
@@ -257,6 +284,7 @@ export class BoardController {
       ramSize: 0x800,
       gdbPort: this.gdbPorts.get(chipId) ?? null,
       flashModified: chip.flashModifiedSinceElf(),
+      lines: chip.elf?.lines?.toData() ?? null,
     };
   }
 
@@ -269,6 +297,7 @@ export class BoardController {
     }
     out.push(this.pinsEvent());
     out.push({ type: 'warnings', warnings: this.warningList() });
+    if (this.sources) out.push({ type: 'sourceRoots', roots: this.sources.roots() });
     return out;
   }
 }

@@ -8,6 +8,7 @@ import type { UtilityControl } from '../shared/ipc';
 import { nodeEnv } from './nodeEnv';
 import { BoardController } from './controller';
 import { GdbServers } from './gdbServers';
+import { FileSources } from './sourceFiles';
 import { loadBoardFile } from './loadBoard';
 import type { LoadedBoard } from './loadBoard';
 
@@ -18,13 +19,16 @@ function broadcast(event: EmuEvent): void {
   for (const port of ports) port.postMessage(event);
 }
 
+/** The source roots outlive the board: they describe this machine, not the firmware. */
+const sources = new FileSources();
+
 // The default board: one chip, profile `dev` (ZADANI.md §6.8): tolerant mode, calibrated timing,
 // SRAM filled from the draw with seed 0, debugger attached.
 let controller = makeController(new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' }));
 const gdb = new GdbServers();
 
 function makeController(board: Board): BoardController {
-  return new BoardController(board, nodeEnv, broadcast);
+  return new BoardController(board, nodeEnv, broadcast, sources);
 }
 
 /** Replace the board by another one (a board file was opened): every window gets the new state. */

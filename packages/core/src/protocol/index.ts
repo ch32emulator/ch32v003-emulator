@@ -5,6 +5,8 @@
 // (run, pause, time, nets) have none. M0 only defines ping/pong, but the
 // shape is already prepared for chip-scoped messages.
 
+import type { LineTableData } from '../loader/dwarf';
+
 /** Stable identifier of a chip on the board (board.json `chips[].id`). */
 export type ChipId = string;
 
@@ -46,7 +48,18 @@ export type EmuCommand =
   /** Force a pin from the UI: strong 0 / 1, or `z` to let go. */
   | { readonly type: 'setPin'; readonly chipId: ChipId; readonly pin: string; readonly drive: 'z' | '0' | '1' }
   /** Open a board file (`board.json`); the utility process reads it and the firmware images named in it. */
-  | { readonly type: 'loadBoard'; readonly path: string };
+  | { readonly type: 'loadBoard'; readonly path: string }
+  // --- source view (ZADANI.md §9, §12, M7)
+  /** Read a source file named by the line table; answered by a `source` event with the same `reqId`. */
+  | { readonly type: 'readSource'; readonly chipId: ChipId; readonly path: string; readonly reqId: number }
+  /** Map a prefix of the paths of the line table to another directory (`to` empty: remove the mapping); answered by `sourceRoots`. */
+  | { readonly type: 'setSourceRoot'; readonly from: string; readonly to: string };
+
+/** One mapping of a source root (the paths of the line table start with `from`, the files lie below `to`). */
+export interface SourceRoot {
+  readonly from: string;
+  readonly to: string;
+}
 
 /** A hold that keeps the board stopped (ZADANI.md §10.2). */
 export interface HoldInfo {
@@ -141,6 +154,8 @@ export interface ChipInfoEvent extends ChipScoped {
   readonly gdbPort: number | null;
   /** The flash no longer holds the loaded ELF (e.g. after a `load` from GDB): symbols and DWARF may disagree (§10.3). */
   readonly flashModified: boolean;
+  /** Line table of the ELF (DWARF `.debug_line`: address ↔ file:line) for the source view, or null. */
+  readonly lines: LineTableData | null;
 }
 
 export interface WarningInfo {
@@ -161,6 +176,10 @@ export type EmuEvent =
   /** Console output of a chip up to the confirmed time (ZADANI.md §6.5). */
   | ({ readonly type: 'console'; readonly timeNs: number; readonly bytes: Uint8Array } & ChipScoped)
   | ({ readonly type: 'memory'; readonly reqId: number; readonly addr: number; readonly bytes: Uint8Array } & ChipScoped)
+  /** A source file: `text` null when it could not be read (`message` says why); `resolved` is the path that was read. */
+  | ({ readonly type: 'source'; readonly reqId: number; readonly path: string; readonly text: string | null; readonly resolved: string | null; readonly message: string | null } & ChipScoped)
+  /** The source root mappings in force. */
+  | { readonly type: 'sourceRoots'; readonly roots: readonly SourceRoot[] }
   /** Pins and components at the confirmed time. */
   | { readonly type: 'pins'; readonly timeNs: number; readonly chips: ReadonlyArray<{ readonly chipId: ChipId; readonly pins: readonly PinInfo[] }>; readonly components: readonly ComponentInfo[] }
   /** All confirmed warnings with their counts (ZADANI.md §11). */

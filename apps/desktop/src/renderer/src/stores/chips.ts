@@ -1,11 +1,14 @@
-import { computed, ref, shallowRef } from 'vue';
+import { computed, markRaw, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
+import { LineTable } from '@ch32v003/core';
 import type { ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, PinInfo, WarningInfo } from '@ch32v003/core';
 
 /** Everything the panels of one chip show (ZADANI.md §12). */
 export interface ChipView {
   readonly chipId: string;
   readonly info: ChipInfoEvent | null;
+  /** Address ↔ source line of the firmware (ZADANI.md §9), rebuilt from `info.lines`; null without DWARF. */
+  readonly lines: LineTable | null;
   readonly state: ChipStateEvent | null;
   /** Register values at the previous stop: what "changed since the last stop" is measured against. */
   readonly stopRegs: readonly number[] | null;
@@ -20,7 +23,7 @@ export interface ChipView {
 const CONSOLE_LIMIT = 400_000;
 
 function emptyView(chipId: string): ChipView {
-  return { chipId, info: null, state: null, stopRegs: null, changedRegs: [], changedCsrs: [], stopCsrs: null, console: '' };
+  return { chipId, info: null, lines: null, state: null, stopRegs: null, changedRegs: [], changedCsrs: [], stopCsrs: null, console: '' };
 }
 
 /** State of all chips as shown by the panels. Fed with events by the `emu` store (the only owner of the port). */
@@ -48,7 +51,7 @@ export const useChipsStore = defineStore('chips', () => {
   function onEvent(e: EmuEvent): void {
     switch (e.type) {
       case 'chipInfo':
-        update(e.chipId, (v) => ({ ...v, info: e }));
+        update(e.chipId, (v) => ({ ...v, info: e, lines: e.lines ? markRaw(LineTable.fromData(e.lines)) : null }));
         break;
       case 'chipState':
         update(e.chipId, (v) => applyState(v, e));

@@ -9,6 +9,7 @@ export type {
   PinInfo,
   HoldInfo,
   SymbolInfo,
+  SourceRoot,
   WarningInfo,
   EmuCommand,
   EmuEvent,

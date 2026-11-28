@@ -273,6 +273,13 @@ export function readCompDirs(secs: DebugLineSections): Map<number, string> {
   return out;
 }
 
+/** The line table as plain data (messages to the UI, snapshots of a view): `LineTable.fromData` rebuilds the class. */
+export interface LineTableData {
+  readonly version: number;
+  readonly files: readonly LineFile[];
+  readonly rows: readonly LineRow[];
+}
+
 export class LineTable {
   /** Version of the first unit's line program (2 … 5), 0 when there is none. */
   version = 0;
@@ -284,6 +291,18 @@ export class LineTable {
   readonly warnings: string[] = [];
   private readonly fileIndex = new Map<string, number>();
   private byLine: Map<string, Map<number, number[]>> | null = null;
+
+  toData(): LineTableData {
+    return { version: this.version, files: this.files, rows: this.rows };
+  }
+
+  static fromData(data: LineTableData): LineTable {
+    const t = new LineTable();
+    t.version = data.version;
+    for (const f of data.files) t.fileId(f.path, f.name);
+    t.rows = data.rows.slice();
+    return t;
+  }
 
   /** The index in `files` of the file with `path` / `artificial` (added when new). */
   fileId(path: string, name: string): number {

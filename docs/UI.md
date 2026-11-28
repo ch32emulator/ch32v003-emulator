@@ -1,4 +1,4 @@
-# Uživatelské rozhraní (stav M5)
+# Uživatelské rozhraní (stav M7)
 
 Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
 
@@ -10,6 +10,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
   - stav (běží / spí / zastaveno + důvod: breakpoint, ebreak, krok, pauza, reset), HCLK, počet taktů, kdo čip drží;
   - **Step**, **Halt**, **Continue**, **Reset chip**, **Reset & halt**;
   - **Console**: výstup `printf` z debug schránky (jen potvrzený čas) a vstupní řádek; text jde přes deník vstupů do firmwaru (`handle_debug_input`);
+  - **Source** (M7): zdrojový kód firmwaru z DWARF `.debug_line`: výběr souboru (jen soubory, které mají kód), číslování řádků, **aktuální řádek** při zastavení (podle `pc`, volba „follow pc“ přepíná soubor sama) a **breakpoint na řádek**: klik na okraj nastaví breakpoint na všech adresách řádku (smyčka `for` jich má víc), druhý klik je odstraní; řádek bez kódu přesune breakpoint na nejbližší další řádek s kódem a řekne to. Zdrojové soubory čte utility proces (`node:path`, `apps/desktop/src/utility/sourceFiles.ts`); cesty jsou cesty počítače, které firmware přeložil, takže když soubor na tomto počítači není, panel nabídne **mapování kořene zdrojů** (`/home/builder/proj` → `C:\\work\\proj`, nejdelší shoda vyhrává, mapování přežije výměnu desky). Rozdíl proti ELF po `load` z GDB ukazuje hlavička panelu čipu. ELF bez `-g` dostane hlášku místo kódu;
   - **Registers**: x0–x15 s ABI názvy, pc a hlavní CSR; barevně vyznačené změny od posledního zastavení;
   - **Disassembly**: okolí pc se symboly z ELF (včetně XW, `c.lbu`…), klik na okraj přepíná breakpoint;
   - **Memory**: hexdump, adresa nebo název symbolu, zkratky SRAM / Flash / RCC / SysTick (čtení bez vedlejších efektů);
