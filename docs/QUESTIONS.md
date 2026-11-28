@@ -66,3 +66,17 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Doporučení:** (a) a (b) najednou, trvá asi 20 minut.
 - **Blokuje:** nic (tag `m5` odblokován).
 
+### Q-008: Měření kalibrační etapy 2 na čipu zadavatele
+- **Stav:** čeká na měření zadavatelem (etapa 2)
+- **Kontext:** `firmware/prebuilt/calibration2.elf` (verze 2.0.0) a postup v `docs/CALIBRATION.md` (část „Etapa 2“) jsou připravené. Do doby měření používá kalibrovaný model hodnoty `irq.*` a `sync.exti` dofitované na zveřejněné měření latence EXTI (`docs/TIMING.md`, A-038). Protokol po importu (`scripts/calibration-import.mjs`) navrhne novou tabulku; odchylky, které struktura nevysvětlí (rozptyl podle rozpracované instrukce, rozdíl obsluhy ve flash a ve SRAM u běžných skoků), se hlásí jako nesoulad struktury (§5.11.4).
+- **Možnosti:** změřit (do 10 minut) před M8, nebo později.
+- **Doporučení:** změřit; hlavně `IRQ.PHASE.*` (rozptyl latence) a `HWCHECK.NEST`, `.HPE_FRAME`, `.WFE`, `.EXTI` (chování, které manuál neurčuje).
+- **Blokuje:** nic (milníky neblokuje, §5.11.3).
+
+### Q-009: Kalibrační etapa 2 jako samostatný obraz `calibration2.elf`
+- **Stav:** otevřená (neblokuje; implementováno takto)
+- **Kontext:** ZADANI.md §5.11.3 říká „nová verze `calibration.elf`“. `calibration.elf` etapy 1 má 15 796 B z 16 384 B flash, takže se případy etapy 2 (smyčky, obsluhy, vektorové tabulky zarovnané na 1 KB) do téhož obrazu nevejdou. Etapa 1 zůstala beze změny (verze 1.0.1), aby případné měření z Q-002 zůstalo srovnatelné.
+- **Možnosti:** (a) dva obrazy (nyní), (b) zmenšit etapu 1 (např. `NUNITS` 32 místo 64 u bloků instrukcí, nebo vyhodit duplicitní bloky) a spojit je do jednoho obrazu; mění se tím měření etapy 1.
+- **Doporučení:** (a).
+- **Blokuje:** nic.
+

@@ -64,11 +64,11 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** `HWCHECK.IDREGS`.
 - **Výsledek ověření:** neověřeno (do M16)
 
-### A-021: `mtvec`: nezarovnaná báze a výklad MODE1
-- **Popis:** Manuál požaduje zarovnání báze na 1 KB, v kap. 2.2 a 3.2 popisuje MODE0/MODE1 nekonzistentně.
-- **Zvolené chování:** Použije se výklad ze ZADANI.md §5.9 bod 6 (odpovídá použití v ch32fun, `mtvec = InterruptVector | 3`): MODE0 = 0 jednotný vstup; MODE0 = 1 položka `báze + 4n`, MODE1 = 1 absolutní adresa, MODE1 = 0 instrukce. Báze s nenulovými bity 9:2 se použije tak, jak je, a vznikne varování A-021.
-- **Zdroj nejistoty:** QingKe manuál kap. 2.2, 3.2; ch32fun.c:1157–1158.
-- **Ověření na HW:** `HWCHECK.MTVEC`.
+### A-021: `mtvec`: nezarovnaná báze, výklad MODE1 a vztah k VTF
+- **Popis:** Manuál požaduje zarovnání báze na 1 KB, v kap. 2.2 a 3.2 popisuje MODE0/MODE1 nekonzistentně. `examples/vector_free_table_irq` zarovnává obsluhu na 1 KB jen u přímého zápisu `mtvec`, ne u VTF („Alignment only needed on direct MTVEC writing, not VFT“).
+- **Zvolené chování:** Platí výklad ze ZADANI.md §5.9 bod 6 (odpovídá ch32fun, `mtvec = InterruptVector | 3`): MODE0 = 0 jednotný vstup na základně; MODE0 = 1 položka `báze + 4n`, MODE1 = 1 absolutní adresa (bit 0 se ignoruje), MODE1 = 0 instrukce (skočí se na ni). Báze s nenulovými bity 9:2 se použije tak, jak je, a vznikne varování A-021. **VTF (M6) je nezávislé na `mtvec`**: kanál se zapnutým bitem 0 a odpovídajícím číslem v `VTFIDR` skáče přímo na svou adresu (i při `mtvec = 0` jako ve variantě `vector_free_table_irq_vtf`); synchronní výjimky VTF nepoužívají. Na skutečném čipu může jádro spodní bity báze maskovat; emulátor ne.
+- **Zdroj nejistoty:** QingKe manuál kap. 2.2, 3.2, 3.5; ch32fun.c:1157–1158; `examples/vector_free_table_irq`.
+- **Ověření na HW:** `HWCHECK.MTVEC` (stage 1), `CAL IRQ.SW.{TABLE_ABS,TABLE_INSN,DIRECT,VTF}.*` (stage 2: všechny způsoby vstupu na čipu).
 - **Výsledek ověření:** neověřeno (do M16)
 
 ### A-022: Debug CSR (`dcsr`, `dpc`, `dscratch0/1`) z M-módu
@@ -178,11 +178,11 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** — (konvence emulátoru)
 - **Výsledek ověření:** —
 
-### A-010: Synchronizace vstupu GPIO (INDR)
-- **Popis:** TRM (obr. 7-2, kap. 7.2.6) kreslí vstupní cestu jen jako Schmittův klopný obvod a vstupní datový registr; počet taktů mezi změnou úrovně na pinu a jejím viditelným efektem v `GPIOx_INDR` (a v EXTI) neuvádí.
-- **Zvolené chování:** `INDR` čte síť v čase `čas(takt − sync.gpio.indr)`, tj. s křemíkovým zpožděním dvou klopných obvodů HCLK (`sync.gpio.indr`, výchozí 2 takty, odhad, tabulka časování; instrukční model 0). Čtení čipu tedy nevidí změnu, která nastala v posledních `sync` taktech, a to **ani vlastního výstupu** pinu (čtení hned po zápisu vrátí starou hodnotu). Zápis pinu je viditelný od času začátku zapisující instrukce (A-013). EXTI (M6) použije stejný parametr. Módu „analog“ (CNF = 00) odpovídá `INDR` = 0 (Schmittův obvod vypnutý; chování jako u srovnatelných GPIO, TRM neříká).
-- **Zdroj nejistoty:** TRM; měření latence EXTI → pin v `examples/exti_pin_change_isr/README.md` (15–29 taktů) zahrnuje synchronizaci i tělo obsluhy.
-- **Ověření na HW:** `CAL.SYNC.GPIO` (etapa 2, M6: zápis vlastního výstupu a čtení `INDR` s posouvanou fází po 1 taktu).
+### A-010: Synchronizace vstupu GPIO (INDR) a EXTI
+- **Popis:** TRM (obr. 7-2, kap. 7.2.6, obr. 6-1) kreslí vstupní cestu jen jako Schmittův klopný obvod, vstupní datový registr a hranový detektor; počet taktů mezi změnou úrovně na pinu a jejím viditelným efektem v `GPIOx_INDR` a v příznaku EXTI neuvádí. TRM jen říká, že data pinů se vzorkují „při každém taktu APB2“.
+- **Zvolené chování:** `INDR` čte síť v čase `čas(takt − sync.gpio.indr)` (výchozí 2 takty, odhad, tabulka časování; instrukční model 0). Čtení čipu tedy nevidí změnu z posledních `sync` taktů, **ani vlastního výstupu** pinu. EXTI (M6) odvozuje hrany z **historie sítě** (citlivý vstup, ZADANI.md §6.4 pravidlo 2 a 4) a nastaví příznak o `sync.exti` taktů (výchozí 2, odhad) po taktu, ve kterém hrana vznikla (zápis pinu: takt začátku zapisující instrukce, A-013). Obě zpoždění jsou skryta za dobou zapisující instrukce (store = 2 takty), takže je lze změřit jen nepřímo (`CAL SYNC.NOPS.*`, `SYNC.GPIO.INDR.K*`, import to u neurčitelných hodnot hlásí). Latence pin–pin z `examples/exti_pin_change_isr/README.md` obsahuje `sync.exti` i vstup do přerušení (A-038). Módu „analog“ (CNF = 00) odpovídá `INDR` = 0.
+- **Zdroj nejistoty:** TRM; zveřejněné měření latence EXTI → pin (15–29 taktů).
+- **Ověření na HW:** `CAL SYNC.GPIO.INDR.K0…K6`, `CAL SYNC.NOPS.SW / .EXTI` (kalibrace etapa 2, `firmware/calibration2`).
 - **Výsledek ověření:** neověřeno (do M16)
 
 ### A-015: Plovoucí vstup (síť bez budiče) a alternativní funkce bez periferie
@@ -212,4 +212,39 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** vlastní rozhodnutí (emulátor není programátor); rychlost zápisu a omezení stránek HW se nemodelují.
 - **Ověření na HW:** — (konvence emulátoru).
 - **Výsledek ověření:** —
+
+### A-034: Rámec HPE (hardwarový prologue/epilogue) a zachování `mepc`
+- **Popis:** Manuál (kap. 3.4, tab. 3-3) uvádí uložení x1, x5, x6, x7, x10–x15 na `N−4 … N−40` a `SP = N−48`, ne obsah slov `N−44` a `N−48` ani to, co chrání `mepc` při vnoření (obsluhy s „WCH-Interrupt-fast“ nesou jen `mret`, vnoření ale funguje).
+- **Zvolené chování:** HPE (INTSYSCR.HWSTKEN) se uplatní u **přerušení**, ne u synchronních výjimek. Při vstupu se do `N−44` uloží předchozí `mepc` (adresa návratu přerušené obsluhy), `N−48` zůstane nedotčeno; `mret` registry obnoví, přečte `mepc` z rámce **až po** skoku na (starý) `mepc` a přičte 48 k SP. Bez HPE (jen INESTEN) hardware `mepc` při vnoření **nechrání**: software ho musí uložit (jako u GCC `interrupt`). Příznak vyhození rámce je MPOP (`mstatus` bit 23), MPPOP (bit 24) ho při vnoření drží.
+- **Zdroj nejistoty:** QingKe manuál kap. 3.4, 2.2; ch32fun issue #90 (HPE nezachovává s0/s1); `firmware/hpe_test`.
+- **Ověření na HW:** `HWCHECK.HPE_FRAME` (`firmware/calibration2`: 12 slov od SP po vstupu), `HWCHECK.NEST`.
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-035: Priority, práh a vnořování přerušení
+- **Popis:** Manuál (kap. 3.1 IPRIOR/ITHRESDR, 3.3) říká: bity 7:6 priorita (menší = naléhavější), při vnořování je bit 7 bit preempce, maximálně 2 úrovně, MIE se nemaže před poslední úrovní; práh blokuje priority ≥ ITHRESDR (0 = bez prahu). Nepopisuje chování bez INESTEN při softwarově povoleném MIE, výjimky jako úrovně a pořadí NMI/EXC.
+- **Zvolené chování:** Z čekajících povolených přerušení se vybírá nejmenší `(priorita[7:6], číslo)`; NMI (2) a EXC (3) mají pevné priority −2 a −1, jsou nad všemi a práh se jich netýká. Vnořování jen při INESTEN = 1, nejvýš 2 úrovně (synchronní výjimka v obsluze se počítá jako úroveň) a jen přerušení s **menším bitem 7** než vnitřní obsluha (se stejným bitem 7, i s menší hodnotou bitu 6, se čeká na `mret`). Bez INESTEN nepřeruší nic, ani při softwarově povoleném MIE. MIE se při vstupu nemaže na 1. úrovni (INESTEN), na 2. úrovni (poslední) ano. Řetězení („tail-chaining“) a pozdní příchod (manuál 3.6) se nemodelují (jen stav je shodný, ne takty a hodnoty nezálohovaných registrů).
+- **Zdroj nejistoty:** QingKe manuál kap. 3.1, 3.3, 3.6.
+- **Ověření na HW:** `HWCHECK.NEST` (varianty A, B, C v `firmware/calibration2`).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-036: EXTI: příznaky, události a úroveň požadavku
+- **Popis:** TRM kap. 6.4 popisuje blokové schéma a kroky použití; neříká, zda hrana nastaví `INTFR` i při zakázaném přerušení, co dělá `EVENR` s příznakem, jak se chová `SWIEVR` po vymazání příznaku a zda je požadavek do PFIC úrovňový.
+- **Zvolené chování:** Hrana (vybraná `RTENR`/`FTENR`) nastaví `INTFR[x]` jen při `INTENR[x] = 1`; s `EVENR[x] = 1` vyvolá událost pro WFE (bez příznaku). `SWIEVR` 0 → 1 se chová jako hrana (příznak jen s `INTENR`); zápis 1 do `INTFR` maže příznak i odpovídající bit `SWIEVR`. Požadavek na PFIC (IRQ 20, linky 8 a 9: IRQ 17 a 21) je úrovňový: `INTFR ∧ INTENR`; nevymazaný příznak ho po `mret` vyvolá znovu. Zapnutí linky nevyvolá falešnou hranu (základem je úroveň sítě před zápisem). Linky 8 a 9 (PVD, AWU) mají zdroje až v M14. Zápis `SWIE` v SysTick CTLR je také úroveň (manuál 4.2): obsluha musí `SWIE` vymazat, jinak se opakuje.
+- **Zdroj nejistoty:** TRM kap. 6.4, 6.5.1; manuál QingKe kap. 4.2.
+- **Ověření na HW:** `HWCHECK.EXTI`, `HWCHECK.EXTI_LEVEL`, `HWCHECK.SWIE` (`firmware/calibration2`).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-037: Spánek, událostní registr a WFE
+- **Popis:** Manuál (kap. 5, PFIC_SCTLR) popisuje WFITOWFE, SEVONPEND, SETEVENT, SLEEPONEXIT, SLEEPDEEP, ne to, zda je událost latch a kdy se spotřebuje. ZADANI.md §5.10 říká, že SEVONPEND probouzí i nepovolená přerušení; manuál to uvádí u WFE.
+- **Zvolené chování:** Událostní registr (1 bit) nastaví zápis SETEVENT, událost EXTI (`EVENR`) a nový pending signál nepovoleného přerušení při SEVONPEND. `wfi` s WFITOWFE (= WFE) spotřebuje registrovanou událost bez spánku (ch32fun `__WFE`: SETEVENT + dvě `wfi`: první se vrátí hned, druhá spí); jinak spí, dokud nepřijde událost nebo povolené čekající přerušení. Běžné `wfi` probudí povolené čekající přerušení (i při MIE = 0: pokračuje se za `wfi`), a při SEVONPEND = 1 také událost z nového pending signálu. SLEEPONEXIT uspí jádro po `mret` z poslední úrovně. SLEEPDEEP se chová jako sleep s varováním `W-SLEEPDEEP` do M14.
+- **Zdroj nejistoty:** QingKe manuál kap. 5, 3.1; ch32fun.h:574–582; TRM 6.4.2.
+- **Ověření na HW:** `HWCHECK.WFE` (`firmware/calibration2`).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-038: Časování vstupu do přerušení a návratu (M6)
+- **Popis:** Manuál latenci přerušení neuvádí; zveřejněné je jen měření pin–pin v `examples/exti_pin_change_isr/README.md` (15–29 taktů při 48 MHz podle HPE, umístění obsluhy a prologu).
+- **Zvolené chování:** Vstup do přerušení = `irq.entry.base` + (`irq.entry.vector.abs` při MODE1 = 1; `irq.entry.vtf` u VTF) + `irq.entry.flash` (obsluha ve flash) + `irq.hpe.push` (HPE) + čekání na první slovo obsluhy podle modelu fetch; `mret` navíc `irq.hpe.pop`; probuzení z `wfi` `irq.wake`; EXTI `sync.exti` (A-010). Hodnoty (odhady) jsou **dofitované** na čtyři zveřejněné hodnoty „naked“ obsluhy (flash 21/23, SRAM 16/15 bez/s HPE) s chybou ≤ 1,6 taktu; GCC prologue `interrupt` je jiný než překladače WCH (zveřejněných 28/23 taktů nelze s GCC reprodukovat, viz `docs/TIMING.md`). `irq.entry.flash` je nový rozměr oproti M2 (obecné přesměrování fetch do flash se nemění, §5.11.4). Rozptyl 27–30 podle kódu hlavní smyčky se nemodeluje (v režimu variací je `tolerance` parametru).
+- **Zdroj nejistoty:** README příkladu; fit v `docs/TIMING.md`.
+- **Ověření na HW:** `CAL IRQ.SW.*`, `IRQ.RET.*`, `IRQ.PHASE.*`, `IRQ.TICK.*`, `IRQ.EXTI.*` (kalibrace etapa 2).
+- **Výsledek ověření:** neověřeno (do M16)
 

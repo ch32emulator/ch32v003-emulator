@@ -1,6 +1,6 @@
 # Model časování (TIMING)
 
-Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou v tabulce `packages/core/src/timing/tables/ch32v003.timing.json` (ZADANI.md §5.11). Tento dokument popisuje strukturu, význam parametrů a **vzorce odvození parametrů z měření** kalibračním firmwarem (`docs/CALIBRATION.md`). Stav: M2 (vykonání, skoky, fetch a datové přístupy). Přerušení přibudou v M6, DMA v M12.
+Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou v tabulce `packages/core/src/timing/tables/ch32v003.timing.json` (ZADANI.md §5.11). Tento dokument popisuje strukturu, význam parametrů a **vzorce odvození parametrů z měření** kalibračním firmwarem (`docs/CALIBRATION.md`). Stav: M6 (vykonání, skoky, fetch, datové přístupy, přerušení a vstupy EXTI). DMA přibude v M12.
 
 ## Struktura (M1)
 
@@ -15,9 +15,58 @@ Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou
 
 6. **Vstupy (M4):** `sync.gpio.indr` = takty mezi změnou úrovně na pinu a viditelností v `GPIOx_INDR` (vstupní synchronizér, A-010). Instrukční model: 0. Odvození z měření: etapa 2 (M6).
 
+7. **Přerušení (M6):** viz sekce „Přerušení“ níže (`irq.*`, `sync.exti`).
+
 **Není modelováno** (kandidáti na rozšíření podle měření, §5.11.4): souběh datových přístupů a fetch na stejné sběrnici (načtení z flash při běhu z flash, přístup do SRAM při běhu ze SRAM), závislost na zarovnání v rámci řádku flash, rozdíl „první série v běhu“ (7 vs. 8 taktů v CaiB), vliv předchozí instrukce na latenci.
 
 Instrukční model (`instruction`) počítá 1 takt na instrukci a výjimku též 1 takt. Kalibrovaný model (`calibrated`) čte všechny hodnoty z tabulky; chybějící nebo neznámý parametr je chyba (`TimingTableError`).
+
+## Přerušení (M6)
+
+**Struktura** (čísla jen v tabulce, kód v `cpu/cpu.ts` `trap`, `mret`, `service`):
+
+```
+vstup do přerušení  =  irq.entry.base                      (každý způsob vstupu: uložení CSR, vyprázdnění pipeline)
+                     + irq.entry.vector.abs                 (mtvec MODE0 = 1, MODE1 = 1: čtení absolutní adresy z tabulky)
+                     + irq.entry.vtf                        (VTF: místo tabulky registr PFIC; výchozí 0)
+                     + irq.entry.flash                      (první instrukce obsluhy ve flash, ne ve SRAM)
+                     + irq.hpe.push                         (INTSYSCR.HWSTKEN)
+                     + čekání na první slovo obsluhy        (model fetch: přesměrování → nový proud, jako u skoku)
+návrat (mret)       =  exec.mret + ctrl.flush + irq.hpe.pop (jen když byl vstup s HPE: MPOP)
+probuzení z wfi     =  irq.wake                             (od podmínky probuzení k první akci jádra)
+hrana → příznak EXTI =  sync.exti                           (od taktu hrany, A-010)
+```
+
+Vstup je každý jednotlivý způsob v tabulce `mtvec`: **jednotný vstup** (MODE0 = 0, báze = obsluha), **tabulka instrukcí** (MODE1 = 0: na `báze + 4n` je instrukce, typicky `j obsluha`; její provedení a přesměrování fetch platí běžným modelem, žádný zvláštní parametr), **tabulka adres** (MODE1 = 1) a **VTF** (nezávisle na `mtvec`). Instrukční model: vstup 1 takt, ostatní 0.
+
+**Odvození parametrů z měření** (kalibrace etapa 2, `firmware/calibration2`, `docs/CALIBRATION.md`). Posloupnost: `lw a0,8(t0)` (CNT) · `sw a1,0(a2)` (spuštění přerušení) · handler: `lw t1,8(t0)` (CNT) … `mret` · 2 × `nop` · `lw a3,8(t0)`. Označení: `E(m)` = medián `IRQ.SW.<m>` (CNT v obsluze − CNT před spuštěním), `R(m)` = medián `IRQ.RET.<m>` (CNT po návratu − CNT v obsluze), `pre` = `exec.load + data.core.load + exec.store + data.core.store` (čtení CNT a spouštěcí zápis; 4 takty v tabulce z M2).
+
+| Parametr | Vzorec |
+|---|---|
+| `irq.entry.base` | `E(DIRECT.RAM) − pre − fetch.sram.word` |
+| `irq.entry.flash` | `E(DIRECT.FLASH) − E(DIRECT.RAM) − (fetch.flash.word.l1 − fetch.sram.word)` |
+| `irq.entry.vector.abs` | `E(TABLE_ABS.FLASH) − E(DIRECT.FLASH)` |
+| `irq.entry.vtf` | `E(VTF.FLASH) − E(DIRECT.FLASH)` |
+| `irq.hpe.push` | `E(TABLE_ABS.FLASH.HPE) − E(TABLE_ABS.FLASH)` (kontrola: totéž pro `DIRECT.RAM`; rozdíl je nesoulad struktury) |
+| `irq.hpe.pop` | `R(TABLE_ABS.FLASH.HPE) − R(TABLE_ABS.FLASH)` (kontrola s `DIRECT.RAM`) |
+| `irq.wake` | `IRQ.TICK.WFI − min(IRQ.TICK.RUN)` |
+| `sync.exti` | `exec.store + data.apb.store + (SYNC.NOPS.EXTI − SYNC.NOPS.SW)`, **jen když** je rozdíl kladný; jinak je zpoždění skryté za dobou zapisující instrukce a import hlásí „neurčeno“ |
+| `sync.gpio.indr` | `exec.store + data.apb.store + k`, kde `k` je první počet `nop` mezi zápisem do `BSHR` a čtením `INDR`, pro který `SYNC.GPIO.INDR.K<k>` vidí novou úroveň; `k = 0` znamená „neurčeno“ (viditelné hned za zápisem) |
+
+`IRQ.PHASE.{ALU,LOAD,STORE,JUMP}` (přerušení SysTick přichází při smyčce 16 instrukcí téhož druhu, fáze se posouvá po 1 taktu) a `IRQ.TICK.RUN` ukazují rozptyl latence podle rozpracované instrukce. V emulátoru je 0–1 takt (jemnost převodu na čas). **Pokud na čipu vyjde víc (jako 27–30 u zveřejněné obsluhy), jde o jev, který struktura nevyjadřuje (závislost na rozpracované instrukci, §5.11.4): zastavit a předložit zadavateli.**
+
+**Fit na zveřejněné měření** (`examples/exti_pin_change_isr/README.md`, 48 MHz, pin → pin, `firmware/exti_latency`: stejná „naked“ obsluha jako v příkladu, vyvolaná hranou generátoru na PD3 a pozorovaná jako vzestupná hrana PC1 v historii sítí; hlavní smyčka `nop`):
+
+| Varianta (HPE vyp / zap) | Zveřejněno | Emulátor (`irq.entry.base` 7, `.vector.abs` 2, `.flash` 5, `.hpe.push` 1, `sync.exti` 2) |
+|---|---|---|
+| obsluha ve flash, „naked“ | 21 / 23 | 21,5 / 22,5 |
+| obsluha ve SRAM, „naked“ | 16 / 15 | 14,5 / 15,5 |
+| obsluha ve flash, `interrupt` (překladač WCH) | 28 / 29 | GCC prologue: viz níže |
+| obsluha ve SRAM, `interrupt` (překladač WCH) | 23 / 28 | GCC prologue: viz níže |
+
+Odchylka „naked“ obsluh je nejvýš 1,6 taktu (test v `interrupts-firmware.test.ts` povoluje 2: zveřejněný rozptyl téhož měření je 3 takty). Rozdíl mezi obsluhou ve flash a ve SRAM (5 taktů) model vysvětluje parametrem `irq.entry.flash` (hypotéza: nesekvenční přístup do flash po přesměrování stojí víc než slovo ve vyrovnaném proudu); obecné přesměrování fetch (skoky) se **nemění**, dokud ho nepotvrdí měření `CAL.JAL.*` / `CAL.IRQ.*` a zadavatel (§5.11.4). Řádek HPE v SRAM (15 < 16) model nevysvětlí (stackování nemůže zkrátit vstup; `irq.hpe.push` = 1 je kompromis mezi +2 a −1).
+
+Řádky `interrupt` nejde s GCC reprodukovat: jejich 28 a 23 taktů pochází z překladače WCH, jehož prologue (uložení registrů) je delší než prologue GCC 14 (`addi sp ; sw a4 ; sw a5 ; li ; lui ; sw`, 6 instrukcí do prvního zápisu na PC1). `firmware/exti_latency` s GCC `interrupt` dává v emulátoru o 3 takty víc než „naked“ ve flash a ve SRAM o 3–4 takty méně než ve flash (test `a compiler-generated handler takes longer …`). Porovnání s překladačem WCH uzavře až měření (etapa 2).
 
 ## Odvození parametrů z protokolu `CAL v1`
 

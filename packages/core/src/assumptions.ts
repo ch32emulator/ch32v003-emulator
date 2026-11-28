@@ -31,6 +31,12 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-020', title: 'DMDATA0/1 survive a chip reset', hwCase: 'HWCHECK.DMDATA_RESET' },
   { id: 'A-027', title: 'SRAM and registers after power-on and after chip reset', hwCase: 'HWCHECK.RESET_STATE' },
   { id: 'A-033', title: 'Debugger semantics: resume after ebreak skips it, halting a sleeping core keeps the sleep', hwCase: '—' },
+  { id: 'A-010', title: 'Input synchronizer GPIO → INDR and → EXTI flag (sync.gpio.indr, sync.exti)', hwCase: 'CAL.SYNC.*' },
+  { id: 'A-034', title: 'HPE frame: mepc of the interrupted context at N-44, N-48 untouched; no mepc protection without HPE', hwCase: 'HWCHECK.HPE_FRAME' },
+  { id: 'A-035', title: 'Priorities, threshold and nesting: preemption bit 7 with INESTEN, two levels, NMI/EXC fixed', hwCase: 'HWCHECK.NEST' },
+  { id: 'A-036', title: 'EXTI: INTFR only with INTENR, EVENR gives an event, SWIEVR like an edge, level-sensitive request', hwCase: 'HWCHECK.EXTI' },
+  { id: 'A-037', title: 'Event register: SETEVENT / EXTI event / SEVONPEND; wfi as WFE consumes it; SLEEPONEXIT', hwCase: 'HWCHECK.WFE' },
+  { id: 'A-038', title: 'Interrupt entry / return timing (irq.* parameters) fitted to the published pin-to-pin latency', hwCase: 'CAL.IRQ.*' },
   { id: 'A-030', title: 'Fetch from a non-executable address raises instruction access fault (exception 1)', hwCase: 'HWCHECK.FETCHFAULT' },
 ];
 

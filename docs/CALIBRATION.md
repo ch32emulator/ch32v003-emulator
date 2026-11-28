@@ -87,3 +87,29 @@ HWCHECK.<id> <položka> exc=<0|n> value=<hex> | mcause=… mepc=… mtval=…
 - **Verze 1.0.1** (`firmware/calibration/cal.h`): oprava případu `JALR.PAIR.C32` ve SRAM (v 1.0.0 se do 272bajtového bufferu kopíroval začátek bloku, vstup ale leží na jeho konci). Blok se do SRAM nevejde celý, proto se kopíruje jeho **konec** a případ `n=64` se ze SRAM neměří: protokol ho vypíše s `min=med=max=65535` a importér takový řádek přeskočí (směrnice se pak počítá z `n=1` a `n=8`).
 - Firmware běží celý v emulátoru (≈ 350 ms času desky, 645 měření + řádky `HWCHECK`); `packages/core/test/calibration-emulator.test.ts` porovná výstup s uloženou předpovědí tabulky (`packages/core/test/vectors/emulator-protocol.log`, přegenerování: `UPDATE_EMULATOR_PROTOCOL=1 pnpm --filter @ch32v003/core exec vitest run test/calibration-emulator.test.ts`) a ověří zpětný import. Jakmile v `calibration/` leží naměřený protokol téže verze firmwaru, test porovná emulátor přímo s ním (medián v rozsahu `max − min` měření).
 
+---
+
+# Etapa 2: přerušení a vstupy (M6)
+
+Etapa 2 je **samostatný obraz** `firmware/prebuilt/calibration2.elf` (zdroje `firmware/calibration2/`, verze `fw=2.0.0`, protokol `CAL v1`). Etapa 1 zaplňuje 16 KB flash téměř celou (15,8 KB), proto se etapa 2 nevešla do téhož ELF (odchylka od znění ZADANI.md §5.11.3 „nová verze calibration.elf“, Q-009). Zapojení, příprava a postup jsou stejné jako u etapy 1 (odd. 1–4), jen se nahrává jiný soubor:
+
+```bash
+MINICHLINK=~/ch32fun/minichlink/minichlink
+LOG="calibration/$(date +%Y-%m-%d)-uid-pending.log"
+$MINICHLINK -w firmware/prebuilt/calibration2.elf flash -b -T | tee "$LOG"
+```
+
+Počkejte na řádek `CAL done` (měření trvá několik sekund), pak `Ctrl-C`; log přejmenujte podle UID (`calibration/<datum>-<UID>-stage2.log`). Odhad: do 10 minut. Měření jde opakovat (výsledky v čipu jsou deterministické, rozptyl je údaj).
+
+## Co se měří
+
+| Skupina | Případy (konfigurace `48M.ACTLR1`, N = 1, 9 opakování: min / med / max) |
+|---|---|
+| Vstup do přerušení (SW přerušení 14 spuštěné zápisem do `PFIC_IPSR`) a návrat | `IRQ.SW.<m>` a `IRQ.RET.<m>` pro `m` = `TABLE_ABS.FLASH`, `TABLE_ABS.FLASH.HPE`, `TABLE_INSN.FLASH`, `DIRECT.FLASH`, `DIRECT.RAM`, `DIRECT.FLASH.HPE`, `DIRECT.RAM.HPE`, `VTF.FLASH`, `VTF.RAM` (způsob vstupu · umístění obsluhy · HPE) |
+| Rozpracovaná instrukce | `IRQ.PHASE.ALU/LOAD/STORE/JUMP` (SysTick přeruší smyčku 16 instrukcí; fáze se posouvá po 1 taktu), `IRQ.TICK.RUN` |
+| Probuzení z `wfi` | `IRQ.TICK.WFI` (odečte se nejkratší `IRQ.TICK.RUN`) |
+| Vstup z pinu | `SYNC.GPIO.INDR.K0…K6` (nastavení pinu, k × `nop`, čtení `INDR`; 1 = nová úroveň vidět), `SYNC.NOPS.SW` a `SYNC.NOPS.EXTI` (kolik `nop` proběhlo před vstupem do přerušení), `IRQ.EXTI.TABLE_ABS.FLASH` a `IRQ.EXTI.RET.…` (vlastní výstup PD0 → EXTI0 → obsluha) |
+| Ověření předpokladů | `HWCHECK.HPE_FRAME` (A-034), `HWCHECK.NEST` (A-035), `HWCHECK.EXTI`, `.EXTI_LEVEL` (A-036), `HWCHECK.SWIE`, `HWCHECK.WFE` (A-037) |
+
+Žádné externí zapojení se nepoužívá: PD0 je vlastní výstup (smyčka pin → EXTI jako v `examples/vector_free_table_irq`). Odvození parametrů: `docs/TIMING.md`, sekce „Přerušení“; import: `node scripts/calibration-import.mjs calibration/<soubor>.log`.
+

@@ -20,7 +20,6 @@ if (!log) {
 const outDir = path.resolve(args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(root, 'calibration'));
 
 const protocol = parseProtocol(readFileSync(log, 'utf8'));
-const derived = deriveParameters(protocol.cases);
 
 // Validate the proposal with the real schema validator of core (bundled on the fly).
 const tmp = path.join(root, 'node_modules/.bench');
@@ -29,6 +28,7 @@ const bundled = path.join(tmp, 'timing-validate.mjs');
 await build({ entryPoints: [path.join(root, 'packages/core/src/timing/index.ts')], outfile: bundled, bundle: true, format: 'esm', platform: 'node', logLevel: 'silent' });
 const timing = await import(pathToFileURL(bundled).href);
 
+const derived = deriveParameters(protocol.cases, timing.defaultTimingTable());
 const today = new Date().toISOString().slice(0, 10);
 const name = path.basename(log).replace(/\.log$/, '');
 const table = proposeTable(timing.defaultTimingTable(), derived, protocol.header, path.basename(log), today);

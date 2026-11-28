@@ -73,6 +73,7 @@ build_variant() { # <example> <variant name> <sed expression>
 
 WHAT="${1:-all}"
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration calibration; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 calibration2; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi

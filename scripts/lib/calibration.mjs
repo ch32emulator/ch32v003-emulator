@@ -55,7 +55,7 @@ function index(cases) {
  * Derive parameters. Returns { params: { id: {value, tolerance, ref} }, notes[], mismatches[] }.
  * Formulas: docs/TIMING.md. u(case, config) = (T(64) − T(8)) / 56 with T = median.
  */
-export function deriveParameters(cases) {
+export function deriveParameters(cases, baseTable = null) {
   const idx = index(cases);
   const notes = [];
   const mismatches = [];
@@ -164,7 +164,68 @@ export function deriveParameters(cases) {
   const uS = unit('ALU.C32', RAM);
   if (uS && alu32 !== null && uS.u > alu32 + 0.5) take('fetch.sram.word', uS, 0);
   notes.push('fetch.depth is not derived automatically (needs the first-series behaviour; see ALU.C32.COLD)');
+  deriveStage2(idx, params, notes, mismatches, baseTable);
   return { params, notes, mismatches };
+}
+
+/**
+ * Stage 2 (docs/TIMING.md "Etapa 2"): interrupt entry, return, wake-up and the input synchronizer. The fixed costs of the
+ * measured sequence (the CNT read, the trigger store, the first fetch) come from the parameters derived in the same
+ * protocol (stage 1) or, when the protocol has stage 2 only, from `baseTable`.
+ */
+function deriveStage2(idx, params, notes, mismatches, baseTable) {
+  const C = '48M.ACTLR1';
+  const med = (id) => idx.get(`${id}|${C}|1`)?.med;
+  const spread = (id) => {
+    const c = idx.get(`${id}|${C}|1`);
+    return c ? c.max - c.min : 0;
+  };
+  if (med('IRQ.SW.DIRECT.RAM') === undefined) return; // no stage 2 data
+  const known = (pid) => {
+    if (params[pid]) return params[pid].value;
+    const p = baseTable?.params.find((x) => x.id === pid);
+    if (!p) throw new Error(`stage 2 needs ${pid}: pass the base table or import stage 1 in the same protocol`);
+    return p.value;
+  };
+  const set = (pid, raw, tolerance, ref) => {
+    if (raw < 0) mismatches.push(`${pid}: derived value ${raw} is negative (the structure of the model does not explain it)`);
+    params[pid] = { value: Math.max(0, Math.round(raw)), tolerance, ref };
+  };
+  // the sequence: lw a0,8(t0) ; sw a1,0(a2) ; interrupt ; first instruction of the handler reads CNT
+  const pre = known('exec.load.c32') + known('data.core.load') + known('exec.store.c32') + known('data.core.store');
+  const E = (m) => med(`IRQ.SW.${m}`);
+  const R = (m) => med(`IRQ.RET.${m}`);
+  const base = E('DIRECT.RAM') - pre - known('fetch.sram.word');
+  set('irq.entry.base', base, spread('IRQ.SW.DIRECT.RAM'), `CAL IRQ.SW.DIRECT.RAM ${C} minus the CNT read, the trigger store and fetch.sram.word`);
+  const flash = E('DIRECT.FLASH') - E('DIRECT.RAM') - (known('fetch.flash.word.l1') - known('fetch.sram.word'));
+  set('irq.entry.flash', flash, spread('IRQ.SW.DIRECT.FLASH'), `CAL IRQ.SW.DIRECT.FLASH minus IRQ.SW.DIRECT.RAM minus the difference of the word times`);
+  set('irq.entry.vector.abs', E('TABLE_ABS.FLASH') - E('DIRECT.FLASH'), spread('IRQ.SW.TABLE_ABS.FLASH'), 'CAL IRQ.SW.TABLE_ABS.FLASH minus IRQ.SW.DIRECT.FLASH');
+  set('irq.entry.vtf', E('VTF.FLASH') - E('DIRECT.FLASH'), spread('IRQ.SW.VTF.FLASH'), 'CAL IRQ.SW.VTF.FLASH minus IRQ.SW.DIRECT.FLASH');
+  const push = E('TABLE_ABS.FLASH.HPE') - E('TABLE_ABS.FLASH');
+  set('irq.hpe.push', push, spread('IRQ.SW.TABLE_ABS.FLASH.HPE'), 'CAL IRQ.SW.TABLE_ABS.FLASH.HPE minus IRQ.SW.TABLE_ABS.FLASH');
+  const push2 = E('DIRECT.RAM.HPE') - E('DIRECT.RAM');
+  if (push2 !== push) mismatches.push(`irq.hpe.push differs between handler in flash (${push}) and in SRAM (${push2}): the stacking overlaps with the fetch differently (structure)`);
+  const pop = R('TABLE_ABS.FLASH.HPE') - R('TABLE_ABS.FLASH');
+  set('irq.hpe.pop', pop, spread('IRQ.RET.TABLE_ABS.FLASH.HPE'), 'CAL IRQ.RET.TABLE_ABS.FLASH.HPE minus IRQ.RET.TABLE_ABS.FLASH');
+  const pop2 = R('DIRECT.RAM.HPE') - R('DIRECT.RAM');
+  if (pop2 !== pop) mismatches.push(`irq.hpe.pop differs between handler in flash (${pop}) and in SRAM (${pop2})`);
+  if (med('IRQ.TICK.WFI') !== undefined && idx.get(`IRQ.TICK.RUN|${C}|1`)) {
+    set('irq.wake', med('IRQ.TICK.WFI') - idx.get(`IRQ.TICK.RUN|${C}|1`).min, spread('IRQ.TICK.WFI'), 'CAL IRQ.TICK.WFI minus the shortest IRQ.TICK.RUN');
+  }
+  // sync.exti: visible only when the flag needs longer than the trigger store (SYNC.NOPS: nops that ran before the entry)
+  if (med('SYNC.NOPS.EXTI') !== undefined && med('SYNC.NOPS.SW') !== undefined) {
+    const extra = med('SYNC.NOPS.EXTI') - med('SYNC.NOPS.SW');
+    const storeDur = known('exec.store.c32') + known('data.apb.store');
+    if (extra > 0) set('sync.exti', storeDur + extra, spread('SYNC.NOPS.EXTI'), `CAL SYNC.NOPS.EXTI minus SYNC.NOPS.SW plus the duration of the trigger store (${storeDur})`);
+    else notes.push(`sync.exti: not determined (the flag is ready within the ${storeDur} cycles of the trigger store); the table value is kept`);
+  }
+  // sync.gpio.indr: the first k whose read sees the new level, k nops after the store (the read starts storeDur + k cycles after the store)
+  const first = [0, 1, 2, 3, 4, 5, 6].find((k) => med(`SYNC.GPIO.INDR.K${k}`) === 1);
+  if (first !== undefined) {
+    const storeDur = known('exec.store.c32') + known('data.apb.store');
+    if (first === 0) notes.push(`sync.gpio.indr: not determined (INDR already shows the new level right behind the store, ≤ ${storeDur} cycles); the table value is kept`);
+    else set('sync.gpio.indr', storeDur + first, 0, `CAL SYNC.GPIO.INDR: first k = ${first} nops after the store`);
+  }
 }
 
 /** Apply derived parameters to a table object (plain data); returns the new table. */
