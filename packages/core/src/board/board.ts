@@ -269,7 +269,7 @@ export class Board {
   /** The scheduler of the board (lockstep; the causal scheduler of M9 plugs in here). */
   private schedule(cut: number | Cut, opts: { stepChip?: number; frozenChip?: number }): LockstepOutcome {
     if (this.scheduler === 'lockstep') return runLockstep(this.chips, cut, this.maxSliceNs !== undefined ? { ...opts, maxSliceNs: this.maxSliceNs } : opts, this.onSlice);
-    const o: CausalOptions = { ...opts, ...(this.maxSliceNs !== undefined ? { maxSliceNs: this.maxSliceNs } : {}), ...this.schedulerHooks };
+    const o: CausalOptions = { ...opts, beforeRun: this.beforeRun, ...(this.maxSliceNs !== undefined ? { maxSliceNs: this.maxSliceNs } : {}), ...this.schedulerHooks };
     return runCausal(this.chips, cut, o, this.onSlice, this.stats);
   }
 
@@ -294,24 +294,51 @@ export class Board {
 
   // ------------------------------------------------------------ alignment (§7.2)
 
-  /** Snapshot of every chip at the start of a phase of the run (a batch, a step): the state to which the chips that ran ahead are restored. */
-  private phase: { timeNs: number; chips: MachineSnapshot[] } | null = null;
+  /**
+   * Snapshots of the chips at the start of a phase of the run (a batch, a step): the state to which the chips that ran ahead are
+   * restored. A chip is saved the first time it RUNS in the phase (`beforeRun`); a sleeping chip that only idles to the limit (nothing of
+   * its own before it) needs just its cycle counter. Chips that did not run in the phase stand where they stood.
+   */
+  private phase: { timeNs: number; snaps: Array<MachineSnapshot | 'idle' | undefined>; idleCycles: number[] } | null = null;
 
   private snapshotPhase(): void {
     if (this.scheduler !== 'causal' || this.chips.length < 2) {
       this.phase = null;
       return;
     }
-    // histories of the pin drivers are not copied: a restored chip truncates them (they only grow); the flash is not copied (unchanged)
-    this.phase = { timeNs: this.time, chips: this.chips.map((c) => c.saveState(c.bus.flashGeneration, { histories: false, warnings: true })) };
+    this.phase = { timeNs: this.time, snaps: new Array<MachineSnapshot | 'idle' | undefined>(this.chips.length).fill(undefined), idleCycles: new Array<number>(this.chips.length).fill(0) };
   }
+
+  private readonly beforeRun = (i: number, limitNs: number): void => {
+    const ph = this.phase;
+    if (ph === null) return;
+    const chip = this.chips[i]!;
+    const prev = ph.snaps[i];
+    if (prev !== undefined && prev !== 'idle') return; // already saved
+    const idleOnly = limitNs !== Infinity && chip.cpu.state === CpuState.SLEEP && !chip.cpu.wakeCondition() && chip.progressNs() >= limitNs;
+    if (idleOnly) {
+      if (prev === undefined) {
+        ph.snaps[i] = 'idle';
+        ph.idleCycles[i] = chip.cpu.cycles;
+      }
+      return;
+    }
+    // histories of the pin drivers are not copied: a restored chip truncates them (they only grow); the flash is not copied (unchanged)
+    const full = chip.saveState(chip.bus.flashGeneration, { histories: false, warnings: true });
+    // (a chip that has idled since the phase began is saved at the cycle where it stood then)
+    ph.snaps[i] = prev === 'idle' ? { ...full, cpu: { ...full.cpu, cycles: ph.idleCycles[i]! } } : full;
+  };
 
   /** Put chip `i` back into the state at the start of the phase and forget what it produced since. */
   private restoreChip(i: number): void {
     const ph = this.phase!;
     const chip = this.chips[i]!;
     const chipId = this.chipIdOf(i);
-    chip.loadState(ph.chips[i]!);
+    const snap = ph.snaps[i];
+    if (snap === undefined) return; // it did not run in the phase
+    if (snap === 'idle') chip.cpu.cycles = ph.idleCycles[i]!;
+    else chip.loadState(snap);
+    ph.snaps[i] = undefined; // it is in the state of the phase start again
     this.nets.truncateSource(i, ph.timeNs);
     this.outputs = this.outputs.filter((o) => !(o.chipId === chipId && o.timeNs >= ph.timeNs));
     this.stats.rollbacks++;
@@ -333,7 +360,7 @@ export class Board {
         if (i === winner || i === exempt) continue;
         if (this.chips[i]!.progressNs() > cutLimitNs(cut, i) || this.chips[i]!.cpu.state === CpuState.HALTED) this.restoreChip(i);
       }
-      const out = runCausal(this.chips, cut, { frozenChip: winner, ...(exempt >= 0 ? {} : {}) }, this.onSlice, this.stats);
+      const out = runCausal(this.chips, cut, { frozenChip: winner, beforeRun: this.beforeRun }, this.onSlice, this.stats);
       if (out.kind === 'halted') {
         winner = out.chip;
         haltReason = out.haltReason;

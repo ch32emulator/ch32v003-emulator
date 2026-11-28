@@ -93,3 +93,33 @@ Benchmark desky 1, 2, 10 a 20 čipů a paralelních sérií je níže (M8, locks
 Lockstep dává instrukci po instrukci (běžící čipy), takže rychlost klesá zhruba s počtem běžících čipů a s tím, jak často se střídají; jeden čip vykonává přes 10 MIPS (`× 0,3` reálného času při 48 MHz), 20 běžících čipů ≈ 0,5 MIPS celkem. **Nejhorší případ je spící čip s aktivním EXTI nebo USART RX**: jeho událost „podívat se do historie sítě“ stojí na konci pokrytého rozsahu, tj. u souseda s takt po taktu. To je přesně to, co řeší kauzální plánovač (M9, horizonty).
 
 **Paralelní série** (`emu run` se `uart_ping` v profilu `standalone`, 100 semínek po 12 ms emulovaného času, 4 jádra hostitele): `--jobs 1` 45,2 s (133 běhů/min), `--jobs 2` 24,7 s (243 běhů/min), `--jobs 4` 18,2 s (330 běhů/min). Běh je dobře paralelizovatelný (nezávislé desky); škálování brzdí hyperthreading hostitele.
+
+## M9: kauzální plánovač proti lockstepu
+
+`pnpm --filter @ch32v003/core bench:board causal` a `… lockstep` (kalibrovaný model, jedno vlákno; × reálný čas = emulovaný / skutečný čas; úseků = přepnutí mezi čipy). Kauzální plánovač navíc ukládá snapshot čipu při prvním běhu čipu v dávce (spící čip, který jen přeskakuje čas, jen svůj čítač taktů).
+
+| scénář | čipů | lockstep × | kauzální × | zrychlení | úseků lockstep | úseků kauzální |
+|---|---:|---:|---:|---:|---:|---:|
+| sleeping, no communication (uart_ring_node, nothing connected) | 1 | 22.750 | 20.236 | 1× | 1 | 1 |
+| sleeping, no communication (uart_ring_node, nothing connected) | 2 | 18.387 | 16.158 | 1× | 2954 | 2 |
+| sleeping, no communication (uart_ring_node, nothing connected) | 10 | 6.884 | 5.749 | 1× | 14770 | 10 |
+| sleeping, no communication (uart_ring_node, nothing connected) | 20 | 6.270 | 8.796 | 1× | 29540 | 20 |
+| sleeping on EXTI, pairs waiting for each other (gpio_exti_handshake after the last handshake) | 1 | 80.526 | 50.545 | 1× | 1 | 1 |
+| sleeping on EXTI, pairs waiting for each other (gpio_exti_handshake after the last handshake) | 2 | 0.131 | 0.111 | 1× | 64736 | 32903 |
+| sleeping on EXTI, pairs waiting for each other (gpio_exti_handshake after the last handshake) | 10 | 0.024 | 0.015 | 1× | 326605 | 179765 |
+| sleeping on EXTI, pairs waiting for each other (gpio_exti_handshake after the last handshake) | 20 | 0.007 | 0.005 | 1× | 653210 | 359530 |
+| running, no communication (blink) | 1 | 0.275 | 0.416 | 2× | 20 | 20 |
+| running, no communication (blink) | 2 | 0.021 | 0.162 | 8× | 1094052 | 40 |
+| running, no communication (blink) | 10 | 0.002 | 0.031 | 16× | 5470260 | 200 |
+| running, no communication (blink) | 20 | 0.001 | 0.016 | 16× | 10940520 | 400 |
+| running with communication (uart_ring, token round the ring) | 1 | 0.297 | 0.344 | 1× | 40 | 40 |
+| running with communication (uart_ring, token round the ring) | 2 | 0.113 | 1.362 | 12× | 74493 | 36 |
+| running with communication (uart_ring, token round the ring) | 10 | 0.075 | 0.518 | 7× | 89495 | 79 |
+| running with communication (uart_ring, token round the ring) | 20 | 0.038 | 0.595 | 16× | 107225 | 147 |
+| two chips talking (uart_ping) | 2 | 0.054 | 1.594 | 30× | 233230 | 87 |
+
+**Práh §13 (kauzální ≥ 5× rychlejší než lockstep na `uart_ping` se 2 čipy): splněn**, test `causal-align.test.ts` ho měří při každém běhu (naměřeno desítky ×). `uart_ring` s N = 10 a 20 běží kauzálně zhruba stejně rychle jako jeden čip, v lockstepu desítky až stovky × pomaleji.
+
+**Pomalý případ zůstává:** spící čip s citlivým vstupem a lookaheadem 0 (EXTI) hlídá souseda, který běží dlouhou smyčku: soused smí postoupit jen o jednu instrukci na úsek (`gpio_exti_handshake`, řádky „spící na EXTI“). Zpřesnění by znamenalo dolní mez reakce čipu (probuzení + vstup do přerušení + první instrukce obsluhy ≈ desítky taktů), tedy další odvozená čísla z tabulky časování; neděláno (rizikové a netýká se prahu).
+
+**Počet rollbacků:** zarovnání při zastavení obnoví jen čipy napřed (`Board.stats.rollbacks`); v testech zastavení jde o jednotky na zastavení, běh bez zastavení žádné nemá. Snapshot fáze stojí desítky µs na čip a dávku (jen u čipů, které v dávce vykonaly něco víc než přeskok času).

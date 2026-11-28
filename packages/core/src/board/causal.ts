@@ -25,6 +25,8 @@ import type { Cut, LockstepOptions, LockstepOutcome } from './lockstep';
 export interface CausalOptions extends LockstepOptions {
   /** Test hook: chooses the chip to run among the chips that may run now (seeded permissible choices of the scheduler, §13). */
   pick?: (candidates: readonly number[]) => number;
+  /** Called before a chip runs (a slice, or the instruction of a step): the board saves the state of the chip the first time it runs in a phase (§7.1). `limitNs` is Infinity for a step. */
+  beforeRun?: (chip: number, limitNs: number) => void;
   /** Test hook: the slice of a chip is cut to a length chosen by this function (ns, ≥ 1). */
   sliceCap?: () => number;
 }
@@ -169,6 +171,7 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
       if (cap !== undefined && eff[m]! + cap < limit) limit = eff[m]! + cap;
       if (m === stepChip && chip.cpu.state === CpuState.SLEEP && eff[m]! + 1 < limit) limit = eff[m]! + 1;
       if (m === stepChip && chip.cpu.state !== CpuState.SLEEP) {
+        opts.beforeRun?.(m, Infinity);
         const result = chip.step();
         chip.runDueEvents();
         return { kind: 'stepped', chip: m, result };
@@ -178,6 +181,7 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
         continue;
       }
       const before = chip.cpu.cycles;
+      opts.beforeRun?.(m, limit);
       const r = chip.runUntilNs(limit, { cutEvents: true });
       onSlice?.(m);
       if (stats) stats.slices++;

@@ -1,4 +1,4 @@
-# Uživatelské rozhraní (stav M7)
+# Uživatelské rozhraní (stav M10)
 
 Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
 
@@ -26,3 +26,23 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 ## Architektura
 
 `renderer (Pinia: emu, chips)` ⇄ `emuLink` (jediné místo s MessagePortem) ⇄ `utility: BoardController` (`Board` + `BoardDriver`). Protokol `EmuCommand` / `EmuEvent` je v `packages/core/src/protocol`. Výstupy (konzole, varování, stavy čipů) odcházejí jen do potvrzeného času; stav čipu při běhu 30× za sekundu, při zastavení okamžitě.
+
+## Deska s více čipy (M10)
+
+- **Pohled na desku**: čipy jako dlaždice (u desítek čipů mřížka s hustým rozložením, stav a čas každého čipu), **dráty mezi čipy** (sítě z `board.json` s úrovní, seznam vodičů `čip.pin ⟷ čip.pin`), součástky. Klik na čip ho vybere pro panel; tlačítko **detach** (⧉) u panelu čipu ho **odtrhne do samostatného okna** (vlastní `BrowserWindow`, vlastní `MessagePort` do utility procesu a vlastní Pinia; zavření okna panel vrátí do hlavního okna).
+- **Lišta desky**: profil a semínko, **plánovač** (kauzální / lockstep, přepíná se i `board.json` `scheduler`), poměr emulovaného a reálného času, **režim GDB** „Zastavit všechny relace“ (§10.4), čas desky a **na koho se čeká** („čeká na relaci GDB čipu B“).
+- **Panel čipu v okamžiku zastavení**: registry, disassembly, **zdrojový řádek** (DWARF, M7) a konzole se ukazují **pro každý čip ve stejném okamžiku** (řezu) zastavení desky; hlavička panelu ukazuje čas čipu a jeho GDB port.
+- **Logický analyzátor** (`LogicAnalyzer.vue`): výběr sítí **všech čipů** (zaškrtávátka), společná **časová osa desky**, kurzor v okamžiku zastavení (nebo klik), data z historií budičů **do potvrzeného času**; volitelný **dekodér UART** (8N1, rychlost) nad vybranou sítí.
+- **Log varování** filtrovatelný podle čipu (výběr nad tabulkou).
+- **Vylosované hodnoty** režimu variací (HSI čipů, semínko vzoru RAM) jsou v rozbalovacím bloku lišty (`profile standalone`); selhání z `apps/cli` se otevře přes **Open board…** (`docs/CLI.md`, `docs/GDB.md`).
+
+### Kontrolní seznam ručního ověření M10 (zapsat výsledek do `docs/QUESTIONS.md`, Q-010)
+
+Příprava: `EMU_BOARD=$PWD/docs/boards/uart-ping.json pnpm dev` (u Linuxu s AppArmor `NO_SANDBOX=1`); v souboru je `"profile": "standalone"`, pro ladění s printf použij kopii s `"profile": "dev"`.
+
+1. Hlavní okno ukazuje **dva čipy A a B**, dva dráty (`AB`, `BA`), v liště profil a semínko; **Run**: v konzolích obou čipů (přepínač čipů) přibývá text, v **logickém analyzátoru** (vybrat `AB`, `BA`) je vidět průběh UART a dekodér ukáže bajty `a`…`e`.
+2. VS Code, `compounds` z `docs/GDB.md`: **breakpoint v `USART1_IRQHandler` čipu A** → zastaví **celá deska**; panel čipu B v aplikaci ukazuje jeho **zdrojový řádek a registry ve stejném okamžiku** (stejný čas desky v hlavičkách obou panelů).
+3. **Pause ve VS Code u čipu B** (relace B) ukáže stejný stav (SIGINT, žádný další běh).
+4. Přepínač **„Zastavit všechny relace“**: po zásahu breakpointu A dostane stop reply i relace B (VS Code ukáže zastavení obou ladění); Continue v obou pokračuje.
+5. **Odtržení panelu** čipu B (⧉): otevře se okno se zdrojem, registry a konzolí B; zavření okna vrátí panel.
+6. `emu run --board docs/boards/race-demo.json --seeds 1..100 …` najde selhání; adresář `failures/run…/` otevřít v UI (**Open board…**), **Run**: selhání se zopakuje (stejná vylosovaná HSI, stejné `g_lost`).

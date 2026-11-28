@@ -404,12 +404,18 @@ export class Machine {
    */
   progressNs(): number {
     const cpu = this.cpu;
-    const next = this.sched.nextCycle;
     let c = cpu.cycles;
     // an instruction that waits for its fetch starts later (`stallStart`): that is the time of its bus accesses (§6.2)
     if (cpu.stallStart > c && cpu.state !== CpuState.SLEEP) c = cpu.stallStart;
-    if (cpu.state === CpuState.SLEEP && !cpu.wakeCondition()) c = next;
-    else if (next < c) c = next;
+    if (cpu.state === CpuState.SLEEP && !cpu.wakeCondition()) {
+      // a sleeping chip changes nothing before an event of its own; the events that only LOOK at the histories (EXTI_PLAN, USART_RX_PLAN)
+      // are not changes: what they would find is a recorded edge, which `unscannedNs` accounts for (a sleeping chip must not chase its
+      // neighbour one cycle at a time)
+      c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN);
+    } else {
+      const next = this.sched.nextCycle;
+      if (next < c) c = next;
+    }
     const t = c === Infinity ? Infinity : this.time.timeOf(c);
     // a change already recorded on a watched net that the chip has not looked at yet is work to do at its time
     // (a chip that idled ahead within its horizon, §6.4, comes back to it)

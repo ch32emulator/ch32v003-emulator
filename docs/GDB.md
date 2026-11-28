@@ -138,3 +138,70 @@ Postup pro `firmware/debug_target` (symboly `main`, `outer`, `compute`, `g_count
 3. **Native Debug:** totéž s druhou konfigurací.
 4. **PlatformIO** nad `firmware/pio_blink`: emulátor spustit s `EMU_ELF=$PWD/firmware/prebuilt/pio_blink.elf` a v druhém terminálu `~/.platformio/penv/bin/pio debug -e emulator --interface=gdb -x .pioinit` (bez `--interface=gdb` jen sestaví, bez `-x .pioinit` se GDB nepřipojí: `debug_init_cmds` PlatformIO zapíše do `.pioinit`, ale GDB ho sám nespustí). V `(gdb)`: `break xw_sum`, `continue`, `finish` (vrátí 136), `next`, `print xw_result` = 136. **F5 v rozšíření PlatformIO IDE:** projekt `firmware/pio_blink` otevřít ve VS Code (*PlatformIO: Home → Open Project*), vybrat prostředí `emulator`, *Run and Debug* → konfigurace `PIO Debug`, F5 (ověřeno zadavatelem: zastaví na `main`, breakpoint v `xw_sum`, panely Variables, Registers a Peripherals jsou vyplněné z SVD platformy).
 5. Zapsat výsledek do `docs/QUESTIONS.md` (Q-007) a potvrdit.
+
+## Deska s více čipy (M10)
+
+Každý čip má **vlastní server** (výchozí port `3333 + index čipu`, `board.json` `chips[].gdbPort`). Zastavení čipu A (breakpoint, krok) zastaví **čas celé desky** v řezu `kA` (`docs/LOCKSTEP.md`, `docs/CAUSAL.md`): všechny čipy stojí ve stejném okamžiku a aplikace ukazuje registry, disassembly a **zdrojový řádek každého z nich** (přepínač čipů v hlavním okně nebo odtržený panel). Stop reply (`T05`) po zarovnání dostane **jen relace čipu, jehož zastavení vyhrálo** (nejdřívější klíč).
+
+| Situace | Chování (ZADANI.md §10.4) |
+|---|---|
+| Čip A zastaví | deska zmrzne v řezu `kA`; relace A dostane stop reply po zarovnání |
+| Ostatní relace (výchozí režim) | zůstanou ve stavu „běží“ (bez stop reply). Chce-li uživatel stav čipu B ve VS Code, dá tam **Pause**: dostane `SIGINT` a stav čipu v řezu `kA` (Pause za zastavení desky nezpůsobí další běh) |
+| Režim **„Zastavit všechny relace“** (`"gdb": { "stopAll": true }` v `board.json`, přepínač v hlavním okně) | všem relacím, které čekají na `c`/`s`, se pošle stop reply se signálem **`SIGINT` (2)** (A-014) a čipy se drží; deska pokračuje až po Continue ve všech |
+| Continue v A, zatímco B je držený | A čeká, deska stojí, UI ukazuje „čeká na relaci GDB čipu B“ |
+| Krok v A | provede se instrukce A a deska běží do řezu klíče další instrukce A. Breakpoint jiného čipu B v intervalu zastaví desku dřív: relace A dostane `SIGTRAP` za krok, relace B za breakpoint. Zastaví-li B dřív, než na A přišla řada, **krok A zůstane rozpracovaný** a dokončí se po pokračování desky |
+| `next` / `finish` v A a zastaví B | GDB je skládá z kroků a breakpointů; zastavení B vyhrává, příkaz A se dokončí po pokračování desky (relace A zůstane „běží“) |
+| Krok spícího čipu | čas skočí na probuzení, ostatní čipy běží (jejich breakpointy mohou krok zastavit); nevzbudí-li se do konce dávky, krok skončí na `wfi` se `SIGTRAP` a varováním |
+| Pauza z UI / Ctrl-C v běžící desce | zastavení na nejbližší hranici dávky |
+| Odpojení relace (`D`, `k`, pád spojení) | držení se uvolní, čip pokračuje s deskou |
+| Watchdog, časovače | stojí s celou deskou (A-011) |
+
+**Signál pro nezpůsobující čipy (A-014):** `SIGINT` (stejný jako Pause). Ověřeno automaticky s `gdb-multiarch` 17.1 (výpis „Program received signal SIGINT“, `info registers`, `continue` dál); chování VS Code (Cortex-Debug, Native Debug) je v kontrolním seznamu níže a čeká na ruční ověření zadavatelem (Q-010).
+
+### VS Code: `launch.json` s `compounds` pro víc čipů
+
+```jsonc
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "chip A (3333)",
+      "type": "cortex-debug", "request": "launch", "servertype": "external",
+      "gdbTarget": "localhost:3333", "gdbPath": "gdb-multiarch", "objdumpPath": "objdump",
+      "executable": "${workspaceFolder}/firmware/prebuilt/uart_ping_a.elf", "cwd": "${workspaceFolder}",
+      "overrideLaunchCommands": ["set mem inaccessible-by-default off", "set arch riscv:rv32", "monitor reset halt", "load", "monitor reset halt"],
+      "overrideRestartCommands": ["monitor reset halt"]
+    },
+    {
+      "name": "chip B (3334)",
+      "type": "cortex-debug", "request": "launch", "servertype": "external",
+      "gdbTarget": "localhost:3334", "gdbPath": "gdb-multiarch", "objdumpPath": "objdump",
+      "executable": "${workspaceFolder}/firmware/prebuilt/uart_ping_b.elf", "cwd": "${workspaceFolder}",
+      "overrideLaunchCommands": ["set mem inaccessible-by-default off", "set arch riscv:rv32", "monitor reset halt", "load", "monitor reset halt"],
+      "overrideRestartCommands": ["monitor reset halt"]
+    }
+  ],
+  "compounds": [{ "name": "board: A + B", "configurations": ["chip A (3333)", "chip B (3334)"], "stopAll": false }]
+}
+```
+
+(Native Debug: dvě konfigurace `type: gdb`, `request: attach`, `target: localhost:3333` a `localhost:3334`, stejný `compounds`.) Desku s dvěma čipy spustí `EMU_BOARD=$PWD/docs/boards/uart-ping.json pnpm dev` (profil `dev` pro tento příklad: `"profile": "dev"` v souboru nebo `--profile`); `compounds.stopAll` je volba VS Code (ukončení všech relací), s režimem „Zastavit všechny relace“ emulátoru nesouvisí.
+
+### PlatformIO s více prostředími
+
+Každý čip má vlastní prostředí s vlastním `debug_port`:
+
+```ini
+[env:chipA]
+extends = env:emulator
+debug_port = localhost:3333
+[env:chipB]
+extends = env:emulator
+debug_port = localhost:3334
+```
+
+`pio debug -e chipA --interface=gdb -x .pioinit` a v druhém terminálu totéž s `chipB`; PlatformIO IDE spouští ladění jednoho prostředí najednou, takže druhý čip se připojuje z terminálu (nebo druhým oknem VS Code).
+
+### Selhání z `apps/cli` → UI a GDB
+
+Každé selhání série (`emu run/sweep`) má adresář `run<N>-seed<S>/` s `board.json` a `repeat.md` (`docs/CLI.md`). Postup: `EMU_BOARD=<cesta>/board.json pnpm dev` (nebo **Open board…** v hlavním okně). Deska začíná se stejným semínkem, profilem a variacemi, takže se stejná vylosovaná HSI a stejné selhání objeví ve stejném čase; v hlavní liště je vidět profil a semínko, v logu vylosované hodnoty. Pak se připojí GDB na porty čipů (`GDB 127.0.0.1:<port>` v hlavičce panelu), nastaví se breakpoint a **Run**: deska zastaví v řezu prvního zásahu a aplikace ukáže všechny čipy v tom okamžiku. U `race_demo`: `docs/boards/race-demo.json`, breakpoint na `EXTI7_0_IRQHandler`.

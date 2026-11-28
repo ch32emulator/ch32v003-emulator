@@ -353,7 +353,9 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   unscannedNs(): number {
     if (this.rxMode !== Rx.WAIT) return Infinity;
     const c = this.ctx.nets.nextChange(this.rxNet()!, this.scanNs);
-    return c === Infinity ? Infinity : this.ctx.time.timeOf(this.ctx.time.firstCycleAtOrAfter(c) + 1);
+    const edge = c === Infinity ? Infinity : this.ctx.time.timeOf(this.ctx.time.firstCycleAtOrAfter(c) + 1);
+    // the end of the idle window is a deadline of the receiver itself (IDLE, §6.4 pravidlo 2)
+    return this.idleDeadlineNs < edge ? this.idleDeadlineNs : edge;
   }
 
   private onRxPlan(cycle: number): void {
