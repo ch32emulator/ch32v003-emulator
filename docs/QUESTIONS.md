@@ -58,10 +58,11 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (jen znění kritéria v M8).
 
 ### Q-007: Ruční ověření ladění ve VS Code a PlatformIO (M5)
-- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m5`)
+- **Stav:** zodpovězená (zadavatel potvrdil 2026-11-28: Cortex-Debug, Native Debug, PlatformIO CLI i F5 v PlatformIO IDE fungují)
 - **Kontext:** Automaticky ověřeno: `gdb-multiarch` 17.1 proti stubu (`monitor reset halt`, `load`, breakpoint na řádek C, `step`/`next`/`finish`, proměnné, struktura, `continue`, Ctrl-C; i s výchozími příkazy PlatformIO bez `set disassembler-options xw`), krokování firmwaru s XW přes stub, GDB v utility procesu přes TCP se synchronizací s UI. **Neověřeno** (agent nemá VS Code, PlatformIO ani `riscv-none-elf-gdb` z xPacku): ladění ve VS Code (Cortex-Debug a Native Debug) a z PlatformIO podle `docs/GDB.md`, kap. „Ruční ověření zadavatelem“.
-  Navíc: `firmware/prebuilt/pio_blink.elf` je **náhradní** ELF (GCC + surový půlslovo XW), protože překladač WCH (MounRiver / `toolchain-riscv` z PlatformIO) v prostředí agenta není; skutečný ELF vznikne postupem v `docs/GDB.md`.
+  Navíc: `firmware/prebuilt/pio_blink.elf` je od ruční kontroly **skutečný** ELF z překladače WCH (PlatformIO, prostředí `emulator`); dřívější náhradní ELF (GCC + surový půlslovo XW) je `firmware/prebuilt/pio_blink_gcc.elf` a testy běží nad oběma.
+- **Průběh ruční kontroly (zadavatel):** Cortex-Debug **ověřeno** (připojení, `load`, breakpoint na řádku 36, Step Over/Into/Out, Pause/Continue, proměnné, registry shodné s UI, Pause z obou stran; po doplnění `objdumpPath` i sekce Global) a Native Debug **ověřeno** (po úpravě konfigurace: `stopAtConnect`, bez `continue` v `autorun`; bez sekce Global). PlatformIO CLI **ověřeno** se skutečným ELF z překladače WCH (`pio debug -e emulator --interface=gdb -x .pioinit`: `tbreak main`, `break xw_sum`, `finish` → 136, `xw_result` = 136; XW `c.lbu` v `xw_sum`). Skutečný ELF je v repu a test `pio-blink.test.ts` už nepředpokládá konkrétní registry XW instrukce (rozhodnuto: zadání F2 žádá ELF z překladače WCH). F5 v rozšíření PlatformIO IDE (`PIO Debug`, prostředí `emulator`) **ověřeno** (zastavení na `main`, breakpoint v `xw_sum`, panely Variables, Registers, Peripherals z SVD platformy). Neověřeno zůstává `riscv-none-elf-gdb` z xPacku a GDB od WCH (mimo rozsah této otázky). Zjištěné odchylky jsou zapsané v `docs/GDB.md`.
 - **Možnosti:** (a) projít kontrolní seznam v `docs/GDB.md` a potvrdit (případně nahlásit, co nefunguje: cesty ke zdrojům, registry Cortex-Debug, `$LOAD_CMDS` v PlatformIO); (b) nahradit `pio_blink.elf` skutečným a rozhodnout, zda stačí.
 - **Doporučení:** (a) a (b) najednou, trvá asi 20 minut.
-- **Blokuje:** tag `m5`.
+- **Blokuje:** nic (tag `m5` odblokován).
 

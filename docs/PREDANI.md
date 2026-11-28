@@ -1,11 +1,11 @@
-# Předání práce (stav po F2: tagy `m3`, `m4`; M5 hotové, čeká na ruční ověření Q-007)
+# Předání práce (stav po F2: tagy `m3`, `m4`; M5 hotové, Q-007 potvrzeno zadavatelem; tag `m5` zbývá založit na jeho pokyn)
 
 Poznámky pro agenta, který pokračuje (F3: M6 přerušení naplno, M7 USART1 + DWARF). Zadání (`ZADANI.md`) zůstává jediným zdrojem pravdy; tohle je jen to, co se z něj nedá vyčíst.
 
 ## Kde se pracuje
 
 - **Pracovní kopie je lokální klon `~/ch32v003`, ne repozitář na SMB sdílení** (gvfs-fuse nemá symlinky, `pnpm install` tam nejde). Kód F1 je na sdílení ve větvi `f1`; F2 je v lokálním klonu ve větvi **`f2`** (tagy `m3`, `m4`; `m5` zatím ne, viz níže). **Nic z F2 není pushnuté** (CLAUDE.md: push jen na pokyn).
-- **Tag `m5` se nezakládá, dokud zadavatel nepotvrdí Q-007** (ruční ověření VS Code Cortex-Debug / Native Debug a PlatformIO podle `docs/GDB.md`; `firmware/prebuilt/pio_blink.elf` je náhradní ELF bez překladače WCH). Vše ostatní z M5 je hotové a testované. Po potvrzení: `git tag m5` na posledním commitu F2.
+- **Q-007 potvrzeno zadavatelem (2026-11-28)**: Cortex-Debug, Native Debug, PlatformIO CLI i F5 v PlatformIO IDE fungují (odchylky a nutné úpravy `launch.json` jsou v `docs/GDB.md`). `firmware/prebuilt/pio_blink.elf` je skutečný ELF z překladače WCH, `pio_blink_gcc.elf` náhradní. Tag `m5` se zakládá na pokyn zadavatele (`git tag m5` na posledním commitu F2).
 - Prostředí: viz F1 (Node 22, pnpm 12, `gcc-riscv64-unknown-elf`, `gdb-multiarch` 17.1, `llvm` 21, `xvfb`). Navíc: `firmware/.deps/ch32fun` je lokální klon `~/refs/ch32fun` (offline build), `firmware/build.sh [calibration|printf_probe|button_input|debug_target|pio_blink|blink|debugprintfdemo|self_modify_code|function_in_ram]`.
 - Pomůcky: `pnpm --filter @ch32v003/desktop mock` + `http://localhost:5173/?mock&demo=blink|button` (nebo `?mock&elf=<soubor>`) spustí UI v běžném prohlížeči s deskou ve stránce (`mockHost.ts`); sloužilo k vizuální kontrole. `GDB_TEST_DEBUG=1 pnpm --filter @ch32v003/gdb exec vitest run test/gdb-batch.test.ts` vypíše výstup gdb.
 
@@ -31,6 +31,6 @@ Poznámky pro agenta, který pokračuje (F3: M6 přerušení naplno, M7 USART1 +
 
 ## Odchylky od zadání a otevřené otázky
 
-- **Q-007** (ruční ověření M5) blokuje tag `m5`; **Q-006** (`debugprintfdemo` ve `standalone`), Q-001…Q-005 z F1 jsou neblokující (Q-002: měření kalibrace etapy 1 stále čeká).
+- **Q-007** (ruční ověření M5) je zodpovězená; **Q-006** (`debugprintfdemo` ve `standalone`), Q-001…Q-005 z F1 jsou neblokující (Q-002: měření kalibrace etapy 1 stále čeká).
 - Navíc oproti zadání: `HaltReason.PAUSE/RESET/FAULT`, A-033 (sémantika ladění), `Board.loadElf`, `ramSeed`, `W-STEP-SLEEP`, `W-GPIO-AF`, `W-CLK`, parametr `sync.gpio.indr`, UI „Open board…“ a „Open ELF…“, `docs/boards/*.json`, náhradní `pio_blink.elf`.
 - Zastavení (`halt`) vícečipové desky bez spojení je zatím jednoduché (žádné zarovnání řezem); zarovnání při zastavení a lockstep jsou M8/M9.

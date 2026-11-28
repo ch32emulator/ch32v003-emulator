@@ -12,12 +12,18 @@ Emulátor poskytuje **GDB Remote Serial Protocol** (ZADANI.md §10.3): jeden TCP
 
 **Držení (hold) a stavy** (ZADANI.md §10.2, §10.4): připojení klienta čip zastaví a drží (`hold` relace GDB); stav „zastaveno“ drží čip, deska běží, jen když ho nedrží nikdo. `continue` držení uvolní. Zastavení z GDB (breakpoint, krok) se projeví v UI a **Pause v UI se projeví v GDB** (stop reply `SIGINT`). Run v UI nevezme čip relaci GDB (UI ukáže „čeká na relaci GDB“). Odpojení (`D`, `k` v běžném režimu, pád spojení) držení uvolní a čip běží dál. `k` v `extended-remote` režimu spojení nezavře.
 
-**Target description** (A-009): `riscv:rv32e`, feature `org.gnu.gdb.riscv.cpu`, registry x0–x15 + `pc` (32 bit, pořadí paketu `g`). Ověřeno s `gdb-multiarch` 17.1 (Ubuntu): přijme 16 registrů, varianta s 32 registry není potřeba. S `riscv-none-elf-gdb` (xPack) a s GDB od WCH zatím neověřeno (Q-007).
+**Target description** (A-009): `riscv:rv32e`, feature `org.gnu.gdb.riscv.cpu`, registry x0–x15 + `pc` (32 bit, pořadí paketu `g`). Ověřeno s `gdb-multiarch` 17.1 (Ubuntu): přijme 16 registrů, varianta s 32 registry není potřeba. S `riscv-none-elf-gdb` (xPack) a s GDB od WCH zatím neověřeno (nebylo součástí Q-007).
 
 ## Příkazový řádek
 
 ```bash
-EMU_ELF=firmware/prebuilt/debug_target.elf pnpm dev      # aplikace + stub na 127.0.0.1:3333
+EMU_ELF=$PWD/firmware/prebuilt/debug_target.elf pnpm dev      # aplikace + stub na 127.0.0.1:3333
+```
+
+`EMU_ELF` **musí být absolutní cesta**: `pnpm dev` běží v `apps/desktop` a utility proces by relativní cestu hledal tam, neotevřel by ELF a skončil dřív, než spustí GDB server (port 3333 pak nenaslouchá a klient hlásí `Connection timed out`). Na Ubuntu s `apparmor_restrict_unprivileged_userns=1` Electron v obyčejném terminálu skončí na `The SUID sandbox helper binary was found, but is not configured correctly`; pomůže `NO_SANDBOX=1` (předá Electronu `--no-sandbox` už při startu; `EMU_NO_SANDBOX=1` na to nestačí, čte ho až kód aplikace). Terminál uvnitř aplikace Claude Desktop má AppArmor profil s `userns`, tam to funguje i bez něj.
+
+```bash
+NO_SANDBOX=1 EMU_ELF=$PWD/firmware/prebuilt/debug_target.elf pnpm dev
 ```
 
 ```bash
@@ -43,6 +49,7 @@ Rozšíření *Cortex-Debug* (marus25). Emulátor se spouští zvlášť (`pnpm 
       "servertype": "external",
       "gdbTarget": "localhost:3333",
       "gdbPath": "gdb-multiarch",
+      "objdumpPath": "objdump",
       "executable": "${workspaceFolder}/firmware/prebuilt/debug_target.elf",
       "cwd": "${workspaceFolder}",
       "runToEntryPoint": "main",
@@ -70,17 +77,25 @@ Rozšíření *Cortex-Debug* (marus25). Emulátor se spouští zvlášť (`pnpm 
   "executable": "${workspaceFolder}/firmware/prebuilt/debug_target.elf",
   "target": "localhost:3333",
   "remote": true,
+  "stopAtConnect": true,
   "gdbpath": "gdb-multiarch",
   "cwd": "${workspaceFolder}",
-  "autorun": ["set arch riscv:rv32", "monitor reset halt", "load", "monitor reset halt", "tbreak main", "continue"]
+  "autorun": ["set arch riscv:rv32", "monitor reset halt", "load", "monitor reset halt", "tbreak main"]
 }
 ```
 
-Poznámky: Cortex-Debug ukazuje v panelu registrů věci specifické pro ARM (xPSR); breakpointy, krokování a proměnné fungují stejně jako u RISC-V s OpenOCD. Zdrojové soubory GDB hledá podle `DW_AT_comp_dir` (ch32fun překládá s `-flto`, u příkladů ch32fun mohou být cesty relativní k `.deps/ch32fun`): `debug_target` je bez LTO a s absolutními cestami.
+Poznámky z ručního ověření (Ubuntu, VS Code ze snapu, Cortex-Debug 1.12.1, `gdb-multiarch` 17.1):
+
+- **Cortex-Debug a `objdumpPath`:** podle názvu `gdb-multiarch` hledá `objdump-multiarch` a `nm-multiarch`, které Ubuntu nemá (balík `binutils-multiarch` místo nich nahradí obyčejné `objdump` a `nm` verzemi pro více architektur). Bez `"objdumpPath": "objdump"` je sekce *Variables → Global* prázdná (`g_counter`, `g_point` jsou jen přes *Watch*); je potřeba `sudo apt install binutils-multiarch`.
+- **Native Debug:** v režimu `attach` s `remote` po připojení sám pošle Continue, pokud není `stopAtConnect`; `continue` v `autorun` navíc způsobí `Could not get threads` / `Selected thread is running`. Po F5 zůstane program na vektoru resetu (`InterruptVectorDefault`, `ch32fun.c`), Continue ho doběhne na `tbreak main`. Sekci *Global* nemá, `g_counter` a `g_point` se přidávají do *Watch*.
+- **Step Out** je šedý v nejspodnějším rámci (`main`); v `compute` nebo `DelaySysTick` funguje.
+- **Run v UI** při aktivní relaci GDB nic neudělá (čip drží relace), Pause funguje z obou stran.
+
+Cortex-Debug ukazuje v panelu registrů věci specifické pro ARM (xPSR); breakpointy, krokování a proměnné fungují stejně jako u RISC-V s OpenOCD. Zdrojové soubory GDB hledá podle `DW_AT_comp_dir` (ch32fun překládá s `-flto`, u příkladů ch32fun mohou být cesty relativní k `.deps/ch32fun`): `debug_target` je bez LTO a s absolutními cestami.
 
 ## PlatformIO (`debug_tool = custom`)
 
-Projekt `firmware/pio_blink/` má `platformio.ini`. Emulátor je „vlastní GDB server“: PlatformIO ho nespouští (`debug_server` se neuvádí), jen se připojí na `localhost:3333`:
+Projekt `firmware/pio_blink/` má `platformio.ini`. Platforma `ch32v` **není v registru PlatformIO**, jen na GitHubu (`platform = https://github.com/Community-PIO-CH32V/platform-ch32v.git#f26b06a…`, připnuto na commit); `pio` z rozšíření PlatformIO IDE leží v `~/.platformio/penv/bin/` a v `PATH` není. Emulátor je „vlastní GDB server“: PlatformIO ho nespouští (`debug_server` se neuvádí), jen se připojí na `localhost:3333`:
 
 ```ini
 [env:emulator]
@@ -104,22 +119,22 @@ debug_init_break = tbreak main
 
 Je to výchozí `init_cmds` platformy `platform-ch32v` (`platform.py`, commit `f26b06a`, nástroj `wch-link`) **bez** `set disassembler-options xw`, které zná jen GDB od WCH. Firmware z PlatformIO (`-march=rv32ecxw`, překladač WCH) obsahuje instrukce XW; emulátor je spouští a krokuje (ZADANI.md §5.6). **Disassembly XW v upstream GDB (`gdb-multiarch`) může být nečitelná** (`.short 0x2114` místo `c.lbu`); UI emulátoru je zobrazuje správně (`c.lbu a3, 0(a0)`). Přesné klíče `debug_*` jsou z dokumentace PlatformIO (`projectconf/sections/env/options/debug`).
 
-**`firmware/prebuilt/pio_blink.elf`:** v tomto repozitáři je **náhradní** ELF: stejný zdroj `src/main.c` přeložený GCC, kde XW instrukce v `xw_sum` je zapsaná jako surový půlslovo `0x2114` (`c.lbu a3, 0(a0)`, kódování z `llvm-mc` 21: `qk.c.lbu`; `firmware/pio_blink/substitute/xw_sum.S`). Skutečný ELF z PlatformIO a překladače WCH v tomto prostředí nevznikl (bez MounRiver toolchainu). Postup, jak ho vyrobit a podstrčit:
+**`firmware/prebuilt/pio_blink.elf`** je **skutečný** ELF postavený PlatformIO s překladačem WCH (`toolchain-riscv` 1.120200.220829, platforma `platform-ch32v` commit `f26b06a`, prostředí `emulator` z `firmware/pio_blink/platformio.ini`, `-Og`, atribut `rv32e1p9_c2p0_xw2p2`). `xw_sum` je v něm samostatná funkce s XW instrukcí `c.lbu` (`0x2394` na `0x140`); upstream `objdump` ji zobrazí jen jako `.insn 2, 0x2394`, `firmware.lst` z WCH jako `lbu`. Bez `__attribute__((noinline))` v `src/main.c` by překladač `xw_sum` vložil do `main` a XW nepoužil; release prostředí (`-Os`) vyrobí `xw_sum.constprop.0`, proto se do repa dává ELF z prostředí `emulator`. Postup jeho obnovení (Ubuntu, `pio` z rozšíření PlatformIO IDE leží v `~/.platformio/penv/bin/`):
 
 ```bash
 cd firmware/pio_blink
-pio run -e ch32v003f4p6
-cp .pio/build/ch32v003f4p6/firmware.elf ../prebuilt/pio_blink.elf
+~/.platformio/penv/bin/pio run -e emulator
+cp .pio/build/emulator/firmware.elf ../prebuilt/pio_blink.elf
 ```
 
-Testy (`packages/gdb/test/pio-blink.test.ts`) fungují s oběma (čtou symboly `xw_sum`, `xw_result`).
+**`firmware/prebuilt/pio_blink_gcc.elf`** je náhradní ELF bez překladače WCH: stejný zdroj přeložený GCC, kde je XW instrukce v `xw_sum` zapsaná jako surový půlslovo `0x2114` (`c.lbu a3, 0(a0)`, kódování z `llvm-mc` 21: `qk.c.lbu`; `firmware/pio_blink/substitute/xw_sum.S`); vyrobí ho `firmware/build.sh pio_blink`. Testy (`packages/gdb/test/pio-blink.test.ts`) běží nad oběma ELF (běh a součet 136, XW `c.lbu` v `xw_sum` bez výjimky, krokování přes GDB); registry XW instrukce nejsou v testu pevně dané, závisí na překladači.
 
-## Ruční ověření zadavatelem (Q-007, blokuje tag `m5`)
+## Ruční ověření zadavatelem (Q-007, potvrzeno 2026-11-28)
 
 Postup pro `firmware/debug_target` (symboly `main`, `outer`, `compute`, `g_counter`, `g_point`):
 
-1. `EMU_ELF=firmware/prebuilt/debug_target.elf pnpm dev` (pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`); hlavička panelu čipu ukazuje `GDB 127.0.0.1:3333`.
+1. `NO_SANDBOX=1 EMU_ELF=$PWD/firmware/prebuilt/debug_target.elf pnpm dev` (absolutní cesta; `NO_SANDBOX=1` jen v terminálu bez povoleného `userns`, viz Příkazový řádek); hlavička panelu čipu ukazuje `GDB 127.0.0.1:3333`.
 2. **VS Code + Cortex-Debug:** `launch.json` výše, F5. Ověřit: zastaví na `main`; breakpoint na řádku `int r = compute( v );` (`debug_target.c:36`) se zasáhne; **Step Over / Step Into / Step Out** jdou po řádcích; ve *Variables* / *Watch* jsou `g_counter`, `g_point` (struktura s polem `flags`), v `outer` parametr `v`, v `compute` lokální `acc` a `i`; **Pause** zastaví běžící program; **Continue** pokračuje; v UI emulátoru se stav čipu mění zároveň (zastavení z VS Code vidí UI, Pause v UI vidí VS Code).
 3. **Native Debug:** totéž s druhou konfigurací.
-4. **PlatformIO** (`pio debug -e emulator` nebo F5 v rozšíření PlatformIO IDE) nad `firmware/pio_blink` (nejdřív skutečný ELF podle postupu výše): breakpoint na `xw_sum`, krokování po řádcích, čtení `xw_result` (po prvním průchodu 136).
+4. **PlatformIO** nad `firmware/pio_blink`: emulátor spustit s `EMU_ELF=$PWD/firmware/prebuilt/pio_blink.elf` a v druhém terminálu `~/.platformio/penv/bin/pio debug -e emulator --interface=gdb -x .pioinit` (bez `--interface=gdb` jen sestaví, bez `-x .pioinit` se GDB nepřipojí: `debug_init_cmds` PlatformIO zapíše do `.pioinit`, ale GDB ho sám nespustí). V `(gdb)`: `break xw_sum`, `continue`, `finish` (vrátí 136), `next`, `print xw_result` = 136. **F5 v rozšíření PlatformIO IDE:** projekt `firmware/pio_blink` otevřít ve VS Code (*PlatformIO: Home → Open Project*), vybrat prostředí `emulator`, *Run and Debug* → konfigurace `PIO Debug`, F5 (ověřeno zadavatelem: zastaví na `main`, breakpoint v `xw_sum`, panely Variables, Registers a Peripherals jsou vyplněné z SVD platformy).
 5. Zapsat výsledek do `docs/QUESTIONS.md` (Q-007) a potvrdit.

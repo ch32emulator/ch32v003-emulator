@@ -1,6 +1,6 @@
 # Uživatelské rozhraní (stav M5)
 
-Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=firmware/prebuilt/debugprintfdemo.elf pnpm dev`, nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
+Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
 
 ## Hlavní okno
 
