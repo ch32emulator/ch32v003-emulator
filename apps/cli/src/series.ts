@@ -41,6 +41,7 @@ export interface SeriesPlan {
   readonly sample?: number;
   readonly sampleSeed: number;
   readonly profile?: 'dev' | 'standalone';
+  readonly scheduler?: 'causal' | 'lockstep';
   readonly untilNs: number;
   readonly expect: readonly string[];
   readonly measure: readonly string[];
@@ -61,6 +62,7 @@ export async function buildTasks(plan: SeriesPlan): Promise<{ tasks: RunTask[]; 
         seed,
         spec,
         ...(plan.profile !== undefined ? { profile: plan.profile } : {}),
+        ...(plan.scheduler !== undefined ? { scheduler: plan.scheduler } : {}),
         untilNs: plan.untilNs,
         expect: plan.expect,
         measure: plan.measure,

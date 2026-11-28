@@ -23,6 +23,7 @@ async function main(argv: string[]): Promise<number> {
     ...(opts.sample !== undefined ? { sample: opts.sample } : {}),
     sampleSeed: opts.sampleSeed,
     ...(opts.profile !== undefined ? { profile: opts.profile } : {}),
+    ...(opts.scheduler !== undefined ? { scheduler: opts.scheduler } : {}),
     untilNs: opts.untilNs,
     expect: opts.expect,
     measure: opts.measure,

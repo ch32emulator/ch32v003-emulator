@@ -58,3 +58,38 @@ describe.each(SCENARIOS)('causal = lockstep: $name', (s) => {
     same(l, c, s);
   }, 180_000);
 });
+
+describe('boards of one chip (F2, F3) run the same with both schedulers', () => {
+  const single = [
+    { name: 'blink', elf: 'blink.elf', ms: 120 },
+    { name: 'systick_irq', elf: 'systick_irq.elf', ms: 60 },
+    { name: 'uartdemo', elf: 'uartdemo.elf', ms: 130 },
+    { name: 'debugprintfdemo', elf: 'debugprintfdemo.elf', ms: 30 },
+  ];
+  it.each(single)('$name', ({ elf, ms }) => {
+    const run = (scheduler: 'lockstep' | 'causal'): MultiBoard => {
+      const mb = multiBoard([{ id: 'chip0', elf }], [], { scheduler });
+      mb.board.runUntilTime(ms * MS);
+      return mb;
+    };
+    const l = run('lockstep');
+    const c = run('causal');
+    expect(diffBoards(l.board, c.board)).toBeNull();
+    expect(c.text('chip0')).toBe(l.text('chip0'));
+  }, 120_000);
+
+  it('exti_pin_change_isr with a generator on PD3 (docs/boards/exti-generator.json)', () => {
+    const run = (scheduler: 'lockstep' | 'causal'): MultiBoard => {
+      const mb = multiBoard([{ id: 'chip0', elf: 'exti_pin_change_isr.elf' }], [{ id: 'IN', pins: ['chip0.PD3', 'gen.out'] }], {
+        scheduler,
+        components: [{ id: 'gen', type: 'generator', waveform: { kind: 'square', periodNs: 200_000, duty: 50 } }],
+      });
+      mb.board.runUntilTime(2 * MS);
+      return mb;
+    };
+    const l = run('lockstep');
+    const c = run('causal');
+    expect(diffBoards(l.board, c.board)).toBeNull();
+    expect(c.board.chips[0]!.cpu.irqEntries).toBeGreaterThan(5);
+  }, 60_000);
+});

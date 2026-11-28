@@ -162,7 +162,7 @@ describe('independence of the scheduling (§13)', () => {
         mb.board.runUntilTime(ms * MS);
         expect(diffBoards(ref.board, mb.board), `seed ${seed}`).toBeNull();
       } catch (e) {
-        throw new Error(`independence of the scheduling failed for the seed ${seed} of the test: ${String(e)}`);
+        throw new Error(`independence of the scheduling failed for the seed ${seed} of the test: ${String(e)}`, { cause: e });
       }
     }
   }, 300_000);

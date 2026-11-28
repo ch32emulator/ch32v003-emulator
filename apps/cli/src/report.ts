@@ -53,7 +53,7 @@ export function writeFailure(dir: string, task: RunTask, outcome: RunOutcome, em
   writeFileSync(path.join(sub, 'board.json'), JSON.stringify(data, null, 2) + '\n');
   const rules = task.expect.map((e) => `--expect ${shellQuote(e)}`).join(' ');
   const measures = task.measure.map((e) => `--measure ${shellQuote(e)}`).join(' ');
-  const cli = `${emuCommand} run --board ${shellQuote(path.join(sub, 'board.json'))} --seeds ${task.seed} --until ${formatDuration(task.untilNs)}${task.profile ? ` --profile ${task.profile}` : ''} ${rules} ${measures}`.replace(/\s+/g, ' ').trim();
+  const cli = `${emuCommand} run --board ${shellQuote(path.join(sub, 'board.json'))} --seeds ${task.seed} --until ${formatDuration(task.untilNs)}${task.profile ? ` --profile ${task.profile}` : ''}${task.scheduler ? ` --scheduler ${task.scheduler}` : ''} ${rules} ${measures}`.replace(/\s+/g, ' ').trim();
   const lines = [
     `# Failed run ${task.index}, seed ${task.seed}`,
     '',

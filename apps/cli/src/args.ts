@@ -7,6 +7,8 @@ export interface CliOptions {
   /** `--param name=v1,v2,…` (sweep: all values; run: exactly one). Order of the parameters is the order on the command line. */
   readonly params: ReadonlyArray<readonly [string, readonly string[]]>;
   readonly profile?: 'dev' | 'standalone';
+  /** `causal` (default of the board) or `lockstep` (the reference, slower). */
+  readonly scheduler?: 'causal' | 'lockstep';
   readonly seeds: readonly number[];
   readonly untilNs: number;
   readonly expect: readonly string[];
@@ -30,6 +32,7 @@ export const USAGE = `emu run|sweep --board <board.json|gen.mjs> [options]   (ZA
   --board <file>          board.json, or a generator gen.mjs exporting (params) => board
   --param name=v[,v…]     parameter of the generator (repeat); sweep: Cartesian product of the lists
   --profile dev|standalone
+  --scheduler causal|lockstep   scheduler of the board (default: the board's, else causal); same result, lockstep is the slow reference
   --seeds 1..100          board seeds: 5, 1,4,9 or 1..100 (default 1)
   --until 50ms            emulated time of a run (ns, us, ms, s; default 100ms)
   --expect <rule>         pass/fail rule (repeat), see docs/CLI.md: console:, uart:, var:, net:, edges:, nofault, nohalt, nowarning
@@ -70,7 +73,7 @@ export function parseArgs(argv: readonly string[], cores: number): CliOptions {
   }
   if (command !== 'run' && command !== 'sweep') throw new UsageError(`unknown command "${command}" (run, sweep)`);
   const o = { board: '', params: [] as Array<[string, string[]]>, seeds: [1], untilNs: 100_000_000, expect: [] as string[], measure: [] as string[], jobs: Math.max(1, cores), sampleSeed: 0, stopWhenMet: false, quiet: false } as {
-    board: string; params: Array<[string, string[]]>; profile?: 'dev' | 'standalone'; seeds: number[]; untilNs: number; expect: string[]; measure: string[]; jobs: number;
+    board: string; params: Array<[string, string[]]>; profile?: 'dev' | 'standalone'; scheduler?: 'causal' | 'lockstep'; seeds: number[]; untilNs: number; expect: string[]; measure: string[]; jobs: number;
     report?: string; failDir?: string; sample?: number; sampleSeed: number; stopWhenMet: boolean; quiet: boolean;
   };
   for (let i = 0; i < rest.length; i++) {
@@ -95,6 +98,12 @@ export function parseArgs(argv: readonly string[], cores: number): CliOptions {
         const v = value();
         if (v !== 'dev' && v !== 'standalone') throw new UsageError('--profile must be dev or standalone');
         o.profile = v;
+        break;
+      }
+      case '--scheduler': {
+        const v = value();
+        if (v !== 'causal' && v !== 'lockstep') throw new UsageError('--scheduler must be causal or lockstep');
+        o.scheduler = v;
         break;
       }
       case '--seeds': o.seeds = parseSeeds(value()); break;

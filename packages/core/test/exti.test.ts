@@ -255,6 +255,7 @@ describe('sensitive inputs and snapshots (ZADANI.md §6.4, §7.1)', () => {
     b.board.runUntilTime(100 * US - 1);
     a.board.runUntilTime(400 * US);
     b.m.runUntilNs(400 * US);
+    b.m.settle(400 * US); // the board brings the receivers into the canonical state of the cut
     expect(entries(a.m)).toBe(2);
     expect(entries(b.m)).toBe(2);
     expect(b.m.saveState().peripherals['exti']).toEqual(a.m.saveState().peripherals['exti']);

@@ -93,3 +93,7 @@ Zdroje publikovaných hodnot: CaiB/CH32V003-Architecture-Exploration `Analysis/I
 ## Rozšíření modelu
 
 Každé rozšíření struktury (§5.11.4) se zapíše sem: jev, měření, nové parametry, a do A-005.
+
+## Začátek fetch skokového cíle a události (M9)
+
+Fetch cíle skoku (redirect) začíná v taktu, ve kterém skok skončil. Dřív ho posunula každá událost fronty čipu, která zdržené instrukci „skočila do cesty“ (`cycles = čas události`, instrukce čekala na fetch): časování pak záviselo na tom, které události ve frontě jsou. Události, které se jen dívají do historie sítí (`EXTI_PLAN`, `USART_RX_PLAN`), ale mají v lockstepu a v kauzálním plánovači různé časy, takže výsledek závisel na plánovači (§13: nezávislost na plánování). Nyní si čip pamatuje takt konce skoku (`Cpu.stallPc` / `stallBase`, součást snapshotu) a fetch cíle od něj počítá, ať je mezitím vykonána jakákoli událost. Důsledek: rozptyl latence EXTI → obsluha podle fáze hrany vůči smyčce hlavního programu je až ~2 takty (dřív pod 1 takt); **střední hodnoty publikovaných latencí zůstaly v toleranci 2 taktů** (test `interrupts-firmware`). Struktura modelu ani tabulka se nezměnily; změna je oprava závislosti časování na nepozorovatelných událostech (§5.11.4: zapsat do A-005).

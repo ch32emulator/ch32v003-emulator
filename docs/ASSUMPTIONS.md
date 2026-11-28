@@ -49,6 +49,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** CaiB/CH32V003-Architecture-Exploration, `examples/function_in_ram` (komentář), `examples/self_modify_code`.
 - **Ověření na HW:** `CAL.*` (etapa 1), `docs/TIMING.md`.
 - **Výsledek ověření:** neověřeno (do M16)
+- **M9:** fetch cíle skoku začíná v taktu konce skoku, nezávisle na událostech mezitím (`docs/TIMING.md`, „Začátek fetch skokového cíle a události“).
 
 ### A-006: Access fault je přesný
 - **Popis:** Manuál (tab. 2-1) uvádí výjimky 5 a 7 jako nepřesné asynchronní (jádro nečeká na dokončení přístupu).

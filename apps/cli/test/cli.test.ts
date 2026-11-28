@@ -123,6 +123,17 @@ describe('the result of a series does not depend on --jobs', () => {
   });
 });
 
+describe('scheduler of the board', () => {
+  it('--scheduler lockstep and causal give the same outcomes (metrics, drawn values, verdicts)', async () => {
+    const mk = (scheduler: 'causal' | 'lockstep') => plan('uart-ping.json', { seeds: [1, 2, 3], untilNs: 10_000_000, expect: ['var:A.g_ok==5'], measure: ['var:B.g_ok', 'edges:AB', 'edges:BA'], scheduler });
+    const a = await runSeries((await buildTasks(await mk('lockstep'))).tasks, 1, null);
+    const b = await runSeries((await buildTasks(await mk('causal'))).tasks, 1, null);
+    expect(b.map(stable)).toEqual(a.map(stable));
+    expect(parseArgs(['run', '--board', 'x', '--scheduler', 'lockstep'], 1).scheduler).toBe('lockstep');
+    expect(() => parseArgs(['run', '--board', 'x', '--scheduler', 'warp'], 1)).toThrow(/causal or lockstep/);
+  });
+});
+
 describe('race_demo: a failure that shows for some seeds', () => {
   const rules = ['var:chip0.g_done==1', 'var:chip0.g_lost==0'];
 

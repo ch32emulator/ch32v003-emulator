@@ -99,8 +99,9 @@ describe('pin-to-pin latency of EXTI → handler, 48 MHz (examples/exti_pin_chan
     const l = latencies(extiBoard(elf), 2_300_000);
     expect(l.length).toBeGreaterThan(8);
     expect(Math.abs(mean(l) - published), l.join(' ')).toBeLessThanOrEqual(2);
-    // the spread comes only from the phase of the edge inside a cycle: below one cycle in this deterministic model
-    expect(Math.max(...l) - Math.min(...l)).toBeLessThan(1.2);
+    // the spread comes from the phase of the edge in the loop of the main program (a jump to itself: the interrupt waits for the end of the
+    // instruction; the fetch of a jump target starts when the jump ended, an event during the wait does not delay it: test 'independence of the scheduling')
+    expect(Math.max(...l) - Math.min(...l)).toBeLessThan(3);
   }, 60_000);
 
   it('a compiler-generated handler (GCC prologue) takes longer than a naked one; in SRAM it is faster than in flash', () => {

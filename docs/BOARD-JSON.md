@@ -9,6 +9,7 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
   "profile": "dev",               // dev (výchozí) | standalone, ZADANI.md §6.8
   "seed": 0,                      // semínko desky (losování, §6.8)
   "batchNs": 1000000,             // délka dávky; výsledek na ní nesmí záviset
+  "scheduler": "causal",          // causal (výchozí) | lockstep (pomalá reference, stejný výsledek), docs/CAUSAL.md
   "variations": true,             // režim variací (§6.8): true / false, nebo { "items": { "hsi": false, … }, "hsiRange": "room" | "full" }; výchozí podle profilu
   "chips": [
     {

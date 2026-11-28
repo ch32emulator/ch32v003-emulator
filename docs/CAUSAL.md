@@ -1,0 +1,56 @@
+# Kauzální plánovač (M9)
+
+Kód: `packages/core/src/board/causal.ts` (horizonty a plánovač), `board/board.ts` (snapshoty fází, zarovnání při zastavení), pravidlo pořadí a řez ve sdíleném `board/lockstep.ts`. Zadání: ZADANI.md §6.4, §6.7, §7.2. Výsledek je **bit po bitu stejný jako v lockstepu** (`docs/LOCKSTEP.md`), jen čipy, které se neovlivňují, běží dlouhými úseky. Výchozí plánovač desky (`"scheduler": "causal"`); `"scheduler": "lockstep"` v `board.json`, `--scheduler lockstep` v `apps/cli` a `BoardConfig.scheduler` zvolí referenci.
+
+## Pravidla
+
+0. **Postup je zaručený.** Čip s nejmenším „potenciálním časem činnosti“ smí vždy vykonat aspoň to, co začíná v tomto čase (`eff[i] + 1`), a navíc to, co by mu dal lockstep. V nejhorším případě se plánovač zúží na lockstep a nikdy neuvízne (`causal: … waits for another one` = chyba plánovače, hlídá test).
+1. **Čtení sítě čeká na budiče.** Přerušitelné čtení CPU (`INDR`, `STATR`/`DATAR` USARTu) vrátí `needSync`, instrukce se nevykoná a čip nechá doběhnout ty, kteří mají menší klíč. Po `needSync` je čip „blokovaný“, dokud se jiný čip nehne.
+2. **Citlivé vstupy omezují předbíhání (horizont).** `H(X) = min přes citlivé vstupy s čipu X max(notBefore(s), E(budič s) + lookahead(s))`. `E` je nejdřívější možná změna výstupu: běžící čip = jeho klíč; **spící čip = min(jeho vlastní nejbližší událost, jeho vlastní horizont)**; zastavený čip = ∞. `H` a `E` se počítají **najednou přes celou desku** (`computeHorizons`: nejkratší cesty, Bellman–Ford, nejvýš N+1 kol). Události, které se jen „dívají do historie“ (`EXTI_PLAN`, `USART_RX_PLAN`), do „vlastních událostí“ nepatří, jinak by spící čekající čipy honily jeden druhého po taktu. Do `E` spícího čipu patří **záznam hrany v historii, na který se čip ještě nepodíval** (`Machine.unscannedNs()`): takový čip má práci v čase hrany.
+3. **Pořadí.** Běží čip s nejmenším potenciálním časem `min(klíč, E)`, do `min(horizont, konec dávky)`. Navíc se úsek zkrátí, dokud čip „dluží“ pohled na zaznamenanou hranu (po něm se horizonty spočítají znovu: začal příjem rámce).
+4. **Čipy se ovlivňují jen přes historii budičů.** Přijímače (EXTI, USART RX) si odvozují události samy z historie, **jen do rozsahu, který ostatní budiče už dopsaly** (`NetSet.coveredUntil`); události, jejichž klíč není před koncem úseku (`cutEvents`), se nevykonají.
+
+## Lookahead existujících citlivých vstupů
+
+Sémantický lookahead je **funkce stavu periferie** (`sensitiveInputs()`); 0 je vždy správně, jen pomalé. Podrobně `docs/USART.md`.
+
+| Vstup | Lookahead | Zdroj |
+|---|---|---|
+| EXTI, pin s povolenou hranou | 0 (příznak o `sync.exti` taktů po hraně, probuzení ihned) | TRM 6.4, 6.5.1 (EXTI), A-010, A-036 |
+| USART RX vypnutý | žádný vstup | TRM 12 (CTLR1.RE) |
+| USART RX bez asynchronního odběratele (žádné `RXNEIE`, `PEIE`, `IDLEIE`, `LBDIE`, `DMAR`) | ∞: změnu linky vidí jen čtení `STATR`/`DATAR` (pravidlo 1) | TRM 12.5 |
+| USART RX, čeká na start bit | `(1 + délka slova)` bitů při nejvyšší možné frekvenci (48 MHz + tolerance), tj. do zápisu `RXNE` | TRM 12.3.2, 12.10.1; A-017 |
+| USART RX, uvnitř rámce | `notBefore` = okamžik vzorku stop bitu, pak 0 | TRM 12.3.2 |
+| USART RX, `IDLEIE` a otevřené okno | 0 s `notBefore` = konec okna: IDLE reaguje na **nepřítomnost** hrany | TRM 12.10.1 |
+| GPIO čtené jen dotazováním | neomezuje horizont (pravidlo 1) | TRM 7 |
+| Generátor, tlačítko, pull-up | nemají citlivý vstup; `E` = ∞ (generátor), konec dávky (tlačítko, vstupy z UI) | §6.4, §6.6 |
+
+## Snapshoty a zarovnání při zastavení (§7.1, §7.2)
+
+Na začátku každé fáze běhu (dávky, kroku) uloží deska snapshot všech čipů (`Machine.saveState(…, { histories: false, warnings: true })`): bez kopie historií pinů (jen rostou, vrácený čip je **ořízne** na čas snapshotu: `NetSet.truncateSource`) a bez kopie flash (nezměněná). Když čip A zastaví s klíčem `kA` (breakpoint, `ebreak`, chyba v přísném režimu), `Board.align`:
+
+1. čipy **pozadu** (klíč před řezem) doběhnou do řezu (`runCausal` s A jako zmrazenou překážkou),
+2. čipy **napřed** (postup za řezem) se **obnoví ze snapshotu**, jejich historie se ořízne, ztracené výstupy konzole se zahodí a **přehrají se společně** do řezu (determinismus je vytvoří znovu identicky),
+3. **vyhrává nejdřívější zastavení**: čip, který při doběhu nebo přehrání zastaví s menším klíčem, se stane vítězem a všichni se zarovnají podle něj (A se vrátí, když je napřed),
+4. nakonec se spící čipy dopočítají do řezu a přijímače dostanou kanonický stav (`Machine.settle`), takže stav po zastavení nezávisí na plánovači.
+
+Krok čipu (`Board.step`) v kauzálním režimu: provede se instrukce čipu a zbytek se **zarovná na řez jeho další instrukce**; krokovaný čip je „vyňatý“ (stojí za instrukcí, nevrací se). Omezení: programování flash za běhu (M14) bude potřebovat kopii flash při prvním zápisu (snapshot fáze flash nekopíruje).
+
+## Co se testuje (`packages/core/test`)
+
+| Test | Co ověřuje |
+|---|---|
+| `causal-vs-lockstep.test.ts` | identické historie sítí, výstupy a konečné stavy čipů pro všechny firmwary `firmware/multi` (dev, standalone se semínky a variacemi, jiná délka dávky) |
+| `causal-align.test.ts` | zastavení = stav lockstep reference v řezu; vyhrává nejdřívější zastavení; krok s breakpointem jiného čipu; zápis do paměti za zastavení; nezávislost na plánování (seedované volby čipu a délky úseků, jiné dávky); práh 5× |
+| `lockstep-halt.test.ts` | totéž pro oba plánovače (opakované zastavení a pokračování, stovky cyklů) |
+| `variations.test.ts` | losování nezávisí na délce úseků |
+
+## Jak nová periferie přidá svůj lookahead
+
+Periferie, která reaguje na síť bez čtení CPU (TIM záchyt, I2C/SPI slave, DMA spouštěče ADC, …), přidá **jen**:
+
+1. metodu `sensitiveInputs(): readonly SensitiveInput[]` (`nets/sensitive.ts`): síť, lookahead v ns jako **dolní mez** podle aktuálního stavu a `notBeforeNs`, kdy se nejdřív může cokoli projevit; připojí ji do `Machine.sensitiveInputs()`,
+2. metodu `unscannedNs()` (čas pohledu na zaznamenanou, ale nezpracovanou změnu sítě) do `Machine.unscannedNs()` a `settle(toNs)` (kanonický stav v řezu), pokud si odvozuje události z historie,
+3. test „kauzální = lockstep“ na desce, kde vstup budí jiný čip nebo součástka (`causal-vs-lockstep.test.ts`).
+
+Plánovač, horizonty a zarovnání se nemění.

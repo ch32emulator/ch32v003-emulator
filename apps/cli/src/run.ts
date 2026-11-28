@@ -13,6 +13,7 @@ export interface RunTask {
   /** Board data with absolute firmware paths (the seed and the profile of the task are applied here). */
   readonly spec: BoardSpec;
   readonly profile?: 'dev' | 'standalone';
+  readonly scheduler?: 'causal' | 'lockstep';
   readonly untilNs: number;
   readonly expect: readonly string[];
   readonly measure: readonly string[];
@@ -45,7 +46,7 @@ function elf(path: string): Uint8Array {
 const now = (): number => Number(process.hrtime.bigint()) / 1e6;
 
 export function taskBoardData(task: RunTask): BoardSpec {
-  return { ...task.spec, seed: task.seed, ...(task.profile !== undefined ? { profile: task.profile } : {}) };
+  return { ...task.spec, seed: task.seed, ...(task.profile !== undefined ? { profile: task.profile } : {}), ...(task.scheduler !== undefined ? { scheduler: task.scheduler } : {}) };
 }
 
 export function formatDrawn(board: Board): string[] {
