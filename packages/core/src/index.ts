@@ -30,6 +30,7 @@ export * from './cpu/ops';
 export * from './scheduler/scheduler';
 export * from './timing';
 export * from './loader/elf';
+export * from './loader/dwarf';
 export * from './machine';
 export * from './peripherals/context';
 export * from './peripherals/debugmod';

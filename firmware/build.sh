@@ -45,6 +45,17 @@ build_latency() { # <name> <cflags>
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
+# debug_target with DWARF 4 line tables (the loader supports versions 2-5, M7)
+build_dwarf4() {
+  local dir="$HERE/debug_target"
+  echo "== debug_target (DWARF 4)"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s EXTRA_CFLAGS="-gdwarf-4" debug_target.elf
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/debug_target.elf" "$HERE/prebuilt/debug_target_dwarf4.elf"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+}
+
 build_example() { # <ch32fun example name>
   local dir="$CH32FUN_DIR/examples/$1"
   echo "== ch32fun example $1"
@@ -77,6 +88,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = debug_target_dwarf4 ]; then build_dwarf4; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = hpe_test ]; then build_own hpe_test hpe_test; fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi

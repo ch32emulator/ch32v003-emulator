@@ -6,6 +6,9 @@
 // - `.symtab` gives functions and objects for the UI
 // - `.riscv.attributes` (Tag_RISCV_arch) reveals which extensions the firmware was built for
 
+import { parseDebugLine } from './dwarf';
+import type { LineTable } from './dwarf';
+
 export class ElfError extends Error {
   constructor(message: string) {
     super(`ELF: ${message}`);
@@ -40,6 +43,8 @@ export interface LoadedElf {
   /** Value of Tag_RISCV_arch, e.g. "rv32e2p0_c2p0_zca1p0", or undefined. */
   readonly arch: string | undefined;
   readonly warnings: readonly string[];
+  /** Line table from DWARF `.debug_line` (address ↔ source line, ZADANI.md §9), or null when the ELF has none. */
+  readonly lines: LineTable | null;
 }
 
 const EM_RISCV = 243;
@@ -149,6 +154,8 @@ export function parseElf(file: Uint8Array): LoadedElf {
 
   const symbols: ElfSymbol[] = [];
   let arch: string | undefined;
+  let lines: LineTable | null = null;
+  const dwarf: { line?: Uint8Array; lineStr?: Uint8Array; str?: Uint8Array; info?: Uint8Array; abbrev?: Uint8Array } = {};
   if (shoff !== 0 && shnum > 0) {
     const sec = (i: number) => {
       const o = shoff + i * shentsize;
@@ -185,7 +192,11 @@ export function parseElf(file: Uint8Array): LoadedElf {
         }
       } else if (name === '.riscv.attributes') {
         arch = parseAttributes(file.subarray(s.offset, s.offset + s.size));
-      }
+      } else if (name === '.debug_line') dwarf.line = file.slice(s.offset, s.offset + s.size);
+      else if (name === '.debug_line_str') dwarf.lineStr = file.slice(s.offset, s.offset + s.size);
+      else if (name === '.debug_str') dwarf.str = file.slice(s.offset, s.offset + s.size);
+      else if (name === '.debug_info') dwarf.info = file.slice(s.offset, s.offset + s.size);
+      else if (name === '.debug_abbrev') dwarf.abbrev = file.slice(s.offset, s.offset + s.size);
     }
   }
   if (arch !== undefined) {
@@ -193,7 +204,15 @@ export function parseElf(file: Uint8Array): LoadedElf {
     if (!/^rv32e/.test(arch)) warnings.push(`.riscv.attributes: architecture "${arch}" is not RV32E`);
     else if (!known.test(arch)) warnings.push(`.riscv.attributes: unrecognised extensions in "${arch}"`);
   }
-  return { entry, flags, segments, symbols, arch, warnings };
+  if (dwarf.line !== undefined && dwarf.line.length > 0) {
+    try {
+      lines = parseDebugLine({ line: dwarf.line, lineStr: dwarf.lineStr, str: dwarf.str, info: dwarf.info, abbrev: dwarf.abbrev });
+      for (const w of lines.warnings) warnings.push(`.debug_line: ${w}`);
+    } catch (e) {
+      warnings.push(`.debug_line cannot be read, no source lines: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return { entry, flags, segments, symbols, arch, warnings, lines };
 }
 
 export function findSymbol(elf: LoadedElf, name: string): ElfSymbol | undefined {
