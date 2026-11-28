@@ -1,11 +1,11 @@
-# Předání práce (stav po F2: tagy `m3`, `m4`; M5 hotové, Q-007 potvrzeno zadavatelem; tag `m5` zbývá založit na jeho pokyn)
+# Předání práce (stav po F2: tagy `m3`, `m4`, `m5`; M5 uzavřené, Q-007 potvrzeno zadavatelem)
 
 Poznámky pro agenta, který pokračuje (F3: M6 přerušení naplno, M7 USART1 + DWARF). Zadání (`ZADANI.md`) zůstává jediným zdrojem pravdy; tohle je jen to, co se z něj nedá vyčíst.
 
 ## Kde se pracuje
 
-- **Pracovní kopie je lokální klon `~/ch32v003`, ne repozitář na SMB sdílení** (gvfs-fuse nemá symlinky, `pnpm install` tam nejde). Kód F1 je na sdílení ve větvi `f1`; F2 je v lokálním klonu ve větvi **`f2`** (tagy `m3`, `m4`; `m5` zatím ne, viz níže). **Nic z F2 není pushnuté** (CLAUDE.md: push jen na pokyn).
-- **Q-007 potvrzeno zadavatelem (2026-11-28)**: Cortex-Debug, Native Debug, PlatformIO CLI i F5 v PlatformIO IDE fungují (odchylky a nutné úpravy `launch.json` jsou v `docs/GDB.md`). `firmware/prebuilt/pio_blink.elf` je skutečný ELF z překladače WCH, `pio_blink_gcc.elf` náhradní. Tag `m5` se zakládá na pokyn zadavatele (`git tag m5` na posledním commitu F2).
+- **Pracovní kopie je lokální klon `~/ch32v003`, ne repozitář na SMB sdílení** (gvfs-fuse nemá symlinky, `pnpm install` tam nejde). Kód F1 je na sdílení ve větvi `f1`; F2 je ve větvi **`f2`** (tagy `m3`, `m4`, `m5`); na pokyn zadavatele je přenesená i na sdílení (větev `f2` a tag `m5` na commitu `9fb68ef`). Sdílení je nebare repozitář s načtenou větví `f2`, takže `git push` tam odmítne; změny se přenášejí uvnitř něj: `git fetch ~/ch32v003 f2 refs/tags/<tag>:refs/tags/<tag>` a `git merge --ff-only FETCH_HEAD`.
+- **Q-007 potvrzeno zadavatelem (2026-11-28)**: Cortex-Debug, Native Debug, PlatformIO CLI i F5 v PlatformIO IDE fungují (odchylky a nutné úpravy `launch.json` jsou v `docs/GDB.md`). `firmware/prebuilt/pio_blink.elf` je skutečný ELF z překladače WCH, `pio_blink_gcc.elf` náhradní. Tag `m5` je založený (na pokyn zadavatele, 2026-11-28).
 - Prostředí: viz F1 (Node 22, pnpm 12, `gcc-riscv64-unknown-elf`, `gdb-multiarch` 17.1, `llvm` 21, `xvfb`). Navíc: `firmware/.deps/ch32fun` je lokální klon `~/refs/ch32fun` (offline build), `firmware/build.sh [calibration|printf_probe|button_input|debug_target|pio_blink|blink|debugprintfdemo|self_modify_code|function_in_ram]`.
 - Pomůcky: `pnpm --filter @ch32v003/desktop mock` + `http://localhost:5173/?mock&demo=blink|button` (nebo `?mock&elf=<soubor>`) spustí UI v běžném prohlížeči s deskou ve stránce (`mockHost.ts`); sloužilo k vizuální kontrole. `GDB_TEST_DEBUG=1 pnpm --filter @ch32v003/gdb exec vitest run test/gdb-batch.test.ts` vypíše výstup gdb.
 
