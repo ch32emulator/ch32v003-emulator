@@ -16,11 +16,12 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-010: Ruční ověření M10 (deska s více čipy v aplikaci, VS Code, odtržení panelu)
-- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m10`, ZADANI.md §0 bod 6)
+- **Stav:** zodpovězená 2026-11-29: zadavatel provedl ruční ověření a nařídil tag `m10`
+- **Výsledek:** ověřeno zadavatelem: dva čipy v hlavním okně, logický analyzátor s dekodérem UART, odtržení a vrácení panelu (Electron), ladění A + B ve VS Code (Cortex-Debug, `compounds`) včetně režimu „Zastavit všechny relace“, breakpointy a Pause, přepnutí plánovače. Nalezené vady jsou opraveny: pole „end“ analyzátoru se přepisovalo na „follow“; konfigurace VS Code se zastavovaly na reset vektoru bez zdroje (`runToEntryPoint: main`, `tbreak main`); UI se nepřepínalo na čip, který zastavil; Source panel posouval celou stránku (přidáno „Current line“ i v Disassembly). Bod 6 (otevření selhání z `apps/cli` v UI) zadavatel nehlásil; tag je nastaven na jeho pokyn. PlatformIO: `firmware/pio_ping` ověřen jen z terminálu (`pio debug`), ne dvě relace PlatformIO IDE.
 - **Kontext:** Automaticky ověřeno: GDB se dvěma relacemi proti jedné desce (`packages/gdb/test/multi.test.ts`, oba režimy, krok s breakpointem jiného čipu, rozpracovaný krok, Pause relace za zastavení desky), se dvěma skutečnými `gdb-multiarch` (`gdb-multi.test.ts`: signál SIGINT v režimu „Zastavit všechny relace“, Ctrl-C ve výchozím režimu bez dalšího běhu desky), UI v prohlížeči přes `?mock&demo=ping` a `?mock&demo=ring&chip=c3` (dva čipy, dráty, logický analyzátor s dekodérem UART, osm čipů v kruhu, panel jednoho čipu v samostatném okně), Electron smoke test. **Neověřeno** (agent nemá VS Code ani PlatformIO a v Electronu neklikal): ladění dvou čipů ve VS Code s `compounds`, režim „Zastavit všechny relace“ ve VS Code (A-014), odtržení a vrácení panelu skutečným oknem Electronu, otevření `board.json` selhání z `apps/cli` a zopakování selhání.
 - **Možnosti:** (a) projít kontrolní seznam v `docs/UI.md` („Kontrolní seznam ručního ověření M10“) a potvrdit nebo nahlásit, co nefunguje; (b) schválit tag `m10` bez ruční části.
 - **Doporučení:** (a), zhruba 30 minut.
-- **Blokuje:** tag `m10`.
+- **Blokuje:** nic.
 
 
 ### Q-001: Hodnota `mimpid`
