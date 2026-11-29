@@ -8,6 +8,7 @@
 import type { WarningRecord } from '../assumptions';
 import { createComponent } from '../components/parts';
 import { Button } from '../components/parts';
+import { AnalogSource } from '../components/analog';
 import type { Component, ComponentSpec, ComponentView } from '../components/component';
 import { CpuState, HaltReason } from '../cpu/cpu';
 import type { JournalWrite } from '../debug/chipDebug';
@@ -104,6 +105,8 @@ export type JournalEntry = { readonly timeNs: number } & (
     ))
   /** A button / switch pressed or released in the UI. */
   | { readonly kind: 'button'; readonly componentId: string; readonly pressed: boolean }
+  /** The voltage of an analog source set in the UI (slider). */
+  | { readonly kind: 'analog'; readonly componentId: string; readonly volts: number }
 );
 
 /** What the UI forces on a pin: nothing (high impedance), a strong low or a strong high level. */
@@ -626,6 +629,14 @@ export class Board {
     if (!(c instanceof Button)) throw new Error(`component "${componentId}" is not a button`);
     c.setPressed(this.time, pressed);
     this.journal.push({ timeNs: this.time, kind: 'button', componentId, pressed });
+  }
+
+  /** Set the voltage of an analog source from the UI (slider): the change gets the nearest batch boundary as its time (§6.6, §7.1). */
+  setAnalog(componentId: string, volts: number): void {
+    const c = this.component(componentId);
+    if (!(c instanceof AnalogSource)) throw new Error(`component "${componentId}" is not an analog source`);
+    c.setVolts(this.time, volts);
+    this.journal.push({ timeNs: this.time, kind: 'analog', componentId, volts });
   }
 
   /** Force a pin from the UI (`1` / `0` drive it strongly, `z` lets go), a stimulus that changes at batch boundaries (§6.6, §7.1). */

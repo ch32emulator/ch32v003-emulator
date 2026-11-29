@@ -102,7 +102,7 @@ describe('misaligned accesses raise exceptions 4 / 6 (A-001)', () => {
 describe('peripheral access and rd = x0 (ZADANI.md §5.5)', () => {
   it('a load with rd = x0 still performs the bus read including side effects', () => {
     const rig = makeRig({ haltOnEbreak: true });
-    const p = new TestPeripheral();
+    const p = new TestPeripheral(0x4000_0000);
     rig.bus.addPeripheral(p);
     p.regs[0] = 0x1234;
     loadWords(rig.bus, 0, [...li(15, 0x4000_0000), encode(Op.LW, 0, 15, 0, 0), encode(Op.LW, 1, 15, 0, 0), ebreak()]);
@@ -114,7 +114,7 @@ describe('peripheral access and rd = x0 (ZADANI.md §5.5)', () => {
 
   it('8/16-bit peripheral accesses are composed from 32-bit registers; peek has no side effects', () => {
     const rig = makeRig({ haltOnEbreak: true });
-    const p = new TestPeripheral();
+    const p = new TestPeripheral(0x4000_0000);
     rig.bus.addPeripheral(p);
     loadWords(rig.bus, 0, [
       ...li(15, 0x4000_0000),

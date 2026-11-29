@@ -151,6 +151,18 @@ export class NetSet {
   }
 
   /**
+   * Voltage of `net` at board time `t` for the ADC (A-024): the value of an analog source on it, else 0 V or `vdd` from the digital level
+   * at the access key `(t, index, seq)`.
+   */
+  analogVolts(net: Net, t: number, vdd: number, index: number, seq: number): number {
+    for (const d of net.drivers) {
+      const a = d as { voltageAt?: (t: number) => number };
+      if (a.voltageAt !== undefined) return a.voltageAt(t);
+    }
+    return (this.read(net, t, index, seq) & 1) !== 0 ? vdd : 0;
+  }
+
+  /**
    * Level (0/1) of `net` just before time `t`: what a reader with the smallest key at `t` sees (all changes with time < t).
    */
   levelBefore(net: Net, t: number): 0 | 1 {

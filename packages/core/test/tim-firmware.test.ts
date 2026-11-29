@@ -2,29 +2,14 @@
 // tim1_pwm_complementary_outputs (dead time), tim1_phase_shifted_pwm (the CH3 part; the DMA part comes with M12),
 // tim1_tim2_cascade, input_capture (the chip's own square wave looped back), tim2_encoder (generators on the inputs).
 import { describe, expect, it } from 'vitest';
-import { Board } from '../src/board/board';
-import type { BoardConfig } from '../src/board/board';
+import type { Board } from '../src/board/board';
 import type { ComponentSpec } from '../src/components/component';
-import { utf8Decode } from '../src/util/utf8';
-import { firmware } from './helpers/machine';
+import { fw } from './helpers/fw';
 import { edges, pwm } from './helpers/waves';
 
 const TIM1 = 0x40012c00;
 const TIM2 = 0x40000000;
 const MS = 1_000_000;
-
-function fw(elf: string, o: { components?: ComponentSpec[]; nets?: BoardConfig['nets'] } = {}): { board: Board; text(): string } {
-  const board = new Board({ chips: [{ chipId: 'chip0', timing: { model: 'calibrated' } }], components: o.components ?? [], nets: o.nets ?? [] });
-  board.chips[0]!.loadElf(firmware(elf));
-  const out: number[] = [];
-  return {
-    board,
-    text: () => {
-      for (const c of board.takeConfirmedOutput()) out.push(...c.bytes);
-      return utf8Decode(out);
-    },
-  };
-}
 
 const reg = (b: Board, base: number, off: number): number => b.chips[0]!.bus.peek(base + off, 4);
 

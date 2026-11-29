@@ -15,6 +15,20 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-011: Ruční ověření panelů a analogového posuvníku v UI (M11, M12)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Automaticky ověřeno: registry a chování TIM1/TIM2, DMA, ADC, příklady ch32fun, kauzální = lockstep (`tim-multi.test.ts`, `causal-vs-lockstep.test.ts`), mapy registrů (`regmap.test.ts`); UI v běžném prohlížeči přes `?mock&demo=capture` (panel Peripherals s dekódovanými registry TIM1, PWM v logickém analyzátoru) a `?mock&demo=adc` (posuvník analogového zdroje mění `adc: 310` → `adc: 775`). **Neověřeno** (agent v Electronu neklikal): totéž v aplikaci (`pnpm dev`, `docs/boards/tim-capture.json`, `docs/boards/adc-pot.json`), odtržení panelu s Peripherals.
+- **Možnosti:** (a) projít kontrolní seznamy v `docs/UI.md` („Kontrolní seznam ručního ověření M11“ a „M12“) a potvrdit; (b) schválit tagy `m11` a `m12` bez ruční části.
+- **Doporučení:** (a), asi 15 minut.
+- **Blokuje:** tagy `m11`, `m12` (agent je proto nenastavil).
+
+### Q-012: Měření kalibrační etapy 3 (DMA) na čipu zadavatele
+- **Stav:** čeká na měření zadavatelem (etapa 3)
+- **Kontext:** `firmware/prebuilt/calibration3.elf` (verze 3.0.0) měří dobu mem→mem přenosu (N = 8, 32, 64; bajt, půlslovo, slovo) a zpomalení smyčky CPU při běžícím přenosu (`docs/CALIBRATION.md`, „Etapa 3“). Do doby měření jsou `dma.transfer` (2) a `dma.cpu.stall` (1) odhady v tabulce časování (`docs/TIMING.md`, A-026).
+- **Možnosti:** změřit (do 10 minut), nebo později (M16).
+- **Doporučení:** změřit; z rozdílu `DMA.M2M.*.N64` a `.N8` vychází čas jednoho přenosu (včetně zdržení čekací smyčky CPU).
+- **Blokuje:** nic (milníky neblokuje, §5.11.3).
+
 ### Q-010: Ruční ověření M10 (deska s více čipy v aplikaci, VS Code, odtržení panelu)
 - **Stav:** zodpovězená 2026-11-29: zadavatel provedl ruční ověření a nařídil tag `m10`
 - **Výsledek:** ověřeno zadavatelem: dva čipy v hlavním okně, logický analyzátor s dekodérem UART, odtržení a vrácení panelu (Electron), ladění A + B ve VS Code (Cortex-Debug, `compounds`) včetně režimu „Zastavit všechny relace“, breakpointy a Pause, přepnutí plánovače. Nalezené vady jsou opraveny: pole „end“ analyzátoru se přepisovalo na „follow“; konfigurace VS Code se zastavovaly na reset vektoru bez zdroje (`runToEntryPoint: main`, `tbreak main`); UI se nepřepínalo na čip, který zastavil; Source panel posouval celou stránku (přidáno „Current line“ i v Disassembly). Bod 6 (otevření selhání z `apps/cli` v UI) zadavatel nehlásil; tag je nastaven na jeho pokyn. PlatformIO: `firmware/pio_ping` ověřen jen z terminálu (`pio debug`), ne dvě relace PlatformIO IDE.

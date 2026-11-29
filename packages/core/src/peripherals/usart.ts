@@ -22,7 +22,7 @@
 // asserted again after `mret` while it stays set.
 //
 // Not emulated (warning `W-USART`): synchronous mode (CK), LIN break generation by SBK with LINEN, smart card, IrDA,
-// hardware flow control (CTS/RTS), single-wire half duplex, DMA (M12), receiver wake-up (RWU/WAKE address mark: RXNE is set).
+// hardware flow control (CTS/RTS), single-wire half duplex, receiver wake-up (RWU/WAKE address mark: RXNE is set).
 import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
@@ -33,6 +33,7 @@ import type { ChipContext } from './context';
 import type { Afio } from './afio';
 import type { Gpio, PortName } from './gpio';
 import type { Pfic } from './pfic';
+import type { Dma } from './dma';
 
 // STATR (TRM 12.10.1)
 const PE = 1 << 0;
@@ -70,6 +71,7 @@ const EIE = 1;
 const HDSEL = 1 << 3;
 const SCEN = 1 << 5;
 const DMAR = 1 << 6;
+const DMAT = 1 << 7;
 const CTSE = 1 << 9;
 const RTSE = 1 << 8;
 const IREN = 1 << 1;
@@ -154,6 +156,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   private idleDeadlineNs = Infinity;
   private irqHigh = false;
   private remap = 0;
+  /** The DMA controller (channel 4 = USART1_TX, channel 5 = USART1_RX, TRM table 8-2); set by the machine. */
+  dma: Dma | null = null;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -522,7 +526,18 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     );
   }
 
+  /** DMA request of the transmitter: TXE with DMAT (TRM 12.3, table 8-2: DMA channel 4). */
+  dmaTxLevel(): boolean {
+    return (this.ctlr3 & DMAT) !== 0 && (this.statr & TXE) !== 0 && this.enabled() && (this.ctlr1 & TE) !== 0;
+  }
+
+  /** DMA request of the receiver: RXNE with DMAR (DMA channel 5). */
+  dmaRxLevel(): boolean {
+    return (this.ctlr3 & DMAR) !== 0 && (this.statr & RXNE) !== 0;
+  }
+
   private updateIrq(): void {
+    this.dma?.poke();
     const h = this.irqLevel();
     if (h && !this.irqHigh) this.pfic.setPending(Irq.USART1);
     this.irqHigh = h;
@@ -680,7 +695,6 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       case 0x14:
         this.ctlr3 = v & 0x7ff;
         if ((v & (HDSEL | SCEN | IREN | CTSE | RTSE)) !== 0) this.unsupported('single-wire, smart card, IrDA or hardware flow control');
-        if ((v & (1 << 7 | DMAR)) !== 0) this.unsupported('USART DMA (M12)');
         this.updateIrq();
         break;
       case 0x18:

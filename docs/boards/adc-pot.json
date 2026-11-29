@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "name": "examples/adc_polled with an analog source (slider) on PD4 = A7",
+  "profile": "dev",
+  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/adc_polled.elf", "vdd": 3.3 }],
+  "components": [{ "id": "pot", "type": "analog", "volts": 1.0, "min": 0, "max": 3.3 }],
+  "nets": [{ "id": "A7", "pins": ["chip0.PD4", "pot.out"] }]
+}

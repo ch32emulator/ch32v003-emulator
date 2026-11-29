@@ -30,3 +30,15 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `input_capture` | M11 | auto | vlastní výstup PD0 zavedený na PD2 (CH1): záchyty vzestupné a sestupné hrany, `TIM1_CC` obsluha čte `CH1CVR` (čtení maže `CC1IF`), poloviny periody 1000–1200 µs (`Delay_Ms(1)` + `printf`) |
 | `tim2_encoder` | M11 | auto | generátory na PC5/PC2 (kvadraturní posloupnost, vpřed i zpět): `relative` = součet kroků, režim `SMS` = 011 |
 | (vlastní, 2 čipy) PWM A → záchyt B | M11 | auto | `tim-multi.test.ts`: kauzální = lockstep (dev, standalone se semínkem, jiná dávka), zastavení v obsluze `TIM1_CC_IRQHandler` s rollbackem |
+| `adc_polled` | M12 | auto | `dma-adc-firmware.test.ts`: analogový zdroj na PD4 (A7), výpis `adc: <kód>` odpovídá napětí (A-024); změna posuvníkem přes deník se projeví v dalších řádcích |
+| `adc_injection` | M12 | auto | tamtéž: `IDATAR1…4` = kódy PA2, PA1, PC4, PD2 |
+| `adc_fixed_fs` | M12 | auto | tamtéž (s HSE z konfigurace čipu): TIM1 TRGO spouští ADC, kruhové DMA plní vyrovnávací paměť kódy PC4, perioda vzorkování = `(ATRLR + 1)(PSC + 1)` taktů |
+| `adc_dma_opamp` | M12 | auto bez OPA | OPA je mimo rozsah (`EXTEN_OPA_EN` se ukládá bez účinku); příklad se spojitým skenem PD4, PD3, PD2, PC4 do `adc_buffer` přes DMA projde proti analogovým zdrojům |
+| `dma_gpio` | M12 | auto | TIM1 CC1 žádá DMA kanál 2, zápis bajtů do `GPIOC->OUTDR` po 12 taktech (4 MHz), PC0 přepíná s periodou 12 taktů |
+| `dma_gpio_mem2mem` | M12 | auto | paměť → `GPIOC->OUTDR`, jeden bajt za `dma.transfer` taktů, přerušení `TC` překreslí buffer |
+| `uart_tx_dma` | M12 | auto | DMA kanál 4 krmí USART1 (TXE), „Hello World!\r\n“ každou sekundu, LED na PD6 přepíná po každé zprávě |
+| `usart_dma_rx_circular` | M12 | auto | rámce `toggle\r\n` z generátoru, DMA kanál 5 kruhově, PC7 přepne a odpověď „Horay!“ |
+| `tim1_capture_dma` | M12 | auto | záchyt hran PD3 → PD2 přes DMA kanál 2 do `reply_buffer`, rozdíly záchytů ≈ perioda smyčky; DMA žádá i srovnání nenakonfigurovaného kanálu před nastavením `CC1S` (nuly na začátku výpisu) |
+| `tim1_phase_shifted_pwm` | M11 + M12 | auto (CH3), PC6 přes DMA nepokryto | DMA kanály 2 a 3 z `CC1`/`CC2` jsou v M12 funkční, měření fáze PC6 není v testech (zbývá doplnit) |
+| (vlastní, 2 čipy) `uart_ping_idle` s DMA + IDLE | M12 | auto | `uart_ping_idle_dma_{a,b}.elf` (`-DUSE_DMA=1`): příjem kruhovým DMA, přerušuje jen IDLE; `causal-vs-lockstep.test.ts`: kauzální = lockstep (dev, standalone se semínky, jiná dávka) |
+| (vlastní) `calibration3` | M12 | auto | etapa 3 kalibrace (DMA): `calibration3-emulator.test.ts`; měření na čipu: Q-012 |

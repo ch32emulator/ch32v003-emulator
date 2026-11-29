@@ -109,6 +109,10 @@ export class BoardController {
         b.setButton(c.componentId, c.pressed);
         this.publishPins();
         break;
+      case 'setAnalog':
+        b.setAnalog(c.componentId, c.volts);
+        this.publishPins();
+        break;
       case 'setPin':
         b.forcePin(c.chipId, c.pin, c.drive);
         this.publishPins();

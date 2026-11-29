@@ -22,6 +22,8 @@ export interface ChipSpec {
   readonly timing?: 'instruction' | 'calibrated';
   readonly debuggerAttached?: boolean;
   readonly strict?: boolean;
+  /** Supply voltage in volts (ADC reference, A-024), default 3.3. */
+  readonly vdd?: number;
   readonly ramInit?: RamInit;
   readonly debugHostDelayCycles?: number;
 }
@@ -92,6 +94,8 @@ export function parseBoardJson(data: unknown): BoardSpec {
     for (const flag of ['debuggerAttached', 'strict'] as const) {
       if (c[flag] !== undefined && typeof c[flag] !== 'boolean') throw new BoardConfigError(`chip "${id}": ${flag} must be true or false`);
     }
+    const vdd = c['vdd'];
+    if (vdd !== undefined && !(typeof vdd === 'number' && vdd >= 1.8 && vdd <= 5.5)) throw new BoardConfigError(`chip "${id}": vdd must be a voltage between 1.8 and 5.5`);
     const clock = c['clock'];
     if (clock !== undefined) {
       if (!isObj(clock)) throw new BoardConfigError(`chip "${id}": clock must be an object`);
@@ -211,6 +215,7 @@ export function chipSpecToMachineConfig(c: ChipSpec): MachineConfig {
     ...(c.timing !== undefined ? { timing: { model: c.timing } } : {}),
     ...(c.debuggerAttached !== undefined ? { debuggerAttached: c.debuggerAttached } : {}),
     ...(c.strict !== undefined ? { strict: c.strict } : {}),
+    ...(c.vdd !== undefined ? { vdd: c.vdd } : {}),
     ...(c.ramInit !== undefined ? { ramInit: c.ramInit } : {}),
     ...(c.debugHostDelayCycles !== undefined ? { debugHostDelayCycles: c.debugHostDelayCycles } : {}),
   };

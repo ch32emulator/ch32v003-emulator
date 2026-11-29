@@ -45,6 +45,7 @@ export type EmuCommand =
   | { readonly type: 'clearWarnings' }
   // --- pins and components (ZADANI.md §6.3, §6.6, §7.1): inputs from the UI get the nearest batch boundary as their time
   | { readonly type: 'setButton'; readonly componentId: string; readonly pressed: boolean }
+  | { readonly type: 'setAnalog'; readonly componentId: string; readonly volts: number }
   /** Force a pin from the UI: strong 0 / 1, or `z` to let go. */
   | { readonly type: 'setPin'; readonly chipId: ChipId; readonly pin: string; readonly drive: 'z' | '0' | '1' }
   /** Open a board file (`board.json`); the utility process reads it and the firmware images named in it. */

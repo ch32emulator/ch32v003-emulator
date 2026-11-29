@@ -96,6 +96,11 @@ export class Rcc extends Peripheral32 {
   /** Peripheral reset registers written (APB2PRSTR / APB1PRSTR value): a set bit holds the peripheral in reset (TRM 3.4.4, 3.4.5). */
   readonly resetListeners: Array<(apb2: number, apb1: number) => void> = [];
 
+  /** RCC_CFGR0 (ADCPRE for the ADC). */
+  get cfgr0Value(): number {
+    return this.cfgr0;
+  }
+
   constructor(
     private readonly ctx: ChipContext,
     readonly clock: ClockConfig,

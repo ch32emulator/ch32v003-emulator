@@ -68,6 +68,9 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('irq.wake', 'cycles from a wake-up condition to the first action of the core after wfi'),
   // §5.11.1 bod 6: inputs (M6)
   p('sync.exti', 'cycles between a change of the level on a pin and the setting of the EXTI flag'),
+  // §5.11.1 bod 7: DMA (M12, A-026)
+  p('dma.transfer', 'HCLK cycles of one DMA transfer of a data unit (read of the source and write of the destination on the bus)'),
+  p('dma.cpu.stall', 'cycles by which the CPU is delayed while the DMA controller occupies the bus, per DMA transfer'),
 ];
 
 export const TIMING_PARAM_IDS: ReadonlySet<string> = new Set(TIMING_PARAMS.map((x) => x.id));

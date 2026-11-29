@@ -45,6 +45,9 @@ export interface TimingModel {
   readonly irqWakeCycles: number;
   /** Cycles between a pin change and the EXTI flag (§5.11.1 bod 6, A-010). */
   readonly extiSyncCycles: number;
+  /** DMA (§5.11.1 bod 7, A-026): cycles of one transfer and the delay of the CPU per transfer. */
+  readonly dmaTransferCycles: number;
+  readonly dmaCpuStallCycles: number;
   /** `tolerance` of the table (cycles): the range of the variation mode (§6.8). */
   readonly irqTolerance: number;
   readonly inputSyncTolerance: number;
@@ -94,6 +97,8 @@ export class InstructionTimingModel implements TimingModel {
   readonly hpePopCycles = 0;
   readonly irqWakeCycles = 0;
   readonly extiSyncCycles = 0;
+  readonly dmaTransferCycles = 1;
+  readonly dmaCpuStallCycles = 0; // the instruction model: a transfer does not delay the CPU (A-026)
   readonly irqTolerance = 0;
   readonly inputSyncTolerance = 0;
   readonly extiSyncTolerance = 0;
@@ -177,6 +182,8 @@ export class CalibratedTimingModel implements TimingModel {
   readonly hpePopCycles: number;
   readonly irqWakeCycles: number;
   readonly extiSyncCycles: number;
+  readonly dmaTransferCycles: number;
+  readonly dmaCpuStallCycles: number;
   readonly irqTolerance: number;
   readonly inputSyncTolerance: number;
   readonly extiSyncTolerance: number;
@@ -216,6 +223,8 @@ export class CalibratedTimingModel implements TimingModel {
     this.hpePopCycles = v.value('irq.hpe.pop');
     this.irqWakeCycles = v.value('irq.wake');
     this.extiSyncCycles = v.value('sync.exti');
+    this.dmaTransferCycles = v.value('dma.transfer');
+    this.dmaCpuStallCycles = v.value('dma.cpu.stall');
     this.irqTolerance = v.tolerance('irq.entry.base');
     this.inputSyncTolerance = v.tolerance('sync.gpio.indr');
     this.extiSyncTolerance = v.tolerance('sync.exti');

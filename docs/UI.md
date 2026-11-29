@@ -1,4 +1,4 @@
-# Uživatelské rozhraní (stav M11)
+# Uživatelské rozhraní (stav M12)
 
 Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
 
@@ -64,3 +64,17 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
 3. Čip B (přepínač čipů) + Peripherals TIM1: `CHCTLR1 = CC1S=input TIx, CC2S=input TIy`, `CCER = CC1E CC2E CC2P`, `DMAINTENR = CC1IE CC2IE`; v **Console** čipu B přibývají řádky `capture 1 …` / `capture 0 …` (rozdíl vzestupná → sestupná 1042 µs = 50 000 taktů / 48).
 4. **Pause**, panel Peripherals se po zastavení obnoví a ukazuje stav v okamžiku zastavení u obou čipů (A i B).
 5. V okně Electronu přepnout **Detach** na čipu B: panel Peripherals je i v odtrženém okně.
+
+### Analogový zdroj a DMA / ADC panely (M12, Q-011)
+
+- **Posuvník analogového zdroje** v pohledu na desku (`BoardView.vue`, komponenta `analog`): tažení posílá `setAnalog` (deník vstupů, platí od nejbližší hranice dávky). Ukázky: `?mock&demo=adc`, `docs/boards/adc-pot.json`.
+- Panel **Peripherals** nabízí navíc **DMA1** (7 kanálů: CFGR s poli, CNTR, adresy, INTFR) a **ADC1** (STATR, CTLR1/2, sekvence, data).
+
+#### Kontrolní seznam ručního ověření M12 (zapsat do Q-011)
+
+Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
+
+1. **Run**; po ≈ 100 ms se v konzoli objevují řádky `Count: N adc: 310` (1,0 V · 1023 / 3,3).
+2. V pohledu na desku přetáhnout **posuvník** `pot` na ≈ 2,5 V: v následujících řádcích je `adc: 775`.
+3. Panel **Peripherals → ADC1** (live): `CTLR2 = ADON EXTSEL`, `RSQR3: SQ1 = 7`, `RDATAR = 0x0307`; **DMA1** ukazuje nulové kanály.
+4. **Pause** a posuvník znovu: hodnota se projeví až po **Run** (od nejbližší hranice dávky).

@@ -5,6 +5,7 @@ import { Drive } from '../nets/history';
 import type { HistoryState } from '../nets/history';
 import type { NetDriver } from '../nets/driver';
 import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './component';
+import { AnalogSource } from './analog';
 
 function str(spec: ComponentSpec, key: string, fallback: string): string {
   const v = spec[key];
@@ -201,6 +202,8 @@ export function createComponent(spec: ComponentSpec, env: ComponentEnv): Compone
       return new Led(spec.id, str(spec, 'color', 'red'));
     case 'generator':
       return new Generator(spec.id, env, spec);
+    case 'analog':
+      return new AnalogSource(spec.id, env, spec);
     default:
       throw new Error(`unknown component type "${spec.type}" (component "${spec.id}")`);
   }

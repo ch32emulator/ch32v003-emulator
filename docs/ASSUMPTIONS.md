@@ -299,3 +299,17 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** TRM tab. 10-1, kap. 10.3.6–10.3.9, 10.4; STM32F1 RM kap. 14, 15.
 - **Ověření na HW:** `HWCHECK.TIM_ENCODER` (M16: posloupnost hran na dvou pinech a stav `CNT`), `HWCHECK.TIM_BREAK`.
 - **Výsledek ověření:** neověřeno (do M16)
+
+### A-024: ADC: převod napětí na kód, doba převodu, vnitřní kanály, kalibrace
+- **Popis:** TRM kap. 9 neuvádí přesnost, nelinearitu ani šum převodu; dobu převodu uvádí jako `vzorkování + 11` taktů ADCCLK, vnitřní kanály jen jmény.
+- **Zvolené chování:** převod je lineární bez šumu: kód = `round(V / VDD · 1023)` (10 bitů, zarovnání doprava nebo ALIGN doleva `<< 6`), VDD je položka `vdd` čipu v `board.json` (výchozí 3,3 V). Napětí se bere na **konci vzorkovací doby** z analogového zdroje na síti pinu (komponenta `analog`, `docs/ADC.md`); bez analogového zdroje se čte 0 V nebo VDD z logické úrovně sítě (nepřesné vůči jiným čipům, viz `docs/ADC.md`: omezení). Kanály 0–7 = PA2, PA1, PC4, PD2, PD3, PD5, PD6, PD4; kanál 8 = Vrefint 1,2 V (datasheet), kanál 9 = Vcal (`CALVOL` 01 = 2/4, 10 = 3/4 AVDD); ADCPRE podle `ch32v003hw.h:1849–1881`. Kalibrace: `RSTCAL` se vynuluje po 9 a `CAL` po 83 taktech ADCCLK (hodnoty STM32F1, odhad), kód kalibrace v `RDATAR` je 0; `tSTAB` = 7 µs po `ADON` (datasheet). `EOC` se nastavuje po každém převodu regulární skupiny (TRM 9.2.2.5), čtení `RDATAR` ho maže; `SWSTART` startuje při `EXTSEL` = 111 i bez `EXTTRIG` (jak to používá `adc_polled`); zápis `ADON` = 1 do zapnutého ADC startuje převod, když není vybraný vnější spouštěč. Spouštěče z pinu (`EXTSEL`/`JEXTSEL` = 110) se neemulují (`W-ADC`).
+- **Zdroj nejistoty:** TRM kap. 9, datasheet (Vrefint, tSTAB), chování STM32F1 u kalibrace a priority vložené skupiny.
+- **Ověření na HW:** `HWCHECK.ADC` (M16: kód Vrefint a Vcal proti VDD, doba převodu SysTickem, doba `CAL`).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-026: DMA: doba přenosu, zdržení CPU, zápis CNTR, čtení INDR
+- **Popis:** TRM kap. 8 neuvádí, kolik taktů trvá přenos jedné datové jednotky, ani o kolik zdržuje CPU na sběrnici; popisuje `CNTR` jako jen pro čtení při `EN` = 1.
+- **Zvolené chování:** jeden přenos = čtení zdroje + zápis cíle za `dma.transfer` taktů (kalibrovaný model 2 odhadem, instrukční model 1); kalibrovaný model navíc zdrží CPU o `dma.cpu.stall` (1) taktů za přenos, instrukční ne (parametry tabulky, `docs/TIMING.md`). Přenos se děje v čase události DMA (zápis do GPIO nese čas přenosu, ne okamžik instrukce pod ní). Arbitráž je po jednom přenosu: priorita `PL`, pak nižší číslo kanálu. `CNTR` jde psát i při `EN` = 1, když už není co přenášet (`examples/tim1_capture_dma` kanál povolí nejdřív a počet nahraje potom; ch32fun má přednost před manuálem, §2.1). **Omezení:** čtení registru, jehož hodnota závisí na historii sítě jiného čipu (`GPIOx_INDR`), nemůže na ten čip počkat (CPU by čekal `needSync`): použije se historie, která tam je; výsledek takového čtení není nezávislý na plánovači. ADC čtoucí digitální úroveň sítě buzenou jiným čipem má totéž omezení (analogové zdroje jsou čisté funkce času a omezení nemají).
+- **Zdroj nejistoty:** TRM kap. 8, 8.2.2; STM32F1 RM (arbitráž); vlastní odhad dob.
+- **Ověření na HW:** `CAL DMA.M2M.*`, `DMA.STALL.*` (`firmware/calibration3`, etapa 3, Q-012).
+- **Výsledek ověření:** neověřeno (do M16)

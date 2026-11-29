@@ -59,6 +59,19 @@ const pressed = (c: { props: Readonly<Record<string, string | number | boolean>>
           </button>
           <label class="small"><input type="checkbox" :checked="pressed(c)" @change="emu.setButton(c.id, ($event.target as HTMLInputElement).checked)" /> hold</label>
         </template>
+        <template v-else-if="c.type === 'analog'">
+          <input
+            type="range"
+            class="slider"
+            :min="Number(c.props['min'])"
+            :max="Number(c.props['max'])"
+            step="0.01"
+            :value="Number(c.props['volts'])"
+            data-testid="analog-slider"
+            @input="emu.setAnalog(c.id, Number(($event.target as HTMLInputElement).value))"
+          />
+          <span class="mono small" data-testid="analog-volts">{{ Number(c.props['volts']).toFixed(2) }} V</span>
+        </template>
         <span v-else class="mono small">{{ c.props['waveform'] ?? c.type }}</span>
         <span class="small muted">{{ c.id }}<template v-if="c.net"> → {{ c.net }}</template></span>
       </div>

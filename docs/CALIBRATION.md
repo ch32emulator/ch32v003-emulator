@@ -113,3 +113,15 @@ Počkejte na řádek `CAL done` (měření trvá několik sekund), pak `Ctrl-C`;
 
 Žádné externí zapojení se nepoužívá: PD0 je vlastní výstup (smyčka pin → EXTI jako v `examples/vector_free_table_irq`). Odvození parametrů: `docs/TIMING.md`, sekce „Přerušení“; import: `node scripts/calibration-import.mjs calibration/<soubor>.log`.
 
+
+
+## Etapa 3 (DMA, M12): `firmware/prebuilt/calibration3.elf`
+
+Samostatný obraz (jako etapa 2; `firmware/calibration3`, `firmware/build.sh calibration3`), verze 3.0.0, HCLK 48 MHz, `ACTLR` = 1, výstup protokolem `CAL v1` ve stejném formátu jako etapy 1 a 2 (po dokončení všech měření, `CAL.END stage3`).
+
+| Případ | Co se měří |
+|---|---|
+| `DMA.M2M.{B,H,W}.N{8,32,64}` | takty HCLK od povolení mem→mem kanálu (SRAM → SRAM, `PINC`, `MINC`) do pozorování `TCIF` čekací smyčkou; velikost jednotky bajt / půlslovo / slovo |
+| `DMA.STALL.OFF` / `ON` | takty smyčky 200 instrukcí `addi` bez DMA / vedle kruhového mem→mem přenosu, který neskončí |
+
+Postup stejný jako u etap 1 a 2 (`minichlink`, výstup do `calibration/<datum>-<uid>.log`). Odvození parametrů (`docs/TIMING.md`): `dma.transfer + (zdržení čekací smyčky)` = (`N64` − `N8`) / 56; `dma.cpu.stall` ≈ (`STALL.ON` − `STALL.OFF`) / (počet přenosů za dobu smyčky). Import (`scripts/calibration-import.mjs`) etapu 3 zatím neodvozuje (M16); v emulátoru běží jako regresní test `calibration3-emulator.test.ts` proti předpovědi tabulky.

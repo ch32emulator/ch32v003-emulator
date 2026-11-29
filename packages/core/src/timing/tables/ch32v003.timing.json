@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "header": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "date": "2026-11-28",
     "origin": "published values (CaiB) and justified estimates; no measurement on the requester's chip yet (calibration stage 1 pending, Q-002)",
     "chipUid": null,
@@ -325,6 +325,18 @@
       "source": "estimate",
       "ref": "Cycles between a change of the level on a pin and the setting of the EXTI flag (edge detector behind the input synchronizer, TRM figure 6-1; same flip-flops as sync.gpio.indr); CAL.SYNC.EXTI (stage 2), A-010",
       "tolerance": 1
+    },
+    {
+      "id": "dma.transfer",
+      "value": 2,
+      "source": "estimate",
+      "ref": "A transfer of one data unit reads the source and writes the destination, one AHB cycle each (TRM chapter 8: one transfer per request, the arbitration between channels per transfer); CAL.DMA.M2M (stage 3), A-026"
+    },
+    {
+      "id": "dma.cpu.stall",
+      "value": 1,
+      "source": "estimate",
+      "ref": "The CPU and the DMA controller share the bus matrix (TRM figure 1-1): a transfer to SRAM / peripherals delays a simultaneous CPU access by about one cycle; CAL.DMA.STALL (stage 3), A-026"
     }
   ]
 }

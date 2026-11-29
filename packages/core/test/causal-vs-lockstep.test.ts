@@ -19,6 +19,7 @@ interface Scenario {
 const SCENARIOS: Scenario[] = [
   { name: 'uart_ping', chips: [{ id: 'A', elf: 'uart_ping_a.elf' }, { id: 'B', elf: 'uart_ping_b.elf' }], nets: PING_NETS, ms: 12 },
   { name: 'uart_ping_idle', chips: [{ id: 'A', elf: 'uart_ping_idle_a.elf' }, { id: 'B', elf: 'uart_ping_idle_b.elf' }], nets: PING_NETS, ms: 20 },
+  { name: 'uart_ping_idle with DMA (M12)', chips: [{ id: 'A', elf: 'uart_ping_idle_dma_a.elf' }, { id: 'B', elf: 'uart_ping_idle_dma_b.elf' }], nets: PING_NETS, ms: 20 },
   { name: 'uart_ring 5', chips: ringChips(5), nets: ringNets(5), ms: 14 },
   { name: 'gpio_exti_handshake', chips: [{ id: 'A', elf: 'gpio_exti_handshake_a.elf' }, { id: 'B', elf: 'gpio_exti_handshake_b.elf' }], nets: [{ id: 'REQ', pins: ['A.PD2', 'B.PD3'] }, { id: 'ACK', pins: ['B.PD2', 'A.PD3'] }], ms: 6 },
   { name: 'bitbang_uart', chips: [{ id: 'A', elf: 'bitbang_uart_a.elf' }, { id: 'B', elf: 'bitbang_uart_b.elf' }], nets: [{ id: 'LINE', pins: ['A.PD0', 'B.PD6'] }], ms: 14 },

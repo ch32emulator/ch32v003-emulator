@@ -1,0 +1,308 @@
+// DMA1 (TRM chapter 8; ZADANI.md §8.4). Registers (AHB, 0x40020000): INTFR +0, INTFCR +4, then per channel n = 1…7 at 0x08 + 0x14 · (n − 1):
+// CFGRn +0, CNTRn +4, PADDRn +8, MADDRn +0xC.
+//   CFGR: EN 0, TCIE 1, HTIE 2, TEIE 3, DIR 4 (1 = memory → peripheral), CIRC 5, PINC 6, MINC 7, PSIZE [9:8], MSIZE [11:10], PL [13:12], MEM2MEM 14.
+//   INTFR: per channel GIF (4(n−1)), TCIF (+1), HTIF (+2), TEIF (+3); INTFCR clears them by writing 1.
+//
+// MODEL. A channel is READY when it is enabled, has data to transfer (CNTR > 0) and a request: mem2mem is always requested, a peripheral channel is
+// requested by a pulse (`request`: timers, ADC) or by a level of the peripheral (`levels`: USART TXE / RXNE, TRM table 8-2). The DMA controller serves
+// ONE transfer of one data unit at a time (TRM 8.2.2: the arbitration is per transfer, priority PL then the lower channel number): it reads the source and writes the
+// destination on the bus (`bus.read` / `bus.write`: the same side effects as for the CPU) and is busy for `dma.transfer` cycles (A-026); with the calibrated model the CPU is
+// delayed by `dma.cpu.stall` cycles per transfer. The writes of a transfer get the time of the transfer (`ChipContext.busTimeNs`), not of the instruction under way.
+// Flags: HTIF when CNTR passes half of the count, TCIF at the end; circular mode reloads CNTR and the addresses; a bus error sets TEIF and disables the channel (strict faults).
+// The interrupt of channel n (IRQ 22 + n − 1) is a level (flag ∧ enable), requested again after `mret`.
+//
+// Limitation (A-026): a DMA read of a peripheral register whose value depends on the history of a net that another chip has not yet written (GPIOx_INDR)
+// cannot wait for that chip: the value of the history that is there is used (the CPU would wait with `needSync`).
+import { BusStatus } from '../bus/bus';
+import { CpuState } from '../cpu/cpu';
+import { Peripheral32 } from '../bus/peripheral';
+import { EventKind, Irq } from './context';
+import type { ChipContext } from './context';
+import type { Pfic } from './pfic';
+
+const CHANNELS = 7;
+const EN = 1 << 0;
+const TCIE = 1 << 1;
+const HTIE = 1 << 2;
+const TEIE = 1 << 3;
+const DIR = 1 << 4;
+const CIRC = 1 << 5;
+const PINC = 1 << 6;
+const MINC = 1 << 7;
+const MEM2MEM = 1 << 14;
+const CFGR_MASK = 0x7fff;
+const GIF = 1;
+const TCIF = 2;
+const HTIF = 4;
+const TEIF = 8;
+
+export interface DmaState {
+  intfr: number;
+  cfgr: number[];
+  cntr: number[];
+  paddr: number[];
+  maddr: number[];
+  curP: number[];
+  curM: number[];
+  curN: number[];
+  pending: number[];
+  busyUntil: number;
+  high: number[];
+}
+
+export class Dma extends Peripheral32 {
+  readonly name = 'DMA1';
+  readonly base = 0x40020000;
+  readonly size = 0x400;
+
+  private intfr = 0;
+  private readonly cfgr = new Array<number>(CHANNELS).fill(0);
+  private readonly cntr = new Array<number>(CHANNELS).fill(0);
+  private readonly paddr = new Array<number>(CHANNELS).fill(0);
+  private readonly maddr = new Array<number>(CHANNELS).fill(0);
+  /** Current pointers and the remaining count of the transfer (the registers hold what the firmware wrote, TRM 8.3: CNTR counts down). */
+  private readonly curP = new Array<number>(CHANNELS).fill(0);
+  private readonly curM = new Array<number>(CHANNELS).fill(0);
+  private readonly curN = new Array<number>(CHANNELS).fill(0);
+  /** Pulse requests waiting for the channel. */
+  private readonly pending = new Array<number>(CHANNELS).fill(0);
+  private busyUntil = 0;
+  private readonly high = new Array<number>(CHANNELS).fill(0);
+  /** Level requests of the peripherals per channel (USART TXE / RXNE, …): called when the DMA looks for work. */
+  readonly levels: Array<Array<() => boolean>> = Array.from({ length: CHANNELS }, () => []);
+
+  constructor(
+    private readonly ctx: ChipContext,
+    private readonly pfic: Pfic,
+    private readonly ahbEnabled: () => boolean,
+  ) {
+    super();
+    ctx.sched.setHandler(EventKind.DMA_RUN, (cycle) => this.run(cycle));
+  }
+
+  // ---------------------------------------------------------------- requests
+
+  /** A peripheral requests one transfer of channel `ch` (0…6). */
+  request(ch: number): void {
+    this.pending[ch] = 1;
+    this.arm();
+  }
+
+  /** The level request of a peripheral may have risen (a flag was set, an enable bit written). */
+  poke(): void {
+    this.arm();
+  }
+
+  private ready(ch: number): boolean {
+    const c = this.cfgr[ch]!;
+    if ((c & EN) === 0 || this.curN[ch]! <= 0) return false;
+    if ((c & MEM2MEM) !== 0) return true;
+    if (this.pending[ch] !== 0) return true;
+    for (const f of this.levels[ch]!) if (f()) return true;
+    return false;
+  }
+
+  private anyReady(): boolean {
+    for (let ch = 0; ch < CHANNELS; ch++) if (this.ready(ch)) return true;
+    return false;
+  }
+
+  /** Schedule the next transfer when some channel is ready. */
+  private arm(): void {
+    const s = this.ctx.sched;
+    s.cancel(EventKind.DMA_RUN);
+    if (!this.anyReady()) return;
+    const t = Math.max(this.busyUntil, this.ctx.cpu.cycles);
+    s.schedule(t, EventKind.DMA_RUN);
+  }
+
+  /** One transfer of the ready channel with the highest priority (PL, then the lower number). */
+  private run(cycle: number): void {
+    let best = -1;
+    let bestPl = -1;
+    for (let ch = 0; ch < CHANNELS; ch++) {
+      if (!this.ready(ch)) continue;
+      const pl = (this.cfgr[ch]! >>> 12) & 3;
+      if (pl > bestPl) { best = ch; bestPl = pl; }
+    }
+    if (best < 0) return;
+    this.transfer(best, cycle);
+    const tm = this.ctx.cpu.getTimingModel();
+    this.busyUntil = cycle + Math.max(1, tm.dmaTransferCycles);
+    if (tm.dmaCpuStallCycles > 0 && this.ctx.cpu.state === CpuState.RUNNING) this.ctx.cpu.cycles += tm.dmaCpuStallCycles;
+    this.arm();
+  }
+
+  private transfer(ch: number, cycle: number): void {
+    const ctx = this.ctx;
+    const c = this.cfgr[ch]!;
+    const psize = 1 << ((c >>> 8) & 3);
+    const msize = 1 << ((c >>> 10) & 3);
+    const m2m = (c & MEM2MEM) !== 0;
+    if (!m2m) this.pending[ch] = 0;
+    const fromMem = !m2m && (c & DIR) !== 0;
+    const srcAddr = fromMem ? this.curM[ch]! : this.curP[ch]!;
+    const dstAddr = fromMem ? this.curP[ch]! : this.curM[ch]!;
+    const srcSize = fromMem ? msize : psize;
+    const dstSize = fromMem ? psize : msize;
+    const bus = ctx.bus;
+    ctx.busTimeNs = ctx.time.timeOf(cycle);
+    let fault = false;
+    try {
+      const v = bus.read(srcAddr, srcSize);
+      if (bus.status === BusStatus.FAULT) fault = true;
+      else {
+        // a read that has to wait for another chip (INDR) is a limitation (see the header): the history that is there is used
+        bus.write(dstAddr, dstSize, srcSize === 4 && dstSize < 4 ? v & (dstSize === 2 ? 0xffff : 0xff) : v);
+        if (bus.status === BusStatus.FAULT) fault = true;
+      }
+    } finally {
+      ctx.busTimeNs = null;
+    }
+    if (fault) {
+      this.intfr |= (TEIF | GIF) << (4 * ch);
+      this.cfgr[ch] = c & ~EN; // a transfer error disables the channel (TRM 8.3.1 TEIF)
+      this.updateIrq();
+      return;
+    }
+    // addresses advance by the size of the unit (PINC / MINC)
+    if ((c & PINC) !== 0) this.curP[ch] = (this.curP[ch]! + psize) >>> 0;
+    if ((c & MINC) !== 0) this.curM[ch] = (this.curM[ch]! + msize) >>> 0;
+    const total = this.cntr[ch]!;
+    const n = this.curN[ch]! - 1;
+    this.curN[ch] = n;
+    const half = total >> 1;
+    let flags = 0;
+    if (half > 0 && n === total - half) flags |= HTIF; // the first half of the units has been transferred
+    if (n === 0) {
+      flags |= TCIF;
+      if ((c & CIRC) !== 0) {
+        // circular mode: the count and the addresses are reloaded and the channel goes on (TRM 8.3.3)
+        this.curN[ch] = total;
+        this.curP[ch] = this.paddr[ch]!;
+        this.curM[ch] = this.maddr[ch]!;
+      } else this.cfgr[ch] = this.cfgr[ch]! & ~EN;
+    }
+    if (flags !== 0) {
+      this.intfr |= (flags | GIF) << (4 * ch);
+      this.updateIrq();
+    }
+  }
+
+  // ------------------------------------------------------------ interrupts
+
+  private irqLevel(ch: number): number {
+    const f = (this.intfr >>> (4 * ch)) & 0xf;
+    const c = this.cfgr[ch]!;
+    return ((f & TCIF) !== 0 && (c & TCIE) !== 0) || ((f & HTIF) !== 0 && (c & HTIE) !== 0) || ((f & TEIF) !== 0 && (c & TEIE) !== 0) ? 1 : 0;
+  }
+
+  private updateIrq(): void {
+    for (let ch = 0; ch < CHANNELS; ch++) {
+      const h = this.irqLevel(ch);
+      if (h === 1 && this.high[ch] === 0) this.pfic.setPending(Irq.DMA1_CH1 + ch);
+      this.high[ch] = h;
+    }
+  }
+
+  onInterruptReturn(irq: number): void {
+    const ch = irq - Irq.DMA1_CH1;
+    if (ch < 0 || ch >= CHANNELS) return;
+    this.high[ch] = 0;
+    this.updateIrq();
+  }
+
+  // ------------------------------------------------------------------- bus
+
+  private checkClock(): void {
+    if (this.ahbEnabled()) return;
+    this.ctx.warn('W-CLK', 'DMA1 accessed while its clock is disabled (RCC_AHBPCENR.DMA1EN)');
+    if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
+  }
+
+  peek32(off: number): number {
+    if (off === 0x00) return this.intfr;
+    if (off === 0x04) return 0;
+    const ch = Math.floor((off - 0x08) / 0x14);
+    if (ch < 0 || ch >= CHANNELS) return 0;
+    switch ((off - 0x08) % 0x14) {
+      case 0: return this.cfgr[ch]!;
+      case 4: return (this.cfgr[ch]! & EN) !== 0 ? this.curN[ch]! : this.cntr[ch]!; // CNTR counts down while the channel works (TRM 8.3.4)
+      case 8: return this.paddr[ch]!;
+      case 12: return this.maddr[ch]!;
+      default: return 0;
+    }
+  }
+
+  read32(off: number): number {
+    this.checkClock();
+    return this.peek32(off);
+  }
+
+  write32(off: number, value: number): void {
+    this.checkClock();
+    const v = value >>> 0;
+    if (off === 0x04) {
+      // INTFCR: CGIFx clears the three flags of the channel, CTCIFx, CHTIFx, CTEIFx one each
+      for (let ch = 0; ch < CHANNELS; ch++) {
+        const m = (v >>> (4 * ch)) & 0xf;
+        this.intfr &= ~((m & GIF ? 0xf : m) << (4 * ch));
+      }
+      this.updateIrq();
+      return;
+    }
+    if (off === 0x00) return; // read only
+    const ch = Math.floor((off - 0x08) / 0x14);
+    if (ch < 0 || ch >= CHANNELS) return;
+    switch ((off - 0x08) % 0x14) {
+      case 0: {
+        const was = this.cfgr[ch]!;
+        this.cfgr[ch] = v & CFGR_MASK;
+        if ((was & EN) === 0 && (v & EN) !== 0) this.start(ch);
+        if ((v & EN) === 0) this.pending[ch] = 0;
+        this.updateIrq();
+        this.arm();
+        break;
+      }
+      case 4:
+        // CNTR can be written only while the channel is disabled (TRM 8.3.4); with EN = 1 and nothing left to transfer the write is accepted,
+        // because examples/tim1_capture_dma enables the channel first and loads the count afterwards (A-026: ch32fun wins over the manual)
+        if ((this.cfgr[ch]! & EN) === 0) this.cntr[ch] = v & 0xffff;
+        else if (this.curN[ch] === 0) { this.cntr[ch] = v & 0xffff; this.curN[ch] = v & 0xffff; }
+        break;
+      case 8: if ((this.cfgr[ch]! & EN) === 0) this.paddr[ch] = v; break;
+      case 12: if ((this.cfgr[ch]! & EN) === 0) this.maddr[ch] = v; break;
+      default: break;
+    }
+  }
+
+  /** The channel was enabled: the transfer starts from the registers. */
+  private start(ch: number): void {
+    this.curN[ch] = this.cntr[ch]!;
+    this.curP[ch] = this.paddr[ch]!;
+    this.curM[ch] = this.maddr[ch]!;
+  }
+
+  reset(): void {
+    this.intfr = 0;
+    for (let i = 0; i < CHANNELS; i++) {
+      this.cfgr[i] = this.cntr[i] = this.paddr[i] = this.maddr[i] = this.curP[i] = this.curM[i] = this.curN[i] = this.pending[i] = this.high[i] = 0;
+    }
+    this.busyUntil = 0;
+    this.ctx.sched.cancel(EventKind.DMA_RUN);
+  }
+
+  saveState(): DmaState {
+    return { intfr: this.intfr, cfgr: [...this.cfgr], cntr: [...this.cntr], paddr: [...this.paddr], maddr: [...this.maddr], curP: [...this.curP], curM: [...this.curM], curN: [...this.curN], pending: [...this.pending], busyUntil: this.busyUntil, high: [...this.high] };
+  }
+
+  loadState(state: unknown): void {
+    const s = state as DmaState;
+    this.intfr = s.intfr;
+    for (let i = 0; i < CHANNELS; i++) {
+      this.cfgr[i] = s.cfgr[i]!; this.cntr[i] = s.cntr[i]!; this.paddr[i] = s.paddr[i]!; this.maddr[i] = s.maddr[i]!;
+      this.curP[i] = s.curP[i]!; this.curM[i] = s.curM[i]!; this.curN[i] = s.curN[i]!; this.pending[i] = s.pending[i]!; this.high[i] = s.high[i]!;
+    }
+    this.busyUntil = s.busyUntil;
+  }
+}

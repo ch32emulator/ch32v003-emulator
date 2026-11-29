@@ -23,6 +23,10 @@ export interface ChipContext {
   /** Cycle at which `ns` nanoseconds from now have elapsed (exact, via the time base). */
   cycleAfterNs(ns: number): number;
   warn(id: string, message: string): void;
+  /** Supply voltage VDD of the chip in volts (config `vdd`, A-024). */
+  readonly vdd: number;
+  /** Board time override for accesses made by a bus master other than the CPU (DMA): its transfer time instead of the instruction start (null: none). */
+  busTimeNs: number | null;
   /** The nets of the board (the chip's pins are nets too, ZADANI.md §6.3). */
   readonly nets: NetSet;
   /** Order counter of the chip's net accesses (part of the key of §6.2; saved with the chip). */
@@ -67,6 +71,12 @@ export const EventKind = {
   /** TIM1 / TIM2: look at the history of the watched input nets up to now and plan the next look (M11, like EXTI_PLAN). */
   TIM1_PLAN: 17,
   TIM2_PLAN: 18,
+  /** DMA1: one transfer of the ready channel with the highest priority (M12). */
+  DMA_RUN: 19,
+  /** ADC1: the conversion of one channel ends (target: 0 regular, 1 injected), M12. */
+  ADC_DONE: 20,
+  /** ADC1: the calibration / power-up delay ends, M12. */
+  ADC_CAL_DONE: 21,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */

@@ -76,6 +76,16 @@ const DEMOS: Record<string, { board: unknown; firmware: Record<string, string> }
       nets: [{ id: 'PWM', pins: ['A.PC6', 'B.PD2'] }, { id: 'CH1N', pins: ['A.PC3'] }],
     },
   },
+  adc: {
+    firmware: { chip0: 'adc_polled.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'ADC polled (examples/adc_polled): the analog source on PD4 is set with a slider',
+      chips: [{ id: 'chip0' }],
+      components: [{ id: 'pot', type: 'analog', volts: 1, min: 0, max: 3.3 }],
+      nets: [{ id: 'A7', pins: ['chip0.PD4', 'pot.out'] }],
+    },
+  },
   button: {
     firmware: { chip0: 'button_input.elf' },
     board: {

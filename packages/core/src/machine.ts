@@ -30,6 +30,8 @@ import type { ClockConfig } from './peripherals/rcc';
 import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
 import { Tim, TIM1_DEF, TIM2_DEF } from './peripherals/tim';
+import { Dma } from './peripherals/dma';
+import { Adc } from './peripherals/adc';
 import { ChipVariations } from './board/variations';
 import { Purpose, draw } from './random/draw';
 import { Scheduler } from './scheduler/scheduler';
@@ -59,6 +61,8 @@ export interface MachineConfig {
   ramInit?: RamInit;
   /** Seed of the `ramInit = random` pattern (default: the board seed; profile `dev` uses 0, ZADANI.md §6.8). */
   ramSeed?: number;
+  /** Supply voltage of the chip in volts (ADC reference and the level of a digital net read as an analog voltage, A-024); default 3.3. */
+  vdd?: number;
   /** Delay of the emulated debug host in chip cycles (ZADANI.md §8.1, A-018). */
   debugHostDelayCycles?: number;
   /** Variation mode of this chip (ZADANI.md §6.8): the items that are on (HSI and RAM are applied when the board is built). */
@@ -111,6 +115,8 @@ export class Machine {
   readonly usart: Usart;
   readonly tim1: Tim;
   readonly tim2: Tim;
+  readonly dma: Dma;
+  readonly adc: Adc;
   /** GPIO ports A, C, D (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
   readonly gpio: Readonly<Record<PortName, Gpio>>;
   /** The nets this chip is on: the board's, or a private set of one-pin nets for a lone chip. */
@@ -186,9 +192,11 @@ export class Machine {
       requestReset: (source) => this.sched.schedule(this.cpu.cycles, EventKind.CHIP_RESET, 0, RESET_SOURCE[source]),
       cycleAfterNs: (ns) => this.time.firstCycleAtOrAfter(this.time.timeOf(this.cpu.cycles) + ns),
       warn: (id, message) => this.warnings.warn(id, message, config.chipId, this.cpu.pc),
+      vdd: config.vdd ?? 3.3,
+      busTimeNs: null,
       nets: this.nets,
       netSeq: this.netSeq,
-      keyTimeNs: () => this.time.timeOf(this.cpu.cycles),
+      keyTimeNs: () => (this.ctx.busTimeNs !== null ? this.ctx.busTimeNs : this.time.timeOf(this.cpu.cycles)),
       progressNs: () => this.progressNs(),
       vary: this.vary,
       shortCircuit: (message) => {
@@ -211,10 +219,26 @@ export class Machine {
     this.tim2 = new Tim(this.ctx, this.pfic, this.afio, this.gpio, () => (this.rcc.apb1pcenr & 1) !== 0, TIM2_DEF);
     this.tim1.peer = this.tim2;
     this.tim2.peer = this.tim1;
+    this.dma = new Dma(this.ctx, this.pfic, () => (this.rcc.ahbpcenr & 1) !== 0);
+    this.adc = new Adc(this.ctx, this.pfic, apb2, () => (this.rcc.cfgr0Value >>> 11) & 31);
+    this.adc.dma = this.dma;
+    this.usart.dma = this.dma;
+    // requests of the peripherals to the DMA channels (TRM table 8-2; channels are 0-based here)
+    this.dma.levels[3]!.push(() => this.usart.dmaTxLevel());
+    this.dma.levels[4]!.push(() => this.usart.dmaRxLevel());
+    // timers: DMA requests of TIM1 (CC1 → 2, CC2 → 3, CC3 → 6, CC4 / COM / TRIG → 4, UP → 5) and TIM2 (CC3 → 1, UP → 2, CC1 → 5, CC2 / CC4 → 7)
+    const t1 = [4, 1, 2, 5, 3, 3, 3]; // by `TimDma` source: UP, CC1, CC2, CC3, CC4, COM, TRIG → 0-based channel
+    const t2 = [1, 4, 6, 0, 6, -1, -1];
+    this.tim1.onDmaRequest = (src) => { const c = t1[src]!; if (c >= 0) this.dma.request(c); };
+    this.tim2.onDmaRequest = (src) => { const c = t2[src]!; if (c >= 0) this.dma.request(c); };
+    // timer events as triggers of the ADC
+    this.tim1.onTrigger = (src, cycle) => this.adc.onTimerTrigger(0, src, cycle);
+    this.tim2.onTrigger = (src, cycle) => this.adc.onTimerTrigger(1, src, cycle);
     // RCC_APB2PRSTR.TIM1RST (bit 11) and RCC_APB1PRSTR.TIM2RST (bit 0) hold the timers in reset (TRM 3.4.4, 3.4.5)
     this.rcc.resetListeners.push((a2, a1) => {
       if ((a2 & (1 << 11)) !== 0) this.tim1.reset();
       if ((a1 & 1) !== 0) this.tim2.reset();
+      if ((a2 & (1 << 9)) !== 0) this.adc.reset();
     });
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
@@ -225,7 +249,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.tim1, this.tim2, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.tim1, this.tim2, this.dma, this.adc, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -238,6 +262,8 @@ export class Machine {
       { key: 'usart', p: this.usart },
       { key: 'tim1', p: this.tim1 },
       { key: 'tim2', p: this.tim2 },
+      { key: 'dma', p: this.dma },
+      { key: 'adc', p: this.adc },
       { key: 'gpioA', p: this.gpio.A },
       { key: 'gpioC', p: this.gpio.C },
       { key: 'gpioD', p: this.gpio.D },
@@ -256,6 +282,8 @@ export class Machine {
         this.usart.onInterruptReturn(n);
         this.tim1.onInterruptReturn(n);
         this.tim2.onInterruptReturn(n);
+        this.dma.onInterruptReturn(n);
+        this.adc.onInterruptReturn(n);
       }
       return sleep;
     };
@@ -360,6 +388,8 @@ export class Machine {
     this.usart.reset(); // after the ports: the TX pin idles high
     this.tim1.reset();
     this.tim2.reset();
+    this.dma.reset();
+    this.adc.reset();
   }
 
   /** Chip reset (SYSRESET, watchdog): SRAM, registers and the debug module data registers survive (A-027, A-020). */
@@ -377,6 +407,8 @@ export class Machine {
     this.usart.reset();
     this.tim1.reset();
     this.tim2.reset();
+    this.dma.reset();
+    this.adc.reset();
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
   }
 

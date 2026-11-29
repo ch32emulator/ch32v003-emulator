@@ -96,6 +96,7 @@ build_variant() { # <example> <variant name> <sed expression>
 WHAT="${1:-all}"
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration calibration; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 calibration2; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 calibration3; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi
@@ -107,6 +108,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
   build_multi uart_ping uart_ping_b "-DROLE=1 -DUSE_IDLE=0"
   build_multi uart_ping uart_ping_idle_a "-DROLE=0 -DUSE_IDLE=1"
   build_multi uart_ping uart_ping_idle_b "-DROLE=1 -DUSE_IDLE=1"
+  build_multi uart_ping uart_ping_idle_dma_a "-DROLE=0 -DUSE_IDLE=1 -DUSE_DMA=1"
+  build_multi uart_ping uart_ping_idle_dma_b "-DROLE=1 -DUSE_IDLE=1 -DUSE_DMA=1"
   build_multi uart_ring uart_ring_head "-DROLE=0"
   build_multi uart_ring uart_ring_node "-DROLE=1"
   build_multi gpio_exti_handshake gpio_exti_handshake_a "-DROLE=0"
@@ -116,7 +119,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
 fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
-for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder; do
+for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then

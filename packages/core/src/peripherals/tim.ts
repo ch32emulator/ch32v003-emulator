@@ -394,7 +394,6 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   /** TRGO and ADC trigger output of OCxREF (MMS 100…111, TRM 10.4.2). */
   private emitOcRef(ch: number, v: number, cycle: number): void {
     if (v === 1 && this.mms === 4 + ch) this.emitTrgo(cycle);
-    if (v === 1) this.onTrigger?.(1 + ch, cycle);
   }
 
   // ---------------------------------------------------------------- counting

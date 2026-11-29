@@ -92,7 +92,42 @@ export const AFIO_MAP: PeriphDef = {
   ],
 };
 
-export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, EXTI_MAP, AFIO_MAP];
+const dmaCfg = [f('EN', 0), f('TCIE', 1), f('HTIE', 2), f('TEIE', 3), f('DIR', 4), f('CIRC', 5), f('PINC', 6), f('MINC', 7), f('PSIZE', 8, 2, { 0: '8 bit', 1: '16 bit', 2: '32 bit' }), f('MSIZE', 10, 2, { 0: '8 bit', 1: '16 bit', 2: '32 bit' }), f('PL', 12, 2, { 0: 'low', 1: 'medium', 2: 'high', 3: 'very high' }), f('MEM2MEM', 14)];
+
+export const DMA_MAP: PeriphDef = {
+  id: 'dma', name: 'DMA1', base: 0x40020000, trm: '8 DMA',
+  regs: [
+    r32('INTFR', 0x00, Array.from({ length: 7 }, (_, c) => [f(`GIF${c + 1}`, 4 * c), f(`TCIF${c + 1}`, 4 * c + 1), f(`HTIF${c + 1}`, 4 * c + 2), f(`TEIF${c + 1}`, 4 * c + 3)]).flat()),
+    ...Array.from({ length: 7 }, (_, c) => [
+      r32(`CFGR${c + 1}`, 0x08 + 0x14 * c, dmaCfg),
+      r32(`CNTR${c + 1}`, 0x0c + 0x14 * c, [f('NDT', 0, 16)]),
+      r32(`PADDR${c + 1}`, 0x10 + 0x14 * c, [f('PA', 0, 32)]),
+      r32(`MADDR${c + 1}`, 0x14 + 0x14 * c, [f('MA', 0, 32)]),
+    ]).flat(),
+  ],
+};
+
+export const ADC_MAP: PeriphDef = {
+  id: 'adc', name: 'ADC1', base: 0x40012400, trm: '9 ADC',
+  regs: [
+    r32('STATR', 0x00, [f('AWD', 0), f('EOC', 1), f('JEOC', 2), f('JSTRT', 3), f('STRT', 4)]),
+    r32('CTLR1', 0x04, [f('AWDCH', 0, 5), f('EOCIE', 5), f('AWDIE', 6), f('JEOCIE', 7), f('SCAN', 8), f('AWDSGL', 9), f('JAUTO', 10), f('DISCEN', 11), f('JDISCEN', 12), f('DISCNUM', 13, 3), f('JAWDEN', 22), f('AWDEN', 23), f('CALVOL', 25, 2, { 1: '2/4 AVDD', 2: '3/4 AVDD' })]),
+    r32('CTLR2', 0x08, [f('ADON', 0), f('CONT', 1), f('CAL', 2), f('RSTCAL', 3), f('DMA', 8), f('ALIGN', 11), f('JEXTSEL', 12, 3), f('JEXTTRIG', 15), f('EXTSEL', 17, 3), f('EXTTRIG', 20), f('JSWSTART', 21), f('SWSTART', 22), f('TSVREFE', 23)]),
+    r32('SAMPTR1', 0x0c, Array.from({ length: 8 }, (_, k) => f(`SMP${10 + k}`, 3 * k, 3))),
+    r32('SAMPTR2', 0x10, Array.from({ length: 10 }, (_, k) => f(`SMP${k}`, 3 * k, 3))),
+    ...[1, 2, 3, 4].map((k) => r32(`IOFR${k}`, 0x14 + 4 * (k - 1), [f('JOFFSET', 0, 10)])),
+    r32('WDHTR', 0x24, [f('HT', 0, 10)]),
+    r32('WDLTR', 0x28, [f('LT', 0, 10)]),
+    r32('RSQR1', 0x2c, [f('SQ13', 0, 5), f('SQ14', 5, 5), f('SQ15', 10, 5), f('SQ16', 15, 5), f('RLEN', 20, 4)]),
+    r32('RSQR2', 0x30, Array.from({ length: 6 }, (_, k) => f(`SQ${7 + k}`, 5 * k, 5))),
+    r32('RSQR3', 0x34, Array.from({ length: 6 }, (_, k) => f(`SQ${1 + k}`, 5 * k, 5))),
+    r32('ISQR', 0x38, [f('JSQ1', 0, 5), f('JSQ2', 5, 5), f('JSQ3', 10, 5), f('JSQ4', 15, 5), f('JL', 20, 2)]),
+    ...[1, 2, 3, 4].map((k) => r32(`IDATAR${k}`, 0x3c + 4 * (k - 1), [f('IDATA', 0, 16)])),
+    r32('RDATAR', 0x4c, [f('DATA', 0, 16)]),
+  ],
+};
+
+export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, EXTI_MAP, AFIO_MAP];
 
 /** Decode `value` of `reg` into `[field name, field value, name of the value]`. */
 export function decodeReg(reg: RegDef, value: number): Array<readonly [string, number, string | undefined]> {
