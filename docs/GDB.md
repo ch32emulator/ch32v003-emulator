@@ -187,20 +187,19 @@ Každý čip má **vlastní server** (výchozí port `3333 + index čipu`, `boar
 
 (Native Debug: dvě konfigurace `type: gdb`, `request: attach`, `target: localhost:3333` a `localhost:3334`, stejný `compounds`.) Desku s dvěma čipy spustí `EMU_BOARD=$PWD/docs/boards/uart-ping.json pnpm dev` (profil `dev` pro tento příklad: `"profile": "dev"` v souboru nebo `--profile`); `compounds.stopAll` je volba VS Code (ukončení všech relací), s režimem „Zastavit všechny relace“ emulátoru nesouvisí.
 
-### PlatformIO s více prostředími
+### PlatformIO s více prostředími (`firmware/pio_ping`)
 
-Každý čip má vlastní prostředí s vlastním `debug_port`:
+Projekt `firmware/pio_ping/` staví `firmware/multi/uart_ping.c` pro oba čipy: dvě prostředí `chipA` (`-DROLE=0`, `debug_port = localhost:3333`) a `chipB` (`-DROLE=1`, port `3334`). Zdroj leží mimo projekt (`[platformio] src_dir = ../multi`, `build_src_filter`), `-I../multi` v `build_flags` je nutné, aby `funconfig.h` našel i překlad frameworku. Stejné `debug_init_cmds` jako `pio_blink` (bez `monitor init`, které emulátor nezná).
 
-```ini
-[env:chipA]
-extends = env:emulator
-debug_port = localhost:3333
-[env:chipB]
-extends = env:emulator
-debug_port = localhost:3334
+```bash
+cd firmware/pio_ping && ~/.platformio/penv/bin/pio run     # chipA/firmware.elf, chipB/firmware.elf (překladač WCH)
 ```
 
-`pio debug -e chipA --interface=gdb -x .pioinit` a v druhém terminálu totéž s `chipB`; PlatformIO IDE spouští ladění jednoho prostředí najednou, takže druhý čip se připojuje z terminálu (nebo druhým oknem VS Code).
+Předpřeložené ELF jsou `firmware/prebuilt/pio_ping_a.elf` a `pio_ping_b.elf`, deska `docs/boards/pio-ping.json`. Postup: `EMU_BOARD=$PWD/docs/boards/pio-ping.json pnpm dev`, pak v prvním terminálu `pio debug -e chipA --interface=gdb -x .pioinit` a v druhém totéž s `chipB`.
+
+Ověřeno (2026-11-29, `pio debug` v dávkovém režimu proti emulátoru): obě prostředí se připojí, `load`, zastaví na `main`, breakpoint na `uart_ping.c:27` (v `USART1_IRQHandler`) se zasáhne na čipu B, globální `rx_len` a `g_ok` jdou vytisknout. **Neověřeno:** dvě relace PlatformIO IDE současně v jednom okně VS Code (IDE spouští ladění jednoho prostředí najednou; druhé je v terminálu nebo v druhém okně). Alternativa ve VS Code: Cortex-Debug s `compounds` nad týmiž ELF (viz výše).
+
+Pozor: připojení resetuje čip (`monitor reset halt`); čip, který se připojil později, začne znovu, zatímco druhý už může být dál (A po pěti kolech spí, B pak čeká bez dalších bajtů). Chcete-li protokol vidět celý, připojte oba čipy hned po startu desky, nebo použijte **Reset** v liště desky.
 
 ### Selhání z `apps/cli` → UI a GDB
 
