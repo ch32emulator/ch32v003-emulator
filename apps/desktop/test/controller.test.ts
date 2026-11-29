@@ -137,7 +137,7 @@ describe('BoardController', () => {
   it('refresh gives a new window the full state', () => {
     const s = setup('blink.elf');
     const types = s.send({ type: 'refresh' }).map((e) => e.type);
-    expect(types).toEqual(['boardState', 'chipInfo', 'chipState', 'pins', 'warnings']);
+    expect(types).toEqual(['boardState', 'chipInfo', 'chipState', 'boardNets', 'pins', 'warnings']);
   });
 });
 
