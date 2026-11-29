@@ -10,6 +10,14 @@ const an = useAnalyzerStore();
 const open = ref(false);
 /** By default only nets that join something (wires, components); every pin has a net of its own. */
 const allPins = ref(false);
+/** Text of the `end` field: committed on Enter / leaving the field (the store changes only then, so a refresh does not overwrite what is being typed). */
+const endText = ref('');
+function commitEnd(): void {
+  const t = endText.value.trim();
+  const v = Number(t);
+  an.endNs = t === '' || !Number.isFinite(v) || v < 0 ? null : Math.round(v * 1e6);
+  if (an.endNs === null) endText.value = '';
+}
 const nets = computed(() => (allPins.value ? an.allNets : an.allNets.filter((n) => n.members.length >= 2)));
 
 const W = 900;
@@ -95,7 +103,7 @@ watch([() => an.selected, () => an.windowNs, () => an.endNs, open, () => emu.boa
           </select>
         </label>
         <label class="small">end
-          <input :value="an.endNs === null ? '' : an.endNs / 1e6" type="number" min="0" step="0.1" class="baud" placeholder="follow" data-testid="la-end" @change="an.endNs = ($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value) * 1e6" /> ms
+          <input v-model="endText" type="text" inputmode="decimal" class="baud" placeholder="follow" data-testid="la-end" title="End of the window in ms of board time (Enter); empty: the window follows the board" @change="commitEnd" @keydown.enter="commitEnd" /> ms
         </label>
         <label class="small">UART decoder
           <select v-model="an.uartNet" data-testid="la-uart-net">
