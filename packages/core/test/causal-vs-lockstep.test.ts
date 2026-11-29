@@ -59,6 +59,22 @@ describe.each(SCENARIOS)('causal = lockstep: $name', (s) => {
   }, 180_000);
 });
 
+describe('the scheduler can be switched between two runs of the same board (the UI does it while the board stands)', () => {
+  const s = SCENARIOS[0]!;
+  it.each([
+    ['causal', 'lockstep'],
+    ['lockstep', 'causal'],
+  ] as const)('%s → %s at 3.3 ms gives the result of an uninterrupted run', (first, second) => {
+    const ref = make(s, { scheduler: 'lockstep', profile: 'standalone', seed: 5 });
+    ref.board.runUntilTime(s.ms * MS);
+    const sw = make(s, { scheduler: first, profile: 'standalone', seed: 5 });
+    sw.board.runUntilTime(3_300_000);
+    sw.board.scheduler = second;
+    sw.board.runUntilTime(s.ms * MS);
+    same(ref, sw, s);
+  }, 180_000);
+});
+
 describe('boards of one chip (F2, F3) run the same with both schedulers', () => {
   const single = [
     { name: 'blink', elf: 'blink.elf', ms: 120 },

@@ -44,9 +44,24 @@ async function load(): Promise<void> {
   scrollToCurrent();
 }
 
+const codeEl = ref<HTMLElement | null>(null);
+
+/** Scrolls the code box of THIS panel (only it, never the page: `scrollIntoView` would move the whole window to the panel). */
 function scrollToCurrent(): void {
-  const el = document.querySelector?.('[data-testid="source"] .line.current');
-  el?.scrollIntoView?.({ block: 'center' });
+  const box = codeEl.value;
+  const el = box?.querySelector<HTMLElement>('.line.current');
+  if (!box || !el) return;
+  const b = box.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+}
+
+/** The "current line" button: shows the line of the pc (also after the user scrolled away or chose another file). */
+function goCurrent(): void {
+  const h = here.value;
+  if (h === null) return;
+  if (h.file !== file.value) file.value = h.file; // `load` scrolls when the file is there
+  else scrollToCurrent();
 }
 
 // default file: the first one with code; while the chip is stopped the file of its pc follows (unless the user chose another)
@@ -116,6 +131,7 @@ const short = (p: string): string => {
       <label class="muted"><input v-model="follow" type="checkbox" /> follow pc</label>
       <span v-if="here" class="mono" data-testid="source-here">{{ base(here.file) }}:{{ here.line }}</span>
       <span v-else-if="halted" class="muted">no line information at pc</span>
+      <button type="button" class="secondary" data-testid="source-current" :disabled="here === null" title="Scroll to the current line (the pc of the stopped chip)" @click="goCurrent">Current line</button>
       <span class="grow" />
       <span v-if="notice" class="muted" data-testid="source-notice">{{ notice }}</span>
     </div>
@@ -131,7 +147,7 @@ const short = (p: string): string => {
         <button type="button" data-testid="source-map" @click="applyMapping">Map</button>
       </div>
     </div>
-    <div v-else-if="text !== null" class="code mono" data-testid="source">
+    <div v-else-if="text !== null" ref="codeEl" class="code mono" data-testid="source">
       <div v-for="(l, i) in lines" :key="i" class="line" :class="{ current: here !== null && here.file === file && here.line === i + 1 }">
         <span class="bp" :class="{ on: marks.set.has(i + 1), code: marks.code.has(i + 1) }" :data-line="i + 1" @click="toggle(i + 1)">{{ marks.set.has(i + 1) ? '●' : marks.code.has(i + 1) ? '·' : '' }}</span>
         <span class="no muted">{{ i + 1 }}</span>

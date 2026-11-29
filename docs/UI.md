@@ -30,6 +30,8 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 ## Deska s více čipy (M10)
 
 - **Pohled na desku**: čipy jako dlaždice (u desítek čipů mřížka s hustým rozložením, stav a čas každého čipu), **dráty mezi čipy** (sítě z `board.json` s úrovní, seznam vodičů `čip.pin ⟷ čip.pin`), součástky. Klik na čip ho vybere pro panel; tlačítko **detach** (⧉) u panelu čipu ho **odtrhne do samostatného okna** (vlastní `BrowserWindow`, vlastní `MessagePort` do utility procesu a vlastní Pinia; zavření okna panel vrátí do hlavního okna).
+- **Source: tlačítko „Current line“** vrátí panel na řádek pc zastaveného čipu (i do jiného souboru); panel se při zastavení posouvá jen uvnitř vlastního okna kódu, nikdy neposouvá celou stránku.
+- **Reset / Cold start** (lišta desky): Reset = SYSRESET všech čipů (SRAM přežije), Cold start = výpadek napájení (SRAM a registry dostanou startovací vzorek, §6.8). Žádné z nich nenuluje čas desky ani historii drátů: čas jen roste.
 - **Přepínač čipů** se při zastavení sám přepne na čip, který právě zastavil na breakpointu, `ebreak` nebo po kroku (VS Code a okno ukazují stejný čip); Pause ani opakované zveřejnění téhož zastavení volbu uživatele nemění.
 - **Lišta desky**: profil a semínko, **plánovač** (kauzální / lockstep, přepíná se i `board.json` `scheduler`), poměr emulovaného a reálného času, **režim GDB** „Zastavit všechny relace“ (§10.4), čas desky a **na koho se čeká** („čeká na relaci GDB čipu B“).
 - **Panel čipu v okamžiku zastavení**: registry, disassembly, **zdrojový řádek** (DWARF, M7) a konzole se ukazují **pro každý čip ve stejném okamžiku** (řezu) zastavení desky; hlavička panelu ukazuje čas čipu a jeho GDB port.
