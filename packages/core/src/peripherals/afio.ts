@@ -50,6 +50,16 @@ export class Afio extends Peripheral32 {
     return (((this.pcfr1 >>> 21) & 1) << 1) | ((this.pcfr1 >>> 2) & 1);
   }
 
+  /** TIM1 mapping 0…3 = TIM1RM [7:6] (TRM 7.3.2.1). */
+  get tim1Remap(): number {
+    return (this.pcfr1 >>> 6) & 3;
+  }
+
+  /** TIM2 mapping 0…3 = TIM2RM [9:8] (TRM 7.3.2.1). */
+  get tim2Remap(): number {
+    return (this.pcfr1 >>> 8) & 3;
+  }
+
   private checkClock(): void {
     if ((this.apb2enr() & AFIOEN) !== 0) return;
     this.ctx.warn('W-CLK', 'AFIO accessed while its clock is disabled (RCC_APB2PCENR.AFIOEN)');

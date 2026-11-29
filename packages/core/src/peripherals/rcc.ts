@@ -93,6 +93,8 @@ export class Rcc extends Peripheral32 {
   /** Board time at which each source becomes ready, or NOT_PENDING. */
   private readyAt = { hsi: NOT_PENDING, hse: NOT_PENDING, pll: NOT_PENDING, lsi: NOT_PENDING };
   private hclk = 0;
+  /** Peripheral reset registers written (APB2PRSTR / APB1PRSTR value): a set bit holds the peripheral in reset (TRM 3.4.4, 3.4.5). */
+  readonly resetListeners: Array<(apb2: number, apb1: number) => void> = [];
 
   constructor(
     private readonly ctx: ChipContext,
@@ -243,8 +245,14 @@ export class Rcc extends Peripheral32 {
         if (value & (1 << 23)) this.intr &= ~(1 << 7);
         return;
       }
-      case 0x0c: this.apb2prstr = value & 0x00005a35; return; // implemented module bits (TRM 3.4.4)
-      case 0x10: this.apb1prstr = value & 0x10200801; return; // TRM 3.4.5
+      case 0x0c:
+        this.apb2prstr = value & 0x00005a35; // implemented module bits (TRM 3.4.4)
+        for (const f of this.resetListeners) f(this.apb2prstr, 0);
+        return;
+      case 0x10:
+        this.apb1prstr = value & 0x10200801; // TRM 3.4.5
+        for (const f of this.resetListeners) f(0, this.apb1prstr);
+        return;
       case 0x14: this.ahbpcenr = value & 0x5; return; // DMA1EN, SRAMEN (TRM 3.4.6)
       case 0x18: this.apb2pcenr = value & 0x00005a35; return;
       case 0x1c: this.apb1pcenr = value & 0x10200801; return;

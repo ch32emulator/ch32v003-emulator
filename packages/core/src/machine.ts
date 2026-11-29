@@ -29,6 +29,7 @@ import { DEFAULT_CLOCK, Rcc } from './peripherals/rcc';
 import type { ClockConfig } from './peripherals/rcc';
 import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
+import { Tim, TIM1_DEF, TIM2_DEF } from './peripherals/tim';
 import { ChipVariations } from './board/variations';
 import { Purpose, draw } from './random/draw';
 import { Scheduler } from './scheduler/scheduler';
@@ -108,6 +109,8 @@ export class Machine {
   readonly afio: Afio;
   readonly exti: Exti;
   readonly usart: Usart;
+  readonly tim1: Tim;
+  readonly tim2: Tim;
   /** GPIO ports A, C, D (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
   readonly gpio: Readonly<Record<PortName, Gpio>>;
   /** The nets this chip is on: the board's, or a private set of one-pin nets for a lone chip. */
@@ -172,6 +175,8 @@ export class Machine {
         this.time.setFrequency(this.cpu.cycles, hz);
         this.exti?.onClockChange(); // looks planned with the old time base must be moved
         this.usart?.onClockChange();
+        this.tim1?.onClockChange();
+        this.tim2?.onClockChange();
         // a run that is limited by board time must end at the same instant under the new frequency
         if (this.timeLimitNs !== null) {
           this.cpu.runLimit = this.time.firstCycleAtOrAfter(this.timeLimitNs);
@@ -202,6 +207,15 @@ export class Machine {
     this.afio = new Afio(this.ctx, apb2);
     this.exti = new Exti(this.ctx, this.pfic, this.afio, apb2);
     this.usart = new Usart(this.ctx, this.pfic, this.afio, this.gpio, apb2);
+    this.tim1 = new Tim(this.ctx, this.pfic, this.afio, this.gpio, () => (this.rcc.apb2pcenr & (1 << 11)) !== 0, TIM1_DEF);
+    this.tim2 = new Tim(this.ctx, this.pfic, this.afio, this.gpio, () => (this.rcc.apb1pcenr & 1) !== 0, TIM2_DEF);
+    this.tim1.peer = this.tim2;
+    this.tim2.peer = this.tim1;
+    // RCC_APB2PRSTR.TIM1RST (bit 11) and RCC_APB1PRSTR.TIM2RST (bit 0) hold the timers in reset (TRM 3.4.4, 3.4.5)
+    this.rcc.resetListeners.push((a2, a1) => {
+      if ((a2 & (1 << 11)) !== 0) this.tim1.reset();
+      if ((a1 & 1) !== 0) this.tim2.reset();
+    });
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
@@ -211,7 +225,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.tim1, this.tim2, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -222,6 +236,8 @@ export class Machine {
       { key: 'afio', p: this.afio },
       { key: 'exti', p: this.exti },
       { key: 'usart', p: this.usart },
+      { key: 'tim1', p: this.tim1 },
+      { key: 'tim2', p: this.tim2 },
       { key: 'gpioA', p: this.gpio.A },
       { key: 'gpioC', p: this.gpio.C },
       { key: 'gpioD', p: this.gpio.D },
@@ -238,12 +254,16 @@ export class Machine {
       if (n >= 0) {
         this.exti.onInterruptReturn(n);
         this.usart.onInterruptReturn(n);
+        this.tim1.onInterruptReturn(n);
+        this.tim2.onInterruptReturn(n);
       }
       return sleep;
     };
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.onPinChange = () => {
         this.exti.onLocalChange();
         this.usart.onLocalChange();
+        this.tim1.onLocalChange();
+        this.tim2.onLocalChange();
       };
     this.cpu.vtfLookup = (n) => this.pfic.vtfTarget(n);
     this.cpu.recomputeHook = () => this.pfic.recompute();
@@ -338,6 +358,8 @@ export class Machine {
     this.rcc.powerOn();
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
     this.usart.reset(); // after the ports: the TX pin idles high
+    this.tim1.reset();
+    this.tim2.reset();
   }
 
   /** Chip reset (SYSRESET, watchdog): SRAM, registers and the debug module data registers survive (A-027, A-020). */
@@ -353,6 +375,8 @@ export class Machine {
     this.rcc.reset(source);
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
     this.usart.reset();
+    this.tim1.reset();
+    this.tim2.reset();
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
   }
 
@@ -362,6 +386,8 @@ export class Machine {
   runUntil(limitCycle: number): RunResult {
     this.exti.onRunStart();
     this.usart.onRunStart();
+    this.tim1.onRunStart();
+    this.tim2.onRunStart();
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {
@@ -411,7 +437,7 @@ export class Machine {
       // a sleeping chip changes nothing before an event of its own; the events that only LOOK at the histories (EXTI_PLAN, USART_RX_PLAN)
       // are not changes: what they would find is a recorded edge, which `unscannedNs` accounts for (a sleeping chip must not chase its
       // neighbour one cycle at a time)
-      c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN);
+      c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN);
     } else {
       const next = this.sched.nextCycle;
       if (next < c) c = next;
@@ -427,11 +453,13 @@ export class Machine {
   settle(toNs: number): void {
     this.exti.settle(toNs);
     this.usart.settle(toNs);
+    this.tim1.settle(toNs);
+    this.tim2.settle(toNs);
   }
 
   /** Time of the look the chip still owes at a change of a watched net that is already recorded (Infinity: none). */
   unscannedNs(): number {
-    return Math.min(this.exti.unscannedNs(), this.usart.unscannedNs());
+    return Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs());
   }
 
   /**
@@ -440,15 +468,13 @@ export class Machine {
    * driver, which is the horizon's business (§6.4 pravidlo 2). Infinity: none.
    */
   ownEventNs(): number {
-    const c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN);
+    const c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN);
     return c === Infinity ? Infinity : this.time.timeOf(c);
   }
 
   /** The nets this chip reacts to without a CPU read, with their semantic lookahead (§6.4 pravidlo 2). */
   sensitiveInputs(): readonly SensitiveInput[] {
-    const a = this.exti.sensitiveInputs();
-    const b = this.usart.sensitiveInputs();
-    return a.length === 0 ? b : b.length === 0 ? a : [...a, ...b];
+    return [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs()];
   }
 
   /** Run the events that are already due (a halted chip does not run them by itself); no instruction, no interrupt entry. */

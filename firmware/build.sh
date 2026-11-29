@@ -116,7 +116,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
 fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
-for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo; do
+for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then

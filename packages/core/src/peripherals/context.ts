@@ -61,6 +61,12 @@ export const EventKind = {
   USART_RX_DONE: 13,
   /** USART1 receiver: a flag (payload mask) is set (IDLE). */
   USART_RX_FLAG: 14,
+  /** TIM1 / TIM2: run the timeline of the timer (ticks, dead time, input edges) up to this cycle (M11). */
+  TIM1_RUN: 15,
+  TIM2_RUN: 16,
+  /** TIM1 / TIM2: look at the history of the watched input nets up to now and plan the next look (M11, like EXTI_PLAN). */
+  TIM1_PLAN: 17,
+  TIM2_PLAN: 18,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */

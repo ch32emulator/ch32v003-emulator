@@ -55,12 +55,12 @@ export class Scheduler {
     this.nextCycle = this.cycleA[0]!;
   }
 
-  /** Cycle of the earliest event whose kind is neither `a` nor `b` (Infinity: none). Linear scan, used by the board scheduler only. */
-  nextCycleExcept(a: number, b: number): number {
+  /** Cycle of the earliest event whose kind is none of `kinds` (Infinity: none). Linear scan, used by the board scheduler only. */
+  nextCycleExcept(...kinds: number[]): number {
     let m = Infinity;
     for (let i = 0; i < this.n; i++) {
-      const k = this.kindA[i]!;
-      if (k !== a && k !== b && this.cycleA[i]! < m) m = this.cycleA[i]!;
+      if (this.cycleA[i]! >= m || kinds.includes(this.kindA[i]!)) continue;
+      m = this.cycleA[i]!;
     }
     return m;
   }
