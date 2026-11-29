@@ -38,7 +38,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 
 ### Kontrolní seznam ručního ověření M10 (zapsat výsledek do `docs/QUESTIONS.md`, Q-010)
 
-Příprava: `EMU_BOARD=$PWD/docs/boards/uart-ping.json pnpm dev` (u Linuxu s AppArmor `NO_SANDBOX=1`); v souboru je `"profile": "standalone"`, pro ladění s printf použij kopii s `"profile": "dev"`.
+Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm dev` (`NO_SANDBOX=1` jen v terminálu bez povoleného `userns`); VS Code má v `.vscode/launch.json` konfigurace „board: chip A / B“ a `compounds` „board A + B“.
 
 1. Hlavní okno ukazuje **dva čipy A a B**, dva dráty (`AB`, `BA`), v liště profil a semínko; **Run**: v konzolích obou čipů (přepínač čipů) přibývá text, v **logickém analyzátoru** (vybrat `AB`, `BA`) je vidět průběh UART a dekodér ukáže bajty `a`…`e`.
 2. VS Code, `compounds` z `docs/GDB.md`: **breakpoint v `USART1_IRQHandler` čipu A** → zastaví **celá deska**; panel čipu B v aplikaci ukazuje jeho **zdrojový řádek a registry ve stejném okamžiku** (stejný čas desky v hlavičkách obou panelů).
