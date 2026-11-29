@@ -52,11 +52,25 @@ describe('chips store', () => {
 
   it('keeps one view per chip and selects the first one', () => {
     const s = useChipsStore();
-    s.onEvent(state({ chipId: 'a' }));
-    s.onEvent(state({ chipId: 'b' }));
+    s.onEvent(state({ chipId: 'a', haltReason: 'pause' }));
+    s.onEvent(state({ chipId: 'b', haltReason: 'pause' }));
     expect(s.chipIds).toEqual(['a', 'b']);
     expect(s.current?.chipId).toBe('a');
     s.selected = 'b';
     expect(s.current?.chipId).toBe('b');
+  });
+
+  it('switches to the chip that has just stopped on a breakpoint or a step, but not on a pause or a repeated publication', () => {
+    const s = useChipsStore();
+    s.onEvent(state({ chipId: 'a', haltReason: 'pause', cycles: 1 }));
+    s.onEvent(state({ chipId: 'b', state: 'running', haltReason: null, cycles: 1 }));
+    expect(s.current?.chipId).toBe('a');
+    s.onEvent(state({ chipId: 'b', haltReason: 'breakpoint', cycles: 50 }));
+    expect(s.current?.chipId).toBe('b');
+    s.selected = 'a'; // the user looks at A on purpose
+    s.onEvent(state({ chipId: 'b', haltReason: 'breakpoint', cycles: 50, breakpoints: [4] })); // same stop again
+    expect(s.current?.chipId).toBe('a');
+    s.onEvent(state({ chipId: 'b', haltReason: 'pause', cycles: 50 })); // a pause stop of the other chip does not steal the view
+    expect(s.current?.chipId).toBe('a');
   });
 });

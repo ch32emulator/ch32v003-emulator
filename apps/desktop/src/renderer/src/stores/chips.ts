@@ -55,9 +55,15 @@ export const useChipsStore = defineStore('chips', () => {
       case 'chipInfo':
         update(e.chipId, (v) => ({ ...v, info: e, lines: e.lines ? markRaw(LineTable.fromData(e.lines)) : null }));
         break;
-      case 'chipState':
+      case 'chipState': {
+        // A chip that has just stopped on a breakpoint / ebreak / step takes over the panels: what VS Code shows and what the
+        // window shows must be the same chip (a manual choice is changed only by a new stop, not by repeated publications).
+        const prev = views.value.find((v) => v.chipId === e.chipId)?.state ?? null;
+        const fresh = e.state === 'halted' && (prev === null || prev.state !== 'halted' || prev.cycles !== e.cycles || prev.haltReason !== e.haltReason);
         update(e.chipId, (v) => applyState(v, e));
+        if (fresh && (e.haltReason === 'breakpoint' || e.haltReason === 'ebreak' || e.haltReason === 'step')) selected.value = e.chipId;
         break;
+      }
       case 'console': {
         let d = decoders.get(e.chipId);
         if (!d) decoders.set(e.chipId, (d = new TextDecoder('utf-8')));

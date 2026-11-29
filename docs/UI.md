@@ -30,6 +30,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 ## Deska s více čipy (M10)
 
 - **Pohled na desku**: čipy jako dlaždice (u desítek čipů mřížka s hustým rozložením, stav a čas každého čipu), **dráty mezi čipy** (sítě z `board.json` s úrovní, seznam vodičů `čip.pin ⟷ čip.pin`), součástky. Klik na čip ho vybere pro panel; tlačítko **detach** (⧉) u panelu čipu ho **odtrhne do samostatného okna** (vlastní `BrowserWindow`, vlastní `MessagePort` do utility procesu a vlastní Pinia; zavření okna panel vrátí do hlavního okna).
+- **Přepínač čipů** se při zastavení sám přepne na čip, který právě zastavil na breakpointu, `ebreak` nebo po kroku (VS Code a okno ukazují stejný čip); Pause ani opakované zveřejnění téhož zastavení volbu uživatele nemění.
 - **Lišta desky**: profil a semínko, **plánovač** (kauzální / lockstep, přepíná se i `board.json` `scheduler`), poměr emulovaného a reálného času, **režim GDB** „Zastavit všechny relace“ (§10.4), čas desky a **na koho se čeká** („čeká na relaci GDB čipu B“).
 - **Panel čipu v okamžiku zastavení**: registry, disassembly, **zdrojový řádek** (DWARF, M7) a konzole se ukazují **pro každý čip ve stejném okamžiku** (řezu) zastavení desky; hlavička panelu ukazuje čas čipu a jeho GDB port.
 - **Logický analyzátor** (`LogicAnalyzer.vue`): výběr sítí **všech čipů** (zaškrtávátka), společná **časová osa desky**, kurzor v okamžiku zastavení (nebo klik), data z historií budičů **do potvrzeného času**; volitelný **dekodér UART** (8N1, rychlost) nad vybranou sítí.
