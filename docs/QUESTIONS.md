@@ -15,10 +15,17 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-013: Návrh událostmi řízených součástek v plánovačích desky (M13: I2C / SPI zařízení)
+- **Stav:** otevřená (blokuje M13)
+- **Kontext:** M13 požaduje modely zařízení (generické I2C / SPI zařízení, EEPROM 24C02, OLED SSD1306) jako **součástky s chováním**: dekódují průběh na sítích z historie, mají vlastní naplánované události, serializovatelný stav a lookahead, a podle ZADANI.md §6.4 jsou uzly LBTS. Dosavadní součástky (`components/`: rezistor, tlačítko, LED, generátor, analogový zdroj) jsou čisté funkce času nebo se mění jen na hranicích dávky; **plánovače desky (`board/lockstep.ts`, `board/causal.ts`) žádné součástky s vlastními událostmi neznají**: klíč `(čas, index, pořadí)` mají jen čipy. Zadání (§6.1) říká „rozhraní součástky navrhni v M4 tak, aby M12 a M13 nevyžadovaly přepis“, což pro součástky s událostmi nestačí: je potřeba rozhraní `nextEventNs`, `runTo(klíč)`, `sensitiveInputs()`, účast ve výpočtu horizontů a v zarovnání (snímky součástek při rollbacku, `Board.align`) i v `Board.settle`.
+- **Možnosti:** (a) rozšířit oba plánovače o uzly součástek s vlastním klíčem (index N + pořadí) podle §6.4 (nejpřesnější, největší zásah do M9, rollback součástek přes jejich snímky); (b) emulovat zařízení I2C / SPI jako **součást čipu protistrany** v řidiči desky: každé zařízení je „virtuální čip“ s jednoduchým jádrem (stavový automat bez CPU) v `Board.chips` s vlastním indexem a plánovačem, takže plánovače beze změny zacházejí s ním jako s čipem (menší zásah, ale zařízení se v UI tváří jako čip a nejde o `components/`); (c) odložit modely zařízení a v M13 dodat jen I2C1 a SPI1 čipu s druhým čipem jako protistranou (`i2c_slave`, `spi_slave`, `i2c_master_slave`, `spi_master_slave`), modely zařízení až po (a).
+- **Doporučení:** (a), zapsat jako samostatný krok M13 před I2C / SPI zařízeními; I2C a SPI čipu (c) jdou nezávisle na rozhodnutí.
+- **Blokuje:** modely zařízení M13 (generické I2C / SPI zařízení, 24C02, SSD1306, `i2c_oled`, `spi_oled`, 10 slave na sběrnici); I2C1 a SPI1 jako periferie čipu **neblokuje**, ale v tomto sezení nebyly dokončeny (viz `docs/PREDANI.md`).
+
 ### Q-011: Ruční ověření panelů a analogového posuvníku v UI (M11, M12)
 - **Stav:** čeká na ruční ověření zadavatelem
 - **Kontext:** Automaticky ověřeno: registry a chování TIM1/TIM2, DMA, ADC, příklady ch32fun, kauzální = lockstep (`tim-multi.test.ts`, `causal-vs-lockstep.test.ts`), mapy registrů (`regmap.test.ts`); UI v běžném prohlížeči přes `?mock&demo=capture` (panel Peripherals s dekódovanými registry TIM1, PWM v logickém analyzátoru) a `?mock&demo=adc` (posuvník analogového zdroje mění `adc: 310` → `adc: 775`). **Neověřeno** (agent v Electronu neklikal): totéž v aplikaci (`pnpm dev`, `docs/boards/tim-capture.json`, `docs/boards/adc-pot.json`), odtržení panelu s Peripherals.
-- **Možnosti:** (a) projít kontrolní seznamy v `docs/UI.md` („Kontrolní seznam ručního ověření M11“ a „M12“) a potvrdit; (b) schválit tagy `m11` a `m12` bez ruční části.
+- **Možnosti:** (a) projít kontrolní seznamy v `docs/UI.md` („Kontrolní seznam ručního ověření M11“ a „M12“) a potvrdit; (b) schválit tagy `m11` a `m12` bez ruční části. (M14 má UI jen přes mapy registrů v panelu Peripherals: IWDG, WWDG, FLASH.)
 - **Doporučení:** (a), asi 15 minut.
 - **Blokuje:** tagy `m11`, `m12` (agent je proto nenastavil).
 

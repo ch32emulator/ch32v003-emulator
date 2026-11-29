@@ -127,7 +127,36 @@ export const ADC_MAP: PeriphDef = {
   ],
 };
 
-export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, EXTI_MAP, AFIO_MAP];
+export const IWDG_MAP: PeriphDef = {
+  id: 'iwdg', name: 'IWDG', base: 0x40003000, trm: '14 IWDG',
+  regs: [
+    r32('CTLR', 0x00, [f('KEY', 0, 16)], 'write only: 0x5555 unlock, 0xAAAA reload, 0xCCCC start'),
+    r32('PSCR', 0x04, [f('PR', 0, 3, { 0: '/4', 1: '/8', 2: '/16', 3: '/32', 4: '/64', 5: '/128', 6: '/256', 7: '/256' })]),
+    r32('RLDR', 0x08, [f('RL', 0, 12)]),
+    r32('STATR', 0x0c, [f('PVU', 0), f('RVU', 1)]),
+  ],
+};
+
+export const WWDG_MAP: PeriphDef = {
+  id: 'wwdg', name: 'WWDG', base: 0x40002c00, trm: '15 WWDG',
+  regs: [
+    r32('CTLR', 0x00, [f('T', 0, 7), f('WDGA', 7)]),
+    r32('CFGR', 0x04, [f('W', 0, 7), f('WDGTB', 7, 2, { 0: '/1', 1: '/2', 2: '/4', 3: '/8' }), f('EWI', 9)]),
+    r32('STATR', 0x08, [f('EWIF', 0)]),
+  ],
+};
+
+export const FLASH_MAP: PeriphDef = {
+  id: 'flash', name: 'FLASH', base: 0x40022000, trm: '16 Flash',
+  regs: [
+    r32('ACTLR', 0x00, [f('LATENCY', 0, 2)]),
+    r32('STATR', 0x0c, [f('BSY', 0), f('WRPRTERR', 4), f('EOP', 5), f('MODE', 14), f('LOCK', 15)]),
+    r32('CTLR', 0x10, [f('PG', 0), f('PER', 1), f('MER', 2), f('OBPG', 4), f('OBER', 5), f('STRT', 6), f('LOCK', 7), f('OBWRE', 9), f('ERRIE', 10), f('EOPIE', 12), f('FLOCK', 15), f('FTPG', 16), f('FTER', 17), f('BUFLOAD', 18), f('BUFRST', 19)]),
+    r32('ADDR', 0x14, [f('FAR', 0, 32)]),
+  ],
+};
+
+export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
 
 /** Decode `value` of `reg` into `[field name, field value, name of the value]`. */
 export function decodeReg(reg: RegDef, value: number): Array<readonly [string, number, string | undefined]> {

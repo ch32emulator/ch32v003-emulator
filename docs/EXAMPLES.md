@@ -42,3 +42,9 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `tim1_phase_shifted_pwm` | M11 + M12 | auto (CH3), PC6 přes DMA nepokryto | DMA kanály 2 a 3 z `CC1`/`CC2` jsou v M12 funkční, měření fáze PC6 není v testech (zbývá doplnit) |
 | (vlastní, 2 čipy) `uart_ping_idle` s DMA + IDLE | M12 | auto | `uart_ping_idle_dma_{a,b}.elf` (`-DUSE_DMA=1`): příjem kruhovým DMA, přerušuje jen IDLE; `causal-vs-lockstep.test.ts`: kauzální = lockstep (dev, standalone se semínky, jiná dávka) |
 | (vlastní) `calibration3` | M12 | auto | etapa 3 kalibrace (DMA): `calibration3-emulator.test.ts`; měření na čipu: Q-012 |
+| `iwdg` | M14 | auto (varianta), originál s `EMU_SLOW=1` | `watchdog.test.ts`: `firmware/prebuilt/iwdg_fast.elf` (originál s desetkrát kratšími prodlevami a `RLDR` 0x199, `firmware/build.sh iwdg_fast`): po nenakrmení vyprší IWDG a čip se resetuje s `IWDGRSTF` v `RSTSCKR`; originál (vyprší po 4,096 s, ≈ 130 s testu) jen s `EMU_SLOW=1` |
+| `flashtest` | M14 | auto | `flash.test.ts`: odemknutí `KEYR` i `MODEKEYR`, mazání stránky na 0x08003700 (3 ms = 144 000 taktů SysTicku), 16 slov přes `FTPG` + `BUFLOAD`, `STRT`, výpis `Test results: PASS` |
+| `standby_autowake`, `standby_btn` | M14 | nepodporováno zatím | PWR (standby, AWU, `SLEEPDEEP`) není implementováno |
+| `optionbytes`, `optiondata` | M14 | nepodporováno zatím | option bytes (`OBPG`, `OBER`, `OBKEYR`, systémová flash 0x1FFFF800) nejsou implementovány (A-025) |
+| `external_crystal`, `mco_clock_output`, `hsitrim`, `sysclk_config` | M14 | částečně | HSE z konfigurace čipu, `HSITRIM` a `SW`/`SWS` běží od M2 (`adc_fixed_fs` používá HSE); MCO na pin a CSS nejsou implementovány |
+| `i2c_oled`, `spi_oled`, `i2c_slave`, `spi_slave` | M13 | nepodporováno zatím | I2C, SPI a modely zařízení (M13) nejsou implementovány, viz Q-013 |

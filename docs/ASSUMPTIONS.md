@@ -313,3 +313,10 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** TRM kap. 8, 8.2.2; STM32F1 RM (arbitráž); vlastní odhad dob.
 - **Ověření na HW:** `CAL DMA.M2M.*`, `DMA.STALL.*` (`firmware/calibration3`, etapa 3, Q-012).
 - **Výsledek ověření:** neověřeno (do M16)
+
+### A-025: FLASH: doby programování a mazání, odemykání, zápis jako AND, nepodporované části
+- **Popis:** TRM kap. 16 popisuje registry a postup, ale ne doby operací; `examples/flashtest` uvádí v komentáři „3 ms“ pro mazání stránky.
+- **Zvolené chování:** odemknutí `KEYR` (KEY1, KEY2) zruší `CTLR.LOCK`, `MODEKEYR` (KEY1, KEY2) `CTLR.FLOCK` (reset `CTLR` = 0x8080, jak ho kontroluje `flashtest`); špatný klíč pořadí zruší. Rychlé mazání stránky 64 B (`FTER`, `STRT`) a standardní mazání 1 KB (`PER`) trvají 3 ms, mazání celé flash (`MER`) 10 ms, rychlé programování stránky (`FTPG`, `BUFRST`, slova uložená do flash, `BUFLOAD`, `STRT`) 1 ms, standardní programování půlslova (`PG`) 100 µs (odhady); `BSY` po dobu operace, potom `EOP` (maže se zápisem 1). Programování jen **ANDuje** (buňku lze změnit z 1 na 0), mazání nastaví 0xFF; flash je změněna přímo (`writeFlashDirect`: zneplatnění cache dekódovaných instrukcí a zvýšení generace flash, snímky ukládají flash jen když se změnila). CPU se při zaneprázdněné flash nezdržuje. **Nepodporováno** (varování `W-FLASH`): option bytes (`OBPG`, `OBER`, `OBKEYR`), ochrana proti zápisu (`WPR`), ochrana proti čtení, systémová flash a boot režim (`MODE`, `BOOT_MODEKEYR`).
+- **Zdroj nejistoty:** TRM kap. 16; komentář `flashtest.c`.
+- **Ověření na HW:** `CAL.FLASH.*` (M16: doby mazání a programování SysTickem), `HWCHECK.FLASH_AND` (programování přes už naprogramované půlslovo).
+- **Výsledek ověření:** neověřeno (do M16)

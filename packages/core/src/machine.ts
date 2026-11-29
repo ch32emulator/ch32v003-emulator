@@ -33,6 +33,7 @@ import { Tim, TIM1_DEF, TIM2_DEF } from './peripherals/tim';
 import { Dma } from './peripherals/dma';
 import { Iwdg, Wwdg } from './peripherals/watchdog';
 import { binSegment, parseIntelHex } from './loader/image';
+import { utf8Decode } from './util/utf8';
 import type { ImageSegment } from './loader/image';
 import { Adc } from './peripherals/adc';
 import { ChipVariations } from './board/variations';
@@ -350,6 +351,23 @@ export class Machine {
     }
     this.elf = null;
     this.flashCheck = null;
+  }
+
+  /**
+   * Load a firmware by the extension of its file name: `.hex` / `.ihx` Intel HEX, `.bin` a raw image at address 0 (the alias of the flash, the boot address),
+   * anything else an ELF (ZADANI.md §8.6, §9). Returns the ELF information, or null for a HEX / BIN image.
+   */
+  loadFirmware(bytes: Uint8Array, fileName = ''): LoadedElf | null {
+    const lower = fileName.toLowerCase();
+    if (lower.endsWith('.hex') || lower.endsWith('.ihx')) {
+      this.loadHex(utf8Decode(bytes));
+      return null;
+    }
+    if (lower.endsWith('.bin')) {
+      this.loadBin(bytes, 0);
+      return null;
+    }
+    return this.loadElf(bytes);
   }
 
   loadHex(text: string): void {

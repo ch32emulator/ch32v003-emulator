@@ -1,3 +1,35 @@
+# Předání práce (stav po F5, rozpracováno: M11 a M12 hotové bez tagu, M13 nezačato, M14 částečně)
+
+**Tagy `m11`–`m14` nejsou nastavené.** M11 a M12 mají všechna automatická kritéria splněná, ale jejich akceptace obsahuje „kontrolní seznam v `docs/`“ pro UI = ruční ověření zadavatelem (Q-011, blokuje tagy). M13 stojí na rozhodnutí Q-013 (součástky s vlastními událostmi v plánovačích desky) a nezačal. M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
+
+## Co F5 přidala (kde to je)
+
+- **TIM1, TIM2** (`peripherals/tim.ts`, `docs/TIM.md`): čítač odvozený z taktů, jedna událost plánovače na další „zajímavý tik“ (`TIM1_RUN`/`TIM2_RUN`, **každý časovač má vlastní druh událostí, handler je jen jeden na druh**), vstupy jako citlivé vstupy (`TIM*_PLAN`, `Tim.advanceInputs` podle `Exti`), fronta hran `edges` ve stavu časovače (seřazená (takt, vstup)), mrtvá doba přes `dtAt`/`dtLv`. `Gpio.setAfIdle` = slabá klidová úroveň 0 pinů kanálů (ustoupí `setAfLevel`, např. USART TX). `ChipContext.busTimeNs` = čas přenosu pro zápisy DMA.
+- **DMA1** (`peripherals/dma.ts`): jeden přenos jednotky za `dma.transfer` taktů (parametry `dma.transfer`, `dma.cpu.stall` v tabulce časování 0.3.0), požadavky: pulzem (`request`: časovače, ADC) nebo úrovní (`levels`: USART). `CNTR` jde psát při `EN` = 1, když není co přenášet (A-026, `tim1_capture_dma` to potřebuje).
+- **ADC1** (`peripherals/adc.ts`, `docs/ADC.md`) a součástka **`analog`** (`components/analog.ts`, `Board.setAnalog`, zpráva `setAnalog`, posuvník v `BoardView.vue`, `vdd` čipu). Hodnota sítě pro ADC: `NetSet.analogVolts`.
+- **IWDG, WWDG** (`peripherals/watchdog.ts`), **FLASH programování a mazání** (`flashreg.ts`, `Bus.flashWrite`), **Intel HEX a BIN** (`loader/image.ts`, `Machine.loadFirmware` podle přípony; `apps/cli` a desktop ho používají).
+- **UI:** `PeripheralPanel.vue` + `peripherals/regmap.ts` (data: pole registrů TIM1, TIM2, DMA1, ADC1, IWDG, WWDG, FLASH, EXTI, AFIO; doplňuj s dalšími periferiemi; `regmap.test.ts` hlídá, že jdou `peekem` přečíst).
+- **Firmware:** `firmware/build.sh` staví příklady F5 (`tim*`, `input_capture`, `adc_*`, `dma_*`, `uart_tx_dma`, `usart_dma_rx_circular`, `iwdg`, `iwdg_fast`, `flashtest`), `multi/uart_ping` s `-DUSE_DMA=1`, `calibration3`.
+
+## Pasti F5
+
+- **Chip s `FUNCONF_USE_HSE`** (`adc_fixed_fs`) potřebuje v testu `clock: { hseAvailable: true }`, jinak čeká na `HSERDY` věčně.
+- **Testovací periferie** `TestPeripheral` má od M11 základ `0x4000_9000` (0x4000_0000 je TIM2).
+- Pořadí v témže taktu časovače: aktualizace → porovnání → mrtvá doba → hrany vstupů; čtení registru nejdřív dožene časovou osu (`process`), proto jsou výsledky nezávislé na plánovači. `Tim.cntAt` (peek) sleduje i nezpracované aktualizace.
+- Vypnutý kanál TIM1 v režimu PWM s `MOE` = 0 drží výstup na 0, ale `pinLevel` volá `OISx` jen s `OSSI`.
+- **ADC čtoucí digitální úroveň sítě buzené jiným čipem** není nezávislé na plánovači (A-026, `docs/ADC.md`): pro testy kauzální = lockstep použij analogový zdroj.
+- `iwdg` (originál) trvá 130 s testu (`EMU_SLOW=1`), výchozí test běží nad `iwdg_fast.elf`.
+- `RSTSCKR` při resetu watchdogem: `IWDGRSTF` (bit 29), `WWDGRSTF` (bit 30); SRAM přežije (A-027).
+
+## Co zbývá z F5
+
+- **M13 celé** (I2C1, SPI1, modely zařízení, `i2c_sensor_read`, `i2c_master_slave`, `spi_master_slave`, příklady `i2c_oled`, `spi_oled`, `i2c_slave`, `spi_slave`): nejdřív rozhodnout Q-013. I2C a SPI čipu mohou vzniknout bez modelů zařízení (druhý čip jako protistrana). DMA požadavky SPI (kanály 2, 3) a I2C (6, 7) čekají na tyto periferie (`Dma.levels`).
+- **M14 zbytek:** PWR (sleep, standby, AWU, PVD; `standby_autowake`, `standby_btn`), option bytes a systémová flash (`optionbytes`, `optiondata`, boot režim), úplné RCC (CSS, MCO na pin; `mco_clock_output`, `external_crystal` pokrytí), položka variací HSE (§6.8), test „apps/cli s pravidlem bez resetu watchdogem odhalí chybný firmware“, `docs/EXAMPLES.md` bez děr.
+- Kalibrace etapa 3: `calibration3` v emulátoru hotová, import (`scripts/calibration-import.mjs`) ji zatím neodvozuje, měření čeká (Q-012).
+- Měření fáze PC6 u `tim1_phase_shifted_pwm` (DMA je funkční, test chybí).
+
+---
+
 # Předání práce (stav po F4: tagy `m8`, `m9`, `m10`; F4 uzavřena, další je F5)
 
 Poznámky pro agenta, který pokračuje (F5: periferie TIM, DMA + ADC, I2C + SPI, IWDG/WWDG/PWR/FLASH/RCC; každá s lookaheadem a testem kauzální = lockstep). Zadání (`ZADANI.md`) zůstává jediným zdrojem pravdy; tohle je jen to, co se z něj nedá vyčíst.

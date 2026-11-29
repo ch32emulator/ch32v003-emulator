@@ -67,7 +67,7 @@ export function executeRun(task: RunTask): RunOutcome {
     const metrics = task.measure.map(parseMetric);
     board = new Board(specToBoardConfig(spec));
     spec.chips.forEach((c, i) => {
-      if (c.firmware !== undefined) board!.chips[i]!.loadElf(elf(c.firmware));
+      if (c.firmware !== undefined) board!.chips[i]!.loadFirmware(elf(c.firmware), c.firmware);
     });
     const watch = new RunWatch(board);
     const until = task.untilNs;

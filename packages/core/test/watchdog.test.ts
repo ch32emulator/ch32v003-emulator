@@ -188,6 +188,12 @@ describe('Intel HEX and BIN (§8.6, §9)', () => {
       expect(JSON.stringify(b.board.nets.waveform(b.board.nets.pinNet(0, 'PD6'), 0, 600 * MS))).toBe(JSON.stringify(ref.board.nets.waveform(ref.board.nets.pinNet(0, 'PD6'), 0, 600 * MS)));
     }
     expect(binSegment(new Uint8Array(0), 0)).toEqual([]);
+    // `loadFirmware` takes the format from the file name
+    const viaName = fw('blink.elf').board.chips[0]!;
+    viaName.bus.writeFlashDirect(0, new Uint8Array(0x4000).fill(0xff));
+    expect(viaName.loadFirmware(Uint8Array.from(Buffer.from(toIntelHex(segs), 'utf8')), 'blink.hex')).toBeNull();
+    expect(Array.from(viaName.bus.peekBytes(0, 64))).toEqual(Array.from(flashImage.subarray(0, 64)));
+    expect(viaName.loadFirmware(firmware('blink.elf'), 'blink.elf')).not.toBeNull();
   }, 120_000);
 });
 

@@ -615,6 +615,18 @@ export class Board {
     return elf;
   }
 
+  /** Like `loadElf`, for any firmware file (ELF, Intel HEX, raw BIN; the extension decides, M14). */
+  loadFirmware(chipId: string, bytes: Uint8Array, fileName: string): void {
+    const chip = this.chip(chipId);
+    chip.loadFirmware(bytes, fileName);
+    chip.powerOn();
+    this.journal.push({ timeNs: this.time, chipId, kind: 'loadElf', size: bytes.length });
+    if (this.holdSet.delete(chipId)) {
+      this.emit({ type: 'resumed', chipId });
+      this.emit({ type: 'waitingFor', holds: this.holds() });
+    }
+  }
+
   // --------------------------------------------------- components, pins
 
   component(id: string): Component {

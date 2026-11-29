@@ -178,7 +178,7 @@ export class BoardController {
 
   loadElf(chipId: string, bytes: Uint8Array, name?: string): void {
     this.driver.pause();
-    this.board.loadElf(chipId, bytes);
+    this.board.loadFirmware(chipId, bytes, name ?? '');
     if (name !== undefined) this.firmwareNames.set(chipId, name);
     this.broadcast(this.chipInfo(chipId));
     this.publish();
