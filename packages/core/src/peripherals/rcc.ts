@@ -122,10 +122,10 @@ export class Rcc extends Peripheral32 {
   }
 
   /** Chip reset (SYSRESET, watchdog): registers to reset values, the reset source flag is set. */
-  reset(source: 'software' | 'watchdog' | 'pin' = 'software'): void {
+  reset(source: 'software' | 'watchdog' | 'wwdg' | 'pin' = 'software'): void {
     const flags = this.rstsckr & 0xfc000000;
     this.resetRegs();
-    this.rstsckr = flags | (source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : 0x04000000);
+    this.rstsckr = flags | (source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : source === 'wwdg' ? 0x40000000 : 0x04000000);
     this.applyHclk();
   }
 

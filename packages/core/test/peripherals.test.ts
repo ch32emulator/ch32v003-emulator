@@ -138,7 +138,7 @@ describe('FLASH registers', () => {
     expect(r32(m, FLASH)).toBe(1);
     w32(m, FLASH, 3);
     expect(m.warnings.records.some((w) => w.id === 'W-FLASH-LATENCY')).toBe(true);
-    expect(r32(m, FLASH + 0x10)).toBe(0x80);
+    expect(r32(m, FLASH + 0x10)).toBe(0x8080);
     expect(r32(m, FLASH + 0x1c) >>> 0).toBe(0x03fffffe);
   });
 });

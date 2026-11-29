@@ -43,6 +43,8 @@ export class Bus {
   syncTimeNs = 0;
   /** Bumped whenever flash contents change (ZADANI.md §5.6, §7.1). */
   flashGeneration = 0;
+  /** A store to the flash: the FLASH controller (M14) takes it when a programming mode is on (returns true); otherwise the store is ignored with a warning. */
+  flashWrite: ((addr: number, width: number, value: number) => boolean) | null = null;
   /**
    * Watch hook for watchpoints (ZADANI.md §5.4). While it is set the CPU sends
    * all SRAM accesses through the slow path (it shrinks its fast-path span to 0),
@@ -121,6 +123,7 @@ export class Bus {
     if (fo < FLASH_SIZE) {
       // The flash is programmed through the FLASH peripheral (M14) or by a
       // debugger (`writeFlashDirect`); CPU stores are ignored.
+      if (this.flashWrite !== null && this.flashWrite(addr, width, value)) return;
       this.warnings.warn('W-FLASHWRITE', `store to flash address 0x${addr.toString(16)} ignored`, this.chipId);
       if (this.strict) this.status = BusStatus.FAULT;
       return;

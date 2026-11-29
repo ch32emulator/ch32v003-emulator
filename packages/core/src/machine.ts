@@ -31,6 +31,9 @@ import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
 import { Tim, TIM1_DEF, TIM2_DEF } from './peripherals/tim';
 import { Dma } from './peripherals/dma';
+import { Iwdg, Wwdg } from './peripherals/watchdog';
+import { binSegment, parseIntelHex } from './loader/image';
+import type { ImageSegment } from './loader/image';
 import { Adc } from './peripherals/adc';
 import { ChipVariations } from './board/variations';
 import { Purpose, draw } from './random/draw';
@@ -93,7 +96,7 @@ export interface MachineSnapshot {
   readonly warnings?: WarningRecord[];
 }
 
-const RESET_SOURCE = { software: 1, watchdog: 2 } as const;
+const RESET_SOURCE = { software: 1, watchdog: 2, wwdg: 3 } as const;
 
 export class Machine {
   readonly config: Readonly<Required<Pick<MachineConfig, 'index' | 'seed'>>> & MachineConfig;
@@ -116,6 +119,8 @@ export class Machine {
   readonly tim1: Tim;
   readonly tim2: Tim;
   readonly dma: Dma;
+  readonly iwdg: Iwdg;
+  readonly wwdg: Wwdg;
   readonly adc: Adc;
   /** GPIO ports A, C, D (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
   readonly gpio: Readonly<Record<PortName, Gpio>>;
@@ -180,6 +185,8 @@ export class Machine {
       setHclk: (hz) => {
         this.time.setFrequency(this.cpu.cycles, hz);
         this.exti?.onClockChange(); // looks planned with the old time base must be moved
+        this.iwdg?.onClockChange();
+        this.wwdg?.onClockChange();
         this.usart?.onClockChange();
         this.tim1?.onClockChange();
         this.tim2?.onClockChange();
@@ -221,6 +228,8 @@ export class Machine {
     this.tim2.peer = this.tim1;
     this.dma = new Dma(this.ctx, this.pfic, () => (this.rcc.ahbpcenr & 1) !== 0);
     this.adc = new Adc(this.ctx, this.pfic, apb2, () => (this.rcc.cfgr0Value >>> 11) & 31);
+    this.iwdg = new Iwdg(this.ctx);
+    this.wwdg = new Wwdg(this.ctx, this.pfic, () => (this.rcc.apb1pcenr & (1 << 11)) !== 0);
     this.adc.dma = this.dma;
     this.usart.dma = this.dma;
     // requests of the peripherals to the DMA channels (TRM table 8-2; channels are 0-based here)
@@ -239,6 +248,7 @@ export class Machine {
       if ((a2 & (1 << 11)) !== 0) this.tim1.reset();
       if ((a1 & 1) !== 0) this.tim2.reset();
       if ((a2 & (1 << 9)) !== 0) this.adc.reset();
+      if ((a1 & (1 << 11)) !== 0) this.wwdg.reset();
     });
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
@@ -249,7 +259,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.tim1, this.tim2, this.dma, this.adc, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.tim1, this.tim2, this.dma, this.adc, this.iwdg, this.wwdg, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -264,13 +274,15 @@ export class Machine {
       { key: 'tim2', p: this.tim2 },
       { key: 'dma', p: this.dma },
       { key: 'adc', p: this.adc },
+      { key: 'iwdg', p: this.iwdg },
+      { key: 'wwdg', p: this.wwdg },
       { key: 'gpioA', p: this.gpio.A },
       { key: 'gpioC', p: this.gpio.C },
       { key: 'gpioD', p: this.gpio.D },
     ];
 
     this.flashRegs.onLatency = (latency) => this.timing.setFlashLatency(latency);
-    this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : 'software'));
+    this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : source === RESET_SOURCE.wwdg ? 'wwdg' : 'software'));
     this.cpu.interruptAck = (n) => {
       this.pfic.onInterruptTaken(n);
       if (n === Irq.SWI) this.systick.onSwiTaken();
@@ -284,6 +296,7 @@ export class Machine {
         this.tim2.onInterruptReturn(n);
         this.dma.onInterruptReturn(n);
         this.adc.onInterruptReturn(n);
+        this.wwdg.onInterruptReturn(n);
       }
       return sleep;
     };
@@ -322,6 +335,30 @@ export class Machine {
     this.elfFlashGeneration = this.bus.flashGeneration;
     this.flashCheck = null;
     return elf;
+  }
+
+  /** Write segments of a HEX / BIN image into the flash by physical address (no ELF: symbols and line information are not available). */
+  loadImage(segments: readonly ImageSegment[]): void {
+    for (const seg of segments) {
+      const a = seg.addr;
+      const off = a < FLASH_SIZE ? a : a - FLASH_BASE;
+      if (off < 0 || off + seg.data.length > FLASH_SIZE) {
+        this.warnings.warn('W-ELF', `image segment at 0x${a.toString(16)} (${seg.data.length} bytes) is not in flash: not loaded`, this.config.chipId);
+        continue;
+      }
+      this.bus.writeFlashDirect(off, seg.data);
+    }
+    this.elf = null;
+    this.flashCheck = null;
+  }
+
+  loadHex(text: string): void {
+    this.loadImage(parseIntelHex(text));
+  }
+
+  /** A raw binary image at `address` (default: the start of the flash). */
+  loadBin(bytes: Uint8Array, address = 0): void {
+    this.loadImage(binSegment(bytes, address));
   }
 
   private elfFlashGeneration = -1;
@@ -390,10 +427,12 @@ export class Machine {
     this.tim2.reset();
     this.dma.reset();
     this.adc.reset();
+    this.iwdg.reset();
+    this.wwdg.reset();
   }
 
   /** Chip reset (SYSRESET, watchdog): SRAM, registers and the debug module data registers survive (A-027, A-020). */
-  resetChip(source: 'software' | 'watchdog' = 'software'): void {
+  resetChip(source: 'software' | 'watchdog' | 'wwdg' = 'software'): void {
     this.sched.reset();
     this.cpu.reset();
     this.pfic.reset();
@@ -409,6 +448,8 @@ export class Machine {
     this.tim2.reset();
     this.dma.reset();
     this.adc.reset();
+    this.iwdg.reset();
+    this.wwdg.reset();
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
   }
 

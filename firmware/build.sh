@@ -119,7 +119,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
 fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
-for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp; do
+for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp iwdg flashtest; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then
@@ -130,6 +130,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then
   build_latency exti_lat_flash_irq "-DLAT_RAM=0 -DLAT_IRQ=1"
   build_latency exti_lat_ram_irq "-DLAT_RAM=1 -DLAT_IRQ=1"
 fi
+# iwdg_fast: the original with every delay and the reload divided by ten (the full example takes 130 s of test time); `iwdg.elf` stays the original
+if [ "$WHAT" = all ] || [ "$WHAT" = iwdg_fast ]; then build_variant iwdg iwdg_fast 's/Delay_Ms( 1500 )/Delay_Ms( 150 )/;s/Delay_Ms( 1000 )/Delay_Ms( 100 )/;s/Delay_Ms( 3000 )/Delay_Ms( 300 )/;s/Delay_Ms( 250 )/Delay_Ms( 25 )/;s/iwdg_setup(0xfff,/iwdg_setup(0x199,/'; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = vector_free_table_irq_vtf ]; then build_variant vector_free_table_irq vector_free_table_irq_vtf 's/^#define TEST_VTF 0/#define TEST_VTF 1/'; fi
 git -C "$CH32FUN_DIR" checkout --quiet -- . 2>/dev/null || true
 echo "done: $(ls "$HERE/prebuilt")"

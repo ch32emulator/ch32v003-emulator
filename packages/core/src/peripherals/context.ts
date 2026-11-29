@@ -19,7 +19,7 @@ export interface ChipContext {
   /** HCLK changed: starts a new time-base segment at the current cycle (ZADANI.md §6.2, §5.11.5). */
   setHclk(hz: number): void;
   /** Reset the chip (SYSRESET) after the current instruction; `source` selects the reset flag. */
-  requestReset(source: 'software' | 'watchdog'): void;
+  requestReset(source: 'software' | 'watchdog' | 'wwdg'): void;
   /** Cycle at which `ns` nanoseconds from now have elapsed (exact, via the time base). */
   cycleAfterNs(ns: number): number;
   warn(id: string, message: string): void;
@@ -77,6 +77,13 @@ export const EventKind = {
   ADC_DONE: 20,
   /** ADC1: the calibration / power-up delay ends, M12. */
   ADC_CAL_DONE: 21,
+  /** IWDG: the down-counter reaches 0 (reset of the chip) / the update flags PVU, RVU clear, M14. */
+  IWDG_EXPIRE: 22,
+  IWDG_UPD: 23,
+  /** WWDG: the next step of the window watchdog (early wake-up interrupt, reset), M14. */
+  WWDG_STEP: 24,
+  /** FLASH: the programming / erase operation under way ends (BSY clears, EOP is set), M14. */
+  FLASH_DONE: 25,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */
