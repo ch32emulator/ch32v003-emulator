@@ -279,6 +279,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.advanceInputs(this.ctx.keyTimeNs());
     this.releaseAll();
     this.remap = remap;
+    this.setIdle(0);
     this.refreshOutputs(this.ctx.cpu.cycles, true);
     this.reconfigureInputs();
     this.replan();
@@ -290,6 +291,21 @@ export class Tim extends Peripheral32 implements SensitiveSource {
       if (p !== null && p !== undefined) this.ports[p[0]].setAfLevel(p[1], -1);
       this.drivenPin[i] = null;
       this.driven[i] = -1;
+    }
+    this.setIdle(-1);
+  }
+
+  /** The channel pins of the current mapping idle low as alternate-function outputs while the output is off (A-040); −1 gives them up. */
+  private setIdle(level: -1 | 0): void {
+    for (let ch = 0; ch < 4; ch++) {
+      const p = this.pinOf('ch', ch);
+      if (p !== null) this.ports[p[0]].setAfIdle(p[1], level);
+    }
+    if (this.adv) {
+      for (let ch = 0; ch < 3; ch++) {
+        const p = this.pinOf('chn', ch);
+        if (p !== null) this.ports[p[0]].setAfIdle(p[1], level);
+      }
     }
   }
 
@@ -1168,6 +1184,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.etrCount = 0;
     this.trgiLevel = 0;
     this.remap = this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap;
+    this.setIdle(0);
   }
 
   saveState(): TimState {

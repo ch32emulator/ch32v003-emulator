@@ -58,6 +58,24 @@ const DEMOS: Record<string, { board: unknown; firmware: Record<string, string> }
       nets: Array.from({ length: 8 }, (_, k) => ({ id: `R${k}`, pins: [`c${k}.PD5`, `c${(k + 1) % 8}.PD6`] })),
     },
   },
+  pwm: {
+    firmware: { chip0: 'tim1_pwm_complementary_outputs.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'TIM1 complementary PWM with dead time (examples/tim1_pwm_complementary_outputs)',
+      chips: [{ id: 'chip0' }],
+      nets: [{ id: 'CH1', pins: ['chip0.PC6'] }, { id: 'CH1N', pins: ['chip0.PC3'] }],
+    },
+  },
+  capture: {
+    firmware: { A: 'tim1_pwm_complementary_outputs.elf', B: 'input_capture.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'two chips: the PWM of A is captured by TIM1 of B (examples/input_capture)',
+      chips: [{ id: 'A' }, { id: 'B' }],
+      nets: [{ id: 'PWM', pins: ['A.PC6', 'B.PD2'] }, { id: 'CH1N', pins: ['A.PC3'] }],
+    },
+  },
   button: {
     firmware: { chip0: 'button_input.elf' },
     board: {

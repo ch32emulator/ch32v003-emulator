@@ -1,4 +1,4 @@
-# Uživatelské rozhraní (stav M10)
+# Uživatelské rozhraní (stav M11)
 
 Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
 
@@ -49,3 +49,18 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm dev
 4. Přepínač **„Zastavit všechny relace“**: po zásahu breakpointu A dostane stop reply i relace B (VS Code ukáže zastavení obou ladění); Continue v obou pokračuje.
 5. **Odtržení panelu** čipu B (⧉): otevře se okno se zdrojem, registry a konzolí B; zavření okna vrátí panel.
 6. `emu run --board docs/boards/race-demo.json --seeds 1..100 …` najde selhání; adresář `failures/run…/` otevřít v UI (**Open board…**), **Run**: selhání se zopakuje (stejná vylosovaná HSI, stejné `g_lost`).
+
+## Panely periferií (M11)
+
+- **Peripherals** v panelu čipu (`PeripheralPanel.vue`): výběr periferie (TIM1, TIM2, EXTI, AFIO; další přibývají s milníky), registry s **dekódovanými poli** (jen pole s nenulovou hodnotou, názvy hodnot u režimů: `OC1M = PWM 1`, `SMS = encoder 3`…), změněné registry od posledního čtení barevně. Registry se čtou `peekem` (stejná cesta jako panel Memory, bez vedlejších efektů): po zastavení čipu, tlačítkem **Refresh** a při zapnutém **live** každých 250 ms i za běhu. Popis registrů je v `packages/core/src/peripherals/regmap.ts` (data podle TRM a `ch32v003hw.h`).
+- Ukázky: `?mock&demo=pwm` (komplementární PWM s mrtvou dobou, dva dráty `CH1`, `CH1N`), `?mock&demo=capture` (čip A budí PWM, čip B ho zachytává přes TIM1); `docs/boards/tim-pwm.json`, `docs/boards/tim-capture.json` pro aplikaci (`EMU_BOARD=…`).
+
+### Kontrolní seznam ručního ověření M11 (Q-011)
+
+Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
+
+1. **Run**, po ≈ 100 ms (firmware A čeká na `Delay_Ms(100)`) v panelu čipu A vybrat v **Peripherals** TIM1 a **live**: `CTLR1 = CEN`, `CNT` se mění, `CCER = CC1E CC1P CC1NE CC1NP`, `BDTR = DTG=… MOE` (hodnota DTG se mění po 20 ms), `CH1CVR = 5000`, `ATRLR = 10000`, `PSC = 9`.
+2. V **Logic analyzer** (**show**, zaškrtnout sítě `PWM` a `CH1N`, okno 10 ms): `PWM` má periodu 2,083 ms a střídu 50 %, `CH1N` je jeho doplněk s mezerou (mrtvá doba).
+3. Čip B (přepínač čipů) + Peripherals TIM1: `CHCTLR1 = CC1S=input TIx, CC2S=input TIy`, `CCER = CC1E CC2E CC2P`, `DMAINTENR = CC1IE CC2IE`; v **Console** čipu B přibývají řádky `capture 1 …` / `capture 0 …` (rozdíl vzestupná → sestupná 1042 µs = 50 000 taktů / 48).
+4. **Pause**, panel Peripherals se po zastavení obnoví a ukazuje stav v okamžiku zastavení u obou čipů (A i B).
+5. V okně Electronu přepnout **Detach** na čipu B: panel Peripherals je i v odtrženém okně.

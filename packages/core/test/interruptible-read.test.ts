@@ -27,7 +27,7 @@ function setup(readOp: number) {
   const p = new SyncPeripheral();
   m.bus.addPeripheral(p);
   p.regs[0] = 0xa1b2c3d4;
-  m.bus.writeFlashDirect(0, wordsToBytes([...li(15, 0x4000_0000), addi(11, 0, 55), encode(readOp, 11, 15, 0, 0), addi(12, 0, 9), ebreak()]));
+  m.bus.writeFlashDirect(0, wordsToBytes([...li(15, 0x4000_9000), addi(11, 0, 55), encode(readOp, 11, 15, 0, 0), addi(12, 0, 9), ebreak()]));
   return { m, p };
 }
 
@@ -72,7 +72,7 @@ describe('interruptible reads', () => {
     const p = new SyncPeripheral();
     p.needSync = true;
     m.bus.addPeripheral(p);
-    m.bus.writeFlashDirect(0, wordsToBytes([...li(15, 0x4000_0000), addi(10, 0, 7), sw(10, 15, 0), encode(Op.LW, 11, 0, 0, 0x40), ebreak()]));
+    m.bus.writeFlashDirect(0, wordsToBytes([...li(15, 0x4000_9000), addi(10, 0, 7), sw(10, 15, 0), encode(Op.LW, 11, 0, 0, 0x40), ebreak()]));
     expect(m.runUntil(1000).reason).toBe('halted');
     expect(p.syncChecks).toBe(0);
     expect(p.writes).toBe(1);
@@ -83,7 +83,7 @@ describe('interruptible reads', () => {
     const p = new TestPeripheral();
     p.regs[0] = 5;
     m.bus.addPeripheral(p);
-    m.bus.writeFlashDirect(0, wordsToBytes([...li(15, 0x4000_0000), encode(Op.LW, 11, 15, 0, 0), ebreak()]));
+    m.bus.writeFlashDirect(0, wordsToBytes([...li(15, 0x4000_9000), encode(Op.LW, 11, 15, 0, 0), ebreak()]));
     m.runUntil(100);
     expect(m.cpu.regs[11]).toBe(5);
   });

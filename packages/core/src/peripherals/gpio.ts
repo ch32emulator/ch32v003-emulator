@@ -43,6 +43,8 @@ export interface GpioState {
   lockSeq: number;
   lockReadPhase: number;
   afLevel: number[];
+  /** Weak idle level of the peripherals that own the pin (see `setAfIdle`); absent in states saved before M11. */
+  afIdle?: number[];
   /** Histories of the pin drivers; absent in the snapshots of a board, which truncates them instead (§7.2). */
   histories?: Array<HistoryState | null>;
 }
@@ -60,6 +62,8 @@ export class Gpio extends Peripheral32 {
   private lockReadPhase = 0;
   /** Output level requested by an alternate-function peripheral per pin (−1: none, set by M7/M11 peripherals). */
   private readonly afLevel = new Int8Array(8).fill(-1);
+  /** Weak level (−1: none) of a peripheral whose output is disabled: it gives way to `afLevel`; TIM pins idle low (A-040). */
+  private readonly afIdle = new Int8Array(8).fill(-1);
   private readonly drivers: Array<PinDriver | null> = new Array<PinDriver | null>(8).fill(null);
   private readonly nets: Array<Net | null> = new Array<Net | null>(8).fill(null);
   /** Called after a pin of this port changed what it drives (EXTI watches the chip's own pins too, §6.4). */
@@ -124,7 +128,7 @@ export class Gpio extends Peripheral32 {
       case 1: return out ? Drive.Z : Drive.LOW;
       default: {
         // alternate function: the peripheral decides (M7/M11); without one nothing drives the pin (warning)
-        const lv = this.afLevel[i]!;
+        const lv = this.afLevel[i]! >= 0 ? this.afLevel[i]! : this.afIdle[i]!;
         if (lv < 0) {
           this.ctx.warn('W-GPIO-AF', `${this.name} pin ${i} is an alternate-function output, but no peripheral drives it (not emulated yet): the pin is left floating`);
           return Drive.Z;
@@ -138,6 +142,15 @@ export class Gpio extends Peripheral32 {
   /** An alternate-function peripheral sets the level it outputs on pin `i` (−1: releases it). Used from M7. */
   setAfLevel(i: number, level: -1 | 0 | 1, timeNs?: number): void {
     this.afLevel[i] = level;
+    this.commit(1 << i, timeNs);
+  }
+
+  /**
+   * A peripheral that owns pin `i` but does not drive its output now sets the level an alternate-function pin has then (−1: none). The alternate
+   * function mux outputs this level (0 for timers, STM32F1 RM) unless another peripheral drives the pin (`setAfLevel`).
+   */
+  setAfIdle(i: number, level: -1 | 0 | 1, timeNs?: number): void {
+    this.afIdle[i] = level;
     this.commit(1 << i, timeNs);
   }
 
@@ -367,6 +380,7 @@ export class Gpio extends Peripheral32 {
     this.lockSeq = 0;
     this.lockReadPhase = 0;
     this.afLevel.fill(-1);
+    this.afIdle.fill(-1);
     this.commit(0xff);
   }
 
@@ -385,6 +399,7 @@ export class Gpio extends Peripheral32 {
       lockSeq: this.lockSeq,
       lockReadPhase: this.lockReadPhase,
       afLevel: Array.from(this.afLevel),
+      afIdle: Array.from(this.afIdle),
       ...(withHistories ? { histories: this.drivers.map((d) => (d ? d.saveState() : null)) } : {}),
     };
   }
@@ -399,6 +414,7 @@ export class Gpio extends Peripheral32 {
     this.lockSeq = s.lockSeq;
     this.lockReadPhase = s.lockReadPhase;
     this.afLevel.set(s.afLevel);
+    this.afIdle.set(s.afIdle ?? new Array<number>(8).fill(-1));
     for (let i = 0; i < 8; i++) {
       const h = s.histories?.[i];
       if (h && this.drivers[i]) this.drivers[i]!.loadState(h);

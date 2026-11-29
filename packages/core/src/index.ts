@@ -38,6 +38,8 @@ export * from './machine';
 export * from './peripherals/context';
 export * from './peripherals/debugmod';
 export * from './peripherals/afio';
+export * from './peripherals/regmap';
+export * from './peripherals/tim';
 export * from './peripherals/esig';
 export * from './peripherals/exti';
 export * from './peripherals/exten';

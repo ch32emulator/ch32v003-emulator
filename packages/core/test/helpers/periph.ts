@@ -7,7 +7,7 @@ export class TestPeripheral extends Peripheral32 {
   readonly regs = new Uint32Array(64);
   reads = 0;
   writes = 0;
-  constructor(readonly base = 0x4000_0000) {
+  constructor(readonly base = 0x4000_9000) {
     super();
   }
   read32(offset: number): number {

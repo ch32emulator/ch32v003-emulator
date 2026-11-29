@@ -5,6 +5,7 @@ import { useChipsStore } from '../stores/chips';
 import ConsolePanel from './ConsolePanel.vue';
 import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
+import PeripheralPanel from './PeripheralPanel.vue';
 import PinsPanel from './PinsPanel.vue';
 import SourcePanel from './SourcePanel.vue';
 import RegistersPanel from './RegistersPanel.vue';
@@ -50,6 +51,7 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
       <div class="col side">
         <RegistersPanel :chip-id="chipId" />
         <PinsPanel :chip-id="chipId" />
+        <PeripheralPanel :chip-id="chipId" />
         <MemoryPanel :chip-id="chipId" />
       </div>
     </div>
