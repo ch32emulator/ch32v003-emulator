@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { disassemble, makeSymbolizer } from '@ch32v003/core';
 import type { DisasmLine } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
@@ -59,6 +59,20 @@ const lines = computed<DisasmLine[]>(() => {
   return out.slice(from, from + 40);
 });
 
+const codeEl = ref<HTMLElement | null>(null);
+
+/** Scrolls the code box of THIS panel to the line of the pc (only the box, never the page). */
+function scrollToCurrent(): void {
+  const box = codeEl.value;
+  const el = box?.querySelector<HTMLElement>('.line.current');
+  if (!box || !el) return;
+  const b = box.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+}
+const hasCurrent = computed(() => lines.value.some((l) => l.addr === pc.value));
+watch(lines, () => void nextTick(scrollToCurrent));
+
 const hex = (v: number, w = 8): string => (v >>> 0).toString(16).padStart(w, '0');
 function toggle(addr: number): void {
   emu.setBreakpoint(props.chipId, addr, !bps.value.has(addr));
@@ -67,8 +81,11 @@ function toggle(addr: number): void {
 
 <template>
   <section class="dis card">
-    <div class="head"><strong>Disassembly</strong> <span class="muted">click the margin to toggle a breakpoint</span></div>
-    <div class="code mono" data-testid="disasm">
+    <div class="head">
+      <strong>Disassembly</strong> <span class="muted">click the margin to toggle a breakpoint</span>
+      <button type="button" class="secondary" data-testid="disasm-current" :disabled="!hasCurrent" title="Scroll to the current instruction (the pc)" @click="scrollToCurrent">Current line</button>
+    </div>
+    <div ref="codeEl" class="code mono" data-testid="disasm">
       <div v-for="l in lines" :key="l.addr" class="line" :class="{ current: l.addr === pc }">
         <span class="bp" :class="{ on: bps.has(l.addr) }" :data-bp="hex(l.addr)" @click="toggle(l.addr)">{{ bps.has(l.addr) ? '●' : '' }}</span>
         <span class="addr">{{ hex(l.addr) }}</span>
@@ -82,7 +99,7 @@ function toggle(addr: number): void {
 </template>
 
 <style scoped>
-.head { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.head { padding: 6px 10px; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center; }
 .code { padding: 4px 0; max-height: 360px; overflow: auto; }
 .line { display: flex; gap: 10px; padding: 0 8px; white-space: pre; }
 .line.current { background: var(--current); }
