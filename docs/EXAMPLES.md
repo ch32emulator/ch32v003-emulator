@@ -21,3 +21,12 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | (vlastní) `calibration2` | M6 | auto | etapa 2 kalibrace v emulátoru (`calibration2-emulator.test.ts`); měření na čipu: Q-008 |
 | `uartdemo` | M7 | auto | `usart-firmware.test.ts`: výstup PD5 dekódovaný nezávislým dekodérem z historie sítě = `Count: N`, 115200 Bd, `BRR` = 417, oba modely časování |
 
+| `tim1_pwm` | M11 | auto | `tim-firmware.test.ts`: CH1N (PD0) a CH4 (PC4) aktivní v nule, perioda 256 taktů (187,5 kHz), střída = `CH1CVR`/`CH4CVR`, mění se s hlavní smyčkou |
+| `tim2_pwm` | M11 | auto | tamtéž: CH1 (PD4), CH2 (PD3), CH4 (PD7), polarita z `CCER`, preload `OCxPE` + `ARPE` |
+| `tim2_pwm_remap` | M11 | auto | tamtéž: PWM na PD4/PD3, po přepnutí `AFIO_PCFR1.TIM2RM` na PC1/PC7 (za běhu, bez nové inicializace), výpis `Full Remapping` |
+| `tim1_pwm_complementary_outputs` | M11 | auto | tamtéž: CH1 (PC6) a CH1N (PC3) s dílčím remapem 1, perioda 10 · 10001 taktů, mezera mezi aktivními stavy = mrtvá doba `DTG` (rozlišení čtvrtina taktu) |
+| `tim1_phase_shifted_pwm` | M11 (část), M12 | auto (CH3), DMA část M12 | CH3 na PC3 měřena v M11; fázově posunutý PC6 řídí DMA z `CC1`/`CC2` (M12) |
+| `tim1_tim2_cascade` | M11 | auto | TIM1 (TRGO při aktualizaci) → TIM2 (ITR0, externí hodiny 1): výpis `s.ms` po 500 ms |
+| `input_capture` | M11 | auto | vlastní výstup PD0 zavedený na PD2 (CH1): záchyty vzestupné a sestupné hrany, `TIM1_CC` obsluha čte `CH1CVR` (čtení maže `CC1IF`), poloviny periody 1000–1200 µs (`Delay_Ms(1)` + `printf`) |
+| `tim2_encoder` | M11 | auto | generátory na PC5/PC2 (kvadraturní posloupnost, vpřed i zpět): `relative` = součet kroků, režim `SMS` = 011 |
+| (vlastní, 2 čipy) PWM A → záchyt B | M11 | auto | `tim-multi.test.ts`: kauzální = lockstep (dev, standalone se semínkem, jiná dávka), zastavení v obsluze `TIM1_CC_IRQHandler` s rollbackem |

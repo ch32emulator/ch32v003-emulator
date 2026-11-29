@@ -285,3 +285,17 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** `HWCHECK.USART_TX` (M16: čas od zápisu `DATAR` do start bitu na logickém analyzátoru / SysTick).
 - **Výsledek ověření:** neověřeno (do M16)
 
+
+### A-040: Časovače TIM1/TIM2: začátek čítání, vstupní synchronizátor, filtr, vypnutý výstup
+- **Popis:** TRM kap. 10 a 11 neuvádějí, v kterém taktu po zápisu `CEN` se čítač poprvé posune, o kolik taktů je vstup `TIx`/`ETR`/`BKIN` zpožděn proti hraně na pinu, jak přesně pracuje digitální filtr (`ICxF`, `ETF`) a na jaké úrovni je pin vypnutého výstupu.
+- **Zvolené chování:** čítač se posune o jeden krok po `PSC + 1` taktech HCLK od zápisu `CEN` (a od každého zápisu `CNT`, aktualizace s novým `PSC`); hrana na vstupu se projeví v časovači o 2 takty později (dva klopné obvody synchronizátoru) + čas filtru; filtr jen zpožďuje hrany o N vzorků, **krátké pulsy nepotlačuje** (varování `W-TIM`); výstup, který není zapnutý (`CCxE`/`CCxNE`), **uvolní pin** (alternativní funkce bez budiče: pin plove s varováním `W-GPIO-AF`), místo aby budil 0. Příznaky a změny výstupů při souběhu aktualizace a porovnání v témže taktu: nejdřív aktualizace (`UEV`, nahrání stínových registrů), pak porovnání s novými hodnotami. Přerušení jsou úrovňová (`flag ∧ enable`, znovu po `mret`).
+- **Zdroj nejistoty:** TRM kap. 10.2, 10.3, 11.2, 11.3 (blokové schéma bez časování); chování STM32F1 (stejný model registrů) jako vodítko.
+- **Ověření na HW:** kalibrační firmware etapa 3 (M12): zpoždění záchytu od hrany, perioda a fáze PWM vůči zápisu `CEN`; `HWCHECK.TIM_FILTER` (M16).
+- **Výsledek ověření:** neověřeno (do M16)
+
+### A-041: Časovače TIM1/TIM2: kódování enkodéru, podřízené režimy, break, klidové úrovně
+- **Popis:** tabulku směrů enkodéru (TRM tab. 10-1) text manuálu uvádí jen neúplně, chování podřízených režimů (reset, hradlování, spuštění, externí hodiny), break a klidové úrovně `OISx`/`OSSI` TRM popisuje stručně.
+- **Zvolené chování:** tabulky a chování podle časovačů STM32F1 (stejné registry a stejný popis v TRM): enkodér režim 1/2/3 (`SMS` = 001/010/011), `TS`: `ITR0..3`, `TI1F_ED`, `TI1FP1`, `TI2FP2`, `ETRF`; break je úrovňový (`BKE`, `BKP`): `MOE` se vynuluje, `BIF` nastaví a `MOE` jde nastavit, až když vstup přestane být aktivní (nebo `AOE` při další aktualizaci); s `MOE = 0` je výstup 0, s `OSSI = 1` na klidové úrovni `OISx`/`OISxN`; mrtvá doba zpožďuje náběžnou hranu výstupu jen když jsou zapnuté `CCxE` i `CCxNE`. Nepodporováno (varování `W-TIM`): `TI1S`, `CCPC`/`CCUS`/`COMG` (předdefinované řídicí bity), `OSSR`, `LOCK`, DMA burst (`DMACFGR`), nulování `OCxREF` z `ETR` (`OCxCE`), `CAPLVL`, `TMR_CAP_OV_EN` (rozšíření CH32).
+- **Zdroj nejistoty:** TRM tab. 10-1, kap. 10.3.6–10.3.9, 10.4; STM32F1 RM kap. 14, 15.
+- **Ověření na HW:** `HWCHECK.TIM_ENCODER` (M16: posloupnost hran na dvou pinech a stav `CNT`), `HWCHECK.TIM_BREAK`.
+- **Výsledek ověření:** neověřeno (do M16)

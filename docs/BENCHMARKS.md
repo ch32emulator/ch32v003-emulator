@@ -123,3 +123,17 @@ Lockstep dává instrukci po instrukci (běžící čipy), takže rychlost kles�
 **Pomalý případ zůstává:** spící čip s citlivým vstupem a lookaheadem 0 (EXTI) hlídá souseda, který běží dlouhou smyčku: soused smí postoupit jen o jednu instrukci na úsek (`gpio_exti_handshake`, řádky „spící na EXTI“). Zpřesnění by znamenalo dolní mez reakce čipu (probuzení + vstup do přerušení + první instrukce obsluhy ≈ desítky taktů), tedy další odvozená čísla z tabulky časování; neděláno (rizikové a netýká se prahu).
 
 **Počet rollbacků:** zarovnání při zastavení obnoví jen čipy napřed (`Board.stats.rollbacks`); v testech zastavení jde o jednotky na zastavení, běh bez zastavení žádné nemá. Snapshot fáze stojí desítky µs na čip a dávku (jen u čipů, které v dávce vykonaly něco víc než přeskok času).
+
+
+## M11: časovače TIM1 a TIM2 (PWM 1 kHz a 100 kHz na 4 kanálech)
+
+`node scripts/run-bench.mjs packages/core/bench/tim.bench.ts` (instrukční model, HCLK 48 MHz, TIM1 PWM 1 na čtyřech kanálech, `j .` nebo `wfi`; samostatný Node, vlastní stroj):
+
+| PWM | čip | rychlost | hran na pinech za s reálného času | historie |
+|---|---|---|---|---|
+| 1 kHz | běží | 1,4× reálného času (67 Mcykl/s) | 8 300 | 2 002 změn na pin za 1 s |
+| 1 kHz | spí (`wfi`) | 17× (828 Mcykl/s) | 103 600 | tamtéž |
+| 100 kHz | běží | 0,5× (24 Mcykl/s) | 298 000 | 20 002 změn na pin za 100 ms |
+| 100 kHz | spí | 1,2× (58 Mcykl/s) | 726 000 | tamtéž |
+
+Cena jedné události časovače (jeden tik, který něco mění: shoda nebo aktualizace) je ≈ 2–3 µs; podstatná část je `Scheduler.cancel` + `schedule` v `replan()` a zápis do historie sítě. Paměť historie: 16 B na změnu (index klíče + hodnota) → PWM 100 kHz na čtyřech kanálech vyrábí ≈ 6,4 MB/s času desky, proto se historie čistí podle `NetSet.trim` a limitu (§6.3). Kandidáti na zrychlení: neplánovat znovu, když se nejbližší tik nezměnil; vynechat události pro kanály bez povolení, příznaku nebo výstupu.
