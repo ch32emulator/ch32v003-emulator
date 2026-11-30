@@ -361,6 +361,22 @@ describe('PWM and compare outputs (TRM 10.3.2–10.3.7)', () => {
     expect(wave(r, 'PC5').filter(([, l]) => l === 1).length).toBeGreaterThan(0);
   });
 
+  it('a peripheral reset of TIM1 and a remap never let a pin of the timer float: no W-GPIO-AF (Q-011, examples/tim1_pwm_complementary_outputs)', () => {
+    const r = rig();
+    r.w(AFIO, 4, 1 << 6); // partial remap 1: CH1 PC6, CH1N PC3
+    af(r, GPIOC, 6);
+    af(r, GPIOC, 3);
+    r.m.bus.write(RCC + 0x0c, 4, 1 << 11); // RCC_APB2PRSTR.TIM1RST
+    r.m.bus.write(RCC + 0x0c, 4, 0);
+    r.w(AFIO, 4, 3 << 6); // full remap: CH1 PC4, CH1N PC3 (PC3 stays a pin of the timer)
+    r.run(10);
+    expect(r.m.warnings.records.filter((x) => x.id === 'W-GPIO-AF')).toEqual([]);
+    expect(wave(r, 'PC3').pop()![1]).toBe(0); // idle low the whole time
+    // the pin PC6 left by the remap floats (nothing drives it any more): a warning is right there
+    r.w(AFIO, 4, 0);
+    expect(r.m.warnings.records.some((x) => x.id === 'W-GPIO-AF')).toBe(true);
+  });
+
   it('TIM1 remap moves CH1 and CH1N (TIM1RM)', () => {
     const r = pwm1();
     af(r, GPIOC, 6);

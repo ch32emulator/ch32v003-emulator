@@ -20,7 +20,7 @@ export interface ChipView {
   readonly console: string;
 }
 
-const CONSOLE_LIMIT = 400_000;
+const CONSOLE_LIMIT = 100_000;
 
 function emptyView(chipId: string): ChipView {
   return { chipId, info: null, lines: null, state: null, stopRegs: null, changedRegs: [], changedCsrs: [], stopCsrs: null, console: '' };
@@ -70,7 +70,11 @@ export const useChipsStore = defineStore('chips', () => {
         const text = d.decode(e.bytes, { stream: true });
         update(e.chipId, (v) => {
           let c = v.console + text;
-          if (c.length > CONSOLE_LIMIT) c = c.slice(c.length - CONSOLE_LIMIT / 2);
+          if (c.length > CONSOLE_LIMIT) {
+            c = c.slice(c.length - CONSOLE_LIMIT / 2);
+            const nl = c.indexOf('\n');
+            if (nl >= 0) c = c.slice(nl + 1); // keep whole lines
+          }
           return { ...v, console: c };
         });
         break;

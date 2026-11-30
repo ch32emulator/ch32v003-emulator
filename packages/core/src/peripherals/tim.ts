@@ -277,36 +277,41 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     if (remap === this.remap) return;
     this.process(this.ctx.cpu.cycles);
     this.advanceInputs(this.ctx.keyTimeNs());
-    this.releaseAll();
-    this.remap = remap;
-    this.setIdle(0);
+    this.releaseDriven();
+    this.moveIdle(remap);
     this.refreshOutputs(this.ctx.cpu.cycles, true);
     this.reconfigureInputs();
     this.replan();
   }
 
-  private releaseAll(): void {
+  /** Let go of the levels the timer drives on its pins (the idle level stays, so that the pins never float in between). */
+  private releaseDriven(): void {
     for (let i = 0; i < 8; i++) {
       const p = this.drivenPin[i];
       if (p !== null && p !== undefined) this.ports[p[0]].setAfLevel(p[1], -1);
       this.drivenPin[i] = null;
       this.driven[i] = -1;
     }
-    this.setIdle(-1);
   }
 
-  /** The channel pins of the current mapping idle low as alternate-function outputs while the output is off (A-040); −1 gives them up. */
-  private setIdle(level: -1 | 0): void {
-    for (let ch = 0; ch < 4; ch++) {
-      const p = this.pinOf('ch', ch);
-      if (p !== null) this.ports[p[0]].setAfIdle(p[1], level);
-    }
-    if (this.adv) {
-      for (let ch = 0; ch < 3; ch++) {
-        const p = this.pinOf('chn', ch);
-        if (p !== null) this.ports[p[0]].setAfIdle(p[1], level);
-      }
-    }
+  /** Channel pins (TIMx_CHy and the complementary TIM1_CHyN) of mapping `remap`. */
+  private channelPins(remap: number): Pin[] {
+    const out: Pin[] = [...(this.n === 0 ? TIM1_CH : TIM2_CH)[remap]!];
+    if (this.adv) out.push(...TIM1_CHN[remap]!);
+    return out;
+  }
+
+  /**
+   * The channel pins of the mapping idle low as alternate-function outputs while the output is off (A-040). A change of the mapping gives the new
+   * pins their idle level BEFORE the pins that are left lose it (a pin of both mappings never floats, no spurious `W-GPIO-AF`); the pins left
+   * float, as the comment of examples/tim2_pwm_remap says.
+   */
+  private moveIdle(remap: number): void {
+    const keep = this.channelPins(remap);
+    const old = this.channelPins(this.remap);
+    this.remap = remap;
+    for (const p of keep) this.ports[p[0]].setAfIdle(p[1], 0);
+    for (const p of old) if (!keep.some((k) => k[0] === p[0] && k[1] === p[1])) this.ports[p[0]].setAfIdle(p[1], -1);
   }
 
   // ----------------------------------------------------------------- outputs
@@ -1155,7 +1160,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
 
   /** Peripheral reset (RCC_APBxPRSTR) and chip reset: all registers to their reset values, the pins released. */
   reset(): void {
-    this.releaseAll();
+    this.releaseDriven();
     this.ctx.sched.cancel(this.runKind);
     this.ctx.sched.cancel(this.planKind);
     this.ctlr1 = this.ctlr2 = this.smcfgr = this.dmainter = this.intfr = this.chctlr1 = this.chctlr2 = this.ccer = 0;
@@ -1182,8 +1187,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.edges = [];
     this.etrCount = 0;
     this.trgiLevel = 0;
-    this.remap = this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap;
-    this.setIdle(0);
+    this.moveIdle(this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap);
   }
 
   saveState(): TimState {
@@ -1218,7 +1222,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.inLevel.set(s.inLevel); this.rawLevel.set(s.rawLevel); this.inScan.set(s.inScan); this.inNet.set(s.inNet);
     this.edges = [...s.edges];
     this.etrCount = s.etrCount; this.trgiLevel = s.trgiLevel; this.lastSeq = s.lastSeq;
-    this.remap = this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap;
+    this.moveIdle(this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap);
     // the pins the timer drives are part of the GPIO state (afLevel); `drivenPin` is derived from the mapping
     for (let i = 0; i < 8; i++) this.drivenPin[i] = this.driven[i]! < 0 ? null : this.pinOf(i < 4 ? 'ch' : 'chn', i & 3);
   }

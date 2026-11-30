@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Panel of the peripherals (ZADANI.md §12, M11): the registers of the selected peripheral decoded into fields. The registers are read with
 // `peek` (the same path as the Memory panel, no side effects), while the chip is halted, on demand, or continuously ("live").
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PERIPH_MAPS, decodeReg } from '@ch32v003/core';
 import type { PeriphDef, RegDef } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
@@ -19,19 +19,48 @@ const previous = ref<Record<number, number>>({});
 const periph = computed<PeriphDef>(() => PERIPH_MAPS.find((p) => p.id === selected.value) ?? PERIPH_MAPS[0]!);
 const halted = computed(() => view.value?.state?.state === 'halted');
 
+/** A request to the utility process is under way: the live refresh does not pile up requests when the answers are late. */
+let inFlight = false;
+const note = ref('');
+
 async function refresh(): Promise<void> {
+  if (inFlight) return;
+  inFlight = true;
   const p = periph.value;
   const last = p.regs[p.regs.length - 1]!;
   const len = last.offset + 4;
-  const bytes = await emu.readMemory(props.chipId, p.base, len);
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const next: Record<number, number> = {};
-  for (const r of p.regs) next[r.offset] = r.bits === 16 ? dv.getUint16(r.offset, true) : dv.getUint32(r.offset, true);
-  previous.value = values.value;
-  values.value = next;
+  // an answer that does not come (the utility process is busy, the chip id is gone) must not block the next refresh for ever
+  const timeout = setTimeout(() => {
+    inFlight = false;
+    note.value = 'no answer from the emulator yet';
+  }, 2000);
+  try {
+    const bytes = await emu.readMemory(props.chipId, p.base, len);
+    if (p !== periph.value) return; // another peripheral was selected meanwhile
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const next: Record<number, number> = {};
+    for (const r of p.regs) next[r.offset] = r.bits === 16 ? dv.getUint16(r.offset, true) : dv.getUint32(r.offset, true);
+    previous.value = values.value;
+    values.value = next;
+    note.value = '';
+  } finally {
+    clearTimeout(timeout);
+    inFlight = false;
+  }
 }
 
-watch(() => [view.value?.state?.cycles, halted.value, selected.value], () => {
+// the registers are read when the panel opens, when another peripheral or chip is chosen, and at every stop of the chip
+watch(selected, () => {
+  values.value = {};
+  previous.value = {};
+  void refresh();
+});
+watch(() => props.chipId, () => {
+  values.value = {};
+  previous.value = {};
+  void refresh();
+});
+watch(() => [view.value?.state?.cycles, halted.value], () => {
   if (halted.value) void refresh();
 });
 
@@ -39,10 +68,12 @@ let timer: ReturnType<typeof setInterval> | null = null;
 watch(live, (on) => {
   if (timer !== null) clearInterval(timer);
   timer = on ? setInterval(() => void refresh(), 250) : null;
+  if (on) void refresh(); // shows at once, not after the first period
 });
 onBeforeUnmount(() => {
   if (timer !== null) clearInterval(timer);
 });
+onMounted(() => void refresh());
 
 const hex = (v: number | undefined, bits: number): string => (v === undefined ? '–' : '0x' + (v >>> 0).toString(16).padStart(bits / 4, '0'));
 
@@ -71,7 +102,8 @@ const rows = computed<Row[]>(() => periph.value.regs.map((reg) => {
       <label class="muted" title="Read the registers every 250 ms while the chip runs (no side effects)"><input v-model="live" type="checkbox" data-testid="periph-live" /> live</label>
       <span class="muted mono">0x{{ periph.base.toString(16) }} · TRM {{ periph.trm }}</span>
     </div>
-    <div v-if="Object.keys(values).length === 0" class="muted pad">Press Refresh or halt the chip.</div>
+    <div v-if="note" class="muted small" data-testid="periph-note">{{ note }}</div>
+    <div v-if="Object.keys(values).length === 0" class="muted pad">Reading the registers… (Refresh, or tick live)</div>
     <table v-else class="regs mono" data-testid="periph-regs">
       <tbody>
         <tr v-for="r in rows" :key="r.reg.offset" :class="{ changed: r.changed }">

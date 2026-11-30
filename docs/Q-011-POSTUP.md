@@ -26,11 +26,11 @@ EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev
 | A2 | Klikni **Run**; počkej 1–2 s | stav čipů „running“, čas desky roste | ☐ |
 | A3 | Vyber čip **A**. V panelu **Peripherals** vyber **TIM1**, zaškrtni **live** | `CTLR1 = 0x0001 (CEN)`, `PSC = 9`, `ATRLR = 10000`, `CH1CVR = 5000`, `CCER = 0x000f (CC1E CC1P CC1NE CC1NP)`, `CHCTLR1: OC1M = PWM 1`, `BDTR` = `0x80xx` s polem `MOE` a `DTG` (hodnota DTG se mění po 20 ms), `CNT` se mění mezi čteními | ☐ |
 | A4 | Dole **Logic analyzer → show**; zaškrtni sítě `PWM` a `CH1N`, okno **10 ms** | `PWM`: perioda **2,083 ms**, střída 50 %. `CH1N`: opačný průběh s malou mezerou mezi aktivními stavy (mrtvá doba) | ☐ |
-| A5 | Přepni na čip **B**, **Peripherals → TIM1**, live | `CHCTLR1: CC1S = input TIx, CC2S = input TIy`, `CCER: CC1E CC2E CC2P`, `DMAINTENR: CC1IE CC2IE`, `ATRLR = 65535`, `PSC = 47`; `INTFR` občas `CC1IF`/`CC2IF` | ☐ |
-| A6 | V **Console** čipu B | přibývají řádky `capture 1 <číslo>` a `capture 0 <číslo>` střídavě; rozdíl `capture 0` − předchozí `capture 1` je **1041–1042** (50 000 taktů / 48 MHz v µs); vzestupná → vzestupná ≈ 2083 | ☐ |
-| A7 | **Pause** | oba čipy „halted“; panel Peripherals u A i B se obnoví a hodnoty se už nemění | ☐ |
+| A5 | Přepni na čip **B**, **Peripherals → TIM1**, **live** (tabulka se ukáže hned a obnovuje se 4× za sekundu i za běhu; když emulátor neodpovídá, pod hlavičkou panelu je hláška „no answer from the emulator yet“) | `CHCTLR1: CC1S = input TIx, CC2S = input TIy`, `CCER: CC1E CC2E CC2P`, `DMAINTENR: CC1IE CC2IE`, `ATRLR = 65535`, `PSC = 47`; `INTFR` občas `CC1IF`/`CC2IF` | ☐ |
+| A6 | V **Console** čipu B (ukazuje jen posledních ≈ 8 000 znaků, nahoře je „older output hidden“, **show all** ukáže všechno až do 100 000 znaků; UI při tom nesmí zpomalovat, poměr „emulated / real“ v liště zůstává přibližně stálý, v Electronu s dvěma čipy zhruba 0,1×, protože oba čipy běží ve smyčkách `Delay_Ms`) | přibývají řádky `capture 1 <číslo>` a `capture 0 <číslo>` střídavě; rozdíl `capture 0` − předchozí `capture 1` je **1041–1042** (50 000 taktů / 48 MHz v µs); vzestupná → vzestupná ≈ 2083 | ☐ |
+| A7 | **Pause** | do desetin sekundy oba čipy „halted“ a v liště „stopped, waiting for UI“; panel Peripherals u A i B se obnoví a hodnoty se už nemění | ☐ |
 | A8 | Na čipu B klikni **⧉ detach** | otevře se samostatné okno čipu B, **Peripherals** je i v něm (Refresh funguje); zavřením okna se panel vrátí | ☐ |
-| A9 | **Warnings** | žádné `W-TIM`; `W-GPIO-AF` ani jiné chyby u pinů TIM1 se neobjevují (jiná varování jsou v pořádku) | ☐ |
+| A9 | **Warnings** | žádné `W-TIM` a žádné `W-GPIO-AF` (PC3, PC6 jsou piny TIM1: dřív se při resetu TIM1 přes `RCC_APB2PRSTR` na okamžik uvolnily, opraveno v Q-011) | ☐ |
 
 Selhání poznamenej s číslem kroku a tím, co je vidět (u A3 hodnoty registrů, u A6 řádky konzole).
 

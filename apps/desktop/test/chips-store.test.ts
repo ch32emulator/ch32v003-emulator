@@ -40,6 +40,17 @@ describe('chips store', () => {
     expect(s.current?.changedCsrs).toEqual(['mstatus']);
   });
 
+  it('the console keeps a bounded tail of whole lines (a chatty firmware must not grow it for ever, Q-011)', () => {
+    const s = useChipsStore();
+    const line = new TextEncoder().encode('capture 1 12345\n');
+    for (let i = 0; i < 20_000; i++) s.onEvent({ type: 'console', chipId: 'chip0', timeNs: i, bytes: line });
+    const c = s.current!.console;
+    expect(c.length).toBeLessThanOrEqual(100_000);
+    expect(c.length).toBeGreaterThan(40_000);
+    expect(c.startsWith('capture 1 12345\n')).toBe(true); // it starts at a line boundary
+    expect(c.endsWith('\n')).toBe(true);
+  });
+
   it('console output is decoded as UTF-8 even when a character is split between chunks', () => {
     const s = useChipsStore();
     const euro = new TextEncoder().encode('€');
