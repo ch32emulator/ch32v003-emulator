@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "name": "two chips on SPI: firmware/multi/spi_master_slave (master) and examples/spi_slave",
+  "profile": "dev",
+  "chips": [
+    {
+      "id": "master",
+      "firmware": "../../firmware/prebuilt/spi_master_slave_a.elf"
+    },
+    {
+      "id": "slave",
+      "firmware": "../../firmware/prebuilt/spi_slave.elf"
+    }
+  ],
+  "nets": [
+    {
+      "id": "SCK",
+      "pins": [
+        "master.PC5",
+        "slave.PC5"
+      ]
+    },
+    {
+      "id": "MOSI",
+      "pins": [
+        "master.PC6",
+        "slave.PC6"
+      ]
+    },
+    {
+      "id": "MISO",
+      "pins": [
+        "master.PC7",
+        "slave.PC7"
+      ]
+    },
+    {
+      "id": "CS",
+      "pins": [
+        "master.PC4",
+        "slave.PC1"
+      ]
+    }
+  ]
+}

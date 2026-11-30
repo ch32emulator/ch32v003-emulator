@@ -8,6 +8,7 @@ import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './co
 import { AnalogSource } from './analog';
 import { ClusterDriver } from './cluster';
 import { Eeprom24c02, I2cGenericDevice, I2cMaster, Ssd1306I2c } from './i2cdev';
+import { SpiGenericDevice, SpiMaster, Ssd1306Spi } from './spidev';
 import type { Behaviour, BehaviourHost } from './cluster';
 
 function str(spec: ComponentSpec, key: string, fallback: string): string {
@@ -265,6 +266,12 @@ export function createComponent(spec: ComponentSpec, env: ComponentEnv): Compone
       return new Ssd1306I2c(spec.id, env, spec);
     case 'i2c-master':
       return new I2cMaster(spec.id, env, spec);
+    case 'spi-device':
+      return new SpiGenericDevice(spec.id, env, spec);
+    case 'ssd1306-spi':
+      return new Ssd1306Spi(spec.id, env, spec);
+    case 'spi-master':
+      return new SpiMaster(spec.id, env, spec);
     case 'gate': {
       const fn = str(spec, 'fn', 'buf');
       if (fn !== 'buf' && fn !== 'not') throw new Error(`gate "${spec.id}": "fn" must be "buf" or "not"`);

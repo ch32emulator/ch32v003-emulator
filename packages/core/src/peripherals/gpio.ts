@@ -21,6 +21,9 @@ import type { Net } from '../nets/netset';
 import { NetFlag } from '../nets/netset';
 import type { ChipContext } from './context';
 
+/** Level of an alternate-function output that a peripheral owns but does not drive (high impedance, no warning; SPI MISO of a deselected slave). */
+export const AF_HIGH_Z = 2;
+
 export type PortName = 'A' | 'C' | 'D';
 
 /** Pins that exist on the CH32V003 (datasheet: PA1–PA2, PC0–PC7, PD0–PD7). */
@@ -129,6 +132,7 @@ export class Gpio extends Peripheral32 {
       default: {
         // alternate function: the peripheral decides (M7/M11); without one nothing drives the pin (warning)
         const lv = this.afLevel[i]! >= 0 ? this.afLevel[i]! : this.afIdle[i]!;
+        if (lv === AF_HIGH_Z) return Drive.Z; // the peripheral owns the pin and drives nothing now (MISO of a slave that is not selected)
         if (lv < 0) {
           this.ctx.warn('W-GPIO-AF', `${this.name} pin ${i} is an alternate-function output, but no peripheral drives it (not emulated yet): the pin is left floating`);
           return Drive.Z;
@@ -139,8 +143,8 @@ export class Gpio extends Peripheral32 {
     }
   }
 
-  /** An alternate-function peripheral sets the level it outputs on pin `i` (−1: releases it). Used from M7. */
-  setAfLevel(i: number, level: -1 | 0 | 1, timeNs?: number): void {
+  /** An alternate-function peripheral sets the level it outputs on pin `i` (−1: releases it; `AF_HIGH_Z`: drives nothing). Used from M7. */
+  setAfLevel(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
     this.afLevel[i] = level;
     this.commit(1 << i, timeNs);
   }
@@ -149,7 +153,7 @@ export class Gpio extends Peripheral32 {
    * A peripheral that owns pin `i` but does not drive its output now sets the level an alternate-function pin has then (−1: none). The alternate
    * function mux outputs this level (0 for timers, STM32F1 RM) unless another peripheral drives the pin (`setAfLevel`).
    */
-  setAfIdle(i: number, level: -1 | 0 | 1, timeNs?: number): void {
+  setAfIdle(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
     this.afIdle[i] = level;
     this.commit(1 << i, timeNs);
   }

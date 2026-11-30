@@ -49,5 +49,7 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `external_crystal`, `mco_clock_output`, `hsitrim`, `sysclk_config` | M14 | částečně | HSE z konfigurace čipu, `HSITRIM` a `SW`/`SWS` běží od M2 (`adc_fixed_fs` používá HSE); MCO na pin a CSS nejsou implementovány |
 | `i2c_oled` | M13 | auto | `i2c.test.ts`: SSD1306 128×32 (`ssd1306-i2c`), po inicializaci je v GDDRAM první testovací obraz (`RAM[i] = i`), kauzální = lockstep, snímek uprostřed přenosu; `docs/boards/i2c-oled.json` |
 | `i2c_slave` | M13 | auto | `i2c.test.ts`: protistrana = skriptovaný master (`i2c-master`): zápis registru 0 rozsvítí LED na PA2, čtení vrací zapsané registry, NACK na cizí adrese; s druhým čipem jako protistranou `multi/i2c_master_slave` (stejná knihovna `i2c_slave.h`) |
-| `spi_oled`, `spi_slave` | M13 | nepodporováno zatím | SPI1 se dokončuje v M13 |
+| `spi_oled` | M13 | auto | `spi.test.ts`: SSD1306 128×64 na SPI (`ssd1306-spi`, jednovodičové vysílání mastera); při každém refreshi je v GDDRAM buffer firmwaru z předchozího refreshe (hra Life), kauzální = lockstep; `docs/boards/spi-oled.json` |
+| `spi_slave` | M13 | auto | `spi.test.ts`: protistrana = skriptovaný master (`spi-master`, protokol z README) i druhý čip (`multi/spi_master_slave`), odpověď `xx yy BE EF`, kauzální = lockstep |
+| `dma_spi` | M13 | auto | `spi.test.ts`: vysílání přes DMA kanál 3, obecné SPI zařízení dostane `00 01 … 07` (registry 0..6 = 1..7) |
 | (vlastní) `i2c_sensor_read`, `i2c_eeprom`, `multi/i2c_master_slave` | M13 | auto | `i2c.test.ts`; 1 master a 10 slave: `apps/cli` test s `docs/boards/i2c-bus.gen.mjs` |

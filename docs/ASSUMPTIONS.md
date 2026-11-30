@@ -335,3 +335,10 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** `HWCHECK.I2C_DEVICES` (M16): skutečný 24C02 a SSD1306 se stejným firmwarem.
 - **Výsledek ověření:** neověřeno (do M16)
 
+### A-044: SPI1: časování, slave, NSS, prázdný vysílací registr
+- **Popis:** TRM kap. 14 neuvádí, za kolik taktů po zápisu DATAR začne master vysílat, kdy přesně mění a vzorkuje data, o kolik se slave opozdí za hranou SCK, jakou úroveň má MISO neadresovaného slave, co pošle slave, kterému software nic nezapsal, ani přesné chování BSY.
+- **Zvolené chování:** master začne slovo v taktu zápisu DATAR (je-li posuvný registr volný; jinak hned po předchozím slově bez mezery), hrana SCK každých 2^BR taktů (SCK = PCLK / 2^(BR+1), TRM 14.3.1); CPHA = 0: MSB na MOSI na začátku slova, liché hrany vzorkují MISO, sudé posouvají; CPHA = 1: liché posouvají, sudé vzorkují. TXE se nastaví, když slovo přejde do posuvného registru, RXNE po posledním vzorku (OVR, když předchozí slovo nikdo nepřečetl; nové slovo se ztratí). Slave reaguje **2 takty PCLK** po hraně SCK / NSS (lookahead 1 takt při 50 MHz); spolehlivě pracuje do SCK = PCLK / 8. MISO slave je mimo výběr (NSS = 1) ve vysoké impedanci. Slave, kterému software nezapsal data, pošle znovu obsah posuvného registru; slovo zapsané před první hranou se vezme hned. NSS: SSM + SSI softwarově, jinak pin; SSOE drží NSS mastera nízko, dokud je SPE = 1. MODF: NSS nízko v režimu master (pin bez SSOE, nebo SSM se SSI = 0) → SPE a MSTR se vynulují. CRC (CRCEN, CRCNEXT, CRCERR) podle STM32F1 (polynom CRCR, MSB první, počátek 0). BSY = master vysílá nebo má zapsané slovo, nebo vybraný slave uprostřed slova. Nepodporováno (varování `W-SPI`): RXONLY a jednovodičový příjem mastera, jednovodičový režim slave, přemapování během přenosu.
+- **Zdroj nejistoty:** TRM kap. 14 (bez časových diagramů), STM32F1 RM kap. 25 (stejný model registrů), příklady ch32fun `spi_slave`, `spi_oled`, `dma_spi`.
+- **Ověření na HW:** `HWCHECK.SPI` (M16): zpoždění MISO slave za hranou SCK, chování při nezapsaném DATAR, BSY.
+- **Výsledek ověření:** neověřeno (do M16)
+

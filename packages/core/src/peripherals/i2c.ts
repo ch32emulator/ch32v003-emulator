@@ -217,6 +217,8 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   private sHeld = 0;
   /** The bus monitor is between a START and a STOP of this chip's own master. */
   private dOwn = false;
+  /** The bus monitor was just started: the levels at `scanNs` are not taken yet. */
+  private dFresh = false;
 
   private irqEv = false;
   private irqEr = false;
@@ -667,6 +669,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         this.sda = 1;
         this.busy = false;
         this.dOwn = false;
+        this.dFresh = false;
         this.sState = S.IDLE;
         this.sBit = 0;
         this.sShift = 0;
@@ -680,10 +683,10 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       this.dOn = 1;
       ctx.endSlice(); // the lines are sensitive inputs from now on: the horizon must take them into account
       this.scanNs = t;
-      this.scl = ctx.nets.levelBefore(this.netOf(0), t);
-      this.sda = ctx.nets.levelBefore(this.netOf(1), t);
+      // the levels of SCL / SDA at this instant are taken when the history before it is complete (the first look, `advance`)
+      this.dFresh = true;
       this.dOwn = (this.star2 & MSL) !== 0;
-      this.busy = this.dOwn || this.scl === 0 || this.sda === 0;
+      this.busy = this.dOwn;
       this.sState = S.IDLE;
     }
     this.plan();
@@ -759,6 +762,12 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     const nets = ctx.nets;
     const scl = this.netOf(0);
     const sda = this.netOf(1);
+    if (this.dFresh) {
+      this.dFresh = false;
+      this.scl = nets.levelBefore(scl, this.scanNs);
+      this.sda = nets.levelBefore(sda, this.scanNs);
+      if (this.scl === 0 || this.sda === 0) this.busy = true;
+    }
     const keys: Array<[number, number, number]> = [];
     for (const d of scl.drivers) d.forEachChange(this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     for (const d of sda.drivers) d.forEachChange(this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
@@ -786,12 +795,10 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   /** Schedule action `a` a synchronizer delay after the edge at board time `t`. */
   private act(t: number, a: number, arg = 0): void {
     const ctx = this.ctx;
-    let cycle = ctx.time.firstCycleAtOrAfter(t) + SYNC_CYCLES;
-    if (cycle < ctx.cpu.cycles) {
-      // cannot happen when the lookahead holds (§6.4): the reaction would be in the past of the chip
-      ctx.warn('W-I2C-LATE', `I2C1: a reaction to an edge at ${t} ns comes after the chip has passed it (bug of the lookahead)`);
-      cycle = ctx.cpu.cycles;
-    }
+    // A reaction may fall inside the instruction the chip executed when the edge came (the horizon stops the chip at the first instruction
+    // that starts after edge + lookahead, lookahead < reaction): like every event inside an instruction it then runs right after it, with
+    // its own cycle; the history of the pin gets its own time, and the chip's progress (the look it owed at the edge) covered it (§6.4).
+    const cycle = ctx.time.firstCycleAtOrAfter(t) + SYNC_CYCLES;
     ctx.sched.schedule(cycle, EventKind.I2C1_ACT, 0, (a & 15) | (arg << 4));
   }
 
@@ -1356,7 +1363,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       txDr: this.txDr,
       txFull: this.txFull,
       m: [this.mPhase, this.mByte, this.mBit, this.mTx ? 1 : 0, this.mWhat, this.mAck, this.mWait, this.mRxPending ? 1 : 0, this.mRxByte, this.m10Done ? 1 : 0],
-      d: [this.dOn, this.scanNs, this.scl, this.sda, this.busy ? 1 : 0, this.sState, this.sBit, this.sShift, this.sTxShift, this.sAck ? 1 : 0, this.sNack ? 1 : 0, this.sMatch, this.sStretch ? 1 : 0, this.sRxPending ? 1 : 0, this.sHeld, this.dOwn ? 1 : 0],
+      d: [this.dOn, this.scanNs, this.scl, this.sda, this.busy ? 1 : 0, this.sState, this.sBit, this.sShift, this.sTxShift, this.sAck ? 1 : 0, this.sNack ? 1 : 0, this.sMatch, this.sStretch ? 1 : 0, this.sRxPending ? 1 : 0, this.sHeld, this.dOwn ? 1 : 0, this.dFresh ? 1 : 0],
       irq: [this.irqEv, this.irqEr],
       remap: this.remap,
     };
@@ -1397,6 +1404,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.sRxPending = d[13] === 1;
     this.sHeld = d[14] ?? 0;
     this.dOwn = d[15] === 1;
+    this.dFresh = d[16] === 1;
     this.irqEv = s.irq[0]!;
     this.irqEr = s.irq[1]!;
     this.remap = s.remap;

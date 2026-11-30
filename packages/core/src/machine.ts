@@ -30,6 +30,7 @@ import type { ClockConfig } from './peripherals/rcc';
 import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
 import { I2c } from './peripherals/i2c';
+import { Spi } from './peripherals/spi';
 import { Tim, TIM1_DEF, TIM2_DEF } from './peripherals/tim';
 import { Dma } from './peripherals/dma';
 import { Iwdg, Wwdg } from './peripherals/watchdog';
@@ -119,6 +120,7 @@ export class Machine {
   readonly exti: Exti;
   readonly usart: Usart;
   readonly i2c: I2c;
+  readonly spi: Spi;
   readonly tim1: Tim;
   readonly tim2: Tim;
   readonly dma: Dma;
@@ -192,6 +194,7 @@ export class Machine {
         this.wwdg?.onClockChange();
         this.usart?.onClockChange();
         this.i2c?.onClockChange();
+        this.spi?.onClockChange();
         this.tim1?.onClockChange();
         this.tim2?.onClockChange();
         // a run that is limited by board time must end at the same instant under the new frequency
@@ -234,6 +237,7 @@ export class Machine {
     this.exti = new Exti(this.ctx, this.pfic, this.afio, apb2);
     this.usart = new Usart(this.ctx, this.pfic, this.afio, this.gpio, apb2);
     this.i2c = new I2c(this.ctx, this.pfic, this.afio, this.gpio, () => this.rcc.apb1pcenr);
+    this.spi = new Spi(this.ctx, this.pfic, this.afio, this.gpio, apb2);
     this.tim1 = new Tim(this.ctx, this.pfic, this.afio, this.gpio, () => (this.rcc.apb2pcenr & (1 << 11)) !== 0, TIM1_DEF);
     this.tim2 = new Tim(this.ctx, this.pfic, this.afio, this.gpio, () => (this.rcc.apb1pcenr & 1) !== 0, TIM2_DEF);
     this.tim1.peer = this.tim2;
@@ -250,6 +254,9 @@ export class Machine {
     this.i2c.dma = this.dma;
     this.dma.levels[5]!.push(() => this.i2c.dmaTxLevel());
     this.dma.levels[6]!.push(() => this.i2c.dmaRxLevel());
+    this.spi.dma = this.dma;
+    this.dma.levels[1]!.push(() => this.spi.dmaRxLevel());
+    this.dma.levels[2]!.push(() => this.spi.dmaTxLevel());
     // timers: DMA requests of TIM1 (CC1 → 2, CC2 → 3, CC3 → 6, CC4 / COM / TRIG → 4, UP → 5) and TIM2 (CC3 → 1, UP → 2, CC1 → 5, CC2 / CC4 → 7)
     const t1 = [4, 1, 2, 5, 3, 3, 3]; // by `TimDma` source: UP, CC1, CC2, CC3, CC4, COM, TRIG → 0-based channel
     const t2 = [1, 4, 6, 0, 6, -1, -1];
@@ -265,6 +272,7 @@ export class Machine {
       if ((a2 & (1 << 9)) !== 0) this.adc.reset();
       if ((a1 & (1 << 11)) !== 0) this.wwdg.reset();
       if ((a1 & (1 << 21)) !== 0) this.i2c.reset(); // I2C1RST (TRM 3.4.5)
+      if ((a2 & (1 << 12)) !== 0) this.spi.reset(); // SPI1RST (TRM 3.4.4)
     });
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
@@ -275,7 +283,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.i2c, this.tim1, this.tim2, this.dma, this.adc, this.iwdg, this.wwdg, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.i2c, this.spi, this.tim1, this.tim2, this.dma, this.adc, this.iwdg, this.wwdg, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -287,6 +295,7 @@ export class Machine {
       { key: 'exti', p: this.exti },
       { key: 'usart', p: this.usart },
       { key: 'i2c', p: this.i2c },
+      { key: 'spi', p: this.spi },
       { key: 'tim1', p: this.tim1 },
       { key: 'tim2', p: this.tim2 },
       { key: 'dma', p: this.dma },
@@ -310,6 +319,7 @@ export class Machine {
         this.exti.onInterruptReturn(n);
         this.usart.onInterruptReturn(n);
         this.i2c.onInterruptReturn(n);
+        this.spi.onInterruptReturn(n);
         this.tim1.onInterruptReturn(n);
         this.tim2.onInterruptReturn(n);
         this.dma.onInterruptReturn(n);
@@ -322,6 +332,7 @@ export class Machine {
         this.exti.onLocalChange();
         this.usart.onLocalChange();
         this.i2c.onLocalChange();
+        this.spi.onLocalChange();
         this.tim1.onLocalChange();
         this.tim2.onLocalChange();
       };
@@ -460,6 +471,7 @@ export class Machine {
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
     this.usart.reset(); // after the ports: the TX pin idles high
     this.i2c.reset(); // after the ports: the lines idle released
+    this.spi.reset();
     this.tim1.reset();
     this.tim2.reset();
     this.dma.reset();
@@ -482,6 +494,7 @@ export class Machine {
     for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
     this.usart.reset();
     this.i2c.reset();
+    this.spi.reset();
     this.tim1.reset();
     this.tim2.reset();
     this.dma.reset();
@@ -498,6 +511,7 @@ export class Machine {
     this.exti.onRunStart();
     this.usart.onRunStart();
     this.i2c.onRunStart();
+    this.spi.onRunStart();
     this.tim1.onRunStart();
     this.tim2.onRunStart();
     try {
@@ -567,13 +581,14 @@ export class Machine {
     this.exti.settle(toNs);
     this.usart.settle(toNs);
     this.i2c.settle(toNs);
+    this.spi.settle(toNs);
     this.tim1.settle(toNs);
     this.tim2.settle(toNs);
   }
 
   /** Time of the look the chip still owes at a change of a watched net that is already recorded (Infinity: none). */
   unscannedNs(): number {
-    return Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs());
+    return Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.spi.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs());
   }
 
   /**
@@ -588,7 +603,7 @@ export class Machine {
 
   /** The nets this chip reacts to without a CPU read, with their semantic lookahead (§6.4 pravidlo 2). */
   sensitiveInputs(): readonly SensitiveInput[] {
-    return [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.i2c.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs()];
+    return [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.i2c.sensitiveInputs(), ...this.spi.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs()];
   }
 
   /** Run the events that are already due (a halted chip does not run them by itself); no instruction, no interrupt entry. */

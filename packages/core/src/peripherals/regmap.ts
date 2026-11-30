@@ -170,7 +170,20 @@ export const I2C_MAP: PeriphDef = {
   ],
 };
 
-export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, I2C_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
+export const SPI_MAP: PeriphDef = {
+  id: 'spi', name: 'SPI1', base: 0x40013000, trm: '14 SPI',
+  regs: [
+    r16('CTLR1', 0x00, [f('CPHA', 0), f('CPOL', 1), f('MSTR', 2, 1, { 0: 'slave', 1: 'master' }), f('BR', 3, 3, { 0: '/2', 1: '/4', 2: '/8', 3: '/16', 4: '/32', 5: '/64', 6: '/128', 7: '/256' }), f('SPE', 6), f('SSI', 8), f('SSM', 9), f('RXONLY', 10), f('DFF', 11, 1, { 0: '8 bit', 1: '16 bit' }), f('CRCNEXT', 12), f('CRCEN', 13), f('BIDIOE', 14), f('BIDIMODE', 15)]),
+    r16('CTLR2', 0x04, [f('RXDMAEN', 0), f('TXDMAEN', 1), f('SSOE', 2), f('ERRIE', 5), f('RXNEIE', 6), f('TXEIE', 7)]),
+    r16('STATR', 0x08, [f('RXNE', 0), f('TXE', 1), f('CRCERR', 4), f('MODF', 5), f('OVR', 6), f('BSY', 7)]),
+    r16('DATAR', 0x0c, [f('DR', 0, 16)], 'read: the receive buffer (peek: no side effect)'),
+    r16('CRCR', 0x10, [f('CRCPOLY', 0, 16)]),
+    r16('RCRCR', 0x14, [f('RXCRC', 0, 16)]),
+    r16('TCRCR', 0x18, [f('TXCRC', 0, 16)]),
+  ],
+};
+
+export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, I2C_MAP, SPI_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
 
 /** Decode `value` of `reg` into `[field name, field value, name of the value]`. */
 export function decodeReg(reg: RegDef, value: number): Array<readonly [string, number, string | undefined]> {

@@ -1,0 +1,72 @@
+{
+  "formatVersion": 1,
+  "name": "examples/spi_slave: the chip is the slave, a scripted master (CS = PC1)",
+  "profile": "dev",
+  "chips": [
+    {
+      "id": "chip0",
+      "firmware": "../../firmware/prebuilt/spi_slave.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "master",
+      "type": "spi-master",
+      "clockHz": 100000,
+      "startNs": 2000000,
+      "repeat": true,
+      "script": [
+        {
+          "write": [
+            1,
+            65,
+            41,
+            42
+          ],
+          "read": 4,
+          "delayNs": 500000
+        },
+        {
+          "write": [
+            2,
+            66,
+            41,
+            42
+          ],
+          "read": 4,
+          "delayNs": 500000
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "id": "SCK",
+      "pins": [
+        "chip0.PC5",
+        "master.sck"
+      ]
+    },
+    {
+      "id": "MOSI",
+      "pins": [
+        "chip0.PC6",
+        "master.mosi"
+      ]
+    },
+    {
+      "id": "MISO",
+      "pins": [
+        "chip0.PC7",
+        "master.miso"
+      ]
+    },
+    {
+      "id": "CS",
+      "pins": [
+        "chip0.PC1",
+        "master.cs"
+      ]
+    }
+  ]
+}

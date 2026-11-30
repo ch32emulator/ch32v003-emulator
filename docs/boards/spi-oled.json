@@ -1,0 +1,54 @@
+{
+  "formatVersion": 1,
+  "name": "examples/spi_oled: SSD1306 128×64 on SPI1 (SCK PC5, MOSI PC6, CS PC3, D/C PC4, RES PC2)",
+  "profile": "dev",
+  "chips": [
+    {
+      "id": "chip0",
+      "firmware": "../../firmware/prebuilt/spi_oled.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "oled",
+      "type": "ssd1306-spi"
+    }
+  ],
+  "nets": [
+    {
+      "id": "SCK",
+      "pins": [
+        "chip0.PC5",
+        "oled.sck"
+      ]
+    },
+    {
+      "id": "MOSI",
+      "pins": [
+        "chip0.PC6",
+        "oled.mosi"
+      ]
+    },
+    {
+      "id": "CS",
+      "pins": [
+        "chip0.PC3",
+        "oled.cs"
+      ]
+    },
+    {
+      "id": "DC",
+      "pins": [
+        "chip0.PC4",
+        "oled.dc"
+      ]
+    },
+    {
+      "id": "RES",
+      "pins": [
+        "chip0.PC2",
+        "oled.res"
+      ]
+    }
+  ]
+}
