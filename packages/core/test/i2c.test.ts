@@ -177,8 +177,15 @@ describe('firmware/multi/i2c_master_slave: two chips', () => {
 
   it('the master finds the slave 0x10 and reads back what it wrote', () => {
     const b = mk({});
-    b.board.runUntilTime(10 * MS);
+    b.board.runUntilTime(12 * MS);
     expect(b.text('A')).toBe('slave 10: 00 5a a0 ok\nfound 1 ok 1\n');
+  }, 60_000);
+
+  it('examples/i2c_slave with a second chip as the counterpart: found at 0x09, its registers read back, its LED (register 0 bit 0) lights', () => {
+    const b = multiBoard([{ id: 'A', elf: 'i2c_master_slave_a.elf' }, { id: 'B', elf: 'i2c_slave.elf' }], [...NETS!, { id: 'LED', pins: ['B.PA2'] }], { components: PULLUPS as never });
+    b.board.runUntilTime(12 * MS);
+    expect(b.text('A')).toBe('slave 09: 09 5a a9 ok\nfound 1 ok 1\n');
+    expect(b.board.nets.levelBefore(b.board.nets.net('LED')!, 12 * MS)).toBe(1);
   }, 60_000);
 
   it.each([
@@ -188,8 +195,8 @@ describe('firmware/multi/i2c_master_slave: two chips', () => {
   ] as const)('causal = lockstep: %s', (_n, cfg) => {
     const l = mk({ scheduler: 'lockstep', ...cfg });
     const c = mk({ scheduler: 'causal', ...cfg });
-    l.board.runUntilTime(10 * MS);
-    c.board.runUntilTime(10 * MS);
+    l.board.runUntilTime(12 * MS);
+    c.board.runUntilTime(12 * MS);
     expect(diffBoards(l.board, c.board)).toBeNull();
     expect(c.word('A', 'g_ok')).toBe(1);
   }, 120_000);

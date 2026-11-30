@@ -1,6 +1,7 @@
 // i2c_master_slave (ZADANI.md §13, M13): chip A (-DROLE=0) is the I2C master, the other chips are slaves (-DROLE=1) with the register
 // library of ch32fun (examples/i2c_slave). The address of a slave is 0x10 + the strap pins PD0, PD2, PD3, PD4 as bits 0..3 (internal
-// pull-down = 0; a pin joined to PC0 of the same chip, which the slave drives high, = 1). The master scans 0x10..0x1F, writes 3 registers of every slave it finds (k, 0x5A, 0xA0 + k) and reads them
+// pull-down = 0; a pin joined to PC0 of the same chip, which the slave drives high, = 1). The master scans 0x08..0x1F (so it also finds
+// `examples/i2c_slave` at 0x09), writes 3 registers of every slave it finds (k = address & 0x0F, 0x5A, 0xA0 + k) and reads them
 // back. Globals: `g_found`, `g_ok` (slaves that returned what was written), `g_done`.
 #include "multi.h"
 #ifndef ROLE
@@ -19,9 +20,9 @@ int main()
 	SystemInit();
 	i2cm_init( 100000 );
 	Delay_Ms( 2 ); // the slaves have started by then
-	for ( uint8_t a = 0x10; a < 0x20; a++ )
+	for ( uint8_t a = 0x08; a < 0x20; a++ )
 	{
-		uint8_t k = a - 0x10;
+		uint8_t k = a & 0x0f;
 		const uint8_t w[4] = { 0, k, 0x5a, (uint8_t)( 0xa0 + k ) };
 		int r = i2cm_write( a, w, 4, 1 );
 		if ( r ) continue;
