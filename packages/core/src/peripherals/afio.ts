@@ -50,6 +50,16 @@ export class Afio extends Peripheral32 {
     return (((this.pcfr1 >>> 21) & 1) << 1) | ((this.pcfr1 >>> 2) & 1);
   }
 
+  /** I2C1 mapping 0…3 = I2C1REMAP1 (bit 22) · 2 + I2C1RM (bit 1); 2 and 3 are the same mapping (TRM 7.3.2.1). */
+  get i2c1Remap(): number {
+    return (((this.pcfr1 >>> 22) & 1) << 1) | ((this.pcfr1 >>> 1) & 1);
+  }
+
+  /** SPI1 mapping 0 / 1 = SPI1RM (bit 0, TRM 7.3.2.1). */
+  get spi1Remap(): number {
+    return this.pcfr1 & 1;
+  }
+
   /** TIM1 mapping 0…3 = TIM1RM [7:6] (TRM 7.3.2.1). */
   get tim1Remap(): number {
     return (this.pcfr1 >>> 6) & 3;

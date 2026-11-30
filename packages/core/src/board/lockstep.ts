@@ -169,13 +169,16 @@ export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, o
         case 'halted':
           return { kind: 'halted', chip: m, haltReason: r.haltReason };
         case 'needSync':
-          // Cannot happen: every other chip stands at a key ≥ this chip's, so every driver of every net is valid (§6.4 pravidlo 1)
+          // Every other chip stands at a key ≥ this chip's, so every driver of a CHIP is valid (§6.4 pravidlo 1). A cluster of components
+          // (Q-013) that the read advanced may have produced an edge the chip watches: its key dropped to the look it owes there, it goes on
+          if (keyOf(m) < r.timeNs) break;
           throw new Error(`lockstep: chip ${m} needs net ${r.netId} at ${r.timeNs} ns although it has the smallest key (bug)`);
         case 'timeRange':
           return { kind: 'timeRange', message: r.message };
       }
       const key = keyOf(m);
-      if (key < mt) throw new Error(`lockstep: the key of chip ${m} went back from ${mt} to ${key} ns (bug)`);
+      // (a key may drop to a look the chip owes at an edge a cluster of components produced meanwhile, Q-013)
+      if (key < mt && chip.unscannedNs() > key) throw new Error(`lockstep: the key of chip ${m} went back from ${mt} to ${key} ns (bug)`);
       if (key === mt && chip.cpu.cycles === before && chip.cpu.state !== CpuState.SLEEP && key < limit) {
         // no instruction, no event and no time passed although the limit is ahead: would loop for ever
         throw new Error(`lockstep: chip ${m} made no progress at ${mt} ns (limit ${limit} ns, bug)`);

@@ -47,6 +47,10 @@ Hodnota sítě: silný budič (push-pull, součástka) převáží slabý (pull-
 | `led` | `a` (anoda) | `color` | jen vizualizace (jas = podíl posledních 50 ms ve stavu 1); nebudí síť |
 | `generator` | `out` | `waveform` | silný budič, čistá funkce času desky |
 | `gate` | `a` (vstup), `y` (výstup) | `fn`: `buf` (výchozí) / `not`, `delayNs` (celé ≥ 1, výchozí 10) | hradlo se zpožděním (transportní: kratší puls projde zpožděný), výstup push-pull. Součástka s chováním (Q-013): dopočítává se na požádání ve shluku |
+| `i2c-device` | `scl`, `sda` | `address` (7 bit, 0x08–0x77), `size` (≤ 256), `registers` (`{"0x10": 85}` nebo pole od 0), `autoIncrement` (výchozí `true`), `values` (`[{ "name", "reg", "bytes" 1–4, "value", "order": "msb"/"lsb" }]`), `holdNs` (50), `stretchNs` (0) | obecné zařízení I2C s mapou registrů (docs/I2C.md); první zapsaný bajt je ukazatel registru, čtení od ukazatele; zdroje hodnot mění UI (`setDeviceValue`) |
+| `eeprom-24c02` | `scl`, `sda` | `address` (0x50–0x57), `writeCycleNs` (5 000 000), `data` (počáteční obsah, jinak 0xFF), `holdNs` | EEPROM 24C02: zápis bajtu a stránky (8 B), čtení aktuální, náhodné a sekvenční, ACK polling během cyklu zápisu |
+| `ssd1306-i2c` | `scl`, `sda` | `address` (0x3C / 0x3D), `holdNs` | OLED řadič SSD1306 na I2C (řídicí bajt Co, D/C#); obraz v UI (A-043) |
+| `i2c-master` | `scl`, `sda` | `clockHz` (100 000), `startNs` (1 000 000), `script` (`[{ "address", "write": [..], "read": n, "delayNs" }]`), `repeat` | skriptovaný master I2C (protistrana čipu jako slave), respektuje natahování hodin |
 
 `generator.waveform`:
 
@@ -58,6 +62,8 @@ Hodnota sítě: silný budič (push-pull, součástka) převáží slabý (pull-
 Pořadí událostí ve stejné nanosekundě určuje klíč `(čas, index, pořadí)` (§6.2): součástky mají indexy za čipy (N + pořadí v `components`), proto čtení čipu přesně v čase hrany generátoru hranu ještě nevidí.
 
 ## Vstupy z UI a deník
+
+Hodnota obecného zařízení (`setDeviceValue(componentId, name, value)`, M13) jde do deníku jako `{ kind: 'deviceValue', componentId, name, value }`; zařízení ji dostane jako svou událost na nejbližší hranici dávky.
 
 Tlačítko a vynucení pinu (`setButton`, `setPin`) dostanou čas **nejbližší hranice dávky** a jdou do deníku vstupů (§7.1): `{ kind: 'button', componentId, pressed }`, `{ kind: 'pin', chipId, pin, drive }`. Vynucení pinu je silný budič `0` / `1` (nebo `z` = pustit) navíc na síti pinu.
 

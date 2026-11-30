@@ -211,10 +211,13 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
           // the chip ran through a stretch and then needed a net whose driver is behind: it waits for the other chips
           const now = keyOf(m);
           const advanced = now !== keys[m] || chip.cpu.cycles !== before;
+          // the read made a cluster of components produce an edge the chip watches (Q-013): its key dropped to the look it owes there,
+          // so it does not wait for another chip, it goes on with that look
+          const owesLook = now < r.timeNs;
           keys[m] = now;
           if (stats) stats.needSync++;
           if (advanced) blocked.fill(0); // it moved before it had to wait: the waiting of the others may be over
-          blocked[m] = 1;
+          if (!owesLook) blocked[m] = 1;
           continue;
         }
         case 'timeRange':

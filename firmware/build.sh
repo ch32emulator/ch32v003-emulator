@@ -99,6 +99,9 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 calibration3; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
+for own in i2c_sensor_read i2c_eeprom; do
+  if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
+done
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target_dwarf4 ]; then build_dwarf4; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = hpe_test ]; then build_own hpe_test hpe_test; fi
@@ -116,10 +119,12 @@ if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
   build_multi gpio_exti_handshake gpio_exti_handshake_b "-DROLE=1"
   build_multi bitbang_uart bitbang_uart_a "-DROLE=0"
   build_multi bitbang_uart bitbang_uart_b "-DROLE=1"
+  build_multi i2c_master_slave i2c_master_slave_a "-DROLE=0"
+  build_multi i2c_master_slave i2c_master_slave_b "-DROLE=1"
 fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
-for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp iwdg flashtest; do
+for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp iwdg flashtest i2c_oled spi_oled i2c_slave spi_slave; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then

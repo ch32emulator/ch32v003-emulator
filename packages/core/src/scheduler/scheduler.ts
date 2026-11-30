@@ -32,10 +32,24 @@ export class Scheduler {
   private payloadA = new Float64Array(this.cap);
   private seq = 0;
   private readonly handlers: Array<EventHandler | undefined> = [];
+  private readonly checkResults: Array<((cycle: number, targetId: number, payload: number) => boolean) | undefined> = [];
+  /**
+   * The earliest due event cannot run yet: it samples a net whose other drivers are behind (§6.4 pravidlo 1, "zpracování události periferie
+   * se odloží"). `runDue` stopped before it; the CPU returns `NEED_SYNC` and the event runs when the chip runs again.
+   */
+  blocked = false;
 
   /** Register the handler of event `kind` (not part of the saved state). */
   setHandler(kind: number, handler: EventHandler): void {
     this.handlers[kind] = handler;
+  }
+
+  /**
+   * Register a check of event `kind` that runs before its handler and must not change any state: true = the event has to wait (the
+   * check has set `bus.syncNetId` / `bus.syncTimeNs`).
+   */
+  setSyncCheck(kind: number, check: (cycle: number, targetId: number, payload: number) => boolean): void {
+    this.checkResults[kind] = check;
   }
 
   get size(): number {
@@ -91,11 +105,17 @@ export class Scheduler {
 
   /** Execute all events with `cycle <= now` in (cycle, insertion) order. */
   runDue(now: number): void {
+    this.blocked = false;
     while (this.n > 0 && this.cycleA[0]! <= now) {
       const cycle = this.cycleA[0]!;
       const kind = this.kindA[0]!;
       const target = this.targetA[0]!;
       const payload = this.payloadA[0]!;
+      const check = this.checkResults[kind];
+      if (check !== undefined && check(cycle, target, payload)) {
+        this.blocked = true;
+        break;
+      }
       this.popTop();
       const h = this.handlers[kind];
       if (!h) throw new Error(`no handler registered for event kind ${kind}`);

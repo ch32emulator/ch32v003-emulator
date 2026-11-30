@@ -1,0 +1,58 @@
+{
+  "formatVersion": 1,
+  "name": "firmware/i2c_sensor_read: a generic I2C device at 0x40, the value \"temp\" from the UI",
+  "profile": "dev",
+  "chips": [
+    {
+      "id": "chip0",
+      "firmware": "../../firmware/prebuilt/i2c_sensor_read.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "sensor",
+      "type": "i2c-device",
+      "address": 64,
+      "registers": {
+        "0": 165
+      },
+      "values": [
+        {
+          "name": "temp",
+          "reg": 16,
+          "bytes": 2,
+          "value": 1234,
+          "order": "msb"
+        }
+      ]
+    },
+    {
+      "id": "pu_sda",
+      "type": "pullup",
+      "ohms": 4700
+    },
+    {
+      "id": "pu_scl",
+      "type": "pullup",
+      "ohms": 4700
+    }
+  ],
+  "nets": [
+    {
+      "id": "SDA",
+      "pins": [
+        "chip0.PC1",
+        "sensor.sda",
+        "pu_sda.a"
+      ]
+    },
+    {
+      "id": "SCL",
+      "pins": [
+        "chip0.PC2",
+        "sensor.scl",
+        "pu_scl.a"
+      ]
+    }
+  ]
+}

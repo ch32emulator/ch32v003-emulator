@@ -129,7 +129,13 @@ export class NetSet {
   firstInvalid(net: Net, t: number, index: number, seq: number, lookahead = 0): NetDriver | null {
     if (!net.external) return null;
     const ds = net.drivers;
-    for (let k = 0; k < ds.length; k++) if (!ds[k]!.validAt(t - lookahead, index, seq)) return ds[k]!;
+    for (let k = 0; k < ds.length; k++) {
+      const d = ds[k]!;
+      // the reader's own drivers are always up to date for its own access (§6.2): its progress may only be lowered by a look it owes
+      // at a recorded edge, which must not make it wait for itself
+      if (d.source === index) continue;
+      if (!d.validAt(t - lookahead, index, seq)) return d;
+    }
     return null;
   }
 

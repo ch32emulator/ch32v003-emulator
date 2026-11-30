@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "name": "firmware/i2c_eeprom: EEPROM 24C02 at 0x50 (page write, ACK polling, read back)",
+  "profile": "dev",
+  "chips": [
+    {
+      "id": "chip0",
+      "firmware": "../../firmware/prebuilt/i2c_eeprom.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "ee",
+      "type": "eeprom-24c02",
+      "address": 80,
+      "writeCycleNs": 5000000
+    },
+    {
+      "id": "pu_sda",
+      "type": "pullup",
+      "ohms": 4700
+    },
+    {
+      "id": "pu_scl",
+      "type": "pullup",
+      "ohms": 4700
+    }
+  ],
+  "nets": [
+    {
+      "id": "SDA",
+      "pins": [
+        "chip0.PC1",
+        "ee.sda",
+        "pu_sda.a"
+      ]
+    },
+    {
+      "id": "SCL",
+      "pins": [
+        "chip0.PC2",
+        "ee.scl",
+        "pu_scl.a"
+      ]
+    }
+  ]
+}

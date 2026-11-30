@@ -104,17 +104,17 @@ describe('pin modes drive the net (TRM 7.2.6–7.2.8)', () => {
 
   it('alternate-function output without a peripheral: floating + warning W-GPIO-AF (until the peripherals exist)', () => {
     const m = chip();
-    // PC2 belongs to no output of an emulated peripheral (TIM1/TIM2/USART1 pins idle or drive their pins, M11)
-    w32(m, GPIOC + CFGLR, (0x44444444 & ~(0xf << 8)) | (0b1001 << 8)); // PC2: AF push-pull, 10 MHz
-    expect(m.gpio.C.pinMode(2)).toBe('af');
-    expect(state(m, 'PC2')).toBe(Drive.Z);
+    // PD6 (the RX input of USART1) belongs to no output of an emulated peripheral (TIM1/TIM2/USART1/I2C1 pins idle or drive their pins, M11, M13)
+    w32(m, GPIOD + CFGLR, (0x44444444 & ~(0xf << 24)) | (0b1001 << 24)); // PD6: AF push-pull, 10 MHz
+    expect(m.gpio.D.pinMode(6)).toBe('af');
+    expect(state(m, 'PD6')).toBe(Drive.Z);
     expect(warned(m, 'W-GPIO-AF')).toBe(true);
-    m.gpio.C.setAfLevel(2, 1); // a peripheral takes over
-    expect(state(m, 'PC2')).toBe(Drive.HIGH);
-    w32(m, GPIOC + CFGLR, (0x44444444 & ~(0xf << 8)) | (0b1101 << 8)); // AF open-drain
-    expect(state(m, 'PC2')).toBe(Drive.Z);
-    m.gpio.C.setAfLevel(2, 0);
-    expect(state(m, 'PC2')).toBe(Drive.LOW);
+    m.gpio.D.setAfLevel(6, 1); // a peripheral takes over
+    expect(state(m, 'PD6')).toBe(Drive.HIGH);
+    w32(m, GPIOD + CFGLR, (0x44444444 & ~(0xf << 24)) | (0b1101 << 24)); // AF open-drain
+    expect(state(m, 'PD6')).toBe(Drive.Z);
+    m.gpio.D.setAfLevel(6, 0);
+    expect(state(m, 'PD6')).toBe(Drive.LOW);
   });
 
   it('an alternate-function pin of a timer idles low while its output is off, and gives way to a peripheral that drives it (M11)', () => {

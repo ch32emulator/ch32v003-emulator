@@ -303,10 +303,15 @@ export class Cpu {
    * Returns −1 to continue the hot loop (with `stopAt` updated) or a `StopReason`.
    */
   service(): number {
-    const limit = this.runLimit;
     for (;;) {
+      // (read every time: a peripheral may end the slice of the board early, `ChipContext.endSlice`)
+      const limit = this.runLimit;
       if (this.state === CpuState.HALTED) return StopReason.HALTED;
-      if (this.cycles >= this.sched.nextCycle) this.sched.runDue(this.cycles < this.eventLimit ? this.cycles : this.eventLimit - 1);
+      if (this.cycles >= this.sched.nextCycle) {
+        this.sched.runDue(this.cycles < this.eventLimit ? this.cycles : this.eventLimit - 1);
+        // an event of a peripheral samples a net whose other drivers are behind: the chip waits (§6.4 pravidlo 1)
+        if (this.sched.blocked) return StopReason.NEED_SYNC;
+      }
       if (this.state === CpuState.SLEEP) {
         if (this.wakeCondition()) {
           // wake-up: the event register is consumed by the sleep that it ended (manual chapter 5.2)

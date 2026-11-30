@@ -120,6 +120,8 @@ export type JournalEntry = { readonly timeNs: number } & (
   | { readonly kind: 'button'; readonly componentId: string; readonly pressed: boolean }
   /** The voltage of an analog source set in the UI (slider). */
   | { readonly kind: 'analog'; readonly componentId: string; readonly volts: number }
+  /** A value source of a generic device (I2C / SPI, M13) set in the UI. */
+  | { readonly kind: 'deviceValue'; readonly componentId: string; readonly name: string; readonly value: number }
 );
 
 /** What the UI forces on a pin: nothing (high impedance), a strong low or a strong high level. */
@@ -716,6 +718,20 @@ export class Board {
     if (!(c instanceof AnalogSource)) throw new Error(`component "${componentId}" is not an analog source`);
     c.setVolts(this.time, volts);
     this.journal.push({ timeNs: this.time, kind: 'analog', componentId, volts });
+  }
+
+  /**
+   * Set a value source of a generic I2C / SPI device from the UI (M13): the device gets it as an event of its own at the nearest batch
+   * boundary (§6.6, §7.1); the firmware reads it from then on.
+   */
+  setDeviceValue(componentId: string, name: string, value: number): void {
+    const c = this.component(componentId) as Partial<{ valueIndex(n: string): number }>;
+    const k = c.valueIndex?.(name) ?? -1;
+    if (k < 0) throw new Error(`component "${componentId}" has no value "${name}"`);
+    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) throw new Error(`value of "${componentId}.${name}" must be an integer 0…2³²−1`);
+    const cluster = this.clusters.find((x) => x.members.some((m) => m.id === componentId))!;
+    cluster.postInput(componentId, this.time, 100 + k, value);
+    this.journal.push({ timeNs: this.time, kind: 'deviceValue', componentId, name, value });
   }
 
   /** Force a pin from the UI (`1` / `0` drive it strongly, `z` lets go), a stimulus that changes at batch boundaries (§6.6, §7.1). */

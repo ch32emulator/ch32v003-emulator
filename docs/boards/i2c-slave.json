@@ -1,0 +1,93 @@
+{
+  "formatVersion": 1,
+  "name": "examples/i2c_slave: the chip is the slave 0x09, a scripted master writes register 0 (LED on PA2) and reads back",
+  "profile": "dev",
+  "chips": [
+    {
+      "id": "chip0",
+      "firmware": "../../firmware/prebuilt/i2c_slave.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "master",
+      "type": "i2c-master",
+      "clockHz": 100000,
+      "startNs": 2000000,
+      "repeat": true,
+      "script": [
+        {
+          "address": 9,
+          "write": [
+            0,
+            1
+          ]
+        },
+        {
+          "address": 9,
+          "write": [
+            0
+          ],
+          "read": 3,
+          "delayNs": 200000
+        },
+        {
+          "address": 9,
+          "write": [
+            0,
+            0
+          ],
+          "delayNs": 200000
+        },
+        {
+          "address": 9,
+          "write": [
+            0
+          ],
+          "read": 3,
+          "delayNs": 200000
+        }
+      ]
+    },
+    {
+      "id": "led",
+      "type": "led",
+      "color": "green"
+    },
+    {
+      "id": "pu_sda",
+      "type": "pullup",
+      "ohms": 4700
+    },
+    {
+      "id": "pu_scl",
+      "type": "pullup",
+      "ohms": 4700
+    }
+  ],
+  "nets": [
+    {
+      "id": "SDA",
+      "pins": [
+        "chip0.PC1",
+        "master.sda",
+        "pu_sda.a"
+      ]
+    },
+    {
+      "id": "SCL",
+      "pins": [
+        "chip0.PC2",
+        "master.scl",
+        "pu_scl.a"
+      ]
+    },
+    {
+      "id": "LED",
+      "pins": [
+        "chip0.PA2",
+        "led.a"
+      ]
+    }
+  ]
+}

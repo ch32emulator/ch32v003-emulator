@@ -101,6 +101,21 @@ describe('exploration of combinations', () => {
     expect(res.map((o) => o.metrics['var:c0.g_chips'])).toEqual([2, 5, 10, 20]);
     expect(res.map((o) => o.params['n'])).toEqual([2, 5, 10, 20]);
   });
+
+  it('I2C bus with one master and 10 slave chips (M13, docs/boards/i2c-bus.gen.mjs): every slave answers with what was written', async () => {
+    const p = await plan('i2c-bus.gen.mjs', {
+      params: [['n', ['10']]],
+      seeds: [1],
+      untilNs: 60_000_000,
+      expect: ['var:m.g_done==1', 'var:m.g_found==10', 'var:m.g_ok==10', 'nofault'],
+      measure: ['var:m.g_found'],
+      profile: 'standalone',
+    });
+    const { tasks } = await buildTasks(p);
+    const res = await runSeries(tasks, 1, null);
+    expect(res[0]!.ok).toBe(true);
+    expect(res[0]!.metrics['var:m.g_found']).toBe(10);
+  }, 300_000);
 });
 
 describe('the result of a series does not depend on --jobs', () => {

@@ -48,6 +48,8 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-039', title: 'USART transmitter: bit = BRR cycles, frame starts 1 cycle after the DATAR write; unsupported modes', hwCase: 'HWCHECK.USART_TX' },
   { id: 'A-038', title: 'Interrupt entry / return timing (irq.* parameters) fitted to the published pin-to-pin latency', hwCase: 'CAL.IRQ.*' },
   { id: 'A-030', title: 'Fetch from a non-executable address raises instruction access fault (exception 1)', hwCase: 'HWCHECK.FETCHFAULT' },
+  { id: 'A-042', title: 'I2C1: SCL periods from CCR like the STM32F1, 3-cycle input synchronizer, sampling at the rising edge, flags and stretching of the STM32F1, prefetched byte dropped at START / STOP, bus monitor only when addressable', hwCase: 'HWCHECK.I2C (M16)' },
+  { id: 'A-043', title: 'I2C / SPI device models: hold time, reaction 1 ns, 24C02 write committed at STOP, SSD1306 subset (no scrolling)', hwCase: 'HWCHECK.I2C_DEVICES (M16)' },
 ];
 
 export const ASSUMPTIONS: ReadonlyMap<string, AssumptionInfo> = new Map(defs.map((d) => [d.id, d]));

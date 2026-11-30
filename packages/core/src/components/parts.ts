@@ -7,6 +7,7 @@ import type { NetDriver } from '../nets/driver';
 import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './component';
 import { AnalogSource } from './analog';
 import { ClusterDriver } from './cluster';
+import { Eeprom24c02, I2cGenericDevice, I2cMaster, Ssd1306I2c } from './i2cdev';
 import type { Behaviour, BehaviourHost } from './cluster';
 
 function str(spec: ComponentSpec, key: string, fallback: string): string {
@@ -256,6 +257,14 @@ export function createComponent(spec: ComponentSpec, env: ComponentEnv): Compone
       return new Generator(spec.id, env, spec);
     case 'analog':
       return new AnalogSource(spec.id, env, spec);
+    case 'i2c-device':
+      return new I2cGenericDevice(spec.id, env, spec);
+    case 'eeprom-24c02':
+      return new Eeprom24c02(spec.id, env, spec);
+    case 'ssd1306-i2c':
+      return new Ssd1306I2c(spec.id, env, spec);
+    case 'i2c-master':
+      return new I2cMaster(spec.id, env, spec);
     case 'gate': {
       const fn = str(spec, 'fn', 'buf');
       if (fn !== 'buf' && fn !== 'not') throw new Error(`gate "${spec.id}": "fn" must be "buf" or "not"`);

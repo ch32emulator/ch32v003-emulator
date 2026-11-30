@@ -156,7 +156,21 @@ export const FLASH_MAP: PeriphDef = {
   ],
 };
 
-export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
+export const I2C_MAP: PeriphDef = {
+  id: 'i2c', name: 'I2C1', base: 0x40005400, trm: '13 I2C',
+  regs: [
+    r16('CTLR1', 0x00, [f('PE', 0), f('SMBUS', 1), f('ENPEC', 5), f('ENGC', 6), f('NOSTRETCH', 7), f('START', 8), f('STOP', 9), f('ACK', 10), f('POS', 11), f('PEC', 12), f('SWRST', 15)]),
+    r16('CTLR2', 0x04, [f('FREQ', 0, 6), f('ITERREN', 8), f('ITEVTEN', 9), f('ITBUFEN', 10), f('DMAEN', 11), f('LAST', 12)]),
+    r16('OADDR1', 0x08, [f('ADD0', 0), f('ADD7_1', 1, 7), f('ADD9_8', 8, 2), f('ADDMODE', 15, 1, { 0: '7-bit', 1: '10-bit' })]),
+    r16('OADDR2', 0x0c, [f('ENDUAL', 0), f('ADD2', 1, 7)]),
+    r16('DATAR', 0x10, [f('DR', 0, 8)], 'read: the received byte (peek: no side effect)'),
+    r16('STAR1', 0x14, [f('SB', 0), f('ADDR', 1), f('BTF', 2), f('ADD10', 3), f('STOPF', 4), f('RxNE', 6), f('TxE', 7), f('BERR', 8), f('ARLO', 9), f('AF', 10), f('OVR', 11), f('PECERR', 12)]),
+    r16('STAR2', 0x18, [f('MSL', 0), f('BUSY', 1), f('TRA', 2), f('GENCALL', 4), f('DUALF', 7)]),
+    r16('CKCFGR', 0x1c, [f('CCR', 0, 12), f('DUTY', 14, 1, { 0: '2:1', 1: '16:9' }), f('F/S', 15, 1, { 0: 'standard', 1: 'fast' })]),
+  ],
+};
+
+export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, I2C_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
 
 /** Decode `value` of `reg` into `[field name, field value, name of the value]`. */
 export function decodeReg(reg: RegDef, value: number): Array<readonly [string, number, string | undefined]> {

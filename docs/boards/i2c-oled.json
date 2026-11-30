@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "name": "examples/i2c_oled: SSD1306 128×32 on I2C1 (SCL PC2, SDA PC1)",
+  "profile": "dev",
+  "chips": [
+    {
+      "id": "chip0",
+      "firmware": "../../firmware/prebuilt/i2c_oled.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "oled",
+      "type": "ssd1306-i2c",
+      "address": 60
+    },
+    {
+      "id": "pu_sda",
+      "type": "pullup",
+      "ohms": 4700
+    },
+    {
+      "id": "pu_scl",
+      "type": "pullup",
+      "ohms": 4700
+    }
+  ],
+  "nets": [
+    {
+      "id": "SDA",
+      "pins": [
+        "chip0.PC1",
+        "oled.sda",
+        "pu_sda.a"
+      ]
+    },
+    {
+      "id": "SCL",
+      "pins": [
+        "chip0.PC2",
+        "oled.scl",
+        "pu_scl.a"
+      ]
+    }
+  ]
+}

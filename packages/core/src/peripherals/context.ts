@@ -39,6 +39,11 @@ export interface ChipContext {
   readonly vary: ChipVariations;
   /** A short circuit was found: a warning (A-016), in strict mode the chip halts (§6.3, §11). */
   shortCircuit(message: string): void;
+  /**
+   * A peripheral began to watch a net (or shortened its lookahead) in the middle of a slice of the board's scheduler: the slice ends after
+   * the current instruction so that the horizons are computed again (§6.4 pravidlo 2). No effect outside a run of the board.
+   */
+  endSlice(): void;
 }
 
 /** Event kinds in the chip scheduler (numbers are part of snapshots: never renumber). */
@@ -84,6 +89,16 @@ export const EventKind = {
   WWDG_STEP: 24,
   /** FLASH: the programming / erase operation under way ends (BSY clears, EOP is set), M14. */
   FLASH_DONE: 25,
+  /** I2C1 master: the next step of the clock generator (payload: the phase), M13. */
+  I2C1_RUN: 26,
+  /** I2C1 slave / bus monitor: a reaction to an edge of SDA / SCL, a few cycles after it (payload: action), M13. */
+  I2C1_ACT: 27,
+  /** I2C1 bus monitor: look at the history of SDA / SCL up to now and plan the next look (like EXTI_PLAN), M13. */
+  I2C1_PLAN: 28,
+  /** SPI1: the next clock edge of the master / a reaction of the slave (payload: phase), M13. */
+  SPI1_RUN: 29,
+  /** SPI1 slave: look at the history of SCK / NSS up to now and plan the next look (like EXTI_PLAN), M13. */
+  SPI1_PLAN: 30,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */
