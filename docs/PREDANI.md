@@ -1,6 +1,6 @@
-# Předání práce (stav po F5, rozpracováno: M11 a M12 hotové bez tagu, M13 nezačato, M14 částečně)
+# Předání práce (stav po F5, rozpracováno: M11 a M12 uzavřené tagy, M13 nezačato, M14 částečně)
 
-**Tagy `m11`–`m14` nejsou nastavené.** M11 a M12 mají všechna automatická kritéria splněná, ale jejich akceptace obsahuje „kontrolní seznam v `docs/`“ pro UI = ruční ověření zadavatelem (Q-011, blokuje tagy). M13 stojí na rozhodnutí Q-013 (součástky s vlastními událostmi v plánovačích desky) a nezačal. M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
+**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). `m13` a `m14` nejsou. M13 stojí na rozhodnutí Q-013 (součástky s vlastními událostmi v plánovačích desky) a nezačal. M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
 
 ## Co F5 přidala (kde to je)
 

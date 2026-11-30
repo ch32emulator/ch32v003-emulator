@@ -55,7 +55,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm
 - **Peripherals** v panelu čipu (`PeripheralPanel.vue`): výběr periferie (TIM1, TIM2, EXTI, AFIO; další přibývají s milníky), registry s **dekódovanými poli** (jen pole s nenulovou hodnotou, názvy hodnot u režimů: `OC1M = PWM 1`, `SMS = encoder 3`…), změněné registry od posledního čtení barevně. Registry se čtou `peekem` (stejná cesta jako panel Memory, bez vedlejších efektů): po zastavení čipu, tlačítkem **Refresh** a při zapnutém **live** každých 250 ms i za běhu. Popis registrů je v `packages/core/src/peripherals/regmap.ts` (data podle TRM a `ch32v003hw.h`).
 - Ukázky: `?mock&demo=pwm` (komplementární PWM s mrtvou dobou, dva dráty `CH1`, `CH1N`), `?mock&demo=capture` (čip A budí PWM, čip B ho zachytává přes TIM1); `docs/boards/tim-pwm.json`, `docs/boards/tim-capture.json` pro aplikaci (`EMU_BOARD=…`).
 
-### Kontrolní seznam ručního ověření M11 (Q-011)
+### Kontrolní seznam ručního ověření M11 (Q-011) — ověřeno zadavatelem 2026-11-30
 
 Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
 
@@ -70,7 +70,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm d
 - **Posuvník analogového zdroje** v pohledu na desku (`BoardView.vue`, komponenta `analog`): tažení posílá `setAnalog` (deník vstupů, platí od nejbližší hranice dávky). Ukázky: `?mock&demo=adc`, `docs/boards/adc-pot.json`.
 - Panel **Peripherals** nabízí navíc **DMA1** (7 kanálů: CFGR s poli, CNTR, adresy, INTFR) a **ADC1** (STATR, CTLR1/2, sekvence, data).
 
-#### Kontrolní seznam ručního ověření M12 (zapsat do Q-011)
+#### Kontrolní seznam ručního ověření M12 (Q-011) — ověřeno zadavatelem 2026-11-30
 
 Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 
