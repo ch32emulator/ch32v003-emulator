@@ -19,6 +19,7 @@ import { CpuState } from '../cpu/cpu';
 import type { Machine } from '../machine';
 import type { Net } from '../nets/netset';
 import { TimeRangeError } from '../time/timebase';
+import { clusterOf } from '../components/cluster';
 import { cutLimitNs, sliceLimitNs } from './lockstep';
 import type { Cut, LockstepOptions, LockstepOutcome } from './lockstep';
 
@@ -29,6 +30,17 @@ export interface CausalOptions extends LockstepOptions {
   beforeRun?: (chip: number, limitNs: number) => void;
   /** Test hook: the slice of a chip is cut to a length chosen by this function (ns, ≥ 1). */
   sliceCap?: () => number;
+  /** The board has clusters of components with behaviour (Q-013): a lone chip that watches one of them needs horizons too. */
+  clusters?: boolean;
+}
+
+/** Does any chip watch a net driven by a cluster of components with behaviour? */
+function watchesCluster(chips: readonly Machine[]): boolean {
+  for (const c of chips) {
+    const nets = c.nets.nets;
+    for (const s of c.sensitiveInputs()) for (const d of nets[s.netId]!.drivers) if (clusterOf(d) !== null) return true;
+  }
+  return false;
 }
 
 export interface CausalStats {
@@ -60,11 +72,15 @@ export function computeHorizons(chips: readonly Machine[], keys: Float64Array, f
     } else earliest[i] = keys[i]!;
   }
   const nets = chips[0]!.nets;
+  const chipE = (src: number): number => earliest[src]!;
   const driverBound = (net: Net, except: number): number => {
     let e = Infinity;
     for (const d of net.drivers) {
       if (d.source === except) continue;
-      const b = d.source < n ? earliest[d.source]! : d.coveredUntilNs();
+      // a cluster of components with behaviour: its next event, or a reaction to the earliest change of one of its inputs (a self-loop through
+      // the cluster back to `except` included, Q-013)
+      const c = clusterOf(d);
+      const b = d.source < n ? earliest[d.source]! : c !== null ? c.earliestNs(n, chipE) : d.coveredUntilNs();
       if (b < e) e = b;
     }
     return e;
@@ -118,7 +134,7 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
       for (let i = 0; i < n; i++) keys[i] = keyOf(i);
       // E of every chip and the horizons (LBTS); the chip with the smallest "potential activity" min(key, E) goes first (rule 0):
       // a sleeping chip whose key is far away may still be woken by the edge of a running one earlier than its key says
-      const hz = n > 1 ? computeHorizons(chips, keys, frozen) : null;
+      const hz = n > 1 || (opts.clusters === true && watchesCluster(chips)) ? computeHorizons(chips, keys, frozen) : null;
       for (let i = 0; i < n; i++) eff[i] = hz === null ? keys[i]! : Math.min(keys[i]!, hz.earliest[i]!);
       let g = -1;
       let gt = Infinity;

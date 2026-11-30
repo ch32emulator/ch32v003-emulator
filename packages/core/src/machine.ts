@@ -533,6 +533,7 @@ export class Machine {
       const next = this.sched.nextCycle;
       if (next < c) c = next;
     }
+    if (this.sched.runningCycle < c) c = this.sched.runningCycle;
     const t = c === Infinity ? Infinity : this.time.timeOf(c);
     // a change already recorded on a watched net that the chip has not looked at yet is work to do at its time
     // (a chip that idled ahead within its horizon, §6.4, comes back to it)

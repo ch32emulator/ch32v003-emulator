@@ -10,6 +10,10 @@ import { createComponent } from '../components/parts';
 import { Button } from '../components/parts';
 import { AnalogSource } from '../components/analog';
 import type { Component, ComponentSpec, ComponentView } from '../components/component';
+import { buildClusters } from '../components/cluster';
+import type { NetDriver } from '../nets/driver';
+import type { Cluster, ClusterState } from '../components/cluster';
+import { WarningLog } from '../assumptions';
 import { CpuState, HaltReason } from '../cpu/cpu';
 import type { JournalWrite } from '../debug/chipDebug';
 import type { LoadedElf } from '../loader/elf';
@@ -59,6 +63,15 @@ export interface BoardConfig {
 }
 
 export type SchedulerKind = 'causal' | 'lockstep';
+
+/** Snapshot of a board between batches (`Board.saveState`). */
+export interface BoardSnapshot {
+  readonly timeNs: number;
+  readonly chips: MachineSnapshot[];
+  readonly components: unknown[];
+  readonly clusters: ClusterState[];
+  readonly stimuli: Record<string, unknown>;
+}
 
 /** The values the variation mode drew at power-on, for the log of the UI and of `apps/cli` (§6.8). */
 export interface DrawnValues {
@@ -163,6 +176,10 @@ export class Board {
   /** The nets of the board (§6.3): chip pins, component terminals. */
   readonly nets = new NetSet();
   readonly components: Component[] = [];
+  /** Components with behaviour, grouped by the nets that join them; advanced on demand by the nets (Q-013, docs/CAUSAL.md). */
+  readonly clusters: Cluster[];
+  /** Warnings of the components with behaviour (the chip id of a record is the component id). */
+  private readonly componentWarnings = new WarningLog();
   private readonly stimuli = new Map<string, BoundaryDriver>();
   private readonly historyMax: number;
   private readonly terminalNets = new Map<string, Net>();
@@ -221,11 +238,48 @@ export class Board {
     for (const ref of memberOfComponent.keys()) {
       if (!this.terminalNets.has(ref)) throw new Error(`net member "${ref}": no such component terminal`);
     }
+    let warnTime = 0;
+    this.componentWarnings.clock = () => warnTime;
+    this.clusters = buildClusters(
+      this.components,
+      (c) => this.chips.length + this.components.indexOf(c),
+      (c, t) => this.terminalNets.get(`${c.id}.${t}`)!,
+      this.nets,
+      (id, message) => {
+        warnTime = this.nets.batchEndNs === Infinity ? this.time : Math.min(this.nets.batchEndNs, this.time);
+        this.componentWarnings.warn(id, message);
+      },
+      (d) => this.inputCoveredNs(d),
+    );
     for (const chip of this.chips) {
       const chipId = chip.config.chipId!;
       chip.onDebugOutput = (timeNs, bytes) => this.outputs.push({ chipId, timeNs, bytes });
       chip.debug.journal = (entry) => this.journal.push({ timeNs: this.time, chipId, ...entry });
     }
+  }
+
+  /**
+   * Time up to which (exclusive) the history of `d`, an input of a cluster, is final (Q-013). A running chip has executed everything
+   * before its key. A sleeping chip changes nothing before its next own event, unless something wakes it: every change still to come on
+   * the board is at or after the smallest key of the running chips, the next own event of a sleeping chip and the next event of a
+   * cluster, and a chip reacts to a change at least a cycle later.
+   */
+  private inputCoveredNs(d: NetDriver): number {
+    const p = d.coveredUntilNs();
+    const src = d.source;
+    if (src >= this.chips.length) return p;
+    const c = this.chips[src]!;
+    if (c.cpu.state !== CpuState.SLEEP || c.cpu.wakeCondition()) return p;
+    let g = Infinity;
+    for (const x of this.chips) {
+      const v = x.progressNs();
+      if (v < g) g = v;
+    }
+    for (const k of this.clusters) {
+      const v = k.nextEventNs();
+      if (v < g) g = v;
+    }
+    return p < g + 1 ? p : g + 1;
   }
 
   /** Current board time in nanoseconds (the end of the last completed batch). */
@@ -275,7 +329,7 @@ export class Board {
   /** The scheduler of the board (lockstep; the causal scheduler of M9 plugs in here). */
   private schedule(cut: number | Cut, opts: { stepChip?: number; frozenChip?: number }): LockstepOutcome {
     if (this.scheduler === 'lockstep') return runLockstep(this.chips, cut, this.maxSliceNs !== undefined ? { ...opts, maxSliceNs: this.maxSliceNs } : opts, this.onSlice);
-    const o: CausalOptions = { ...opts, beforeRun: this.beforeRun, ...(this.maxSliceNs !== undefined ? { maxSliceNs: this.maxSliceNs } : {}), ...this.schedulerHooks };
+    const o: CausalOptions = { ...opts, beforeRun: this.beforeRun, clusters: this.clusters.length > 0, ...(this.maxSliceNs !== undefined ? { maxSliceNs: this.maxSliceNs } : {}), ...this.schedulerHooks };
     return runCausal(this.chips, cut, o, this.onSlice, this.stats);
   }
 
@@ -298,6 +352,8 @@ export class Board {
       if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(cutLimitNs(cut, i), { cutEvents: true });
     }
     for (let i = 0; i < this.chips.length; i++) this.chips[i]!.settle(cutLimitNs(cut, i));
+    // the members of the clusters have indices above every chip: the cut excludes what they do at its time
+    for (const k of this.clusters) k.advanceTo(cut.timeNs);
   }
 
   // ------------------------------------------------------------ alignment (§7.2)
@@ -307,14 +363,20 @@ export class Board {
    * restored. A chip is saved the first time it RUNS in the phase (`beforeRun`); a sleeping chip that only idles to the limit (nothing of
    * its own before it) needs just its cycle counter. Chips that did not run in the phase stand where they stood.
    */
-  private phase: { timeNs: number; snaps: Array<MachineSnapshot | 'idle' | undefined>; idleCycles: number[] } | null = null;
+  private phase: { timeNs: number; snaps: Array<MachineSnapshot | 'idle' | undefined>; idleCycles: number[]; clusters: ClusterState[] } | null = null;
 
   private snapshotPhase(): void {
     if (this.scheduler !== 'causal' || this.chips.length < 2) {
       this.phase = null;
       return;
     }
-    this.phase = { timeNs: this.time, snaps: new Array<MachineSnapshot | 'idle' | undefined>(this.chips.length).fill(undefined), idleCycles: new Array<number>(this.chips.length).fill(0) };
+    // the clusters stand at the start of the phase (they are advanced to every cut and batch end); their outputs are not copied, a restore truncates them
+    this.phase = {
+      timeNs: this.time,
+      snaps: new Array<MachineSnapshot | 'idle' | undefined>(this.chips.length).fill(undefined),
+      idleCycles: new Array<number>(this.chips.length).fill(0),
+      clusters: this.clusters.map((k) => k.saveState()),
+    };
   }
 
   private readonly beforeRun = (i: number, limitNs: number): void => {
@@ -348,6 +410,10 @@ export class Board {
     else chip.loadState(snap);
     ph.snaps[i] = undefined; // it is in the state of the phase start again
     this.nets.truncateSource(i, ph.timeNs);
+    // a cluster that derived its outputs from what the chip produced since goes back too, it derives them again on demand
+    this.clusters.forEach((k, n) => {
+      if (k.dependsOn(i) && k.doneNs > ph.timeNs) k.restore(ph.clusters[n]!, ph.timeNs);
+    });
     this.outputs = this.outputs.filter((o) => !(o.chipId === chipId && o.timeNs >= ph.timeNs));
     this.stats.rollbacks++;
   }
@@ -368,7 +434,7 @@ export class Board {
         if (i === winner || i === exempt) continue;
         if (this.chips[i]!.progressNs() > cutLimitNs(cut, i) || this.chips[i]!.cpu.state === CpuState.HALTED) this.restoreChip(i);
       }
-      const out = runCausal(this.chips, cut, { frozenChip: winner, beforeRun: this.beforeRun }, this.onSlice, this.stats);
+      const out = runCausal(this.chips, cut, { frozenChip: winner, beforeRun: this.beforeRun, clusters: this.clusters.length > 0 }, this.onSlice, this.stats);
       if (out.kind === 'halted') {
         winner = out.chip;
         haltReason = out.haltReason;
@@ -390,6 +456,7 @@ export class Board {
         // sleeping chips idle up to the cut, so that their cycle counters do not depend on how the run was sliced
         for (const c of this.chips) if (c.cpu.state === CpuState.SLEEP) c.runUntilNs(end, { cutEvents: true });
         for (const c of this.chips) c.settle(end);
+        for (const k of this.clusters) k.advanceTo(end);
         this.time = end;
         this.nets.limitHistory(this.historyMax);
         return { reason: 'batch', timeNs: end };
@@ -767,6 +834,7 @@ export class Board {
   warnings(): WarningRecord[] {
     const out: WarningRecord[] = [];
     for (const c of this.chips) for (const w of c.warnings.records) if (w.timeNs < this.confirmedTimeNs) out.push(w);
+    for (const w of this.componentWarnings.records) if (w.timeNs < this.confirmedTimeNs) out.push(w);
     return out.sort((a, b) => a.timeNs - b.timeNs);
   }
 
@@ -784,9 +852,32 @@ export class Board {
   // ------------------------------------------------------------ snapshots
 
   /** Snapshot of every chip (the board is between batches, so this is a consistent cut). */
-  saveState(): { timeNs: number; chips: MachineSnapshot[]; components: unknown[]; stimuli: Record<string, unknown> } {
+  saveState(): BoardSnapshot {
     const stimuli: Record<string, unknown> = {};
     for (const [k, d] of this.stimuli) stimuli[k] = d.saveState();
-    return { timeNs: this.time, chips: this.chips.map((c) => c.saveState()), components: this.components.map((c) => c.saveState()), stimuli };
+    return {
+      timeNs: this.time,
+      chips: this.chips.map((c) => c.saveState()),
+      components: this.components.map((c) => c.saveState()),
+      clusters: this.clusters.map((k) => k.saveState({ histories: true })),
+      stimuli,
+    };
+  }
+
+  /**
+   * Restore a snapshot of this board (same configuration) taken by `saveState` between batches: the board continues exactly as the
+   * board it was taken from (§7.1). Stimuli of the UI that did not exist then are released.
+   */
+  loadState(s: BoardSnapshot): void {
+    this.chips.forEach((c, i) => c.loadState(s.chips[i]!));
+    this.components.forEach((c, i) => c.loadState(s.components[i]));
+    this.clusters.forEach((k, i) => k.loadState(s.clusters[i]!));
+    for (const [k, d] of this.stimuli) {
+      const st = s.stimuli[k];
+      if (st !== undefined) d.loadState(st as Parameters<BoundaryDriver['loadState']>[0]);
+      else d.history.clear();
+    }
+    this.time = s.timeNs;
+    this.phase = null;
   }
 }

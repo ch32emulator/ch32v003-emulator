@@ -8,6 +8,9 @@ export function describeBoard(b: Board): Record<string, string> {
       if ('saveState' in d) out[`net ${d.name}`] = JSON.stringify((d as unknown as { saveState(): unknown }).saveState());
     });
   });
+  b.clusters.forEach((k, i) => {
+    out[`cluster ${i}`] = JSON.stringify(k.saveState());
+  });
   b.chips.forEach((c) => {
     out[`chip ${c.config.chipId} cpu`] = JSON.stringify({ cycles: c.cpu.cycles, pc: c.cpu.pc, state: c.cpu.state, regs: Array.from(c.cpu.regs), mepc: c.cpu.mepc, mcause: c.cpu.mcause });
     out[`chip ${c.config.chipId} ram`] = Buffer.from(c.bus.ram8).toString('base64');

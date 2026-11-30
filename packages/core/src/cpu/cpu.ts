@@ -102,6 +102,8 @@ export interface CpuSnapshot {
   readonly exceptions?: number;
   readonly stallPc?: number;
   readonly stallBase?: number;
+  /** Start cycle of an instruction that waits for its fetch at the limit of the last run (0: none). */
+  readonly stallStart?: number;
 }
 
 /** A hot loop (`runFast`: instruction model, `runCal`: calibrated model; ZADANI.md §5.7). */
@@ -787,6 +789,7 @@ export class Cpu {
       exceptions: this.exceptions,
       stallPc: this.stallPc,
       stallBase: this.stallPc >= 0 ? this.stallBase : 0,
+      stallStart: this.stallStart,
     };
   }
 
@@ -822,6 +825,8 @@ export class Cpu {
     this.exceptions = s.exceptions ?? 0;
     this.stallPc = s.stallPc ?? -1;
     this.stallBase = s.stallBase ?? 0;
+    // the start of an instruction that waits for its fetch at the limit of the last run (a restored chip must not keep the value of a later run)
+    this.stallStart = s.stallStart ?? 0;
     // (the timing model state is restored by the machine)
     // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
     this.bus.cache.clear();

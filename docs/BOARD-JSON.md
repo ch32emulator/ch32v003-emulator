@@ -46,11 +46,14 @@ Hodnota sítě: silný budič (push-pull, součástka) převáží slabý (pull-
 | `button` | `a` | `to`: `gnd` (výchozí) / `vdd` | tlačítko (spínač) mezi `a` a GND / VDD; stisknuté budí silně, uvolněné nic. Stav z UI přes deník vstupů, mění se na hranici dávky (§6.6) |
 | `led` | `a` (anoda) | `color` | jen vizualizace (jas = podíl posledních 50 ms ve stavu 1); nebudí síť |
 | `generator` | `out` | `waveform` | silný budič, čistá funkce času desky |
+| `gate` | `a` (vstup), `y` (výstup) | `fn`: `buf` (výchozí) / `not`, `delayNs` (celé ≥ 1, výchozí 10) | hradlo se zpožděním (transportní: kratší puls projde zpožděný), výstup push-pull. Součástka s chováním (Q-013): dopočítává se na požádání ve shluku |
 
 `generator.waveform`:
 
 - `{ "kind": "square", "periodNs": 1000000, "duty": 50, "offsetNs": 0, "startLevel": 0 }`: perioda v celých ns (≥ 2), `duty` v % (0–100 bez mezí) je podíl periody v úrovni `startLevel`, před `offsetNs` je opačná úroveň;
 - `{ "kind": "edges", "initial": 0, "edges": [{ "tNs": 100000, "level": 1 }, …], "repeatNs": 0 }`: deterministický seznam hran (časy rostoucí, celé ns), volitelné opakování po `repeatNs`.
+
+**Součástky s chováním** (`gate`, od M13 zařízení I2C / SPI): součástky spojené sítěmi, které samy budí, tvoří **shluk**. Plánovače desky ho nespouštějí; vrstva sítí ho posune na požádání, nejdál tam, kam jsou hotové historie jeho vstupů (`docs/CAUSAL.md`, Q-013). Reakce součástky na změnu vstupu nastane nejdřív o 1 ns později (zpoždění šíření).
 
 Pořadí událostí ve stejné nanosekundě určuje klíč `(čas, index, pořadí)` (§6.2): součástky mají indexy za čipy (N + pořadí v `components`), proto čtení čipu přesně v čase hrany generátoru hranu ještě nevidí.
 

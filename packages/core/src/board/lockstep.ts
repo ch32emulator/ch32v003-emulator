@@ -9,6 +9,7 @@
 import { CpuState } from '../cpu/cpu';
 import type { Machine, RunResult } from '../machine';
 import { TimeRangeError } from '../time/timebase';
+import { clusterOf } from '../components/cluster';
 
 /**
  * End of the slice (exclusive, board time in ns) in which chip `index` may run while the smallest key of the other chips is
@@ -35,9 +36,9 @@ export function cutLimitNs(cut: Cut, chip: number): number {
 }
 
 /**
- * Does another chip watch (EXTI, USART RX) a net that chip `m` drives? Then an edge written by `m` gives that chip work at once
- * (its key drops to the edge), so in lockstep `m` must not run ahead of it by more than one instruction (the reference does not
- * rely on horizons, §6.7).
+ * Does another chip watch (EXTI, USART RX) a net that chip `m` drives, directly or through a cluster of components with behaviour that
+ * reacts to `m` (Q-013)? Then an edge written by `m` gives that chip work at once (its key drops to the edge), so in lockstep `m` must
+ * not run ahead of it by more than one instruction (the reference does not rely on horizons, §6.7).
  */
 export function hasWatcher(chips: readonly Machine[], m: number): boolean {
   for (let i = 0; i < chips.length; i++) {
@@ -46,10 +47,35 @@ export function hasWatcher(chips: readonly Machine[], m: number): boolean {
     if (inputs.length === 0) continue;
     const nets = chips[i]!.nets.nets;
     for (const s of inputs) {
-      for (const d of nets[s.netId]!.drivers) if (d.source === m) return true;
+      for (const d of nets[s.netId]!.drivers) {
+        if (d.source === m) return true;
+        const c = clusterOf(d);
+        if (c !== null && c.dependsOn(m)) return true;
+      }
     }
   }
   return false;
+}
+
+/**
+ * End of the slice of chip `m` imposed by the clusters it watches (Q-013): it may execute what starts at the earliest possible change of
+ * an output of such a cluster (the members' indices are above every chip), not what comes after; `keys` are the keys of the chips (their
+ * earliest possible change in lockstep). Infinity: it watches no output of a cluster.
+ */
+export function clusterLimitNs(chips: readonly Machine[], m: number, keys: Float64Array): number {
+  const inputs = chips[m]!.sensitiveInputs();
+  if (inputs.length === 0) return Infinity;
+  const nets = chips[m]!.nets.nets;
+  let limit = Infinity;
+  for (const s of inputs) {
+    for (const d of nets[s.netId]!.drivers) {
+      const c = clusterOf(d);
+      if (c === null) continue;
+      const e = c.earliestNs(chips.length, (src) => keys[src]!);
+      if (e + 1 < limit) limit = e + 1;
+    }
+  }
+  return limit;
 }
 
 export interface LockstepOptions {
@@ -123,6 +149,8 @@ export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, o
         if (l < limit) limit = l;
       }
       if (limit > mt + 1 && hasWatcher(chips, m)) limit = mt + 1;
+      const cl = clusterLimitNs(chips, m, keys);
+      if (cl < limit) limit = cl < mt + 1 ? mt + 1 : cl;
       if (opts.maxSliceNs !== undefined && mt + opts.maxSliceNs < limit) limit = mt + opts.maxSliceNs;
       if (m === stepChip && chip.cpu.state === CpuState.SLEEP && mt + 1 < limit) limit = mt + 1; // a sleeping stepper wakes up, nothing more
       if (m === stepChip && chip.cpu.state !== CpuState.SLEEP) {

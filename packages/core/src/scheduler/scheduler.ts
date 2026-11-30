@@ -17,6 +17,11 @@ export interface SchedulerState {
 export class Scheduler {
   /** Cycle of the earliest event, `Infinity` when the queue is empty (read by the CPU loop). */
   nextCycle = Infinity;
+  /**
+   * Cycle of the event whose handler is running (Infinity: none). A handler that runs after the CPU went past its cycle (an instruction
+   * crossed it) still changes pins at the event's time: the progress of the chip must not claim more (`Machine.progressNs`).
+   */
+  runningCycle = Infinity;
 
   private n = 0;
   private cap = 64;
@@ -94,7 +99,12 @@ export class Scheduler {
       this.popTop();
       const h = this.handlers[kind];
       if (!h) throw new Error(`no handler registered for event kind ${kind}`);
-      h(cycle, target, payload); // may schedule further events
+      this.runningCycle = cycle;
+      try {
+        h(cycle, target, payload); // may schedule further events
+      } finally {
+        this.runningCycle = Infinity;
+      }
     }
     this.nextCycle = this.n > 0 ? this.cycleA[0]! : Infinity;
   }

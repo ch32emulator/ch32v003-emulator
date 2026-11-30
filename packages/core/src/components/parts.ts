@@ -6,6 +6,8 @@ import type { HistoryState } from '../nets/history';
 import type { NetDriver } from '../nets/driver';
 import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './component';
 import { AnalogSource } from './analog';
+import { ClusterDriver } from './cluster';
+import type { Behaviour, BehaviourHost } from './cluster';
 
 function str(spec: ComponentSpec, key: string, fallback: string): string {
   const v = spec[key];
@@ -187,6 +189,56 @@ export class Generator implements Component {
   loadState(): void {}
 }
 
+/**
+ * Logic gate with one input (`a`) and a push-pull output (`y`): a buffer (`fn: "buf"`) or an inverter (`fn: "not"`) with a propagation
+ * delay `delayNs` (≥ 1, transport delay: a pulse shorter than the delay passes delayed). The simplest component with behaviour (Q-013).
+ */
+export class Gate implements Behaviour {
+  readonly behaviour = true;
+  readonly type = 'gate';
+  readonly terminals = ['a', 'y'] as const;
+  readonly watched = ['a'] as const;
+  private readonly out: ClusterDriver;
+  constructor(
+    readonly id: string,
+    env: ComponentEnv,
+    readonly invert: boolean,
+    readonly delayNs: number,
+  ) {
+    if (!(Number.isInteger(delayNs) && delayNs >= 1)) throw new Error(`gate "${id}": delayNs must be an integer ≥ 1`);
+    this.out = new ClusterDriver(`${id}.y`, env.index);
+  }
+  driver(terminal: string): NetDriver | null {
+    return terminal === 'y' ? this.out : null;
+  }
+  private value(level: 0 | 1): number {
+    return (this.invert ? 1 - level : level) === 1 ? Drive.HIGH : Drive.LOW;
+  }
+  start(host: BehaviourHost): void {
+    host.schedule(host.timeNs, 0, this.value(host.level('a')));
+  }
+  onNetChange(host: BehaviourHost, _terminal: string, level: 0 | 1): void {
+    host.schedule(host.timeNs + this.delayNs, 0, this.value(level));
+  }
+  onEvent(host: BehaviourHost, _kind: number, arg: number): void {
+    host.drive('y', arg);
+  }
+  reactionNs(): number {
+    return this.delayNs;
+  }
+  view(): ComponentView {
+    return { id: this.id, type: this.type, props: { fn: this.invert ? 'not' : 'buf', delayNs: this.delayNs } };
+  }
+  saveBehaviour(): unknown {
+    return null;
+  }
+  loadBehaviour(): void {}
+  saveState(): unknown {
+    return null; // the cluster saves the state (Board.saveState → clusters)
+  }
+  loadState(): void {}
+}
+
 /** Create a component from its `board.json` entry. */
 export function createComponent(spec: ComponentSpec, env: ComponentEnv): Component {
   switch (spec.type) {
@@ -204,6 +256,11 @@ export function createComponent(spec: ComponentSpec, env: ComponentEnv): Compone
       return new Generator(spec.id, env, spec);
     case 'analog':
       return new AnalogSource(spec.id, env, spec);
+    case 'gate': {
+      const fn = str(spec, 'fn', 'buf');
+      if (fn !== 'buf' && fn !== 'not') throw new Error(`gate "${spec.id}": "fn" must be "buf" or "not"`);
+      return new Gate(spec.id, env, fn === 'not', num(spec, 'delayNs', 10));
+    }
     default:
       throw new Error(`unknown component type "${spec.type}" (component "${spec.id}")`);
   }
