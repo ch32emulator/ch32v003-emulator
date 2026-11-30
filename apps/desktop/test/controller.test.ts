@@ -182,3 +182,39 @@ describe('BoardController: pins and components', () => {
     expect(replies.map((e) => e.type)).toEqual(['error', 'error']);
   });
 });
+
+describe('BoardController: I2C devices (M13)', () => {
+  it('a value of a generic device set from the UI reaches the firmware; an SSD1306 publishes its picture', () => {
+    const board = new Board({
+      chips: [{ chipId: 'chip0' }],
+      components: [
+        { id: 'sensor', type: 'i2c-device', address: 0x40, registers: { '0': 0xa5 }, values: [{ name: 'temp', reg: 0x10, bytes: 2, value: 1234 }] },
+        { id: 'pu_sda', type: 'pullup' },
+        { id: 'pu_scl', type: 'pullup' },
+      ],
+      nets: [
+        { id: 'SDA', pins: ['chip0.PC1', 'sensor.sda', 'pu_sda.a'] },
+        { id: 'SCL', pins: ['chip0.PC2', 'sensor.scl', 'pu_scl.a'] },
+      ],
+    });
+    const f = fakeEnv(5, board);
+    const events: EmuEvent[] = [];
+    const c = new BoardController(board, f.env, (e) => events.push(e));
+    c.loadElf('chip0', fw('i2c_sensor_read.elf'), 'i2c_sensor_read.elf');
+    const last = <T extends EmuEvent['type']>(type: T): Extract<EmuEvent, { type: T }> => [...events].reverse().find((e) => e.type === type) as Extract<EmuEvent, { type: T }>;
+    c.handle({ type: 'setSpeed', mode: 'max' }, () => {});
+    c.handle({ type: 'run' }, () => {});
+    f.advance(f.wallNow() + 100);
+    expect(last('pins').components.find((x) => x.id === 'sensor')).toMatchObject({ type: 'i2c-device', props: { 'value:temp': 1234 } });
+    c.handle({ type: 'setDeviceValue', componentId: 'sensor', name: 'temp', value: 777 }, () => {});
+    f.advance(f.wallNow() + 300);
+    c.handle({ type: 'pause' }, () => {});
+    expect(last('pins').components.find((x) => x.id === 'sensor')).toMatchObject({ props: { 'value:temp': 777 } });
+    const text = events.filter((e) => e.type === 'console').map((e) => Buffer.from((e as { bytes: Uint8Array }).bytes).toString()).join('');
+    expect(text).toContain('value=777');
+    const replies: EmuEvent[] = [];
+    c.handle({ type: 'setDeviceValue', componentId: 'sensor', name: 'nope', value: 1 }, (e) => replies.push(e));
+    expect(replies.map((e) => e.type)).toEqual(['error']);
+  });
+});
+

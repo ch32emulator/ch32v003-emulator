@@ -49,10 +49,10 @@ Hodnota sítě: silný budič (push-pull, součástka) převáží slabý (pull-
 | `gate` | `a` (vstup), `y` (výstup) | `fn`: `buf` (výchozí) / `not`, `delayNs` (celé ≥ 1, výchozí 10) | hradlo se zpožděním (transportní: kratší puls projde zpožděný), výstup push-pull. Součástka s chováním (Q-013): dopočítává se na požádání ve shluku |
 | `i2c-device` | `scl`, `sda` | `address` (7 bit, 0x08–0x77), `size` (≤ 256), `registers` (`{"0x10": 85}` nebo pole od 0), `autoIncrement` (výchozí `true`), `values` (`[{ "name", "reg", "bytes" 1–4, "value", "order": "msb"/"lsb" }]`), `holdNs` (50), `stretchNs` (0) | obecné zařízení I2C s mapou registrů (docs/I2C.md); první zapsaný bajt je ukazatel registru, čtení od ukazatele; zdroje hodnot mění UI (`setDeviceValue`) |
 | `eeprom-24c02` | `scl`, `sda` | `address` (0x50–0x57), `writeCycleNs` (5 000 000), `data` (počáteční obsah, jinak 0xFF), `holdNs` | EEPROM 24C02: zápis bajtu a stránky (8 B), čtení aktuální, náhodné a sekvenční, ACK polling během cyklu zápisu |
-| `ssd1306-i2c` | `scl`, `sda` | `address` (0x3C / 0x3D), `holdNs` | OLED řadič SSD1306 na I2C (řídicí bajt Co, D/C#); obraz v UI (A-043) |
+| `ssd1306-i2c` | `scl`, `sda` | `address` (0x3C / 0x3D), `height` (řádky panelu 32 / 64, výchozí 64), `holdNs` | OLED řadič SSD1306 na I2C (řídicí bajt Co, D/C#); obraz v UI (A-043) |
 | `i2c-master` | `scl`, `sda` | `clockHz` (100 000), `startNs` (1 000 000), `script` (`[{ "address", "write": [..], "read": n, "delayNs" }]`), `repeat` | skriptovaný master I2C (protistrana čipu jako slave), respektuje natahování hodin |
 | `spi-device` | `sck`, `mosi`, `miso`, `cs` | `mode` (0–3), `size` (≤ 128), `registers`, `values` (jako `i2c-device`), `holdNs` (5) | obecné zařízení SPI (docs/SPI.md): příkazový bajt (bit 7 čtení, bity 6..0 registr) a data; MISO jen při CS = 0 |
-| `ssd1306-spi` | `sck`, `mosi`, `cs`, `dc`, `res` | `holdNs` | OLED řadič SSD1306 na 4vodičovém SPI (režim 0, D/C# s 8. bitem, RES# nízko = reset); obraz v UI |
+| `ssd1306-spi` | `sck`, `mosi`, `cs`, `dc`, `res` | `height` (32 / 64), `holdNs` | OLED řadič SSD1306 na 4vodičovém SPI (režim 0, D/C# s 8. bitem, RES# nízko = reset); obraz v UI |
 | `spi-master` | `sck`, `mosi`, `miso`, `cs` | `clockHz` (100 000), `mode`, `startNs`, `script` (`[{ "write": [..], "read": n, "delayNs" }]`), `repeat` | skriptovaný master SPI (protistrana čipu jako slave) |
 
 `generator.waveform`:

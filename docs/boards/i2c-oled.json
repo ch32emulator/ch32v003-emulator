@@ -12,7 +12,8 @@
     {
       "id": "oled",
       "type": "ssd1306-i2c",
-      "address": 60
+      "address": 60,
+      "height": 32
     },
     {
       "id": "pu_sda",

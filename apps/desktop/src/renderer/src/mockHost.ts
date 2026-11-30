@@ -86,6 +86,30 @@ const DEMOS: Record<string, { board: unknown; firmware: Record<string, string> }
       nets: [{ id: 'A7', pins: ['chip0.PD4', 'pot.out'] }],
     },
   },
+  oled: {
+    firmware: { chip0: 'i2c_oled.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'examples/i2c_oled: SSD1306 128×32 on I2C1 (M13)',
+      chips: [{ id: 'chip0' }],
+      components: [{ id: 'oled', type: 'ssd1306-i2c', height: 32 }, { id: 'pu_sda', type: 'pullup' }, { id: 'pu_scl', type: 'pullup' }],
+      nets: [{ id: 'SDA', pins: ['chip0.PC1', 'oled.sda', 'pu_sda.a'] }, { id: 'SCL', pins: ['chip0.PC2', 'oled.scl', 'pu_scl.a'] }],
+    },
+  },
+  sensor: {
+    firmware: { chip0: 'i2c_sensor_read.elf' },
+    board: {
+      formatVersion: 1,
+      name: 'firmware/i2c_sensor_read: a generic I2C device, the value "temp" set in the UI (M13)',
+      chips: [{ id: 'chip0' }],
+      components: [
+        { id: 'sensor', type: 'i2c-device', address: 0x40, registers: { '0': 0xa5 }, values: [{ name: 'temp', reg: 0x10, bytes: 2, value: 1234 }] },
+        { id: 'pu_sda', type: 'pullup' },
+        { id: 'pu_scl', type: 'pullup' },
+      ],
+      nets: [{ id: 'SDA', pins: ['chip0.PC1', 'sensor.sda', 'pu_sda.a'] }, { id: 'SCL', pins: ['chip0.PC2', 'sensor.scl', 'pu_scl.a'] }],
+    },
+  },
   button: {
     firmware: { chip0: 'button_input.elf' },
     board: {

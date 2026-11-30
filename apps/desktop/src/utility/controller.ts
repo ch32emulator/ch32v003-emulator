@@ -113,6 +113,10 @@ export class BoardController {
         b.setAnalog(c.componentId, c.volts);
         this.publishPins();
         break;
+      case 'setDeviceValue':
+        b.setDeviceValue(c.componentId, c.name, c.value);
+        this.publishPins();
+        break;
       case 'setPin':
         b.forcePin(c.chipId, c.pin, c.drive);
         this.publishPins();

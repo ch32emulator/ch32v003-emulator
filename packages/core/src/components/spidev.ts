@@ -7,7 +7,7 @@ import type { NetDriver } from '../nets/driver';
 import { ClusterDriver } from './cluster';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { ComponentEnv, ComponentSpec, ComponentView } from './component';
-import { Ssd1306Core } from './ssd1306';
+import { Ssd1306Core, panelHeight } from './ssd1306';
 import type { Ssd1306State } from './ssd1306';
 
 const EV_MISO = 1;
@@ -269,11 +269,12 @@ export class SpiGenericDevice extends SpiSlaveDevice {
  */
 export class Ssd1306Spi extends SpiSlaveDevice {
   readonly terminals = ['sck', 'mosi', 'cs', 'dc', 'res'] as const;
-  readonly core = new Ssd1306Core();
+  readonly core: Ssd1306Core;
   private reported: number[] = [];
 
   constructor(id: string, env: ComponentEnv, spec: ComponentSpec) {
     super(id, 'ssd1306-spi', env, spec, false, ['res', 'dc']);
+    this.core = new Ssd1306Core(panelHeight(spec));
   }
   protected onWord(rx: number, host: BehaviourHost): void {
     if (host.level('res') === 0) return;

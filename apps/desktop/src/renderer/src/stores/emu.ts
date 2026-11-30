@@ -125,6 +125,7 @@ export const useEmuStore = defineStore('emu', () => {
   const clearWarnings = (): void => send({ type: 'clearWarnings' });
   const setButton = (componentId: string, pressed: boolean): void => send({ type: 'setButton', componentId, pressed });
   const setAnalog = (componentId: string, volts: number): void => send({ type: 'setAnalog', componentId, volts });
+  const setDeviceValue = (componentId: string, name: string, value: number): void => send({ type: 'setDeviceValue', componentId, name, value });
   const setPin = (chipId: string, pin: string, drive: 'z' | '0' | '1'): void => send({ type: 'setPin', chipId, pin, drive });
   const loadBoard = (path: string): void => send({ type: 'loadBoard', path });
 
@@ -177,6 +178,6 @@ export const useEmuStore = defineStore('emu', () => {
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, waitingFor,
-    attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
+    attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

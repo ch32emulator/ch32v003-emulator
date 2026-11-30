@@ -78,3 +78,19 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 2. V pohledu na desku přetáhnout **posuvník** `pot` na ≈ 2,5 V: v následujících řádcích je `adc: 775`.
 3. Panel **Peripherals → ADC1** (live): `CTLR2 = ADON EXTSEL`, `RSQR3: SQ1 = 7`, `RDATAR = 0x0136` (310), po posuvníku 0x0307 (775); **DMA1** ukazuje nulové kanály.
 4. **Pause** a posuvník znovu: hodnota se projeví až po **Run** (od nejbližší hranice dávky).
+
+### Zařízení I2C / SPI a displej SSD1306 (M13, Q-014)
+
+- **Displej SSD1306** (`ssd1306-i2c`, `ssd1306-spi`) se v pohledu na desku kreslí jako panel (`OledDisplay.vue`, 2× zvětšený, `height` 32 / 64 řádků); obraz je obsah GDDRAM s nastavením displeje (zapnutí, inverze, kontrast, A1/C8 = vzpřímeně, A-043).
+- **Obecné zařízení** (`i2c-device`, `spi-device`): u každého zdroje hodnoty je číselné pole; změna posílá `setDeviceValue` (deník vstupů, platí od nejbližší hranice dávky).
+- **Skriptovaný master** (`i2c-master`, `spi-master`): počet transakcí a poslední přečtená data.
+- Panel **Peripherals** nabízí navíc **I2C1** a **SPI1**.
+- Ukázky: `?mock&demo=oled`, `?mock&demo=sensor`; desky `docs/boards/i2c-oled.json`, `i2c-sensor.json`, `i2c-eeprom.json`, `i2c-slave.json`, `spi-oled.json`, `spi-slave.json`, `spi-master-slave.json`.
+
+#### Kontrolní seznam ručního ověření M13 (Q-014)
+
+1. `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/i2c-oled.json pnpm dev`, **Run**: po ≈ 0,3 s je na panelu `oled` (128 × 32) binární vzor, po ≈ 2,2 s dvě úhlopříčky (X), dál čáry, kružnice, obrázek bomby, text; v konzoli `initializing i2c oled...done.` a názvy režimů. **Peripherals → I2C1** (live): `CTLR1 = PE ACK`, `CKCFGR: CCR = 1, DUTY, F/S = fast`, za běhu `STAR2: MSL BUSY TRA`.
+2. `EMU_BOARD=$PWD/docs/boards/spi-oled.json`: **Run**, po ≈ 0,3 s náhodný obraz 128 × 64, pak se mění (hra Life). **Peripherals → SPI1**: `CTLR1 = MSTR, BR = /2, SPE, SSI, SSM, BIDIOE, BIDIMODE`.
+3. `EMU_BOARD=$PWD/docs/boards/i2c-sensor.json`: v konzoli řádky `id=a5 value=1234 …`; u součástky `sensor` změnit **temp** na 777 (Enter / opustit pole): další řádky mají `value=777`.
+4. `EMU_BOARD=$PWD/docs/boards/i2c-slave.json`: LED `led` se střídavě rozsvěcuje a zhasíná (skriptovaný master zapisuje registr 0 = 1 / 0), u `master` roste počet transakcí a poslední čtení je `01 00 00` / `00 00 00`.
+5. `EMU_BOARD=$PWD/docs/boards/spi-master-slave.json` (dva čipy): v konzoli čipu `master` `spi 0: 00 41 be ef ok` … `done 5 ok`, v konzoli `slave` řádky `RX/MOSI(4): …`. **Warnings:** jen `W-CLK` (příklad `spi_slave` píše do SPI1 před zapnutím jeho hodin) a `A-015` (plovoucí piny čtené přes `INDR`).

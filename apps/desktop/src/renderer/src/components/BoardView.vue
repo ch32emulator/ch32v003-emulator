@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import OledDisplay from './OledDisplay.vue';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
@@ -28,6 +29,15 @@ const wiring = computed(() => {
 
 const ledColor = (c: { props: Readonly<Record<string, string | number | boolean>> }): string => String(c.props['color'] ?? 'red');
 const pressed = (c: { props: Readonly<Record<string, string | number | boolean>> }): boolean => c.props['pressed'] === true;
+/** Value sources of a generic I2C / SPI device (props `value:<name>`, M13). */
+const deviceValues = (c: { props: Readonly<Record<string, string | number | boolean>> }): Array<{ name: string; value: number }> =>
+  Object.entries(c.props)
+    .filter(([k]) => k.startsWith('value:'))
+    .map(([k, v]) => ({ name: k.slice(6), value: Number(v) }));
+const setValue = (id: string, name: string, ev: Event): void => {
+  const v = Number((ev.target as HTMLInputElement).value);
+  if (Number.isInteger(v) && v >= 0) emu.setDeviceValue(id, name, v);
+};
 </script>
 
 <template>
@@ -72,6 +82,20 @@ const pressed = (c: { props: Readonly<Record<string, string | number | boolean>>
           />
           <span class="mono small" data-testid="analog-volts">{{ Number(c.props['volts']).toFixed(2) }} V</span>
         </template>
+        <template v-else-if="c.type === 'ssd1306-i2c' || c.type === 'ssd1306-spi'">
+          <OledDisplay :pixels="String(c.props['pixels'] ?? '')" :width="Number(c.props['width'] ?? 128)" :height="Number(c.props['height'] ?? 64)" :on="c.props['on'] === true" :contrast="Number(c.props['contrast'] ?? 127)" />
+        </template>
+        <template v-else-if="deviceValues(c).length > 0">
+          <span class="mono small">{{ c.type }}<template v-if="c.props['address'] !== undefined"> 0x{{ Number(c.props['address']).toString(16) }}</template></span>
+          <label v-for="v in deviceValues(c)" :key="v.name" class="small value">
+            {{ v.name }}
+            <input type="number" min="0" step="1" :value="v.value" :data-testid="`device-value-${v.name}`" @change="setValue(c.id, v.name, $event)" />
+          </label>
+        </template>
+        <template v-else-if="c.type === 'i2c-master' || c.type === 'spi-master'">
+          <span class="mono small">{{ c.type }}: {{ c.props['transactions'] }} ×</span>
+          <span class="mono small" data-testid="master-last">{{ c.props['last'] }}</span>
+        </template>
         <span v-else class="mono small">{{ c.props['waveform'] ?? c.type }}</span>
         <span class="small muted">{{ c.id }}<template v-if="c.net"> → {{ c.net }}</template></span>
       </div>
@@ -100,4 +124,5 @@ const pressed = (c: { props: Readonly<Record<string, string | number | boolean>>
 .led { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--muted); box-shadow: 0 0 6px currentColor; }
 .push { min-width: 70px; }
 .push.on { background: var(--bad); color: #fff; }
+.value input { width: 80px; }
 </style>

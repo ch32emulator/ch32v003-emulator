@@ -8,7 +8,7 @@ import type { NetDriver } from '../nets/driver';
 import { ClusterDriver } from './cluster';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { ComponentEnv, ComponentSpec, ComponentView } from './component';
-import { Ssd1306Core } from './ssd1306';
+import { Ssd1306Core, panelHeight } from './ssd1306';
 import type { Ssd1306State } from './ssd1306';
 
 /** Events of the device base (subclasses use kinds ≥ 10, inputs from the UI ≥ 100). */
@@ -434,13 +434,14 @@ export class Eeprom24c02 extends I2cSlaveDevice {
  */
 export class Ssd1306I2c extends I2cSlaveDevice {
   readonly address: number;
-  readonly core = new Ssd1306Core();
+  readonly core: Ssd1306Core;
   private ctl = 0;
   private expectCtl = true;
   private reported: number[] = [];
 
   constructor(id: string, env: ComponentEnv, spec: ComponentSpec) {
     super(id, 'ssd1306-i2c', env, spec);
+    this.core = new Ssd1306Core(panelHeight(spec));
     this.address = num(spec, 'address', 0x3c);
     if (this.address !== 0x3c && this.address !== 0x3d) throw new Error(`ssd1306-i2c "${id}": address must be 0x3C or 0x3D`);
   }

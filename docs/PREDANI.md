@@ -1,6 +1,6 @@
-# Předání práce (stav po F5, rozpracováno: M11 a M12 uzavřené tagy, M13 nezačato, M14 částečně)
+# Předání práce (stav po F5, rozpracováno: M11 a M12 uzavřené tagy, M13 hotové bez tagu, M14 částečně)
 
-**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). `m13` a `m14` nejsou. M13 stojí na rozhodnutí Q-013 (součástky s vlastními událostmi v plánovačích desky) a nezačal. M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
+**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). `m13` a `m14` nejsou. **M13 je hotový** (všechna automatická kritéria), tag čeká na ruční ověření UI (Q-014). M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
 
 ## Co F5 přidala (kde to je)
 
@@ -11,6 +11,14 @@
 - **UI:** `PeripheralPanel.vue` + `peripherals/regmap.ts` (data: pole registrů TIM1, TIM2, DMA1, ADC1, IWDG, WWDG, FLASH, EXTI, AFIO; doplňuj s dalšími periferiemi; `regmap.test.ts` hlídá, že jdou `peekem` přečíst).
 - **Firmware:** `firmware/build.sh` staví příklady F5 (`tim*`, `input_capture`, `adc_*`, `dma_*`, `uart_tx_dma`, `usart_dma_rx_circular`, `iwdg`, `iwdg_fast`, `flashtest`), `multi/uart_ping` s `-DUSE_DMA=1`, `calibration3`.
 
+## M13: součástky s chováním, I2C1, SPI1 (kde to je)
+
+- **Shluky součástek** (`components/cluster.ts`, Q-013, `docs/CAUSAL.md`): součástky s chováním (`Behaviour`: `watched`, `start`, `onNetChange`, `onEvent`, `reactionNs`, `saveBehaviour`) spojené sítěmi tvoří shluk, který se dopočítává na požádání (`ClusterDriver.stateAt/validAt/coveredUntilNs/nextChangeAtOrAfter` → `Cluster.advanceTo`), nikdy dál, než jsou hotové historie jeho vstupů (`Board.inputCoveredNs`: běžící čip = jeho postup, spící čip nejvýš dolní mez času desky + 1). Horizonty: `Cluster.earliestNs` (další událost nebo reakce na nejdřívější změnu vstupu); lockstep: `clusterLimitNs`, `hasWatcher` přes shluk. Rollback: snímek shluku na začátku fáze (`Board.snapshotPhase/restoreChip`), řez a konec dávky shluk posunou (`normalizeAtCut`, `finishBatch`). `Board.loadState` (nové) obnoví celou desku.
+- **Události periferií mohou čekat** na zaostávající budič (`Scheduler.setSyncCheck`, CPU vrátí `NEED_SYNC`; pravidlo 1 pro „zpracování události periferie se odloží“). **`ChipContext.endSlice`**: periferie, která začne hlídat síť uprostřed úseku, úsek ukončí (horizonty se spočítají znovu). `NetSet.firstInvalid` přeskakuje vlastní budiče čtenáře. Čip, kterému po `needSync` klesl klíč na dluh u hrany ze shluku, není blokovaný (causal, lockstep).
+- **I2C1** (`peripherals/i2c.ts`, `docs/I2C.md`, A-042), **SPI1** (`peripherals/spi.ts`, `docs/SPI.md`, A-044), zařízení (`components/i2cdev.ts`, `spidev.ts`, `ssd1306.ts`, A-043), `Board.setDeviceValue` (deník `deviceValue`), UI: `OledDisplay.vue`, hodnoty zařízení v `BoardView.vue`, mapy registrů I2C1 / SPI1.
+- Firmwary: `i2c_sensor_read`, `i2c_eeprom`, `multi/i2c_master_slave` (+ `i2c_master.h`), `multi/spi_master_slave`; ch32fun `i2c_oled`, `i2c_slave`, `spi_oled`, `spi_slave`, `dma_spi` předpřeložené. Generátor `docs/boards/i2c-bus.gen.mjs` (1 master + n slave, test v `apps/cli`).
+- **Opraveno cestou:** snímek CPU nově ukládá `stallStart` (obnovený čip hlásil postup pozdějšího běhu); `Cpu.service` čte `runLimit` při každém průchodu.
+
 ## Pasti F5
 
 - **Chip s `FUNCONF_USE_HSE`** (`adc_fixed_fs`) potřebuje v testu `clock: { hseAvailable: true }`, jinak čeká na `HSERDY` věčně.
@@ -20,10 +28,14 @@
 - **ADC čtoucí digitální úroveň sítě buzené jiným čipem** není nezávislé na plánovači (A-026, `docs/ADC.md`): pro testy kauzální = lockstep použij analogový zdroj.
 - `iwdg` (originál) trvá 130 s testu (`EMU_SLOW=1`), výchozí test běží nad `iwdg_fast.elf`.
 - `RSTSCKR` při resetu watchdogem: `IWDGRSTF` (bit 29), `WWDGRSTF` (bit 30); SRAM přežije (A-027).
+- **Shluky a spící čipy:** spící čip hlásí pokrytí do své další události; vstupy shluku ho omezují dolní mezí času desky (`Board.inputCoveredNs`), jinak by shluk předběhl probuzení čipu jiným čipem. Nepoužívej `outputsFinalNs`-like zkratky (vyzkoušeno: dává špatné výsledky).
+- **Reakce slave periferií** (I2C, SPI) se plánují do pevného taktu hrana + synchronizace i tehdy, když je čip už za ním (vícetaktová instrukce): běží hned po ní se svým taktem, stejně jako každá událost uvnitř instrukce. Nepřesouvej je na aktuální takt (závislost na plánovači).
+- **Úrovně linek** při zapnutí slave / monitoru sběrnice se berou až při prvním pohledu do historie (`dFresh`): čtení v okamžiku zápisu CPU by viselo na zaostávajícím budiči.
+- Testy s ch32fun `spi_slave` potřebují profil `dev` (příklad tiskne `printf` bez `say`).
 
 ## Co zbývá z F5
 
-- **M13 celé** (I2C1, SPI1, modely zařízení, `i2c_sensor_read`, `i2c_master_slave`, `spi_master_slave`, příklady `i2c_oled`, `spi_oled`, `i2c_slave`, `spi_slave`): nejdřív rozhodnout Q-013. I2C a SPI čipu mohou vzniknout bez modelů zařízení (druhý čip jako protistrana). DMA požadavky SPI (kanály 2, 3) a I2C (6, 7) čekají na tyto periferie (`Dma.levels`).
+- **M13:** tag `m13` po ručním ověření (Q-014). Volitelné dekodéry I2C / SPI v logickém analyzátoru nejsou udělané. DMA `LAST` (NACK posledního bajtu I2C), SMBus, PEC a jednovodičový příjem SPI jsou nepodporované s varováním (A-042, A-044).
 - **M14 zbytek:** PWR (sleep, standby, AWU, PVD; `standby_autowake`, `standby_btn`), option bytes a systémová flash (`optionbytes`, `optiondata`, boot režim), úplné RCC (CSS, MCO na pin; `mco_clock_output`, `external_crystal` pokrytí), položka variací HSE (§6.8), test „apps/cli s pravidlem bez resetu watchdogem odhalí chybný firmware“, `docs/EXAMPLES.md` bez děr.
 - Kalibrace etapa 3: `calibration3` v emulátoru hotová, import (`scripts/calibration-import.mjs`) ji zatím neodvozuje, měření čeká (Q-012).
 - Měření fáze PC6 u `tim1_phase_shifted_pwm` (DMA je funkční, test chybí).

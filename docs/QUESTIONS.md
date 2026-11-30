@@ -15,6 +15,13 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-014: Ruční ověření displeje SSD1306, hodnot zařízení a panelů I2C1 / SPI1 v UI (M13)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Automaticky ověřeno (`i2c.test.ts`, `spi.test.ts`, `cluster.test.ts`, `controller.test.ts`, `apps/cli`): framebuffer SSD1306 po I2C i SPI, obraz panelu, čip jako slave proti skriptovanému masteru i druhému čipu, hodnota z UI (`setDeviceValue`) dojde do firmwaru, 24C02 s ACK pollingem, NACK, natahování hodin, 1 master + 10 slave, kauzální = lockstep, snímek uprostřed přenosu. UI v běžném prohlížeči (`?mock&demo=oled`: panel 128 × 32 ukazuje vzor a úhlopříčky; `?mock&demo=sensor`: změna `temp` na 777 se projeví ve výpisu). **Neověřeno** (agent v Electronu neklikal): totéž v aplikaci.
+- **Možnosti:** (a) projít „Kontrolní seznam ručního ověření M13“ v `docs/UI.md` (5 kroků, asi 15 minut); (b) schválit tag `m13` bez ruční části.
+- **Doporučení:** (a).
+- **Blokuje:** tag `m13`.
+
 ### Q-013: Návrh událostmi řízených součástek v plánovačích desky (M13: I2C / SPI zařízení)
 - **Stav:** zodpovězená 2026-11-30: zadavatel zvolil variantu (a″) „součástky jako tažené uzly ve shlucích“
 - **Rozhodnutí:** (a″), navržená po rešerši (QEMU a Renode modelují I2C transakčně, Wokwi na úrovni pinů s jednou globální frontou; PDES řízená poptávkou). Součástky s chováním propojené sítěmi, které samy budí, tvoří **shluk** s vlastní frontou událostí (data), serializovatelným stavem a lookaheadem. Plánovače desky je **nespouštějí**: vrstva sítí (`NetSet`) shluk posune (`advanceTo`) v pořadí klíčů `(t, N + pořadí, seq)` vždy, když se čte síť, kterou shluk budí, a to nejvýš tam, kam sahají historie jeho vstupů od čipů. Shluk tedy nikdy nepředbíhá své vstupy; čtení, na které ještě nejsou vstupy pokryté, vrací „neplatné“ a stávající `needSync` nechá zaostávající čip doběhnout. Etapa 1: horizonty konzervativně přes pokrytí historií shluku (plánovače beze změny), `hasWatcher` v lockstepu tranzitivně přes shluk. Etapa 2 (jen rychlost): shluk jako uzel LBTS v `computeHorizons` (E = min(vlastní příští událost, E vstupů + lookahead)). Rollback: snímek shluku na začátku fáze, při obnově čipu, který do shluku vede, se shluk vrátí a jeho historie zkrátí; dopočítá se znovu líně. `settle`/`normalizeAtCut` posunou shluky k řezu (kanonický stav). Popis v `docs/CAUSAL.md`.

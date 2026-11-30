@@ -35,8 +35,8 @@ function warnings(b: Board): string[] {
 }
 
 describe('examples/i2c_oled: SSD1306 on I2C', () => {
-  it('the display is initialized and the first test pattern (RAM[i] = i) is in its memory; no warnings', () => {
-    const b = oneChip('i2c_oled.elf', { type: 'ssd1306-i2c' });
+  it('the display is initialized and the first test pattern (RAM[i] = i) is in its memory and on the 128 × 32 panel; no warnings', () => {
+    const b = oneChip('i2c_oled.elf', { type: 'ssd1306-i2c', height: 32 });
     b.board.runUntilTime(300 * MS);
     expect(b.text('A')).toContain('initializing i2c oled...done.');
     expect(b.text('A')).toContain('buffer fill with binary');
@@ -46,8 +46,11 @@ describe('examples/i2c_oled: SSD1306 on I2C', () => {
     for (let i = 0; i < 512; i++) expect(oled.core.ram[i]).toBe(i & 0xff);
     const view = oled.view();
     expect(view.props['width']).toBe(128);
-    expect(view.props['height']).toBe(64);
-    expect(String(view.props['pixels']).length).toBe((128 * 64) / 4);
+    expect(view.props['height']).toBe(32);
+    expect(String(view.props['pixels']).length).toBe((128 * 32) / 4);
+    // the library sets A1 / C8 (upright on the module): panel row y, column x is bit y % 8 of RAM byte (y / 8) · 128 + x
+    const px = oled.core.pixels();
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 128; x++) expect(px[y * 128 + x]).toBe((((y >> 3) * 128 + x) & 0xff) >> (y & 7) & 1);
     expect(warnings(b.board)).toEqual([]);
   }, 120_000);
 

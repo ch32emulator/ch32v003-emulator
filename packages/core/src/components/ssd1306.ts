@@ -32,6 +32,13 @@ function argCount(cmd: number): number {
   }
 }
 
+/** `height` of an SSD1306 component in `board.json`: the rows of the panel, 32 or 64 (default). */
+export function panelHeight(spec: { readonly id: string; readonly [k: string]: unknown }): number {
+  const h = spec['height'] === undefined ? 64 : Number(spec['height']);
+  if (h !== 32 && h !== 64) throw new Error(`component "${spec.id}": "height" must be 32 or 64`);
+  return h;
+}
+
 export interface Ssd1306State {
   readonly ram: number[];
   readonly regs: number[];
@@ -199,20 +206,25 @@ export class Ssd1306Core {
     }
   }
 
+  /** Rows of the panel (32 or 64): the module, not the controller (`height` of the component). */
+  constructor(readonly panelHeight = 64) {}
+
   /**
-   * The picture as rows of pixels (row r, column x; 1 = lit): COM scan direction, segment remap, display offset, start line, multiplex ratio,
-   * inversion, entire display on, display off. Rows beyond the multiplex ratio stay dark.
+   * The picture of the panel as rows of pixels (row r, column x; 1 = lit). The panel is wired as on the common modules, for which the
+   * libraries set segment remap A1 and COM scan C8 (ch32fun `ssd1306.h`): with them the GDDRAM shows upright (RAM row r on panel row r);
+   * A0 mirrors the picture horizontally, C0 vertically (A-043). Start line and display offset shift the rows; rows beyond the multiplex
+   * ratio stay dark; inversion, entire display on and display off apply.
    */
   pixels(): Uint8Array {
-    const out = new Uint8Array(128 * 64);
+    const h = this.panelHeight;
+    const out = new Uint8Array(128 * h);
     if (!this.on) return out;
-    const rows = this.mux + 1;
-    for (let r = 0; r < rows; r++) {
-      // the row is driven by COM r (or COM mux − r with C8), which shows RAM row (r + offset + start) mod 64
-      const com = this.comRemap ? rows - 1 - r : r;
-      const ramRow = (com + this.startLine + this.offset) & 63;
+    for (let r = 0; r < h; r++) {
+      if (r > this.mux) continue;
+      const row = this.comRemap ? r : h - 1 - r;
+      const ramRow = (row + this.startLine + this.offset) & 63;
       for (let x = 0; x < 128; x++) {
-        const seg = this.segRemap ? 127 - x : x;
+        const seg = this.segRemap ? x : 127 - x;
         let v = (this.ram[(ramRow >> 3) * 128 + seg]! >> (ramRow & 7)) & 1;
         if (this.allOn) v = 1;
         if (this.invert) v ^= 1;
@@ -253,10 +265,10 @@ export class Ssd1306Core {
     this.pend = [...s.cmd];
   }
 
-  /** The picture for the UI: width, height (= multiplex ratio) and the rows packed 8 pixels per byte, as base64-free hex. */
+  /** The picture for the UI: width, height of the panel and the rows packed 8 pixels per byte (MSB = left pixel), as hex. */
   viewProps(): Record<string, string | number | boolean> {
     const px = this.pixels();
-    const rows = this.mux + 1;
+    const rows = this.panelHeight;
     let hex = '';
     for (let r = 0; r < rows; r++) {
       for (let x = 0; x < 128; x += 8) {
