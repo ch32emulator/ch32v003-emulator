@@ -41,7 +41,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 
 ### Kontrolní seznam ručního ověření M10 (zapsat výsledek do `docs/QUESTIONS.md`, Q-010)
 
-Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm dev` (`NO_SANDBOX=1` jen v terminálu bez povoleného `userns`); VS Code má v `.vscode/launch.json` konfigurace „board: chip A / B“ a `compounds` „board A + B“.
+Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm dev` (`EMU_NO_SANDBOX=1` jen v terminálu bez povoleného `userns`); VS Code má v `.vscode/launch.json` konfigurace „board: chip A / B“ a `compounds` „board A + B“.
 
 1. Hlavní okno ukazuje **dva čipy A a B**, dva dráty (`AB`, `BA`), v liště profil a semínko; **Run**: v konzolích obou čipů (přepínač čipů) přibývá text, v **logickém analyzátoru** (vybrat `AB`, `BA`) je vidět průběh UART a dekodér ukáže bajty `a`…`e`.
 2. VS Code, `compounds` z `docs/GDB.md`: **breakpoint v `USART1_IRQHandler` čipu A** → zastaví **celá deska**; panel čipu B v aplikaci ukazuje jeho **zdrojový řádek a registry ve stejném okamžiku** (stejný čas desky v hlavičkách obou panelů).
@@ -57,7 +57,7 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm dev
 
 ### Kontrolní seznam ručního ověření M11 (Q-011)
 
-Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
+Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
 
 1. **Run**, po ≈ 100 ms (firmware A čeká na `Delay_Ms(100)`) v panelu čipu A vybrat v **Peripherals** TIM1 a **live**: `CTLR1 = CEN`, `CNT` se mění, `CCER = CC1E CC1P CC1NE CC1NP`, `BDTR = DTG=… MOE` (hodnota DTG se mění po 20 ms), `CH1CVR = 5000`, `ATRLR = 10000`, `PSC = 9`.
 2. V **Logic analyzer** (**show**, zaškrtnout sítě `PWM` a `CH1N`, okno 10 ms): `PWM` má periodu 2,083 ms a střídu 50 %, `CH1N` je jeho doplněk s mezerou (mrtvá doba).
@@ -72,9 +72,9 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
 
 #### Kontrolní seznam ručního ověření M12 (zapsat do Q-011)
 
-Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
+Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 
 1. **Run**; po ≈ 100 ms se v konzoli objevují řádky `Count: N adc: 310` (1,0 V · 1023 / 3,3).
 2. V pohledu na desku přetáhnout **posuvník** `pot` na ≈ 2,5 V: v následujících řádcích je `adc: 775`.
-3. Panel **Peripherals → ADC1** (live): `CTLR2 = ADON EXTSEL`, `RSQR3: SQ1 = 7`, `RDATAR = 0x0307`; **DMA1** ukazuje nulové kanály.
+3. Panel **Peripherals → ADC1** (live): `CTLR2 = ADON EXTSEL`, `RSQR3: SQ1 = 7`, `RDATAR = 0x0136` (310), po posuvníku 0x0307 (775); **DMA1** ukazuje nulové kanály.
 4. **Pause** a posuvník znovu: hodnota se projeví až po **Run** (od nejbližší hranice dávky).
