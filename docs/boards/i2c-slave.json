@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "name": "examples/i2c_slave: the chip is the slave 0x09, a scripted master writes register 0 (LED on PA2) and reads back",
+  "name": "examples/i2c_slave: the chip is the slave 0x09; a scripted master switches register 0 (the LED on PA2) on and off every 500 ms and reads it back",
   "profile": "dev",
   "chips": [
     {
@@ -21,7 +21,8 @@
           "write": [
             0,
             1
-          ]
+          ],
+          "delayNs": 250000000
         },
         {
           "address": 9,
@@ -29,7 +30,7 @@
             0
           ],
           "read": 3,
-          "delayNs": 200000
+          "delayNs": 250000000
         },
         {
           "address": 9,
@@ -37,7 +38,7 @@
             0,
             0
           ],
-          "delayNs": 200000
+          "delayNs": 250000000
         },
         {
           "address": 9,
@@ -45,7 +46,7 @@
             0
           ],
           "read": 3,
-          "delayNs": 200000
+          "delayNs": 250000000
         }
       ]
     },

@@ -221,7 +221,23 @@ export class BoardController {
   /** Publish console output, chip states and warnings (all of them confirmed by the board). */
   publish(_force = true): void {
     this.lastPublish = this.now();
-    for (const o of this.board.takeConfirmedOutput()) this.broadcast({ type: 'console', chipId: o.chipId, timeNs: o.timeNs, bytes: o.bytes });
+    // one message per chip and publication: the debug printf delivers a line in many small pieces (Q-014)
+    const merged = new Map<string, { timeNs: number; parts: Uint8Array[]; size: number }>();
+    for (const o of this.board.takeConfirmedOutput()) {
+      let m = merged.get(o.chipId);
+      if (!m) merged.set(o.chipId, (m = { timeNs: o.timeNs, parts: [], size: 0 }));
+      m.parts.push(o.bytes);
+      m.size += o.bytes.length;
+    }
+    for (const [chipId, m] of merged) {
+      const bytes = new Uint8Array(m.size);
+      let k = 0;
+      for (const p of m.parts) {
+        bytes.set(p, k);
+        k += p.length;
+      }
+      this.broadcast({ type: 'console', chipId, timeNs: m.timeNs, bytes });
+    }
     for (const chip of this.board.chips) this.broadcast(this.chipState(chip.config.chipId!));
     this.publishPins();
     this.publishWarnings();

@@ -40,10 +40,22 @@ describe('chips store', () => {
     expect(s.current?.changedCsrs).toEqual(['mstatus']);
   });
 
+  it('console pieces do not touch the views one by one: they are collected and put in together (a chatty firmware saturated the window, Q-014)', async () => {
+    const s = useChipsStore();
+    s.onEvent(state({ chipId: 'chip0' }));
+    const before = s.views;
+    for (let i = 0; i < 1000; i++) s.onEvent({ type: 'console', chipId: 'chip0', timeNs: i, bytes: new TextEncoder().encode('id=a5 ') });
+    expect(s.views).toBe(before);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(s.views).not.toBe(before);
+    expect(s.current!.console.length).toBe(6000);
+  });
+
   it('the console keeps a bounded tail of whole lines (a chatty firmware must not grow it for ever, Q-011)', () => {
     const s = useChipsStore();
     const line = new TextEncoder().encode('capture 1 12345\n');
     for (let i = 0; i < 20_000; i++) s.onEvent({ type: 'console', chipId: 'chip0', timeNs: i, bytes: line });
+    s.flushConsole();
     const c = s.current!.console;
     expect(c.length).toBeLessThanOrEqual(100_000);
     expect(c.length).toBeGreaterThan(40_000);
@@ -56,6 +68,7 @@ describe('chips store', () => {
     const euro = new TextEncoder().encode('€');
     s.onEvent({ type: 'console', chipId: 'chip0', timeNs: 1, bytes: Uint8Array.of(0x41, euro[0]!) });
     s.onEvent({ type: 'console', chipId: 'chip0', timeNs: 2, bytes: Uint8Array.of(euro[1]!, euro[2]!, 0x0a) });
+    s.flushConsole();
     expect(s.current?.console).toBe('A€\n');
     s.clearConsole('chip0');
     expect(s.current?.console).toBe('');

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import OledDisplay from './OledDisplay.vue';
+import DeviceValueInput from './DeviceValueInput.vue';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
@@ -34,10 +35,6 @@ const deviceValues = (c: { props: Readonly<Record<string, string | number | bool
   Object.entries(c.props)
     .filter(([k]) => k.startsWith('value:'))
     .map(([k, v]) => ({ name: k.slice(6), value: Number(v) }));
-const setValue = (id: string, name: string, ev: Event): void => {
-  const v = Number((ev.target as HTMLInputElement).value);
-  if (Number.isInteger(v) && v >= 0) emu.setDeviceValue(id, name, v);
-};
 </script>
 
 <template>
@@ -87,10 +84,7 @@ const setValue = (id: string, name: string, ev: Event): void => {
         </template>
         <template v-else-if="deviceValues(c).length > 0">
           <span class="mono small">{{ c.type }}<template v-if="c.props['address'] !== undefined"> 0x{{ Number(c.props['address']).toString(16) }}</template></span>
-          <label v-for="v in deviceValues(c)" :key="v.name" class="small value">
-            {{ v.name }}
-            <input type="number" min="0" step="1" :value="v.value" :data-testid="`device-value-${v.name}`" @change="setValue(c.id, v.name, $event)" />
-          </label>
+          <DeviceValueInput v-for="v in deviceValues(c)" :key="v.name" :name="v.name" :value="v.value" @apply="(x: number) => emu.setDeviceValue(c.id, v.name, x)" />
         </template>
         <template v-else-if="c.type === 'i2c-master' || c.type === 'spi-master'">
           <span class="mono small">{{ c.type }}: {{ c.props['transactions'] }} ×</span>
@@ -124,5 +118,4 @@ const setValue = (id: string, name: string, ev: Event): void => {
 .led { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--muted); box-shadow: 0 0 6px currentColor; }
 .push { min-width: 70px; }
 .push.on { background: var(--bad); color: #fff; }
-.value input { width: 80px; }
 </style>

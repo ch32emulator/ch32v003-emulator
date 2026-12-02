@@ -21,6 +21,8 @@ export interface ChipView {
 }
 
 const CONSOLE_LIMIT = 100_000;
+/** Console text is put into the views at most this often (ms). */
+const CONSOLE_FLUSH_MS = 100;
 
 function emptyView(chipId: string): ChipView {
   return { chipId, info: null, lines: null, state: null, stopRegs: null, changedRegs: [], changedCsrs: [], stopCsrs: null, console: '' };
@@ -50,6 +52,31 @@ export const useChipsStore = defineStore('chips', () => {
     if (selected.value === null) selected.value = chipId;
   }
 
+  /** Console text received but not yet in the views (see `CONSOLE_FLUSH_MS`). */
+  const pending = new Map<string, string>();
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Put the collected console text into the views (one update for all chips). */
+  function flushConsole(): void {
+    if (flushTimer !== null) clearTimeout(flushTimer);
+    flushTimer = null;
+    if (pending.size === 0) return;
+    const next = views.value.slice();
+    for (const [chipId, text] of pending) {
+      let i = next.findIndex((v) => v.chipId === chipId);
+      if (i < 0) i = next.push(emptyView(chipId)) - 1;
+      let c = next[i]!.console + text;
+      if (c.length > CONSOLE_LIMIT) {
+        c = c.slice(c.length - CONSOLE_LIMIT / 2);
+        const nl = c.indexOf('\n');
+        if (nl >= 0) c = c.slice(nl + 1); // keep whole lines
+      }
+      next[i] = { ...next[i]!, console: c };
+    }
+    pending.clear();
+    views.value = next;
+  }
+
   function onEvent(e: EmuEvent): void {
     switch (e.type) {
       case 'chipInfo':
@@ -67,16 +94,10 @@ export const useChipsStore = defineStore('chips', () => {
       case 'console': {
         let d = decoders.get(e.chipId);
         if (!d) decoders.set(e.chipId, (d = new TextDecoder('utf-8')));
-        const text = d.decode(e.bytes, { stream: true });
-        update(e.chipId, (v) => {
-          let c = v.console + text;
-          if (c.length > CONSOLE_LIMIT) {
-            c = c.slice(c.length - CONSOLE_LIMIT / 2);
-            const nl = c.indexOf('\n');
-            if (nl >= 0) c = c.slice(nl + 1); // keep whole lines
-          }
-          return { ...v, console: c };
-        });
+        // a chatty firmware sends many small pieces: they are collected and put into the views at most every CONSOLE_FLUSH_MS (every
+        // change of `views` re-renders the panels of the chip; one per piece saturated the window, Q-014)
+        pending.set(e.chipId, (pending.get(e.chipId) ?? '') + d.decode(e.bytes, { stream: true }));
+        if (flushTimer === null) flushTimer = setTimeout(flushConsole, CONSOLE_FLUSH_MS);
         break;
       }
       case 'warnings':
@@ -95,6 +116,7 @@ export const useChipsStore = defineStore('chips', () => {
   }
 
   function clearConsole(chipId: string): void {
+    pending.delete(chipId);
     update(chipId, (v) => ({ ...v, console: '' }));
   }
 
@@ -105,7 +127,7 @@ export const useChipsStore = defineStore('chips', () => {
       .filter((n) => new Set(n.pins.map((p) => p.slice(0, p.indexOf('.')))).size >= 2),
   );
 
-  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, onEvent, clearConsole };
+  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, onEvent, clearConsole, flushConsole };
 });
 
 /**
