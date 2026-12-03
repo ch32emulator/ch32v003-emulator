@@ -1,6 +1,6 @@
-# Předání práce (stav po F5: M11–M13 uzavřené tagy, M14 hotový, tag `m14` čeká na pokyn)
+# Předání práce (stav po F5: tagy `m11`–`m14`, F5 uzavřena, další je F6)
 
-**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). **`m13` (fd8f5ff)** po ručním ověření Q-014 (2026-12-03). **M14 je hotový** (všechna automatická kritéria; M14 nemá v zadání ruční kontrolní seznam UI); tag `m14` není nastavený, čeká na pokyn zadavatele. Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
+**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). **`m13` (fd8f5ff)** po ručním ověření Q-014 (2026-12-03). **M14 je hotový a uzavřený tagem `m14`** (všechna automatická kritéria; M14 nemá v zadání ruční kontrolní seznam UI, Q-015 je měření a milník neblokuje). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
 
 ## Co F5 přidala (kde to je)
 
@@ -47,7 +47,7 @@
 ## Co zbývá z F5
 
 - **M13:** hotovo (tag `m13`). Volitelné dekodéry I2C / SPI v logickém analyzátoru nejsou udělané. DMA `LAST` (NACK posledního bajtu I2C), SMBus, PEC a jednovodičový příjem SPI jsou nepodporované s varováním (A-042, A-044).
-- **M14:** hotovo, tag `m14` čeká na pokyn. Nepodporováno s varováním nebo dokumentováno: ochrana proti čtení (debugger čte dál), `RST_MODE` (PD7 jako NRST), boot loader (A-045), zastavení hodin periferií ve standby, událost CSS do brzdového vstupu TIM1 (A-046, A-047). UI k M14: jen mapy registrů PWR, FLASH (OBR, WPR) v panelu Peripherals; `setChipVdd` a `failHse` nemají tlačítko (API desky, deník vstupů).
+- **M14:** hotovo (tag `m14`). Nepodporováno s varováním nebo dokumentováno: ochrana proti čtení (debugger čte dál), `RST_MODE` (PD7 jako NRST), boot loader (A-045), zastavení hodin periferií ve standby, událost CSS do brzdového vstupu TIM1 (A-046, A-047). UI k M14: jen mapy registrů PWR, FLASH (OBR, WPR) v panelu Peripherals; `setChipVdd` a `failHse` nemají tlačítko (API desky, deník vstupů).
 - **Q-015** (polarita `STANDBY_RST`, tovární option bytes) čeká na měření zadavatelem.
 - Kalibrace etapa 3: `calibration3` v emulátoru hotová, import (`scripts/calibration-import.mjs`) ji zatím neodvozuje, měření čeká (Q-012).
 - Měření fáze PC6 u `tim1_phase_shifted_pwm` (DMA je funkční, test chybí).
