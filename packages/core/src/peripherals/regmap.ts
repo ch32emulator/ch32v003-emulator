@@ -153,6 +153,19 @@ export const FLASH_MAP: PeriphDef = {
     r32('STATR', 0x0c, [f('BSY', 0), f('WRPRTERR', 4), f('EOP', 5), f('MODE', 14), f('LOCK', 15)]),
     r32('CTLR', 0x10, [f('PG', 0), f('PER', 1), f('MER', 2), f('OBPG', 4), f('OBER', 5), f('STRT', 6), f('LOCK', 7), f('OBWRE', 9), f('ERRIE', 10), f('EOPIE', 12), f('FLOCK', 15), f('FTPG', 16), f('FTER', 17), f('BUFLOAD', 18), f('BUFRST', 19)]),
     r32('ADDR', 0x14, [f('FAR', 0, 32)]),
+    r32('OBR', 0x1c, [f('OBERR', 0), f('RDPRT', 1), f('IWDG_SW', 2, 1, { 0: 'hardware IWDG', 1: 'software IWDG' }), f('STOP_RST', 3), f('STANDBY_RST', 4), f('RST_MODE', 5, 2, { 0: 'PD7 reset 128 µs', 1: 'PD7 reset 1 ms', 2: 'PD7 reset 12 ms', 3: 'PD7 is I/O' }), f('START_MODE', 7, 1, { 0: 'user flash', 1: 'boot loader' }), f('DATA0', 10, 8), f('DATA1', 18, 8)], 'loaded from the option bytes at the reset'),
+    r32('WPR', 0x20, [f('WPR', 0, 32)], 'bit = 0: the 1 KB sector is write protected; loaded at the reset'),
+  ],
+};
+
+export const PWR_MAP: PeriphDef = {
+  id: 'pwr', name: 'PWR', base: 0x40007000, trm: '2 PWR',
+  regs: [
+    r32('CTLR', 0x00, [f('PDDS', 1, 1, { 0: 'sleep', 1: 'standby' }), f('PVDE', 4), f('PLS', 5, 3, { 0: '2.85 / 2.7 V', 1: '3.05 / 2.9 V', 2: '3.3 / 3.15 V', 3: '3.5 / 3.3 V', 4: '3.7 / 3.5 V', 5: '3.9 / 3.7 V', 6: '4.1 / 3.9 V', 7: '4.4 / 4.2 V' })]),
+    r32('CSR', 0x04, [f('PVD0', 2, 1, { 0: 'VDD above', 1: 'VDD below' })]),
+    r32('AWUCSR', 0x08, [f('AWUEN', 1)]),
+    r32('AWUWR', 0x0c, [f('AWUWR', 0, 6)]),
+    r32('AWUPSC', 0x10, [f('AWUPSC', 0, 4, { 0: '÷1', 1: '÷1', 2: '÷2', 3: '÷4', 4: '÷8', 5: '÷16', 6: '÷32', 7: '÷64', 8: '÷128', 9: '÷256', 10: '÷512', 11: '÷1024', 12: '÷2048', 13: '÷4096', 14: '÷0x2800', 15: '÷0xF000' })]),
   ],
 };
 
@@ -183,7 +196,7 @@ export const SPI_MAP: PeriphDef = {
   ],
 };
 
-export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, I2C_MAP, SPI_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
+export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, I2C_MAP, SPI_MAP, PWR_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
 
 /** Decode `value` of `reg` into `[field name, field value, name of the value]`. */
 export function decodeReg(reg: RegDef, value: number): Array<readonly [string, number, string | undefined]> {

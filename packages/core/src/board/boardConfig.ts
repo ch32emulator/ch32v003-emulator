@@ -4,6 +4,7 @@
 import type { ComponentSpec } from '../components/component';
 import type { MachineConfig, RamInit } from '../machine';
 import type { ClockConfig } from '../peripherals/rcc';
+import type { OptionBytesConfig } from '../peripherals/optionbytes';
 import type { BoardConfig } from './board';
 import type { ProfileName } from './profiles';
 import { VARIATION_ITEMS } from './variations';
@@ -24,6 +25,8 @@ export interface ChipSpec {
   readonly strict?: boolean;
   /** Supply voltage in volts (ADC reference, A-024), default 3.3. */
   readonly vdd?: number;
+  /** Option bytes at power-on (M14): `{ rdpr, user, data0, data1, wrpr }`, every field a whole number; the factory state when absent. */
+  readonly optionBytes?: OptionBytesConfig;
   readonly ramInit?: RamInit;
   readonly debugHostDelayCycles?: number;
 }
@@ -96,12 +99,23 @@ export function parseBoardJson(data: unknown): BoardSpec {
     }
     const vdd = c['vdd'];
     if (vdd !== undefined && !(typeof vdd === 'number' && vdd >= 1.8 && vdd <= 5.5)) throw new BoardConfigError(`chip "${id}": vdd must be a voltage between 1.8 and 5.5`);
+    const ob = c['optionBytes'];
+    if (ob !== undefined) {
+      if (!isObj(ob)) throw new BoardConfigError(`chip "${id}": optionBytes must be an object`);
+      for (const [key, v] of Object.entries(ob)) {
+        if (!['rdpr', 'user', 'data0', 'data1', 'wrpr'].includes(key)) throw new BoardConfigError(`chip "${id}": unknown optionBytes setting "${key}"`);
+        const max = key === 'wrpr' ? 0xffff_ffff : 0xff;
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > max) throw new BoardConfigError(`chip "${id}": optionBytes.${key} must be a whole number 0…${max}`);
+      }
+    }
     const clock = c['clock'];
     if (clock !== undefined) {
       if (!isObj(clock)) throw new BoardConfigError(`chip "${id}": clock must be an object`);
       for (const [key, v] of Object.entries(clock)) {
         if (key === 'hseAvailable') {
           if (typeof v !== 'boolean') throw new BoardConfigError(`chip "${id}": clock.hseAvailable must be true or false`);
+        } else if (key === 'hseTolerancePpm') {
+          if (typeof v !== 'number' || !(v >= 0 && v <= 10_000)) throw new BoardConfigError(`chip "${id}": clock.hseTolerancePpm must be between 0 and 10000`);
         } else if (['hsiHz', 'hseHz', 'hsiStartupNs', 'hseStartupNs', 'pllStartupNs', 'lsiStartupNs'].includes(key)) {
           // frequencies are whole Hz (§6.2); start-up times whole nanoseconds
           if (typeof v !== 'number' || !Number.isInteger(v) || v <= 0 || v > 1e12) throw new BoardConfigError(`chip "${id}": clock.${key} must be a positive whole number`);
@@ -216,6 +230,7 @@ export function chipSpecToMachineConfig(c: ChipSpec): MachineConfig {
     ...(c.debuggerAttached !== undefined ? { debuggerAttached: c.debuggerAttached } : {}),
     ...(c.strict !== undefined ? { strict: c.strict } : {}),
     ...(c.vdd !== undefined ? { vdd: c.vdd } : {}),
+    ...(c.optionBytes !== undefined ? { optionBytes: c.optionBytes } : {}),
     ...(c.ramInit !== undefined ? { ramInit: c.ramInit } : {}),
     ...(c.debugHostDelayCycles !== undefined ? { debugHostDelayCycles: c.debugHostDelayCycles } : {}),
   };

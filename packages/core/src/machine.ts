@@ -30,6 +30,10 @@ import type { ClockConfig } from './peripherals/rcc';
 import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
 import { I2c } from './peripherals/i2c';
+import { Pwr } from './peripherals/pwr';
+import { Mco } from './peripherals/mco';
+import { OptionBytes, SystemFlash } from './peripherals/optionbytes';
+import type { OptionBytesConfig } from './peripherals/optionbytes';
 import { Spi } from './peripherals/spi';
 import { Tim, TIM1_DEF, TIM2_DEF } from './peripherals/tim';
 import { Dma } from './peripherals/dma';
@@ -69,10 +73,12 @@ export interface MachineConfig {
   ramSeed?: number;
   /** Supply voltage of the chip in volts (ADC reference and the level of a digital net read as an analog voltage, A-024); default 3.3. */
   vdd?: number;
+  /** Option bytes at power-on (the non-volatile settings, M14): the factory state, or this (`board.json` `optionBytes`). */
+  optionBytes?: OptionBytesConfig;
   /** Delay of the emulated debug host in chip cycles (ZADANI.md §8.1, A-018). */
   debugHostDelayCycles?: number;
   /** Variation mode of this chip (ZADANI.md §6.8): the items that are on (HSI and RAM are applied when the board is built). */
-  variations?: { readonly pllStartup?: boolean; readonly irqLatency?: boolean; readonly inputSync?: boolean; readonly debugHost?: boolean };
+  variations?: { readonly pllStartup?: boolean; readonly hseStartup?: boolean; readonly irqLatency?: boolean; readonly inputSync?: boolean; readonly debugHost?: boolean };
 }
 
 export type RunResult =
@@ -95,11 +101,13 @@ export interface MachineSnapshot {
   readonly peripherals: Record<string, unknown>;
   /** Order counter of the chip's net accesses (missing in snapshots from before M4). */
   readonly netSeq?: number;
+  /** Resets of the chip by source since power-on (M14: the CLI rule "no reset by a watchdog"). */
+  readonly resetCounts?: Record<string, number>;
   /** The warning log (snapshots of a board only). */
   readonly warnings?: WarningRecord[];
 }
 
-const RESET_SOURCE = { software: 1, watchdog: 2, wwdg: 3 } as const;
+const RESET_SOURCE = { software: 1, watchdog: 2, wwdg: 3, lowpower: 4 } as const;
 
 export class Machine {
   readonly config: Readonly<Required<Pick<MachineConfig, 'index' | 'seed'>>> & MachineConfig;
@@ -120,6 +128,11 @@ export class Machine {
   readonly exti: Exti;
   readonly usart: Usart;
   readonly i2c: I2c;
+  readonly pwr: Pwr;
+  readonly mco: Mco;
+  readonly optionBytes: OptionBytes;
+  /** Number of chip resets by source since power-on (`software`, `watchdog`, `wwdg`, `lowpower`), M14. */
+  resetCounts: Record<string, number> = { software: 0, watchdog: 0, wwdg: 0, lowpower: 0 };
   readonly spi: Spi;
   readonly tim1: Tim;
   readonly tim2: Tim;
@@ -167,6 +180,7 @@ export class Machine {
       seed: this.config.seed,
       index: this.config.index,
       pllStartup: v.pllStartup === true,
+      hseStartup: v.hseStartup === true,
       irqLatency: v.irqLatency === true,
       inputSync: v.inputSync === true,
       debugHost: v.debugHost === true,
@@ -195,6 +209,7 @@ export class Machine {
         this.usart?.onClockChange();
         this.i2c?.onClockChange();
         this.spi?.onClockChange();
+        this.pwr?.onClockChange();
         this.tim1?.onClockChange();
         this.tim2?.onClockChange();
         // a run that is limited by board time must end at the same instant under the new frequency
@@ -230,7 +245,8 @@ export class Machine {
     this.pfic = new Pfic(this.ctx);
     this.systick = new SysTick(this.ctx, this.pfic);
     this.rcc = new Rcc(this.ctx, clock);
-    this.flashRegs = new FlashRegs(this.ctx);
+    this.optionBytes = new OptionBytes(config.optionBytes);
+    this.flashRegs = new FlashRegs(this.ctx, this.optionBytes);
     const apb2 = () => this.rcc.apb2pcenr;
     this.gpio = { A: new Gpio(this.ctx, 'A', apb2), C: new Gpio(this.ctx, 'C', apb2), D: new Gpio(this.ctx, 'D', apb2) };
     this.afio = new Afio(this.ctx, apb2);
@@ -245,6 +261,10 @@ export class Machine {
     this.dma = new Dma(this.ctx, this.pfic, () => (this.rcc.ahbpcenr & 1) !== 0);
     this.adc = new Adc(this.ctx, this.pfic, apb2, () => (this.rcc.cfgr0Value >>> 11) & 31);
     this.iwdg = new Iwdg(this.ctx);
+    this.iwdg.onStart = () => this.rcc.forceLsi();
+    this.rcc.pfic = this.pfic;
+    this.pwr = new Pwr(this.ctx, this.pfic, this.exti, this.rcc, this.flashRegs, () => this.runningPeripherals());
+    this.mco = new Mco(this.ctx, this.rcc, this.gpio.C);
     this.wwdg = new Wwdg(this.ctx, this.pfic, () => (this.rcc.apb1pcenr & (1 << 11)) !== 0);
     this.adc.dma = this.dma;
     this.usart.dma = this.dma;
@@ -273,6 +293,7 @@ export class Machine {
       if ((a1 & (1 << 11)) !== 0) this.wwdg.reset();
       if ((a1 & (1 << 21)) !== 0) this.i2c.reset(); // I2C1RST (TRM 3.4.5)
       if ((a2 & (1 << 12)) !== 0) this.spi.reset(); // SPI1RST (TRM 3.4.4)
+      if ((a1 & (1 << 28)) !== 0) this.pwr.reset(); // PWRRST (TRM 3.4.5)
     });
     this.debugmod = new DebugModule(this.ctx);
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
@@ -283,7 +304,7 @@ export class Machine {
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = new Esig(FLASH_SIZE / 1024, uid);
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.i2c, this.spi, this.tim1, this.tim2, this.dma, this.adc, this.iwdg, this.wwdg, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
+    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.i2c, this.spi, this.optionBytes, new SystemFlash(this.ctx), this.pwr, this.tim1, this.tim2, this.dma, this.adc, this.iwdg, this.wwdg, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
     this.peripherals = [
       { key: 'pfic', p: this.pfic },
       { key: 'systick', p: this.systick },
@@ -296,6 +317,9 @@ export class Machine {
       { key: 'usart', p: this.usart },
       { key: 'i2c', p: this.i2c },
       { key: 'spi', p: this.spi },
+      { key: 'optionbytes', p: this.optionBytes },
+      { key: 'pwr', p: this.pwr },
+      { key: 'mco', p: this.mco },
       { key: 'tim1', p: this.tim1 },
       { key: 'tim2', p: this.tim2 },
       { key: 'dma', p: this.dma },
@@ -308,7 +332,7 @@ export class Machine {
     ];
 
     this.flashRegs.onLatency = (latency) => this.timing.setFlashLatency(latency);
-    this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : source === RESET_SOURCE.wwdg ? 'wwdg' : 'software'));
+    this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : source === RESET_SOURCE.wwdg ? 'wwdg' : source === RESET_SOURCE.lowpower ? 'lowpower' : 'software'));
     this.cpu.interruptAck = (n) => {
       this.pfic.onInterruptTaken(n);
       if (n === Irq.SWI) this.systick.onSwiTaken();
@@ -333,6 +357,7 @@ export class Machine {
         this.usart.onLocalChange();
         this.i2c.onLocalChange();
         this.spi.onLocalChange();
+        this.mco.refresh(); // PC4 may have become (or stopped being) the MCO pin
         this.tim1.onLocalChange();
         this.tim2.onLocalChange();
       };
@@ -463,7 +488,7 @@ export class Machine {
     this.cpu.reset();
     this.pfic.reset();
     this.systick.reset();
-    this.flashRegs.reset();
+    this.flashRegs.powerOn();
     this.exten.reset();
     this.afio.reset();
     this.exti.reset();
@@ -477,11 +502,26 @@ export class Machine {
     this.dma.reset();
     this.adc.reset();
     this.iwdg.reset();
+    if (this.flashRegs.iwdgHardware) this.iwdg.startHardware(); // IWDG_SW = 0 in the option bytes (M14)
     this.wwdg.reset();
+    this.pwr.reset();
+    this.mco.reset();
+    this.afterReset('power');
+  }
+
+  /** Reset-time rules that depend on the option bytes loaded by the flash controller (M14). */
+  private afterReset(source: string): void {
+    if (this.flashRegs.bootSelected(source)) {
+      // the boot loader is selected: it is not emulated, the chip waits in it like the real one waits for a programmer (A-045)
+      this.warnings.warn('W-BOOT', 'the boot loader area is selected (option byte START_MODE, or FLASH_STATR.MODE before a software reset): the boot loader is not emulated, the chip waits in it', this.config.chipId, 0);
+      this.cpu.sleepWfe = false;
+      this.cpu.state = CpuState.SLEEP;
+    }
   }
 
   /** Chip reset (SYSRESET, watchdog): SRAM, registers and the debug module data registers survive (A-027, A-020). */
-  resetChip(source: 'software' | 'watchdog' | 'wwdg' = 'software'): void {
+  resetChip(source: 'software' | 'watchdog' | 'wwdg' | 'lowpower' = 'software'): void {
+    this.resetCounts[source] = (this.resetCounts[source] ?? 0) + 1;
     this.sched.reset();
     this.cpu.reset();
     this.pfic.reset();
@@ -500,8 +540,36 @@ export class Machine {
     this.dma.reset();
     this.adc.reset();
     this.iwdg.reset();
+    if (this.flashRegs.iwdgHardware) this.iwdg.startHardware();
     this.wwdg.reset();
+    this.pwr.reset();
+    this.mco.reset();
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
+    this.afterReset(source);
+  }
+
+  /** Names of the peripherals that run now (for the standby warning: in hardware their clocks stop, in the model they go on, A-046). */
+  private runningPeripherals(): string[] {
+    const bit = (addr: number, mask: number): boolean => (this.bus.peek(addr, 4) & mask) !== 0;
+    const out: string[] = [];
+    if (bit(0x40012c00, 1)) out.push('TIM1');
+    if (bit(0x40000000, 1)) out.push('TIM2');
+    if (bit(0x4001380c, 1 << 13)) out.push('USART1');
+    if (bit(0x40012408, 1)) out.push('ADC1');
+    if (bit(0x40005400, 1)) out.push('I2C1');
+    if (bit(0x40013000, 1 << 6)) out.push('SPI1');
+    return out;
+  }
+
+  /** Change VDD of the chip (a board input at a batch boundary): ADC conversions and the PVD follow (M14). */
+  setVdd(volts: number): void {
+    this.ctx.vdd = volts;
+    this.pwr.onVddChange();
+  }
+
+  /** The HSE oscillator fails (a board input): the clock security system reacts (M14, TRM 3.3.6). */
+  failHse(): void {
+    this.rcc.failHse();
   }
 
   // ------------------------------------------------------------------ run
@@ -697,6 +765,7 @@ export class Machine {
       flash: baseFlashGeneration === this.bus.flashGeneration ? null : this.bus.flash8.slice(),
       peripherals,
       netSeq: this.netSeq.value,
+      resetCounts: { ...this.resetCounts },
       ...(opts.warnings === true ? { warnings: this.warnings.saveState() } : {}),
     };
   }
@@ -717,6 +786,7 @@ export class Machine {
     this.timing.loadState(s.timing);
     for (const { key, p } of this.peripherals) if (s.peripherals[key] !== undefined) p.loadState(s.peripherals[key]);
     this.netSeq.value = s.netSeq ?? 0;
+    this.resetCounts = { software: 0, watchdog: 0, wwdg: 0, lowpower: 0, ...s.resetCounts };
     if (s.warnings !== undefined) this.warnings.loadState(s.warnings);
     this.pfic.recompute();
   }

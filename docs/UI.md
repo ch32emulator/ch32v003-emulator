@@ -84,7 +84,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 - **Displej SSD1306** (`ssd1306-i2c`, `ssd1306-spi`) se v pohledu na desku kreslí jako panel (`OledDisplay.vue`, 2× zvětšený, `height` 32 / 64 řádků); obraz je obsah GDDRAM s nastavením displeje (zapnutí, inverze, kontrast, A1/C8 = vzpřímeně, A-043).
 - **Obecné zařízení** (`i2c-device`, `spi-device`): u každého zdroje hodnoty je číselné pole; změna posílá `setDeviceValue` (deník vstupů, platí od nejbližší hranice dávky).
 - **Skriptovaný master** (`i2c-master`, `spi-master`): počet transakcí a poslední přečtená data.
-- Panel **Peripherals** nabízí navíc **I2C1** a **SPI1**.
+- Panel **Peripherals** nabízí navíc **I2C1**, **SPI1** a (M14) **PWR**; **FLASH** ukazuje i `OBR` a `WPR` (načtené option bytes).
 - Ukázky: `?mock&demo=oled`, `?mock&demo=sensor`; desky `docs/boards/i2c-oled.json`, `i2c-sensor.json`, `i2c-eeprom.json`, `i2c-slave.json`, `spi-oled.json`, `spi-slave.json`, `spi-master-slave.json`.
 
 #### Kontrolní seznam ručního ověření M13 (Q-014)

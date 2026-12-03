@@ -107,6 +107,11 @@ export class Pfic implements Peripheral {
     return ((this.enabled[n >> 5]! >>> (n & 31)) & 1) !== 0;
   }
 
+  /** PFIC_SCTLR.SLEEPDEEP: with PWR_CTLR.PDDS the sleep is the standby (M14). */
+  get sleepDeep(): boolean {
+    return (this.sctlr & SCTLR_SLEEPDEEP) !== 0;
+  }
+
   /** An event reaches the core (EXTI event line, SETEVENT): wakes a WFE (manual 5.2). */
   signalEvent(): void {
     this.ctx.cpu.eventLatch = true;
@@ -300,7 +305,6 @@ export class Pfic implements Peripheral {
     } else if (off === 0xd10) {
       this.sctlr = value & (SCTLR_SLEEPONEXIT | SCTLR_SLEEPDEEP | SCTLR_WFITOWFE | SCTLR_SEVONPEND); // SETEVENT is a command, not a state
       if (value & SCTLR_SETEVENT) this.ctx.cpu.eventLatch = true; // sets the event register (manual 3.1 SCTLR bit 5)
-      if ((this.sctlr & SCTLR_SLEEPDEEP) !== 0) this.ctx.warn('W-SLEEPDEEP', 'PFIC_SCTLR.SLEEPDEEP is set: deep sleep behaves like sleep until the PWR peripheral exists (M14)');
       this.applySctlr();
       this.recompute();
       if (value & SCTLR_SYSRESET) this.ctx.requestReset('software'); // SYSRESET, no key (manual)

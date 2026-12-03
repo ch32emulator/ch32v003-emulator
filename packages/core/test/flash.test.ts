@@ -67,7 +67,7 @@ describe('erase and program', () => {
     r.run(20_000);
     expect(r.pk(FLASH + STATR) & (BSY | EOP)).toBe(EOP);
     r.w(FLASH + STATR, EOP);
-    expect(r.pk(FLASH + STATR)).toBe(0);
+    expect(r.pk(FLASH + STATR)).toBe(0x8000); // only the boot zone lock (bit 15) is left
   });
 
   it('standard erase of a 1 KB page (PER) and mass erase (MER)', () => {

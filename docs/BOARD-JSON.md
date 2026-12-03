@@ -66,6 +66,8 @@ Pořadí událostí ve stejné nanosekundě určuje klíč `(čas, index, pořad
 
 ## Vstupy z UI a deník
 
+VDD čipu (`setChipVdd(čip, V)`: reference ADC a PVD, M14) a selhání krystalu HSE (`failHse(čip)`: clock security system) se zapisují do deníku jako `{ kind: 'vdd', chipId, volts }` a `{ kind: 'hseFail', chipId }` a platí od nejbližší hranice dávky.
+
 Hodnota obecného zařízení (`setDeviceValue(componentId, name, value)`, M13) jde do deníku jako `{ kind: 'deviceValue', componentId, name, value }`; zařízení ji dostane jako svou událost na nejbližší hranici dávky.
 
 Tlačítko a vynucení pinu (`setButton`, `setPin`) dostanou čas **nejbližší hranice dávky** a jdou do deníku vstupů (§7.1): `{ kind: 'button', componentId, pressed }`, `{ kind: 'pin', chipId, pin, drive }`. Vynucení pinu je silný budič `0` / `1` (nebo `z` = pustit) navíc na síti pinu.
@@ -74,10 +76,11 @@ Tlačítko a vynucení pinu (`setButton`, `setPin`) dostanou čas **nejbližší
 
 - `id` čipů, součástek a sítí jsou jedinečné, členy sítě jsou existující piny (`PA1`–`PA2`, `PC0`–`PC7`, `PD0`–`PD7`) a vývody součástek, pin je nejvýš v jedné síti. Chyba je `BoardConfigError` s přesnou zprávou (např. `net "X": chip "c0" has no pin "PA5"`).
 - **Porty GDB**: výchozí `3333 + index čipu`; dva čipy na stejném portu (i výslovném a výchozím) jsou chyba.
-- `clock`: `hsiHz`, `hseHz` (celé Hz), `hseAvailable` (boolean), `hsiStartupNs`, `hseStartupNs`, `pllStartupNs`, `lsiStartupNs` (celé ns); neznámé nebo neceločíselné hodnoty jsou chyba. **Výslovné `hsiHz` má přednost před losovaným** (režim variací ho pak pro čip nelosuje).
+- `clock`: `hsiHz`, `hseHz` (celé Hz), `hseAvailable` (boolean), `hseTolerancePpm` (0…10000, výchozí 50), `hsiStartupNs`, `hseStartupNs`, `pllStartupNs`, `lsiStartupNs` (celé ns); neznámé nebo neceločíselné hodnoty jsou chyba. **Výslovné `hsiHz` má přednost před losovaným** (režim variací ho pak pro čip nelosuje). **`hseHz` je jmenovitá frekvence krystalu**: u čipu s oscilátorem (`hseAvailable`) a s položkou `hse` režimu variací se skutečná frekvence losuje jednou při zapnutí v `±hseTolerancePpm` (A-047); `hseTolerancePpm: 0` nebo vypnutá položka dá přesně `hseHz`.
+- `optionBytes` (M14): `{ "rdpr": 165, "user": 31, "data0": 255, "data1": 255, "wrpr": 4294967295 }`, každé pole celé číslo (`rdpr`, `user`, `data0`, `data1` 0…255, `wrpr` 0…2³²−1; WRPR3..0, bit k = 0: sektor k po 1 KB je chráněn proti zápisu). Chybějící pole mají tovární hodnotu (A-045). `user`: bit 0 `IWDG_SW` (0 = IWDG se spustí sám), bit 1 `STOP_RST`, bit 2 `STANDBY_RST` (0 = vstup do standby je reset), bity 4:3 `RST_MODE`, bit 5 `START_MODE` (1 = boot oblast). Co firmware do option bytes zapíše, platí od dalšího resetu.
 - `ramInit`: `{ "mode": "zero" }`, `{ "mode": "fill", "byte": n }`, `{ "mode": "random" }`.
 - UID každého čipu je výchozí odvozené z indexu (různé); jde ho zadat (`uid`).
 
 ## Režim variací (`variations`, §6.8)
 
-Profil `standalone` zapíná všechny položky, `dev` žádnou. `"variations": true | false` přepíše profil, `"items"` jednotlivé položky (`hsi`, `pllStartup`, `irqLatency`, `inputSync`, `debugHost`, `ram`; neuvedené zůstávají podle profilu), `"hsiRange"` volí rozsah HSI z datasheetu: `room` (0…70 °C, −1,2 … +1,6 %) nebo `full` (−40…85 °C, ±2,2 %). Rozsahy a zdroje: A-028. Vše se losuje z `seed` desky bezstavově (`draw`), takže stejné semínko je stejný běh; `Board.drawn` a `apps/cli` vypisují, co se vylosovalo (HSI každého čipu, semínko vzoru RAM).
+Profil `standalone` zapíná všechny položky, `dev` žádnou. `"variations": true | false` přepíše profil, `"items"` jednotlivé položky (`hsi`, `hse`, `pllStartup`, `hseStartup`, `irqLatency`, `inputSync`, `debugHost`, `ram`; neuvedené zůstávají podle profilu), `"hsiRange"` volí rozsah HSI z datasheetu: `room` (0…70 °C, −1,2 … +1,6 %) nebo `full` (−40…85 °C, ±2,2 %). Rozsahy a zdroje: A-028. Vše se losuje z `seed` desky bezstavově (`draw`), takže stejné semínko je stejný běh; `Board.drawn` a `apps/cli` vypisují, co se vylosovalo (HSI a případně HSE každého čipu, semínko vzoru RAM).

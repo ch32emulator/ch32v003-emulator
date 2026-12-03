@@ -1,0 +1,205 @@
+// MCO: the clock output on PC4 (TRM 3.3.5.4, RCC_CFGR0.MCO[2:0]; ZADANI.md §8.6, M14, A-047). MCO = 100 SYSCLK, 101 HSI, 110 HSE, 111 PLL output (doubled input); the pin must be an
+// alternate-function push-pull output (the examples `mco_clock_output` and `hsitrim` configure PC4 so). The signal has a 50 % duty cycle and tens of MHz: it is NOT made of events
+// (that would be 96 million per second) but is a pure function of board time, like the waveform generator: `McoDriver` keeps the list of SEGMENTS (start time, frequency, 0 = silent),
+// the level at a time follows from the edge times `E(k) = start + ceil(k · 0.5 s / f)`; the first half period is high. A segment starts whenever the frequency or the use of the pin
+// changes (the source, the clock behind it, the pin configuration). The extraction of the edges of a net for the UI (`forEachChange`) is limited to `MAX_EDGES` per call (A-047).
+import type { NetDriver } from '../nets/driver';
+import { Drive, compareKeys } from '../nets/history';
+import type { Net } from '../nets/netset';
+import type { ChipContext } from './context';
+import { AF_HIGH_Z } from './gpio';
+import type { Gpio } from './gpio';
+import type { Rcc } from './rcc';
+
+/** The edges of the MCO net handed out by one call of `forEachChange` (the picture of the logic analyzer needs far fewer, a longer window is cut here). */
+export const MAX_EDGES = 200_000;
+
+interface Segment {
+  /** Board time (ns) the segment starts, and the key order of its start. */
+  readonly t0: number;
+  readonly seq: number;
+  /** Frequency in Hz, 0: the pin is not driven by the MCO. */
+  readonly hz: number;
+}
+
+export class McoDriver implements NetDriver {
+  id = -1;
+  readonly name: string;
+  /** Segments in time order (the history of this driver, kept in the snapshot of the chip). */
+  segments: Segment[] = [];
+  /** `NetSet.truncateSource` cuts a driver that has a `history`: the model has none, the snapshot restores the list. */
+  constructor(
+    private readonly ctx: ChipContext,
+    readonly source: number,
+  ) {
+    this.name = `chip${source}.MCO`;
+  }
+
+  /** Edge `k` ≥ 1 of the segment starting at `t0` with frequency `hz` (ns). */
+  private static edge(t0: number, hz: number, k: number): number {
+    return t0 + Math.ceil((k * 5e8) / hz);
+  }
+
+  /** Number of edges up to and including time `t` (0 = in the first half period), exact against `edge`. */
+  private static edgesUpTo(t0: number, hz: number, t: number): number {
+    if (t < t0) return 0;
+    let k = Math.floor(((t - t0) * 2 * hz) / 1e9);
+    while (McoDriver.edge(t0, hz, k + 1) <= t) k++;
+    while (k > 0 && McoDriver.edge(t0, hz, k) > t) k--;
+    return k;
+  }
+
+  /** The segment in force for a read with key (t, index, seq) and the key rule of §6.2: a change at `t` is seen by a larger key only. */
+  private segmentAt(t: number, index: number, seq: number): Segment | null {
+    let found: Segment | null = null;
+    for (const s of this.segments) {
+      if (s.t0 < t || (s.t0 === t && compareKeys(s.t0, this.source, s.seq, t, index, seq) < 0)) found = s;
+      else break;
+    }
+    return found;
+  }
+
+  stateAt(t: number, index: number, seq: number): number {
+    const s = this.segmentAt(t, index, seq);
+    if (s === null || s.hz === 0) return Drive.Z;
+    // edges at time `t` itself are seen by larger keys only (a reader with a smaller index than the chip's sees them as past, §6.2 like the generator)
+    let n = McoDriver.edgesUpTo(s.t0, s.hz, t);
+    if (n > 0 && McoDriver.edge(s.t0, s.hz, n) === t && !(this.source < index || (this.source === index && seq > 0))) n--;
+    return (n & 1) === 0 ? Drive.HIGH : Drive.LOW;
+  }
+
+  validAt(t: number, index: number, seq: number): boolean {
+    return compareKeys(this.ctx.progressNs(), this.source, this.ctx.netSeq.value, t, index, seq) >= 0;
+  }
+
+  coveredUntilNs(): number {
+    return this.ctx.progressNs();
+  }
+
+  nextChangeAtOrAfter(t: number): number {
+    let best = Infinity;
+    for (let i = 0; i < this.segments.length; i++) {
+      const s = this.segments[i]!;
+      const end = i + 1 < this.segments.length ? this.segments[i + 1]!.t0 : Infinity;
+      if (s.t0 >= t) {
+        best = Math.min(best, s.t0);
+        break;
+      }
+      if (s.hz === 0 || end <= t) continue;
+      const e = McoDriver.edge(s.t0, s.hz, McoDriver.edgesUpTo(s.t0, s.hz, t - 1) + 1);
+      best = Math.min(best, e < end ? e : end);
+      break;
+    }
+    return best;
+  }
+
+  lastChangeAtOrBefore(): number {
+    return -1;
+  }
+
+  forEachChange(t0: number, t1: number, f: (t: number, index: number, seq: number) => void): void {
+    let count = 0;
+    for (let i = 0; i < this.segments.length && count < MAX_EDGES; i++) {
+      const s = this.segments[i]!;
+      if (s.t0 >= t1) break;
+      const end = Math.min(i + 1 < this.segments.length ? this.segments[i + 1]!.t0 : Infinity, t1);
+      if (s.t0 >= t0) {
+        f(s.t0, this.source, s.seq);
+        count++;
+      }
+      if (s.hz === 0) continue;
+      let k = McoDriver.edgesUpTo(s.t0, s.hz, Math.max(t0, s.t0) - 1) + 1;
+      for (; count < MAX_EDGES; k++) {
+        const e = McoDriver.edge(s.t0, s.hz, k);
+        if (e >= end) break;
+        if (e >= t0) {
+          f(e, this.source, 0);
+          count++;
+        }
+      }
+    }
+  }
+
+  trim(beforeNs: number): void {
+    // keep the segment in force at `beforeNs` and everything after it
+    let keep = 0;
+    for (let i = 0; i < this.segments.length; i++) if (this.segments[i]!.t0 <= beforeNs) keep = i;
+    if (keep > 0) this.segments.splice(0, keep);
+  }
+}
+
+export interface McoState {
+  segments: Array<{ t0: number; seq: number; hz: number }>;
+  attached: boolean;
+}
+
+export class Mco {
+  private driver: McoDriver | null = null;
+  private lastHz = -1;
+  private net: Net | null = null;
+
+  constructor(
+    private readonly ctx: ChipContext,
+    private readonly rcc: Rcc,
+    private readonly portC: Gpio,
+  ) {
+    rcc.mcoListeners.push(() => this.refresh());
+  }
+
+  /** PC4 is the pin of the MCO (TRM 3.3.5.4, table 7-x, ch32fun `mco_clock_output`). */
+  private static readonly PIN = 4;
+
+  /** Does the pin drive the MCO now (an AF push-pull output)? */
+  private pinReady(): boolean {
+    return this.portC.pinMode(Mco.PIN) === 'af';
+  }
+
+  /** The selection, the clock or the pin changed: a new segment when the output frequency changed. */
+  refresh(): void {
+    const hz = this.pinReady() ? this.rcc.mcoHz() : 0;
+    if (hz === this.lastHz) return;
+    this.lastHz = hz;
+    if (this.driver === null) {
+      if (hz === 0) return;
+      this.net = this.ctx.nets.pinNet(this.ctx.index, `PC${Mco.PIN}`);
+      this.driver = new McoDriver(this.ctx, this.ctx.index);
+      this.ctx.nets.attach(this.net, this.driver);
+    }
+    const t = this.ctx.keyTimeNs();
+    const segs = this.driver.segments;
+    const last = segs[segs.length - 1];
+    // a segment that begins at the very time of the previous one replaces it
+    const seq = this.ctx.netSeq.value++;
+    if (last !== undefined && last.t0 === t) segs.pop();
+    segs.push({ t0: t, seq, hz });
+    // the pin owns the output while the MCO is on: no warning, no idle level of a timer on it (a high-impedance level of its own)
+    this.portC.setAfLevel(Mco.PIN, hz > 0 ? AF_HIGH_Z : -1);
+  }
+
+  reset(): void {
+    this.lastHz = -1;
+    if (this.driver !== null) {
+      const t = this.ctx.keyTimeNs();
+      const segs = this.driver.segments;
+      if (segs.length > 0 && segs[segs.length - 1]!.hz !== 0) {
+        if (segs[segs.length - 1]!.t0 === t) segs.pop();
+        segs.push({ t0: t, seq: this.ctx.netSeq.value++, hz: 0 });
+      }
+    }
+  }
+
+  saveState(): McoState {
+    return { segments: this.driver === null ? [] : this.driver.segments.map((s) => ({ ...s })), attached: this.driver !== null };
+  }
+
+  loadState(state: unknown): void {
+    const s = state as McoState;
+    if (s.attached && this.driver === null) {
+      this.net = this.ctx.nets.pinNet(this.ctx.index, `PC${Mco.PIN}`);
+      this.driver = new McoDriver(this.ctx, this.ctx.index);
+      this.ctx.nets.attach(this.net, this.driver);
+    }
+    if (this.driver !== null) this.driver.segments = s.segments.map((x) => ({ ...x }));
+    this.lastHz = this.driver !== null && this.driver.segments.length > 0 ? this.driver.segments[this.driver.segments.length - 1]!.hz : -1;
+  }
+}

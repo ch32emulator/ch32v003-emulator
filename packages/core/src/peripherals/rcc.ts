@@ -1,11 +1,14 @@
 // RCC: clocks and resets (TRM chapter 3; ZADANI.md §8.1). Minimum for the ch32fun start:
 // oscillator/PLL ready flags with start-up delays in NANOSECONDS (converted to chip cycles
 // through the time base, so a frequency change cannot stretch them), clock switching,
-// HCLK computation and the peripheral clock enable registers (stored). Full RCC (HSE bypass,
-// CSS, MCO, reset flags handling) is M14.
+// HCLK computation and the peripheral clock enable registers (stored). M14 adds: HSE bypass (ready after 6 HSE cycles), the clock security system
+// (`failHse`: an HSE failure switches to the HSI, turns the HSE and the PLL off, sets CSSF and requests the NMI, TRM 3.3.6), the clock output MCO
+// (`mcoSource`, `mcoHz`; the pin is driven by `Mco`), the low-power reset flag (LPWRRSTF), the LSI that the IWDG forces on, the standby entry that stops the HSE and the PLL and puts
+// the system on the HSI (TRM 2.3.3, 3.4.1), and the variation of the HSE frequency and start-up time (§6.8).
 import { Peripheral32 } from '../bus/peripheral';
-import { EventKind } from './context';
+import { EventKind, Irq } from './context';
 import type { ChipContext } from './context';
+import type { Pfic } from './pfic';
 
 /**
  * RCC_CFGR0 reset value. ZADANI.md §5.8/§6.2/§8.1 state 0x00000020 (HPRE = 0010: HSI/3 = 8 MHz
@@ -43,6 +46,8 @@ export interface ClockConfig {
   hseHz: number;
   /** Does an HSE oscillator oscillate? When false HSERDY never comes (ZADANI.md §8.1). */
   hseAvailable: boolean;
+  /** Tolerance of the crystal in ppm: the range of the HSE frequency drawn by the variation mode (§6.8, A-028). */
+  hseTolerancePpm: number;
   /** Start-up times (datasheet 3.3.6: tSU(HSI) 10 µs, tSU(HSE) ≤ 2 ms, tSU(LSI) 80 µs; PLL: estimate, A-028). */
   hsiStartupNs: number;
   hseStartupNs: number;
@@ -54,6 +59,7 @@ export const DEFAULT_CLOCK: ClockConfig = {
   hsiHz: 24_000_000,
   hseHz: 24_000_000,
   hseAvailable: false,
+  hseTolerancePpm: 50,
   hsiStartupNs: 10_000,
   hseStartupNs: 2_000_000,
   pllStartupNs: 100_000,
@@ -72,6 +78,7 @@ export interface RccState {
   rstsckr: number;
   readyAt: { hsi: number; hse: number; pll: number; lsi: number };
   hclk: number;
+  lsiForced?: boolean;
 }
 
 const NOT_PENDING = -1;
@@ -93,6 +100,12 @@ export class Rcc extends Peripheral32 {
   /** Board time at which each source becomes ready, or NOT_PENDING. */
   private readyAt = { hsi: NOT_PENDING, hse: NOT_PENDING, pll: NOT_PENDING, lsi: NOT_PENDING };
   private hclk = 0;
+  /** The IWDG is running: the LSI is forced on and cannot be turned off (TRM 3.3.5.3). */
+  private lsiForced = false;
+  /** MCO selection or the clock behind it changed (the `Mco` unit follows, M14). */
+  readonly mcoListeners: Array<() => void> = [];
+  /** The NMI of the clock security system is requested through the PFIC (set by the machine). */
+  pfic: Pfic | null = null;
   /** Peripheral reset registers written (APB2PRSTR / APB1PRSTR value): a set bit holds the peripheral in reset (TRM 3.4.4, 3.4.5). */
   readonly resetListeners: Array<(apb2: number, apb1: number) => void> = [];
 
@@ -121,12 +134,94 @@ export class Rcc extends Peripheral32 {
     this.applyHclk();
   }
 
-  /** Chip reset (SYSRESET, watchdog): registers to reset values, the reset source flag is set. */
-  reset(source: 'software' | 'watchdog' | 'wwdg' | 'pin' = 'software'): void {
+  /** Chip reset (SYSRESET, watchdog, low-power management): registers to reset values, the reset source flag is set. */
+  reset(source: 'software' | 'watchdog' | 'wwdg' | 'pin' | 'lowpower' = 'software'): void {
     const flags = this.rstsckr & 0xfc000000;
     this.resetRegs();
-    this.rstsckr = flags | (source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : source === 'wwdg' ? 0x40000000 : 0x04000000);
+    const flag = source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : source === 'wwdg' ? 0x40000000 : source === 'lowpower' ? 0x80000000 : 0x04000000;
+    this.rstsckr = (flags | flag) >>> 0;
     this.applyHclk();
+    for (const f of this.mcoListeners) f();
+  }
+
+  /** LSI running (RSTSCKR.LSIRDY): the AWU and the IWDG count it. */
+  get lsiReady(): boolean {
+    return (this.rstsckr & 2) !== 0;
+  }
+
+  /** The IWDG started: the LSI is on and stays on until a reset (TRM 3.3.5.3). */
+  forceLsi(): void {
+    this.lsiForced = true;
+    if ((this.rstsckr & 1) === 0) {
+      this.rstsckr |= 1;
+      this.startup('lsi', this.clock.lsiStartupNs);
+    }
+  }
+
+  /** What the MCO pin shows: 0 = nothing, 4 = SYSCLK, 5 = HSI, 6 = HSE, 7 = PLL (TRM 3.4.2, MCO[2:0]). */
+  get mcoSource(): number {
+    const m = (this.cfgr0 >>> 24) & 7;
+    return m >= 4 ? m : 0;
+  }
+
+  /** Frequency of the MCO output in Hz (0: none; the HSE counts only while it is running; the PLL output is the doubled PLL input, TRM 3.3.5.4). */
+  mcoHz(): number {
+    switch (this.mcoSource) {
+      case 4: return this.sysclkHz();
+      case 5: return (this.ctlr & HSIRDY) !== 0 ? this.hsiFreq() : 0;
+      case 6: return (this.ctlr & HSERDY) !== 0 ? this.clock.hseHz : 0;
+      case 7: return (this.ctlr & PLLRDY) !== 0 ? (((this.cfgr0 >>> 16) & 1) !== 0 ? this.clock.hseHz * 2 : this.hsiFreq() * 2) : 0;
+      default: return 0;
+    }
+  }
+
+  private mcoChanged(): void {
+    for (const f of this.mcoListeners) f();
+  }
+
+  /** The standby stops the HSE and the PLL (HSEON, PLLON cleared by hardware) and the system clock is the HSI from the wake-up on (TRM 2.3.3, 3.4.1, 3.4.2). */
+  enterStandby(): void {
+    this.ctlr = (this.ctlr & ~(HSEON | HSERDY | PLLON | PLLRDY)) | HSION | HSIRDY;
+    for (const w of ['hse', 'pll'] as const) {
+      this.readyAt[w] = NOT_PENDING;
+      this.ctx.sched.cancel(this.kindOf(w));
+    }
+    this.cfgr0 &= ~0xf; // SW = SWS = HSI
+    this.applyHclk();
+    this.mcoChanged();
+  }
+
+  /**
+   * The HSE oscillator fails (a board input, `Board.failHse`): the clock security system, when it is on and the HSE was ready, turns the HSE off, switches the system clock to the HSI
+   * when it came from the HSE (directly or through the PLL, which is turned off), sets CSSF and requests the NMI (TRM 3.3.6). Without it only HSERDY drops (A-047).
+   */
+  failHse(): void {
+    if ((this.ctlr & HSEON) === 0) return;
+    const css = (this.ctlr & CSSON) !== 0 && (this.ctlr & HSERDY) !== 0;
+    this.ctlr &= ~(HSEON | HSERDY);
+    this.readyAt.hse = NOT_PENDING;
+    this.ctx.sched.cancel(EventKind.RCC_HSE_READY);
+    if (!css) {
+      this.ctx.warn('W-RCC-HSEFAIL', 'the HSE failed while the clock security system is off: the clock of the chip is not stopped in the model (A-047)');
+      this.mcoChanged();
+      return;
+    }
+    const viaHse = this.sysclkSource() === 1 || (this.sysclkSource() === 2 && ((this.cfgr0 >>> 16) & 1) !== 0);
+    if (viaHse) {
+      this.ctlr = (this.ctlr & ~(PLLON | PLLRDY)) | HSION | HSIRDY;
+      this.readyAt.pll = NOT_PENDING;
+      this.ctx.sched.cancel(EventKind.RCC_PLL_READY);
+      this.cfgr0 &= ~0xf;
+    } else if (((this.cfgr0 >>> 16) & 1) !== 0 && (this.ctlr & PLLON) !== 0) {
+      // the PLL fed by the HSE loses its input
+      this.ctlr &= ~(PLLON | PLLRDY);
+      this.readyAt.pll = NOT_PENDING;
+      this.ctx.sched.cancel(EventKind.RCC_PLL_READY);
+    }
+    this.intr |= 1 << 7; // CSSF
+    this.pfic?.setPending(Irq.NMI);
+    this.applyHclk();
+    this.mcoChanged();
   }
 
   private resetRegs(): void {
@@ -137,6 +232,7 @@ export class Rcc extends Peripheral32 {
     this.ahbpcenr = 0x14;
     this.apb2pcenr = this.apb1pcenr = 0;
     this.readyAt = { hsi: NOT_PENDING, hse: NOT_PENDING, pll: NOT_PENDING, lsi: NOT_PENDING };
+    this.lsiForced = false;
     for (const k of [EventKind.RCC_HSI_READY, EventKind.RCC_HSE_READY, EventKind.RCC_PLL_READY, EventKind.RCC_LSI_READY]) this.ctx.sched.cancel(k);
   }
 
@@ -172,6 +268,7 @@ export class Rcc extends Peripheral32 {
       this.ctx.setHclk(hz);
       this.rescheduleStartups(); // start-up times are real time: keep them when the frequency changes
     }
+    this.mcoChanged();
   }
 
   // ------------------------------------------------------------ start-up
@@ -207,6 +304,7 @@ export class Rcc extends Peripheral32 {
       case 'pll': this.ctlr |= PLLRDY; this.intr |= 1 << 4; break;
       case 'lsi': this.rstsckr |= 2; this.intr |= 1 << 0; break;
     }
+    this.mcoChanged(); // a source that was not running before may be on the MCO pin
   }
 
   /** The PLL locks after its input is stable (TRM 3.3.4). */
@@ -263,7 +361,7 @@ export class Rcc extends Peripheral32 {
       case 0x1c: this.apb1pcenr = value & 0x10200801; return;
       case 0x24: {
         if (value & (1 << 24)) this.rstsckr &= 0x03ffffff; // RMVF clears the reset flags
-        const lsion = value & 1;
+        const lsion = this.lsiForced ? 1 : value & 1; // the LSI cannot be turned off while the IWDG runs (TRM 3.3.5.3)
         if (lsion && !(this.rstsckr & 1)) this.startup('lsi', this.clock.lsiStartupNs);
         if (!lsion) this.rstsckr &= ~2;
         this.rstsckr = (this.rstsckr & ~1) | lsion;
@@ -275,6 +373,11 @@ export class Rcc extends Peripheral32 {
   private writeCtlr(value: number): void {
     const old = this.ctlr;
     let nv = (old & ~CTLR_WRITABLE) | (value & CTLR_WRITABLE);
+    // HSEBYP is written with HSEON = 0 (TRM 3.4.1, 3.3.2): a change while the HSE is on is ignored
+    if (((old ^ nv) & HSEBYP) !== 0 && (old & HSEON) !== 0) {
+      nv = (nv & ~HSEBYP) | (old & HSEBYP);
+      this.ctx.warn('W-RCC-HSEBYP', 'HSEBYP written while the HSE is on: ignored (clear HSEON first)');
+    }
     // HSI: "recommended not to turn off"; it cannot be switched off while it is SYSCLK or the PLL input.
     if ((value & HSION) === 0 && (old & HSION) !== 0) {
       if (this.sysclkSource() === 0 || (this.ctlr & PLLON) !== 0) {
@@ -287,7 +390,8 @@ export class Rcc extends Peripheral32 {
     if ((value & HSEON) !== 0 && (old & HSEON) === 0) {
       nv &= ~HSERDY;
       this.ctlr = nv;
-      if (this.clock.hseAvailable) this.startup('hse', this.clock.hseStartupNs); // otherwise HSERDY never comes (ZADANI.md §8.1)
+      // a crystal needs its start-up time (varied per switch-on, §6.8); an external clock at OSC_IN (HSEBYP) is ready after 6 HSE cycles (TRM 3.4.1); otherwise HSERDY never comes (§8.1)
+      if (this.clock.hseAvailable) this.startup('hse', (nv & HSEBYP) !== 0 ? Math.max(1, Math.round((6 * 1e9) / this.clock.hseHz)) : this.ctx.vary.hseStartupNs(this.ctx.keyTimeNs(), this.clock.hseStartupNs));
     } else if ((value & HSEON) === 0 && (old & HSEON) !== 0) {
       if (this.sysclkSource() === 1 || (this.sysclkSource() === 2 && ((this.cfgr0 >>> 16) & 1) !== 0)) {
         nv |= HSEON;
@@ -353,6 +457,7 @@ export class Rcc extends Peripheral32 {
       rstsckr: this.rstsckr,
       readyAt: { ...this.readyAt },
       hclk: this.hclk,
+      lsiForced: this.lsiForced,
     };
   }
 
@@ -368,6 +473,7 @@ export class Rcc extends Peripheral32 {
     this.apb1pcenr = s.apb1pcenr;
     this.rstsckr = s.rstsckr;
     this.readyAt = { ...s.readyAt };
+    this.lsiForced = s.lsiForced ?? false;
     this.hclk = s.hclk; // the time base is restored by the machine; events by the scheduler
   }
 }

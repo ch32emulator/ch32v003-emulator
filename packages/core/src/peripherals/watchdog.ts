@@ -35,6 +35,8 @@ export class Iwdg extends Peripheral32 {
   private running = false;
   private deadlineNs = Infinity;
   private updAt = -1;
+  /** The watchdog starts (key 0xCCCC, or by hardware at a reset): the LSI is forced on (M14, TRM 3.3.5.3). */
+  onStart: (() => void) | null = null;
 
   constructor(private readonly ctx: ChipContext) {
     super();
@@ -96,7 +98,7 @@ export class Iwdg extends Peripheral32 {
       case 0x00:
         if (v === KEY_UNLOCK) this.unlocked = true;
         else if (v === KEY_RELOAD) { this.unlocked = false; if (this.running) this.reload(); }
-        else if (v === KEY_START) { this.unlocked = false; this.running = true; this.reload(); }
+        else if (v === KEY_START) { this.unlocked = false; this.startNow(); }
         else this.unlocked = false;
         break;
       case 0x04:
@@ -107,6 +109,18 @@ export class Iwdg extends Peripheral32 {
         break;
       default: break;
     }
+  }
+
+  /** The watchdog runs from now on and cannot be stopped (only a reset does). */
+  private startNow(): void {
+    this.running = true;
+    this.onStart?.();
+    this.reload();
+  }
+
+  /** IWDG_SW = 0 in the option bytes: the watchdog starts by itself at the reset (TRM 16.5, M14). */
+  startHardware(): void {
+    this.startNow();
   }
 
   /** PVU / RVU are set while the new value crosses into the LSI domain: 3 LSI cycles (TRM 14.4.4). */

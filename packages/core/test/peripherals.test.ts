@@ -139,7 +139,8 @@ describe('FLASH registers', () => {
     w32(m, FLASH, 3);
     expect(m.warnings.records.some((w) => w.id === 'W-FLASH-LATENCY')).toBe(true);
     expect(r32(m, FLASH + 0x10)).toBe(0x8080);
-    expect(r32(m, FLASH + 0x1c) >>> 0).toBe(0x03fffffe);
+    // the factory option bytes (A-045): not read protected, USER = 0x1F (START_MODE 0), data bytes 0xFF → OBR = 0x03FFFF7C
+    expect(r32(m, FLASH + 0x1c) >>> 0).toBe(0x03ffff7c);
   });
 });
 

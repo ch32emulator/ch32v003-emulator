@@ -19,12 +19,12 @@ export interface ChipContext {
   /** HCLK changed: starts a new time-base segment at the current cycle (ZADANI.md §6.2, §5.11.5). */
   setHclk(hz: number): void;
   /** Reset the chip (SYSRESET) after the current instruction; `source` selects the reset flag. */
-  requestReset(source: 'software' | 'watchdog' | 'wwdg'): void;
+  requestReset(source: 'software' | 'watchdog' | 'wwdg' | 'lowpower'): void;
   /** Cycle at which `ns` nanoseconds from now have elapsed (exact, via the time base). */
   cycleAfterNs(ns: number): number;
   warn(id: string, message: string): void;
   /** Supply voltage VDD of the chip in volts (config `vdd`, A-024). */
-  readonly vdd: number;
+  vdd: number;
   /** Board time override for accesses made by a bus master other than the CPU (DMA): its transfer time instead of the instruction start (null: none). */
   busTimeNs: number | null;
   /** The nets of the board (the chip's pins are nets too, ZADANI.md §6.3). */
@@ -99,6 +99,8 @@ export const EventKind = {
   SPI1_RUN: 29,
   /** SPI1 slave: look at the history of SCK / NSS up to now and plan the next look (like EXTI_PLAN), M13. */
   SPI1_PLAN: 30,
+  /** PWR: the auto-wakeup counter reaches the window (M14). */
+  AWU_EVENT: 31,
 } as const;
 
 /** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */

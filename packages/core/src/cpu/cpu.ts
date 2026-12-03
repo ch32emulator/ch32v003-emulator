@@ -98,6 +98,9 @@ export interface CpuSnapshot {
   /** WFE event register and the kind of the current sleep (M6). */
   readonly eventLatch?: boolean;
   readonly sleepWfe?: boolean;
+  /** The core sleeps in standby (M14): only `standbyWake` wakes it. */
+  readonly standby?: boolean;
+  readonly standbyWake?: boolean;
   /** Number of synchronous exceptions taken so far (diagnostics: `emu --expect nofault`, M8). */
   readonly exceptions?: number;
   readonly stallPc?: number;
@@ -171,6 +174,14 @@ export class Cpu {
   sevOnPend = false;
   /** The current sleep was entered like a WFE (it is also woken by the event register). */
   sleepWfe = false;
+  /**
+   * The PWR peripheral calls this when the core goes to sleep (`wfi`, sleep on exit): SLEEPDEEP with PDDS is standby (M14, TRM 2.3.3).
+   * It sets `standby` when the core really enters it.
+   */
+  sleepHook: (() => void) | null = null;
+  /** The core is in standby: only the sources of `standbyWake` (EXTI event / interrupt, AWU) wake it, not pending interrupts of other peripherals. */
+  standby = false;
+  standbyWake = false;
   /** Number of interrupt entries so far and the PC of the last one (single-stepping counts entry + first instruction as one step). */
   irqEntries = 0;
   irqEntryPc = -1;
@@ -245,6 +256,8 @@ export class Cpu {
   reset(): void {
     this.pc = 0;
     this.state = CpuState.RUNNING;
+    this.standby = false;
+    this.standbyWake = false;
     this.haltReason = HaltReason.NONE;
     this.mie = this.mpie = this.mpop = this.mppop = 0;
     this.mtvec = this.mscratch = this.mepc = this.mcause = this.mtval = 0;
@@ -318,6 +331,10 @@ export class Cpu {
           if (this.eventLatch && (this.sleepWfe || this.sevOnPend)) this.eventLatch = false;
           this.state = CpuState.RUNNING;
           this.sleepWfe = false;
+          if (this.standby) {
+            this.standby = false;
+            this.standbyWake = false;
+          }
           this.cycles += this.timing.irqWakeCycles;
         } else {
           const next = this.sched.nextCycle;
@@ -341,6 +358,7 @@ export class Cpu {
 
   /** A sleeping core wakes on an enabled pending interrupt, or on the event register (WFE, or SEVONPEND). */
   wakeCondition(): boolean {
+    if (this.standby) return this.standbyWake;
     return this.wakePending || (this.irqPending && this.mie !== 0) || (this.eventLatch && (this.sleepWfe || this.sevOnPend));
   }
 
@@ -360,6 +378,7 @@ export class Cpu {
       return;
     }
     this.state = CpuState.SLEEP;
+    this.sleepHook?.();
   }
 
   private takeInterrupt(): void {
@@ -517,6 +536,7 @@ export class Cpu {
     if (this.mretHook?.(ended) === true) {
       this.sleepWfe = false;
       this.state = CpuState.SLEEP;
+      this.sleepHook?.();
     }
   }
 
@@ -791,6 +811,8 @@ export class Cpu {
       trapStack: [...this.trapStack],
       eventLatch: this.eventLatch,
       sleepWfe: this.sleepWfe,
+      standby: this.standby,
+      standbyWake: this.standbyWake,
       exceptions: this.exceptions,
       stallPc: this.stallPc,
       stallBase: this.stallPc >= 0 ? this.stallBase : 0,
@@ -827,6 +849,8 @@ export class Cpu {
     this.trapStack = s.trapStack ? [...s.trapStack] : [];
     this.eventLatch = s.eventLatch ?? false;
     this.sleepWfe = s.sleepWfe ?? false;
+    this.standby = s.standby ?? false;
+    this.standbyWake = s.standbyWake ?? false;
     this.exceptions = s.exceptions ?? 0;
     this.stallPc = s.stallPc ?? -1;
     this.stallBase = s.stallBase ?? 0;

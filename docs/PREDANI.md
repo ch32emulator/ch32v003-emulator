@@ -1,6 +1,6 @@
-# Předání práce (stav po F5, rozpracováno: M11 a M12 uzavřené tagy, M13 hotové bez tagu, M14 částečně)
+# Předání práce (stav po F5: M11–M13 uzavřené tagy, M14 hotový, tag `m14` čeká na pokyn)
 
-**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). `m13` a `m14` nejsou. **M13 je hotový a uzavřený tagem `m13`** (fd8f5ff, ruční ověření Q-014 prošlo 2026-12-03). M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
+**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). **`m13` (fd8f5ff)** po ručním ověření Q-014 (2026-12-03). **M14 je hotový** (všechna automatická kritéria; M14 nemá v zadání ruční kontrolní seznam UI); tag `m14` není nastavený, čeká na pokyn zadavatele. Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
 
 ## Co F5 přidala (kde to je)
 
@@ -19,6 +19,14 @@
 - Firmwary: `i2c_sensor_read`, `i2c_eeprom`, `multi/i2c_master_slave` (+ `i2c_master.h`), `multi/spi_master_slave`; ch32fun `i2c_oled`, `i2c_slave`, `spi_oled`, `spi_slave`, `dma_spi` předpřeložené. Generátor `docs/boards/i2c-bus.gen.mjs` (1 master + n slave, test v `apps/cli`).
 - **Opraveno cestou:** snímek CPU nově ukládá `stallStart` (obnovený čip hlásil postup pozdějšího běhu); `Cpu.service` čte `runLimit` při každém průchodu.
 
+## M14: PWR, option bytes, úplné RCC (kde to je)
+
+- **PWR** (`peripherals/pwr.ts`, A-046): standby = `SLEEPDEEP` + `PDDS` při `WFI`/`WFE` (`Cpu.sleepHook` → `Pwr.onSleep`, `Cpu.standby`/`standbyWake`: probudí jen EXTI a AWU), `Rcc.enterStandby` (HSE, PLL pryč, HSI), AWU (událost `AWU_EVENT`, čas v ns desky), PVD (`Board.setChipVdd`, `ChipContext.vdd` je teď měnitelné). `Exti.internalEdge/internalPulse` pro čáry 8 a 9. Ostatní periferie se ve standby **nezastavují** (varování `W-PWR-STANDBY`).
+- **Option bytes a FLASH** (`peripherals/optionbytes.ts`, `flashreg.ts`, A-045): blok na 0x1FFFF800 s inverzními kódy (energeticky nezávislý, ve snímku), načtení do `OBR`/`WPR` při každém resetu, programování `OBPG`/`OBER`, ochrana proti zápisu po sektorech 1 KB, ochrana proti čtení jen jako stav a pravidlo 0xA5, `IWDG_SW`, `STANDBY_RST`, boot režim (čip čeká, `W-BOOT`), systémová flash (0xFF). `board.json` `optionBytes`.
+- **RCC** (A-047): MCO (`peripherals/mco.ts`: `McoDriver` je funkce času, ne události), CSS + NMI (`Rcc.failHse`, `Board.failHse`), HSE bypass, LSI vynucené IWDG, `LPWRRSTF`, `RCC.mcoListeners`, variace HSE (`hse`, `hseStartup`, `clock.hseTolerancePpm`).
+- **CLI**: pravidlo `nowatchdogreset` (`Machine.resetCounts`), `docs/boards/wdg-margin.json` + `firmware/wdg_margin`.
+- **Firmware**: příklady `standby_*` (+ `_fast`), `optionbytes`, `optiondata`, `external_crystal`, `mco_clock_output` (+ `_fast`), `hsitrim`, `sysclk_config`, `multi/pin_pulser`, `wdg_margin`; **28 ostatních příkladů** je v `firmware/build.sh smoke` a v `examples-smoke.test.ts`; `docs/EXAMPLES.md` má všech 68 příkladů ch32fun.
+
 ## Pasti F5
 
 - **Chip s `FUNCONF_USE_HSE`** (`adc_fixed_fs`) potřebuje v testu `clock: { hseAvailable: true }`, jinak čeká na `HSERDY` věčně.
@@ -26,6 +34,9 @@
 - Pořadí v témže taktu časovače: aktualizace → porovnání → mrtvá doba → hrany vstupů; čtení registru nejdřív dožene časovou osu (`process`), proto jsou výsledky nezávislé na plánovači. `Tim.cntAt` (peek) sleduje i nezpracované aktualizace.
 - Vypnutý kanál TIM1 v režimu PWM s `MOE` = 0 drží výstup na 0, ale `pinLevel` volá `OISx` jen s `OSSI`.
 - **ADC čtoucí digitální úroveň sítě buzené jiným čipem** není nezávislé na plánovači (A-026, `docs/ADC.md`): pro testy kauzální = lockstep použij analogový zdroj.
+- **Standby a příklady:** program po probuzení znovu zavolá `WFI` s nastaveným `SLEEPDEEP` + `PDDS`, takže čip je vzápětí zase ve standby: v testech sleduj čítač probuzení (registr / výpis), ne `cpu.standby`. Smyčka `Delay_Ms(5000)` originálů stojí minuty testu (≈ 0,06× reálného času), proto varianty `_fast` (`EMU_SLOW=1` pro originál).
+- **Varování se z `Board.warnings()` uvolňují až po potvrzeném čase:** v testu nejdřív `run` kousek dopředu.
+- **`ChipContext.vdd` je měnitelné** (`Machine.setVdd`); ADC čte hodnotu při převodu: měň ji jen na hranici dávky (`Board.setChipVdd`).
 - `iwdg` (originál) trvá 130 s testu (`EMU_SLOW=1`), výchozí test běží nad `iwdg_fast.elf`.
 - `RSTSCKR` při resetu watchdogem: `IWDGRSTF` (bit 29), `WWDGRSTF` (bit 30); SRAM přežije (A-027).
 - **Shluky a spící čipy:** spící čip hlásí pokrytí do své další události; vstupy shluku ho omezují dolní mezí času desky (`Board.inputCoveredNs`), jinak by shluk předběhl probuzení čipu jiným čipem. Nepoužívej `outputsFinalNs`-like zkratky (vyzkoušeno: dává špatné výsledky).
@@ -36,7 +47,8 @@
 ## Co zbývá z F5
 
 - **M13:** hotovo (tag `m13`). Volitelné dekodéry I2C / SPI v logickém analyzátoru nejsou udělané. DMA `LAST` (NACK posledního bajtu I2C), SMBus, PEC a jednovodičový příjem SPI jsou nepodporované s varováním (A-042, A-044).
-- **M14 zbytek:** PWR (sleep, standby, AWU, PVD; `standby_autowake`, `standby_btn`), option bytes a systémová flash (`optionbytes`, `optiondata`, boot režim), úplné RCC (CSS, MCO na pin; `mco_clock_output`, `external_crystal` pokrytí), položka variací HSE (§6.8), test „apps/cli s pravidlem bez resetu watchdogem odhalí chybný firmware“, `docs/EXAMPLES.md` bez děr.
+- **M14:** hotovo, tag `m14` čeká na pokyn. Nepodporováno s varováním nebo dokumentováno: ochrana proti čtení (debugger čte dál), `RST_MODE` (PD7 jako NRST), boot loader (A-045), zastavení hodin periferií ve standby, událost CSS do brzdového vstupu TIM1 (A-046, A-047). UI k M14: jen mapy registrů PWR, FLASH (OBR, WPR) v panelu Peripherals; `setChipVdd` a `failHse` nemají tlačítko (API desky, deník vstupů).
+- **Q-015** (polarita `STANDBY_RST`, tovární option bytes) čeká na měření zadavatelem.
 - Kalibrace etapa 3: `calibration3` v emulátoru hotová, import (`scripts/calibration-import.mjs`) ji zatím neodvozuje, měření čeká (Q-012).
 - Měření fáze PC6 u `tim1_phase_shifted_pwm` (DMA je funkční, test chybí).
 

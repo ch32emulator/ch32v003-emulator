@@ -31,7 +31,7 @@ import type { CausalOptions, CausalStats } from './causal';
 import { runLockstep } from './lockstep';
 import type { Cut, LockstepOutcome } from './lockstep';
 import { applyProfile, PROFILES } from './profiles';
-import { drawHsiHz, resolveVariations } from './variations';
+import { HSE_TOLERANCE_PPM, drawHseHz, drawHsiHz, resolveVariations } from './variations';
 import type { ResolvedVariations, VariationsSpec } from './variations';
 import type { ProfileName } from './profiles';
 import { utf8Encode } from '../util/utf8';
@@ -78,6 +78,9 @@ export interface DrawnValues {
   readonly chipId: string;
   readonly hsiHz: number;
   readonly hsiDeviationPpm: number;
+  /** HSE of the chip in Hz when the variation of the crystal is on (§6.8, M14); absent otherwise. */
+  readonly hseHz?: number;
+  readonly hseDeviationPpm?: number;
   readonly ramSeed: number;
 }
 
@@ -122,6 +125,9 @@ export type JournalEntry = { readonly timeNs: number } & (
   | { readonly kind: 'analog'; readonly componentId: string; readonly volts: number }
   /** A value source of a generic device (I2C / SPI, M13) set in the UI. */
   | { readonly kind: 'deviceValue'; readonly componentId: string; readonly name: string; readonly value: number }
+  /** VDD of a chip changed (a board input, M14: ADC reference, PVD) and the HSE oscillator of a chip fails (clock security system). */
+  | { readonly kind: 'vdd'; readonly chipId: string; readonly volts: number }
+  | { readonly kind: 'hseFail'; readonly chipId: string }
 );
 
 /** What the UI forces on a pin: nothing (high impedance), a strong low or a strong high level. */
@@ -220,9 +226,22 @@ export class Board {
       let chip = c;
       const nominal = (c.clock?.hsiHz ?? 24_000_000);
       if (this.variations.items.hsi && c.clock?.hsiHz === undefined) chip = { ...c, clock: { ...c.clock, hsiHz: drawHsiHz(this.seed, index, this.variations.hsiRange) } };
+      // HSE of the chip: `clock.hseHz` is the NOMINAL frequency of the crystal; the actual one is drawn once at power-on within `clock.hseTolerancePpm` (§6.8, M14).
+      // The tolerance 0 or the item off gives the nominal frequency exactly. Only a chip WITH an oscillator (`hseAvailable`) has a crystal to draw (and to log).
+      const hseNominal = c.clock?.hseHz ?? 24_000_000;
+      const hseTol = c.clock?.hseTolerancePpm ?? HSE_TOLERANCE_PPM;
+      const hseDrawn = this.variations.items.hse && c.clock?.hseAvailable === true;
+      if (hseDrawn) chip = { ...chip, clock: { ...chip.clock, hseHz: drawHseHz(this.seed, index, hseTol, hseNominal) } };
       const machine = new Machine({ ...applyProfile(this.profile, chip, this.seed, this.variations), index, seed: this.seed, chipId: chipIds[index]! }, { nets: this.nets });
       const hsiHz = machine.rcc.clock.hsiHz;
-      this.drawn.push({ chipId: chipIds[index]!, hsiHz, hsiDeviationPpm: Math.round(((hsiHz - nominal) * 1e6) / nominal), ramSeed: machine.config.ramSeed ?? 0 });
+      const hseHz = machine.rcc.clock.hseHz;
+      this.drawn.push({
+        chipId: chipIds[index]!,
+        hsiHz,
+        hsiDeviationPpm: Math.round(((hsiHz - nominal) * 1e6) / nominal),
+        ...(hseDrawn ? { hseHz, hseDeviationPpm: Math.round(((hseHz - hseNominal) * 1e6) / hseNominal) } : {}),
+        ramSeed: machine.config.ramSeed ?? 0,
+      });
       return machine;
     });
     // 3. components: key index N + order (§6.2); their drivers join the nets of their terminals
@@ -720,6 +739,19 @@ export class Board {
     this.journal.push({ timeNs: this.time, kind: 'analog', componentId, volts });
   }
 
+  /** Change VDD of a chip (ADC reference, PVD): like every input from outside it acts at the nearest batch boundary (§6.6, §7.1). */
+  setChipVdd(chipId: string, volts: number): void {
+    if (!(volts >= 1.8 && volts <= 5.5)) throw new Error(`vdd must be a voltage between 1.8 and 5.5 (got ${volts})`);
+    this.chip(chipId).setVdd(volts);
+    this.journal.push({ timeNs: this.time, kind: 'vdd', chipId, volts });
+  }
+
+  /** The HSE oscillator of a chip fails (the clock security system reacts, TRM 3.3.6); acts at the nearest batch boundary. */
+  failHse(chipId: string): void {
+    this.chip(chipId).failHse();
+    this.journal.push({ timeNs: this.time, kind: 'hseFail', chipId });
+  }
+
   /**
    * Set a value source of a generic I2C / SPI device from the UI (M13): the device gets it as an event of its own at the nearest batch
    * boundary (§6.6, §7.1); the firmware reads it from then on.
@@ -753,7 +785,8 @@ export class Board {
 
   /** The values the variation mode drew, as text lines for the log of the UI (§6.8). */
   drawnLines(): string[] {
-    return this.drawn.map((d) => `${d.chipId}: HSI ${String(d.hsiHz).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${(d.hsiDeviationPpm / 10_000).toFixed(2)} %), RAM pattern seed ${d.ramSeed}`);
+    const hz = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return this.drawn.map((d) => `${d.chipId}: HSI ${hz(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${(d.hsiDeviationPpm / 10_000).toFixed(2)} %)${d.hseHz !== undefined ? `, HSE ${hz(d.hseHz)} Hz (${d.hseDeviationPpm! >= 0 ? '+' : ''}${d.hseDeviationPpm} ppm)` : ''}, RAM pattern seed ${d.ramSeed}`);
   }
 
   /** The nets with their members (`chip.PD5`, `component.terminal`), for the board view and the logic analyzer. */

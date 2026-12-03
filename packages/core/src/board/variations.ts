@@ -4,7 +4,7 @@
 // computes nominally and never leave the documented ranges (A-028).
 import { Purpose, draw, drawRange } from '../random/draw';
 
-export const VARIATION_ITEMS = ['hsi', 'pllStartup', 'irqLatency', 'inputSync', 'debugHost', 'ram'] as const;
+export const VARIATION_ITEMS = ['hsi', 'hse', 'pllStartup', 'hseStartup', 'irqLatency', 'inputSync', 'debugHost', 'ram'] as const;
 export type VariationItem = (typeof VARIATION_ITEMS)[number];
 
 /** Range of the HSI deviation, datasheet V1.1 table 3-11: 0…70 °C −1.2…+1.6 %, −40…85 °C ±2.2 % (A-028). */
@@ -12,6 +12,10 @@ export type HsiRange = 'room' | 'full';
 export const HSI_DEVIATION_PPM: Readonly<Record<HsiRange, readonly [number, number]>> = { room: [-12_000, 16_000], full: [-22_000, 22_000] };
 /** PLL lock time: the datasheet gives none, estimate 20…200 µs around the nominal 100 µs (A-028, Q-005). */
 export const PLL_STARTUP_RANGE_NS: readonly [number, number] = [20_000, 200_000];
+/** HSE start-up: the datasheet gives 2 ms (table 3-10, tSU(HSE)); the model draws 0.5…2 ms at every switch-on (A-028, A-047). */
+export const HSE_STARTUP_RANGE_NS: readonly [number, number] = [500_000, 2_000_000];
+/** Default tolerance of a crystal in ppm (`clock.hseTolerancePpm` of the chip): the HSE frequency is drawn within ±this (A-028, A-047). */
+export const HSE_TOLERANCE_PPM = 50;
 /** Delay of the emulated debug host: from the nominal tens of cycles to about a millisecond like minichlink (A-018, A-028). */
 export const DEBUG_HOST_RANGE_NS: readonly [number, number] = [1_000, 1_000_000];
 
@@ -46,10 +50,17 @@ export function drawHsiHz(seed: number, index: number, range: HsiRange, nominalH
   return nominalHz + Math.floor((nominalHz * ppm) / 1_000_000);
 }
 
+/** Actual HSE frequency of a chip (whole Hz) drawn once at power-on: the crystal's tolerance around the nominal frequency. */
+export function drawHseHz(seed: number, index: number, tolerancePpm: number, nominalHz: number): number {
+  const ppm = drawRange(seed, index, Purpose.hse, 0, -tolerancePpm, tolerancePpm);
+  return nominalHz + Math.floor((nominalHz * ppm) / 1_000_000);
+}
+
 export interface ChipVariationConfig {
   readonly seed: number;
   readonly index: number;
   readonly pllStartup: boolean;
+  readonly hseStartup: boolean;
   readonly irqLatency: boolean;
   readonly inputSync: boolean;
   readonly debugHost: boolean;
@@ -67,6 +78,12 @@ export class ChipVariations {
   pllStartupNs(keyNs: number, nominalNs: number): number {
     if (!this.cfg.pllStartup) return nominalNs;
     return drawRange(this.cfg.seed, this.cfg.index, Purpose.pllStartup, keyNs, PLL_STARTUP_RANGE_NS[0], PLL_STARTUP_RANGE_NS[1]);
+  }
+
+  /** Start-up time of the HSE for the switch-on at key `keyNs` (the key of the write of HSEON). */
+  hseStartupNs(keyNs: number, nominalNs: number): number {
+    if (!this.cfg.hseStartup) return nominalNs;
+    return drawRange(this.cfg.seed, this.cfg.index, Purpose.hseStartup, keyNs, HSE_STARTUP_RANGE_NS[0], Math.min(HSE_STARTUP_RANGE_NS[1], nominalNs));
   }
 
   /** Extra cycles (−tol … +tol) of an entry into an interrupt taken before the instruction with key `keyNs`. */
@@ -105,7 +122,7 @@ export class ChipVariations {
   }
 
   get active(): boolean {
-    return this.cfg.pllStartup || this.cfg.irqLatency || this.cfg.inputSync || this.cfg.debugHost;
+    return this.cfg.pllStartup || this.cfg.hseStartup || this.cfg.irqLatency || this.cfg.inputSync || this.cfg.debugHost;
   }
 }
 

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { drawHsiHz } from '@ch32v003/core';
 import { UsageError, parseArgs, parseSeeds } from '../src/args';
 import { openBoardSource } from '../src/boardSource';
 import { formatDuration, parseDuration } from '../src/duration';
@@ -115,6 +116,28 @@ describe('exploration of combinations', () => {
     const res = await runSeries(tasks, 1, null);
     expect(res[0]!.ok).toBe(true);
     expect(res[0]!.metrics['var:m.g_found']).toBe(10);
+  }, 300_000);
+});
+
+describe('rule nowatchdogreset (M14)', () => {
+  it('a firmware that feeds the IWDG with a 1 ms margin fails exactly for the seeds whose HSI is slower than −1 % (variation mode, firmware/wdg_margin)', async () => {
+    const seeds = Array.from({ length: 100 }, (_, i) => i + 1);
+    const p = await plan('wdg-margin.json', { seeds, untilNs: 300_000_000, expect: ['nowatchdogreset'], measure: ['var:c0.g_loops'] });
+    const { tasks } = await buildTasks(p);
+    const res = await runSeries(tasks, 4, worker);
+    const hsi = (seed: number): number => drawHsiHz(seed, 0, 'room');
+    // the program waits 99 ms by its HSI, the watchdog times out after 100 ms of the LSI: it fails when the HSI is below 24 MHz · 0.99 (a few µs of margin aside)
+    const limit = 23_760_000;
+    const failing = res.filter((o) => !o.ok).map((o) => o.seed);
+    const expectedFail = seeds.filter((s) => hsi(s) < limit - 3_000);
+    const expectedPass = seeds.filter((s) => hsi(s) > limit + 3_000);
+    expect(expectedFail.length).toBeGreaterThan(0); // the seeds do contain slow chips
+    expect(expectedPass.length).toBeGreaterThan(50);
+    for (const s of expectedFail) expect(failing).toContain(s);
+    for (const s of expectedPass) expect(failing).not.toContain(s);
+    // the verdict names the cause
+    const bad = res.find((o) => !o.ok)!;
+    expect(JSON.stringify(bad)).toMatch(/reset by a watchdog/);
   }, 300_000);
 });
 

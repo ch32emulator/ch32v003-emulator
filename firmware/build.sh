@@ -99,7 +99,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 calibration3; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
-for own in i2c_sensor_read i2c_eeprom; do
+for own in i2c_sensor_read i2c_eeprom wdg_margin; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi
@@ -122,10 +122,11 @@ if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
   build_multi i2c_master_slave i2c_master_slave_a "-DROLE=0"
   build_multi i2c_master_slave i2c_master_slave_b "-DROLE=1"
   build_multi spi_master_slave spi_master_slave_a "-DROLE=0"
+  build_multi pin_pulser pin_pulser "-DROLE=0"
 fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
-for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp iwdg flashtest i2c_oled spi_oled i2c_slave spi_slave dma_spi; do
+for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp iwdg flashtest i2c_oled spi_oled i2c_slave spi_slave dma_spi standby_autowake standby_btn optionbytes optiondata external_crystal mco_clock_output hsitrim sysclk_config; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$ex" ]; then build_example "$ex"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then
@@ -136,8 +137,18 @@ if [ "$WHAT" = all ] || [ "$WHAT" = exti_latency ]; then
   build_latency exti_lat_flash_irq "-DLAT_RAM=0 -DLAT_IRQ=1"
   build_latency exti_lat_ram_irq "-DLAT_RAM=1 -DLAT_IRQ=1"
 fi
+# the remaining ch32fun examples of the CH32V003 (ZADANI.md §8.7): built for the smoke test (`examples-smoke.test.ts`), see docs/EXAMPLES.md
+SMOKE_EXAMPLES="app_without_flash bldc_gimbal blink_raw bootload branchless_gpio_lib breathe cap_touch_adc cap_touch_exti color_lcd constructors cpp_virtual_methods direct_gpio dma_gpio_ws2812 dma_scheduled_io gpio_and_adc hc595_demo random_numbers spi_24L01_rx spi_24L01_tx spi_dac spi_lora_sx126x spi_lora_sx127x spi_max7219 struct_direct_gpio struct_gpio template tim1_capture_dma_pwm_in ws2812bdemo"
+for ex in $SMOKE_EXAMPLES; do
+  if [ "$WHAT" = all ] || [ "$WHAT" = smoke ] || [ "$WHAT" = "$ex" ]; then build_example "$ex" || echo "!! $ex does not build"; fi
+done
 # iwdg_fast: the original with every delay and the reload divided by ten (the full example takes 130 s of test time); `iwdg.elf` stays the original
 if [ "$WHAT" = all ] || [ "$WHAT" = iwdg_fast ]; then build_variant iwdg iwdg_fast 's/Delay_Ms( 1500 )/Delay_Ms( 150 )/;s/Delay_Ms( 1000 )/Delay_Ms( 100 )/;s/Delay_Ms( 3000 )/Delay_Ms( 300 )/;s/Delay_Ms( 250 )/Delay_Ms( 25 )/;s/iwdg_setup(0xfff,/iwdg_setup(0x199,/'; fi
+# standby_*_fast: the original with the 5 s "time to reprogram" shortened to 5 ms; the auto-wakeup of standby_autowake with the prescaler 64 (a wake-up every 32 ms instead of 2 s)
+if [ "$WHAT" = all ] || [ "$WHAT" = standby_autowake_fast ]; then build_variant standby_autowake standby_autowake_fast 's/Delay_Ms(5000)/Delay_Ms(5)/;s/PWR_AWU_Prescaler_4096/PWR_AWU_Prescaler_64/'; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = standby_btn_fast ]; then build_variant standby_btn standby_btn_fast 's/Delay_Ms(5000)/Delay_Ms(5)/g;s/Delay_Ms(\t5000)/Delay_Ms(5)/'; fi
+# mco_clock_output_fast: the original with the 5 s per MCO setting shortened to 20 ms
+if [ "$WHAT" = all ] || [ "$WHAT" = mco_clock_output_fast ]; then build_variant mco_clock_output mco_clock_output_fast 's/Delay_Ms(5000)/Delay_Ms(20)/'; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = vector_free_table_irq_vtf ]; then build_variant vector_free_table_irq vector_free_table_irq_vtf 's/^#define TEST_VTF 0/#define TEST_VTF 1/'; fi
 git -C "$CH32FUN_DIR" checkout --quiet -- . 2>/dev/null || true
 echo "done: $(ls "$HERE/prebuilt")"

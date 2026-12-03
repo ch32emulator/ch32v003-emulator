@@ -35,7 +35,7 @@ export const USAGE = `emu run|sweep --board <board.json|gen.mjs> [options]   (ZA
   --scheduler causal|lockstep   scheduler of the board (default: the board's, else causal); same result, lockstep is the slow reference
   --seeds 1..100          board seeds: 5, 1,4,9 or 1..100 (default 1)
   --until 50ms            emulated time of a run (ns, us, ms, s; default 100ms)
-  --expect <rule>         pass/fail rule (repeat), see docs/CLI.md: console:, uart:, var:, net:, edges:, nofault, nohalt, nowarning
+  --expect <rule>         pass/fail rule (repeat), see docs/CLI.md: console:, uart:, var:, net:, edges:, nofault, nohalt, nowatchdogreset, nowarning
   --measure <metric>      metric for the report (repeat): var:, edges:, first:, console-time:
   --jobs N                parallel runs in worker threads (default: number of cores)
   --report <file.csv|.json>   one row per run

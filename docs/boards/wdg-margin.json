@@ -1,0 +1,6 @@
+{
+  "formatVersion": 1,
+  "name": "firmware/wdg_margin: the IWDG feeding with a 1 ms margin; with variations only the chips with a slower HSI are reset (emu run --seeds 1..100 --expect nowatchdogreset)",
+  "profile": "standalone",
+  "chips": [{ "id": "c0", "firmware": "../../firmware/prebuilt/wdg_margin.elf" }]
+}

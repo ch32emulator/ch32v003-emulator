@@ -38,6 +38,7 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 | `edges:<síť><op><n>[@čas]` | počet změn úrovně sítě do času |
 | `nofault` | žádný čip nevzal synchronní výjimku (illegal, access fault, `ebreak` bez ladění …) ani nezastavil chybou v přísném režimu |
 | `nohalt` | deska se nikdy nezastavila (breakpoint, `ebreak`, chyba) |
+| `nowatchdogreset` | žádný čip se neresetoval nezávislým (IWDG) ani okenním (WWDG) watchdogem (M14) |
 | `nowarning[:<id>]` | žádné varování (nebo žádné s daným ID) |
 
 Čas `@t` v pravidle je **termín**: běh se v něm zastaví na hranici dávky a hodnoty se vyhodnotí tam. Chyby v pravidle (neznámý čip, symbol, špatný tvar) jsou chyby běhu (`error`), ne tichý úspěch.

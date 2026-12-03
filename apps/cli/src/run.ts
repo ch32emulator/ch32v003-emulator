@@ -51,9 +51,10 @@ export function taskBoardData(task: RunTask): BoardSpec {
 
 export function formatDrawn(board: Board): string[] {
   return board.drawn.map((d) => {
-    const hz = String(d.hsiHz).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const fmt = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const pct = (d.hsiDeviationPpm / 10_000).toFixed(2);
-    return `${d.chipId}: HSI ${hz} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${pct} %), RAM pattern seed ${d.ramSeed}`;
+    const hse = d.hseHz !== undefined ? `, HSE ${fmt(d.hseHz)} Hz (${d.hseDeviationPpm! >= 0 ? '+' : ''}${d.hseDeviationPpm} ppm)` : '';
+    return `${d.chipId}: HSI ${fmt(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${pct} %)${hse}, RAM pattern seed ${d.ramSeed}`;
   });
 }
 
@@ -78,7 +79,7 @@ export function executeRun(task: RunTask): RunOutcome {
     const monitors: Array<{ key: object; rule: Rule }> = [];
     for (const r of rules) if (monitorable(r)) monitors.push({ key: r, rule: r });
     for (const m of metrics) if (m.kind === 'first') monitors.push({ key: m, rule: m.rule });
-    const allMonitorable = rules.length > 0 && rules.every((r) => monitorable(r) || r.kind === 'nofault' || r.kind === 'nohalt' || r.kind === 'nowarning');
+    const allMonitorable = rules.length > 0 && rules.every((r) => monitorable(r) || r.kind === 'nofault' || r.kind === 'nohalt' || r.kind === 'nowatchdogreset' || r.kind === 'nowarning');
 
     while (board.timeNs < until) {
       let stop = until;

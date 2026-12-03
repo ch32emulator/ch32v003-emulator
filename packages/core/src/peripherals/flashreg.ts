@@ -5,10 +5,17 @@
 //  - fast page programming (FTPG, bit 16): BUFRST (bit 19) clears the 64 B buffer, each word stored to the flash goes into the buffer, BUFLOAD (bit 18) latches it, STRT programs the page
 //    (the words that were not loaded stay as they were); EOP (STATR bit 5, cleared by writing 1) is set at the end of every operation.
 // Times (estimates, A-025): fast page erase 3 ms (the comment of examples/flashtest), 1 KB erase 3 ms, mass erase 10 ms, page program 1 ms, halfword program 100 µs. The CPU is not stalled
-// while the flash is busy. Write protection (WPR), read protection and the option bytes (OBPG / OBER, `OBKEYR`) are not emulated yet (`W-FLASH`).
+// while the flash is busy.
+// Option bytes (M14, TRM 16.5, A-045): OBKEYR KEY1, KEY2 sets CTLR.OBWRE; with LOCK = 0 and OBWRE = 1 OBER + STRT erases the 64 B block, OBPG lets a halfword store to 0x1FFFF800… program
+// a setting (low byte; the controller writes the inverse code itself); the settings take effect at the next system reset (`reset` loads FLASH_OBR and FLASH_WPR). Write protection:
+// sectors of 1 KB (WRPR bit = 0: protected; a read protected flash protects its first 2 KB as well): programming or erasing there sets STATR.WRPRTERR and changes nothing; the mass erase
+// is always possible. Writing the unprotect code 0xA5 into RDPR of a read protected chip erases the whole main flash first (TRM 16.5.2). The read protection itself (blocking the debugger)
+// is not emulated. Boot mode: BOOT_MODEKEYR KEY1, KEY2 clears STATR.LOCK, then STATR.MODE = 1 selects the boot loader at the next SOFTWARE reset; OB USER.START_MODE = 1 selects it after
+// every reset (`bootSelected`); the boot loader is not emulated (`Machine` holds the chip, A-045).
 import type { Peripheral } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
+import type { LoadedOptions, OptionBytes } from './optionbytes';
 
 const KEY1 = 0x45670123;
 const KEY2 = 0xcdef89ab;
@@ -17,6 +24,7 @@ const PER = 1 << 1;
 const MER = 1 << 2;
 const OBPG = 1 << 4;
 const OBER = 1 << 5;
+const OBWRE = 1 << 9;
 const STRT = 1 << 6;
 const LOCK = 1 << 7;
 const FLOCK = 1 << 15;
@@ -25,7 +33,11 @@ const FTER = 1 << 17;
 const BUFLOAD = 1 << 18;
 const BUFRST = 1 << 19;
 const BSY = 1;
+const WRPRTERR = 1 << 4;
 const EOP = 1 << 5;
+/** STATR bit 14 MODE and bit 15 LOCK of the boot zone (TRM 16.3.4; ch32v003hw.h:1361). */
+const BOOT_MODE = 1 << 14;
+const BOOT_LOCK = 1 << 15;
 const FLASH_SIZE = 0x4000;
 const ERASE_PAGE_NS = 3_000_000;
 const MASS_ERASE_NS = 10_000_000;
@@ -43,6 +55,10 @@ export interface FlashRegState {
   bootModekeyr: number;
   keyStage?: number;
   modeStage?: number;
+  obStage?: number;
+  bootStage?: number;
+  bootLatch?: boolean;
+  loaded?: LoadedOptions;
   buf?: number[];
   pendingOp?: number;
 }
@@ -65,13 +81,70 @@ export class FlashRegs implements Peripheral {
   private bootModekeyr = 0;
   private keyStage = 0;
   private modeStage = 0;
+  private obStage = 0;
+  private bootStage = 0;
+  /** STATR.MODE: the boot loader is chosen for the next software reset; cleared by a power-on only. */
+  private bootLatch = false;
+  /** What the controller loaded from the option bytes at the last system reset. */
+  private loaded: LoadedOptions;
   /** The 16 words of the fast programming buffer (0xFFFFFFFF: not loaded) and the page they belong to (the ADDR of the last store). */
   private readonly buf = new Array<number>(16).fill(0xffffffff);
   private pendingOp = 0;
 
-  constructor(private readonly ctx: ChipContext) {
+  constructor(
+    private readonly ctx: ChipContext,
+    private readonly options: OptionBytes,
+  ) {
     ctx.sched.setHandler(EventKind.FLASH_DONE, () => this.onDone());
     ctx.bus.flashWrite = (addr, width, value) => this.busWrite(addr, width, value);
+    options.program = (off, value, width) => this.optionWrite(off, value, width);
+    this.loaded = options.load();
+  }
+
+  /** The settings of the option bytes as loaded at the last reset (`IWDG_SW`, `STANDBY_RST`, `START_MODE`, protection). */
+  get loadedOptions(): LoadedOptions {
+    return this.loaded;
+  }
+
+  /** IWDG_SW = 0: the independent watchdog starts by itself at every reset (TRM 16.5). */
+  get iwdgHardware(): boolean {
+    return (this.loaded.user & 1) === 0;
+  }
+
+  /** Does entering standby reset the chip instead (low-power management reset)? USER bit 2 = 0, the SDK's `OB_STDBY_RST` (A-045). */
+  get standbyReset(): boolean {
+    return (this.loaded.user & 4) === 0;
+  }
+
+  /** After a reset of kind `source`: does the chip start in the boot loader (OB START_MODE, or STATR.MODE after a software reset)? */
+  bootSelected(source: string): boolean {
+    return (this.loaded.user & 0x20) !== 0 || (this.bootLatch && source === 'software');
+  }
+
+  /** Is the 1 KB sector of flash offset `off` write protected (WRPR, or the first 2 KB of a read protected chip)? */
+  private writeProtected(off: number): boolean {
+    if (this.loaded.protectedRead && off < 2048) return true;
+    const sector = off >>> 10;
+    return sector < 32 && ((this.loaded.wrpr >>> sector) & 1) === 0;
+  }
+
+  /** A store of the CPU to the option bytes (OBPG programming; the halfword is the unit, TRM 16.5.2). */
+  private optionWrite(off: number, value: number, width: number): void {
+    if ((this.ctlr & LOCK) !== 0 || (this.ctlr & OBWRE) === 0 || (this.ctlr & OBPG) === 0) {
+      this.ctx.warn('W-FLASH', 'FLASH: store to the option bytes ignored (unlock FLASH_KEYR and FLASH_OBKEYR and set CTLR.OBPG first)');
+      return;
+    }
+    if (width !== 2) {
+      this.ctx.warn('W-FLASH', 'FLASH: the option bytes are programmed by halfwords: the store is ignored');
+      return;
+    }
+    // the RDPR byte at offset 0: the unprotect code on a read protected chip erases the whole main flash first (TRM 16.5.2)
+    if ((off & ~1) === 0 && (value & 0xff) === 0xa5 && this.loaded.protectedRead) {
+      this.ctx.warn('W-FLASH', 'FLASH: the read protection is removed: the main flash is erased (TRM 16.5.2)');
+      this.erase(0, FLASH_SIZE);
+    }
+    this.options.programHalfword(off, value);
+    this.startOp(PROGRAM_HALFWORD_NS);
   }
 
   /** A store of the CPU to the flash: a programming mode takes it. */
@@ -84,6 +157,10 @@ export class FlashRegs implements Peripheral {
       return true;
     }
     if ((this.ctlr & PG) !== 0 && width === 2) {
+      if (this.writeProtected(off)) {
+        this.statr |= WRPRTERR;
+        return true;
+      }
       this.programBytes(off, [value & 0xff, (value >>> 8) & 0xff]);
       this.startOp(PROGRAM_HALFWORD_NS);
       return true;
@@ -119,18 +196,33 @@ export class FlashRegs implements Peripheral {
     const c = this.ctlr;
     const off = (this.addr >= FLASH_SIZE ? this.addr - 0x08000000 : this.addr) >>> 0;
     if ((c & FLOCK) !== 0 && (c & (FTPG | FTER)) !== 0) return; // the fast mode needs MODEKEYR
+    if ((c & (FTER | PER)) !== 0 && this.writeProtected(off)) {
+      this.statr |= WRPRTERR;
+      return;
+    }
     if ((c & FTER) !== 0) { this.erase(off & ~63, 64); this.startOp(ERASE_PAGE_NS); }
     else if ((c & PER) !== 0) { this.erase(off & ~1023, 1024); this.startOp(ERASE_PAGE_NS); }
     else if ((c & MER) !== 0) { this.erase(0, FLASH_SIZE); this.startOp(MASS_ERASE_NS); }
-    else if ((c & FTPG) !== 0) {
+    else if ((c & OBER) !== 0) {
+      if ((c & OBWRE) === 0) {
+        this.ctx.warn('W-FLASH', 'FLASH: option byte erase without FLASH_OBKEYR unlock ignored');
+        return;
+      }
+      this.options.erase();
+      this.startOp(ERASE_PAGE_NS);
+    } else if ((c & FTPG) !== 0) {
       const page = off & ~63;
+      if (this.writeProtected(page)) {
+        this.statr |= WRPRTERR;
+        return;
+      }
       for (let w = 0; w < 16; w++) {
         const v = this.buf[w]!;
         if (v !== 0xffffffff) this.programBytes(page + 4 * w, [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff]);
       }
       this.buf.fill(0xffffffff);
       this.startOp(PROGRAM_PAGE_NS);
-    } else if ((c & (OBPG | OBER)) !== 0) this.ctx.warn('W-FLASH', 'FLASH: option byte programming / erase is not emulated yet');
+    }
   }
 
   /** ACTLR.LATENCY: 0 = 0 wait states (0–24 MHz), 1 = 1 wait state (24–48 MHz), others invalid. */
@@ -138,11 +230,19 @@ export class FlashRegs implements Peripheral {
     return this.actlr & 3;
   }
 
+  /** Power-on: the boot loader latch is cleared as well. */
+  powerOn(): void {
+    this.bootLatch = false;
+    this.reset();
+  }
+
   reset(): void {
     this.actlr = 0;
-    this.keyr = this.obkeyr = this.statr = this.addr = this.modekeyr = this.bootModekeyr = 0;
+    this.keyr = this.obkeyr = this.addr = this.modekeyr = this.bootModekeyr = 0;
+    this.statr = this.bootLatch ? BOOT_LOCK | BOOT_MODE : BOOT_LOCK;
     this.ctlr = LOCK | FLOCK;
-    this.keyStage = this.modeStage = this.pendingOp = 0;
+    this.keyStage = this.modeStage = this.obStage = this.bootStage = this.pendingOp = 0;
+    this.loaded = this.options.load(); // FLASH_OBR and FLASH_WPR are loaded from the option bytes at every system reset (TRM 16.3.7, 16.3.8)
     this.buf.fill(0xffffffff);
     this.ctx.sched.cancel(EventKind.FLASH_DONE);
     this.onLatency?.(0);
@@ -154,11 +254,17 @@ export class FlashRegs implements Peripheral {
       case 0x0c: return this.statr;
       case 0x10: return this.ctlr;
       case 0x14: return this.addr;
-      case 0x1c: return 0x03fffffe; // OBR reset value
-      case 0x20: return 0xffffffff; // WPR reset value
+      case 0x1c: return this.obr();
+      case 0x20: return this.loaded.wrpr;
       default: return 0; // KEYR, OBKEYR, MODEKEYR, BOOT_MODEKEYR are write only
     }
   }
+  /** FLASH_OBR (TRM 16.3.7): OBERR, RDPRT, USER[5:0] at bits 7:2 (bit 7 = START_MODE), bits 9:8 = 11, DATA0 at 17:10, DATA1 at 25:18. */
+  private obr(): number {
+    const l = this.loaded;
+    return ((l.error ? 1 : 0) | (l.protectedRead ? 2 : 0) | ((l.user & 0x3f) << 2) | (3 << 8) | (l.data0 << 10) | (l.data1 << 18)) >>> 0;
+  }
+
   peek16(off: number): number {
     return (this.peek32(off & ~3) >>> ((off & 2) << 3)) & 0xffff;
   }
@@ -191,13 +297,27 @@ export class FlashRegs implements Peripheral {
         else if (this.keyStage === 1 && value === KEY2) { this.keyStage = 0; this.ctlr &= ~LOCK; }
         else this.keyStage = 0;
         break;
-      case 0x08: this.obkeyr = value; break;
-      case 0x0c: this.statr &= ~(value & EOP); break; // EOP is cleared by writing 1
+      case 0x08:
+        this.obkeyr = value;
+        if (this.obStage === 0 && value === KEY1) this.obStage = 1;
+        else if (this.obStage === 1 && value === KEY2) { this.obStage = 0; this.ctlr |= OBWRE; }
+        else this.obStage = 0;
+        break;
+      case 0x0c:
+        this.statr &= ~(value & (EOP | WRPRTERR)); // EOP and WRPRTERR are cleared by writing 1
+        if ((value & BOOT_LOCK) !== 0) this.statr |= BOOT_LOCK; // locks the boot zone again
+        if ((this.statr & BOOT_LOCK) === 0) {
+          // unlocked: MODE chooses the boot loader (1) or the user flash (0) for the next software reset
+          this.bootLatch = (value & BOOT_MODE) !== 0;
+          this.statr = (this.statr & ~BOOT_MODE) | (this.bootLatch ? BOOT_MODE : 0);
+        }
+        break;
       case 0x10: {
         if ((this.ctlr & LOCK) !== 0) { if ((value & LOCK) !== 0) this.ctlr |= LOCK; break; } // locked: the register does not accept anything but LOCK
-        let c = value & ~(STRT | BUFLOAD | BUFRST);
+        let c = value & ~(STRT | BUFLOAD | BUFRST | OBWRE);
         if ((value & LOCK) !== 0) c |= LOCK; // LOCK set by software locks again
         if ((this.ctlr & FLOCK) !== 0) c = (c & ~FLOCK) | FLOCK; // FLOCK is cleared by MODEKEYR only
+        if ((this.ctlr & OBWRE) !== 0 && (value & OBWRE) !== 0) c |= OBWRE; // OBWRE is set by OBKEYR only, cleared by writing 0
         this.ctlr = c;
         if ((value & BUFRST) !== 0 && (c & FTPG) !== 0) this.buf.fill(0xffffffff);
         // BUFLOAD latches the word stored last: it is already in the buffer (see `busWrite`)
@@ -211,7 +331,12 @@ export class FlashRegs implements Peripheral {
         else if (this.modeStage === 1 && value === KEY2) { this.modeStage = 0; this.ctlr &= ~FLOCK; }
         else this.modeStage = 0;
         break;
-      case 0x28: this.bootModekeyr = value; break;
+      case 0x28:
+        this.bootModekeyr = value;
+        if (this.bootStage === 0 && value === KEY1) this.bootStage = 1;
+        else if (this.bootStage === 1 && value === KEY2) { this.bootStage = 0; this.statr &= ~BOOT_LOCK; }
+        else this.bootStage = 0;
+        break;
     }
   }
   write16(off: number, v: number): void {
@@ -226,7 +351,7 @@ export class FlashRegs implements Peripheral {
   }
 
   saveState(): FlashRegState {
-    return { actlr: this.actlr, keyr: this.keyr, obkeyr: this.obkeyr, statr: this.statr, ctlr: this.ctlr, addr: this.addr, modekeyr: this.modekeyr, bootModekeyr: this.bootModekeyr, keyStage: this.keyStage, modeStage: this.modeStage, buf: [...this.buf], pendingOp: this.pendingOp };
+    return { actlr: this.actlr, keyr: this.keyr, obkeyr: this.obkeyr, statr: this.statr, ctlr: this.ctlr, addr: this.addr, modekeyr: this.modekeyr, bootModekeyr: this.bootModekeyr, keyStage: this.keyStage, modeStage: this.modeStage, obStage: this.obStage, bootStage: this.bootStage, bootLatch: this.bootLatch, loaded: { ...this.loaded }, buf: [...this.buf], pendingOp: this.pendingOp };
   }
   loadState(state: unknown): void {
     const s = state as FlashRegState;
@@ -240,6 +365,10 @@ export class FlashRegs implements Peripheral {
     this.bootModekeyr = s.bootModekeyr;
     this.keyStage = s.keyStage ?? 0;
     this.modeStage = s.modeStage ?? 0;
+    this.obStage = s.obStage ?? 0;
+    this.bootStage = s.bootStage ?? 0;
+    this.bootLatch = s.bootLatch ?? false;
+    this.loaded = s.loaded !== undefined ? { ...s.loaded } : this.options.load();
     this.buf.splice(0, 16, ...(s.buf ?? new Array<number>(16).fill(0xffffffff)));
     this.pendingOp = s.pendingOp ?? 0;
     this.onLatency?.(this.actlr & 3);

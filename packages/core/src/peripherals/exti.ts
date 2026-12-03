@@ -2,7 +2,7 @@
 //
 // Registers (APB2, 0x40010400): INTENR +0, EVENR +4, RTENR +8, FTENR +0xC, SWIEVR +0x10, INTFR +0x14; lines 0…9:
 // 0…7 = pin x of the port chosen in AFIO_EXTICR (EXTI7_0, IRQ 20), 8 = PVD (IRQ 17), 9 = AWU (IRQ 21); both come with
-// their peripherals (M14), here they can only be set by software (SWIEVR).
+// their peripherals (M14: `internalEdge`, `internalPulse` from PWR) or by software (SWIEVR).
 //
 // EXTI is a SENSITIVE INPUT (§6.4 pravidlo 2): it reacts to an edge on a net without a CPU read. It therefore derives
 // its events itself from the HISTORY of the net (pravidlo 4), never from a call of the writer:
@@ -240,6 +240,22 @@ export class Exti extends Peripheral32 implements SensitiveSource {
       this.updateIrq();
     }
     if ((this.evenr & bit) !== 0) this.pfic.signalEvent();
+    // an enabled interrupt or event line wakes the standby (TRM 2.3.3): pending interrupts of other peripherals do not
+    if (((this.intenr | this.evenr) & bit) !== 0 && this.ctx.cpu.standby) this.ctx.cpu.standbyWake = true;
+  }
+
+  /**
+   * An internal source makes an edge on its line: 8 = PVD, 9 = AWU (M14, PWR). It acts like an edge of a pin: it reaches the flag when the edge is enabled in RTENR (`rising`) or
+   * FTENR (falling); `internalPulse` is a pulse (both edges, the AWU signal).
+   */
+  internalEdge(line: number, rising: boolean): void {
+    const bit = 1 << line;
+    if (((rising ? this.rtenr : this.ftenr) & bit) !== 0) this.onFlag(line);
+  }
+
+  internalPulse(line: number): void {
+    const bit = 1 << line;
+    if (((this.rtenr | this.ftenr) & bit) !== 0) this.onFlag(line);
   }
 
   /** Request of interrupt `group` = flag ∧ enable (level), forwarded to the PFIC when it rises. */

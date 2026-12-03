@@ -15,6 +15,13 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-015: Polarita `STANDBY_RST`, tovární option bytes a `FLASH_STATR` na skutečném čipu (M14)
+- **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3)
+- **Kontext:** TRM kap. 16.5 a SDK / ch32fun se v polaritě `STANDBY_RST` (USER bit 2) rozcházejí: TRM „1 = low-power reset zapnut“, `ch32v003hw.h:3233–3235` (`OB_STDBY_NoRST = 0x0004`) a příklad `optionbytes` „1 = bez resetu“. Emulátor jde podle SDK (výchozí bit = 1 → standby nic neresetuje, příklady `standby_autowake` a `standby_btn` jsou pak funkční). Dále: tovární obsah option bytes a hodnoty `FLASH_OBR` / `FLASH_STATR` po resetu (A-045: `OBR` = 0x03FFFF7C, `STATR` = 0x8000).
+- **Možnosti:** (a) změřit na čipu (do 10 minut): `printf` z `FLASH->OBR`, `FLASH->STATR`, `OB->USER`, `OB->RDPR`, `OB->Data0`; potom firmware `standby_autowake` (probudí se se zachovaným `counter`, nebo restartem se zprávou „low power example“?); (b) ponechat SDK a ověřit v M16.
+- **Doporučení:** (a), údaje se zapíšou do A-045 a `docs/CALIBRATION.md`.
+- **Blokuje:** nic.
+
 ### Q-014: Ruční ověření displeje SSD1306, hodnot zařízení a panelů I2C1 / SPI1 v UI (M13)
 - **Stav:** zodpovězená 2026-12-03: zadavatel opakovaně ověřil kroky 3 a 4 po opravách bez problémů (kroky 1, 2, 5 prošly 2026-12-02), tag `m13` nastaven na `fd8f5ff`
 - **Kontext:** Automaticky ověřeno (`i2c.test.ts`, `spi.test.ts`, `cluster.test.ts`, `controller.test.ts`, `apps/cli`): framebuffer SSD1306 po I2C i SPI, obraz panelu, čip jako slave proti skriptovanému masteru i druhému čipu, hodnota z UI (`setDeviceValue`) dojde do firmwaru, 24C02 s ACK pollingem, NACK, natahování hodin, 1 master + 10 slave, kauzální = lockstep, snímek uprostřed přenosu. UI v běžném prohlížeči (`?mock&demo=oled`: panel 128 × 32 ukazuje vzor a úhlopříčky; `?mock&demo=sensor`: změna `temp` na 777 se projeví ve výpisu). **Neověřeno** (agent v Electronu neklikal): totéž v aplikaci.
