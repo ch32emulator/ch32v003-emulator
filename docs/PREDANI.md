@@ -1,6 +1,6 @@
 # Předání práce (stav po F5, rozpracováno: M11 a M12 uzavřené tagy, M13 hotové bez tagu, M14 částečně)
 
-**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). `m13` a `m14` nejsou. **M13 je hotový** (všechna automatická kritéria), tag čeká na ruční ověření UI (Q-014). M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
+**Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). `m13` a `m14` nejsou. **M13 je hotový a uzavřený tagem `m13`** (fd8f5ff, ruční ověření Q-014 prošlo 2026-12-03). M14 je hotov z poloviny (níže). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.
 
 ## Co F5 přidala (kde to je)
 
@@ -35,7 +35,7 @@
 
 ## Co zbývá z F5
 
-- **M13:** tag `m13` po ručním ověření (Q-014). Volitelné dekodéry I2C / SPI v logickém analyzátoru nejsou udělané. DMA `LAST` (NACK posledního bajtu I2C), SMBus, PEC a jednovodičový příjem SPI jsou nepodporované s varováním (A-042, A-044).
+- **M13:** hotovo (tag `m13`). Volitelné dekodéry I2C / SPI v logickém analyzátoru nejsou udělané. DMA `LAST` (NACK posledního bajtu I2C), SMBus, PEC a jednovodičový příjem SPI jsou nepodporované s varováním (A-042, A-044).
 - **M14 zbytek:** PWR (sleep, standby, AWU, PVD; `standby_autowake`, `standby_btn`), option bytes a systémová flash (`optionbytes`, `optiondata`, boot režim), úplné RCC (CSS, MCO na pin; `mco_clock_output`, `external_crystal` pokrytí), položka variací HSE (§6.8), test „apps/cli s pravidlem bez resetu watchdogem odhalí chybný firmware“, `docs/EXAMPLES.md` bez děr.
 - Kalibrace etapa 3: `calibration3` v emulátoru hotová, import (`scripts/calibration-import.mjs`) ji zatím neodvozuje, měření čeká (Q-012).
 - Měření fáze PC6 u `tim1_phase_shifted_pwm` (DMA je funkční, test chybí).
