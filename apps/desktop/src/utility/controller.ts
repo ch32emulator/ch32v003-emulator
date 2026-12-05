@@ -1,8 +1,8 @@
 // Controller of the board in the utility process: executes the commands of the windows (and, from M5,
 // of the GDB stubs) against the board and its driver and publishes what changed (ZADANI.md §4, §6.5).
 // Node-free, so it can be tested with a fake environment (test/controller.test.ts).
-import { HaltReason, haltReasonName } from '@ch32v003/core';
-import type { Board, BoardEvent, BoardStateEvent, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo, WaveformInfo } from '@ch32v003/core';
+import { HaltReason, haltReasonName, sessionToText } from '@ch32v003/core';
+import type { Board, BoardEvent, BoardStateEvent, ReverseOutcome, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo, WaveformInfo } from '@ch32v003/core';
 import { BoardDriver } from './boardDriver';
 import type { DriverEnv, DriverState } from './boardDriver';
 
@@ -81,6 +81,20 @@ export class BoardController {
       case 'step':
         this.step(c.chipId);
         break;
+      case 'stepBack':
+        this.reverse(() => b.reverseStep(c.chipId), reply);
+        break;
+      case 'reverseContinue':
+        this.reverse(() => b.reverseContinue(), reply);
+        break;
+      case 'seek':
+        this.reverse(() => b.seek(c.timeNs), reply);
+        break;
+      case 'exportSession':
+        reply({ type: 'sessionFile', name: 'session.ch32v003-session.json', text: sessionToText(b.exportSession({ embedFirmware: c.embedFirmware !== false })) });
+        break;
+      case 'importSession':
+        throw new Error('importSession is handled by the utility process entry');
       case 'reset':
         this.driver.pause();
         b.reset({ cold: c.cold === true });
@@ -172,6 +186,18 @@ export class BoardController {
   step(chipId: string): void {
     this.driver.pause();
     this.board.step(chipId);
+    this.publish();
+  }
+
+  /**
+   * Reverse debugging (ZADANI.md §7.4): pause the board between instructions, go back (one step of a chip, to the last breakpoint hit or to
+   * a time of the recording), and show where the board stands. Everything the replay produced that was shown before stays out of the console.
+   */
+  private reverse(go: () => ReverseOutcome, reply: (event: EmuEvent) => void): void {
+    this.pause();
+    const r = go();
+    if (r.kind === 'unavailable') reply({ type: 'error', message: r.message });
+    this.broadcast(this.boardState(this.driver.state));
     this.publish();
   }
 
@@ -312,6 +338,7 @@ export class BoardController {
       scheduler: this.board.scheduler,
       stopAll: this.board.stopAllSessions,
       drawn: this.board.drawnLines(),
+      timeline: this.board.timeline(),
     };
   }
 

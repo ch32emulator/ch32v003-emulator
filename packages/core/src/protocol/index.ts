@@ -5,6 +5,7 @@
 // (run, pause, time, nets) have none. M0 only defines ping/pong, but the
 // shape is already prepared for chip-scoped messages.
 
+import type { Timeline } from '../board/reverse';
 import type { LineTableData } from '../loader/dwarf';
 
 /** Stable identifier of a chip on the board (board.json `chips[].id`). */
@@ -30,6 +31,17 @@ export type EmuCommand =
   // --- debugging (ZADANI.md §10.2): chip commands carry chipId, board commands do not
   /** Execute one instruction of the chip and hold it. */
   | { readonly type: 'step'; readonly chipId: ChipId }
+  // --- reverse debugging and the session file (ZADANI.md §7.4, M15)
+  /** Go back one step of the chip: the board stands in the cut right before its last instruction, the other chips in the same cut. */
+  | { readonly type: 'stepBack'; readonly chipId: ChipId }
+  /** Go back to the last hit of a breakpoint of any chip (or to the beginning of the recording). */
+  | { readonly type: 'reverseContinue' }
+  /** Go to a time of the recording (the slider); the board is paused there. */
+  | { readonly type: 'seek'; readonly timeNs: number }
+  /** The recording as a session file; answered by a `sessionFile` event. */
+  | { readonly type: 'exportSession'; readonly embedFirmware?: boolean }
+  /** Open a session file (its text): the board is replaced by the board of the session, standing at its start. */
+  | { readonly type: 'importSession'; readonly text: string }
   /** Reset the whole board; `cold` is a power cycle (RAM pattern, ZADANI.md §6.8). */
   | { readonly type: 'reset'; readonly cold?: boolean }
   /** Reset one chip like SYSRESET; `halt` stops it before the first instruction. */
@@ -98,6 +110,8 @@ export interface BoardStateEvent {
   readonly stopAll?: boolean;
   /** What the variation mode drew at power-on (HSI of the chips, RAM pattern seed), one line per chip (ZADANI.md §6.8). */
   readonly drawn?: readonly string[];
+  /** The recording (reverse debugging, M15): how far back the board can go, and where it stands. */
+  readonly timeline?: Timeline;
 }
 
 /** One net of the board: its name and the pins / terminals on it (`chip.PD5`, `component.a`). */
@@ -210,6 +224,8 @@ export type EmuEvent =
   | ({ readonly type: 'source'; readonly reqId: number; readonly path: string; readonly text: string | null; readonly resolved: string | null; readonly message: string | null } & ChipScoped)
   /** The source root mappings in force. */
   | { readonly type: 'sourceRoots'; readonly roots: readonly SourceRoot[] }
+  /** The session file asked for by `exportSession` (text of the file, a name to save it under). */
+  | { readonly type: 'sessionFile'; readonly name: string; readonly text: string }
   /** The nets of the board (static for a loaded board). */
   | { readonly type: 'boardNets'; readonly nets: readonly NetInfo[] }
   | { readonly type: 'waveforms'; readonly reqId: number; readonly fromNs: number; readonly toNs: number; readonly confirmedNs: number; readonly nets: readonly WaveformInfo[] }

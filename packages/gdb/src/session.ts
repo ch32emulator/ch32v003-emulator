@@ -17,6 +17,7 @@ const HELP = [
   '  reset (reset run)         reset the chip and let it run',
   '  halt                      stop the chip',
   '  resume                    let the chip run',
+  '  recording                 the range of the recording that reverse-stepi / reverse-continue reach',
   '  help                      this text',
   '',
 ].join('\n');
@@ -98,7 +99,7 @@ export class GdbSession {
     const sig = hex2(info.signal);
     const pc = this.o.target.readRegister(16);
     // T<signal> with the pc and the reason, so GDB does not need an extra `g` after every stop
-    const why = info.reason === 'breakpoint' && this.supportsSwbreak ? 'swbreak:;' : '';
+    const why = info.reason === 'breakpoint' && this.supportsSwbreak ? 'swbreak:;' : info.reason === 'replay-begin' ? 'replaylog:begin;' : '';
     return `T${sig}10:${u32le(pc)};thread:1;${why}`;
   }
 
@@ -195,6 +196,11 @@ export class GdbSession {
         case '!':
           this.extended = true;
           return this.reply('OK');
+        case 'b':
+          // `bs` / `bc` (reverse step / continue, ZADANI.md §7.4): only when the target records the run (qSupported announced it)
+          if (text === 'bs' && t.reverseStep) return this.doReverse(() => t.reverseStep!());
+          if (text === 'bc' && t.reverseContinue) return this.doReverse(() => t.reverseContinue!());
+          return this.reply('');
         case 'D':
           this.reply('OK');
           this.dispose();
@@ -221,6 +227,19 @@ export class GdbSession {
   private doContinue(): void {
     this.running = true;
     this.o.target.resume();
+  }
+
+  /** Reverse step / continue: the board replays inside the call, the stop reply follows at once. */
+  private doReverse(go: () => StopInfo): void {
+    let info: StopInfo;
+    try {
+      info = go();
+    } catch (e) {
+      this.out(`reverse debugging is not available: ${e instanceof Error ? e.message : String(e)}\n`);
+      return this.reply('E01');
+    }
+    this.lastStop = info;
+    this.reply(this.stopReply(info));
   }
 
   private doStep(): void {
@@ -260,7 +279,8 @@ export class GdbSession {
     const t = this.o.target;
     if (text.startsWith('qSupported')) {
       this.supportsSwbreak = text.includes('swbreak+');
-      return this.reply(`PacketSize=${PACKET_SIZE.toString(16)};QStartNoAckMode+;qXfer:features:read+;swbreak+;hwbreak+;vContSupported+`);
+      const reverse = this.o.target.canReverse === true ? ';ReverseStep+;ReverseContinue+' : '';
+      return this.reply(`PacketSize=${PACKET_SIZE.toString(16)};QStartNoAckMode+;qXfer:features:read+;swbreak+;hwbreak+;vContSupported+${reverse}`);
     }
     if (text === 'QStartNoAckMode') {
       this.reply('OK');
@@ -316,6 +336,9 @@ export class GdbSession {
         // GDB does not wait for this: a later stop is reported at the next `?`
         t.resume();
         this.out('running\n');
+        return this.reply('OK');
+      case 'recording':
+        this.out((t.recording?.() ?? 'this target does not record the run') + '\n');
         return this.reply('OK');
       case 'help':
       case '':

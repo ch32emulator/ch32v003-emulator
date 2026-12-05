@@ -149,6 +149,43 @@ describe('reverse-stepi and stepi are inverse', () => {
   }, 300_000);
 });
 
+describe('a replay is the run', () => {
+  it('seek across several milliseconds from the first checkpoint gives the state of a fresh run to that cut (uart_ping)', () => {
+    const T = 8_347_104;
+    const ref = pingBoard('causal', 1000 * MS);
+    ref.runUntilTime(T);
+    const b = pingBoard('causal', 1000 * MS); // only the checkpoint at the start: the replay is 8 ms long in one go
+    b.runUntilTime(20 * MS);
+    b.halt();
+    expect(b.timeline().checkpoints).toBe(1);
+    expect(b.seek(T).kind).toBe('stopped');
+    expect(same(noState(describeBoard(b)), noState(describeBoard(ref)))).toBeNull();
+  }, 120_000);
+});
+
+describe('a chip that has been asleep for a long time', () => {
+  it('reverse step undoes the `wfi` it fell asleep with, without replaying the whole sleep; the step forward repeats it', () => {
+    const b = pingBoard('causal', 10 * MS);
+    b.runUntilTime(60 * MS);
+    b.halt();
+    const a = b.chip('A');
+    expect(a.cpu.sleepSince).toBeGreaterThan(0);
+    const asleepPc = a.cpu.pc;
+    const t0 = performance.now();
+    const r = b.reverseStep('A');
+    const ms = performance.now() - t0;
+    expect(r.kind).toBe('stopped');
+    expect(ms).toBeLessThan(3000);
+    expect(b.timeNs).toBeLessThan(9 * MS); // the chip fell asleep at 8.3 ms: the board went back there, not just one batch
+    expect(b.timeNs).toBeGreaterThan(8 * MS);
+    expect(a.cpu.state).toBe(CpuState.HALTED);
+    expect(a.cpu.pc).not.toBe(asleepPc); // standing before the `wfi`
+    b.step('A');
+    expect(a.cpu.pc).toBe(asleepPc);
+    expect(a.cpu.resumeSleep).toBe(true); // asleep again
+  }, 120_000);
+});
+
 describe('reverse continue', () => {
   it('stops at the last hit of a breakpoint before the present, also when it belongs to another chip', () => {
     const b = pingBoard();
@@ -321,4 +358,3 @@ describe('retention', () => {
   });
 });
 
-void CpuState;

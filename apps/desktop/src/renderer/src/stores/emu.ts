@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import type { BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
+import { saveTextFile } from '../lib/download';
 import type { EmuLink, PortLike } from '../emuLink';
 import { useChipsStore } from './chips';
 
@@ -88,6 +89,9 @@ export const useEmuStore = defineStore('emu', () => {
         w?.({ fromNs: event.fromNs, toNs: event.toNs, confirmedNs: event.confirmedNs, nets: event.nets });
         break;
       }
+      case 'sessionFile':
+        saveTextFile(event.name, event.text);
+        break;
       case 'error':
         lastError.value = event.message;
         break;
@@ -117,6 +121,12 @@ export const useEmuStore = defineStore('emu', () => {
   const pause = (): void => send({ type: 'pause' });
   const setSpeed = (mode: SpeedMode, factor = 1): void => send({ type: 'setSpeed', mode, factor });
   const step = (chipId: string): void => send({ type: 'step', chipId });
+  // reverse debugging and the session file (ZADANI.md §7.4, M15)
+  const stepBack = (chipId: string): void => send({ type: 'stepBack', chipId });
+  const reverseContinue = (): void => send({ type: 'reverseContinue' });
+  const seek = (timeNs: number): void => send({ type: 'seek', timeNs });
+  const exportSession = (): void => send({ type: 'exportSession', embedFirmware: true });
+  const importSession = (text: string): void => send({ type: 'importSession', text });
   const reset = (cold = false): void => send({ type: 'reset', cold });
   const resetChip = (chipId: string, halt = false): void => send({ type: 'resetChip', chipId, halt });
   const consoleInput = (chipId: string, text: string): void => send({ type: 'consoleInput', chipId, text });
@@ -178,6 +188,6 @@ export const useEmuStore = defineStore('emu', () => {
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, waitingFor,
-    attach, ping, run, pause, setSpeed, step, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
+    attach, ping, run, pause, setSpeed, step, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

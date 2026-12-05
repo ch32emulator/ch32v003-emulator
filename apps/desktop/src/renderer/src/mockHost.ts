@@ -164,7 +164,7 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
   };
   const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
   const d = demo ? DEMOS[demo] : undefined;
-  const board = new Board(d ? specToBoardConfig(parseBoardJson(d.board)) : { chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' });
+  const board = new Board(d ? specToBoardConfig(parseBoardJson(d.board), { reverse: true }) : { chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev', reverse: true });
   const controller = new BoardController(board, browserEnv, deliver, new FetchSources());
   if (d) {
     for (const [chipId, file] of Object.entries(d.firmware)) {

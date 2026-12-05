@@ -10,11 +10,14 @@ export interface LoadedBoard {
   readonly spec: BoardSpec;
   /** Firmware file name per chip id (for the UI). */
   readonly firmware: ReadonlyMap<string, string>;
+  /** TCP ports of the GDB servers given by the file (the others get the default 3333 + index). */
+  readonly gdbPorts: ReadonlyMap<string, number>;
 }
 
 export function loadBoardFile(file: string): LoadedBoard {
   const spec = parseBoardJson(readFileSync(file, 'utf8'));
-  const board = new Board(specToBoardConfig(spec));
+  // the application records the run for reverse debugging and the session file (§7.4) unless the file says otherwise
+  const board = new Board(specToBoardConfig(spec, { reverse: true }));
   const firmware = new Map<string, string>();
   const dir = path.dirname(path.resolve(file));
   for (const chip of spec.chips) {
@@ -23,5 +26,7 @@ export function loadBoardFile(file: string): LoadedBoard {
     board.loadElf(chip.id, new Uint8Array(readFileSync(elf)));
     firmware.set(chip.id, path.basename(elf));
   }
-  return { board, spec, firmware };
+  const gdbPorts = new Map<string, number>();
+  for (const c of spec.chips) if (c.gdbPort !== undefined) gdbPorts.set(c.id, c.gdbPort);
+  return { board, spec, firmware, gdbPorts };
 }

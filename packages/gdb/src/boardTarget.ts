@@ -3,7 +3,7 @@
 // shows in GDB. The board's loop is not ours (core has none, §6.6): `RunControl` is the owner of that loop
 // (the board driver of the utility process, or a simple loop in tests).
 import { HaltReason } from '@ch32v003/core';
-import type { Board, BoardEvent } from '@ch32v003/core';
+import type { Board, BoardEvent, ReverseOutcome } from '@ch32v003/core';
 import { SIGABRT, SIGINT, SIGTRAP } from './target';
 import type { GdbTarget, StopInfo } from './target';
 
@@ -154,6 +154,32 @@ export class BoardTarget implements GdbTarget {
       this.board.release(this.chipId, 'gdb');
       this.run.requestRun();
     }
+  }
+
+  get canReverse(): boolean {
+    return this.board.reverseEnabled;
+  }
+
+  reverseStep(): StopInfo {
+    return this.reverseStop(this.board.reverseStep(this.chipId));
+  }
+
+  reverseContinue(): StopInfo {
+    return this.reverseStop(this.board.reverseContinue());
+  }
+
+  private reverseStop(r: ReverseOutcome): StopInfo {
+    if (r.kind === 'unavailable') throw new Error(r.message);
+    // the board stands in a cut of the past now; this session sees the chip stopped (a stop of another chip is the stop of the cut: SIGTRAP)
+    if (r.kind === 'begin') return { signal: SIGTRAP, reason: 'replay-begin' };
+    return r.chipId === this.chipId ? stopInfoOf(r.haltReason) : { signal: SIGTRAP, reason: 'breakpoint' };
+  }
+
+  recording(): string {
+    const t = this.board.timeline();
+    if (!t.enabled) return 'reverse debugging is off for this board';
+    const ms = (ns: number): string => `${(ns / 1e6).toFixed(3)} ms`;
+    return `recording ${ms(t.startNs)} … ${ms(t.endNs)}, the board stands at ${ms(t.nowNs)}${t.inPast ? ' (in the past)' : ''}, ${t.checkpoints} checkpoints, ${(t.bytes / 1048576).toFixed(1)} MiB`;
   }
 
   halt(): StopInfo {

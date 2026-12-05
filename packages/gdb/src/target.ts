@@ -8,7 +8,7 @@ export const SIGABRT = 6;
 
 export interface StopInfo {
   readonly signal: number;
-  readonly reason: 'breakpoint' | 'step' | 'interrupt' | 'ebreak' | 'reset' | 'fault';
+  readonly reason: 'breakpoint' | 'step' | 'interrupt' | 'ebreak' | 'reset' | 'fault' | 'replay-begin';
 }
 
 export interface GdbTarget {
@@ -44,4 +44,15 @@ export interface GdbTarget {
   halt(): StopInfo;
   /** Is the chip stopped right now? */
   readonly halted: boolean;
+  /**
+   * Reverse debugging (M15, ZADANI.md §7.4, packets `bs` / `bc`): present only on a target whose board records the run. `reverseStep` goes
+   * into the cut before the last step of this chip, `reverseContinue` to the last breakpoint hit of ANY chip; both answer at once (the
+   * board replays inside the call). A stop at the beginning of the recording is `reason: 'replay-begin'`. Throws `Error` with the reason
+   * when reverse debugging is not available (switched off, nothing recorded yet).
+   */
+  readonly canReverse?: boolean;
+  reverseStep?(): StopInfo;
+  reverseContinue?(): StopInfo;
+  /** One line about the recording for `monitor recording`. */
+  recording?(): string;
 }

@@ -1,0 +1,153 @@
+// M15 in the utility process: the commands of the UI for reverse debugging (step back, continue back, the slider of the time) and the
+// session file, with real firmware and a fake clock (ZADANI.md §7.4, §12).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { Board, parseBoardJson, parseSession, specToBoardConfig } from '@ch32v003/core';
+import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import { describe, expect, it, vi } from 'vitest';
+import { BoardController } from '../src/utility/controller';
+import { fakeEnv } from './fakeEnv';
+
+vi.setConfig({ testTimeout: 120_000 });
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const fw = (name: string): Uint8Array => new Uint8Array(readFileSync(path.resolve(here, '../../../firmware/prebuilt', name)));
+
+function setup(elf: string, reverse = true) {
+  const board = new Board({ chips: [{ chipId: 'chip0' }], ...(reverse ? { reverse: true } : {}) });
+  const f = fakeEnv(5, board);
+  const events: EmuEvent[] = [];
+  const c = new BoardController(board, f.env, (e) => events.push(e));
+  c.loadElf('chip0', fw(elf), elf);
+  const send = (cmd: EmuCommand): EmuEvent[] => {
+    const replies: EmuEvent[] = [];
+    c.handle(cmd, (e) => replies.push(e));
+    return replies;
+  };
+  const last = <T extends EmuEvent['type']>(type: T): Extract<EmuEvent, { type: T }> => [...events].reverse().find((e) => e.type === type) as Extract<EmuEvent, { type: T }>;
+  const text = (): string => events.filter((e) => e.type === 'console').map((e) => new TextDecoder().decode((e as { bytes: Uint8Array }).bytes)).join('');
+  return { board, f, c, events, send, last, text };
+}
+
+describe('reverse debugging from the UI', () => {
+  it('the board state carries the recording; Step back goes one instruction back, Step forward again, Run replays', () => {
+    const s = setup('blink.elf');
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(100); // 20 ms of board time
+    s.send({ type: 'pause' });
+    const tl = s.last('boardState').timeline!;
+    expect(tl).toMatchObject({ enabled: true, startNs: 0, inPast: false });
+    expect(tl.checkpoints).toBeGreaterThan(1);
+    const pcAt = (): number => s.last('chipState').regs[16]!;
+    s.send({ type: 'step', chipId: 'chip0' });
+    const p1 = pcAt();
+    s.send({ type: 'step', chipId: 'chip0' });
+    const p2 = pcAt();
+    s.send({ type: 'step', chipId: 'chip0' });
+    const p3 = pcAt();
+    expect(new Set([p1, p2, p3]).size).toBeGreaterThan(1);
+    s.send({ type: 'stepBack', chipId: 'chip0' });
+    expect(pcAt()).toBe(p2);
+    expect(s.last('boardState').timeline!.inPast).toBe(true);
+    s.send({ type: 'stepBack', chipId: 'chip0' });
+    expect(pcAt()).toBe(p1);
+    s.send({ type: 'step', chipId: 'chip0' });
+    expect(pcAt()).toBe(p2);
+    expect(s.last('chipState')).toMatchObject({ state: 'halted', haltReason: 'step' });
+  });
+
+  it('the slider: seek goes to a time of the recording and pauses there; Run goes on from it; the console does not repeat itself', () => {
+    const s = setup('debugprintfdemo.elf');
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(800);
+    s.send({ type: 'pause' });
+    const tEnd = s.board.timeNs;
+    expect(tEnd).toBeGreaterThan(100_000_000);
+    const before = s.text();
+    expect(before).toMatch(/^\+0\n/);
+    s.send({ type: 'seek', timeNs: 40_000_000 });
+    expect(s.last('boardState').timeNs).toBe(40_000_000);
+    expect(s.last('boardState').timeline).toMatchObject({ nowNs: 40_000_000, inPast: true });
+    expect(s.text()).toBe(before); // the past is not printed again
+    s.send({ type: 'run' });
+    s.f.advance(2000);
+    s.send({ type: 'pause' });
+    expect(s.board.timeNs).toBeGreaterThan(tEnd);
+    // the text of the run, once: the lines are the ones of an uninterrupted run
+    const ref = setup('debugprintfdemo.elf', false);
+    ref.send({ type: 'setSpeed', mode: 'max' });
+    ref.send({ type: 'run' });
+    ref.f.advance(2800);
+    ref.send({ type: 'pause' });
+    const common = Math.min(s.text().length, ref.text().length);
+    expect(common).toBeGreaterThan(10);
+    expect(s.text().slice(0, common)).toBe(ref.text().slice(0, common));
+  });
+
+  it('reverse continue goes back to the last breakpoint hit', () => {
+    const s = setup('blink.elf');
+    const main = s.board.chip('chip0').symbolAddress('main')!;
+    s.send({ type: 'setBreakpoint', chipId: 'chip0', addr: main, enabled: true });
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(100);
+    expect(s.last('chipState')).toMatchObject({ state: 'halted', haltReason: 'breakpoint' });
+    s.send({ type: 'setBreakpoint', chipId: 'chip0', addr: main, enabled: false });
+    s.send({ type: 'run' });
+    s.f.advance(300);
+    s.send({ type: 'pause' });
+    expect(s.last('chipState').regs[16]).not.toBe(main);
+    // the breakpoint of main is off now: no hit since; with it on again the last hit is the start of main
+    s.send({ type: 'setBreakpoint', chipId: 'chip0', addr: main, enabled: true });
+    s.send({ type: 'reverseContinue' });
+    expect(s.last('chipState')).toMatchObject({ state: 'halted', haltReason: 'breakpoint' });
+    expect(s.last('chipState').regs[16]).toBe(main);
+    expect(s.last('boardState').timeNs).toBeLessThan(1_000_000);
+  });
+
+  it('without a recording the commands answer with an error and change nothing', () => {
+    const s = setup('blink.elf', false);
+    s.send({ type: 'step', chipId: 'chip0' });
+    const r = s.send({ type: 'stepBack', chipId: 'chip0' });
+    expect(r).toEqual([{ type: 'error', message: expect.stringContaining('reverse debugging is off') }]);
+    expect(s.last('boardState').timeline).toMatchObject({ enabled: false });
+  });
+});
+
+describe('session file from the UI', () => {
+  it('export gives the text of a session; a board made from it runs on identically', () => {
+    const s = setup('debugprintfdemo.elf');
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(200);
+    s.send({ type: 'consoleInput', chipId: 'chip0', text: 'z' });
+    s.f.advance(800);
+    s.send({ type: 'pause' });
+    const [reply] = s.send({ type: 'exportSession' });
+    expect(reply).toMatchObject({ type: 'sessionFile' });
+    const file = reply as Extract<EmuEvent, { type: 'sessionFile' }>;
+    expect(file.name).toMatch(/\.json$/);
+    const session = parseSession(file.text);
+    expect(session.chips[0]!.firmware.embedded).toBeDefined();
+    const b = Board.fromSession(session);
+    b.runUntilTime(s.board.timeNs);
+    const out = (board: Board): string => new TextDecoder().decode(Uint8Array.from(board.takeConfirmedOutput().flatMap((o) => [...o.bytes])));
+    expect(out(b)).toMatch(/^\+0\n/);
+    expect(b.chips[0]!.cpu.cycles).toBe(s.board.chips[0]!.cpu.cycles);
+  });
+});
+
+describe('board.json reverse', () => {
+  it('the recording is on by default for the application, switchable and tunable in the file', () => {
+    const spec = (reverse?: unknown) => parseBoardJson({ formatVersion: 1, chips: [{ id: 'a' }], ...(reverse === undefined ? {} : { reverse }) });
+    expect(specToBoardConfig(spec(), { reverse: true }).reverse).toBe(true);
+    expect(specToBoardConfig(spec()).reverse).toBeUndefined();
+    expect(specToBoardConfig(spec(false), { reverse: true }).reverse).toBe(false);
+    expect(specToBoardConfig(spec({ intervalMs: 5, budgetMiB: 8 })).reverse).toEqual({ intervalNs: 5_000_000, budgetBytes: 8 * 1048576 });
+    expect(() => spec({ intervalMs: -1 })).toThrow(/reverse\.intervalMs must be a positive number/);
+    expect(() => spec({ foo: 1 })).toThrow(/unknown setting "foo"/);
+  });
+});

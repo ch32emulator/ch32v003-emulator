@@ -2,7 +2,7 @@
 // arrive over its own MessagePort; board state is broadcast to all of them.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { Board } from '@ch32v003/core';
+import { Board, parseSession } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { UtilityControl } from '../shared/ipc';
 import { nodeEnv } from './nodeEnv';
@@ -11,6 +11,18 @@ import { GdbServers } from './gdbServers';
 import { FileSources } from './sourceFiles';
 import { loadBoardFile } from './loadBoard';
 import type { LoadedBoard } from './loadBoard';
+
+/** A session file (the text): the board of the recording, standing at its start, replaying it when it runs (ZADANI.md §7.4). */
+function loadSessionText(text: string): LoadedBoard {
+  const session = parseSession(text);
+  const board = Board.fromSession(session, { reverse: true });
+  return {
+    board,
+    spec: { formatVersion: 1, chips: [], components: [], nets: [] },
+    firmware: new Map(session.chips.filter((c) => c.firmware.name !== '').map((c) => [c.id, c.firmware.name])),
+    gdbPorts: new Map(),
+  };
+}
 
 const host = `utility:${process.pid}`;
 const ports = new Set<Electron.MessagePortMain>();
@@ -24,7 +36,7 @@ const sources = new FileSources();
 
 // The default board: one chip, profile `dev` (ZADANI.md §6.8): tolerant mode, calibrated timing,
 // SRAM filled from the draw with seed 0, debugger attached.
-let controller = makeController(new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev' }));
+let controller = makeController(new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev', reverse: true }));
 const gdb = new GdbServers();
 
 function makeController(board: Board): BoardController {
@@ -36,9 +48,7 @@ function installBoard(loaded: LoadedBoard): void {
   controller.driver.dispose();
   controller = makeController(loaded.board);
   controller.setFirmwareNames(loaded.firmware);
-  const ports = new Map<string, number>();
-  for (const c of loaded.spec.chips) if (c.gdbPort !== undefined) ports.set(c.id, c.gdbPort);
-  void startGdb(ports);
+  void startGdb(loaded.gdbPorts);
 }
 
 /** (Re)start the GDB servers of the current board; a taken port is shown in the UI, the board runs on without it. */
@@ -67,6 +77,14 @@ process.parentPort.on('message', (event) => {
       if (command.type === 'loadBoard') {
         try {
           installBoard(loadBoardFile(command.path));
+        } catch (err) {
+          port.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) } satisfies EmuEvent);
+        }
+        return;
+      }
+      if (command.type === 'importSession') {
+        try {
+          installBoard(loadSessionText(command.text));
         } catch (err) {
           port.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) } satisfies EmuEvent);
         }

@@ -8,6 +8,30 @@ const chips = useChipsStore();
 const fileInput = ref<HTMLInputElement | null>(null);
 const boardInput = ref<HTMLInputElement | null>(null);
 
+const sessionInput = ref<HTMLInputElement | null>(null);
+/** Position of the slider while it is dragged (the board goes there when the slider is released). */
+const dragNs = ref<number | null>(null);
+const timeline = computed(() => emu.board?.timeline);
+const sliderNs = computed(() => dragNs.value ?? timeline.value?.nowNs ?? 0);
+const atStart = computed(() => (timeline.value ? timeline.value.nowNs <= timeline.value.startNs : true));
+const mib = (bytes: number): string => (bytes / 1048576).toFixed(1);
+
+function onSlider(e: Event): void {
+  dragNs.value = Number((e.target as HTMLInputElement).value);
+}
+function onSliderRelease(e: Event): void {
+  const ns = Number((e.target as HTMLInputElement).value);
+  dragNs.value = null;
+  emu.seek(ns);
+}
+async function onSessionFile(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  emu.importSession(await file.text());
+  input.value = '';
+}
+
 const windowHasHost = window.emuHost !== undefined;
 const running = computed(() => emu.board?.running === true);
 const stateText = computed(() => {
@@ -73,6 +97,28 @@ async function onFile(e: Event): Promise<void> {
       <button type="button" class="secondary" :disabled="!emu.connected || !boardInput || !windowHasHost" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
     </div>
+    <div v-if="timeline?.enabled" class="row" data-testid="timeline-row">
+      <button type="button" class="secondary" :disabled="!emu.connected || atStart" data-testid="reverse-continue" title="Go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀◀ Continue back</button>
+      <input
+        type="range"
+        class="timeline"
+        data-testid="timeline"
+        :min="timeline.startNs"
+        :max="Math.max(timeline.endNs, timeline.startNs + 1)"
+        :value="sliderNs"
+        step="1"
+        :disabled="!emu.connected"
+        title="Time of the board within the recording: release to go there"
+        @input="onSlider"
+        @change="onSliderRelease"
+      />
+      <span class="mono small" data-testid="timeline-text">{{ (sliderNs / 1e6).toFixed(3) }} ms of {{ (timeline.startNs / 1e6).toFixed(1) }} … {{ (timeline.endNs / 1e6).toFixed(3) }} ms</span>
+      <span v-if="timeline.inPast" class="badge halted" data-testid="in-past" title="The board stands in the past of the recording: Run replays it, an input (button, console, a write) starts another future">in the past</span>
+      <span class="muted small" data-testid="timeline-memory" :title="`${timeline.checkpoints} checkpoints and the net histories kept for them`">{{ timeline.checkpoints }} checkpoints, {{ mib(timeline.bytes) }} MiB</span>
+      <button type="button" class="secondary" :disabled="!emu.connected" data-testid="export-session" title="Save the recording (configuration, firmware, start snapshot, inputs) as a session file" @click="emu.exportSession()">Export session…</button>
+      <button type="button" class="secondary" :disabled="!emu.connected || !windowHasHost" data-testid="import-session" title="Open a session file: the board replays the recording" @click="sessionInput?.click()">Import session…</button>
+      <input ref="sessionInput" type="file" accept=".json,application/json" hidden data-testid="session-input" @change="onSessionFile" />
+    </div>
     <div class="row mono">
       <span data-testid="board">{{ stateText }}</span>
       <span class="muted">board time</span>
@@ -86,4 +132,5 @@ async function onFile(e: Event): Promise<void> {
 
 <style scoped>
 .bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+.timeline { flex: 1 1 200px; min-width: 120px; }
 </style>

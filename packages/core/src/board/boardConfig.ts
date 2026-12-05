@@ -47,6 +47,11 @@ export interface BoardSpec {
   readonly gdb?: { readonly stopAll?: boolean };
   /** `causal` (default) or `lockstep` (§6.7). */
   readonly scheduler?: 'causal' | 'lockstep';
+  /**
+   * Recording for reverse debugging and the session file (§7.4, M15): `true` / `false`, or `{ "intervalMs": 10, "budgetMiB": 64 }` (the distance of the
+   * checkpoints and the memory budget). Absent: the application's default (the desktop app records, `emu run` does not).
+   */
+  readonly reverse?: boolean | { readonly intervalMs?: number; readonly budgetMiB?: number };
   /** Variation mode (§6.8): `true` / `false`, or `{ items: {hsi: false, …}, hsiRange: "room" | "full" }`; the profile gives the default. */
   readonly variations?: VariationsSpec;
   readonly chips: readonly ChipSpec[];
@@ -188,6 +193,7 @@ export function parseBoardJson(data: unknown): BoardSpec {
   if (gdbRaw !== undefined && !(isObj(gdbRaw) && (gdbRaw['stopAll'] === undefined || typeof gdbRaw['stopAll'] === 'boolean') && Object.keys(gdbRaw).every((k) => k === 'stopAll'))) throw new BoardConfigError('gdb must be {"stopAll": true|false}');
   const scheduler = raw['scheduler'];
   if (scheduler !== undefined && scheduler !== 'causal' && scheduler !== 'lockstep') throw new BoardConfigError('scheduler must be "causal" or "lockstep"');
+  const reverse = parseReverse(raw['reverse']);
   return {
     formatVersion: 1,
     ...(typeof raw['name'] === 'string' ? { name: raw['name'] } : {}),
@@ -196,11 +202,22 @@ export function parseBoardJson(data: unknown): BoardSpec {
     ...(typeof raw['batchNs'] === 'number' ? { batchNs: raw['batchNs'] } : {}),
     ...(variations !== undefined ? { variations } : {}),
     ...(scheduler !== undefined ? { scheduler } : {}),
+    ...(reverse !== undefined ? { reverse } : {}),
     ...(gdbRaw !== undefined ? { gdb: gdbRaw as { stopAll?: boolean } } : {}),
     chips,
     components,
     nets,
   };
+}
+
+function parseReverse(v: unknown): BoardSpec['reverse'] {
+  if (v === undefined || typeof v === 'boolean') return v;
+  if (!isObj(v)) throw new BoardConfigError('reverse must be true, false or {"intervalMs": …, "budgetMiB": …}');
+  for (const [k, x] of Object.entries(v)) {
+    if (k !== 'intervalMs' && k !== 'budgetMiB') throw new BoardConfigError(`reverse: unknown setting "${k}"`);
+    if (typeof x !== 'number' || !(x > 0) || !Number.isFinite(x)) throw new BoardConfigError(`reverse.${k} must be a positive number`);
+  }
+  return v as BoardSpec['reverse'];
 }
 
 function parseVariations(v: unknown): VariationsSpec | undefined {
@@ -236,9 +253,16 @@ export function chipSpecToMachineConfig(c: ChipSpec): MachineConfig {
   };
 }
 
-/** Board configuration (as `Board` takes it) from a validated specification. */
-export function specToBoardConfig(spec: BoardSpec): BoardConfig {
+/**
+ * Board configuration (as `Board` takes it) from a validated specification. `defaults.reverse` is what the host wants when the file says
+ * nothing about the recording (the desktop app records, the CLI does not).
+ */
+export function specToBoardConfig(spec: BoardSpec, defaults: { readonly reverse?: boolean } = {}): BoardConfig {
+  const rv = spec.reverse ?? defaults.reverse;
   return {
+    ...(rv === undefined || typeof rv === 'boolean'
+      ? rv === undefined ? {} : { reverse: rv }
+      : { reverse: { ...(rv.intervalMs !== undefined ? { intervalNs: Math.round(rv.intervalMs * 1e6) } : {}), ...(rv.budgetMiB !== undefined ? { budgetBytes: Math.round(rv.budgetMiB * 1048576) } : {}) } }),
     chips: spec.chips.map(chipSpecToMachineConfig),
     ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
     ...(spec.profile !== undefined ? { profile: spec.profile } : {}),

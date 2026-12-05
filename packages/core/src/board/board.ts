@@ -646,6 +646,7 @@ export class Board {
    */
   step(chipId: string, owner: HoldOwner = 'ui'): BatchResult {
     this.chip(chipId);
+    this.ensureInitialCheckpoint();
     this.pendingStep = { chipId, owner };
     return this.continueStep(this.time + this.batchNs);
   }
@@ -1252,14 +1253,19 @@ export class Board {
     }
   }
 
-  /** Run to `cut` without stopping (chips that halt are resumed like the user's Continue does); leave the board in the canonical state of the cut. */
+  /**
+   * Run to `cut` without stopping (chips that halt are resumed like the user's Continue does); leave the board in the canonical state of the cut.
+   * The run goes in segments of at most one batch, the way the board ran live: the causal scheduler gives a different result from the
+   * lockstep reference when one call spans several milliseconds on `uart_ping` (Q-016), a replay must not depend on that.
+   */
   private runSilentTo(cut: Cut, hits: Array<{ index: number; timeNs: number }> | null): void {
-    if (!cutLE(cut, this.cut)) {
+    this.phase = null;
+    while (!cutLE(cut, this.cut)) {
       for (const c of this.chips) if (c.cpu.state === CpuState.HALTED) c.cpu.resume();
-      this.phase = null;
-      this.nets.batchEndNs = batchEndFor(cut);
+      const seg: Cut = this.cut.timeNs + this.batchNs < cut.timeNs ? { timeNs: this.cut.timeNs + this.batchNs, index: -1 } : cut;
+      this.nets.batchEndNs = batchEndFor(seg);
       for (;;) {
-        const out = this.schedule(cut, {});
+        const out = this.schedule(seg, {});
         if (out.kind === 'halted') {
           const chip = this.chips[out.chip]!;
           if (out.haltReason === HaltReason.BREAKPOINT && hits !== null) hits.push({ index: out.chip, timeNs: chip.timeNs });
@@ -1269,6 +1275,7 @@ export class Board {
         if (out.kind === 'timeRange') throw new Error(out.message);
         break;
       }
+      this.arriveAt(seg);
     }
     this.arriveAt(cut);
   }
@@ -1399,7 +1406,10 @@ export class Board {
     if (cutLE(here, oldest.cut)) return { kind: 'begin', timeNs: this.time };
     // starting points ever further back (in cycles of the chip), computed before the first replay changes the chip
     const starts: number[] = [];
-    for (let back = 256; ; back *= 8) {
+    // a sleeping chip: its last step is where it fell asleep (`Cpu.sleepSince`), however long ago; the first window already reaches it
+    const asleep = chip.cpu.state === CpuState.SLEEP || (chip.cpu.state === CpuState.HALTED && chip.cpu.resumeSleep);
+    const fellAsleepAt = asleep ? chip.cpu.sleepSince : -1;
+    for (let back = asleep ? chip.cpu.cycles - chip.cpu.sleepSince + 256 : 256; ; back *= 8) {
       const t = chip.time.timeOf(Math.max(0, chip.cpu.cycles - back));
       if (t <= oldest.cut.timeNs || back > 2 ** 40) {
         starts.push(oldest.cut.timeNs);
@@ -1410,7 +1420,7 @@ export class Board {
     const halts = this.haltedChips();
     let landing: Cut | null = null;
     for (const t of starts) {
-      const r = this.lastStepStart(x, { timeNs: t, index: -1 }, here);
+      const r = this.lastStepStart(x, { timeNs: t, index: -1 }, here, fellAsleepAt);
       const atOldest = t <= oldest.cut.timeNs;
       // the first cut after the replay is not known to be between two steps: it counts only at the beginning of the recording
       if (r.steps >= 2 || (atOldest && r.steps >= 1)) {
@@ -1430,7 +1440,7 @@ export class Board {
   }
 
   /** Replay to `s`, then step chip `x` while its next step starts before `limit`: the cut before the last step and the number of steps. */
-  private lastStepStart(x: number, s: Cut, limit: Cut): { before: Cut; steps: number } {
+  private lastStepStart(x: number, s: Cut, limit: Cut, fellAsleepAt: number): { before: Cut; steps: number } {
     this.replayTo(this.checkpointAtOrBefore(s), s, null);
     this.replaying = true;
     this.suppressBreakpoints(true);
@@ -1441,11 +1451,14 @@ export class Board {
       let steps = 0;
       for (let guard = 0; guard < 10_000_000; guard++) {
         if (chip.cpu.state === CpuState.HALTED) chip.cpu.resume();
-        if (!cutLT({ timeNs: chip.progressNs(), index: x }, limit)) break;
+        // (a sleeping chip has no time of its own before the wake-up that another chip causes: try, `silentStep` fails when it does not wake before `limit`)
+        if (chip.cpu.state !== CpuState.SLEEP && !cutLT({ timeNs: chip.progressNs(), index: x }, limit)) break;
         if (!this.silentStep(x, limit)) break;
         before = prev;
         prev = { timeNs: chip.timeNs, index: x };
         steps++;
+        // the chip sleeps at `limit`: the step that put it to sleep for the last time is the last one, whatever the board does afterwards
+        if (fellAsleepAt >= 0 && chip.cpu.sleepSince >= fellAsleepAt && (chip.cpu.state === CpuState.SLEEP || chip.cpu.resumeSleep)) break;
       }
       return { before, steps };
     } finally {

@@ -93,6 +93,8 @@ export interface CpuSnapshot {
   readonly bpSkipPc: number;
   /** The chip was asleep (`wfi`) when it was halted: it falls asleep again on resume. */
   readonly resumeSleep?: boolean;
+  /** Cycle of the last fall asleep (reverse debugging). */
+  readonly sleepSince?: number;
   /** Entered exception / interrupt contexts (interrupt number, −1 for an exception), innermost last (M6). */
   readonly trapStack?: number[];
   /** WFE event register and the kind of the current sleep (M6). */
@@ -194,6 +196,8 @@ export class Cpu {
   bpSuppress = false;
   /** The core was in `SLEEP` when a debugger halted it (A-033: sleep cannot be applied while halted). */
   resumeSleep = false;
+  /** Cycle at which the core last went to sleep: where reverse debugging looks for the last step of a sleeping chip (M15, ZADANI.md §7.4). */
+  sleepSince = 0;
   /** Cycle at which the hot loop must call `service` (min of limit and next event, or −1). */
   stopAt = 0;
   /** `limit` of the running `runUntil`. */
@@ -380,6 +384,7 @@ export class Cpu {
       return;
     }
     this.state = CpuState.SLEEP;
+    this.sleepSince = this.cycles;
     this.sleepHook?.();
   }
 
@@ -538,6 +543,7 @@ export class Cpu {
     if (this.mretHook?.(ended) === true) {
       this.sleepWfe = false;
       this.state = CpuState.SLEEP;
+      this.sleepSince = this.cycles;
       this.sleepHook?.();
     }
   }
@@ -810,6 +816,7 @@ export class Cpu {
       irqNumber: this.irqNumber,
       bpSkipPc: this.bpSkipPc,
       resumeSleep: this.resumeSleep,
+      sleepSince: this.sleepSince,
       trapStack: [...this.trapStack],
       eventLatch: this.eventLatch,
       sleepWfe: this.sleepWfe,
@@ -848,6 +855,7 @@ export class Cpu {
     this.irqNumber = s.irqNumber;
     this.bpSkipPc = s.bpSkipPc;
     this.resumeSleep = s.resumeSleep ?? false;
+    this.sleepSince = s.sleepSince ?? 0;
     this.trapStack = s.trapStack ? [...s.trapStack] : [];
     this.eventLatch = s.eventLatch ?? false;
     this.sleepWfe = s.sleepWfe ?? false;

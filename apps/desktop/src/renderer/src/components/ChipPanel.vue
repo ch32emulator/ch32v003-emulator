@@ -16,6 +16,11 @@ const chips = useChipsStore();
 const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
 const st = computed(() => view.value?.state ?? null);
 const halted = computed(() => st.value?.state === 'halted');
+/** The board stands at the beginning of the recording: there is no earlier step. */
+const atStart = computed(() => {
+  const t = emu.board?.timeline;
+  return t === undefined || t.nowNs <= t.startNs;
+});
 const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MHz' : '–'));
 </script>
 
@@ -35,6 +40,7 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
       <span class="grow" />
       <span class="mono muted" data-testid="chip-time" title="Board time of the next instruction of this chip: at a stop of the board all chips stand in the same cut">t {{ st ? (st.timeNs / 1e6).toFixed(4) + ' ms' : '–' }}</span>
       <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
+      <button type="button" class="secondary" :disabled="!emu.board?.timeline?.enabled || atStart" data-testid="step-back" title="Go back one step of this chip: the board stands in the cut right before its last instruction (the other chips in the same cut)" @click="emu.stepBack(chipId)">◀ Step back</button>
       <button type="button" :disabled="!halted" data-testid="step" title="Execute one instruction" @click="emu.step(chipId)">Step</button>
       <button type="button" :disabled="halted" @click="emu.pause()">Halt</button>
       <button type="button" :disabled="!halted || emu.board?.holds.some((h) => h.owner === 'gdb')" data-testid="continue" @click="emu.run()">Continue</button>
