@@ -7,7 +7,6 @@ import BoardView from './components/BoardView.vue';
 import ChipPanel from './components/ChipPanel.vue';
 import WarningsPanel from './components/WarningsPanel.vue';
 import LogicAnalyzer from './components/LogicAnalyzer.vue';
-import BusyModal from './components/BusyModal.vue';
 import { useSettingsStore } from './stores/settings';
 
 const emu = useEmuStore();
@@ -112,7 +111,6 @@ watch(
     </div>
     <ChipPanel v-if="chips.views.some((v) => v.chipId === panelOf)" :key="panelOf" :chip-id="panelOf" :in-window="true" />
     <p v-else class="muted">Waiting for the board…</p>
-    <BusyModal />
   </main>
   <main v-else class="shell">
     <BoardBar />
@@ -126,7 +124,6 @@ watch(
     <p v-else class="muted">Waiting for the board…</p>
     <LogicAnalyzer />
     <WarningsPanel />
-    <BusyModal />
   </main>
 </template>
 
