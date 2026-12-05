@@ -176,7 +176,9 @@ export interface BoardPinsView {
 export type BoardEvent =
   | { readonly type: 'halted'; readonly chipId: string; readonly timeNs: number; readonly reason: number }
   | { readonly type: 'resumed'; readonly chipId: string }
-  | { readonly type: 'waitingFor'; readonly holds: readonly Hold[] };
+  | { readonly type: 'waitingFor'; readonly holds: readonly Hold[] }
+  /** The board went to another time of the recording (`reverseStep`, `reverseContinue`, `seek`): whoever shows its state (the UI) must show it again. */
+  | { readonly type: 'jumped'; readonly timeNs: number };
 
 export function haltReasonName(reason: number): string {
   switch (reason) {
@@ -1397,6 +1399,16 @@ export class Board {
    * the same cut (§7.2). `begin` when the chip has not executed anything since the oldest checkpoint.
    */
   reverseStep(chipId: string): ReverseOutcome {
+    return this.jumped(this.reverseStepTo(chipId));
+  }
+
+  /** Tell the listeners (the UI, a GDB session started the jump, not the UI) that the board stands somewhere else now. */
+  private jumped(r: ReverseOutcome): ReverseOutcome {
+    this.emit({ type: 'jumped', timeNs: this.time });
+    return r;
+  }
+
+  private reverseStepTo(chipId: string): ReverseOutcome {
     const bad = this.unavailable();
     if (bad !== null) return bad;
     const chip = this.chip(chipId);
@@ -1474,6 +1486,10 @@ export class Board {
    * (docs/REVERSE.md). `begin` when there is none: the board stands at the beginning of the recording.
    */
   reverseContinue(): ReverseOutcome {
+    return this.jumped(this.reverseContinueTo());
+  }
+
+  private reverseContinueTo(): ReverseOutcome {
     const bad = this.unavailable();
     if (bad !== null) return bad;
     const here = this.cut;
@@ -1505,6 +1521,10 @@ export class Board {
 
   /** Go to board time `timeNs` (the slider of the UI): the cut `(timeNs, −∞)`; every chip is halted there. Time outside the recording is clamped. */
   seek(timeNs: number): ReverseOutcome {
+    return this.jumped(this.seekTo(timeNs));
+  }
+
+  private seekTo(timeNs: number): ReverseOutcome {
     const bad = this.unavailable();
     if (bad !== null) return bad;
     const oldest = this.checkpoints[0]!;

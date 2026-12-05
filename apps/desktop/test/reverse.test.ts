@@ -118,6 +118,32 @@ describe('reverse debugging from the UI', () => {
   });
 });
 
+describe('a jump started by a GDB session', () => {
+  it('the windows are told: state, registers and time are published when the board goes back without a UI command', () => {
+    const s = setup('blink.elf');
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(100);
+    s.send({ type: 'pause' });
+    s.send({ type: 'step', chipId: 'chip0' });
+    s.send({ type: 'step', chipId: 'chip0' });
+    const pcNow = s.last('chipState').regs[16]!;
+    const before = s.events.length;
+    // what the stub of a GDB session does for `reverse-stepi`: it calls the board directly
+    expect(s.board.reverseStep('chip0').kind).toBe('stopped');
+    const news = s.events.slice(before);
+    const st = news.filter((e) => e.type === 'chipState').at(-1) as Extract<EmuEvent, { type: 'chipState' }>;
+    expect(st).toBeDefined();
+    expect(st.regs[16]).not.toBe(pcNow);
+    const bs = news.filter((e) => e.type === 'boardState').at(-1) as Extract<EmuEvent, { type: 'boardState' }>;
+    expect(bs.timeline).toMatchObject({ inPast: true });
+    // reverse continue and the slider are the same
+    const n2 = s.events.length;
+    s.board.seek(1_000_000);
+    expect((s.events.slice(n2).filter((e) => e.type === 'boardState').at(-1) as Extract<EmuEvent, { type: 'boardState' }>).timeNs).toBe(1_000_000);
+  });
+});
+
 describe('step over and step out', () => {
   const atMain = () => {
     const s = setup('blink.elf');

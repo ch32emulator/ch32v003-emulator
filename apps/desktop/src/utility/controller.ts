@@ -318,6 +318,12 @@ export class BoardController {
       this.publish();
       return;
     }
+    if (e.type === 'jumped') {
+      // a jump in time started from outside the UI (reverse-stepi / reverse-continue in a GDB session): show where the board stands now
+      this.broadcast(this.boardState(this.driver.state));
+      this.publish();
+      return;
+    }
     if (e.type === 'waitingFor' || e.type === 'resumed') this.broadcast(this.boardState(this.driver.state));
   }
 
