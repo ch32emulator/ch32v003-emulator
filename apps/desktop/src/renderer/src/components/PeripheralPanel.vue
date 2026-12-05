@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 // Panel of the peripherals (ZADANI.md §12, M11): the registers of the selected peripheral decoded into fields. The registers are read with
 // `peek` (the same path as the Memory panel, no side effects), while the chip is halted, on demand, or continuously ("live").
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -89,10 +91,12 @@ const rows = computed<Row[]>(() => periph.value.regs.map((reg) => {
     fields: value === undefined ? [] : decodeReg(reg, value).filter(([, v]) => v !== 0 || false).map(([name, v, text]) => ({ name, v, text, width: reg.fields.find((f) => f.name === name)?.width ?? 1 })),
   };
 }));
+const open = usePanelOpen('peripherals');
 </script>
 
 <template>
   <section class="periph card" data-testid="periph-panel">
+    <PanelToggle id="peripherals" label="the peripherals" />
     <div class="head row">
       <strong>Peripherals</strong>
       <select v-model="selected" data-testid="periph-select">
@@ -102,9 +106,9 @@ const rows = computed<Row[]>(() => periph.value.regs.map((reg) => {
       <label class="muted" title="Read the registers every 250 ms while the chip runs (no side effects)"><input v-model="live" type="checkbox" data-testid="periph-live" /> live</label>
       <span class="muted mono">0x{{ periph.base.toString(16) }} · TRM {{ periph.trm }}</span>
     </div>
-    <div v-if="note" class="muted small" data-testid="periph-note">{{ note }}</div>
-    <div v-if="Object.keys(values).length === 0" class="muted pad">Reading the registers… (Refresh, or tick live)</div>
-    <table v-else class="regs mono" data-testid="periph-regs">
+    <div v-if="note" v-show="open" class="muted small" data-testid="periph-note">{{ note }}</div>
+    <div v-if="Object.keys(values).length === 0" v-show="open" class="muted pad">Reading the registers… (Refresh, or tick live)</div>
+    <table v-else v-show="open" class="regs mono" data-testid="periph-regs">
       <tbody>
         <tr v-for="r in rows" :key="r.reg.offset" :class="{ changed: r.changed }">
           <td class="n" :title="r.reg.note">{{ r.reg.name }}</td>

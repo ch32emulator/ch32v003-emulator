@@ -7,15 +7,59 @@ import BoardView from './components/BoardView.vue';
 import ChipPanel from './components/ChipPanel.vue';
 import WarningsPanel from './components/WarningsPanel.vue';
 import LogicAnalyzer from './components/LogicAnalyzer.vue';
+import BusyModal from './components/BusyModal.vue';
+import { useSettingsStore } from './stores/settings';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
+const settings = useSettingsStore();
 let stop: (() => void) | undefined;
 /** The chip whose panel this window shows alone (a detached panel, ZADANI.md §12), or null for the main window. */
 const panelOf = window.emuHost?.panelOf ?? new URLSearchParams(window.location.search).get('chip');
 if (panelOf) chips.selected = panelOf;
 
+/**
+ * Debugging keys of VS Code: F5 continue, F6 pause, F10 step over, F11 step (into), Shift+F11 step out; and for the reverse execution F8 step back and
+ * Shift+F8 continue back. They act on the chip whose panel is shown and are off while a time jump is running.
+ */
+function onKey(e: KeyboardEvent): void {
+  if (e.ctrlKey || e.altKey || e.metaKey || emu.busy !== null) return;
+  const chipId = panelOf ?? chips.current?.chipId;
+  if (!chipId || !/^F\d+$/.test(e.key)) return;
+  const halted = chips.views.find((v) => v.chipId === chipId)?.state?.state === 'halted';
+  const gdbHold = emu.board?.holds.some((h) => h.owner === 'gdb') === true;
+  let handled = true;
+  switch (e.key + (e.shiftKey ? '+shift' : '')) {
+    case 'F5':
+      if (halted && !gdbHold) emu.run();
+      break;
+    case 'F6':
+      if (!halted) emu.pause();
+      break;
+    case 'F8':
+      if (emu.board?.timeline?.enabled) emu.stepBack(chipId);
+      break;
+    case 'F8+shift':
+      if (emu.board?.timeline?.enabled) emu.reverseContinue();
+      break;
+    case 'F10':
+      if (halted) emu.stepOver(chipId);
+      break;
+    case 'F11':
+      if (halted) emu.step(chipId);
+      break;
+    case 'F11+shift':
+      if (halted) emu.stepOut(chipId);
+      break;
+    default:
+      handled = false;
+  }
+  if (handled) e.preventDefault();
+}
+
 onMounted(() => {
+  void settings.load();
+  window.addEventListener('keydown', onKey);
   const q = new URLSearchParams(window.location.search);
   if (q.has('mock') && !window.emuHost) {
     // plain browser: the board runs in the page (development aid, see mockHost.ts)
@@ -25,7 +69,10 @@ onMounted(() => {
     window.emuHost?.onDetached((ids) => emu.setDetached(ids));
   }
 });
-onUnmounted(() => stop?.());
+onUnmounted(() => {
+  stop?.();
+  window.removeEventListener('keydown', onKey);
+});
 
 // Headless smoke test (EMU_SMOKE=1): connect, ping, wait for pong, run the board, report.
 watch(
@@ -65,6 +112,7 @@ watch(
     </div>
     <ChipPanel v-if="chips.views.some((v) => v.chipId === panelOf)" :key="panelOf" :chip-id="panelOf" :in-window="true" />
     <p v-else class="muted">Waiting for the board…</p>
+    <BusyModal />
   </main>
   <main v-else class="shell">
     <BoardBar />
@@ -78,6 +126,7 @@ watch(
     <p v-else class="muted">Waiting for the board…</p>
     <LogicAnalyzer />
     <WarningsPanel />
+    <BusyModal />
   </main>
 </template>
 

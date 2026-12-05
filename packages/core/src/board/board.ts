@@ -1479,7 +1479,9 @@ export class Board {
     const here = this.cut;
     const halts = this.haltedChips();
     let upper = here;
-    for (let i = this.checkpoints.length - 1; i >= 0; i--) {
+    // without a breakpoint there is no hit: do not replay the whole recording to find that out (seconds for a long one)
+    const anyBreakpoint = this.chips.some((c) => c.debug.breakpoints().length > 0);
+    for (let i = this.checkpoints.length - 1; anyBreakpoint && i >= 0; i--) {
       const cp = this.checkpoints[i]!;
       if (!cutLT(cp.cut, upper)) continue;
       const hits: Array<{ index: number; timeNs: number }> = [];

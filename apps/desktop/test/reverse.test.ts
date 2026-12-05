@@ -48,7 +48,8 @@ describe('reverse debugging from the UI', () => {
     s.send({ type: 'step', chipId: 'chip0' });
     const p3 = pcAt();
     expect(new Set([p1, p2, p3]).size).toBeGreaterThan(1);
-    s.send({ type: 'stepBack', chipId: 'chip0' });
+    const done = s.send({ type: 'stepBack', chipId: 'chip0' });
+    expect(done.at(-1)).toEqual({ type: 'reverseDone', ok: true }); // the UI waits for this before it lets the user jump again
     expect(pcAt()).toBe(p2);
     expect(s.last('boardState').timeline!.inPast).toBe(true);
     s.send({ type: 'stepBack', chipId: 'chip0' });
@@ -112,8 +113,57 @@ describe('reverse debugging from the UI', () => {
     const s = setup('blink.elf', false);
     s.send({ type: 'step', chipId: 'chip0' });
     const r = s.send({ type: 'stepBack', chipId: 'chip0' });
-    expect(r).toEqual([{ type: 'error', message: expect.stringContaining('reverse debugging is off') }]);
+    expect(r).toEqual([{ type: 'error', message: expect.stringContaining('reverse debugging is off') }, { type: 'reverseDone', ok: false }]);
     expect(s.last('boardState').timeline).toMatchObject({ enabled: false });
+  });
+});
+
+describe('step over and step out', () => {
+  const atMain = () => {
+    const s = setup('blink.elf');
+    const main = s.board.chip('chip0').symbolAddress('main')!;
+    s.send({ type: 'setBreakpoint', chipId: 'chip0', addr: main, enabled: true });
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(100);
+    s.send({ type: 'setBreakpoint', chipId: 'chip0', addr: main, enabled: false });
+    const pc = (): number => s.last('chipState').regs[16]!;
+    // the first call of main is `SystemInit()`
+    for (let k = 0; k < 6 && !/jal/.test(disasmAt(s, pc())); k++) s.send({ type: 'step', chipId: 'chip0' });
+    return { s, pc, system: s.board.chip('chip0').symbolAddress('SystemInit')! };
+  };
+  const disasmAt = (s: ReturnType<typeof setup>, pc: number): string => {
+    const b = s.board.chip('chip0').debug.readMemory(pc, 2);
+    // c.jal and jal both contain "jal" in the disassembly; the opcode bits decide here (RVC quadrant 1 funct3 001 = c.jal, 32-bit opcode 1101111 = jal)
+    const lo = b[0]! | (b[1]! << 8);
+    if ((lo & 3) === 1 && lo >> 13 === 1) return 'c.jal';
+    if ((lo & 0x7f) === 0x6f) return 'jal';
+    return '';
+  };
+
+  it('step over a call runs it and stops behind it; the temporary breakpoint is gone afterwards', () => {
+    const { s, pc } = atMain();
+    const at = pc();
+    expect(disasmAt(s, at)).not.toBe('');
+    s.send({ type: 'stepOver', chipId: 'chip0' });
+    s.f.advance(400);
+    expect(s.last('chipState')).toMatchObject({ state: 'halted' });
+    expect(pc()).toBeGreaterThan(at);
+    expect(pc() - at).toBeLessThanOrEqual(4); // the instruction behind the call, not somewhere inside SystemInit
+    expect(s.board.chip('chip0').debug.breakpoints()).toEqual([]);
+  });
+
+  it('step out of a function runs to its ret and stops in the caller behind the call', () => {
+    const { s, pc, system } = atMain();
+    const at = pc();
+    s.send({ type: 'step', chipId: 'chip0' }); // into SystemInit
+    expect(pc()).toBe(system);
+    s.send({ type: 'stepOut', chipId: 'chip0' });
+    s.f.advance(800);
+    expect(s.last('chipState')).toMatchObject({ state: 'halted' });
+    expect(pc() - at).toBeGreaterThan(0);
+    expect(pc() - at).toBeLessThanOrEqual(4);
+    expect(s.board.chip('chip0').debug.breakpoints()).toEqual([]);
   });
 });
 

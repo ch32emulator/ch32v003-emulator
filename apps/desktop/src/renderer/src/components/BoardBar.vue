@@ -11,9 +11,11 @@ const boardInput = ref<HTMLInputElement | null>(null);
 const sessionInput = ref<HTMLInputElement | null>(null);
 /** Position of the slider while it is dragged (the board goes there when the slider is released). */
 const dragNs = ref<number | null>(null);
-const timeline = computed(() => emu.board?.timeline);
-const sliderNs = computed(() => dragNs.value ?? timeline.value?.nowNs ?? 0);
-const atStart = computed(() => (timeline.value ? timeline.value.nowNs <= timeline.value.startNs : true));
+const NO_TIMELINE = { enabled: false, startNs: 0, endNs: 0, nowNs: 0, checkpoints: 0, bytes: 0, inPast: false } as const;
+/** The recording; its row is always there (with the controls off when there is none) so that nothing moves when it appears. */
+const tl = computed(() => emu.board?.timeline ?? NO_TIMELINE);
+const sliderNs = computed(() => dragNs.value ?? tl.value.nowNs);
+const atStart = computed(() => tl.value.nowNs <= tl.value.startNs);
 const mib = (bytes: number): string => (bytes / 1048576).toFixed(1);
 
 function onSlider(e: Event): void {
@@ -97,25 +99,25 @@ async function onFile(e: Event): Promise<void> {
       <button type="button" class="secondary" :disabled="!emu.connected || !boardInput || !windowHasHost" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
     </div>
-    <div v-if="timeline?.enabled" class="row" data-testid="timeline-row">
-      <button type="button" class="secondary" :disabled="!emu.connected || atStart" data-testid="reverse-continue" title="Go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀◀ Continue back</button>
+    <div class="row" data-testid="timeline-row">
+      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀◀ Continue back</button>
       <input
         type="range"
         class="timeline"
         data-testid="timeline"
-        :min="timeline.startNs"
-        :max="Math.max(timeline.endNs, timeline.startNs + 1)"
+        :min="tl.startNs"
+        :max="Math.max(tl.endNs, tl.startNs + 1)"
         :value="sliderNs"
         step="1"
-        :disabled="!emu.connected"
+        :disabled="!emu.connected || !tl.enabled"
         title="Time of the board within the recording: release to go there"
         @input="onSlider"
         @change="onSliderRelease"
       />
-      <span class="mono small" data-testid="timeline-text">{{ (sliderNs / 1e6).toFixed(3) }} ms of {{ (timeline.startNs / 1e6).toFixed(1) }} … {{ (timeline.endNs / 1e6).toFixed(3) }} ms</span>
-      <span v-if="timeline.inPast" class="badge halted" data-testid="in-past" title="The board stands in the past of the recording: Run replays it, an input (button, console, a write) starts another future">in the past</span>
-      <span class="muted small" data-testid="timeline-memory" :title="`${timeline.checkpoints} checkpoints and the net histories kept for them`">{{ timeline.checkpoints }} checkpoints, {{ mib(timeline.bytes) }} MiB</span>
-      <button type="button" class="secondary" :disabled="!emu.connected" data-testid="export-session" title="Save the recording (configuration, firmware, start snapshot, inputs) as a session file" @click="emu.exportSession()">Export session…</button>
+      <span class="mono small tltext" data-testid="timeline-text">{{ (sliderNs / 1e6).toFixed(3) }} ms of {{ (tl.startNs / 1e6).toFixed(1) }} … {{ (tl.endNs / 1e6).toFixed(3) }} ms</span>
+      <span class="badge halted" :class="{ ghost: !tl.inPast }" data-testid="in-past" title="The board stands in the past of the recording: Run replays it, an input (button, console, a write) starts another future">in the past</span>
+      <span class="muted small" data-testid="timeline-memory" :title="`${tl.checkpoints} checkpoints and the net histories kept for them`">{{ tl.checkpoints }} checkpoints, {{ mib(tl.bytes) }} MiB</span>
+      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled" data-testid="export-session" title="Save the recording (configuration, firmware, start snapshot, inputs) as a session file" @click="emu.exportSession()">Export session…</button>
       <button type="button" class="secondary" :disabled="!emu.connected || !windowHasHost" data-testid="import-session" title="Open a session file: the board replays the recording" @click="sessionInput?.click()">Import session…</button>
       <input ref="sessionInput" type="file" accept=".json,application/json" hidden data-testid="session-input" @change="onSessionFile" />
     </div>
@@ -126,11 +128,13 @@ async function onFile(e: Event): Promise<void> {
       <span class="muted">emulated / real</span>
       <span data-testid="ratio">{{ emu.board ? emu.board.ratio.toFixed(2) + '×' : '–' }}</span>
     </div>
-    <div v-if="emu.lastError" class="row" style="color: var(--bad)">{{ emu.lastError }}</div>
+    <div class="row errline" style="color: var(--bad)" data-testid="last-error">{{ emu.lastError ?? "" }}</div>
   </header>
 </template>
 
 <style scoped>
 .bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
 .timeline { flex: 1 1 200px; min-width: 120px; }
+.tltext { min-width: 30ch; white-space: nowrap; }
+.errline { min-height: 1.5em; }
 </style>

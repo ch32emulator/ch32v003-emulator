@@ -1,7 +1,7 @@
 // Controller of the board in the utility process: executes the commands of the windows (and, from M5,
 // of the GDB stubs) against the board and its driver and publishes what changed (ZADANI.md §4, §6.5).
 // Node-free, so it can be tested with a fake environment (test/controller.test.ts).
-import { HaltReason, haltReasonName, sessionToText } from '@ch32v003/core';
+import { HaltReason, disassemble, haltReasonName, sessionToText } from '@ch32v003/core';
 import type { Board, BoardEvent, BoardStateEvent, ReverseOutcome, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo, WaveformInfo } from '@ch32v003/core';
 import { BoardDriver } from './boardDriver';
 import type { DriverEnv, DriverState } from './boardDriver';
@@ -47,9 +47,11 @@ export class BoardController {
     );
     board.onEvent((e) => this.onBoardEvent(e));
     this.now = env.now;
+    this.env = env;
   }
 
   private readonly now: () => number;
+  private readonly env: DriverEnv;
 
   // ------------------------------------------------------------ commands
 
@@ -80,6 +82,12 @@ export class BoardController {
         break;
       case 'step':
         this.step(c.chipId);
+        break;
+      case 'stepOver':
+        this.stepOver(c.chipId);
+        break;
+      case 'stepOut':
+        this.stepOut(c.chipId);
         break;
       case 'stepBack':
         this.reverse(() => b.reverseStep(c.chipId), reply);
@@ -189,16 +197,94 @@ export class BoardController {
     this.publish();
   }
 
+  /** Temporary breakpoints of a step over / step out, removed at the next stop of the board. */
+  private temp: { readonly chipId: string; readonly added: number[]; readonly thenStep: boolean } | null = null;
+
+  /** Disassembly of the instruction at `pc` of a chip (text and length in bytes). */
+  private instructionAt(chipId: string, pc: number): { text: string; len: number } {
+    const dbg = this.board.chip(chipId).debug;
+    const read16 = (a: number): number => {
+      const b = dbg.readMemory(a, 2);
+      return b[0]! | (b[1]! << 8);
+    };
+    const l = disassemble(pc, read16);
+    return { text: l.text, len: l.len };
+  }
+
+  /** Run the board with temporary breakpoints at `addrs` of the chip (the ones the user has not set already are removed at the next stop). */
+  private runToTemporary(chipId: string, addrs: readonly number[], thenStep: boolean): void {
+    const dbg = this.board.chip(chipId).debug;
+    const added: number[] = [];
+    for (const a of addrs) {
+      if (dbg.hasBreakpoint(a)) continue;
+      dbg.addBreakpoint(a);
+      added.push(a);
+    }
+    this.temp = { chipId, added, thenStep };
+    this.run();
+  }
+
+  /** Step over (F10): a call runs to the instruction after it, everything else is a step. */
+  stepOver(chipId: string): void {
+    const chip = this.board.chip(chipId);
+    if (!chip.debug.halted) return;
+    const pc = chip.debug.readRegister(16);
+    const { text, len } = this.instructionAt(chipId, pc);
+    if (/^(c\.)?jalr? [^,]*$/.test(text)) this.runToTemporary(chipId, [pc + len], false);
+    else this.step(chipId);
+  }
+
+  /**
+   * Step out (Shift+F11): the function the pc is in (the symbols of the ELF) runs until one of its `ret`s is reached, which then executes: the
+   * chip stands in the caller. Without a symbol for the pc the return address in `ra` is the target.
+   */
+  stepOut(chipId: string): void {
+    const chip = this.board.chip(chipId);
+    if (!chip.debug.halted) return;
+    const pc = chip.debug.readRegister(16);
+    const fn = (chip.elf?.symbols ?? []).find((s) => s.type === 'func' && s.size > 0 && pc >= s.addr && pc < s.addr + s.size);
+    if (fn === undefined) {
+      const ra = chip.debug.readRegister(1);
+      if (ra !== 0) this.runToTemporary(chipId, [ra & ~1], false);
+      return;
+    }
+    const rets: number[] = [];
+    for (let a = fn.addr; a < fn.addr + fn.size; ) {
+      const { text, len } = this.instructionAt(chipId, a);
+      if (/^(c\.)?ret$/.test(text) && a !== pc) rets.push(a);
+      a += len;
+    }
+    if (rets.length === 0) this.step(chipId);
+    else this.runToTemporary(chipId, rets, true);
+  }
+
+  /** At every stop of the board: the temporary breakpoints go; a step out that reached a `ret` executes it (after the stop has been published). */
+  private endTemporary(reason: number, chipId: string): void {
+    const t = this.temp;
+    if (t === null) return;
+    this.temp = null;
+    const dbg = this.board.chip(t.chipId).debug;
+    for (const a of t.added) dbg.removeBreakpoint(a);
+    if (t.thenStep && reason === HaltReason.BREAKPOINT && chipId === t.chipId) this.env.yieldThen(() => this.step(t.chipId));
+  }
+
   /**
    * Reverse debugging (ZADANI.md §7.4): pause the board between instructions, go back (one step of a chip, to the last breakpoint hit or to
    * a time of the recording), and show where the board stands. Everything the replay produced that was shown before stays out of the console.
    */
   private reverse(go: () => ReverseOutcome, reply: (event: EmuEvent) => void): void {
     this.pause();
-    const r = go();
+    let r: ReverseOutcome;
+    try {
+      r = go();
+    } catch (e) {
+      reply({ type: 'reverseDone', ok: false });
+      throw e;
+    }
     if (r.kind === 'unavailable') reply({ type: 'error', message: r.message });
     this.broadcast(this.boardState(this.driver.state));
     this.publish();
+    reply({ type: 'reverseDone', ok: r.kind !== 'unavailable' });
   }
 
   /** Names of the firmware files per chip (the UI shows them); set when a board file is opened. */
@@ -224,6 +310,7 @@ export class BoardController {
 
   private onBoardEvent(e: BoardEvent): void {
     if (e.type === 'halted') {
+      this.endTemporary(e.reason, e.chipId);
       // a halt that did not come from the loop itself (GDB Ctrl-C, step): the loop must not go on
       if (this.driver.state.running) this.driver.pause();
       // a stop caused by GDB shows in the UI, like a stop caused by the UI shows in GDB (§10.4)
@@ -248,11 +335,12 @@ export class BoardController {
   publish(_force = true): void {
     this.lastPublish = this.now();
     // one message per chip and publication: the debug printf delivers a line in many small pieces (Q-014)
-    const merged = new Map<string, { timeNs: number; parts: Uint8Array[]; size: number }>();
+    const merged = new Map<string, { timeNs: number; parts: Uint8Array[]; times: Array<readonly [number, number]>; size: number }>();
     for (const o of this.board.takeConfirmedOutput()) {
       let m = merged.get(o.chipId);
-      if (!m) merged.set(o.chipId, (m = { timeNs: o.timeNs, parts: [], size: 0 }));
+      if (!m) merged.set(o.chipId, (m = { timeNs: o.timeNs, parts: [], times: [], size: 0 }));
       m.parts.push(o.bytes);
+      m.times.push([o.timeNs, o.bytes.length]);
       m.size += o.bytes.length;
     }
     for (const [chipId, m] of merged) {
@@ -262,7 +350,7 @@ export class BoardController {
         bytes.set(p, k);
         k += p.length;
       }
-      this.broadcast({ type: 'console', chipId, timeNs: m.timeNs, bytes });
+      this.broadcast({ type: 'console', chipId, timeNs: m.timeNs, bytes, parts: m.times });
     }
     for (const chip of this.board.chips) this.broadcast(this.chipState(chip.config.chipId!));
     this.publishPins();

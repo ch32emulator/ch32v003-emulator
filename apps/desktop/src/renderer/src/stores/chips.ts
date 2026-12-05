@@ -21,6 +21,8 @@ export interface ChipView {
 }
 
 const CONSOLE_LIMIT = 100_000;
+/** Console history kept per chip so that the console can be shown as of an earlier board time (characters). */
+const LOG_LIMIT = 400_000;
 /** Console text is put into the views at most this often (ms). */
 const CONSOLE_FLUSH_MS = 100;
 
@@ -52,28 +54,99 @@ export const useChipsStore = defineStore('chips', () => {
     if (selected.value === null) selected.value = chipId;
   }
 
-  /** Console text received but not yet in the views (see `CONSOLE_FLUSH_MS`). */
+  /**
+   * All console output received per chip with its board time (oldest first, up to `LOG_LIMIT` characters). The console shows the output of the
+   * time the board stands at: after a step back or a jump on the time axis the later output is hidden, and it is back when the board goes on (M15).
+   */
+  const logs = new Map<string, Array<{ t: number; text: string }>>();
+  const logChars = new Map<string, number>();
+  /** Chips whose console must be rebuilt from the log (history cut, display limit moved), and the text to append to the others. */
+  const rebuild = new Set<string>();
   const pending = new Map<string, string>();
+  /** Output at or after this board time is not shown (the board stands in the past); Infinity while it is live. */
+  let displayLimit = Infinity;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function scheduleFlush(): void {
+    if (flushTimer === null) flushTimer = setTimeout(flushConsole, CONSOLE_FLUSH_MS);
+  }
+
+  /** Record a piece of output; an output that is OLDER than what is stored belongs to another future (§7.3): the newer stored output is dropped. */
+  function addPiece(chipId: string, t: number, text: string): void {
+    let log = logs.get(chipId);
+    if (!log) logs.set(chipId, (log = []));
+    let chars = logChars.get(chipId) ?? 0;
+    if (log.length > 0 && t < log[log.length - 1]!.t) {
+      while (log.length > 0 && log[log.length - 1]!.t >= t) chars -= log.pop()!.text.length;
+      rebuild.add(chipId);
+    }
+    log.push({ t, text });
+    chars += text.length;
+    while (chars > LOG_LIMIT && log.length > 1) chars -= log.shift()!.text.length;
+    logChars.set(chipId, chars);
+    if (!rebuild.has(chipId) && t < displayLimit) pending.set(chipId, (pending.get(chipId) ?? '') + text);
+  }
+
+  /** The text of a chip as of `displayLimit`: the tail (whole lines) of what was output before it. */
+  function visibleText(chipId: string): string {
+    const log = logs.get(chipId) ?? [];
+    let end = log.length;
+    if (displayLimit !== Infinity) {
+      let lo = 0;
+      let hi = log.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (log[mid]!.t < displayLimit) lo = mid + 1;
+        else hi = mid;
+      }
+      end = lo;
+    }
+    let from = end;
+    let n = 0;
+    while (from > 0 && n < CONSOLE_LIMIT) n += log[--from]!.text.length;
+    let c = '';
+    for (let i = from; i < end; i++) c += log[i]!.text;
+    if (c.length > CONSOLE_LIMIT) {
+      c = c.slice(c.length - CONSOLE_LIMIT / 2);
+      const nl = c.indexOf('\n');
+      if (nl >= 0) c = c.slice(nl + 1); // keep whole lines
+    }
+    return c;
+  }
+
+  /** The board stands at `timeNs`; in the past the console shows only the output before it (M15). */
+  function setBoardView(timeNs: number, inPast: boolean): void {
+    const limit = inPast ? timeNs : Infinity;
+    if (limit === displayLimit) return;
+    displayLimit = limit;
+    for (const id of logs.keys()) rebuild.add(id);
+    scheduleFlush();
+  }
 
   /** Put the collected console text into the views (one update for all chips). */
   function flushConsole(): void {
     if (flushTimer !== null) clearTimeout(flushTimer);
     flushTimer = null;
-    if (pending.size === 0) return;
+    if (pending.size === 0 && rebuild.size === 0) return;
     const next = views.value.slice();
-    for (const [chipId, text] of pending) {
+    const touch = new Set<string>([...pending.keys(), ...rebuild]);
+    for (const chipId of touch) {
       let i = next.findIndex((v) => v.chipId === chipId);
       if (i < 0) i = next.push(emptyView(chipId)) - 1;
-      let c = next[i]!.console + text;
-      if (c.length > CONSOLE_LIMIT) {
-        c = c.slice(c.length - CONSOLE_LIMIT / 2);
-        const nl = c.indexOf('\n');
-        if (nl >= 0) c = c.slice(nl + 1); // keep whole lines
+      let c: string;
+      if (rebuild.has(chipId)) c = visibleText(chipId);
+      else {
+        c = next[i]!.console + (pending.get(chipId) ?? '');
+        if (c.length > CONSOLE_LIMIT) {
+          c = c.slice(c.length - CONSOLE_LIMIT / 2);
+          const nl = c.indexOf('\n');
+          if (nl >= 0) c = c.slice(nl + 1);
+        }
       }
-      next[i] = { ...next[i]!, console: c };
+      if (c !== next[i]!.console) next[i] = { ...next[i]!, console: c };
     }
     pending.clear();
+    rebuild.clear();
     views.value = next;
   }
 
@@ -96,8 +169,14 @@ export const useChipsStore = defineStore('chips', () => {
         if (!d) decoders.set(e.chipId, (d = new TextDecoder('utf-8')));
         // a chatty firmware sends many small pieces: they are collected and put into the views at most every CONSOLE_FLUSH_MS (every
         // change of `views` re-renders the panels of the chip; one per piece saturated the window, Q-014)
-        pending.set(e.chipId, (pending.get(e.chipId) ?? '') + d.decode(e.bytes, { stream: true }));
-        if (flushTimer === null) flushTimer = setTimeout(flushConsole, CONSOLE_FLUSH_MS);
+        if (e.parts !== undefined && e.parts.length > 0) {
+          let off = 0;
+          for (const [t, len] of e.parts) {
+            addPiece(e.chipId, t, d.decode(e.bytes.subarray(off, off + len), { stream: true }));
+            off += len;
+          }
+        } else addPiece(e.chipId, e.timeNs, d.decode(e.bytes, { stream: true }));
+        scheduleFlush();
         break;
       }
       case 'warnings':
@@ -117,6 +196,9 @@ export const useChipsStore = defineStore('chips', () => {
 
   function clearConsole(chipId: string): void {
     pending.delete(chipId);
+    rebuild.delete(chipId);
+    logs.delete(chipId);
+    logChars.delete(chipId);
     update(chipId, (v) => ({ ...v, console: '' }));
   }
 
@@ -127,7 +209,7 @@ export const useChipsStore = defineStore('chips', () => {
       .filter((n) => new Set(n.pins.map((p) => p.slice(0, p.indexOf('.')))).size >= 2),
   );
 
-  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, onEvent, clearConsole, flushConsole };
+  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, onEvent, clearConsole, flushConsole, setBoardView };
 });
 
 /**

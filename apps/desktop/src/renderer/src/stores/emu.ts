@@ -38,6 +38,8 @@ export const useEmuStore = defineStore('emu', () => {
   const link = shallowRef<EmuLink | null>(null);
   const board = ref<BoardStateEvent | null>(null);
   const lastError = ref<string | null>(null);
+  /** A time jump the utility process is still working on (the window shows a modal dialog); null when there is none. */
+  const busy = ref<{ readonly what: string; readonly since: number } | null>(null);
   const sentAt = new Map<number, number>();
   const memoryWaiters = new Map<number, (bytes: Uint8Array) => void>();
   const sourceWaiters = new Map<number, (r: SourceReply) => void>();
@@ -60,6 +62,11 @@ export const useEmuStore = defineStore('emu', () => {
     switch (event.type) {
       case 'boardState':
         board.value = event;
+        // the console shows the output of the time the board stands at (after a jump back, not the later output)
+        useChipsStore().setBoardView(event.timeNs, event.timeline?.inPast === true);
+        break;
+      case 'reverseDone':
+        busy.value = null;
         break;
       case 'pong': {
         const t0 = sentAt.get(event.seq);
@@ -121,10 +128,18 @@ export const useEmuStore = defineStore('emu', () => {
   const pause = (): void => send({ type: 'pause' });
   const setSpeed = (mode: SpeedMode, factor = 1): void => send({ type: 'setSpeed', mode, factor });
   const step = (chipId: string): void => send({ type: 'step', chipId });
+  const stepOver = (chipId: string): void => send({ type: 'stepOver', chipId });
+  const stepOut = (chipId: string): void => send({ type: 'stepOut', chipId });
   // reverse debugging and the session file (ZADANI.md §7.4, M15)
-  const stepBack = (chipId: string): void => send({ type: 'stepBack', chipId });
-  const reverseContinue = (): void => send({ type: 'reverseContinue' });
-  const seek = (timeNs: number): void => send({ type: 'seek', timeNs });
+  /** A time jump is a long computation in the utility process (a replay from a checkpoint): a second one must not start before it has ended. */
+  function jump(what: string, command: EmuCommand): void {
+    if (busy.value !== null) return;
+    busy.value = { what, since: performance.now() };
+    send(command);
+  }
+  const stepBack = (chipId: string): void => jump(`Stepping chip ${chipId} back one instruction`, { type: 'stepBack', chipId });
+  const reverseContinue = (): void => jump('Going back to the last breakpoint hit', { type: 'reverseContinue' });
+  const seek = (timeNs: number): void => jump(`Going to ${(timeNs / 1e6).toFixed(3)} ms of the recording`, { type: 'seek', timeNs });
   const exportSession = (): void => send({ type: 'exportSession', embedFirmware: true });
   const importSession = (text: string): void => send({ type: 'importSession', text });
   const reset = (cold = false): void => send({ type: 'reset', cold });
@@ -187,7 +202,7 @@ export const useEmuStore = defineStore('emu', () => {
 
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
-    connected, pingsSent, pongCount, lastPong, status, board, lastError, waitingFor,
-    attach, ping, run, pause, setSpeed, step, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
+    connected, pingsSent, pongCount, lastPong, status, board, lastError, busy, waitingFor,
+    attach, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

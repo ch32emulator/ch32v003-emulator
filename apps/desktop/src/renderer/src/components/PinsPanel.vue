@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -13,12 +15,14 @@ const MODE_TEXT: Record<string, string> = {
 };
 const isInput = (mode: string): boolean => mode === 'input' || mode === 'input-pull' || mode === 'analog';
 const levelText = (p: { level: number; floating: boolean; short: boolean }): string => (p.short ? 'short' : p.floating ? `${p.level} (floating)` : String(p.level));
+const open = usePanelOpen('pins');
 </script>
 
 <template>
   <section class="pins card">
+    <PanelToggle id="pins" label="the pins" />
     <div class="head"><strong>Pins</strong> <span class="muted">(an input can be forced from here)</span></div>
-    <table class="mono" data-testid="pins">
+    <table v-show="open" class="mono" data-testid="pins">
       <thead>
         <tr><th>pin</th><th>mode</th><th>level</th><th>net</th><th>force</th></tr>
       </thead>

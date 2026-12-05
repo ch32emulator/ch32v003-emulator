@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -55,10 +57,12 @@ function jump(a: string): void {
   target.value = a;
   void load();
 }
+const open = usePanelOpen('memory');
 </script>
 
 <template>
   <section class="mem card">
+    <PanelToggle id="memory" label="the memory" />
     <div class="head row">
       <strong>Memory</strong>
       <input v-model="target" type="text" class="mono" size="14" placeholder="0x… or symbol" data-testid="mem-addr" @keydown.enter="load" />
@@ -69,7 +73,7 @@ function jump(a: string): void {
       <button type="button" class="secondary" @click="jump('0xe000f000')">SysTick</button>
       <span v-if="error" style="color: var(--bad)">{{ error }}</span>
     </div>
-    <div class="dump mono" data-testid="memory">
+    <div v-show="open" class="dump mono" data-testid="memory">
       <div v-for="r in rows" :key="r.addr">
         <span class="a">{{ (r.addr >>> 0).toString(16).padStart(8, '0') }}</span>  {{ r.hex.join(' ') }}  <span class="muted">{{ r.ascii }}</span>
       </div>

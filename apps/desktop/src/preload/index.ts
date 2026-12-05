@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult } from '../shared/ipc';
 
 // The preload only forwards the MessagePort to the page (contextIsolation
@@ -16,6 +16,11 @@ contextBridge.exposeInMainWorld('emuHost', {
   detachChip: (chipId: string) => ipcRenderer.send(DETACH_CHIP_CHANNEL, chipId),
   onDetached: (callback: (chipIds: readonly string[]) => void) => {
     ipcRenderer.on(DETACHED_CHANNEL, (_event, ids: readonly string[]) => callback(ids));
+  },
+  /** Settings of the application, kept by the main process in a JSON file next to the application. */
+  settings: {
+    get: (): Promise<Record<string, unknown>> => ipcRenderer.invoke(SETTINGS_GET_CHANNEL) as Promise<Record<string, unknown>>,
+    set: (patch: Record<string, unknown>): void => ipcRenderer.send(SETTINGS_SET_CHANNEL, patch),
   },
   /** The window of a chip's panel is opened with `?chip=<id>` (see main/index.ts). */
   panelOf: new URLSearchParams(process.argv.find((a) => a.startsWith('--emu-panel='))?.replace('--emu-panel=', 'chip=') ?? '').get('chip'),

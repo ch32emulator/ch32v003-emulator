@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
 import { useChipsStore } from '../stores/chips';
 
@@ -10,18 +12,20 @@ const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
 const hex = (v: number): string => (v >>> 0).toString(16).padStart(8, '0');
 const regs = computed(() => NAMES.map((name, i) => ({ i, name, value: view.value?.state?.regs[i] ?? 0, changed: view.value?.changedRegs.includes(i) === true })));
 const csrs = computed(() => Object.entries(view.value?.state?.csrs ?? {}).map(([name, value]) => ({ name, value, changed: view.value?.changedCsrs.includes(name) === true })));
+const open = usePanelOpen('registers');
 </script>
 
 <template>
   <section class="regs card">
+    <PanelToggle id="registers" label="the registers" />
     <div class="head"><strong>Registers</strong> <span class="muted">(highlighted: changed since the last stop)</span></div>
-    <div class="grid mono" data-testid="registers">
+    <div v-show="open" class="grid mono" data-testid="registers">
       <div v-for="r in regs" :key="r.name" class="reg" :class="{ changed: r.changed }" :data-reg="r.name">
         <span class="n">x{{ r.i }} {{ r.name }}</span><span class="v">{{ hex(r.value) }}</span>
       </div>
     </div>
-    <div class="head"><strong>CSR</strong></div>
-    <div class="grid mono">
+    <div v-show="open" class="head"><strong>CSR</strong></div>
+    <div v-show="open" class="grid mono">
       <div v-for="c in csrs" :key="c.name" class="reg" :class="{ changed: c.changed }">
         <span class="n">{{ c.name }}</span><span class="v">{{ hex(c.value) }}</span>
       </div>

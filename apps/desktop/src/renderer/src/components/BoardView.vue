@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -35,11 +37,14 @@ const deviceValues = (c: { props: Readonly<Record<string, string | number | bool
   Object.entries(c.props)
     .filter(([k]) => k.startsWith('value:'))
     .map(([k, v]) => ({ name: k.slice(6), value: Number(v) }));
+const open = usePanelOpen('board');
 </script>
 
 <template>
   <section class="board card">
+    <PanelToggle id="board" label="the board" />
     <strong>Board</strong>
+    <div v-show="open" class="board-body">
     <div class="row" :class="{ dense: list.length > 6 }" data-testid="chips">
       <button v-for="v in list" :key="v.chipId" type="button" class="chip" :class="{ sel: chips.current?.chipId === v.chipId, dense: list.length > 6 }" :data-chip="v.chipId" @click="chips.selected = v.chipId">
         <span class="name">{{ v.chipId }}</span>
@@ -102,11 +107,13 @@ const deviceValues = (c: { props: Readonly<Record<string, string | number | bool
     <div v-if="wiring.length" class="mono small muted">
       <div v-for="w in wiring" :key="w.net">{{ w.net }}: {{ w.pins.join(', ') }} ⟷ {{ w.comps.join(', ') }} (level {{ w.level }})</div>
     </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .board { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.board-body { display: flex; flex-direction: column; gap: 6px; }
 .chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: var(--card); color: var(--fg); border: 2px solid var(--border); border-radius: 6px; padding: 6px 12px; min-width: 120px; }
 .chip.sel { border-color: var(--accent); }
 .name { font-weight: 600; }

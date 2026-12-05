@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -9,10 +11,12 @@ const chips = useChipsStore();
 const filter = ref('');
 const shown = computed(() => chips.warnings.filter((w) => filter.value === '' || (filter.value === '-' ? w.chipId === undefined : w.chipId === filter.value)));
 const total = computed(() => shown.value.reduce((n, w) => n + w.count, 0));
+const open = usePanelOpen('warnings');
 </script>
 
 <template>
   <section class="warn card">
+    <PanelToggle id="warnings" label="the warnings" />
     <div class="head row">
       <strong>Warnings</strong>
       <select v-model="filter" data-testid="warn-filter" title="Show the warnings of one chip">
@@ -23,7 +27,7 @@ const total = computed(() => shown.value.reduce((n, w) => n + w.count, 0));
       <span class="muted" data-testid="warn-total">{{ shown.length }} distinct, {{ total }} in total (de-duplicated by id, chip and pc)</span>
       <button type="button" class="secondary" @click="emu.clearWarnings()">Clear</button>
     </div>
-    <table class="mono" data-testid="warnings">
+    <table v-show="open" class="mono" data-testid="warnings">
       <tbody>
         <tr v-for="(w, i) in shown" :key="i">
           <td class="id">{{ w.id }}</td>
@@ -34,7 +38,7 @@ const total = computed(() => shown.value.reduce((n, w) => n + w.count, 0));
         </tr>
       </tbody>
     </table>
-    <div v-if="shown.length === 0" class="muted pad">No warnings.</div>
+    <div v-if="shown.length === 0" v-show="open" class="muted pad">No warnings.</div>
   </section>
 </template>
 

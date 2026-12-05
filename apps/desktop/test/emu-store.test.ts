@@ -44,3 +44,31 @@ describe('emu store ping/pong', () => {
     port2.close();
   });
 });
+
+describe('a time jump blocks the window until it is done (M15)', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it('busy from the jump command to `reverseDone`; a second jump in the meantime is not sent', async () => {
+    const { port1, port2 } = new MessageChannel();
+    const received: EmuCommand[] = [];
+    port2.on('message', (cmd: EmuCommand) => received.push(cmd));
+    const store = useEmuStore();
+    store.attach(nodePort(port1));
+    expect(store.busy).toBeNull();
+    store.seek(2_000_000);
+    expect(store.busy?.what).toMatch(/2\.000 ms/);
+    store.stepBack('chip0'); // ignored: the first jump is not finished
+    store.reverseContinue();
+    store.seek(5_000_000);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(received).toEqual([{ type: 'seek', timeNs: 2_000_000 }]);
+    port2.postMessage({ type: 'reverseDone', ok: true } satisfies EmuEvent);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(store.busy).toBeNull();
+    store.stepBack('chip0');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(received.at(-1)).toEqual({ type: 'stepBack', chipId: 'chip0' });
+    port1.close();
+    port2.close();
+  });
+});

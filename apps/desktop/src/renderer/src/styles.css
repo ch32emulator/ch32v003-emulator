@@ -63,9 +63,14 @@ input[type='text'], select {
 }
 .mono { font-family: var(--mono); font-size: 12px; }
 .muted { color: var(--muted); }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+/* room for the fold arrow in the corner of a panel (PanelToggle) */
+.card > .head:first-of-type { padding-right: 34px !important; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--border); }
 .badge.running { color: var(--ok); border-color: var(--ok); }
 .badge.sleeping { color: var(--warn); border-color: var(--warn); }
 .badge.halted { color: var(--bad); border-color: var(--bad); }
+
+/* an element that is not shown but keeps its place (so that the buttons around it do not move) */
+.ghost { visibility: hidden; }

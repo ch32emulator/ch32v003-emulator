@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useAnalyzerStore } from '../stores/analyzer';
@@ -7,7 +9,7 @@ import { decodeUart } from '../lib/uart';
 /** Logic analyzer (ZADANI.md §12): nets of all chips on the common time axis of the board, a cursor at the stop of the board, optional UART decoder. */
 const emu = useEmuStore();
 const an = useAnalyzerStore();
-const open = ref(false);
+const open = usePanelOpen('analyzer');
 /** By default only nets that join something (wires, components); every pin has a net of its own. */
 const allPins = ref(false);
 /** Text of the `end` field: committed on Enter / leaving the field (the store changes only then, so a refresh does not overwrite what is being typed). */
@@ -78,9 +80,9 @@ watch([() => an.selected, () => an.windowNs, () => an.endNs, open, () => emu.boa
 
 <template>
   <section class="la card">
+    <PanelToggle id="analyzer" label="the logic analyzer" />
     <div class="head row">
       <strong>Logic analyzer</strong>
-      <button type="button" class="secondary" data-testid="la-toggle" @click="open = !open">{{ open ? 'hide' : 'show' }}</button>
       <span v-if="open" class="muted mono">window {{ fmt(from) }} … {{ fmt(to) }} (confirmed {{ fmt(an.range.confirmedNs) }})</span>
     </div>
     <div v-if="open" class="body">
@@ -111,8 +113,8 @@ watch([() => an.selected, () => an.windowNs, () => an.endNs, open, () => emu.boa
             <option v-for="n in an.selected" :key="n" :value="n">{{ n }}</option>
           </select>
         </label>
-        <label v-if="an.uartNet" class="small">baud <input v-model.number="an.uartBaud" type="number" min="300" max="3000000" step="100" class="baud" /></label>
         <button type="button" class="secondary" @click="an.cursorNs = null">cursor → stop</button>
+        <label v-if="an.uartNet" class="small">baud <input v-model.number="an.uartBaud" type="number" min="300" max="3000000" step="100" class="baud" /></label>
         <span v-if="an.cursor !== null" class="mono small" data-testid="la-cursor">cursor {{ fmt(an.cursor) }}</span>
       </div>
       <svg :viewBox="`0 0 ${W} ${height}`" class="wave" data-testid="la-svg" @click="onClick">

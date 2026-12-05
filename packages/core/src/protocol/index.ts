@@ -31,6 +31,10 @@ export type EmuCommand =
   // --- debugging (ZADANI.md §10.2): chip commands carry chipId, board commands do not
   /** Execute one instruction of the chip and hold it. */
   | { readonly type: 'step'; readonly chipId: ChipId }
+  /** Step over (F10): a call (`jal` / `jalr` that links to `ra`) runs until it returns, any other instruction is one step. */
+  | { readonly type: 'stepOver'; readonly chipId: ChipId }
+  /** Step out (Shift+F11): run until the function the `pc` is in returns to its caller (temporary breakpoints on its `ret`s, else on `ra`). */
+  | { readonly type: 'stepOut'; readonly chipId: ChipId }
   // --- reverse debugging and the session file (ZADANI.md §7.4, M15)
   /** Go back one step of the chip: the board stands in the cut right before its last instruction, the other chips in the same cut. */
   | { readonly type: 'stepBack'; readonly chipId: ChipId }
@@ -218,7 +222,14 @@ export type EmuEvent =
   | ChipStateEvent
   | ChipInfoEvent
   /** Console output of a chip up to the confirmed time (ZADANI.md §6.5). */
-  | ({ readonly type: 'console'; readonly timeNs: number; readonly bytes: Uint8Array } & ChipScoped)
+  | ({
+      readonly type: 'console';
+      /** Board time of the first piece. */
+      readonly timeNs: number;
+      readonly bytes: Uint8Array;
+      /** The pieces `bytes` is made of, `[board time, length in bytes]` in order: the UI shows the console as of the time the board stands at (M15). */
+      readonly parts?: ReadonlyArray<readonly [timeNs: number, length: number]>;
+    } & ChipScoped)
   | ({ readonly type: 'memory'; readonly reqId: number; readonly addr: number; readonly bytes: Uint8Array } & ChipScoped)
   /** A source file: `text` null when it could not be read (`message` says why); `resolved` is the path that was read. */
   | ({ readonly type: 'source'; readonly reqId: number; readonly path: string; readonly text: string | null; readonly resolved: string | null; readonly message: string | null } & ChipScoped)
@@ -226,6 +237,8 @@ export type EmuEvent =
   | { readonly type: 'sourceRoots'; readonly roots: readonly SourceRoot[] }
   /** The session file asked for by `exportSession` (text of the file, a name to save it under). */
   | { readonly type: 'sessionFile'; readonly name: string; readonly text: string }
+  /** A time jump (`stepBack`, `reverseContinue`, `seek`) is finished: the board stands where it was asked to (the replay can take seconds, the UI waits for this). */
+  | { readonly type: 'reverseDone'; readonly ok: boolean }
   /** The nets of the board (static for a loaded board). */
   | { readonly type: 'boardNets'; readonly nets: readonly NetInfo[] }
   | { readonly type: 'waveforms'; readonly reqId: number; readonly fromNs: number; readonly toNs: number; readonly confirmedNs: number; readonly nets: readonly WaveformInfo[] }

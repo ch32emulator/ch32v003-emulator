@@ -22,3 +22,4 @@ firmware/.deps/
 
 # headless runs of apps/cli
 emu-failures/
+emulator-settings.json

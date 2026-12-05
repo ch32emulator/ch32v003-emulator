@@ -97,4 +97,60 @@ describe('chips store', () => {
     s.onEvent(state({ chipId: 'b', haltReason: 'pause', cycles: 50 })); // a pause stop of the other chip does not steal the view
     expect(s.current?.chipId).toBe('a');
   });
+
+  describe('the console follows the time axis (M15)', () => {
+    const piece = (timeNs: number, text: string) => ({ type: 'console' as const, chipId: 'chip0', timeNs, bytes: new TextEncoder().encode(text), parts: [[timeNs, text.length] as const] });
+    const settle = () => new Promise((r) => setTimeout(r, 150));
+
+    it('in the past only the output before the time of the board is shown, and it comes back when the board goes on', async () => {
+      const s = useChipsStore();
+      s.onEvent(state({}));
+      for (const [t, text] of [[10, 'one\n'], [20, 'two\n'], [30, 'three\n'], [40, 'four\n']] as const) s.onEvent(piece(t, text));
+      await settle();
+      expect(s.current?.console).toBe('one\ntwo\nthree\nfour\n');
+      s.setBoardView(25, true); // the board went back to 25 ns
+      await settle();
+      expect(s.current?.console).toBe('one\ntwo\n');
+      s.setBoardView(35, true); // forward in the past: three is back, four is not
+      await settle();
+      expect(s.current?.console).toBe('one\ntwo\nthree\n');
+      s.setBoardView(5, true);
+      await settle();
+      expect(s.current?.console).toBe('');
+      s.setBoardView(40, false); // the board is live again
+      await settle();
+      expect(s.current?.console).toBe('one\ntwo\nthree\nfour\n');
+    });
+
+    it('the pieces of one message keep their own times', async () => {
+      const s = useChipsStore();
+      s.onEvent(state({}));
+      s.onEvent({ type: 'console', chipId: 'chip0', timeNs: 10, bytes: new TextEncoder().encode('aabbcc'), parts: [[10, 2], [20, 2], [30, 2]] });
+      s.setBoardView(25, true);
+      await settle();
+      expect(s.current?.console).toBe('aabb');
+    });
+
+    it('output older than what is stored is another future: the newer output is dropped (an input in the past)', async () => {
+      const s = useChipsStore();
+      s.onEvent(state({}));
+      s.onEvent(piece(10, 'a\n'));
+      s.onEvent(piece(50, 'old future\n'));
+      await settle();
+      s.onEvent(piece(30, 'new future\n'));
+      await settle();
+      expect(s.current?.console).toBe('a\nnew future\n');
+    });
+
+    it('Clear forgets the history too', async () => {
+      const s = useChipsStore();
+      s.onEvent(state({}));
+      s.onEvent(piece(10, 'a\n'));
+      await settle();
+      s.clearConsole('chip0');
+      s.setBoardView(100, true);
+      await settle();
+      expect(s.current?.console).toBe('');
+    });
+  });
 });

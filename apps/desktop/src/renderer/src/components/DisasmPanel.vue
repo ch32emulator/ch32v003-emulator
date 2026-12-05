@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed, nextTick, ref, watch } from 'vue';
 import { disassemble, makeSymbolizer } from '@ch32v003/core';
 import type { DisasmLine } from '@ch32v003/core';
@@ -77,15 +79,17 @@ const hex = (v: number, w = 8): string => (v >>> 0).toString(16).padStart(w, '0'
 function toggle(addr: number): void {
   emu.setBreakpoint(props.chipId, addr, !bps.value.has(addr));
 }
+const open = usePanelOpen('disasm');
 </script>
 
 <template>
   <section class="dis card">
+    <PanelToggle id="disasm" label="the disassembly" />
     <div class="head">
       <strong>Disassembly</strong> <span class="muted">click the margin to toggle a breakpoint</span>
       <button type="button" class="secondary" data-testid="disasm-current" :disabled="!hasCurrent" title="Scroll to the current instruction (the pc)" @click="scrollToCurrent">Current line</button>
     </div>
-    <div ref="codeEl" class="code mono" data-testid="disasm">
+    <div v-show="open" ref="codeEl" class="code mono" data-testid="disasm">
       <div v-for="l in lines" :key="l.addr" class="line" :class="{ current: l.addr === pc }">
         <span class="bp" :class="{ on: bps.has(l.addr) }" :data-bp="hex(l.addr)" @click="toggle(l.addr)">{{ bps.has(l.addr) ? '●' : '' }}</span>
         <span class="addr">{{ hex(l.addr) }}</span>

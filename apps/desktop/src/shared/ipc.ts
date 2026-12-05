@@ -16,3 +16,7 @@ export interface SmokeResult {
 export const DETACH_CHIP_CHANNEL = 'emu-detach-chip';
 /** main → renderer: the chips whose panel lives in a window of its own. */
 export const DETACHED_CHANNEL = 'emu-detached';
+/** renderer → main (invoke): the settings of the application (`emulator-settings.json`). */
+export const SETTINGS_GET_CHANNEL = 'emu-settings-get';
+/** renderer → main: merge a patch into the settings and save the file. */
+export const SETTINGS_SET_CHANNEL = 'emu-settings-set';

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -119,10 +121,12 @@ const short = (p: string): string => {
   const parts = p.split('/');
   return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : p;
 };
+const open = usePanelOpen('source');
 </script>
 
 <template>
   <section class="src card">
+    <PanelToggle id="source" label="the source" />
     <div class="head row">
       <strong>Source</strong>
       <select v-model="file" data-testid="source-file" :disabled="files.length === 0" title="Files of the firmware that have code (DWARF .debug_line)">
@@ -136,8 +140,8 @@ const short = (p: string): string => {
       <span v-if="notice" class="muted" data-testid="source-notice">{{ notice }}</span>
     </div>
 
-    <div v-if="table === null" class="pad muted">The firmware has no DWARF line information (build with <code>-g</code>).</div>
-    <div v-else-if="text === null && message" class="pad" data-testid="source-missing">
+    <div v-if="table === null" v-show="open" class="pad muted">The firmware has no DWARF line information (build with <code>-g</code>).</div>
+    <div v-else-if="text === null && message" v-show="open" class="pad" data-testid="source-missing">
       <p>{{ message }}</p>
       <p class="muted">Map the directory of the build machine to this machine:</p>
       <div class="row map">
@@ -147,16 +151,16 @@ const short = (p: string): string => {
         <button type="button" data-testid="source-map" @click="applyMapping">Map</button>
       </div>
     </div>
-    <div v-else-if="text !== null" ref="codeEl" class="code mono" data-testid="source">
+    <div v-else-if="text !== null" v-show="open" ref="codeEl" class="code mono" data-testid="source">
       <div v-for="(l, i) in lines" :key="i" class="line" :class="{ current: here !== null && here.file === file && here.line === i + 1 }">
         <span class="bp" :class="{ on: marks.set.has(i + 1), code: marks.code.has(i + 1) }" :data-line="i + 1" @click="toggle(i + 1)">{{ marks.set.has(i + 1) ? '●' : marks.code.has(i + 1) ? '·' : '' }}</span>
         <span class="no muted">{{ i + 1 }}</span>
         <span class="txt">{{ l }}</span>
       </div>
     </div>
-    <div v-else class="pad muted">Loading…</div>
+    <div v-else v-show="open" class="pad muted">Loading…</div>
 
-    <div v-if="emu.sourceRoots.length > 0" class="foot muted">
+    <div v-if="emu.sourceRoots.length > 0" v-show="open" class="foot muted">
       Source roots:
       <span v-for="r in emu.sourceRoots" :key="r.from" class="mono">{{ r.from }} → {{ r.to }} <a href="#" @click.prevent="emu.setSourceRoot(r.from, '')">remove</a></span>
     </div>

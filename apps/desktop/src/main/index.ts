@@ -1,7 +1,8 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain, MessageChannelMain, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
-import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
 
 const smoke = process.env['EMU_SMOKE'] === '1';
@@ -38,6 +39,47 @@ async function stopUtility(): Promise<number | null> {
     return await utilityExit;
   }
   return code;
+}
+
+// Settings of the application (which panels are folded, …): `emulator-settings.json` in the directory of the application (the folder of the
+// executable of an installed application, the application folder in development). When that directory cannot be written (an AppImage is read
+// only) the file lives in the user data directory of the application instead.
+const SETTINGS_FILE = 'emulator-settings.json';
+let settings: Record<string, unknown> = {};
+let settingsFile: string | null = null;
+
+function settingsCandidates(): string[] {
+  const appDir = app.isPackaged ? path.dirname(process.execPath) : app.getAppPath();
+  return [path.join(appDir, SETTINGS_FILE), path.join(app.getPath('userData'), SETTINGS_FILE)];
+}
+
+function loadSettings(): void {
+  const [primary, fallback] = settingsCandidates() as [string, string];
+  const file = [primary, fallback].find((f) => existsSync(f));
+  settingsFile = file ?? null;
+  if (file === undefined) return;
+  try {
+    const data: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    if (typeof data === 'object' && data !== null && !Array.isArray(data)) settings = data as Record<string, unknown>;
+  } catch (e) {
+    console.error(`settings ${file}: ${e instanceof Error ? e.message : String(e)} (ignored)`);
+  }
+}
+
+function saveSettings(): void {
+  const text = JSON.stringify(settings, null, 2) + '\n';
+  const order = settingsFile === null ? settingsCandidates() : [settingsFile, ...settingsCandidates().filter((f) => f !== settingsFile)];
+  for (const f of order) {
+    try {
+      mkdirSync(path.dirname(f), { recursive: true });
+      writeFileSync(f, text);
+      settingsFile = f;
+      return;
+    } catch {
+      /* the next place */
+    }
+  }
+  console.error('settings could not be saved');
 }
 
 /** Windows of detached chip panels (ZADANI.md §4, §12): one `BrowserWindow` per chip, its own MessagePort into the utility process. */
@@ -119,6 +161,13 @@ void app.whenReady().then(() => {
       shuttingDown = true;
       app.quit();
     });
+  });
+  loadSettings();
+  ipcMain.handle(SETTINGS_GET_CHANNEL, () => settings);
+  ipcMain.on(SETTINGS_SET_CHANNEL, (_event, patch: unknown) => {
+    if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return;
+    settings = { ...settings, ...(patch as Record<string, unknown>) };
+    saveSettings();
   });
   ipcMain.on(DETACH_CHIP_CHANNEL, (_event, chipId: unknown) => {
     if (typeof chipId === 'string' && chipId.length > 0 && mainWindow) openPanelWindow(chipId);

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PanelToggle from './PanelToggle.vue';
+import { usePanelOpen } from '../lib/panel';
 // Console of a chip. A firmware that prints a lot (examples/input_capture: two lines per period of the PWM) must not slow the whole UI down: the cost of
 // laying out a long `<pre>` at every update is what did that (M11 manual check, Q-011), so only the TAIL of the output is shown (`SHOW_CHARS`, "show all" lifts
 // the limit), the text is updated at most every `REFRESH_MS` and the view scrolls only when it is already at the bottom.
@@ -71,18 +73,20 @@ watch(shown, async () => {
   await nextTick();
   if (atBottom) el.scrollTop = el.scrollHeight;
 });
+const open = usePanelOpen('console');
 </script>
 
 <template>
   <section class="console card">
+    <PanelToggle id="console" label="the console" />
     <div class="head row">
       <strong>Console</strong>
       <span v-if="hidden" class="muted small" data-testid="console-trimmed" title="Only the last lines are shown (a long output slows the UI down)">older output hidden</span>
       <label class="muted small"><input v-model="showAll" type="checkbox" data-testid="console-all" /> show all</label>
       <button type="button" class="secondary" @click="chips.clearConsole(chipId)">Clear</button>
     </div>
-    <pre ref="out" class="mono out" data-testid="console">{{ shown }}</pre>
-    <form class="row input" @submit.prevent="send">
+    <pre v-show="open" ref="out" class="mono out" data-testid="console">{{ shown }}</pre>
+    <form v-show="open" class="row input" @submit.prevent="send">
       <input v-model="line" type="text" class="mono grow" placeholder="text to the firmware (handle_debug_input)" data-testid="console-input" />
       <button type="submit" :disabled="!emu.connected">Send</button>
     </form>

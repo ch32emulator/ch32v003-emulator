@@ -26,27 +26,34 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
 
 <template>
   <section class="chip">
-    <div class="card top row">
-      <strong>{{ chipId }}</strong>
-      <span class="badge" :class="st?.state" data-testid="chip-state">
-        {{ st ? st.state + (st.haltReason ? ` (${st.haltReason})` : '') : '–' }}
-      </span>
-      <span v-if="st?.heldBy" class="badge">held by {{ st.heldBy === 'gdb' ? 'GDB session' : 'UI' }}</span>
-      <span class="muted">{{ view?.info?.firmware ?? 'no firmware' }}</span>
-      <span v-if="view?.info?.flashModified" class="badge halted" title="The flash no longer holds the loaded ELF (a load from GDB, a debugger write): symbols and line information may not match the code">flash differs from ELF</span>
-      <span class="badge" :title="view?.info?.gdbPort ? 'GDB server of this chip (target extended-remote)' : 'The GDB server is not listening (port taken?)'" data-testid="gdb-port">
-        GDB {{ view?.info?.gdbPort ? '127.0.0.1:' + view.info.gdbPort : 'off' }}
-      </span>
-      <span class="grow" />
-      <span class="mono muted" data-testid="chip-time" title="Board time of the next instruction of this chip: at a stop of the board all chips stand in the same cut">t {{ st ? (st.timeNs / 1e6).toFixed(4) + ' ms' : '–' }}</span>
-      <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
-      <button type="button" class="secondary" :disabled="!emu.board?.timeline?.enabled || atStart" data-testid="step-back" title="Go back one step of this chip: the board stands in the cut right before its last instruction (the other chips in the same cut)" @click="emu.stepBack(chipId)">◀ Step back</button>
-      <button type="button" :disabled="!halted" data-testid="step" title="Execute one instruction" @click="emu.step(chipId)">Step</button>
-      <button type="button" :disabled="halted" @click="emu.pause()">Halt</button>
-      <button type="button" :disabled="!halted || emu.board?.holds.some((h) => h.owner === 'gdb')" data-testid="continue" @click="emu.run()">Continue</button>
-      <button type="button" class="secondary" title="Reset the chip (SYSRESET)" @click="emu.resetChip(chipId, false)">Reset chip</button>
-      <button type="button" class="secondary" title="Reset and stop before the first instruction" @click="emu.resetChip(chipId, true)">Reset &amp; halt</button>
-      <button v-if="!inWindow" type="button" class="secondary" data-testid="detach" title="Open the panel of this chip in a window of its own" :disabled="emu.detached.includes(chipId)" @click="emu.detachChip(chipId)">⧉ detach</button>
+    <div class="card top">
+      <!-- the buttons stay where they are: every one is always shown, only enabled or disabled (a button that moves under the pointer is clicked by mistake) -->
+      <div class="row buttons" data-testid="chip-buttons">
+        <button type="button" class="secondary" :disabled="!emu.board?.timeline?.enabled || atStart" data-testid="step-back" title="Step back (F8): the board goes into the cut right before the last instruction of this chip, the other chips stand in the same cut" @click="emu.stepBack(chipId)">◀ Step back</button>
+        <button type="button" :disabled="!halted" data-testid="step" title="Step: execute one instruction (F11)" @click="emu.step(chipId)">Step</button>
+        <button type="button" :disabled="!halted" data-testid="step-over" title="Step over (F10): a call runs until it returns, any other instruction is one step" @click="emu.stepOver(chipId)">Step over</button>
+        <button type="button" :disabled="!halted" data-testid="step-out" title="Step out (Shift+F11): run until the function returns to its caller" @click="emu.stepOut(chipId)">Step out</button>
+        <button type="button" :disabled="halted" data-testid="halt" title="Halt (F6)" @click="emu.pause()">Halt</button>
+        <button type="button" :disabled="!halted || emu.board?.holds.some((h) => h.owner === 'gdb')" data-testid="continue" title="Continue (F5)" @click="emu.run()">Continue</button>
+        <button type="button" class="secondary" title="Reset the chip (SYSRESET)" @click="emu.resetChip(chipId, false)">Reset chip</button>
+        <button type="button" class="secondary" title="Reset and stop before the first instruction" @click="emu.resetChip(chipId, true)">Reset &amp; halt</button>
+        <button type="button" class="secondary" data-testid="detach" :disabled="inWindow || emu.detached.includes(chipId)" title="Open the panel of this chip in a window of its own" @click="emu.detachChip(chipId)">⧉ detach</button>
+      </div>
+      <div class="row info">
+        <strong>{{ chipId }}</strong>
+        <span class="badge" :class="st?.state" data-testid="chip-state">
+          {{ st ? st.state + (st.haltReason ? ` (${st.haltReason})` : '') : '–' }}
+        </span>
+        <span v-if="st?.heldBy" class="badge">held by {{ st.heldBy === 'gdb' ? 'GDB session' : 'UI' }}</span>
+        <span class="muted">{{ view?.info?.firmware ?? 'no firmware' }}</span>
+        <span v-if="view?.info?.flashModified" class="badge halted" title="The flash no longer holds the loaded ELF (a load from GDB, a debugger write): symbols and line information may not match the code">flash differs from ELF</span>
+        <span class="badge" :title="view?.info?.gdbPort ? 'GDB server of this chip (target extended-remote)' : 'The GDB server is not listening (port taken?)'" data-testid="gdb-port">
+          GDB {{ view?.info?.gdbPort ? '127.0.0.1:' + view.info.gdbPort : 'off' }}
+        </span>
+        <span class="grow" />
+        <span class="mono muted" data-testid="chip-time" title="Board time of the next instruction of this chip: at a stop of the board all chips stand in the same cut">t {{ st ? (st.timeNs / 1e6).toFixed(4) + ' ms' : '–' }}</span>
+        <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
+      </div>
     </div>
     <div class="cols">
       <div class="col">
@@ -66,7 +73,8 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
 
 <style scoped>
 .chip { display: flex; flex-direction: column; gap: 8px; }
-.top { padding: 8px 12px; }
+.top { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.buttons { gap: 6px; }
 .grow { flex: 1; }
 .cols { display: grid; grid-template-columns: minmax(360px, 1.3fr) minmax(300px, 1fr); gap: 8px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
