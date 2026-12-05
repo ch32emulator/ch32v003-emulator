@@ -119,6 +119,35 @@ export class ChipDebug {
     }
   }
 
+  /**
+   * Apply an entry of the input journal again (a replay, a session, §7.4): the same effect the debugger had, not recorded, and a flash
+   * write is applied also while the chip runs (the journal says it was halted when the write happened).
+   */
+  applyJournal(e: JournalWrite): void {
+    const journal = this.journal;
+    this.journal = null;
+    try {
+      switch (e.kind) {
+        case 'writeMemory':
+          this.writeMemory(e.addr, e.bytes);
+          break;
+        case 'writeRegister':
+          this.writeRegister(e.index, e.value);
+          break;
+        case 'reset':
+          this.resetChip({ halt: e.halt });
+          break;
+        case 'flashWrite': {
+          const addr = e.addr >>> 0;
+          this.m.bus.writeFlashDirect(addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0, e.bytes);
+          break;
+        }
+      }
+    } finally {
+      this.journal = journal;
+    }
+  }
+
   // ------------------------------------------------------ breakpoints
 
   addBreakpoint(addr: number): void {

@@ -190,6 +190,8 @@ export class Cpu {
 
   /** Address of a breakpoint that must be ignored once when resuming from it. */
   bpSkipPc = -1;
+  /** Breakpoints are passed without stopping (the silent replay of reverse debugging, ZADANI.md §7.4); not part of the state. */
+  bpSuppress = false;
   /** The core was in `SLEEP` when a debugger halted it (A-033: sleep cannot be applied while halted). */
   resumeSleep = false;
   /** Cycle at which the hot loop must call `service` (min of limit and next event, or −1). */

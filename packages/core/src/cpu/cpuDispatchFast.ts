@@ -86,13 +86,17 @@ export function runFast(cpu: Cpu, _limit: number): number {
       }
       if (opv > 127) {
         if (pc !== cpu.bpSkipPc) {
-          cpu.pc = pc;
-          cpu.cycles = cycles;
-          cpu.state = CpuState.HALTED;
-          cpu.haltReason = HaltReason.BREAKPOINT;
-          return StopReason.HALTED;
+          // `bpSuppress`: a silent replay of the board (reverse debugging, §7.4) passes the breakpoints without stopping
+          if (!cpu.bpSuppress) {
+            cpu.pc = pc;
+            cpu.cycles = cycles;
+            cpu.state = CpuState.HALTED;
+            cpu.haltReason = HaltReason.BREAKPOINT;
+            return StopReason.HALTED;
+          }
+        } else {
+          cpu.bpSkipPc = -1;
         }
-        cpu.bpSkipPc = -1;
         opv &= 127;
       }
     }

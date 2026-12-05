@@ -457,6 +457,18 @@ export class Machine {
     return modified;
   }
 
+  /** The loaded firmware as a reference for a checkpoint (§7.1): the parsed ELF and whether the flash still holds its image. */
+  elfRef(): { readonly elf: LoadedElf | null; readonly modified: boolean } {
+    return { elf: this.elf, modified: this.flashModifiedSinceElf() };
+  }
+
+  /** Back to the firmware of a checkpoint (the flash has just been restored with it). */
+  restoreElfRef(r: { readonly elf: LoadedElf | null; readonly modified: boolean }): void {
+    this.elf = r.elf;
+    this.elfFlashGeneration = r.modified ? -1 : this.bus.flashGeneration;
+    this.flashCheck = null;
+  }
+
   symbolAddress(name: string): number | undefined {
     return this.elf?.symbols.find((s) => s.name === name)?.addr;
   }

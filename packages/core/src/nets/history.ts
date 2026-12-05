@@ -108,6 +108,11 @@ export class History {
     return this.stateAt(t0, -1, -1);
   }
 
+  /** The state before the first kept change (a session starts later than the histories began, §7.4). */
+  setBase(state: number): void {
+    this.base = state;
+  }
+
   /** Drop every change with time < `beforeNs`; the state at that point is kept as the base (§6.3 cleanup). */
   trim(beforeNs: number): number {
     const k = this.lowerBound(beforeNs, -1, -1);

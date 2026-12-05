@@ -79,3 +79,7 @@ export * from './util/utf8';
 export * from './board/lockstep';
 export * from './board/variations';
 export * from './board/causal';
+export * from './board/reverse';
+export * from './snapshot/session';
+export * from './snapshot/codec';
+export * from './util/sha256';

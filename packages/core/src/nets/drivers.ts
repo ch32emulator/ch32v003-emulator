@@ -101,6 +101,11 @@ export class BoundaryDriver extends HistoryDriver {
   coveredUntilNs(): number {
     return this.batchEnd();
   }
+  /** Forget everything (a restore to a time before the driver was used). */
+  reset(): void {
+    this.history.clear();
+    this.seq = 0;
+  }
   override saveState(): HistoryState & { seq: number } {
     return { ...this.history.saveState(), seq: this.seq };
   }
