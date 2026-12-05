@@ -16,11 +16,10 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-017: Ruční ověření ladění pozpátku a souboru relace v UI a ve VS Code (M15)
-- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m15`)
-- **Kontext:** Automaticky ověřeno: `packages/core/test/reverse.test.ts` (N× reverse step + N× step vrací stejný stav všech čipů, součástek i historií sítí; reverse continue na poslední zásah breakpointu i jiného čipu; vstupy v minulosti; ředění podle rozpočtu), `session.test.ts` (relace s tlačítkem, textem do konzole a analogovým zdrojem, přehrána v nové instanci = shodné historie, výstup, stav), `packages/gdb/test/gdb-reverse.test.ts` (skutečný `gdb-multiarch`: `reverse-stepi`, `reverse-continue`, konec záznamu, nad blink i nad deskou se 2 čipy), `apps/desktop/test/reverse.test.ts` (příkazy UI), paměť v `BENCHMARKS.md`. Neověřeno: vzhled a ovládání nových prvků v Electronu (řádek `◀◀ Continue back`, posuvník, `◀ Step back`, export/import přes okno prohlížeče) a chování Native Debugu ve VS Code.
-- **Možnosti:** (a) projít „Kontrolní seznam ručního ověření M15“ v `docs/UI.md` (6 kroků, asi 15 minut, krok 6 nepovinný); (b) schválit tag `m15` bez ruční části.
-- **Doporučení:** (a). **VS Code (§10.5): rozhodnutí zadavatele:** Cortex-Debug `stepBack` nemá, Native Debug ano (zdroje přečteny, nespuštěno): doporučuji **nevyvíjet** vlastní DAP adaptér, ovládání zpět přes konzoli GDB (`-exec reverse-stepi`) a Native Debug podle potřeby (`docs/REVERSE.md`). Souhlas / jiný postup?
-- **Blokuje:** tag `m15`.
+- **Stav:** zodpovězená 2026-12-06: zadavatel ověřil kroky 1–5 (UI) a 6 (VS Code + Native Debug); tag `m15` nastaven
+- **Kontext:** Automaticky ověřeno: `reverse.test.ts`, `session.test.ts`, `gdb-reverse.test.ts` (skutečný `gdb-multiarch`), `apps/desktop/test/reverse.test.ts`, paměť v `BENCHMARKS.md`. Ruční ověření odhalilo a vedlo k opravám: neexistující názvy souborů v návodu a pád utility procesu při chybějícím `EMU_BOARD`; Continue back bez breakpointů přehrával celý záznam (9 s); konzole nesledovala časovou osu; posuvné a mizící tlačítka; skok z relace GDB neobnovil okno (událost `jumped`); přidány klávesy VS Code (F5/F6/F8/F10/F11), Step over / Step out, sbalitelné panely (`emulator-settings.json`). Modální dialog při skoku zrušen (skok je okamžitý).
+- **Rozhodnutí o VS Code (§10.5):** vlastní DAP adaptér se nevyvíjí; Cortex-Debug `stepBack` nemá, Native Debug ano a funguje (ověřeno zadavatelem); jinak konzole GDB. **Omezení ponecháno:** řádkový Step Back / `reverse-step` přes dlouhou smyčku (`Delay_Ms`) trvá prakticky neomezeně (`docs/REVERSE.md`, Omezení).
+- **Blokuje:** nic.
 
 ### Q-016: Kauzální plánovač dává u dlouhého volání jiný výsledek než lockstep (nalezeno v M15)
 - **Stav:** otevřená (neblokuje M15; přehrávání ho obchází)

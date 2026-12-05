@@ -1,6 +1,6 @@
-# Předání práce (stav po F6: M15 hotový, čeká na ruční ověření Q-017 a tag `m15`)
+# Předání práce (stav po F6: tag `m15`, F6 uzavřena, další je F7)
 
-Větev `f6` lokálního klonu `~/ch32v003` (z `f5`/`m14`), nic není na sdílení ani zveřejněno. **Tag `m15` není nastaven**: blokuje ho Q-017 (ruční kontrola UI a rozhodnutí o VS Code, `docs/UI.md`, `docs/REVERSE.md`). Automatická kritéria M15 jsou splněná.
+Větev `f6` lokálního klonu `~/ch32v003` (z `f5`/`m14`), nic není na sdílení ani zveřejněno. **Tag `m15`** je nastaven po ručním ověření Q-017 (2026-12-06). Po ověření přibylo: konzole podle času (`chips.ts` `setBoardView`, události `console` nesou `parts`), klávesy VS Code a Step over / Step out (`controller.ts`, `App.vue`), pevná tlačítka, sbalitelné panely (`PanelToggle.vue`, `settings.ts`, `emulator-settings.json` spravuje main process), událost desky `jumped` (skok z relace GDB obnoví okno), Continue back bez breakpointů hned. Řádkový Step Back přes dlouhou smyčku je zdokumentované omezení (`docs/REVERSE.md`).
 
 ## Co F6 přidala (kde to je)
 
@@ -23,7 +23,7 @@ Větev `f6` lokálního klonu `~/ch32v003` (z `f5`/`m14`), nic není na sdílen�
 
 ## Co zbývá
 
-- Q-017 (ruční ověření) → tag `m15`; Q-016 (plánovač) jako samostatný úkol; F7 (`faze/F7-kalibrace.md`).
+- Q-016 (plánovač) jako samostatný úkol; F7 (`faze/F7-kalibrace.md`).
 - Neudělané: export relace z `apps/cli` (`emu run --session`), hlášení návratu ostatním relacím GDB, ořezávání deníku.
 
 ---

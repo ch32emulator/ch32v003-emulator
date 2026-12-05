@@ -62,6 +62,8 @@ DAP má `supportsStepBack`, požadavky `stepBack` a `reverseContinue`. Čtení z
 
 ## Omezení a odchylky
 
+- **Řádkový Step Back ve VS Code (Native Debug) a `reverse-step` / `reverse-next` v GDB přes dlouhou smyčku trvají prakticky neomezeně dlouho** (rozhodnutí zadavatele 2026-12-06: ponecháno jako omezení). GDB skládá řádkový krok zpět z jednotlivých `bs` (instrukcí) a končí, až se dostane na jiný řádek. Před řádkem za `Delay_Ms(250)` je to smyčka `while( ((int32_t)( SysTick->CNT - targend )) < 0 );` (`ch32fun.c:1890`), asi 4,5 milionu instrukcí; jeden `bs` stojí 40–45 ms (obnova kontrolního bodu a přehrání), tedy dny. Naměřeno na `blink.elf`: 3000 `bs` = 125 s a posun o 0,17 ms emulovaného času. Čip při tom není zacyklený, jen se vrací smyčkou. Obejití: **Reverse / `reverse-continue`** k breakpointu, breakpoint před `Delay_Ms`, nebo přesný `-exec reverse-stepi`; rozjetý krok jde zastavit Pause / Stop ve VS Code. Tlačítko **Step back** v emulátoru (F8) vrací jednu instrukci a omezení se ho netýká. Stub nepozná řádkový krok od `reverse-stepi` (oba jsou `bs`), takže jej nelze zrychlit přeskočením smyčky bez ztráty přesnosti `reverse-stepi`.
+
 - Pokud se **volba kroku** čipu v minulosti rozhodne jinak než při běhu (spící čip: krok skončí na hranici dávky, `W-STEP-SLEEP`), je hranice kroků jiná než u běhu vpřed; `reverse-stepi` spícího čipu vrací **k instrukci, kterou usnul**, ne o „prázdný krok“ (A-048).
 - Kauzální plánovač: viz Q-016 (délka volání ≥ 3 ms dává jiný výsledek než lockstep); přehrání proto jde po dávkách.
 - Vpřed v minulosti s čekajícími vstupy: lockstep ve stopovém řezu (pomalejší).

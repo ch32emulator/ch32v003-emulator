@@ -216,7 +216,7 @@ Když deska nahrává (`reverse` v `board.json`, v aplikaci výchozí), stub ohl
 (gdb) monitor recording    # rozsah záznamu, kde deska stojí, počet kontrolních bodů a paměť
 ```
 
-- `reverse-step`, `reverse-next`, `reverse-finish` GDB skládá z řady `bs` (řádkové kroky zpět tedy trvají déle než `stepi`: každý `bs` je přehrání z nejbližšího kontrolního bodu, ≤ 10 ms emulovaného času).
+- `reverse-step`, `reverse-next`, `reverse-finish` GDB skládá z řady `bs` (řádkové kroky zpět tedy trvají déle než `stepi`: každý `bs` je přehrání z nejbližšího kontrolního bodu, ≤ 10 ms emulovaného času, ≈ 40 ms). **Přes dlouhou smyčku (`Delay_Ms`) to trvá prakticky neomezeně**: je to omezení, obejití a čísla v [REVERSE.md](REVERSE.md) (Omezení).
 - Na začátku záznamu GDB napíše „Reached end of recorded history; stopping.“ (`T05 replaylog:begin;`).
 - Ostatní čipy stojí v témže řezu (§7.2). Relace druhého čipu o návratu **neví** (RSP nemá nevyžádanou zprávu): její GDB má staré registry, zadej v ní `flushregs`, nebo `stepi`.
 - Po `continue` / `stepi` z minulosti deska přehrává záznam (vstupy z UI a zápisy se použijí v původních řezech) a za jeho koncem jede dál.
