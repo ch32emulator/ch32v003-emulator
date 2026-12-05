@@ -1,0 +1,33 @@
+# Soubor relace (M15, ZADANI.md §7.4)
+
+Záznam běhu desky, který jde přenést na jiný počítač a přesně přehrát (bit po bitu stejná historie sítí, výstupy a konečný stav; test `packages/core/test/session.test.ts`). Je to JSON (UTF-8), přípona `.json`, výchozí název `session.ch32v003-session.json`.
+
+Vytvoření: `Board.exportSession({ embedFirmware })` (UI: **Export session…**, příkaz `exportSession` → událost `sessionFile`). Otevření: `Board.fromSession(session, { firmware?, reverse? })` (UI: **Import session…**, příkaz `importSession`: celá deska se nahradí deskou relace, stojí na jejím začátku a **Run** ji přehrává; vstupy se použijí v jejich řezech, potom běh pokračuje živě).
+
+## Formát (`formatVersion` 1)
+
+| Pole | Obsah |
+|---|---|
+| `format` | `"ch32v003-session"` |
+| `formatVersion` | `1`; jiná verze = srozumitelná chyba („format version N is not supported“) |
+| `writtenBy` | informativní |
+| `config` | `BoardConfig` jako data (`encodeValue`): čipy (`chipId`, hodinová konfigurace, `uid`, `timing`, `ramInit`, `optionBytes`, …), sítě, součástky, **profil, semínko desky, variace**, plánovač, délka dávky, nastavení záznamu |
+| `chips[]` | na čip: `id`; `firmware`: `name`, `size`, **`sha256`** souboru, `source` (`file`, nebo `flash` = otisk 16 KB obrazu flash, když firmware nešel přes API desky), volitelně `embedded` (soubor v Base64); `timing`: **`model`** (`instruction`/`calibrated`) a **`tableHash`** (otisk tabulky časování) |
+| `start` | `cut` `{timeNs, index}` (nejstarší kontrolní bod = počáteční snímek), `state` (`encodeValue` těla kontrolního bodu: snímky čipů bez historií pinů, **obrazy flash**, součástky, shluky, stimuly, varování), `bases` (stav ovladačů sítí před začátkem: historie před startem v souboru není) |
+| `journal[]` | deník vstupů **od startu** (`encodeValue`): `timeNs`, `cutIndex?` (řez, kde vstup platí), `kind` a údaje (`button`, `analog`, `deviceValue`, `pin`, `console`, `debugger`, `vdd`, `hseFail`, `coldReset`, `loadElf` s **obrazem firmwaru** v `bytes`, `writeMemory`, `writeRegister`, `reset`, `flashWrite`) |
+| `end` | nejzazší řez záznamu |
+
+**Kódování stavů** (`snapshot/codec.ts`): prostá data jako JSON; typovaná pole `{"$t":"u8"|"i32"|…, "b64":"…"}`; čísla, která JSON nezná, `{"$n":"NaN"|"Inf"|"-Inf"|"-0"|"undef"}`. Žádné závislosti na Node (`Buffer`, `btoa`). Klíče `$t`, `$n` jsou rezervované.
+
+## Kontroly při otevření (`SessionError`)
+
+- soubor není relace / jiná verze formátu / poškozený (`checkSession`, `parseSession`),
+- počet a názvy čipů,
+- **model časování a otisk jeho tabulky** na čipu: „the session was recorded with the calibrated timing model (table …); this board has …: a replay with another timing table gives another run“,
+- **otisk firmwaru**: soubor hostitele (`firmware[chipId]`) musí mít `sha256` ze záznamu: „chip "A": the firmware file "x.elf" is not the one of the session (SHA-256 …)“; vložený (`embedded`) i obraz flash se ověřují proti otisku (poškození souboru).
+
+Bez `firmware` hostitele a bez vloženého souboru se relace přehraje (obraz flash je ve snímku), jen **bez symbolů a DWARF** (panel zdroje, symboly) — proto UI exportuje s `embedFirmware: true`.
+
+## Co v souboru **není**
+
+Historie sítí před startem, výstup konzole (vzniká přehráním), nastavení UI, breakpointy, držení relacemi GDB (relace se po importu připojují znovu). Relace nese **přesný běh**; změna konfigurace nebo firmwaru po otevření (vstup v minulosti, §7.3) začíná jinou budoucnost.

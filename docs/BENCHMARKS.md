@@ -137,3 +137,20 @@ Lockstep dává instrukci po instrukci (běžící čipy), takže rychlost kles�
 | 100 kHz | spí | 1,2× (58 Mcykl/s) | 726 000 | tamtéž |
 
 Cena jedné události časovače (jeden tik, který něco mění: shoda nebo aktualizace) je ≈ 2–3 µs; podstatná část je `Scheduler.cancel` + `schedule` v `replan()` a zápis do historie sítě. Paměť historie: 16 B na změnu (index klíče + hodnota) → PWM 100 kHz na čtyřech kanálech vyrábí ≈ 6,4 MB/s času desky, proto se historie čistí podle `NetSet.trim` a limitu (§6.3). Kandidáti na zrychlení: neplánovat znovu, když se nejbližší tik nezměnil; vynechat události pro kanály bez povolení, příznaku nebo výstupu.
+
+
+## M15: kontrolní body a ladění pozpátku
+
+`node scripts/run-bench.mjs packages/core/bench/reverse.bench.ts` (vlastní Node s `--expose-gc`, kalibrovaný model, **výchozí nastavení**: kontrolní bod každých 10 ms, rozpočet 64 MiB; 2026-12-05, tento stroj). Paměť = odhad `estimateBytes` a změřený přírůstek haldy po `gc()`:
+
+| deska | emulováno | kontrolních bodů | paměť na kontrolní bod (odhad / změřeno) | celkem | reverse step | reverse continue přes celý záznam |
+|---|---|---|---|---|---|---|
+| 1 čip, `blink` | 400 ms | 41 | 21,7 KiB / 20,9 KiB | 0,87 MiB | 47 ms | 0,99 s |
+| 2 čipy, `uart_ping` | 400 ms | 41 | 43,3 KiB / 39,7 KiB | 1,73 MiB | 27 ms | 27 ms |
+| 10 čipů, `uart_ring` | 200 ms | 21 | 218,8 KiB / 191,7 KiB | 4,49 MiB | 35 ms | 9 ms |
+
+- **Kontrolní bod stojí ≈ 21 KiB na čip** (RAM 2 KiB, zbytek jsou registry periferií jako pole čísel; flash je sdílená mezi body, 16 KB jen při změně). Při výchozím rozpočtu 64 MiB je to ≈ **3 000 bodů = 30 s** záznamu jednoho čipu, ≈ 1 500 bodů (15 s) u dvou čipů, ≈ 300 bodů (3 s) u deseti; potom se starší polovina ředí a dosah roste (rozestup se zdvojnásobí na půlce, …). Rozpočet jde zvýšit `reverse.budgetMiB` v `board.json`, rozestup `reverse.intervalMs`.
+- **Historie sítí** se uchovávají zpět k nejstaršímu bodu: 21 B na změnu (`HISTORY_ENTRY_BYTES`); 100 kHz PWM na jednom pinu je ≈ 2 MB/s záznamu.
+- **Cena záznamu za běhu:** uložení bodu je desítky µs až jednotky ms (desítky čipů); měření běhu s a bez záznamu kolísá o ±15 % (benchmarky jsou krátké: 1 čip +14 %, ostatní v šumu spícího provozu), `retain()` při dávce bez bodu nic nedělá.
+- **Reverse step** je přehrání z nejbližšího bodu (≤ 10 ms, v minulosti ~ 25 ms pro běžící čip) plus krokování okna (256 cyklů, pak ×8, dokud nejsou aspoň dva kroky). **Spící čip** (usnul před 300 ms): okno vede přímo k `wfi` (`Cpu.sleepSince`), bez toho by hledání přehrávalo celé spaní (1,5–2,7 s).
+- **Reverse continue** přehrává záznam od nejbližšího bodu zpět po úsecích a nese cenu přehrání celého záznamu, když zásah není (0,99 s pro 400 ms `blink`, tj. ≈ 0,4× reálného času se zapnutými breakpointy; čipy spí rychleji).

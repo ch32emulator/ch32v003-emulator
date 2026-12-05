@@ -15,6 +15,20 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-017: Ruční ověření ladění pozpátku a souboru relace v UI a ve VS Code (M15)
+- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m15`)
+- **Kontext:** Automaticky ověřeno: `packages/core/test/reverse.test.ts` (N× reverse step + N× step vrací stejný stav všech čipů, součástek i historií sítí; reverse continue na poslední zásah breakpointu i jiného čipu; vstupy v minulosti; ředění podle rozpočtu), `session.test.ts` (relace s tlačítkem, textem do konzole a analogovým zdrojem, přehrána v nové instanci = shodné historie, výstup, stav), `packages/gdb/test/gdb-reverse.test.ts` (skutečný `gdb-multiarch`: `reverse-stepi`, `reverse-continue`, konec záznamu, nad blink i nad deskou se 2 čipy), `apps/desktop/test/reverse.test.ts` (příkazy UI), paměť v `BENCHMARKS.md`. Neověřeno: vzhled a ovládání nových prvků v Electronu (řádek `◀◀ Continue back`, posuvník, `◀ Step back`, export/import přes okno prohlížeče) a chování Native Debugu ve VS Code.
+- **Možnosti:** (a) projít „Kontrolní seznam ručního ověření M15“ v `docs/UI.md` (6 kroků, asi 15 minut, krok 6 nepovinný); (b) schválit tag `m15` bez ruční části.
+- **Doporučení:** (a). **VS Code (§10.5): rozhodnutí zadavatele:** Cortex-Debug `stepBack` nemá, Native Debug ano (zdroje přečteny, nespuštěno): doporučuji **nevyvíjet** vlastní DAP adaptér, ovládání zpět přes konzoli GDB (`-exec reverse-stepi`) a Native Debug podle potřeby (`docs/REVERSE.md`). Souhlas / jiný postup?
+- **Blokuje:** tag `m15`.
+
+### Q-016: Kauzální plánovač dává u dlouhého volání jiný výsledek než lockstep (nalezeno v M15)
+- **Stav:** otevřená (neblokuje M15; přehrávání ho obchází)
+- **Kontext:** `Board` s `uart_ping` (dva čipy, `scheduler: causal`) a délkou dávky `batchNs` 3 ms nebo 10 ms dá po 8,347 ms **jiný stav** než lockstep nebo kauzální s dávkou 1 ms / 100 µs (čip A usne po prvním kole, historie `chip0.PD5` končí v 2,2 ms; B má nevyřízené přerušení). To porušuje §13 „nezávislost výsledku na plánování“ (délka dávky). Živé dávky mají 1 ms (výchozí) a méně, proto se to v aplikaci neprojevilo; objevilo se, když jsem přehrával záznam jedním dlouhým voláním. Reprodukce: skript v `PREDANI.md` (F6): dvě desky `uart_ping`, `batchNs` 1 ms a 10 ms, `runUntilTime(8 347 104)`, `describeBoard`.
+- **Možnosti:** (a) nechat a přehrávat po dávkách (stav M15: `Board.runSilentTo` dělí běh na úseky `batchNs`, test „a replay is the run“); (b) opravit plánovač (vlastní úkol: příčina je pravděpodobně v odvození událostí z historie USART RX / horizontů při dlouhém úseku, `docs/CAUSAL.md`); (c) zakázat `batchNs` > 1 ms.
+- **Doporučení:** (a) teď, (b) jako samostatný úkol před F7 (kalibrace běží na krátkých dávkách, nepostiženo).
+- **Blokuje:** nic.
+
 ### Q-015: Polarita `STANDBY_RST`, tovární option bytes a `FLASH_STATR` na skutečném čipu (M14)
 - **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3)
 - **Kontext:** TRM kap. 16.5 a SDK / ch32fun se v polaritě `STANDBY_RST` (USER bit 2) rozcházejí: TRM „1 = low-power reset zapnut“, `ch32v003hw.h:3233–3235` (`OB_STDBY_NoRST = 0x0004`) a příklad `optionbytes` „1 = bez resetu“. Emulátor jde podle SDK (výchozí bit = 1 → standby nic neresetuje, příklady `standby_autowake` a `standby_btn` jsou pak funkční). Dále: tovární obsah option bytes a hodnoty `FLASH_OBR` / `FLASH_STATR` po resetu (A-045: `OBR` = 0x03FFFF7C, `STATR` = 0x8000).

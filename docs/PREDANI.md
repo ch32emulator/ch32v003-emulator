@@ -1,3 +1,33 @@
+# Předání práce (stav po F6: M15 hotový, čeká na ruční ověření Q-017 a tag `m15`)
+
+Větev `f6` lokálního klonu `~/ch32v003` (z `f5`/`m14`), nic není na sdílení ani zveřejněno. **Tag `m15` není nastaven**: blokuje ho Q-017 (ruční kontrola UI a rozhodnutí o VS Code, `docs/UI.md`, `docs/REVERSE.md`). Automatická kritéria M15 jsou splněná.
+
+## Co F6 přidala (kde to je)
+
+- **Kontrolní body, deník s řezy, přehrání** (`board/board.ts`, sekce „reverse debugging and the session“; typy v `board/reverse.ts`; návrh a pravidla v `docs/REVERSE.md`): `BoardConfig.reverse`, `Board.reverseStep/reverseContinue/seek/timeline/inPast`, vstupy deníku mají řez (`cutIndex`), `applyEntry` (jedna implementace pro živé vstupy i přehrání), `replayTo` (tiché přehrání po dávkách), vpřed v minulosti (`runBatchReplaying`, `runWithJournal`, `runStepPhase1`).
+- **Soubor relace** (`snapshot/session.ts`, `snapshot/codec.ts`, `util/sha256.ts`; formát `docs/SESSION.md`): `Board.exportSession`, `Board.fromSession`. `board.json` `reverse`.
+- **GDB**: `bs`/`bc`, `ReverseStep+;ReverseContinue+`, `replaylog:begin`, `monitor recording` (`packages/gdb`).
+- **UI**: protokol `stepBack`, `reverseContinue`, `seek`, `exportSession`/`sessionFile`, `importSession`, `BoardStateEvent.timeline`; `BoardBar.vue` (řádek záznamu), `ChipPanel.vue` (Step back), `lib/download.ts`.
+- **CPU**: `Cpu.bpSuppress` (potlačení breakpointů při tichém přehrávání, `dispatch.template.txt` a vygenerované soubory), `Cpu.sleepSince` (kdy čip naposled usnul).
+- Testy: `packages/core/test/reverse.test.ts`, `session.test.ts`, `packages/gdb/test/gdb-reverse.test.ts` (skutečný `gdb-multiarch`), `apps/desktop/test/reverse.test.ts`; benchmark `packages/core/bench/reverse.bench.ts` (`node scripts/run-bench.mjs packages/core/bench/reverse.bench.ts`, výsledky v `BENCHMARKS.md`).
+
+## Pasti F6
+
+- **Přehrání musí jít po dávkách** (`Board.runSilentTo`): kauzální plánovač dává u jednoho dlouhého volání (≥ 3 ms, `uart_ping`) jiný výsledek než lockstep (**Q-016**, nalezeno v M15, plánovač jsem neopravoval). Nahraď-li přehrání jedním voláním, test „a replay is the run“ spadne.
+- **První kontrolní bod vzniká při prvním `runBatch`/`step`**, ne v konstruktoru: testy načítají ELF přímo do čipu po vytvoření desky.
+- **Vstupy musí jít přes `record()` a `applyEntry()`**; nový druh vstupu = nový `kind` v `JournalEntry`, větev v `applyEntry` a zápis v `exportSession`/`session.test.ts`. Zápisy debuggeru jdou přes `ChipDebug.applyJournal`.
+- Čip držený z dřívějšího zastavení zůstane po návratu zastavený (test `noState` v `reverse.test.ts`); porovnávej popisy desky bez `state` CPU.
+- Krok spícího čipu vpřed končí na hranici dávky (`W-STEP-SLEEP`), `reverseStep` ho nevrací: A-048.
+- Kontrolní bod má asi 21 KiB na čip; `restoreCheckpoint` nezapisuje flash, když se nezměnila.
+- Reprodukce Q-016: `new Board({batchNs, scheduler:'causal', chips:[{chipId:'c0'},{chipId:'c1'}], nets:[AB: c0.PD5↔c1.PD6, BA: c1.PD5↔c0.PD6]})` s `uart_ping_a/b.elf` a `runUntilTime(8_347_104)` pro `batchNs` 1 ms a 10 ms, porovnat `describeBoard` (`test/helpers/compare.ts`).
+
+## Co zbývá
+
+- Q-017 (ruční ověření) → tag `m15`; Q-016 (plánovač) jako samostatný úkol; F7 (`faze/F7-kalibrace.md`).
+- Neudělané: export relace z `apps/cli` (`emu run --session`), hlášení návratu ostatním relacím GDB, ořezávání deníku.
+
+---
+
 # Předání práce (stav po F5: tagy `m11`–`m14`, F5 uzavřena, další je F6)
 
 **Tagy `m11` (100d46c) a `m12` (f11e368) jsou nastavené** po ručním ověření zadavatelem v Electronu (Q-011, 2026-11-30: A i B prošly celé). **`m13` (fd8f5ff)** po ručním ověření Q-014 (2026-12-03). **M14 je hotový a uzavřený tagem `m14`** (všechna automatická kritéria; M14 nemá v zadání ruční kontrolní seznam UI, Q-015 je měření a milník neblokuje). Větev `f5` lokálního klonu `~/ch32v003` (z `f4`/`m10`), nic není na sdílení ani zveřejněno.

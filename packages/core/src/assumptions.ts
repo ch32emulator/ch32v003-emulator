@@ -52,6 +52,7 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-045', title: 'Option bytes (blok s inverzními kódy, načtení při resetu), ochrana proti zápisu, boot režim a systémová flash; STANDBY_RST polarita podle SDK, tovární OBR a STATR', hwCase: 'HWCHECK.OPTIONBYTES (M16)' },
   { id: 'A-046', title: 'PWR: standby (probudí jen EXTI a AWU, periferie se nezastavují), AWU (okno + 1 dílků, pak 64), PVD s hysterezí, PWR bez kontroly hodin', hwCase: 'HWCHECK.STANDBY (M16)' },
   { id: 'A-047', title: 'MCO jako funkce času, CSS (selhání HSE z desky, NMI), HSE bypass po 6 taktech, LSI vynucené IWDG, variace HSE (frekvence, náběh)', hwCase: 'HWCHECK.CLOCKOUT (M16)' },
+  { id: 'A-048', title: 'Reverse debugging: input journal kept whole, a step back of a sleeping chip returns to the wfi it fell asleep with, later hit = larger chip index, silent replay delivers no output twice', hwCase: 'none (emulator function)' },
   { id: 'A-044', title: 'SPI1: clock PCLK / 2^(BR+1) from the word start, slave reaction 2 cycles after an edge, MISO high impedance while deselected, no data written = the shift register is sent again, STM32F1 flags', hwCase: 'HWCHECK.SPI (M16)' },
   { id: 'A-043', title: 'I2C / SPI device models: hold time, reaction 1 ns, 24C02 write committed at STOP, SSD1306 subset (no scrolling)', hwCase: 'HWCHECK.I2C_DEVICES (M16)' },
 ];

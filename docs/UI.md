@@ -94,3 +94,19 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 3. `EMU_BOARD=$PWD/docs/boards/i2c-sensor.json`: v konzoli řádky `id=a5 value=1234 …` (firmware tiskne každé 2 ms); u součástky `sensor` za běhu přepsat **temp** na 777 a potvrdit Enter (nebo opustit pole; Esc zahodí): pole se během psaní nepřepisuje, další řádky mají `value=777`. **Pause** zastaví do desetin sekundy.
 4. `EMU_BOARD=$PWD/docs/boards/i2c-slave.json`: LED `led` svítí 500 ms a 500 ms je zhasnutá (emulovaného času; skriptovaný master zapisuje registr 0 = 1 / 0 a mezitím ho čte), u `master` roste počet transakcí a poslední čtení je `01 00 00` / `00 00 00`. Mimo přenosy běží deska zhruba 0,6× reálného času.
 5. `EMU_BOARD=$PWD/docs/boards/spi-master-slave.json` (dva čipy): v konzoli čipu `master` `spi 0: 00 41 be ef ok` … `done 5 ok`, v konzoli `slave` řádky `RX/MOSI(4): …`. **Warnings:** jen `W-CLK` (příklad `spi_slave` píše do SPI1 před zapnutím jeho hodin) a `A-015` (plovoucí piny čtené přes `INDR`).
+
+
+### Ladění pozpátku a soubor relace (M15, Q-017)
+
+- Lišta desky má řádek **◀◀ Continue back** (reverse continue), **posuvník času** (rozsah záznamu; po puštění deska jde na ten čas a stojí), údaj `čas ms z začátek … konec ms`, odznak **in the past** (deska stojí v minulosti: Run přehrává záznam), počet kontrolních bodů a paměť, **Export session…** a **Import session…**. V panelu čipu je **◀ Step back** vedle **Step**.
+- Návrh UX (§M15 „předlož, pokud není jednoznačný“): tlačítka jen když deska nahrává; Step back i Continue back **samy pozastaví** běžící desku; posuvník se aktualizuje s časem desky a při tažení neposílá nic (jen při puštění), aby se nepřehrávalo na každý pixel; po návratu UI ukazuje stav v řezu (registry, zdroj, disassembly, piny, analyzátor), konzole se neopakuje.
+- Export ukládá relaci s vloženým firmwarem (`embedFirmware`); Import ji nahradí desku (jako **Open board…**): deska stojí na začátku záznamu, **Run** ji přehrává.
+
+#### Kontrolní seznam ručního ověření M15 (Q-017)
+
+1. `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/button.json pnpm dev` (nebo `docs/boards/blink.json`), **Run** asi 3 s, kliknout na tlačítko `sw1` (u button), **Pause**. V liště je posuvník a počet kontrolních bodů > 1.
+2. **◀ Step back** v panelu čipu 3×: `pc` v registrech se vrací o instrukci, `t` čipu klesá; **Step** 3× vrátí stejná `pc`. Tlačítko je zašedlé na začátku záznamu.
+3. Posuvník na ≈ ⅓: deska stojí, odznak **in the past**; konzole **neopakuje** už vypsané řádky; **Run** pokračuje (tlačítko se přehrává a po dosažení konce odznak zmizí).
+4. U čipu nastavit breakpoint (klik v disassembly nebo zdroji), **Run** do zásahu, **Run** znovu do dalšího zásahu, pak **◀◀ Continue back**: deska stojí na předchozím zásahu (chip `breakpoint`).
+5. **Export session…** (uloží `session.ch32v003-session.json`), pak **Import session…** téhož souboru: deska stojí na začátku, **Run** zopakuje běh (konzole, LED, tlačítko ve stejných časech).
+6. (nepovinné) VS Code + Native Debug (`request: attach`, `remote: true`, `gdbpath: gdb-multiarch`, `target: localhost:3333`): tlačítka Step Back / Reverse Continue v ovládání ladění; `docs/REVERSE.md`.

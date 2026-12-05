@@ -363,3 +363,11 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** `HWCHECK.CLOCKOUT` (M16): frekvence a střída MCO pro každý zdroj, chování CSS při odpojení krystalu.
 - **Výsledek ověření:** neověřeno (do M16)
 
+
+
+### A-048: Ladění pozpátku: deník bez ořezávání, kroky spícího čipu, výstup konzole
+- **Popis:** ZADANI.md §6.3 a §7.1 říkají, že se historie sítí a deník vstupů čistí podle nejstaršího kontrolního bodu; §7.4 nedefinuje, co je „poslední vykonaná instrukce“ spícího čipu ani pořadí zásahů ve stejné nanosekundě; nic neříká o tom, co s výstupem konzole při přehrávání.
+- **Zvolené chování:** (1) **Historie sítí** se oříznou na nejstarší kontrolní bod; **deník vstupů se neořezává** (jeden vstup = desítky bajtů; soubor relace obsahuje jen vstupy od nejstaršího bodu). (2) **Reverse step** vrací před poslední krok čipu, jak ho dělá `step` (vstup do přerušení + první instrukce obsluhy = jeden krok); u čipu, který **spí**, je to instrukce, kterou usnul (`Cpu.sleepSince`), ne „prázdný“ krok `W-STEP-SLEEP` na hranici dávky. (3) **Reverse continue**: nejpozdější zásah podle klíče `(čas, index)`, tj. při shodě času je později čip s **větším** indexem (řez `(t, i)`: čipy s nižším indexem už vykonaly instrukce v `t`); zásah v řezu, kde deska stojí, se nepočítá; žádný zásah = začátek záznamu. (4) Výstup konzole, který UI už dostalo (`deliveredNs`), se při přehrávání nedoručí znovu; vstup v minulosti zahodí výstup za řezem (§7.3). (5) Vstup se použije při **příchodu do jeho řezu** (stav v řezu = po všech vstupech s řezem ≤ k). (6) Přehrání je **tiché**: breakpointy se projdou (`Cpu.bpSuppress`), zastavení a resume se neposílají, nic se nezapisuje do deníku.
+- **Zdroj nejistoty:** §6.3, §7.1, §7.4, §10.4 (krok spícího čipu), A-033 (halt spícího čipu).
+- **Ověření na HW:** bez vazby na HW (emulátorová funkce).
+- **Výsledek ověření:** `reverse.test.ts`, `session.test.ts`, `gdb-reverse.test.ts`.

@@ -204,3 +204,20 @@ Pozor: připojení resetuje čip (`monitor reset halt`); čip, který se připoj
 ### Selhání z `apps/cli` → UI a GDB
 
 Každé selhání série (`emu run/sweep`) má adresář `run<N>-seed<S>/` s `board.json` a `repeat.md` (`docs/CLI.md`). Postup: `EMU_BOARD=<cesta>/board.json pnpm dev` (nebo **Open board…** v hlavním okně). Deska začíná se stejným semínkem, profilem a variacemi, takže se stejná vylosovaná HSI a stejné selhání objeví ve stejném čase; v hlavní liště je vidět profil a semínko, v logu vylosované hodnoty. Pak se připojí GDB na porty čipů (`GDB 127.0.0.1:<port>` v hlavičce panelu), nastaví se breakpoint a **Run**: deska zastaví v řezu prvního zásahu a aplikace ukáže všechny čipy v tom okamžiku. U `race_demo`: `docs/boards/race-demo.json`, breakpoint na `EXTI7_0_IRQHandler`.
+
+
+## Ladění pozpátku (M15)
+
+Když deska nahrává (`reverse` v `board.json`, v aplikaci výchozí), stub ohlašuje `ReverseStep+;ReverseContinue+` a GDB umí:
+
+```
+(gdb) reverse-stepi        # paket bs: deska zpět do řezu před poslední instrukcí čipu této relace
+(gdb) reverse-continue     # paket bc: poslední zásah breakpointu kteréhokoli čipu před současným okamžikem
+(gdb) monitor recording    # rozsah záznamu, kde deska stojí, počet kontrolních bodů a paměť
+```
+
+- `reverse-step`, `reverse-next`, `reverse-finish` GDB skládá z řady `bs` (řádkové kroky zpět tedy trvají déle než `stepi`: každý `bs` je přehrání z nejbližšího kontrolního bodu, ≤ 10 ms emulovaného času).
+- Na začátku záznamu GDB napíše „Reached end of recorded history; stopping.“ (`T05 replaylog:begin;`).
+- Ostatní čipy stojí v témže řezu (§7.2). Relace druhého čipu o návratu **neví** (RSP nemá nevyžádanou zprávu): její GDB má staré registry, zadej v ní `flushregs`, nebo `stepi`.
+- Po `continue` / `stepi` z minulosti deska přehrává záznam (vstupy z UI a zápisy se použijí v původních řezech) a za jeho koncem jede dál.
+- VS Code: Cortex-Debug tlačítka Krok zpět **nemá**, Native Debug ano (`stepBack` = `reverse-step`); jinak `-exec reverse-stepi` v Debug Console ([REVERSE.md](REVERSE.md), VS Code).

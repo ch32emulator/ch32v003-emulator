@@ -84,3 +84,14 @@ Tlačítko a vynucení pinu (`setButton`, `setPin`) dostanou čas **nejbližší
 ## Režim variací (`variations`, §6.8)
 
 Profil `standalone` zapíná všechny položky, `dev` žádnou. `"variations": true | false` přepíše profil, `"items"` jednotlivé položky (`hsi`, `hse`, `pllStartup`, `hseStartup`, `irqLatency`, `inputSync`, `debugHost`, `ram`; neuvedené zůstávají podle profilu), `"hsiRange"` volí rozsah HSI z datasheetu: `room` (0…70 °C, −1,2 … +1,6 %) nebo `full` (−40…85 °C, ±2,2 %). Rozsahy a zdroje: A-028. Vše se losuje z `seed` desky bezstavově (`draw`), takže stejné semínko je stejný běh; `Board.drawn` a `apps/cli` vypisují, co se vylosovalo (HSI a případně HSE každého čipu, semínko vzoru RAM).
+
+
+## Záznam pro ladění pozpátku (`reverse`, M15)
+
+```json
+{ "reverse": true }
+{ "reverse": { "intervalMs": 10, "budgetMiB": 64 } }
+{ "reverse": false }
+```
+
+Kontrolní body a deník vstupů pro `reverse-stepi` / `reverse-continue` v GDB, posuvník času v UI a [soubor relace](SESSION.md) ([REVERSE.md](REVERSE.md)). `intervalMs` = rozestup kontrolních bodů v čase desky (výchozí 10, nejméně jedna dávka), `budgetMiB` = paměťový rozpočet kontrolních bodů a historií sítí (výchozí 64). Bez pole: aplikace (Electron, mock) nahrává, `emu run` / `emu sweep` ne.
