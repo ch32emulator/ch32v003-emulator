@@ -62,8 +62,16 @@ async function startGdb(ports: ReadonlyMap<string, number> = new Map()): Promise
 const elfPath = process.env['EMU_ELF'];
 if (elfPath) controller.loadElf('chip0', new Uint8Array(readFileSync(elfPath)), path.basename(elfPath));
 const boardPath = process.env['EMU_BOARD'];
-if (boardPath) installBoard(loadBoardFile(boardPath));
-else void startGdb();
+if (boardPath) {
+  // a board file that cannot be read must not kill the utility process: the windows would wait for a board for ever
+  try {
+    installBoard(loadBoardFile(boardPath));
+  } catch (err) {
+    const message = `EMU_BOARD ${boardPath}: ${err instanceof Error ? err.message : String(err)}`;
+    console.error(message);
+    void startGdb().then(() => broadcast({ type: 'error', message }));
+  }
+} else void startGdb();
 
 process.parentPort.on('message', (event) => {
   const control = event.data as UtilityControl;

@@ -104,7 +104,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 
 #### Kontrolní seznam ručního ověření M15 (Q-017)
 
-1. `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/button.json pnpm dev` (nebo `docs/boards/blink.json`), **Run** asi 3 s, kliknout na tlačítko `sw1` (u button), **Pause**. V liště je posuvník a počet kontrolních bodů > 1.
+1. `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/button-pullup.json pnpm dev` (nebo `docs/boards/blink-leds.json`), **Run** asi 3 s, kliknout na tlačítko `sw1` (u button), **Pause**. V liště je posuvník a počet kontrolních bodů > 1.
 2. **◀ Step back** v panelu čipu 3×: `pc` v registrech se vrací o instrukci, `t` čipu klesá; **Step** 3× vrátí stejná `pc`. Tlačítko je zašedlé na začátku záznamu.
 3. Posuvník na ≈ ⅓: deska stojí, odznak **in the past**; konzole **neopakuje** už vypsané řádky; **Run** pokračuje (tlačítko se přehrává a po dosažení konce odznak zmizí).
 4. U čipu nastavit breakpoint (klik v disassembly nebo zdroji), **Run** do zásahu, **Run** znovu do dalšího zásahu, pak **◀◀ Continue back**: deska stojí na předchozím zásahu (chip `breakpoint`).
