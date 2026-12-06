@@ -1,0 +1,72 @@
+{
+  "formatVersion": 1,
+  "id": "03-button-exti-analyzer",
+  "title": "3. A button, an interrupt and the logic analyzer",
+  "summary": "Press a button wired to a pin, see the interrupt count it, and watch the signals in the logic analyzer.",
+  "speed": "max",
+  "sources": ["lesson_button/lesson_button.c"],
+  "board": {
+    "formatVersion": 1,
+    "name": "Lesson 3: a button on PD3, an LED on PC1",
+    "profile": "dev",
+    "seed": 0,
+    "chips": [{ "id": "chip0", "firmware": "lesson_button.elf" }],
+    "components": [
+      { "id": "pu", "type": "pullup" },
+      { "id": "sw1", "type": "button", "to": "gnd" },
+      { "id": "led1", "type": "led", "color": "limegreen" }
+    ],
+    "nets": [
+      { "id": "BTN", "pins": ["chip0.PD3", "pu.a", "sw1.a"] },
+      { "id": "LED", "pins": ["chip0.PC1", "led1.a"] }
+    ]
+  },
+  "steps": [
+    {
+      "id": "run",
+      "title": "Run the board",
+      "text": "The button `sw1` connects pin PD3 to ground; a pull-up resistor holds PD3 high while the button is open. The firmware lets PD3 raise an **interrupt** (EXTI3) on every change; its handler counts the presses and toggles the LED on PC1.\n\nPress **Run** and wait until the console says `Press the button`.",
+      "anchor": "run",
+      "done": { "kind": "console", "chip": "chip0", "text": "Press the button" },
+      "solution": [{ "do": "send", "command": { "type": "run" } }]
+    },
+    {
+      "id": "press",
+      "title": "Press the button",
+      "text": "Press the **press** button in the Board panel and keep it down (or tick *hold*). PD3 falls to 0, the interrupt fires, and the firmware prints the count.",
+      "anchor": "component@sw1",
+      "done": { "kind": "console", "chip": "chip0", "text": "button pressed 1 times" },
+      "solution": [{ "do": "send", "command": { "type": "setButton", "componentId": "sw1", "pressed": true } }]
+    },
+    {
+      "id": "release",
+      "title": "Release the button",
+      "text": "Let go (untick *hold*). PD3 rises again: a second edge, a second interrupt. This one counts nothing, because the handler only counts presses.",
+      "anchor": "component@sw1",
+      "done": { "kind": "netEdges", "net": "BTN", "op": "ge", "value": 2 },
+      "solution": [{ "do": "send", "command": { "type": "setButton", "componentId": "sw1", "pressed": false } }]
+    },
+    {
+      "id": "analyzer",
+      "title": "Show the signals",
+      "text": "The **Logic analyzer** draws the level of nets over board time. Tick the nets **BTN** and **LED**: you see the two edges of the button, and the LED switching on at the press.",
+      "anchor": "analyzer-nets",
+      "done": { "kind": "analyzerShows", "nets": ["BTN", "LED"] },
+      "solution": [{ "do": "showNets", "nets": ["BTN", "LED"] }]
+    },
+    {
+      "id": "press-again",
+      "title": "Press once more",
+      "text": "Press the button again. The second press toggles the LED off; the console counts `2 times`, and the waveforms show a new falling edge on BTN with the LED following.",
+      "anchor": "component@sw1",
+      "done": {
+        "kind": "all",
+        "of": [
+          { "kind": "console", "chip": "chip0", "text": "button pressed 2 times" },
+          { "kind": "pinLevel", "pin": "chip0.PC1", "level": 0 }
+        ]
+      },
+      "solution": [{ "do": "send", "command": { "type": "setButton", "componentId": "sw1", "pressed": true } }]
+    }
+  ]
+}

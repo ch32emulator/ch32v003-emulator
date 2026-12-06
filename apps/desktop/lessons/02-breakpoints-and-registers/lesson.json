@@ -1,0 +1,84 @@
+{
+  "formatVersion": 1,
+  "id": "02-breakpoints-and-registers",
+  "title": "2. Breakpoints, stepping and registers",
+  "summary": "Stop the firmware on a source line, step through it and into a function, and see how the registers change.",
+  "speed": "max",
+  "sources": ["debug_target/debug_target.c"],
+  "board": {
+    "formatVersion": 1,
+    "name": "Lesson 2: debug_target",
+    "profile": "dev",
+    "seed": 0,
+    "chips": [{ "id": "chip0", "firmware": "debug_target.elf" }],
+    "components": [],
+    "nets": []
+  },
+  "steps": [
+    {
+      "id": "breakpoint",
+      "title": "Set a breakpoint",
+      "text": "This firmware (`debug_target.c`) calls `outer()` in a loop, which calls `compute()`, which calls `add()`.\n\nIn the **Source** panel click in the margin left of line **29**, `acc = add( acc, i );`. A red dot appears: the chip will stop there.",
+      "anchor": "source-gutter@29",
+      "done": { "kind": "breakpoint", "chip": "chip0", "line": { "file": "debug_target.c", "line": 29 } },
+      "solution": [{ "do": "breakAtLine", "chip": "chip0", "line": { "file": "debug_target.c", "line": 29 } }]
+    },
+    {
+      "id": "run",
+      "title": "Run to the breakpoint",
+      "text": "Press **Run**. The chip stops when it is about to execute line 29, and the whole board stops with it.\n\nThe **Source** panel marks the current line, the **Registers** panel shows `pc`, the address of the next instruction, and `a0`, `a1`: the arguments the next call will get.",
+      "anchor": "run",
+      "done": { "kind": "chipStopped", "chip": "chip0", "reason": "breakpoint", "line": { "file": "debug_target.c", "line": 29 } },
+      "solution": [{ "do": "send", "command": { "type": "run" } }]
+    },
+    {
+      "id": "step",
+      "title": "Step one instruction",
+      "text": "**Step** executes exactly one machine instruction. Press it and look at the **Registers** panel: the registers that changed are highlighted, and `pc` moved on.",
+      "anchor": "step",
+      "done": { "kind": "chipStopped", "chip": "chip0", "reason": "step" },
+      "solution": [{ "do": "send", "command": { "type": "step", "chipId": "chip0" } }]
+    },
+    {
+      "id": "step-over",
+      "title": "Step over a call",
+      "text": "The next instruction calls `add()`. **Step over** runs the whole call and stops at the instruction after it, so you do not have to walk through a function you do not care about.\n\nPress **Step over**.",
+      "anchor": "step-over",
+      "done": { "kind": "chipStopped", "chip": "chip0", "line": { "file": "debug_target.c", "line": 27 } },
+      "solution": [{ "do": "send", "command": { "type": "stepOver", "chipId": "chip0" } }]
+    },
+    {
+      "id": "continue",
+      "title": "Continue to the next hit",
+      "text": "The breakpoint is still set. **Continue** lets the chip run until it hits it again, one iteration of the main loop later: the variable `g_counter` is 2 now.\n\nPress **Continue**.",
+      "anchor": "continue",
+      "done": {
+        "kind": "all",
+        "of": [
+          { "kind": "chipStopped", "chip": "chip0", "reason": "breakpoint", "line": { "file": "debug_target.c", "line": 29 } },
+          { "kind": "variable", "chip": "chip0", "symbol": "g_counter", "size": 4, "op": "ge", "value": 2 }
+        ]
+      },
+      "solution": [{ "do": "send", "command": { "type": "run" } }]
+    },
+    {
+      "id": "step-into",
+      "title": "Step into a function",
+      "text": "This time go *into* `add()`. **Step** executes one instruction; the call is the second one from here, so press it twice. The Source panel shows the first line of `add()`.",
+      "anchor": "step",
+      "done": { "kind": "chipStopped", "chip": "chip0", "symbol": "add" },
+      "solution": [
+        { "do": "send", "command": { "type": "step", "chipId": "chip0" } },
+        { "do": "send", "command": { "type": "step", "chipId": "chip0" } }
+      ]
+    },
+    {
+      "id": "step-out",
+      "title": "Step out of a function",
+      "text": "**Step out** runs until the current function returns to its caller. The return value of `add()` is in register `a0`: look at it in the **Registers** panel.\n\nPress **Step out**.",
+      "anchor": "step-out",
+      "done": { "kind": "chipStopped", "chip": "chip0", "symbol": "compute" },
+      "solution": [{ "do": "send", "command": { "type": "stepOut", "chipId": "chip0" } }]
+    }
+  ]
+}

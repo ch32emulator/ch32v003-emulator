@@ -99,6 +99,9 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 calibration3; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
+for own in lesson_blink lesson_button; do
+  if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
+done
 for own in i2c_sensor_read i2c_eeprom wdg_margin; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done

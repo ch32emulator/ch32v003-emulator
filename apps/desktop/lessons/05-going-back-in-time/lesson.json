@@ -1,0 +1,67 @@
+{
+  "formatVersion": 1,
+  "id": "05-going-back-in-time",
+  "title": "5. Going back in time",
+  "summary": "Step back, continue back to an earlier breakpoint hit and drag the time slider: the board remembers what it did.",
+  "speed": "max",
+  "sources": ["debug_target/debug_target.c"],
+  "board": {
+    "formatVersion": 1,
+    "name": "Lesson 5: debug_target with a recording",
+    "profile": "dev",
+    "seed": 0,
+    "chips": [{ "id": "chip0", "firmware": "debug_target.elf" }],
+    "components": [],
+    "nets": []
+  },
+  "steps": [
+    {
+      "id": "breakpoint",
+      "title": "Set a breakpoint and run",
+      "text": "The emulator **records** the run (the line under the buttons shows how much). That makes the debugger able to go *backwards*.\n\nIn the **Source** panel click the margin left of line **29**, `acc = add( acc, i );`.",
+      "anchor": "source-gutter@29",
+      "done": { "kind": "breakpoint", "chip": "chip0", "line": { "file": "debug_target.c", "line": 29 } },
+      "solution": [{ "do": "breakAtLine", "chip": "chip0", "line": { "file": "debug_target.c", "line": 29 } }]
+    },
+    {
+      "id": "run",
+      "title": "Run to the breakpoint",
+      "text": "Press **Run** and wait for the stop on line 29.",
+      "anchor": "run",
+      "done": { "kind": "chipStopped", "chip": "chip0", "reason": "breakpoint", "line": { "file": "debug_target.c", "line": 29 } },
+      "solution": [{ "do": "send", "command": { "type": "run" } }]
+    },
+    {
+      "id": "step",
+      "title": "Step forward",
+      "text": "Press **Step** a couple of times if you like; each press executes one instruction. We do it once so that there is something to undo.",
+      "anchor": "step",
+      "done": { "kind": "chipStopped", "chip": "chip0", "reason": "step" },
+      "solution": [{ "do": "send", "command": { "type": "step", "chipId": "chip0" } }]
+    },
+    {
+      "id": "step-back",
+      "title": "Step back",
+      "text": "**Step back** (F8) undoes the last instruction: registers, memory, pins, all other chips and the console go back to how they were, exactly.\n\nPress **Step back**. The board now stands *in the past* of the recording: the badge *in the past* lights up.",
+      "anchor": "step-back",
+      "done": { "kind": "timeline", "inPast": true },
+      "solution": [{ "do": "send", "command": { "type": "stepBack", "chipId": "chip0" } }]
+    },
+    {
+      "id": "continue-back",
+      "title": "Continue back",
+      "text": "**Continue back** (Shift+F8) goes back to the previous time a breakpoint was hit, or to the start of the recording when there was none. The firmware has hit the breakpoint only once, so this takes you to the very beginning.\n\nPress **Continue back**.",
+      "anchor": "reverse-continue",
+      "done": { "kind": "timeline", "atStart": true },
+      "solution": [{ "do": "send", "command": { "type": "reverseContinue" } }]
+    },
+    {
+      "id": "slider",
+      "title": "Drag the time slider",
+      "text": "The **time slider** moves the board to any moment of the recording. Drag it all the way to the right, the present of the recording, and release.",
+      "anchor": "timeline",
+      "done": { "kind": "timeline", "atEnd": true },
+      "solution": [{ "do": "seek", "fraction": 1 }]
+    }
+  ]
+}
