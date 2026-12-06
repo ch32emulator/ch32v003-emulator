@@ -2,6 +2,33 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Verze 3.0 (2026-12-06): nápověda, rychlá časová osa, víc typů čipů
+
+### Proč
+- F7 (M16) čeká na hardware. Zadavatel rozhodl využít čas na kroky 1–4 z návrhu `docs/NAVRH-M17.md`: nápovědu, rychlejší časovou osu, popis čipu jako data a rodinu CH32V00x.
+- Emulátor bude používat mnoho lidí s různými čipy rodiny, proto přibývá kalibrace uživateli a pouzdra.
+- Agenti jednotlivých fází mají vědět, kam projekt směřuje, aby nestavěli řešení, která by se později přepisovala: nová sekce Cílový stav a invarianty.
+
+### Nové a změněné
+| Co | Kde |
+|---|---|
+| Cílový stav projektu (rodina WCH QingKe, smíšené desky, pouzdra, ERC, rychlá časová osa, kalibrace uživateli, nápověda; směr po F10) | §1.1 |
+| Invarianty platné hned: žádné nové konstanty čipu, nic nepředpokládá jeden typ čipu, kompaktní stav, kotvy `data-tour`, texty pro uživatele anglicky, verzování formátů | §1.2, CLAUDE.md |
+| Jiné architektury (AVR, ARM, ESP32) mimo rozsah; OPA a komparátor jako ideální prvky od M22 | §1 |
+| Zmmul pro jádro V2C | §5.6 |
+| Kalibrace uživateli (`emu calibrate`, `--merge`), výběr tabulky podle dílu | §5.11.6 |
+| Popis čipu jako data, `part` v `board.json` (verze 2, verze 1 se dál načítá), pouzdra CH32V003 včetně sdružených vývodů J4M6 | §5.13, §6.1 |
+| Kontrola elektrických pravidel desky (ERC) | §6.10 |
+| Kontrolní body: kompaktní, samostatné, se sdílenými stránkami, nikdy řetěz rozdílů; hustší rozestup | §7.1 |
+| Rodina CH32V00x (díly, nové periferie, `docs/V00X.md` před kódem) | §8.8 |
+| Průvodce v aplikaci a web s živým emulátorem; lekce jsou testy | §12.1, §12.2 |
+| Testy nových částí | §13 |
+| Fáze F8–F10 (M17–M24) před F7; nové určení aktuálního milníku (tagy nejsou souvislé) | §14, CLAUDE.md |
+| Rozhodnutí 30–35 | §15 |
+
+### Nové soubory fází
+`faze/F8-napoveda.md` (M17, M18), `faze/F9-casova-osa-cipy.md` (M19, M20), `faze/F10-ch32v00x.md` (M21–M24). Každý má oddíl „Na co myslet kvůli dalším fázím“. `faze/F7-kalibrace.md` doplněn o souvislosti s F8–F10.
+
 ## Verze 2.4 (2026-11-21): jednodušší časování, opravy, více čipů a automatizace dřív
 
 ### Proč

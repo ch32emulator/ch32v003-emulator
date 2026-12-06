@@ -35,6 +35,13 @@ Tag `m16`.
 
 ---
 
+## Pořadí a souvislosti (verze 3.0)
+
+F7 čeká na hardware zadavatele. Mezitím se dělají F8–F10 (M17–M24, §14). Když M16 přijde po nich:
+- kalibrační firmware a import mohou být rozšířené o rodinu CH32V00x (M21, M24); pro CH32V003 musí dát stejné případy,
+- k závěrečnému měření patří i ověření `emu calibrate` na skutečném čipu (M24, položka „čeká na měření zadavatelem“),
+- tabulka a vybrané parametry se vybírají podle dílu (§5.11.6); měří se díl zadavatele (CH32V003) a předpoklady pouzder (§5.13.3) se ověří, pokud má zadavatel čip v pouzdru SOP8.
+
 ## Po M16
 
-Před zahájením M17+ předlož zadavateli návrh pořadí a rozsahu (§14): RS-485 (včetně pinu DE), WS2812 a další součástky, most emulovaného UARTu do počítače, modely dalších externích čipů, editace desky v UI, OPA.
+Před další prací předlož zadavateli návrh pořadí a rozsahu (směr v §1.1 a §14).

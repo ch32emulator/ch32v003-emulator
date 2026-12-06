@@ -33,4 +33,4 @@ Tag `m15`.
 
 ## Po M15
 
-Následuje F7 (`faze/F7-kalibrace.md`, M16): závěrečné měření na HW zadavatele a ověření předpokladů.
+Následuje F7 (`faze/F7-kalibrace.md`, M16): závěrečné měření na HW zadavatele a ověření předpokladů. Dokud HW není, dělají se F8–F10 (§14, verze 3.0).

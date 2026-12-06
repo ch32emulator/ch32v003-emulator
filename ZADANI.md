@@ -4,9 +4,10 @@
 >
 > **Struktura dokumentace:**
 > - `ZADANI.md` (tento soubor): co a proč. Architektura, pravidla, rozhodnutí.
-> - `faze/F1-zaklad.md` … `faze/F7-kalibrace.md`: jak a v jakém pořadí. Úkoly a akceptační kritéria milníků.
+> - `faze/F1-zaklad.md` … `faze/F10-ch32v00x.md`: jak a v jakém pořadí. Úkoly a akceptační kritéria milníků. Pořadí fází je v sekci 14 (F8–F10 se dělají před F7).
 > - `CLAUDE.md` (v kořeni repozitáře): krátký vstupní bod pro agenta.
-> - `ZMENY.md`: přehled změn mezi verzemi zadání (jen pro informaci, není zdroj pravdy). Aktuální verze: **2.4**.
+> - `ZMENY.md`: přehled změn mezi verzemi zadání (jen pro informaci, není zdroj pravdy). Aktuální verze: **3.0**.
+> - `docs/NAVRH-M17.md`: rešerše a zdůvodnění, ze kterých vychází verze 3.0 (podklad, ne zdroj pravdy).
 >
 > Při rozporu mezi souborem fáze a tímto dokumentem platí tento dokument. Rozpor nahlas (sekce 0).
 >
@@ -53,7 +54,32 @@ Primární použití je **vývoj a automatické testování firmwaru bez fyzick�
 - **Přesnost vůči modelu:** výsledek se přesně řídí modelem časování (5.11) a pravidly pořadí (6.2), bez ohledu na plánování a dávkování. Tohle zadání vyžaduje.
 - **Přesnost vůči HW:** jak moc model časování odpovídá skutečnému čipu. Emulátor má dva modely (5.11): **instrukční** (1 takt na instrukci, nejrychlejší) a **kalibrovaný** (cyklově přibližný, řízený **tabulkou parametrů časování**). Model je záměrně jednoduchý. Tabulka se plní z měření na čipu zadavatele co nejdřív (první malá měřicí sada po M1, 5.11.3), do té doby ze zveřejněných měření a odhadů. Struktura modelu se rozšiřuje jen tam, kde to ukáže měření (5.11.4). Cyklově *přesný* model (každá zvláštnost pipeline, softwarové USB) je mimo rozsah.
 
-**Mimo rozsah (zatím):** cyklově přesné časování jádra nad rámec kalibrovaného modelu, analogová simulace obvodů (ADC čte zadané napětí, nic se nepočítá), OPA (operační zesilovač), oficiální podpora firmwaru z MounRiver Studia (může fungovat, netestuje se), paralelní běh jedné desky na více jádrech CPU hostitele (nezávislé běhy série běží paralelně, 6.9).
+**Mimo rozsah (zatím):** cyklově přesné časování jádra nad rámec kalibrovaného modelu, analogová simulace obvodů (ADC čte zadané napětí, nic se nepočítá; OPA a komparátor od M22 jen jako ideální prvky, 8.8), oficiální podpora firmwaru z MounRiver Studia (může fungovat, netestuje se), paralelní běh jedné desky na více jádrech CPU hostitele (nezávislé běhy série běží paralelně, 6.9), čipy jiných architektur než RISC-V od WCH (AVR, ARM, ESP32; rozhodnutí zadavatele 2026-12-06).
+
+### 1.1 Cílový stav (kam projekt směřuje)
+
+Tahle sekce popisuje, jak má produkt vypadat **po všech plánovaných fázích**, včetně směru za nimi. Slouží k tomu, aby každá fáze stavěla na správných základech a nic se nemuselo přepisovat. **Závazné jsou jen úkoly a kritéria v souborech fází**; to, co je tu označené jako „směr“, se neimplementuje bez nového rozhodnutí zadavatele.
+
+- **Emulátor rodiny čipů WCH s jádrem QingKe, ne jednoho čipu.** CH32V003 zůstává referenční a nejlépe ověřený čip. Od F10 přibývá rodina **CH32V00x** (CH32V002, V004, V005, V006, V007; jádro V2C = V2A + násobení Zmmul). **Směr:** CH641 (jádro V2A, USB PD), čipy s jádrem V4 (CH32X035, CH32L103, CH32V203; RV32IMAC, PFIC V4, USB), u CH32V30x i FPU. Čipy s rádiem (CH57x/58x/59x) a dvoujádrový CH32H417 se neplánují.
+- **Čip je popsaný daty** (5.13): paměť, instrukční sada, instance periferií, čísla přerušení, pouzdra a vývody, tabulka časování. Nový čip je hlavně nový popis a nové typy periferií, ne změna jádra emulátoru.
+- **Deska může obsahovat různé čipy** (různé typy i pouzdra) na jedné časové ose se všemi dosavadními zárukami (determinismus, kauzální plánovač = lockstep, zastavení v řezu, ladění pozpátku, soubor relace).
+- **Pouzdro je součást konfigurace čipu.** Nevyvedené piny a vývody, na které je spojeno víc GPIO (např. CH32V003J4M6), se chovají jako na skutečném čipu (5.13.3).
+- **Kontrola elektrických pravidel desky (ERC, 6.10)** hlásí chyby zapojení, které by se jinak našly až na DPS: pin mimo pouzdro, konflikt na sdruženém vývodu, přepětí na vstupu, open-drain síť bez pull-upu, EXTI na plovoucím vstupu.
+- **Časová osa je rychlá:** kontrolní body jsou kompaktní a samostatné (7.1), skok v čase stojí jednotky milisekund, dosah záznamu jsou minuty.
+- **Kalibrace je otevřená uživatelům** (5.11.6): kdo má čip a WCH-LinkE, změří tabulku časování sám (`emu calibrate`), ověří ji a může ji sdílet. Emulátor vybírá tabulku podle dílu.
+- **Nový uživatel se naučí emulátor sám:** průvodce v aplikaci nad připravenými příklady a dokumentace s živým emulátorem v prohlížeči (12.1, 12.2). Každá lekce je zároveň automatický test.
+- **Směr po F10** (bez závazku; před zahájením předlož zadavateli návrh): položky ze sekce 14 „Po F10“ (RS-485, WS2812, most UARTu do počítače, editace desky v UI), **import zapojení z KiCadu** (netlist → `board.json`, pouzdro ze symbolu), **DiffTest** (porovnání emulátoru se skutečným čipem krok po kroku přes WCH-LinkE), uživatelské součástky jako **moduly WebAssembly** (snímek = kopie lineární paměti), zrychlení horké smyčky (rozpoznání čekacích smyček, překlad bloků).
+
+### 1.2 Invarianty platné od verze 3.0
+
+Platí pro **každý nový nebo upravovaný kód**, i když funkce, kvůli které existují, přijde až v pozdější fázi:
+
+1. **Žádné nové konstanty konkrétního čipu** (velikost flash/RAM, báze periferií, počty pinů, čísla přerušení) mimo popis čipu (5.13) a mimo místa, která M20 převádí. Do M20 se nové konstanty přidávají jen do `bus/memmap.ts` nebo do kódu periferie s odkazem na zdroj, aby je M20 našel na jednom místě.
+2. **Žádný kód nepředpokládá jediný typ čipu na desce.** Co se liší podle čipu (instrukční sada, periferie, piny, tabulka časování), se bere z čipu, ne z desky ani z globální konstanty.
+3. **Stav je kompaktní.** Nový stav periferií a součástek (od M19 závazně) se ukládá do typovaných polí s pevným rozložením, ne do objektů s mnoha klíči. Kontrolní bod se nikdy neskládá z řetězu rozdílů (7.1).
+4. **Prvky UI, na které odkazuje nápověda, mají stálou kotvu** `data-tour="…"` (12.1). Kotva se nepřejmenovává bez úpravy lekcí; test to hlídá.
+5. **Texty pro uživatele (UI, nápověda, lekce, dokumentace webu) jsou anglicky** a připravené na překlad (řetězce v jednom místě, ne rozeseté v kódu). Dokumenty pro zadavatele a vývoj v `docs/` zůstávají česky.
+6. **Formáty souborů se verzují** (`formatVersion`). Změna stavu, snímku nebo relace zvýší verzi; starší soubory relací se odmítnou srozumitelnou chybou. `board.json` starší verze se **přijímá** (zpětná kompatibilita konfigurace).
 
 ---
 
@@ -139,13 +165,14 @@ Při rozporu mezi manuálem WCH a chováním ch32fun má přednost to, **co firm
 ├─ CLAUDE.md
 ├─ ZADANI.md
 ├─ ZMENY.md
-├─ faze/           # F1–F7: postup po fázích
+├─ faze/           # F1–F10: postup po fázích (pořadí v §14)
 ├─ packages/
 │  ├─ core/        # čistý TS emulátor + simulace desky – ŽÁDNÉ závislosti na Node.js, Electronu ani DOM
 │  └─ gdb/         # GDB Remote Serial Protocol nad debug API (Node `net`), jeden server na čip
 ├─ apps/
 │  ├─ desktop/     # Electron (main, preload, utility process vč. řidiče desky) + Vue 3 renderer (víc oken)
-│  └─ cli/         # headless spouštěč desky pro testy, CI a průzkum kombinací: profily, semínka, paralelní série (6.8, 6.9, M8)
+│  ├─ cli/         # headless spouštěč desky pro testy, CI a průzkum kombinací: profily, semínka, paralelní série (6.8, 6.9, M8)
+│  └─ docs/        # (M18) web dokumentace s živým emulátorem, VitePress (12.2)
 ├─ firmware/       # testovací firmwary (zdroje + předpřeložené .elf), vč. variant příkladů a párů pro víc čipů
 │  └─ calibration/ # kalibrační a ověřovací firmware pro skutečný čip i emulátor (5.11)
 ├─ calibration/    # naměřené protokoly z HW (*.log) a jejich import (*.json), verzované
@@ -206,6 +233,7 @@ core/src/
   snapshot/     # snímky, deník vstupů, přehrávání (sekce 7)
   random/       # bezstavové deterministické losování se semínkem (sekce 6.8)
   assumptions.ts# registr předpokladů + tolerantní/přísný režim + deduplikace varování
+  chips/        # popisy čipů jako data (5.13, od M20)
 ```
 
 ### 5.2 Zásady
@@ -220,6 +248,8 @@ core/src/
 8. **Řízení zvenku:** čip neobsahuje vlastní nekonečnou smyčku. Běh řídí deska přes `runUntil(...)` (5.12).
 
 ### 5.3 Paměťová mapa (CH32V003)
+
+> Tabulka platí pro CH32V003. Od M20 jsou tyto hodnoty v popisu čipu (5.13) a ostatní čipy mají vlastní popis. Rodina CH32V00x má stejné rozložení s jinými velikostmi a dalšími periferiemi (8.8).
 
 | Oblast | Adresy | Poznámka / zdroj |
 |---|---|---|
@@ -262,7 +292,8 @@ Celý stav musí jít serializovat (5.2.7).
 - Načítá se po 16bitových částech. Dolní 2 bity `11` = 32bitová instrukce. 32bitová instrukce může ležet na adrese dělitelné 2.
 - **Komprimované instrukce se při dekódování rozbalí** na 32bitový ekvivalent (RVC spec), takže vykonávací část zná jen základní operace.
 - **Rozšíření XW** (QingKe, v LLVM pojmenované `Xwchc`): 8 komprimovaných forem existujících load/store operací (bajtové a půlslovní `lbu`/`lhu`/`sb`/`sh` relativně k registru i k `sp`). Kódování ber z LLVM (`RISCVInstrInfoXwch.td`, 2.1), ověř proti `CaiB/…/NewInstructionNotes.md` (2.2) a zapiš A-023. Rozbalují se na standardní `lbu`/`lhu`/`sb`/`sh`. Kódy XW leží v prostoru, který v RV32EC (bez F/D a bez Zcb) nemá standardní význam (sloty `c.fld`/`c.fsd`/`c.fldsp`/`c.fsdsp` a rezervovaný funct3 = 100 v kvadrantu 0; přesně podle LLVM); **dekodér CH32V003 je proto vždy dekóduje jako XW** (přepínač „XW vypnuto → illegal“ jen pro testy).
-- **Nelegální instrukce → výjimka 2**, mimo jiné: registr ≥ 16 (RV32E, včetně 5bitových polí v RVC), M rozšíření (jádro ho nemá: `ch32fun.mk:76–77` překládá `-march=rv32ec`), rezervovaná RVC kódování (např. `c.addi4spn` s nulovým imm, `c.lui`/`c.addi16sp` s nulou, `c.lwsp` s `rd = 0`, `c.jr` s `rs1 = 0`, instrukce ze samých nul), F/D/A rozšíření, `fence.i` (Zifencei jádro nemá; ověř, zapiš do A-003). **RVC HINT kódování** (např. `c.nop` s nenulovým imm, `c.addi` s `rd ≠ 0` a imm = 0, `c.li`/`c.lui`/`c.mv`/`c.add`/`c.slli` s `rd = 0`) jsou **legální a chovají se jako NOP**; neplést s rezervovanými kódy. `c.slli`/`c.srli`/`c.srai` se `shamt[5] = 1` jsou na RV32 vyhrazené (RVC spec) → výjimka 2 (A-003, ověří `hwcheck`).
+- **Zmmul (jen jádro V2C, rodina CH32V00x, M21):** RM CH32V00x (Overview): „RV32EmC … The "m" extension … implements the multiplication subset of the M extension“, tj. `mul`, `mulh`, `mulhsu`, `mulhu` (bez dělení; `div*`/`rem*` → výjimka 2). ch32fun překládá V00x s `-march=rv32ec_zmmul` (`ch32fun.mk:76–81`). `mul` = `Math.imul`, horní polovina přesně rozkladem na 16bitové části (bez `BigInt`, 5.7). Na jádru V2A (CH32V003) zůstávají všechny instrukce M nelegální. Která rozšíření jádro má, určuje popis čipu (5.13), dekodér a horká smyčka se generují pro každou variantu instrukční sady zvlášť, aby CH32V003 nic nezpomalilo.
+- **Nelegální instrukce → výjimka 2**, mimo jiné: registr ≥ 16 (RV32E, včetně 5bitových polí v RVC), M rozšíření na V2A (jádro ho nemá: `ch32fun.mk:76–77` překládá `-march=rv32ec`), rezervovaná RVC kódování (např. `c.addi4spn` s nulovým imm, `c.lui`/`c.addi16sp` s nulou, `c.lwsp` s `rd = 0`, `c.jr` s `rs1 = 0`, instrukce ze samých nul), F/D/A rozšíření, `fence.i` (Zifencei jádro nemá; ověř, zapiš do A-003). **RVC HINT kódování** (např. `c.nop` s nenulovým imm, `c.addi` s `rd ≠ 0` a imm = 0, `c.li`/`c.lui`/`c.mv`/`c.add`/`c.slli` s `rd = 0`) jsou **legální a chovají se jako NOP**; neplést s rezervovanými kódy. `c.slli`/`c.srli`/`c.srai` se `shamt[5] = 1` jsou na RV32 vyhrazené (RVC spec) → výjimka 2 (A-003, ověří `hwcheck`).
 - **Cache dekódovaných instrukcí:** pole indexované `(adresa − base) >> 1` zvlášť pro flash (8192 položek, alias 0x0 i 0x0800_0000 sdílí jednu cache) a SRAM (1024 položek). Záznam obsahuje druh operace, rd, rs1, rs2, imm, délku (2/4), základní takty a příznak breakpointu. Cache patří instanci `Machine`.
 - **Zneplatnění:** zápis šířky `w` na adresu `A` zneplatní všechny položky, jejichž instrukce může zápis překrýt, tj. položky s adresou v intervalu `[A − 2, A + w)` zarovnané na 2 (32bitová instrukce začínající na `A − 2` zasahuje do `A`). Programování flash přes FLASH periferii (M14) a zápis do flash z debuggeru (10.1) zneplatní dotčený rozsah. Obnova snímku smaže RAM cache vždy a flash cache, pokud se flash od snímku změnila (čítač generací flash). Zápis do SRAM se tedy projeví hned u další instrukce, nezávisle na `fence` (reálné jádro může mít předvýběr; `examples/self_modify_code` proto používá `fence`, `self_modify_code.c`) → A-005.
 - Integrační testy samomodifikujícího kódu: `examples/function_in_ram` (M4, potřebuje GPIO) a `examples/self_modify_code` (M3, potřebuje printf). V M1 testuj zneplatnění jednotkovými testy nad sběrnicí s RAM.
@@ -408,6 +439,17 @@ Podmínky parametrů jsou **pevné rozměry v kódu** (oblast, `ACTLR`, forma 16
 - Vše, co měří čas (SysTick, TIM, UART baud, I2C/SPI, ADC, watchdogy), počítá z lokálního čítače taktů a **frekvence HCLK (PCLK) z modelu RCC**, nezávisle na zvoleném modelu časování CPU. Změna HCLK přepočítá naplánované události a začne nový úsek převodu takty ↔ čas desky (6.2).
 - Testy chování firmwaru, které závisí na rychlosti CPU (např. smyčky čekání), uvádějí model časování výslovně a očekávané hodnoty odvozují z tabulky, ne z napevno zapsaných čísel.
 
+#### 5.11.6 Kalibrace uživateli a výběr tabulky podle dílu (M24)
+
+Emulátor bude používat mnoho lidí s různými čipy rodiny. Kdo má čip a WCH-LinkE, může tabulku časování změřit sám.
+
+- **Tabulka patří k jádru a dílu:** každý popis čipu (5.13) určuje výchozí tabulku (`ch32v003.timing.json`, od M21 `ch32v00x.timing.json`). Tabulku jde přepsat v `board.json` (`timing.table`: cesta nebo ID) a v `apps/cli`. Otisk použité tabulky je v souboru relace (7.4) jako dosud.
+- **Hlavička tabulky** navíc nese díl (`part`), jádro, počet protokolů a kusů, ze kterých vznikla, a volitelně anonymizované UID (otisk místo UID; UID je sériové číslo čipu, ne osobní údaj, ale uživatel ho nemusí chtít sdílet).
+- **`emu calibrate --part <díl> [--port …] [--runs N] [--anonymize-uid]`** (`apps/cli`): vybere předpřeložený kalibrační firmware pro rodinu dílu, nahraje ho přes `minichlink` (externí program, cesta z `PATH` nebo z volby; žádný nativní modul), zachytí výstup terminálu do logu, spustí import (`scripts/calibration-import.mjs`), **validační test** (emulátor s novou tabulkou spustí stejný firmware a výstup musí odpovídat protokolu, 5.11.3) a vypíše zprávu: parametry, rozdíly proti výchozí tabulce, nesoulady struktury, výsledky `hwcheck`.
+- **`emu calibrate --merge <log…>`**: z protokolů více kusů a běhů spočítá medián a rozptyl (`tolerance`). Víc kusů od víc lidí je lepší podklad než dva kusy u zadavatele.
+- **Mez automatiky:** import mění jen data (5.11.4 „jen data“). Nesoulad struktury nahlásí, tabulku označí jako neplatnou pro validační test a **model nerozšiřuje**. Rozšíření struktury i nadále schvaluje zadavatel.
+- **Sdílení:** tabulka a protokol jsou soubory; návod pro uživatele je v dokumentaci (12.2). Veřejný repozitář tabulek nebo jiný kanál určí zadavatel později (nic se nepublikuje bez pokynu, §0 bod 5).
+
 ### 5.12 Řízení běhu čipu
 
 - `Machine.runUntil(limitCycle)` vykonává instrukce, **dokud `cycles < limitCycle`** (vykoná každou instrukci, jejíž začátek je před limitem), a skončí, když:
@@ -418,6 +460,46 @@ Podmínky parametrů jsou **pevné rozměry v kódu** (oblast, `ACTLR`, forma 16
 - Mezi instrukcemi: kontrola breakpointu (příznak v cache), kontrola přerušení (jeden boolean), kontrola plánovače (`cycles >= nextEventCycle`).
 - Dávkování a brzdění na reálný čas dělá deska a řidič desky (6.6), ne čip.
 
+### 5.13 Popis čipu a pouzdra (M20)
+
+#### 5.13.1 Popis čipu jako data
+
+- Každý podporovaný díl má **popis čipu** (data, ne kód): `packages/core/src/chips/<rodina>.chip.json`, importovaný staticky jako tabulka časování. Formát se verzuje a validuje schématem; chybějící nebo neznámé pole = chyba.
+- Popis obsahuje:
+  - identitu: rodina, díly (`CH32V003F4P6`, …), jádro (`V2A`, `V2C`), varianty pouzder,
+  - **instrukční sadu:** `rv32e`, rozšíření (`c`, `zmmul`, `xw`, …), podle níž se vybere vygenerovaná varianta dekodéru a horké smyčky (5.6),
+  - **paměť:** flash (velikost, alias 0x0), SRAM, systémová flash, ESIG, option bytes, velikost stránky flash,
+  - **periferie:** seznam instancí `{ typ, název, báze, přerušení, varianta, parametry }` (např. `{ "type": "usart", "name": "USART2", "base": "0x40004400", "irq": …, "variant": "v00x" }`); typ určuje třídu v `peripherals/`, varianta a parametry její rozdíly (ADC 10/12 bit, počet kanálů DMA, …),
+  - **piny a porty:** které porty a piny čip má, tabulky AFIO remapování,
+  - **pouzdra:** vývod → seznam GPIO (5.13.3), 5V tolerantní piny, rozsah napájení,
+  - odkaz na **výchozí tabulku časování** (5.11.6) a hodinovou konfiguraci (HSI, PLL, doby náběhu).
+- **Každá hodnota má zdroj** (soubor:řádek hlavičky ch32fun, kapitola RM nebo tabulka datasheetu), stejně jako v kódu (§0 bod 2). Popis má u každé sekce pole `ref`.
+- **Generátor** `scripts/gen-chip.mjs` přečte z ch32fun (`ch32fun/*hw.h`, `ch32fun.ld`, `ch32fun.mk`) to, co tam je (báze, čísla přerušení, velikosti paměti, `-march`), a vytvoří kostru popisu. Ručně se doplní jen to, co v hlavičkách není (pouzdra, varianty periferií, 5V tolerance). Test hlídá, že popis souhlasí s hlavičkami ch32fun ověřeného commitu.
+- `Machine` se sestaví z popisu. Velikosti cache dekódovaných instrukcí, rychlá cesta sběrnice, ESIG, FLASH, DMA i panely periferií v UI (`regmap`) berou hodnoty z popisu.
+
+#### 5.13.2 Díl v konfiguraci
+
+- `board.json` (verze 2, 6.1) má u čipu pole **`part`** (např. `"CH32V003J4M6"`). Bez něj platí `CH32V003F4P6`, takže stávající desky fungují beze změny. Verze 1 se dál načítá.
+- Soubor relace a kontrolní body nesou díl každého čipu. Přehrání se stejným ELF na jiném dílu je srozumitelná chyba.
+- ELF se kontroluje proti dílu: `Tag_RISCV_arch` (9) s rozšířením, které jádro nemá (např. `zmmul` na V2A), je varování při načtení a výjimka 2 při vykonání.
+
+#### 5.13.3 Pouzdra
+
+Datasheet CH32V003 V1.1, tab. 2-1 (pinout podle pouzder), ověřeno 2026-12-06:
+
+| Pouzdro | Díl | GPIO | Nevyvedené (proti TSSOP20) | Sdružené vývody |
+|---|---|---|---|---|
+| TSSOP20 / QFN20 | F4P6 / F4U6 | 18 | — | — |
+| SOP16 | A4M6 | 14 | PD0, PC5, PD2, PD3 | — |
+| SOP8 | J4M6 | 6 vývodů GPIO | PD0, PD2, PD3, PD7, PC0, PC3, PC5, PC6, PC7 | **vývod 1 = PD6 + PA1**, **vývod 8 = PD1 (SWIO) + PD4 + PD5** |
+
+(Hodnoty před implementací znovu ověř v datasheetu, včetně QFN20 a pinu PD7/NRST.)
+
+- **Nevyvedený pin** existuje na čipu (registry fungují), ale není připojený k žádné síti desky: výstup nic nebudí, vstup je plovoucí (A-015). Síť v `board.json`, která ho uvádí, je chyba načtení. Firmware, který ho nastaví jako výstup nebo povolí jeho EXTI, dostane varování ERC (6.10).
+- **Sdružený vývod:** všechny GPIO na jednom vývodu jsou **jedna síť** (vnitřní, nebo síť desky, ke které vývod patří). Dva GPIO nastavené jako výstupy s různou hodnotou jsou zkrat (6.3, A-016), vstupy čtou společnou hodnotu. Zvláštní případ je **SWIO na vývodu 8 J4M6**: chování debug rozhraní při použití vývodu jako GPIO ověř v datasheetu a RM a zapiš jako předpoklad (ERC na to upozorní).
+- Sítě se v `board.json` dál zapisují jmény GPIO (`chip0.PD5`). U sdruženého vývodu stačí uvést jedno z GPIO; UI ukazuje i číslo vývodu.
+- Pouzdra rodiny CH32V00x se doplní v M21 a M22 z datasheetů CH32V002DS0, CH32V006DS0 a CH32V007DS0.
+
 ---
 
 ## 6. Deska, čas a synchronizace (`board/`, `time/`, `nets/`, `components/`)
@@ -426,7 +508,7 @@ Podmínky parametrů jsou **pevné rozměry v kódu** (oblast, `ACTLR`, forma 16
 
 - Drží N instancí `Machine` (N ≥ 1, i aplikace s jedním čipem běží přes `Board`), sítě, součástky a plánovač desky (lockstep, od M9 i kauzální).
 - **Konfigurace desky** (`board.json`, formát zdokumentuj v `docs/` a verzuj polem `formatVersion`):
-  - čipy (`id`, název, ELF/HEX/BIN, hodinová konfigurace včetně skutečné frekvence HSI/HSE v celých Hz pro simulaci odchylek a dob náběhu PLL/HSE (výchozí z datasheetu), UID, port GDB, model časování, `debuggerAttached`),
+  - čipy (`id`, **díl `part`** (5.13.2, od M20; výchozí `CH32V003F4P6`), název, ELF/HEX/BIN, hodinová konfigurace včetně skutečné frekvence HSI/HSE v celých Hz pro simulaci odchylek a dob náběhu PLL/HSE (výchozí z datasheetu), UID, port GDB, model časování, `debuggerAttached`),
   - sítě (seznam pinů `chipId.PXn` a vývodů součástek),
   - součástky (M4: pull-up/pull-down rezistor, tlačítko, LED, generátor průběhu; M12: analogový zdroj; M13: zařízení na I2C/SPI).
   - Pro jeden čip bez souboru se použije implicitní konfigurace. Testy jednoho čipu smí používat `board.json` s jedním čipem a součástkami.
@@ -599,6 +681,21 @@ Cíl: **výsledek shodný s lockstepem** (6.7) bit po bitu, ale s rychlostí bl�
 - **Výstup:** souhrn; CSV nebo JSON s řádkem na běh (parametry, semínko, výsledek, metriky); pro každé selhání vygenerovaný `board.json` a přesný příkaz k zopakování v CLI, v UI a v GDB. Návratový kód pro CI.
 - **Výkon** je u desek s desítkami čipů hlavní omezení: benchmarky 1, 2, 10 a 20 čipů (lockstep i kauzální plánovač, spící i běžící, s komunikací i bez) v `BENCHMARKS.md` (§13).
 
+### 6.10 Kontrola elektrických pravidel desky (ERC, M20 a M23)
+
+**Účel:** najít chyby zapojení a konfigurace pinů, které se na ideálních drátech emulátoru neprojeví, ale na DPS ano. ERC nemodeluje elektřinu (to zůstává mimo rozsah, §1); vyhodnocuje pravidla nad sítěmi, popisem čipu (5.13) a skutečnou konfigurací pinů za běhu.
+
+- **Statická pravidla** (při načtení desky): síť uvádí pin, který ve zvoleném pouzdře není vyvedený (chyba načtení); I2C síť (podle součástek a pinů s funkcí SDA/SCL) bez pull-upu; síť spojující čipy s různým napájením (`vdd`) bez úrovňového převodníku (součástka později).
+- **Dynamická pravidla** (při změně konfigurace pinu nebo hodnoty sítě, z historie budičů):
+  - výstup nebo povolené EXTI na nevyvedeném pinu,
+  - konflikt na sdruženém vývodu (zkrat už hlásí 6.3; ERC přidá vysvětlení „vývod 8 = PD1 + PD4 + PD5“),
+  - **přepětí na vstupu:** úroveň 1 sítě buzená z čipu nebo součástky s napětím vyšším, než snese vstup čteného čipu (limity z datasheetu: absolutní maxima, 5V tolerantní piny „FT“; CH32V003 má FT jen PC1, PC2, PC5, PC6, datasheet tab. 2-1),
+  - open-drain výstup (včetně AF OD) na síti bez pull-upu,
+  - povolené EXTI nebo vstup periferie na plovoucí síti.
+- Výsledek jde do logu varování s ID `ERC-xxx` (11, deduplikace), u desky i v `apps/cli` (`--expect noerc`). V přísném režimu **přepětí** zastaví desku (poškození čipu); ostatní pravidla jsou varování i v přísném režimu.
+- Každé pravidlo má zdroj (kapitola datasheetu nebo RM) a test. Pravidla jsou jedna implementace pro UI i CLI (`board/erc.ts`), výsledek nezávisí na plánovači (vyhodnocuje se v klíčích událostí jako ostatní výstupy, 6.5).
+- M20 zavádí rámec a pravidla pouzder; M23 pravidla napětí, open-drain a plovoucích vstupů.
+
 ---
 
 ## 7. Snímky, deník vstupů a přehrávání (`snapshot/`)
@@ -607,6 +704,11 @@ Cíl: **výsledek shodný s lockstepem** (6.7) bit po bitu, ale s rychlostí bl�
 
 - Snímek čipu = `Machine.saveState()` (≈ 2 KB SRAM + registry + stav periferií + fronta plánovače; flash jen pokud se změnila, s čítačem generací). Snímek desky = snímky čipů + stav součástek.
 - Od M9 dělá deska snímek na hranici dávky (6.6). Všechny čipy jsou tam v řezu, takže soubor snímků tvoří **konzistentní snímek desky**. Pro zarovnání stačí uchovávat snímek na začátku aktuální dávky (a pro jistotu předchozí). Pro ladění pozpátku (M15) navíc řídké kontrolní body s konfigurovatelným rozestupem a paměťovým rozpočtem.
+- **Kompaktní kontrolní body se sdílenými stránkami (od M19, závazné):**
+  - Stav periferií a součástek je v **typovaných polích s pevným rozložením** (popsaným schématem s verzí, kvůli ladění a souboru relace), ne v objektech s klíči. M15 naměřil ≈ 21 KiB na čip, z toho ≈ 20 KiB registry periferií jako objekty (`docs/NAVRH-M17.md` 3.2).
+  - RAM a flash jsou rozdělené na **stránky** (velikost rozhodni benchmarkem, výchozí návrh 256 B). Každý zápis do RAM nebo flash, ať jde odkudkoli (CPU, DMA, debugger, programování flash, obnova, deník), nastaví „špinavý“ bit stránky. Bit se nastavuje na stejném místě jako zneplatnění cache dekódovaných instrukcí (`bus/bus.ts`), takže rychlá cesta nic nového nepočítá.
+  - **Každý kontrolní bod je samostatný a úplný:** drží úplnou tabulku odkazů na neměnné bloky stránek. Nezměněná stránka se nekopíruje, bod odkazuje na stejný blok jako předchozí bod. **Obnova = zkopírování stránek z tabulky, nikdy neskládá řetěz rozdílů**; její cena nezávisí na počtu ani stáří bodů (test). Odstranění bodu uvolní jen bloky, na které nic jiného neodkazuje.
+  - Menší body dovolí **hustší rozestup** v blízké minulosti (cílově jednotky ms) a řidší dál (stávající ředění starší poloviny). Pohyb na časové ose je tím rychlejší, protože jeho cenu určuje hlavně přehrání od nejbližšího bodu (M15: 27–47 ms při rozestupu 10 ms). Cíle a měření jsou v kritériích M19.
 - **Deník vstupů:** všechny vnější vstupy do desky s časem desky:
   - přepnutí tlačítka/pinu z UI, text do konzole, změna analogového zdroje a změny konfigurace za běhu: čas = **nejbližší hranice dávky** po příchodu vstupu (6.6),
   - zápisy do paměti (včetně flash přes `load`), registrů a resety z debuggeru a jakékoli změny za zastavení: klíč = **řez zastavení**.
@@ -733,6 +835,25 @@ Každá periferie musí mít:
 
 Do `docs/EXAMPLES.md` veď tabulku všech příkladů z `ch32fun/examples` (pro CH32V003) se stavem: projde automatický test / projde ručně / nepodporováno (důvod: OPA, chybějící model externího zařízení, časování závislé na cyklech…). Tabulku aktualizuj při každém milníku F5. Cílem po M14 je, aby každý příklad buď prošel, nebo měl zdůvodnění.
 
+### 8.8 Rodina CH32V00x (M21, M22)
+
+Zdroje: **CH32V00X Reference Manual** (V1.6, https://ch32-riscv-ug.github.io/CH32V006/datasheet_en/CH32V00XRM.PDF, originál na wch-ic.com), datasheety CH32V002DS0, CH32V006DS0, CH32V007DS0, `ch32fun/ch32x00xhw.h` a `examples_x00x/` (ověřený commit, 2.1). Rešerše: `docs/NAVRH-M17.md` sekce 2.
+
+| Díl | Flash / SRAM (`ch32fun.ld`) | Navíc proti CH32V003 (RM, srovnávací tabulka WCH) |
+|---|---|---|
+| CH32V002 | 16 K / 4 K | jádro V2C (Zmmul), ADC 12 bit |
+| CH32V004 | 32 K / 6 K | dtto |
+| CH32V005 | 32 K / 6 K | USART2, OPA |
+| CH32V006 | 62 K / 8 K (i 16 K / 4 K) | GPIOB, USART2, TIM3 („streamlined timer“, RM kap. 13), TKEY (kap. 10), OPA |
+| CH32V007 | 62 K / 8 K | jako V006 + 2 komparátory (kap. 17) |
+| CH32M007 | 62 K / 8 K | jako V007 + budiče motorů; **budiče a vysokonapěťová část mimo rozsah** |
+
+- Báze sdílených periferií jsou shodné s CH32V003 (`ch32x00xhw.h:655–697`); nové: `TIM3_BASE` APB1 + 0x0800, `USART2_BASE` APB1 + 0x4400, `GPIOB_BASE` APB2 + 0x0C00, `OPA_BASE` AHB + 0x4000.
+- **Před kódem** (M21) sepiš `docs/V00X.md`: rozdíl `ch32v003hw.h` ↔ `ch32x00xhw.h` (registry, bity, čísla přerušení) a kapitol RM CH32V00x ↔ TRM CH32V003 pro každou sdílenou periferii (RCC, FLASH vč. velikosti stránky, PFIC, AFIO a remapování, ADC 12 bit / 3 Msps, DMA, TIM1/TIM2, USART, I2C, SPI, PWR, option bytes, systémová flash, ESIG). Sdílená periferie se liší **variantou** v popisu čipu (5.13.1), ne kopií třídy.
+- **OPA a CMP (M22)** jako ideální prvky nad analogovou hodnotou sítě (6.3): komparátor bez hystereze a zpoždění (nebo se zpožděním z datasheetu, je-li uvedeno), výstup do pinu nebo do časovače podle RM; OPA jako ideální zesilovač v konfiguraci podle RM s omezením na napájení. Platí i pro OPA CH32V003 (`examples/adc_dma_opamp`). Zjednodušení → předpoklad.
+- **TKEY:** hodnota převodu z nové součástky „dotyková plocha“ (stav dotyku z UI přes deník, hodnoty z RM/datasheetu, jinak předpoklad).
+- Každá nová periferie splňuje požadavky sekce 8 (TRM/RM odkazy, testy registrů, příklad, stav, lookahead, test kauzální = lockstep, hodinové brány).
+
 ---
 
 ## 9. ELF loader a DWARF (`core/loader`)
@@ -836,6 +957,7 @@ Do `docs/EXAMPLES.md` veď tabulku všech příkladů z `ch32fun/examples` (pro 
   26. A-026 zdržení CPU přenosy DMA (v instrukčním modelu žádné, v kalibrovaném podle tabulky),
   27. A-027 obsah SRAM a registrů po zapnutí a po resetu (zachování při SYSRESET, watchdogu a standby),
   28. A-028 rozsahy variací (6.8) a jejich zdroje.
+- **Předpoklady, které přibudou ve F9–F10** (čísla přiděluj od A-049 v pořadí vzniku): chování nevyvedeného pinu a sdruženého vývodu včetně SWIO na J4M6 (5.13.3), limity napětí pro ERC (6.10), časování jádra V2C do změření (kopie tabulky V2A, cena `mul*`), rozdíly sdílených periferií V00x, které RM nepopisuje jednoznačně (8.8), ideální OPA/CMP a TKEY.
 
 ---
 
@@ -859,6 +981,28 @@ Rozsah podle milníků (víc později):
 - Později: editace propojení v UI, ovládání ladění pozpátku (M15).
 
 Design střídmý a funkční; tmavé i světlé téma.
+
+- **Od M20/M23:** blok čipu ukazuje díl a pouzdro, panel pinů porty podle popisu čipu (GPIOB u V006) a čísla vývodů včetně sdružených, panely periferií podle popisu čipu, varování ERC v logu s vysvětlením.
+
+### 12.1 Průvodce v aplikaci (M17)
+
+- **Lekce jsou data** (`apps/desktop/lessons/<id>/lesson.json` nebo ekvivalent; formát verzovaný a validovaný): název, popis, deska (`board.json` + předpřeložené ELF z `firmware/`), zdrojové soubory pro zdrojový pohled, seznam kroků.
+- **Krok:** text (Markdown, anglicky, 1.2 bod 5), kotva prvku UI (`data-tour`), na který se zvýrazní, **podmínka splnění** a **referenční řešení**.
+  - Podmínka je **deklarativní výraz nad stavem desky ve storech Pinia**, ne kód: např. „čip X zastaven na řádku `blink.c:14`“, „na síti LED aspoň 4 hrany“, „konzole čipu X obsahuje text“, „deska je v minulosti“, „breakpoint na řádku“, „registr má hodnotu“. Seznam druhů podmínek je pevný a rozšiřuje se kódem s testem.
+  - Referenční řešení = posloupnost příkazů protokolu (`EmuCommand`), kterou by udělal uživatel. Automatický test lekci projde řešeními a ověří, že po každém kroku platí jeho podmínka (**každá lekce je test**; nápověda tak nezastará).
+- Panel **Lessons** (menu Help): seznam lekcí, postup, další/zpět, „ukaž mi“ (zvýraznění kotvy), „udělej za mě“ (provede referenční řešení kroku). Průvodce sám pozná splnění podmínky a pokračuje. Postup se ukládá do nastavení (`emulator-settings.json`) a jde vynulovat.
+- Komponenty nevolají MessagePort přímo (§3); podmínky se vyhodnocují ve storu průvodce nad existujícími událostmi.
+- **Galerie příkladů:** „Open example“ nabídne desky z `docs/boards/` a lekce s krátkým popisem.
+- Test hlídá, že každá kotva použitá v lekcích v komponentách existuje (1.2 bod 4).
+
+### 12.2 Dokumentace s živým emulátorem (M18)
+
+- **Web dokumentace** (VitePress, nový balíček `apps/docs`, anglicky): začínáme, pojmy (deska, sítě, čas desky a řez, kontrolní body, profily a semínka), návody (VS Code, PlatformIO, `apps/cli`, kalibrace od M24), reference (`board.json`, CLI, příkazy `monitor`, formát lekcí), lekce.
+- **Živý emulátor na stránce:** skutečný `core` běží v prohlížeči ve **Web Workeru** se stejným protokolem `EmuCommand`/`EmuEvent` jako utility proces (jádro v prohlížeči už běží v režimu mock, `apps/desktop/src/renderer/src/mockHost.ts`). Widget umí aspoň: Run/Pause/Step/Step back, konzoli, piny a LED, zdrojový řádek, logický analyzátor jedné až dvou sítí. Komponenty a story rendereru použij znovu, kde to jde; je-li potřeba je vyčlenit do sdíleného balíčku, předlož návrh.
+- Stránka lekce a lekce v aplikaci mají **jeden zdroj dat** (12.1).
+- Výstupy v textu (výpis `printf`, počty taktů, periody) se generují při sestavení během emulátoru, takže odpovídají verzi (determinismus).
+- **Offline v aplikaci:** sestavený web je přibalený do Electronu (Help → Documentation), vnější odkazy se otevírají v systémovém prohlížeči. **Kontextová nápověda:** tlačítko `?` u každého panelu otevře příslušnou stránku; sestavení kontroluje mrtvé odkazy.
+- Zveřejnění webu (hosting) určí zadavatel; do té doby se jen sestavuje (§0 bod 5).
 
 ---
 
@@ -899,6 +1043,13 @@ Design střídmý a funkční; tmavé i světlé téma.
 - **Série a průzkum (6.9, M8):** výsledek série nezávisí na `--jobs` ani na pořadí dokončení; `emu sweep --sample` se stejným semínkem vybere stejné kombinace; příkaz k zopakování selhání dá stejné selhání.
 - **Ladění pozpátku:** `reverse-stepi` N× a pak `stepi` N× vrátí identický stav; soubor relace přehraný znovu = identický průběh (M15).
 - **Benchmark** dispatch variant (5.7), celkové rychlosti (MIPS na blink smyčce, instrukční i kalibrovaný model) a desky (1, 2, 10, 20 čipů; spící i běžící; lockstep i kauzální) a paralelních sérií (běhy za minutu podle `--jobs`) → `docs/BENCHMARKS.md`.
+- **Od verze 3.0 navíc:**
+  - **Lekce (M17, M18):** každá lekce projde referenčním řešením a po každém kroku platí jeho podmínka; každá kotva z lekcí existuje; web dokumentace se sestaví bez mrtvých odkazů a jeho živý emulátor dá stejný výstup jako `core` v Node (stejná deska, stejné semínko).
+  - **Kontrolní body (M19):** obnova bodu dá stav bit po bitu shodný s během vpřed, pro body libovolného stáří a po libovolném ředění; doba obnovy nezávisí na počtu bodů; vlastnostní test všech cest zápisu do RAM a flash (CPU, DMA, debugger, programování flash, deník) proti referenci s úplnou kopií; stávající testy M15 beze změny.
+  - **Popis čipu (M20):** popis souhlasí s hlavičkami ch32fun; CH32V003 sestavený z popisu dává ve všech dosavadních testech stejné výsledky; pouzdra podle datasheetu (test na sdružený vývod a nevyvedený pin).
+  - **Jádro V2C (M21):** jednotkové testy `mul*` včetně krajních hodnot proti referenci v `BigInt` (jen v testu); `mul*` na V2A je výjimka 2; benchmark CH32V003 bez zpomalení proti M15 (v rámci rozptylu měření).
+  - **Smíšená deska (M23):** CH32V003 + CH32V006: kauzální = lockstep, zastavení v řezu, krok zpět, soubor relace; ERC pravidla každé zvlášť.
+  - **Kalibrace uživateli (M24):** celý postup `emu calibrate` proti „čipu“, kterým je emulátor (náhradní `minichlink` spouštějící emulátor), na Linuxu i ve Windows.
 
 ---
 
@@ -915,7 +1066,12 @@ Design střídmý a funkční; tmavé i světlé téma.
 | F5 Periferie | `faze/F5-periferie.md` | M11 TIM1, TIM2 + panely periferií · M12 DMA + ADC + analogový zdroj · M13 I2C + SPI + modely zařízení · M14 IWDG, WWDG, PWR, FLASH, úplné RCC, HEX/BIN |
 | F6 Ladění pozpátku | `faze/F6-ladeni-pozpatku.md` | M15 Reverse step/continue, soubor relace |
 | F7 Kalibrace na HW | `faze/F7-kalibrace.md` | M16 Závěrečné měření všech etap na čipu zadavatele, ověření předpokladů (průběžná měření etap 1–3 jsou dřív, 5.11.3) |
-| — | — | **M17+:** RS-485, WS2812 (adresovatelné LED) a další součástky, most emulovaného UARTu do počítače (TCP / virtuální sériový port), modely dalších externích čipů, editace desky v UI, OPA. **Před M17 předlož zadavateli návrh pořadí a rozsahu.** |
+| F8 Nápověda | `faze/F8-napoveda.md` | M17 Průvodce v aplikaci, lekce 1–5 jako testy · M18 Dokumentace s živým emulátorem, kontextová nápověda |
+| F9 Časová osa a popis čipu | `faze/F9-casova-osa-cipy.md` | M19 Kompaktní samostatné kontrolní body, hustší rozestup · M20 Popis čipu jako data, pouzdra CH32V003, rámec ERC |
+| F10 Rodina CH32V00x | `faze/F10-ch32v00x.md` | M21 Jádro V2C (Zmmul), paměť a PFIC, CH32V002 · M22 Periferie V006/V007 (GPIOB, USART2, TIM3, ADC 12 bit, TKEY, OPA/CMP) · M23 Smíšená deska, ERC napětí, díl v UI a CLI · M24 Kalibrace uživateli (`emu calibrate`) |
+| — | — | **Po F10 (směr, 1.1):** RS-485, WS2812 (adresovatelné LED) a další součástky, most emulovaného UARTu do počítače (TCP / virtuální sériový port), modely dalších externích čipů, editace desky v UI, import z KiCadu, DiffTest, součástky ve WebAssembly, čipy V4. **Před zahájením předlož zadavateli návrh pořadí a rozsahu.** |
+
+**Pořadí práce (rozhodnutí zadavatele 2026-12-06):** F7 (M16) čeká na hardware zadavatele. Do té doby se dělají **F8 → F9 → F10** v pořadí milníků M17 → M24. Tagy proto nejsou souvislé (`m17` vznikne dřív než `m16`). **Aktuální milník** = první milník v pořadí M0 … M15, M17 … M24 bez tagu; M16 se zařadí, jakmile zadavatel dodá protokoly měření (rozpracovaný milník se nejdřív dokončí). Ruční ověření zadavatelem blokuje tag jako dosud (§0 bod 6).
 
 ---
 
@@ -944,9 +1100,15 @@ Design střídmý a funkční; tmavé i světlé téma.
 21. Pořadí událostí: klíč `(čas_ns, index, pořadí)`, instrukce přistupuje ke sběrnici v čase svého začátku, čtení vidí změny s menším klíčem, zastavení a hranice dávek jsou řezy (6.2).
 22. Horizonty se počítají najednou přes celou desku (LBTS). Nejdřívější změna výstupu běžícího CPU je jeho aktuální klíč. Lookahead je funkce stavu periferie. Čip s globálně nejmenším klíčem smí vždy postoupit.
 23. Čipy se ovlivňují jen přes historii budičů; vnitřní události si cílový čip odvozuje sám (6.4, pravidlo 4). Hranice dávky je synchronizační bod desky pro snímky a vstupy z UI (6.6).
-24. **Pořadí práce:** po zdrojovém pohledu (M7) nejdřív deska s více čipy a automatizace (F4: lockstep a `apps/cli` M8, kauzální plánovač M9, GDB a UI desky M10), pak ostatní číslicové periferie a modely zařízení (F5, M11–M14), každá rovnou s lookaheadem a testem kauzální = lockstep, pak ladění pozpátku (F6) a závěrečná kalibrace (F7). Kauzální plánovač musí být na `uart_ping` aspoň 5× rychlejší než lockstep, jinak se předloží analýza. `board.json` se do M15 píše ručně nebo generuje skriptem v `apps/cli` (6.9); editor desky v UI patří do M17+.
+24. **Pořadí práce:** po zdrojovém pohledu (M7) nejdřív deska s více čipy a automatizace (F4: lockstep a `apps/cli` M8, kauzální plánovač M9, GDB a UI desky M10), pak ostatní číslicové periferie a modely zařízení (F5, M11–M14), každá rovnou s lookaheadem a testem kauzální = lockstep, pak ladění pozpátku (F6) a závěrečná kalibrace (F7). Kauzální plánovač musí být na `uart_ping` aspoň 5× rychlejší než lockstep, jinak se předloží analýza. `board.json` se do M15 píše ručně nebo generuje skriptem v `apps/cli` (6.9); editor desky v UI patří do směru po F10 (§1.1, §14).
 25. Debug schránka: hostitel potvrzuje každý stav s bitem 7 (jako minichlink).
 26. **Kalibrace:** kalibrační a ověřovací firmware vzniká po etapách (M1, M6, M12), běží v emulátoru jako regresní test a zadavatel ho měří na čipu podle `docs/CALIBRATION.md`; import je výměna dat, rozšíření struktury modelu jen se souhlasem (5.11.4).
 27. **Věrnost vůči HW mimo časování (6.8):** vzor RAM po zapnutí, režim variací řízený semínkem (bezstavové losování podle semínka a klíče jevu, výsledek nezávisí na plánování) a profily `dev` / `standalone`; série běhů přes `apps/cli`. Elektrické vlastnosti a errata křemíku zůstávají mimo rozsah.
 28. **Automatizace a průzkum kombinací (6.9)** jsou hlavní přínos emulátoru: `apps/cli` od M8 s paralelními sériemi (`worker_threads`), generátorem konfigurace desky a výstupem pro CI; cílová velikost desky jsou desítky čipů (benchmark 20 čipů).
 29. **Postup u časování: nejdřív měřit, pak modelovat** (5.11). Model CPU je malý, bez obecného vyhodnocovače podmínek; rozšiřuje se jen podle měření.
+30. **Verze 3.0 (2026-12-06):** dokud se čeká na HW, dělají se F8 (nápověda), F9 (časová osa, popis čipu) a F10 (rodina CH32V00x) před F7. Podklad: `docs/NAVRH-M17.md`.
+31. **Více typů čipů:** emulátor míří na rodinu WCH s jádrem QingKe; čip je popsaný daty (5.13), deska smí kombinovat různé díly. Jiné architektury (AVR, ARM, ESP32) se neplánují.
+32. **Pouzdro je součást konfigurace** (`part`); nevyvedené piny a sdružené vývody se chovají jako na čipu; ERC (6.10) hlásí chyby zapojení.
+33. **Kontrolní body jsou samostatné se sdílenými stránkami**, nikdy řetěz rozdílů; cílem je rychlý pohyb na časové ose a delší záznam (7.1).
+34. **Kalibraci mohou dělat uživatelé** (5.11.6); import mění jen data, rozšíření struktury modelu dál schvaluje zadavatel.
+35. **Nápověda:** průvodce v aplikaci a web s živým emulátorem, lekce jsou testy; texty pro uživatele anglicky a připravené na překlad (1.2).

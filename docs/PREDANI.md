@@ -1,3 +1,15 @@
+# Předání práce (zadání verze 3.0: další je F8 / M17)
+
+Větev `f8` lokálního klonu `~/ch32v003` (z `f6`/`m15`). Zadavatel 2026-12-06 rozhodl: **F7 (M16) čeká na hardware** (CH32V003 je na cestě), mezitím se dělají **F8 → F9 → F10** (M17–M24). Zadání je ve verzi 3.0 (`ZMENY.md`), podklad a zdůvodnění v `docs/NAVRH-M17.md`. Aktuální milník se určuje podle ZADANI.md §14 (první milník bez tagu v pořadí M0 … M15, M17 … M24), ne „poslední tag + 1“.
+
+- Kód se od `m15` nezměnil; větev `f8` zatím obsahuje jen zadání a návrh.
+- Naměřené složení kontrolního bodu (podklad pro M19): periferie ≈ 20,4 KiB (objekty s čísly), RAM 2 KiB, CPU 1,2 KiB, plánovač a čas ≈ 1,2 KiB (`Machine.saveState` po 20 ms `blink`, `estimateBytes`; `docs/NAVRH-M17.md` 3.2).
+- Konstanty CH32V003 v `core` jsou v `bus/memmap.ts` a v dalších 11 souborech (`grep FLASH_SIZE\|RAM_SIZE\|RAM_BASE\|FLASH_BASE`), podklad pro M20.
+- Pouzdra CH32V003 ověřená v datasheetu V1.1 tab. 2-1 (`~/refs/ds.txt`): ZADANI.md §5.13.3.
+- RM CH32V00x (V1.6) je v `~/refs/ch32v00x-rm.pdf` a jako text `~/refs/ch32v00x-rm.txt` (pdftotext -layout); zdroj URL v ZADANI.md §8.8.
+
+---
+
 # Předání práce (stav po F6: tag `m15`, F6 uzavřena, další je F7)
 
 Větev `f6` lokálního klonu `~/ch32v003` (z `f5`/`m14`), nic není na sdílení ani zveřejněno. **Tag `m15`** je nastaven po ručním ověření Q-017 (2026-12-06). Po ověření přibylo: konzole podle času (`chips.ts` `setBoardView`, události `console` nesou `parts`), klávesy VS Code a Step over / Step out (`controller.ts`, `App.vue`), pevná tlačítka, sbalitelné panely (`PanelToggle.vue`, `settings.ts`, `emulator-settings.json` spravuje main process), událost desky `jumped` (skok z relace GDB obnoví okno), Continue back bez breakpointů hned. Řádkový Step Back přes dlouhou smyčku je zdokumentované omezení (`docs/REVERSE.md`).
