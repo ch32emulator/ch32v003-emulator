@@ -79,14 +79,14 @@ watch([() => an.selected, () => an.windowNs, () => an.endNs, open, () => emu.boa
 </script>
 
 <template>
-  <section class="la card">
+  <section class="la card" data-tour="analyzer">
     <PanelToggle id="analyzer" label="the logic analyzer" />
     <div class="head row">
       <strong>Logic analyzer</strong>
       <span v-if="open" class="muted mono">window {{ fmt(from) }} … {{ fmt(to) }} (confirmed {{ fmt(an.range.confirmedNs) }})</span>
     </div>
     <div v-if="open" class="body">
-      <div class="row nets" data-testid="la-nets">
+      <div class="row nets" data-tour="analyzer-nets" data-testid="la-nets">
         <label v-for="n in nets" :key="n.name" class="net" :title="n.members.join(', ')">
           <input type="checkbox" :checked="an.selected.includes(n.name)" @change="an.toggle(n.name)" /> {{ n.name }}
         </label>

@@ -7,11 +7,16 @@ import BoardView from './components/BoardView.vue';
 import ChipPanel from './components/ChipPanel.vue';
 import WarningsPanel from './components/WarningsPanel.vue';
 import LogicAnalyzer from './components/LogicAnalyzer.vue';
+import GuidePanel from './components/GuidePanel.vue';
+import TourOverlay from './components/TourOverlay.vue';
+import { useGuideStore } from './stores/guide';
+import { viteAssets } from './lib/lessonAssets';
 import { useSettingsStore } from './stores/settings';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
 const settings = useSettingsStore();
+const guide = useGuideStore();
 let stop: (() => void) | undefined;
 /** The chip whose panel this window shows alone (a detached panel, ZADANI.md §12), or null for the main window. */
 const panelOf = window.emuHost?.panelOf ?? new URLSearchParams(window.location.search).get('chip');
@@ -58,6 +63,7 @@ function onKey(e: KeyboardEvent): void {
 
 onMounted(() => {
   void settings.load();
+  if (!panelOf) guide.init(viteAssets);
   window.addEventListener('keydown', onKey);
   const q = new URLSearchParams(window.location.search);
   if (q.has('mock') && !window.emuHost) {
@@ -124,6 +130,8 @@ watch(
     <p v-else class="muted">Waiting for the board…</p>
     <LogicAnalyzer />
     <WarningsPanel />
+    <GuidePanel />
+    <TourOverlay />
   </main>
 </template>
 

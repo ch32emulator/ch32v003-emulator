@@ -77,7 +77,7 @@ const open = usePanelOpen('console');
 </script>
 
 <template>
-  <section class="console card">
+  <section class="console card" data-tour="console">
     <PanelToggle id="console" label="the console" />
     <div class="head row">
       <strong>Console</strong>
@@ -87,7 +87,7 @@ const open = usePanelOpen('console');
     </div>
     <pre v-show="open" ref="out" class="mono out" data-testid="console">{{ shown }}</pre>
     <form v-show="open" class="row input" @submit.prevent="send">
-      <input v-model="line" type="text" class="mono grow" placeholder="text to the firmware (handle_debug_input)" data-testid="console-input" />
+      <input v-model="line" type="text" class="mono grow" placeholder="text to the firmware (handle_debug_input)" data-tour="console-input" data-testid="console-input" />
       <button type="submit" :disabled="!emu.connected">Send</button>
     </form>
   </section>

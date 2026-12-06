@@ -83,7 +83,7 @@ const open = usePanelOpen('disasm');
 </script>
 
 <template>
-  <section class="dis card">
+  <section class="dis card" data-tour="disasm">
     <PanelToggle id="disasm" label="the disassembly" />
     <div class="head">
       <strong>Disassembly</strong> <span class="muted">click the margin to toggle a breakpoint</span>

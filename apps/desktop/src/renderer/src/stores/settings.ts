@@ -3,6 +3,11 @@ import { defineStore } from 'pinia';
 
 const LOCAL_KEY = 'ch32v003-emulator-settings';
 
+export interface LessonProgress {
+  readonly step: number;
+  readonly done: boolean;
+}
+
 /**
  * Settings of the user's interface. The Electron app keeps them in `emulator-settings.json` next to the application (main process); in a plain
  * browser (the mock) they live in `localStorage`. Every panel is open until the user folds it.
@@ -10,6 +15,8 @@ const LOCAL_KEY = 'ch32v003-emulator-settings';
 export const useSettingsStore = defineStore('settings', () => {
   /** Ids of the folded panels. */
   const folded = ref<readonly string[]>([]);
+  /** Progress in the lessons (M17): per lesson id the step the user has reached (0-based) and whether the lesson was finished. */
+  const lessonProgress = ref<Readonly<Record<string, LessonProgress>>>({});
   const loaded = ref(false);
 
   async function load(): Promise<void> {
@@ -23,11 +30,20 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     const f = data['foldedPanels'];
     if (Array.isArray(f)) folded.value = f.filter((x): x is string => typeof x === 'string');
+    const lp = data['lessonProgress'];
+    if (typeof lp === 'object' && lp !== null && !Array.isArray(lp)) {
+      const out: Record<string, LessonProgress> = {};
+      for (const [id, p] of Object.entries(lp as Record<string, unknown>)) {
+        const q = p as { step?: unknown; done?: unknown };
+        if (typeof q?.step === 'number' && q.step >= 0) out[id] = { step: Math.floor(q.step), done: q.done === true };
+      }
+      lessonProgress.value = out;
+    }
     loaded.value = true;
   }
 
   function persist(): void {
-    const patch = { foldedPanels: [...folded.value] };
+    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value } };
     try {
       const host = window.emuHost?.settings;
       if (host) host.set(patch);
@@ -45,5 +61,19 @@ export const useSettingsStore = defineStore('settings', () => {
     persist();
   }
 
-  return { folded, loaded, load, isOpen, setOpen };
+  /** Remember how far the user is in a lesson (`id` null with `reset`: forget all lessons). */
+  function setLessonProgress(id: string, progress: LessonProgress | null): void {
+    const next = { ...lessonProgress.value };
+    if (progress === null) delete next[id];
+    else next[id] = progress;
+    lessonProgress.value = next;
+    persist();
+  }
+
+  function resetLessons(): void {
+    lessonProgress.value = {};
+    persist();
+  }
+
+  return { folded, loaded, load, isOpen, setOpen, lessonProgress, setLessonProgress, resetLessons };
 });

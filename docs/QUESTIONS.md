@@ -15,6 +15,22 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-018: Ruční ověření lekcí 1–5 v Electronu (M17)
+- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m17`)
+- **Kontext:** Automaticky ověřeno: `lessons.test.ts` (každá lekce projde referenčním řešením po protokolu okna, před krokem jeho podmínka neplatí, po něm ano), `lessons-format.test.ts` (formát, kotvy v komponentách, odkazy na desku a firmware), `guide.test.ts` (otevření desky z dat, galerie, store, všechny druhy podmínek); v prohlížeči (`pnpm --filter @ch32v003/desktop mock`, `?mock`) prošla lekce 2 celá přes „Do it for me“. Co automat neověří: srozumitelnost textů, to, že rámeček leží na správném místě, vzhled v obou tématech, Electron (okno, odtržený panel, otevření odkazu v systémovém prohlížeči).
+- **Postup (Linux, `pnpm dev`):**
+  1. Tlačítko **? Lessons** v liště: panel se seznamem pěti lekcí a záložkou Examples; zavře se křížkem; po restartu si pamatuje průběh (u lekce „step n of N“ nebo „finished“).
+  2. **Lekce 1** (Blink and printf): projdi ji sám podle textů (Run → konzole „blink 1“ → LED bliká → Pause → max speed). U každého kroku zkus **Show me** (rámeček kolem správného prvku, sleduje změnu rozložení) a na druhém průchodu **Do it for me**. Po splnění kroku se průvodce po chvíli posune sám (zelené „✓ Done“).
+  3. **Lekce 2** (Breakpoints): breakpoint **klikem do okraje řádku 29** (rámeček ukazuje tento okraj), Run, Step, Step over, Continue, Step into (dvakrát Step), Step out. Zdrojový panel musí ukázat `debug_target.c` hned, bez mapování kořene zdrojů.
+  4. **Lekce 3** (Button): tlačítko **press** podržet (nebo „hold“) → konzole „button pressed 1 times“, pustit, zapnout sítě BTN a LED v logickém analyzátoru, stisknout znovu (LED zhasne).
+  5. **Lekce 4** (Two chips): vybrat čip B klikem na jeho blok, breakpoint na řádku 114, Run: zastaví se celá deska; vybrat čip A (ukazuje stav ve stejném okamžiku), Step na A, Continue.
+  6. **Lekce 5** (Going back in time): breakpoint, Run, Step, Step back („in the past“ se rozsvítí), Continue back (začátek záznamu), posuvník doprava.
+  7. Zkus Back / Next, „Start over“ a „Continue at step n“ po zavření a znovuotevření lekce (deska se otevře čistá a dojde ke kroku n).
+  8. Tmavé i světlé téma (přepnutí v systému): panel a rámeček jsou čitelné. Galerie **Examples**: otevři `blink-leds`, `uart-ping`, `i2c-oled`; deska se vymění, panely ukazují nové čipy a konzole je prázdná.
+  9. Texty lekcí: srozumitelné? Něco se má přeformulovat, přidat, vynechat? (Angličtina, M17 je zdrojem pro web v M18.)
+- **Co se při ověření ptá:** je-li rámeček na špatném místě, uveď lekci a krok; je-li krok splněn dřív nebo později, než čekáš, také.
+- **Blokuje:** tag `m17`.
+
 ### Q-017: Ruční ověření ladění pozpátku a souboru relace v UI a ve VS Code (M15)
 - **Stav:** zodpovězená 2026-12-06: zadavatel ověřil kroky 1–5 (UI) a 6 (VS Code + Native Debug); tag `m15` nastaven
 - **Kontext:** Automaticky ověřeno: `reverse.test.ts`, `session.test.ts`, `gdb-reverse.test.ts` (skutečný `gdb-multiarch`), `apps/desktop/test/reverse.test.ts`, paměť v `BENCHMARKS.md`. Ruční ověření odhalilo a vedlo k opravám: neexistující názvy souborů v návodu a pád utility procesu při chybějícím `EMU_BOARD`; Continue back bez breakpointů přehrával celý záznam (9 s); konzole nesledovala časovou osu; posuvné a mizící tlačítka; skok z relace GDB neobnovil okno (událost `jumped`); přidány klávesy VS Code (F5/F6/F8/F10/F11), Step over / Step out, sbalitelné panely (`emulator-settings.json`). Modální dialog při skoku zrušen (skok je okamžitý).

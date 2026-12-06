@@ -125,7 +125,7 @@ const open = usePanelOpen('source');
 </script>
 
 <template>
-  <section class="src card">
+  <section class="src card" data-tour="source">
     <PanelToggle id="source" label="the source" />
     <div class="head row">
       <strong>Source</strong>
@@ -153,7 +153,7 @@ const open = usePanelOpen('source');
     </div>
     <div v-else-if="text !== null" v-show="open" ref="codeEl" class="code mono" data-testid="source">
       <div v-for="(l, i) in lines" :key="i" class="line" :class="{ current: here !== null && here.file === file && here.line === i + 1 }">
-        <span class="bp" :class="{ on: marks.set.has(i + 1), code: marks.code.has(i + 1) }" :data-line="i + 1" @click="toggle(i + 1)">{{ marks.set.has(i + 1) ? '●' : marks.code.has(i + 1) ? '·' : '' }}</span>
+        <span class="bp" :class="{ on: marks.set.has(i + 1), code: marks.code.has(i + 1) }" :data-line="i + 1" data-tour="source-gutter" :data-tour-id="i + 1" @click="toggle(i + 1)">{{ marks.set.has(i + 1) ? '●' : marks.code.has(i + 1) ? '·' : '' }}</span>
         <span class="no muted">{{ i + 1 }}</span>
         <span class="txt">{{ l }}</span>
       </div>

@@ -15,7 +15,7 @@ const open = usePanelOpen('warnings');
 </script>
 
 <template>
-  <section class="warn card">
+  <section class="warn card" data-tour="warnings">
     <PanelToggle id="warnings" label="the warnings" />
     <div class="head row">
       <strong>Warnings</strong>

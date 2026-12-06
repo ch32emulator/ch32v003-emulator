@@ -2,9 +2,11 @@
 import { computed, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { useGuideStore } from '../stores/guide';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
+const guide = useGuideStore();
 const fileInput = ref<HTMLInputElement | null>(null);
 const boardInput = ref<HTMLInputElement | null>(null);
 
@@ -67,9 +69,10 @@ async function onFile(e: Event): Promise<void> {
   <header class="bar card">
     <div class="row">
       <strong>CH32V003 emulator</strong>
-      <span class="badge" data-testid="profile" title="Profile (ZADANI.md §6.8)">profile: {{ emu.board?.profile ?? '–' }}</span>
-      <span class="badge" data-testid="seed" title="Board seed">seed: {{ emu.board?.seed ?? '–' }}</span>
-      <span class="badge" data-testid="scheduler" title="Scheduler of the board: the result is the same, lockstep is the slow reference (docs/CAUSAL.md)">
+      <button type="button" class="secondary" data-tour="help-lessons" data-testid="help-lessons" title="Lessons: learn the emulator on ready-made boards" @click="guide.visible = !guide.visible">? Lessons</button>
+      <span class="badge" data-tour="profile" data-testid="profile" title="Profile (ZADANI.md §6.8)">profile: {{ emu.board?.profile ?? '–' }}</span>
+      <span class="badge" data-tour="seed" data-testid="seed" title="Board seed">seed: {{ emu.board?.seed ?? '–' }}</span>
+      <span class="badge" data-tour="scheduler" data-testid="scheduler" title="Scheduler of the board: the result is the same, lockstep is the slow reference (docs/CAUSAL.md)">
         scheduler:
         <select :value="emu.board?.scheduler ?? 'causal'" :disabled="!emu.connected" data-testid="scheduler-select" @change="emu.setScheduler(($event.target as HTMLSelectElement).value === 'lockstep' ? 'lockstep' : 'causal')">
           <option value="causal">causal</option>
@@ -86,11 +89,11 @@ async function onFile(e: Event): Promise<void> {
       <div v-for="line in emu.board.drawn" :key="line" class="mono small">{{ line }}</div>
     </details>
     <div class="row">
-      <button type="button" :disabled="!emu.connected || running" data-testid="run" @click="emu.run()">Run</button>
-      <button type="button" :disabled="!emu.connected || !running" data-testid="pause" @click="emu.pause()">Pause</button>
-      <button type="button" class="secondary" :disabled="!emu.connected" title="Reset the board (SRAM survives)" @click="emu.reset(false)">Reset</button>
+      <button type="button" :disabled="!emu.connected || running" data-tour="run" data-testid="run" @click="emu.run()">Run</button>
+      <button type="button" :disabled="!emu.connected || !running" data-tour="pause" data-testid="pause" @click="emu.pause()">Pause</button>
+      <button type="button" class="secondary" :disabled="!emu.connected" data-tour="reset" title="Reset the board (SRAM survives)" @click="emu.reset(false)">Reset</button>
       <button type="button" class="secondary" :disabled="!emu.connected" title="Power cycle: SRAM and registers get the start-up pattern" @click="emu.reset(true)">Cold start</button>
-      <select :disabled="!emu.connected" title="Speed" @change="emu.setSpeed(($event.target as HTMLSelectElement).value === 'max' ? 'max' : 'realtime')">
+      <select :disabled="!emu.connected" :value="emu.board?.mode ?? 'realtime'" data-tour="speed" data-testid="speed-select" title="Speed" @change="emu.setSpeed(($event.target as HTMLSelectElement).value === 'max' ? 'max' : 'realtime')">
         <option value="realtime">real time</option>
         <option value="max">max speed</option>
       </select>
@@ -100,10 +103,11 @@ async function onFile(e: Event): Promise<void> {
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
     </div>
     <div class="row" data-testid="timeline-row">
-      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀◀ Continue back</button>
+      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-tour="reverse-continue" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀◀ Continue back</button>
       <input
         type="range"
         class="timeline"
+        data-tour="timeline"
         data-testid="timeline"
         :min="tl.startNs"
         :max="Math.max(tl.endNs, tl.startNs + 1)"
@@ -117,7 +121,7 @@ async function onFile(e: Event): Promise<void> {
       <span class="mono small tltext" data-testid="timeline-text">{{ (sliderNs / 1e6).toFixed(3) }} ms of {{ (tl.startNs / 1e6).toFixed(1) }} … {{ (tl.endNs / 1e6).toFixed(3) }} ms</span>
       <span class="badge halted" :class="{ ghost: !tl.inPast }" data-testid="in-past" title="The board stands in the past of the recording: Run replays it, an input (button, console, a write) starts another future">in the past</span>
       <span class="muted small" data-testid="timeline-memory" :title="`${tl.checkpoints} checkpoints and the net histories kept for them`">{{ tl.checkpoints }} checkpoints, {{ mib(tl.bytes) }} MiB</span>
-      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled" data-testid="export-session" title="Save the recording (configuration, firmware, start snapshot, inputs) as a session file" @click="emu.exportSession()">Export session…</button>
+      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled" data-tour="export-session" data-testid="export-session" title="Save the recording (configuration, firmware, start snapshot, inputs) as a session file" @click="emu.exportSession()">Export session…</button>
       <button type="button" class="secondary" :disabled="!emu.connected || !windowHasHost" data-testid="import-session" title="Open a session file: the board replays the recording" @click="sessionInput?.click()">Import session…</button>
       <input ref="sessionInput" type="file" accept=".json,application/json" hidden data-testid="session-input" @change="onSessionFile" />
     </div>

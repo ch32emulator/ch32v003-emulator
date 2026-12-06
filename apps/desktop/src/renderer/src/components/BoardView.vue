@@ -41,19 +41,19 @@ const open = usePanelOpen('board');
 </script>
 
 <template>
-  <section class="board card">
+  <section class="board card" data-tour="board">
     <PanelToggle id="board" label="the board" />
     <strong>Board</strong>
     <div v-show="open" class="board-body">
     <div class="row" :class="{ dense: list.length > 6 }" data-testid="chips">
-      <button v-for="v in list" :key="v.chipId" type="button" class="chip" :class="{ sel: chips.current?.chipId === v.chipId, dense: list.length > 6 }" :data-chip="v.chipId" @click="chips.selected = v.chipId">
+      <button v-for="v in list" :key="v.chipId" type="button" class="chip" :class="{ sel: chips.current?.chipId === v.chipId, dense: list.length > 6 }" :data-chip="v.chipId" data-tour="chip-tab" :data-tour-id="v.chipId" @click="chips.selected = v.chipId">
         <span class="name">{{ v.chipId }}</span>
         <span class="mono small">{{ v.info?.firmware ?? 'CH32V003' }}</span>
         <span class="badge" :class="v.state?.state">{{ v.state?.state ?? '–' }}</span>
         <span v-if="emu.detached.includes(v.chipId)" class="small muted">⧉ own window</span>
         <span v-if="list.length <= 6 || v.state?.heldBy" class="mono small muted">t {{ v.state ? (v.state.timeNs / 1e6).toFixed(3) + ' ms' : '–' }}</span>
       </button>
-      <div v-for="c in comps" :key="c.id" class="part" :data-component="c.id">
+      <div v-for="c in comps" :key="c.id" class="part" :data-component="c.id" data-tour="component" :data-tour-id="c.id">
         <template v-if="c.type === 'led'">
           <span class="led" :style="{ background: ledColor(c), opacity: 0.15 + 0.85 * c.duty }" :data-duty="c.duty.toFixed(2)" data-testid="led" />
         </template>

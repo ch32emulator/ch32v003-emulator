@@ -61,7 +61,7 @@ const open = usePanelOpen('memory');
 </script>
 
 <template>
-  <section class="mem card">
+  <section class="mem card" data-tour="memory">
     <PanelToggle id="memory" label="the memory" />
     <div class="head row">
       <strong>Memory</strong>

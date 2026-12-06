@@ -19,7 +19,7 @@ const open = usePanelOpen('pins');
 </script>
 
 <template>
-  <section class="pins card">
+  <section class="pins card" data-tour="pins">
     <PanelToggle id="pins" label="the pins" />
     <div class="head"><strong>Pins</strong> <span class="muted">(an input can be forced from here)</span></div>
     <table v-show="open" class="mono" data-testid="pins">

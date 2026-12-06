@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, MessageChannelMain, utilityProcess } from 'electron';
+import { app, BrowserWindow, ipcMain, MessageChannelMain, shell, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
 import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
@@ -137,6 +137,19 @@ function createWindow(panelOf?: string): BrowserWindow {
     win.webContents.postMessage(EMU_PORT_CHANNEL, null, [port2]);
   });
   win.webContents.on('did-finish-load', broadcastDetached);
+  // links of the lessons and of the documentation open in the system browser, never in the window of the emulator (ZADANI.md §12.2)
+  const external = (url: string): void => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+  };
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    external(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin === new URL(win.webContents.getURL()).origin && url.split('#')[0] === win.webContents.getURL().split('#')[0]) return;
+    event.preventDefault();
+    external(url);
+  });
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
   if (devUrl) void win.loadURL(devUrl);
   else void win.loadFile(path.join(__dirname, '../renderer/index.html'));

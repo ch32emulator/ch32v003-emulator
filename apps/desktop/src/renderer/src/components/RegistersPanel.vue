@@ -16,7 +16,7 @@ const open = usePanelOpen('registers');
 </script>
 
 <template>
-  <section class="regs card">
+  <section class="regs card" data-tour="registers">
     <PanelToggle id="registers" label="the registers" />
     <div class="head"><strong>Registers</strong> <span class="muted">(highlighted: changed since the last stop)</span></div>
     <div v-show="open" class="grid mono" data-testid="registers">

@@ -95,7 +95,7 @@ const open = usePanelOpen('peripherals');
 </script>
 
 <template>
-  <section class="periph card" data-testid="periph-panel">
+  <section class="periph card" data-tour="peripherals" data-testid="periph-panel">
     <PanelToggle id="peripherals" label="the peripherals" />
     <div class="head row">
       <strong>Peripherals</strong>
