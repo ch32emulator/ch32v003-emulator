@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node", "electron-vite/node"] },
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node", "electron-vite/node", "vite/client"] },
   "include": [
     "electron.vite.config.ts",
     "vitest.config.mts",
@@ -8,6 +8,8 @@
     "src/preload/**/*.ts",
     "src/utility/**/*.ts",
     "src/shared/**/*.ts",
+    "src/lessons/**/*.ts",
+    "src/renderer/src/env.d.ts",
     "test/**/*.ts"
   ]
 }

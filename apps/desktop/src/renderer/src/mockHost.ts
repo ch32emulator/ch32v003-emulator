@@ -3,7 +3,9 @@
 // never loads this module. The controller is the very same code as in the utility process.
 import { Board, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
-import { BoardController } from '../../utility/controller';
+import { BoardHost } from '../../utility/boardHost';
+import type { BoardController } from '../../utility/controller';
+import { LayeredSources } from '../../utility/layeredSources';
 import type { SourceProvider, SourceResult } from '../../utility/controller';
 import type { DriverEnv } from '../../utility/boardDriver';
 import type { PortLike } from './emuLink';
@@ -158,14 +160,16 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
     postMessage(m) {
       const c = m as EmuCommand;
       if (c.type === 'ping') deliver({ type: 'pong', seq: c.seq, host: 'in-page mock' });
-      controller.handle(c, deliver);
+      host.handle(c, deliver);
     },
     close() {},
   };
   const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
   const d = demo ? DEMOS[demo] : undefined;
   const board = new Board(d ? specToBoardConfig(parseBoardJson(d.board), { reverse: true }) : { chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev', reverse: true });
-  const controller = new BoardController(board, browserEnv, deliver, new FetchSources());
+  // the host replaces the board on `openBoard` (examples, lessons) like the utility process does
+  const host = new BoardHost(board, browserEnv, deliver, new LayeredSources(new FetchSources()));
+  const controller = host.controller;
   if (d) {
     for (const [chipId, file] of Object.entries(d.firmware)) {
       const bytes = await loadElfBytes(file);
@@ -177,5 +181,5 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
   }
   attach(port);
   for (const e of controller.snapshotEvents()) deliver(e);
-  return controller;
+  return host.controller;
 }

@@ -3,16 +3,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Board, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
-import type { BoardSpec } from '@ch32v003/core';
+import type { LoadedBoard } from './boardData';
 
-export interface LoadedBoard {
-  readonly board: Board;
-  readonly spec: BoardSpec;
-  /** Firmware file name per chip id (for the UI). */
-  readonly firmware: ReadonlyMap<string, string>;
-  /** TCP ports of the GDB servers given by the file (the others get the default 3333 + index). */
-  readonly gdbPorts: ReadonlyMap<string, number>;
-}
+export type { LoadedBoard } from './boardData';
 
 export function loadBoardFile(file: string): LoadedBoard {
   const spec = parseBoardJson(readFileSync(file, 'utf8'));

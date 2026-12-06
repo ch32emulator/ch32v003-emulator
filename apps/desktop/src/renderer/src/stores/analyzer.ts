@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import type { WaveformInfo } from '@ch32v003/core';
 import { useEmuStore } from './emu';
@@ -28,6 +28,16 @@ export const useAnalyzerStore = defineStore('analyzer', () => {
   const allNets = computed(() => chips.nets);
   /** The cursor shown: the chosen one, else the time of the stop of the board. */
   const cursor = computed(() => cursorNs.value ?? (emu.board && !emu.board.running ? emu.board.timeNs : null));
+
+  // another board has other nets: a selected net that is gone is dropped
+  watch(
+    () => chips.nets,
+    (nets) => {
+      const names = new Set(nets.map((n) => n.name));
+      if (selected.value.some((n) => !names.has(n))) selected.value = selected.value.filter((n) => names.has(n));
+      if (uartNet.value !== null && !names.has(uartNet.value)) uartNet.value = null;
+    },
+  );
 
   function toggle(name: string): void {
     selected.value = selected.value.includes(name) ? selected.value.filter((n) => n !== name) : [...selected.value, name];

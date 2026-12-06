@@ -150,8 +150,29 @@ export const useChipsStore = defineStore('chips', () => {
     views.value = next;
   }
 
+  /** Forget everything of the old board (another board was opened). */
+  function resetBoard(): void {
+    if (flushTimer !== null) clearTimeout(flushTimer);
+    flushTimer = null;
+    logs.clear();
+    logChars.clear();
+    rebuild.clear();
+    pending.clear();
+    decoders.clear();
+    displayLimit = Infinity;
+    views.value = [];
+    warnings.value = [];
+    pins.value = [];
+    components.value = [];
+    nets.value = [];
+    selected.value = null;
+  }
+
   function onEvent(e: EmuEvent): void {
     switch (e.type) {
+      case 'boardReplaced':
+        resetBoard();
+        break;
       case 'chipInfo':
         update(e.chipId, (v) => ({ ...v, info: e, lines: e.lines ? markRaw(LineTable.fromData(e.lines)) : null }));
         break;

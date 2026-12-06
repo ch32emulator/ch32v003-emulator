@@ -68,6 +68,12 @@ export type EmuCommand =
   | { readonly type: 'setPin'; readonly chipId: ChipId; readonly pin: string; readonly drive: 'z' | '0' | '1' }
   /** Open a board file (`board.json`); the utility process reads it and the firmware images named in it. */
   | { readonly type: 'loadBoard'; readonly path: string }
+  /**
+   * Open a board given as data (an example or a lesson, M17): the text of a `board.json`, the firmware image of every chip (by chip id) and the
+   * source files the source view may show (the line table of the ELF names the build machine's paths; a file here is found by the end of its path).
+   * The window needs no file system for it, so the same data open a board in the application and in the browser (M18).
+   */
+  | { readonly type: 'openBoard'; readonly board: string; readonly firmware: ReadonlyArray<{ readonly chipId: ChipId; readonly name: string; readonly bytes: ArrayBuffer }>; readonly sources?: ReadonlyArray<{ readonly name: string; readonly text: string }> }
   // --- several chips (ZADANI.md §6.4, §10.4, §12, M10)
   /** Mode "stop all sessions" of the GDB servers: the stop of one chip sends a stop reply to every waiting session (A-014). */
   | { readonly type: 'setStopAll'; readonly enabled: boolean }
@@ -239,6 +245,8 @@ export type EmuEvent =
   | { readonly type: 'sessionFile'; readonly name: string; readonly text: string }
   /** A time jump (`stepBack`, `reverseContinue`, `seek`) is finished: the board stands where it was asked to (the replay can take seconds, the UI waits for this). */
   | { readonly type: 'reverseDone'; readonly ok: boolean }
+  /** The board was replaced (a board file, an example, a lesson or a session was opened): the windows drop everything they hold about the old one; its full state follows. */
+  | { readonly type: 'boardReplaced'; readonly chipIds: readonly ChipId[] }
   /** The nets of the board (static for a loaded board). */
   | { readonly type: 'boardNets'; readonly nets: readonly NetInfo[] }
   | { readonly type: 'waveforms'; readonly reqId: number; readonly fromNs: number; readonly toNs: number; readonly confirmedNs: number; readonly nets: readonly WaveformInfo[] }

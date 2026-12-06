@@ -68,6 +68,14 @@ export const useEmuStore = defineStore('emu', () => {
       case 'reverseDone':
         busy.value = null;
         break;
+      case 'boardReplaced':
+        // another board: what the windows hold about the old one is gone (its state follows)
+        board.value = null;
+        busy.value = null;
+        lastError.value = null;
+        sourceRoots.value = [];
+        useChipsStore().onEvent(event);
+        break;
       case 'pong': {
         const t0 = sentAt.get(event.seq);
         sentAt.delete(event.seq);
@@ -153,6 +161,8 @@ export const useEmuStore = defineStore('emu', () => {
   const setDeviceValue = (componentId: string, name: string, value: number): void => send({ type: 'setDeviceValue', componentId, name, value });
   const setPin = (chipId: string, pin: string, drive: 'z' | '0' | '1'): void => send({ type: 'setPin', chipId, pin, drive });
   const loadBoard = (path: string): void => send({ type: 'loadBoard', path });
+  /** Open a board given as data (an example, a lesson): its `board.json` text, the firmware per chip and the source files (M17). */
+  const openBoard = (board: string, firmware: ReadonlyArray<{ chipId: string; name: string; bytes: ArrayBuffer }>, sources: ReadonlyArray<{ name: string; text: string }> = []): void => send({ type: 'openBoard', board, firmware, sources });
 
   /** Read memory of a chip (no side effects). Resolves when the utility process answers. */
   function readMemory(chipId: string, addr: number, len: number): Promise<Uint8Array> {
@@ -203,6 +213,6 @@ export const useEmuStore = defineStore('emu', () => {
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, busy, waitingFor,
-    attach, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
+    attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });
