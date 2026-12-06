@@ -4,8 +4,9 @@
 // `node scripts/gen-dispatch.mjs` generates two functions from it:
 //   cpuDispatchFast.ts  `runFast`  instruction model (1 cycle per instruction), no fetch/data costs
 //   cpuDispatchCal.ts   `runCal`   calibrated model: fetch stalls and data-access wait states inline
-// Lines tagged with the marker "at-cal" and blocks between the markers "at-cal-begin" / "at-cal-end" exist only in `runCal`:
-// one function with both would hold too many live values and run about 25 % slower.
+// Lines and blocks with markers exist only in some of the generated functions (scripts/lib/dispatch.mjs): the timing costs only in `runCal`, the
+// instructions of an extension only for the cores that have it. One function with
+// everything would hold too many live values and run about 25 % slower.
 //
 // The `case` labels are LITERAL numbers on purpose: V8 compiles a switch to a jump table only
 // for literal labels. test/ops-literals.test.ts verifies that each label equals `Op.<NAME>`.
@@ -13,8 +14,6 @@
 // Locals (`pc`, `cycles`, `stopAt`) are synchronized with the Cpu object around every call into
 // slow paths (traps, CSRs, peripherals, scheduler).
 import { BusStatus } from '../bus/bus';
-import { FLASH_ENTRIES } from '../bus/decodeCache';
-import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from '../bus/memmap';
 import { FETCH_RING_MASK, FS } from './fetchslots';
 import { Cause } from './csr';
 import { CpuState, HaltReason, StopReason } from './cpu';
@@ -38,8 +37,11 @@ export function runCal(cpu: Cpu, _limit: number): number {
   const fl8 = bus.flash8;
   const fl16 = bus.flash16;
   const fl32 = bus.flash32;
+  // sizes of this chip (the description, ZADANI.md §5.13); the base addresses 0x08000000 and 0x20000000 are the same for the whole core family
+  const flashSize = fl8.length;
+  const ramEntry = cache.flashEntries;
   // With a watch hook active all SRAM accesses use the slow path (zero fast-path span).
-  const span = bus.watch ? 0 : RAM_SIZE;
+  const span = bus.watch ? 0 : ram8.length;
   // timing model: fetch stalls and data-access wait states (ZADANI.md §5.11.1)
   const model = cpu.getTimingModel();
   const sched = cpu.sched;
@@ -69,9 +71,9 @@ export function runCal(cpu: Cpu, _limit: number): number {
 
     // --- locate the cache entry of the instruction at pc
     let ci: number;
-    if (pc < FLASH_SIZE) ci = pc >> 1;
-    else if (((pc - FLASH_BASE) >>> 0) < FLASH_SIZE) ci = (pc & (FLASH_SIZE - 1)) >> 1;
-    else if (((pc - RAM_BASE) >>> 0) < RAM_SIZE) ci = FLASH_ENTRIES + ((pc & (RAM_SIZE - 1)) >> 1);
+    if (pc < flashSize) ci = pc >> 1;
+    else if (((pc - 0x08000000) >>> 0) < flashSize) ci = (pc - 0x08000000) >> 1;
+    else if (((pc - 0x20000000) >>> 0) < ram8.length) ci = ramEntry + ((pc - 0x20000000) >> 1);
     else {
       // not executable (A-030)
       cpu.pc = pc;
@@ -139,7 +141,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
       let fetched = false;
       if (lastWord < w1) {
         fetched = true;
-        const wordCycles = off >= FLASH_SIZE ? model.sramWordCycles : fetchFlashWord;
+        const wordCycles = off >= flashSize ? model.sramWordCycles : fetchFlashWord;
         do {
           const next = lastWord + 1;
           const freeWord = next - fetchDepth;
@@ -258,18 +260,18 @@ export function runCal(cpu: Cpu, _limit: number): number {
       // ---------------------------------------------------------- loads
       case 11: { // LB
         const a = (regs[rs1A[ci]!]! + immA[ci]!) | 0;
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         let v: number;
         if (ro < span) {
           v = (ram8[ro]! << 24) >> 24;
           cyc += dSramLoad;
         }
-        else if ((a >>> 0) < FLASH_SIZE) {
+        else if ((a >>> 0) < flashSize) {
           v = (fl8[a]! << 24) >> 24;
           cyc += dFlashLoad;
         }
-        else if (((a - FLASH_BASE) >>> 0) < FLASH_SIZE) {
-          v = (fl8[a & (FLASH_SIZE - 1)]! << 24) >> 24;
+        else if (((a - 0x08000000) >>> 0) < flashSize) {
+          v = (fl8[(a - 0x08000000) | 0]! << 24) >> 24;
           cyc += dFlashLoad;
         }
         else {
@@ -307,18 +309,18 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           continue;
         }
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         let v: number;
         if (ro < span) {
           v = (ram16[ro >> 1]! << 16) >> 16;
           cyc += dSramLoad;
         }
-        else if ((a >>> 0) < FLASH_SIZE) {
+        else if ((a >>> 0) < flashSize) {
           v = (fl16[a >> 1]! << 16) >> 16;
           cyc += dFlashLoad;
         }
-        else if (((a - FLASH_BASE) >>> 0) < FLASH_SIZE) {
-          v = (fl16[(a & (FLASH_SIZE - 1)) >> 1]! << 16) >> 16;
+        else if (((a - 0x08000000) >>> 0) < flashSize) {
+          v = (fl16[((a - 0x08000000) | 0) >> 1]! << 16) >> 16;
           cyc += dFlashLoad;
         }
         else {
@@ -356,18 +358,18 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           continue;
         }
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         let v: number;
         if (ro < span) {
           v = ram32[ro >> 2]! | 0;
           cyc += dSramLoad;
         }
-        else if ((a >>> 0) < FLASH_SIZE) {
+        else if ((a >>> 0) < flashSize) {
           v = fl32[a >> 2]! | 0;
           cyc += dFlashLoad;
         }
-        else if (((a - FLASH_BASE) >>> 0) < FLASH_SIZE) {
-          v = fl32[(a & (FLASH_SIZE - 1)) >> 2]! | 0;
+        else if (((a - 0x08000000) >>> 0) < flashSize) {
+          v = fl32[((a - 0x08000000) | 0) >> 2]! | 0;
           cyc += dFlashLoad;
         }
         else {
@@ -396,18 +398,18 @@ export function runCal(cpu: Cpu, _limit: number): number {
       }
       case 14: { // LBU
         const a = (regs[rs1A[ci]!]! + immA[ci]!) | 0;
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         let v: number;
         if (ro < span) {
           v = ram8[ro]!;
           cyc += dSramLoad;
         }
-        else if ((a >>> 0) < FLASH_SIZE) {
+        else if ((a >>> 0) < flashSize) {
           v = fl8[a]!;
           cyc += dFlashLoad;
         }
-        else if (((a - FLASH_BASE) >>> 0) < FLASH_SIZE) {
-          v = fl8[a & (FLASH_SIZE - 1)]!;
+        else if (((a - 0x08000000) >>> 0) < flashSize) {
+          v = fl8[(a - 0x08000000) | 0]!;
           cyc += dFlashLoad;
         }
         else {
@@ -444,18 +446,18 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           continue;
         }
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         let v: number;
         if (ro < span) {
           v = ram16[ro >> 1]!;
           cyc += dSramLoad;
         }
-        else if ((a >>> 0) < FLASH_SIZE) {
+        else if ((a >>> 0) < flashSize) {
           v = fl16[a >> 1]!;
           cyc += dFlashLoad;
         }
-        else if (((a - FLASH_BASE) >>> 0) < FLASH_SIZE) {
-          v = fl16[(a & (FLASH_SIZE - 1)) >> 1]!;
+        else if (((a - 0x08000000) >>> 0) < flashSize) {
+          v = fl16[((a - 0x08000000) | 0) >> 1]!;
           cyc += dFlashLoad;
         }
         else {
@@ -484,14 +486,14 @@ export function runCal(cpu: Cpu, _limit: number): number {
 
       // --------------------------------------------------------- stores
       // A store into SRAM drops the decoded entries it may overlap (a dropped entry also says that its page changed, `DecodeCache.takeWritten`): [off−2, off+w)
-      // aligned to 2 (ZADANI.md §5.6): entries e−1 … e+(w>>1) where e = FLASH_ENTRIES + (off >> 1).
+      // aligned to 2 (ZADANI.md §5.6): entries e−1 … e+(w>>1) where e = ramEntry + (off >> 1).
       case 16: { // SB
         const a = (regs[rs1A[ci]!]! + immA[ci]!) | 0;
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram8[ro] = regs[rs2A[ci]!]!;
           cyc += dSramStore;
-          const e = FLASH_ENTRIES + (ro >> 1);
+          const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (ro > 0) opA[e - 1] = 0;
         } else {
@@ -523,11 +525,11 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           continue;
         }
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram16[ro >> 1] = regs[rs2A[ci]!]!;
           cyc += dSramStore;
-          const e = FLASH_ENTRIES + (ro >> 1);
+          const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (ro > 0) opA[e - 1] = 0;
         } else {
@@ -559,11 +561,11 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           continue;
         }
-        const ro = (a - RAM_BASE) >>> 0;
+        const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram32[ro >> 2] = regs[rs2A[ci]!]!;
           cyc += dSramStore;
-          const e = FLASH_ENTRIES + (ro >> 1);
+          const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           opA[e + 1] = 0;
           if (ro > 0) opA[e - 1] = 0;

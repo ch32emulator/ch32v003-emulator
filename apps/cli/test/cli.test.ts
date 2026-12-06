@@ -125,7 +125,7 @@ describe('rule nowatchdogreset (M14)', () => {
     const p = await plan('wdg-margin.json', { seeds, untilNs: 300_000_000, expect: ['nowatchdogreset'], measure: ['var:c0.g_loops'] });
     const { tasks } = await buildTasks(p);
     const res = await runSeries(tasks, 4, worker);
-    const hsi = (seed: number): number => drawHsiHz(seed, 0, 'room');
+    const hsi = (seed: number): number => drawHsiHz(seed, 0, 'room', 24_000_000);
     // the program waits 99 ms by its HSI, the watchdog times out after 100 ms of the LSI: it fails when the HSI is below 24 MHz · 0.99 (a few µs of margin aside)
     const limit = 23_760_000;
     const failing = res.filter((o) => !o.ok).map((o) => o.seed);

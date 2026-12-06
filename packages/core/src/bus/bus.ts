@@ -3,7 +3,8 @@
 // everything else goes through `read` / `write` / `peek` below.
 import { WarningLog } from '../assumptions';
 import { DecodeCache } from './decodeCache';
-import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from './memmap';
+import type { MemoryMap } from '../chips/chip';
+import { flashOffset, ramOffset } from './memmap';
 import type { Peripheral } from './peripheral';
 import { PagedMemory } from '../snapshot/pages';
 
@@ -23,23 +24,21 @@ if (new Uint8Array(new Uint32Array([1]).buffer)[0] !== 1) {
 }
 
 export class Bus {
-  readonly flashBuf = new ArrayBuffer(FLASH_SIZE);
-  readonly flash8 = new Uint8Array(this.flashBuf);
-  readonly flash16 = new Uint16Array(this.flashBuf);
-  readonly flash32 = new Uint32Array(this.flashBuf);
-  readonly ramBuf = new ArrayBuffer(RAM_SIZE);
-  readonly ram8 = new Uint8Array(this.ramBuf);
-  readonly ram16 = new Uint16Array(this.ramBuf);
-  readonly ram32 = new Uint32Array(this.ramBuf);
-
+  readonly flashBuf: ArrayBuffer;
+  readonly flash8: Uint8Array;
+  readonly flash16: Uint16Array;
+  readonly flash32: Uint32Array;
+  readonly ramBuf: ArrayBuffer;
+  readonly ram8: Uint8Array;
+  readonly ram16: Uint16Array;
+  readonly ram32: Uint32Array;
+  readonly cache: DecodeCache;
   /**
    * Pages of both memories for the snapshots (ZADANI.md §7.1). A write marks its page where it drops the decoded instructions it overlaps:
    * for SRAM the dropped entry itself is the mark (the fast path of the CPU computes nothing new), flash writes set the flag.
    */
-  readonly ramPages = new PagedMemory(this.ramBuf, (off, len) => this.cache.takeWritten(off, len));
-  readonly flashPages = new PagedMemory(this.flashBuf);
-
-  readonly cache = new DecodeCache();
+  readonly ramPages: PagedMemory;
+  readonly flashPages: PagedMemory;
   readonly warnings: WarningLog;
   /** Strict mode: unmapped accesses fault instead of reading 0 (ZADANI.md §5.3, §11). */
   strict = false;
@@ -62,8 +61,23 @@ export class Bus {
 
   private readonly periph: Peripheral[] = [];
 
-  constructor(warnings: WarningLog = new WarningLog()) {
+  constructor(
+    /** Memory map of the chip (its description, ZADANI.md §5.13). */
+    readonly mem: MemoryMap,
+    warnings: WarningLog = new WarningLog(),
+  ) {
     this.warnings = warnings;
+    const flash = (this.flashBuf = new ArrayBuffer(mem.flash.size));
+    this.flash8 = new Uint8Array(flash);
+    this.flash16 = new Uint16Array(flash);
+    this.flash32 = new Uint32Array(flash);
+    const ram = (this.ramBuf = new ArrayBuffer(mem.sram.size));
+    this.ram8 = new Uint8Array(ram);
+    this.ram16 = new Uint16Array(ram);
+    this.ram32 = new Uint32Array(ram);
+    this.cache = new DecodeCache(mem.flash.size, mem.sram.size);
+    this.ramPages = new PagedMemory(ram, (off, len) => this.cache.takeWritten(off, len));
+    this.flashPages = new PagedMemory(flash);
   }
 
   addPeripheral(p: Peripheral): void {
@@ -101,10 +115,10 @@ export class Bus {
   read(addr: number, width: number): number {
     this.status = BusStatus.OK;
     if (this.watch) this.watch(addr, width, false, 0);
-    const ro = (addr - RAM_BASE) >>> 0;
-    if (ro < RAM_SIZE) return this.readRam(ro, width);
-    const fo = addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0;
-    if (fo < FLASH_SIZE) return this.readFlash(fo, width);
+    const ro = ramOffset(this.mem, addr);
+    if (ro >= 0) return this.readRam(ro, width);
+    const fo = flashOffset(this.mem, addr);
+    if (fo >= 0) return this.readFlash(fo, width);
     const p = this.findPeripheral(addr);
     if (p) {
       const off = addr - p.base;
@@ -122,13 +136,13 @@ export class Bus {
   write(addr: number, width: number, value: number): void {
     this.status = BusStatus.OK;
     if (this.watch) this.watch(addr, width, true, value);
-    const ro = (addr - RAM_BASE) >>> 0;
-    if (ro < RAM_SIZE) {
+    const ro = ramOffset(this.mem, addr);
+    if (ro >= 0) {
       this.writeRam(ro, width, value);
       return;
     }
-    const fo = addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0;
-    if (fo < FLASH_SIZE) {
+    const fo = flashOffset(this.mem, addr);
+    if (fo >= 0) {
       // The flash is programmed through the FLASH peripheral (M14) or by a
       // debugger (`writeFlashDirect`); CPU stores are ignored.
       if (this.flashWrite !== null && this.flashWrite(addr, width, value)) return;
@@ -149,10 +163,10 @@ export class Bus {
 
   /** Debugger read without side effects (ZADANI.md §10.1). Never faults: 0 when unmapped. */
   peek(addr: number, width: number): number {
-    const ro = (addr - RAM_BASE) >>> 0;
-    if (ro < RAM_SIZE) return this.readRam(ro, width);
-    const fo = addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0;
-    if (fo < FLASH_SIZE) return this.readFlash(fo, width);
+    const ro = ramOffset(this.mem, addr);
+    if (ro >= 0) return this.readRam(ro, width);
+    const fo = flashOffset(this.mem, addr);
+    if (fo >= 0) return this.readFlash(fo, width);
     const p = this.findPeripheral(addr);
     if (!p) return 0;
     const off = addr - p.base;
@@ -201,7 +215,7 @@ export class Bus {
    * `off` is relative to the start of the flash.
    */
   writeFlashDirect(off: number, bytes: Uint8Array): void {
-    if (off < 0 || off + bytes.length > FLASH_SIZE) {
+    if (off < 0 || off + bytes.length > this.flash8.length) {
       throw new RangeError(`flash write out of range: ${off}+${bytes.length}`);
     }
     this.flash8.set(bytes, off);
@@ -213,7 +227,7 @@ export class Bus {
 
   /** Write bytes to RAM without any side effect other than cache invalidation (debugger, tests). */
   writeRamDirect(off: number, bytes: Uint8Array): void {
-    if (off < 0 || off + bytes.length > RAM_SIZE) {
+    if (off < 0 || off + bytes.length > this.ram8.length) {
       throw new RangeError(`RAM write out of range: ${off}+${bytes.length}`);
     }
     this.ram8.set(bytes, off);

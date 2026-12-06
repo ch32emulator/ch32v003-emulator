@@ -6,10 +6,11 @@
 // (`mcoSource`, `mcoHz`; the pin is driven by `Mco`), the low-power reset flag (LPWRRSTF), the LSI that the IWDG forces on, the standby entry that stops the HSE and the PLL and puts
 // the system on the HSI (TRM 2.3.3, 3.4.1), and the variation of the HSE frequency and start-up time (§6.8).
 import { Peripheral32 } from '../bus/peripheral';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
+import type { BusBit, PeriphDesc } from '../chips/chip';
 
 /**
  * RCC_CFGR0 reset value. ZADANI.md §5.8/§6.2/§8.1 state 0x00000020 (HPRE = 0010: HSI/3 = 8 MHz
@@ -56,23 +57,17 @@ export interface ClockConfig {
   lsiStartupNs: number;
 }
 
-export const DEFAULT_CLOCK: ClockConfig = {
-  hsiHz: 24_000_000,
-  hseHz: 24_000_000,
-  hseAvailable: false,
-  hseTolerancePpm: 50,
-  hsiStartupNs: 10_000,
-  hseStartupNs: 2_000_000,
-  pllStartupNs: 100_000,
-  lsiStartupNs: 80_000,
-};
-
 const NOT_PENDING = -1;
 
 export class Rcc extends Peripheral32 {
-  readonly name = 'RCC';
-  readonly base = 0x40021000;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
+
+  /** Is the enable bit of `b` set (HBPCENR, PB1PCENR, PB2PCENR; TRM 3.4.6–3.4.8)? */
+  enabled(b: BusBit): boolean {
+    return (((b.bus === 'AHB' ? this.ahbpcenr : b.bus === 'APB1' ? this.apb1pcenr : this.apb2pcenr) >>> b.bit) & 1) !== 0;
+  }
 
   private ctlr = 0;
   private cfgr0 = 0;
@@ -102,9 +97,13 @@ export class Rcc extends Peripheral32 {
 
   constructor(
     private readonly ctx: ChipContext,
+    private readonly def: PeriphDesc,
     readonly clock: ClockConfig,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     const s = ctx.sched;
     s.setHandler(EventKind.RCC_HSI_READY, () => this.becomeReady('hsi'));
     s.setHandler(EventKind.RCC_HSE_READY, () => this.becomeReady('hse'));
@@ -205,7 +204,7 @@ export class Rcc extends Peripheral32 {
       this.ctx.sched.cancel(EventKind.RCC_PLL_READY);
     }
     this.intr |= 1 << 7; // CSSF
-    this.pfic?.setPending(Irq.NMI);
+    this.pfic?.setPending(this.def.irq['CSS']!);
     this.applyHclk();
     this.mcoChanged();
   }

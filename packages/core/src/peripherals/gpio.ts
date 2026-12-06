@@ -21,17 +21,12 @@ import { NetFlag } from '../nets/netset';
 import type { ChipContext } from './context';
 import type { HistoryState } from '../nets/history';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc, PortName } from '../chips/chip';
 
 /** Level of an alternate-function output that a peripheral owns but does not drive (high impedance, no warning; SPI MISO of a deselected slave). */
 export const AF_HIGH_Z = 2;
 
-export type PortName = 'A' | 'C' | 'D';
-
-/** Pins that exist on the CH32V003 (datasheet: PA1–PA2, PC0–PC7, PD0–PD7). */
-export const PORT_PINS: Readonly<Record<PortName, number>> = { A: 0b0000_0110, C: 0xff, D: 0xff };
-export const PORT_BASE: Readonly<Record<PortName, number>> = { A: 0x40010800, C: 0x40011000, D: 0x40011400 };
-/** RCC_APB2PCENR bits (TRM 3.4.7): IOPAEN 2, IOPCEN 4, IOPDEN 5. */
-export const PORT_CLOCK_BIT: Readonly<Record<PortName, number>> = { A: 1 << 2, C: 1 << 4, D: 1 << 5 };
+export type Ports = Readonly<Record<PortName, Gpio>>;
 
 export const CFGLR_RESET = 0x4444_4444;
 
@@ -41,7 +36,8 @@ export type PinMode = 'input' | 'input-pull' | 'analog' | 'output' | 'output-od'
 export class Gpio extends Peripheral32 {
   readonly name: string;
   readonly base: number;
-  readonly size = 0x400;
+  readonly size: number;
+  readonly port: PortName;
   private cfglr = CFGLR_RESET;
   private outdr = 0;
   private lckBits = 0;
@@ -60,16 +56,17 @@ export class Gpio extends Peripheral32 {
 
   constructor(
     private readonly ctx: ChipContext,
-    readonly port: PortName,
-    /** Value of RCC_APB2PCENR: the port's clock gate (§8, tolerant: warning only). */
-    private readonly apb2enr: () => number,
+    private readonly def: PeriphDesc,
   ) {
     super();
-    this.name = `GPIO${port}`;
-    this.base = PORT_BASE[port];
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+    this.port = def.name.slice(-1) as PortName;
+    const pins = ctx.chip.ports.get(this.port) ?? [];
     for (let i = 0; i < 8; i++) {
-      if ((PORT_PINS[port] & (1 << i)) === 0) continue;
-      const pinName = `P${port}${i}`;
+      if (!pins.includes(i)) continue;
+      const pinName = `P${this.port}${i}`;
       const net = ctx.nets.pinNet(ctx.index, pinName);
       const drv = new PinDriver(`chip${ctx.index}.${pinName}`, ctx.index, { keyTimeNs: () => ctx.progressNs(), seq: () => ctx.netSeq.value });
       ctx.nets.attach(net, drv);
@@ -240,7 +237,7 @@ export class Gpio extends Peripheral32 {
   // ---------------------------------------------------------- registers
 
   private checkClock(): void {
-    if ((this.apb2enr() & PORT_CLOCK_BIT[this.port]) !== 0) return;
+    if (this.ctx.clockOn(this.def)) return;
     this.ctx.warn('W-CLK', `${this.name} accessed while its clock is disabled (RCC_APB2PCENR)`);
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }

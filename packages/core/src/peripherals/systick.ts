@@ -8,10 +8,11 @@
 // then restarts from 0 (period CMP + 1 ticks), otherwise it keeps counting (wrapping at 2^32).
 // CNTIF is cleared by writing 0 (RW0). Registers: CTLR +0, SR +4, CNT +8, CMP +0x10.
 import type { Peripheral } from '../bus/peripheral';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
 const STE = 1;
 const STIE = 2;
@@ -20,9 +21,9 @@ const STRE = 8;
 const SWIE = 0x80000000;
 
 export class SysTick implements Peripheral {
-  readonly name = 'SysTick';
-  readonly base = 0xe000f000;
-  readonly size = 0x20;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private ctlr = 0;
   private sr = 0;
@@ -32,9 +33,18 @@ export class SysTick implements Peripheral {
 
   constructor(
     private readonly ctx: ChipContext,
+    private readonly def: PeriphDesc,
     private readonly pfic: Pfic,
   ) {
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     ctx.sched.setHandler(EventKind.SYSTICK_MATCH, (cycle) => this.onMatch(cycle));
+  }
+
+  /** Number of the software interrupt (SWIE). */
+  get swIrq(): number {
+    return this.def.irq['SW']!;
   }
 
   reset(): void {
@@ -79,12 +89,12 @@ export class SysTick implements Peripheral {
 
   /** The core took the software interrupt: while SWIE is still set it triggers again (manual 4.2). */
   onSwiTaken(): void {
-    if ((this.ctlr & SWIE) !== 0) this.pfic.setPending(Irq.SWI);
+    if ((this.ctlr & SWIE) !== 0) this.pfic.setPending(this.swIrq);
   }
 
   private onMatch(cycle: number): void {
     this.sr |= 1;
-    if ((this.ctlr & STIE) !== 0) this.pfic.setPending(Irq.SYSTICK);
+    if ((this.ctlr & STIE) !== 0) this.pfic.setPending(this.def.irq['MATCH']!);
     if ((this.ctlr & STRE) !== 0) {
       // CNT == CMP at `cycle`; one tick later it restarts from 0
       this.baseCnt = 0;
@@ -131,8 +141,8 @@ export class SysTick implements Peripheral {
         const swieBefore = (this.ctlr & SWIE) !== 0;
         this.ctlr = value & (SWIE | STRE | STCLK | STIE | STE);
         // SWIE is a level: manual 4.2 "after entering the software interrupt, software must clear it, otherwise it is triggered continuously"
-        if ((this.ctlr & SWIE) !== 0) this.pfic.setPending(Irq.SWI);
-        else if (swieBefore) this.pfic.clearPending(Irq.SWI);
+        if ((this.ctlr & SWIE) !== 0) this.pfic.setPending(this.swIrq);
+        else if (swieBefore) this.pfic.clearPending(this.swIrq);
         this.baseCycle = this.ctx.cpu.cycles;
         this.schedule();
         break;

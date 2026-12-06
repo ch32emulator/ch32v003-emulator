@@ -23,10 +23,10 @@ import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
-import type { Gpio, PortName } from './gpio';
+import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
 import type { StateArchive } from '../snapshot/state';
@@ -75,13 +75,6 @@ const CCR_MASK = 0xfff;
 const DUTY = 1 << 14;
 const FS = 1 << 15;
 
-/** SCL, SDA by mapping (TRM 7.3.2.1). */
-const PINS: ReadonlyArray<readonly [readonly [PortName, number], readonly [PortName, number]]> = [
-  [['C', 2], ['C', 1]],
-  [['D', 1], ['D', 0]],
-  [['C', 5], ['C', 6]],
-  [['C', 5], ['C', 6]],
-];
 
 /**
  * Cycles of PCLK1 between an edge on SDA / SCL and the reaction of the peripheral to it (input filter and synchronizer; A-042). The
@@ -150,9 +143,9 @@ const enum S {
 }
 
 export class I2c extends Peripheral32 implements SensitiveSource {
-  readonly name = 'I2C1';
-  readonly base = 0x40005400;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private ctlr1 = 0;
   private ctlr2 = 0;
@@ -219,10 +212,12 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
     private readonly afio: Afio,
-    private readonly ports: Readonly<Record<PortName, Gpio>>,
-    private readonly apb1enr: () => number,
+    private readonly def: PeriphDesc,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     const s = ctx.sched;
     s.setHandler(EventKind.I2C1_RUN, (cycle, _t, phase) => this.onMaster(cycle, phase));
     s.setHandler(EventKind.I2C1_ACT, (cycle, _t, p) => this.onAction(cycle, p & 15, p >>> 4));
@@ -235,8 +230,8 @@ export class I2c extends Peripheral32 implements SensitiveSource {
 
   // ------------------------------------------------------------------ pins
 
-  private pinOf(k: 0 | 1, remap = this.remap): readonly [PortName, number] {
-    return PINS[remap]![k];
+  private pinOf(k: 0 | 1, remap = this.remap): Pin {
+    return this.def.pins[k === 0 ? 'SCL' : 'SDA']![remap]!;
   }
   private netOf(k: 0 | 1): Net {
     const [p, i] = this.pinOf(k);
@@ -245,22 +240,22 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   /** Pull line k (0 SCL, 1 SDA) low or release it, at board time `timeNs` (default: the time of the current access). */
   private line(k: 0 | 1, low: boolean, timeNs?: number): void {
     const [p, i] = this.pinOf(k);
-    this.ports[p].setAfLevel(i, low ? 0 : -1, timeNs);
+    this.ctx.ports[p].setAfLevel(i, low ? 0 : -1, timeNs);
   }
   private claimPins(remap: number, level: -1 | 1): void {
     for (const k of [0, 1] as const) {
       const [p, i] = this.pinOf(k, remap);
-      this.ports[p].setAfIdle(i, level);
+      this.ctx.ports[p].setAfIdle(i, level);
     }
   }
   private applyRemap(): void {
-    const remap = this.afio.i2c1Remap;
+    const remap = this.afio.mapping(this.def);
     if (remap === this.remap) return;
     if ((this.ctlr1 & PE) !== 0 && (this.mPhase !== M.IDLE || this.sState !== S.IDLE)) this.ctx.warn('W-I2C', 'I2C1: the pins were remapped during a transfer: the transfer goes on on the new pins');
     this.advanceToNow();
     for (const k of [0, 1] as const) {
       const [p, i] = this.pinOf(k);
-      this.ports[p].setAfLevel(i, -1);
+      this.ctx.ports[p].setAfLevel(i, -1);
     }
     this.claimPins(this.remap, -1);
     this.remap = remap;
@@ -1115,16 +1110,16 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   private updateIrq(): void {
     this.dma?.poke();
     const ev = this.evLevel();
-    if (ev && !this.irqEv) this.pfic.setPending(Irq.I2C1_EV);
+    if (ev && !this.irqEv) this.pfic.setPending(this.def.irq['EV']!);
     this.irqEv = ev;
     const er = this.erLevel();
-    if (er && !this.irqEr) this.pfic.setPending(Irq.I2C1_ER);
+    if (er && !this.irqEr) this.pfic.setPending(this.def.irq['ER']!);
     this.irqEr = er;
   }
 
   onInterruptReturn(irq: number): void {
-    if (irq === Irq.I2C1_EV) this.irqEv = false;
-    else if (irq === Irq.I2C1_ER) this.irqEr = false;
+    if (irq === this.def.irq['EV']!) this.irqEv = false;
+    else if (irq === this.def.irq['ER']!) this.irqEr = false;
     else return;
     this.updateIrq();
   }
@@ -1164,7 +1159,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   }
 
   private checkClock(): void {
-    if ((this.apb1enr() & (1 << 21)) !== 0) return; // I2C1EN (TRM 3.4.8)
+    if (this.ctx.clockOn(this.def)) return; // I2C1EN (TRM 3.4.8)
     this.ctx.warn('W-CLK', 'I2C1 accessed while its clock is disabled (RCC_APB1PCENR.I2C1EN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
@@ -1337,7 +1332,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.softReset();
     this.irqEv = false;
     this.irqEr = false;
-    const remap = this.afio.i2c1Remap;
+    const remap = this.afio.mapping(this.def);
     if (remap !== this.remap) this.claimPins(this.remap, -1);
     this.remap = remap;
     // the lines of the current mapping are released (open drain: high through the pull-up of the board)

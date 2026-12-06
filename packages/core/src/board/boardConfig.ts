@@ -9,11 +9,14 @@ import type { BoardConfig } from './board';
 import type { ProfileName } from './profiles';
 import { VARIATION_ITEMS } from './variations';
 import type { VariationsSpec } from './variations';
+import { partNames, partOf } from '../chips';
 
-export const BOARD_FORMAT_VERSION = 1;
+export const BOARD_FORMAT_VERSION = 2;
 
 export interface ChipSpec {
   readonly id: string;
+  /** Part: the chip and its package (§5.13.2, since format version 2); default `CH32V003F4P6`. */
+  readonly part?: string;
   readonly name?: string;
   /** Path of the firmware (ELF), resolved by the host application relative to the board file. */
   readonly firmware?: string;
@@ -38,7 +41,7 @@ export interface NetSpec {
 }
 
 export interface BoardSpec {
-  readonly formatVersion: 1;
+  readonly formatVersion: typeof BOARD_FORMAT_VERSION;
   readonly name?: string;
   readonly profile?: ProfileName;
   readonly seed?: number;
@@ -68,21 +71,14 @@ export class BoardConfigError extends Error {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const PIN = /^P([ACD])([0-7])$/;
-
-/** Does the pin exist on the CH32V003F4P6 (PA1–PA2, PC0–PC7, PD0–PD7)? */
-export function isValidPin(name: string): boolean {
-  const m = PIN.exec(name);
-  if (!m) return false;
-  return m[1] !== 'A' || m[2] === '1' || m[2] === '2';
-}
-
 /** Validate untrusted data and return the typed specification; any problem is an error with a precise message. */
 export function parseBoardJson(data: unknown): BoardSpec {
   const raw: unknown = typeof data === 'string' ? JSON.parse(data) : data;
   if (!isObj(raw)) throw new BoardConfigError('the root must be an object');
-  if (raw['formatVersion'] !== BOARD_FORMAT_VERSION) {
-    throw new BoardConfigError(`unsupported formatVersion ${String(raw['formatVersion'])} (this version reads ${BOARD_FORMAT_VERSION})`);
+  // version 1 (before M20) is version 2 without `part`: it stays readable for ever (ZADANI.md §1.2 bod 6)
+  const version = raw['formatVersion'];
+  if (version !== 1 && version !== BOARD_FORMAT_VERSION) {
+    throw new BoardConfigError(`unsupported formatVersion ${String(version)} (this version reads 1 and ${BOARD_FORMAT_VERSION})`);
   }
   const chipsRaw = raw['chips'];
   if (!Array.isArray(chipsRaw) || chipsRaw.length < 1) throw new BoardConfigError('"chips" must be a non-empty array');
@@ -93,6 +89,11 @@ export function parseBoardJson(data: unknown): BoardSpec {
     if (typeof id !== 'string' || !ID.test(id)) throw new BoardConfigError(`chips[${k}].id must be a name (letters, digits, - and _)`);
     if (ids.has(id)) throw new BoardConfigError(`duplicate id "${id}"`);
     ids.add(id);
+    const part = c['part'];
+    if (part !== undefined) {
+      if (version === 1) throw new BoardConfigError(`chip "${id}": "part" needs formatVersion 2`);
+      if (typeof part !== 'string' || !partNames().includes(part)) throw new BoardConfigError(`chip "${id}": unknown part "${String(part)}" (known: ${partNames().join(', ')})`);
+    }
     const timing = c['timing'];
     if (timing !== undefined && timing !== 'instruction' && timing !== 'calibrated') throw new BoardConfigError(`chip "${id}": timing must be "instruction" or "calibrated"`);
     const port = c['gdbPort'];
@@ -171,8 +172,11 @@ export function parseBoardJson(data: unknown): BoardSpec {
       if (dot <= 0) throw new BoardConfigError(`net "${id}": "${ref}" is not of the form owner.pin`);
       const owner = ref.slice(0, dot);
       const pin = ref.slice(dot + 1);
-      if (chips.some((c) => c.id === owner)) {
-        if (!isValidPin(pin)) throw new BoardConfigError(`net "${id}": chip "${owner}" has no pin "${pin}" (PA1–PA2, PC0–PC7, PD0–PD7)`);
+      const chip = chips.find((c) => c.id === owner);
+      if (chip !== undefined) {
+        const part = partOf(chip.part);
+        if (!part.hasGpio(pin)) throw new BoardConfigError(`net "${id}": chip "${owner}" has no pin "${pin}" (${part.gpioText()})`);
+        if (part.pinOf(pin) === null) throw new BoardConfigError(`net "${id}": ${pin} is not brought out in the package ${part.package.name} of the ${part.name} (chip "${owner}")`);
       } else {
         const comp = components.find((c) => c.id === owner);
         if (!comp) throw new BoardConfigError(`net "${id}": "${owner}" is neither a chip nor a component`);
@@ -195,7 +199,7 @@ export function parseBoardJson(data: unknown): BoardSpec {
   if (scheduler !== undefined && scheduler !== 'causal' && scheduler !== 'lockstep') throw new BoardConfigError('scheduler must be "causal" or "lockstep"');
   const reverse = parseReverse(raw['reverse']);
   return {
-    formatVersion: 1,
+    formatVersion: BOARD_FORMAT_VERSION,
     ...(typeof raw['name'] === 'string' ? { name: raw['name'] } : {}),
     ...(profile !== undefined ? { profile: profile as ProfileName } : {}),
     ...(seed !== undefined ? { seed: seed as number } : {}),
@@ -241,6 +245,7 @@ function parseVariations(v: unknown): VariationsSpec | undefined {
 export function chipSpecToMachineConfig(c: ChipSpec): MachineConfig {
   return {
     chipId: c.id,
+    ...(c.part !== undefined ? { part: c.part } : {}),
     ...(c.clock !== undefined ? { clock: c.clock } : {}),
     ...(c.uid !== undefined ? { uid: c.uid } : {}),
     ...(c.timing !== undefined ? { timing: { model: c.timing } } : {}),

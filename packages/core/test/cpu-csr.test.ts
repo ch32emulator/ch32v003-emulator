@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CSR, MARCHID_VALUE, MISA_VALUE } from '../src/cpu/csr';
+import { CSR } from '../src/cpu/csr';
 import { Cause } from '../src/cpu/csr';
 import { addi, csrrc, csrrci, csrrs, csrrsi, csrrw, csrrwi, ebreak, encode, li } from './helpers/asm';
 import { Op } from '../src/cpu/ops';
 import { loadWords, makeRig, reg, runProgram } from './helpers/harness';
+
+const MISA_VALUE = 0x4080_0014; // manual chapter 7.2
+const MARCHID_VALUE = 0xdc68_d841; // manual
 
 describe('CSR access (ZADANI.md §5.8)', () => {
   it('reset values / identification registers', () => {

@@ -28,10 +28,10 @@ import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
-import type { Gpio, PortName } from './gpio';
+import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
 import type { StateArchive } from '../snapshot/state';
@@ -77,9 +77,6 @@ const CTSE = 1 << 9;
 const RTSE = 1 << 8;
 const IREN = 1 << 1;
 
-/** Pins by remap: TX and RX (TRM 7.3.2.1). */
-const TX_PINS: ReadonlyArray<readonly [PortName, number]> = [['D', 5], ['D', 0], ['D', 6], ['C', 0]];
-const RX_PINS: ReadonlyArray<readonly [PortName, number]> = [['D', 6], ['D', 1], ['D', 5], ['C', 1]];
 /** The highest HCLK the lookahead is computed for (a lower bound of a duration in ns uses the fastest clock, 48 MHz + HSI tolerance). */
 const MAX_HCLK_HZ = 50_000_000;
 
@@ -92,9 +89,9 @@ const enum Rx {
 }
 
 export class Usart extends Peripheral32 implements SensitiveSource {
-  readonly name = 'USART1';
-  readonly base = 0x40013800;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private statr = STATR_RESET;
   private datar = 0; // receive data register (read side)
@@ -134,10 +131,12 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
     private readonly afio: Afio,
-    private readonly ports: Readonly<Record<PortName, Gpio>>,
-    private readonly apb2enr: () => number,
+    private readonly def: PeriphDesc,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     const s = ctx.sched;
     s.setHandler(EventKind.USART_TX_BIT, (cycle, bit) => this.onTxBit(cycle, bit));
     s.setHandler(EventKind.USART_TX_END, (cycle) => this.onTxEnd(cycle));
@@ -150,22 +149,22 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   // ------------------------------------------------------------------ pins
 
   private rxNet(): Net | null {
-    const [port, pin] = RX_PINS[this.remap]!;
+    const [port, pin] = this.def.pins['RX']![this.remap]!;
     return this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
   }
 
-  private txPin(): readonly [PortName, number] {
-    return TX_PINS[this.remap]!;
+  private txPin(): Pin {
+    return this.def.pins['TX']![this.remap]!;
   }
 
   /** The TX pin of the current mapping idles high; the pin of the previous mapping is released. */
   private drive(level: 0 | 1 | -1, timeNs?: number, remap = this.remap): void {
-    const [port, pin] = TX_PINS[remap]!;
-    this.ports[port].setAfLevel(pin, level, timeNs);
+    const [port, pin] = this.def.pins['TX']![remap]!;
+    this.ctx.ports[port].setAfLevel(pin, level, timeNs);
   }
 
   private applyRemap(): void {
-    const remap = this.afio.usart1Remap;
+    const remap = this.afio.mapping(this.def);
     if (remap === this.remap) return;
     this.advanceRxToNow();
     this.drive(-1, undefined, this.remap);
@@ -175,7 +174,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   }
 
   private currentTxLevel(): number {
-    return this.ports[this.txPin()[0]].afLevelOf(this.txPin()[1]);
+    return this.ctx.ports[this.txPin()[0]].afLevelOf(this.txPin()[1]);
   }
 
   // ----------------------------------------------------------- frame format
@@ -510,13 +509,13 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   private updateIrq(): void {
     this.dma?.poke();
     const h = this.irqLevel();
-    if (h && !this.irqHigh) this.pfic.setPending(Irq.USART1);
+    if (h && !this.irqHigh) this.pfic.setPending(this.def.irq['GLOBAL']!);
     this.irqHigh = h;
   }
 
   /** `mret` left interrupt `irq`: a flag that is still set requests it again (level-sensitive). */
   onInterruptReturn(irq: number): void {
-    if (irq !== Irq.USART1) return;
+    if (irq !== this.def.irq['GLOBAL']!) return;
     this.irqHigh = false;
     this.updateIrq();
   }
@@ -581,7 +580,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   }
 
   private checkClock(): void {
-    if ((this.apb2enr() & (1 << 14)) !== 0) return; // USART1EN (TRM 3.4.7)
+    if (this.ctx.clockOn(this.def)) return; // USARTxEN (TRM 3.4.7)
     this.ctx.warn('W-CLK', 'USART1 accessed while its clock is disabled (RCC_APB2PCENR.USART1EN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }

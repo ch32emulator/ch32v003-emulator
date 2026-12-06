@@ -23,8 +23,8 @@ import { BoundaryDriver } from '../nets/drivers';
 import { Drive } from '../nets/history';
 import { NetSet, historyOf } from '../nets/netset';
 import type { Net } from '../nets/netset';
-import { PORT_PINS } from '../peripherals/gpio';
-import type { PinMode, PortName } from '../peripherals/gpio';
+import type { PinMode } from '../peripherals/gpio';
+import { partOf } from '../chips';
 import { runCausal } from './causal';
 import { cutLimitNs } from './lockstep';
 import type { CausalOptions, CausalStats } from './causal';
@@ -168,6 +168,10 @@ export interface PinView {
   readonly floating: boolean;
   readonly short: boolean;
   readonly net: string;
+  /** Number of the pin of the package, or null: the GPIO is not brought out (§5.13.3). */
+  readonly lead: string | null;
+  /** Other GPIO bonded to the same pin of the package. */
+  readonly shared: readonly string[];
   /** What the UI forces on the pin. */
   readonly forced: PinDrive;
 }
@@ -263,6 +267,7 @@ export class Board {
     this.firmware = config.chips.map(() => null);
     const chipIds = config.chips.map((c, index) => c.chipId ?? `chip${index}`);
     const specs = config.components ?? [];
+    const parts = config.chips.map((c) => partOf(c.part));
     // 1. nets of the configuration; every member pin is assigned before the chips create their drivers
     const memberOfComponent = new Map<string, Net>();
     for (const n of config.nets ?? []) {
@@ -272,20 +277,38 @@ export class Board {
         const owner = ref.slice(0, dot);
         const pin = ref.slice(dot + 1);
         const ci = chipIds.indexOf(owner);
-        if (ci >= 0) this.nets.assignPin(ci, pin, net);
-        else memberOfComponent.set(ref, net);
+        if (ci >= 0) {
+          const part = parts[ci]!;
+          if (!part.hasGpio(pin)) throw new Error(`net "${n.id}": chip "${owner}" (${part.name}) has no pin "${pin}" (${part.gpioText()})`);
+          const lead = part.pinOf(pin);
+          if (lead === null) throw new Error(`net "${n.id}": ${pin} of the ${part.chip.family} is not brought out in the package ${part.package.name} (${part.name}, chip "${owner}")`);
+          // all GPIO bonded to one pin of the package are on the net of that pin (§5.13.3)
+          for (const g of lead.gpio) {
+            const other = this.nets.assignedNet(ci, g);
+            if (other !== undefined && other !== net) throw new Error(`net "${n.id}": ${owner}.${pin} is on pin ${lead.number} (${lead.gpio.join(' + ')}) of the ${part.name}, which is already on the net "${other.name}"`);
+            this.nets.assignPin(ci, g, net);
+          }
+        } else memberOfComponent.set(ref, net);
       }
     }
+    // pins of a package with several GPIO that no net of the board uses are a net of their own
+    parts.forEach((part, ci) => {
+      for (const lead of part.package.pins) {
+        if (lead.gpio.length < 2 || this.nets.assignedNet(ci, lead.gpio[0]!) !== undefined) continue;
+        const net = this.nets.addNet(`chip${ci}.pin${lead.number}`);
+        for (const g of lead.gpio) this.nets.assignPin(ci, g, net);
+      }
+    });
     // 2. chips (they attach their pin drivers to the nets)
     this.variations = resolveVariations(PROFILES[this.profile].variations, config.variations);
     this.chips = config.chips.map((c, index) => {
       // HSI of the chip: drawn once at power-on unless the configuration fixes it (explicit settings win)
       let chip = c;
-      const nominal = (c.clock?.hsiHz ?? 24_000_000);
-      if (this.variations.items.hsi && c.clock?.hsiHz === undefined) chip = { ...c, clock: { ...c.clock, hsiHz: drawHsiHz(this.seed, index, this.variations.hsiRange) } };
+      const nominal = c.clock?.hsiHz ?? parts[index]!.chip.clock.hsiHz;
+      if (this.variations.items.hsi && c.clock?.hsiHz === undefined) chip = { ...c, clock: { ...c.clock, hsiHz: drawHsiHz(this.seed, index, this.variations.hsiRange, nominal) } };
       // HSE of the chip: `clock.hseHz` is the NOMINAL frequency of the crystal; the actual one is drawn once at power-on within `clock.hseTolerancePpm` (§6.8, M14).
       // The tolerance 0 or the item off gives the nominal frequency exactly. Only a chip WITH an oscillator (`hseAvailable`) has a crystal to draw (and to log).
-      const hseNominal = c.clock?.hseHz ?? 24_000_000;
+      const hseNominal = c.clock?.hseHz ?? parts[index]!.chip.clock.hseHz;
       const hseTol = c.clock?.hseTolerancePpm ?? HSE_TOLERANCE_PPM;
       const hseDrawn = this.variations.items.hse && c.clock?.hseAvailable === true;
       if (hseDrawn) chip = { ...chip, clock: { ...chip.clock, hseHz: drawHseHz(this.seed, index, hseTol, hseNominal) } };
@@ -858,8 +881,8 @@ export class Board {
   /** Force a pin from the UI (`1` / `0` drive it strongly, `z` lets go), a stimulus that changes at batch boundaries (§6.6, §7.1). */
   forcePin(chipId: string, pin: string, drive: PinDrive): void {
     const chip = this.chip(chipId);
-    const m = /^P([ACD])([0-7])$/.exec(pin);
-    if (!m || (PORT_PINS[m[1] as PortName] & (1 << Number(m[2]))) === 0) throw new Error(`chip "${chipId}" has no pin "${pin}"`);
+    if (!chip.part.hasGpio(pin)) throw new Error(`chip "${chipId}" has no pin "${pin}"`);
+    if (chip.part.pinOf(pin) === null) throw new Error(`${pin} of chip "${chipId}" is not brought out in the package ${chip.part.package.name} (${chip.part.name})`);
     this.record({ chipId, kind: 'pin', pin, drive });
     this.driveStimulus(chip, pin, drive);
   }
@@ -890,13 +913,13 @@ export class Board {
   netList(): Array<{ name: string; members: string[] }> {
     const members = new Map<string, string[]>();
     for (const [i, chip] of this.chips.entries()) {
-      for (const port of ['A', 'C', 'D'] as const) {
+      for (const g of chip.ports) {
         for (let k = 0; k < 8; k++) {
-          const net = chip.gpio[port].netOf(k);
-          if (!net) continue;
+          const net = g.netOf(k);
+          if (!net || chip.part.pinOf(`P${g.port}${k}`) === null) continue; // (a GPIO that is not brought out is on no net of the board)
           let a = members.get(net.name);
           if (!a) members.set(net.name, (a = []));
-          a.push(`${this.chipIdOf(i)}.P${port}${k}`);
+          a.push(`${this.chipIdOf(i)}.P${g.port}${k}`);
         }
       }
     }
@@ -914,8 +937,8 @@ export class Board {
     const from = Math.max(0, t - 50_000_000); // LED brightness: fraction of the last 50 ms spent high
     const chips = this.chips.map((chip) => {
       const pins: PinView[] = [];
-      for (const port of ['A', 'C', 'D'] as const) {
-        const g = chip.gpio[port];
+      for (const g of chip.ports) {
+        const port = g.port;
         for (let i = 0; i < 8; i++) {
           const net = g.netOf(i);
           if (!net) continue;
@@ -929,6 +952,8 @@ export class Board {
             floating: ((code >> 1) & 1) !== 0,
             short: ((code >> 1) & 2) !== 0,
             net: net.name,
+            lead: chip.part.pinOf(pin)?.number ?? null,
+            shared: chip.part.pinOf(pin)?.gpio.filter((x) => x !== pin) ?? [],
             forced: !f || f.state === Drive.Z ? 'z' : f.state === Drive.LOW ? '0' : '1',
           });
         }

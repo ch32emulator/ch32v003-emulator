@@ -23,10 +23,6 @@ export const CSR = {
   MHARTID: 0xf14,
 } as const;
 
-/** misa reset value: RV32 + C + E + X (manual chapter 7.2, 0x40800014). Writes are ignored. */
-export const MISA_VALUE = 0x4080_0014;
-/** marchid for QingKe V2A: "WCH-V2A" (manual chapter 7.2, 0xDC68D841). */
-export const MARCHID_VALUE = 0xdc68_d841;
 /**
  * mimpid / mvendorid / mhartid: values not given in the manual → 0 (A-007).
  * Note: the field reset values of Table 7-4 (mimpid) would compose to 0xDC688001;

@@ -322,7 +322,7 @@ describe('board.json', () => {
   });
 
   it.each([
-    [{ ...GOOD, formatVersion: 2 }, /unsupported formatVersion/],
+    [{ ...GOOD, formatVersion: 3 }, /unsupported formatVersion/],
     [{ ...GOOD, chips: [] }, /non-empty/],
     [{ ...GOOD, nets: [{ id: 'X', pins: ['chip0.PA0'] }] }, /no pin "PA0"/],
     [{ ...GOOD, nets: [{ id: 'X', pins: ['ghost.PD3'] }] }, /neither a chip nor a component/],

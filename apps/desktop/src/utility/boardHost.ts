@@ -15,7 +15,7 @@ export function loadSessionText(text: string): LoadedBoard {
   const board = Board.fromSession(session, { reverse: true });
   return {
     board,
-    spec: { formatVersion: 1, chips: [], components: [], nets: [] },
+    spec: { formatVersion: 2, chips: [], components: [], nets: [] },
     firmware: new Map(session.chips.filter((c) => c.firmware.name !== '').map((c) => [c.id, c.firmware.name])),
     gdbPorts: new Map(),
   };

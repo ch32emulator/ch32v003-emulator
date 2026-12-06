@@ -2,7 +2,7 @@
 // (reads through `peek`, no side effects), breakpoints (a flag in the decode cache), step, halt, resume
 // and reset with optional halt. Every change a debugger makes is reported to `journal` so the board can
 // record it in the input journal (ZADANI.md §7.1).
-import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from '../bus/memmap';
+import { flashOffset, ramOffset } from '../bus/memmap';
 import { CpuState, HaltReason } from '../cpu/cpu';
 import { CSR } from '../cpu/csr';
 import type { Machine, RunResult } from '../machine';
@@ -96,12 +96,12 @@ export class ChipDebug {
     addr >>>= 0;
     const end = addr + bytes.length;
     const bus = this.m.bus;
-    const ro = (addr - RAM_BASE) >>> 0;
-    const fo = addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0;
-    if (ro < RAM_SIZE && ro + bytes.length <= RAM_SIZE) {
+    const ro = ramOffset(bus.mem, addr);
+    const fo = flashOffset(bus.mem, addr);
+    if (ro >= 0 && ro + bytes.length <= bus.ram8.length) {
       bus.writeRamDirect(ro, bytes);
       this.journal?.({ kind: 'writeMemory', addr, bytes: bytes.slice() });
-    } else if (fo < FLASH_SIZE && fo + bytes.length <= FLASH_SIZE) {
+    } else if (fo >= 0 && fo + bytes.length <= bus.flash8.length) {
       if (!this.halted) throw new DebugError('flash can be written by the debugger only while the chip is halted');
       bus.writeFlashDirect(fo, bytes);
       this.journal?.({ kind: 'flashWrite', addr, bytes: bytes.slice() });
@@ -138,8 +138,7 @@ export class ChipDebug {
           this.resetChip({ halt: e.halt });
           break;
         case 'flashWrite': {
-          const addr = e.addr >>> 0;
-          this.m.bus.writeFlashDirect(addr < FLASH_SIZE ? addr : (addr - FLASH_BASE) >>> 0, e.bytes);
+          this.m.bus.writeFlashDirect(flashOffset(this.m.bus.mem, e.addr >>> 0), e.bytes);
           break;
         }
       }

@@ -18,6 +18,7 @@ import { INTSYSCR_INESTEN } from '../cpu/csr';
 import type { ChipContext } from './context';
 import { applyState, describeState } from '../snapshot/state';
 import type { StateArchive, StateObject } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
 const IRQS = 256;
 const WORDS = IRQS / 32;
@@ -32,9 +33,9 @@ const SCTLR_SETEVENT = 1 << 5;
 const SCTLR_SYSRESET = 0x8000_0000;
 
 export class Pfic implements Peripheral {
-  readonly name = 'PFIC';
-  readonly base = 0xe000e000;
-  readonly size = 0x1000;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private enabled = new Uint32Array(WORDS);
   private pending = new Uint32Array(WORDS);
@@ -48,7 +49,13 @@ export class Pfic implements Peripheral {
   /** Interrupts being served, innermost last (at most 2 with nesting). */
   private levels: number[] = [];
 
-  constructor(private readonly ctx: ChipContext) {
+  constructor(
+    private readonly ctx: ChipContext,
+    def: PeriphDesc,
+  ) {
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     this.reset();
   }
 

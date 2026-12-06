@@ -75,6 +75,11 @@ export class NetSet {
     return n;
   }
 
+  /** The net a chip pin was placed on, if any. */
+  assignedNet(chipIndex: number, pinName: string): Net | undefined {
+    return this.pinNets.get(`${chipIndex}.${pinName}`);
+  }
+
   /** Place a chip pin on an existing net (board configuration); must happen before the pin is first used. */
   assignPin(chipIndex: number, pinName: string, net: Net): void {
     const key = `${chipIndex}.${pinName}`;

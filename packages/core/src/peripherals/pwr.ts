@@ -24,6 +24,7 @@ import type { FlashRegs } from './flashreg';
 import type { Pfic } from './pfic';
 import type { Rcc } from './rcc';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
 const PDDS = 1 << 1;
 const PVDE = 1 << 4;
@@ -45,9 +46,9 @@ const PVD_THRESHOLDS: ReadonlyArray<readonly [number, number]> = [
 const AWU_DIVIDER = [1, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 0x2800, 0xf000] as const;
 
 export class Pwr extends Peripheral32 {
-  readonly name = 'PWR';
-  readonly base = 0x40007000;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private ctlr = 0;
   private awucsr = 0;
@@ -59,6 +60,7 @@ export class Pwr extends Peripheral32 {
 
   constructor(
     private readonly ctx: ChipContext,
+    def: PeriphDesc,
     private readonly pfic: Pfic,
     private readonly exti: Exti,
     private readonly rcc: Rcc,
@@ -67,6 +69,9 @@ export class Pwr extends Peripheral32 {
     private readonly activity: () => string[],
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     ctx.sched.setHandler(EventKind.AWU_EVENT, () => this.onAwu());
     ctx.cpu.sleepHook = () => this.onSleep();
   }

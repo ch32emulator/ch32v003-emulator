@@ -46,7 +46,7 @@ describe('the drawn values stay in the documented ranges', () => {
       let min = Infinity;
       let max = -Infinity;
       for (let seed = 0; seed < 2000; seed++) {
-        const hz = drawHsiHz(seed, 0, range);
+        const hz = drawHsiHz(seed, 0, range, 24_000_000);
         const ppm = ((hz - 24_000_000) * 1e6) / 24_000_000;
         expect(ppm).toBeGreaterThanOrEqual(lo - 1);
         expect(ppm).toBeLessThanOrEqual(hi + 1);

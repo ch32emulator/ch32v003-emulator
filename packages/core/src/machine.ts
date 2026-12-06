@@ -4,7 +4,10 @@
 import { WarningLog } from './assumptions';
 import type { WarningRecord } from './assumptions';
 import { Bus, BusStatus } from './bus/bus';
-import { FLASH_BASE, FLASH_SIZE, RAM_SIZE } from './bus/memmap';
+import { flashOffset } from './bus/memmap';
+import type { Peripheral } from './bus/peripheral';
+import { partOf } from './chips';
+import type { PartDesc, PeriphDesc } from './chips';
 import { Cpu, CpuState, HaltReason, StopReason } from './cpu/cpu';
 import type { CpuSnapshot } from './cpu/cpu';
 import { StateImager } from './snapshot/pages';
@@ -13,25 +16,24 @@ import { StateWriter, applyState, describeState, schemaText } from './snapshot/s
 import type { StateArchive, StateObject, Stateful } from './snapshot/state';
 import { fingerprint } from './util/hash';
 import type { HistoryState } from './nets/history';
-import { runCal } from './cpu/cpuDispatchCal';
-import { runFast } from './cpu/cpuDispatchFast';
+import { DISPATCH } from './cpu/dispatch';
 import { parseElf } from './loader/elf';
 import type { LoadedElf } from './loader/elf';
 import { ChipDebug } from './debug/chipDebug';
 import { DEFAULT_DEBUG_HOST_DELAY_CYCLES, DebugModule } from './peripherals/debugmod';
-import { EventKind, Irq } from './peripherals/context';
+import { EventKind } from './peripherals/context';
 import type { ChipContext } from './peripherals/context';
 import { Afio } from './peripherals/afio';
 import { Esig } from './peripherals/esig';
 import { Exti } from './peripherals/exti';
 import { Exten } from './peripherals/exten';
 import { Gpio } from './peripherals/gpio';
-import type { PortName } from './peripherals/gpio';
+import type { Ports } from './peripherals/gpio';
 import { NetSet } from './nets/netset';
 import type { SensitiveInput } from './nets/sensitive';
 import { FlashRegs } from './peripherals/flashreg';
 import { Pfic } from './peripherals/pfic';
-import { DEFAULT_CLOCK, Rcc } from './peripherals/rcc';
+import { Rcc } from './peripherals/rcc';
 import type { ClockConfig } from './peripherals/rcc';
 import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
@@ -41,7 +43,7 @@ import { Mco } from './peripherals/mco';
 import { OptionBytes, SystemFlash } from './peripherals/optionbytes';
 import type { OptionBytesConfig } from './peripherals/optionbytes';
 import { Spi } from './peripherals/spi';
-import { Tim, TIM1_DEF, TIM2_DEF } from './peripherals/tim';
+import { Tim, TimDma } from './peripherals/tim';
 import { Dma } from './peripherals/dma';
 import { Iwdg, Wwdg } from './peripherals/watchdog';
 import { binSegment, parseIntelHex } from './loader/image';
@@ -61,10 +63,12 @@ export type RamInit = { readonly mode: 'zero' } | { readonly mode: 'fill'; reado
 
 export interface MachineConfig {
   chipId?: string;
+  /** The part (chip and package, ZADANI.md §5.13.2); default `CH32V003F4P6`. */
+  part?: string;
   /** Index of the chip on the board (draw source, default UID). */
   index?: number;
   strict?: boolean;
-  /** Decode XW (always true for the CH32V003). */
+  /** Override of the XW extension (tests); default: the core of the part. */
   xw?: boolean;
   /** A debugger is attached: `ebreak` halts, DMSTATUS_SENTINEL reads 0 (ZADANI.md §5.9, §8.1). */
   debuggerAttached?: boolean;
@@ -140,6 +144,28 @@ export class ChipImage {
   }
 }
 
+type Unit = Peripheral;
+
+/** What a peripheral may want to know about (a peripheral without a hook is not told). */
+interface Hooks {
+  onClockChange(): void;
+  onInterruptReturn(irq: number): void;
+  settle(toNs: number): void;
+}
+
+interface Receiver {
+  onRunStart(): void;
+  onLocalChange(): void;
+  settle(toNs: number): void;
+  unscannedNs(): number;
+  sensitiveInputs(): readonly SensitiveInput[];
+}
+
+/** Order in which the RCC reset registers act on the peripherals. */
+const RESET_BY_RCC_ORDER = ['tim', 'adc', 'wwdg', 'i2c', 'spi', 'pwr'] as const;
+/** Register offset and bit that tell that a peripheral of a type runs (TIM CEN, USART UE, ADC ADON, I2C PE, SPI SPE). */
+const RUNNING_BIT: ReadonlyArray<readonly [type: string, offset: number, mask: number]> = [['tim', 0, 1], ['usart', 0x0c, 1 << 13], ['adc', 0x08, 1], ['i2c', 0, 1], ['spi', 0, 1 << 6]];
+
 const RESET_KINDS = ['software', 'watchdog', 'wwdg', 'lowpower'] as const;
 const RESET_SOURCE = { software: 1, watchdog: 2, wwdg: 3, lowpower: 4 } as const;
 
@@ -174,8 +200,12 @@ export class Machine {
   readonly iwdg: Iwdg;
   readonly wwdg: Wwdg;
   readonly adc: Adc;
-  /** GPIO ports A, C, D (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
-  readonly gpio: Readonly<Record<PortName, Gpio>>;
+  /** GPIO ports by letter (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
+  readonly gpio: Ports;
+  /** The same ports as a list, in the order of the description. */
+  readonly ports: readonly Gpio[];
+  /** Chip and package this machine is built from (ZADANI.md §5.13). */
+  readonly part: PartDesc;
   /** The nets this chip is on: the board's, or a private set of one-pin nets for a lone chip. */
   readonly nets: NetSet;
   /** Draws of the variation mode (all nominal when it is off). */
@@ -191,6 +221,11 @@ export class Machine {
   private timeLimitNs: number | null = null;
 
   private readonly peripherals: ReadonlyArray<{ key: string; p: Stateful }>;
+  private onClock: ReadonlyArray<Pick<Hooks, 'onClockChange'>> = []; // (the RCC sets HCLK before the others exist)
+  /** Peripherals that look at input nets (§6.4). */
+  private readonly receivers: readonly Receiver[];
+  private readonly resetOrder: readonly Unit[];
+  private readonly resetOrder2: readonly Unit[];
   private readonly imager = new StateImager(this);
   private readonly ctx: ChipContext;
 
@@ -198,14 +233,17 @@ export class Machine {
     this.nets = shared.nets ?? new NetSet();
     this.config = { ...config, index: config.index ?? 0, seed: config.seed ?? 0 };
     this.warnings = new WarningLog();
-    this.bus = new Bus(this.warnings);
+    this.part = partOf(config.part);
+    const chip = this.part.chip;
+    this.bus = new Bus(chip.memory, this.warnings);
 
     const t = config.timing ?? { model: 'calibrated' };
-    this.timing = t.model === 'instruction' ? new InstructionTimingModel() : new CalibratedTimingModel(t.table === undefined ? defaultTimingTable() : validateTimingTable(t.table));
+    this.timing = t.model === 'instruction' ? new InstructionTimingModel() : new CalibratedTimingModel(t.table === undefined ? defaultTimingTable(chip.timingTable) : validateTimingTable(t.table), chip.memory);
 
-    this.cpu = new Cpu(this.bus, this.sched, this.timing, { fast: runFast, cal: runCal }, {
+    this.cpu = new Cpu(this.bus, this.sched, this.timing, DISPATCH[chip.core.name]!, {
+      core: chip.core,
       strict: config.strict ?? false,
-      xw: config.xw ?? true,
+      ...(config.xw !== undefined ? { xw: config.xw } : {}),
       haltOnEbreak: config.debuggerAttached ?? true,
       chipId: config.chipId,
     });
@@ -224,10 +262,14 @@ export class Machine {
       extiSyncTolerance: this.timing.extiSyncTolerance,
     });
     if (v.irqLatency === true) this.cpu.irqJitter = (cycle) => this.vary.irqExtraCycles(this.time.timeOf(cycle));
-    const clock: ClockConfig = { ...DEFAULT_CLOCK, ...config.clock };
+    const clock: ClockConfig = { ...chip.clock, hseAvailable: false, ...config.clock };
     // The time base starts with the reset HCLK, known only after the RCC exists: bootstrap with 1 Hz, fixed below.
     this.time = new TimeBase(1);
+    const ports: Partial<Record<string, Gpio>> = {};
     this.ctx = {
+      chip,
+      ports: ports as Ports,
+      clockOn: (def) => def.clock === null || this.rcc.enabled(def.clock),
       chipId: config.chipId,
       index: this.config.index,
       bus: this.bus,
@@ -238,15 +280,7 @@ export class Machine {
       strict: config.strict ?? false,
       setHclk: (hz) => {
         this.time.setFrequency(this.cpu.cycles, hz);
-        this.exti?.onClockChange(); // looks planned with the old time base must be moved
-        this.iwdg?.onClockChange();
-        this.wwdg?.onClockChange();
-        this.usart?.onClockChange();
-        this.i2c?.onClockChange();
-        this.spi?.onClockChange();
-        this.pwr?.onClockChange();
-        this.tim1?.onClockChange();
-        this.tim2?.onClockChange();
+        for (const u of this.onClock) u.onClockChange(); // looks planned with the old time base must be moved
         // a run that is limited by board time must end at the same instant under the new frequency
         if (this.timeLimitNs !== null) {
           this.cpu.runLimit = this.time.firstCycleAtOrAfter(this.timeLimitNs);
@@ -277,125 +311,116 @@ export class Machine {
       },
     };
 
-    this.pfic = new Pfic(this.ctx);
-    this.systick = new SysTick(this.ctx, this.pfic);
-    this.rcc = new Rcc(this.ctx, clock);
-    this.optionBytes = new OptionBytes(config.optionBytes);
-    this.flashRegs = new FlashRegs(this.ctx, this.optionBytes);
-    const apb2 = () => this.rcc.apb2pcenr;
-    this.gpio = { A: new Gpio(this.ctx, 'A', apb2), C: new Gpio(this.ctx, 'C', apb2), D: new Gpio(this.ctx, 'D', apb2) };
-    this.afio = new Afio(this.ctx, apb2);
-    this.exti = new Exti(this.ctx, this.pfic, this.afio, apb2);
-    this.usart = new Usart(this.ctx, this.pfic, this.afio, this.gpio, apb2);
-    this.i2c = new I2c(this.ctx, this.pfic, this.afio, this.gpio, () => this.rcc.apb1pcenr);
-    this.spi = new Spi(this.ctx, this.pfic, this.afio, this.gpio, apb2);
-    this.tim1 = new Tim(this.ctx, this.pfic, this.afio, this.gpio, () => (this.rcc.apb2pcenr & (1 << 11)) !== 0, TIM1_DEF);
-    this.tim2 = new Tim(this.ctx, this.pfic, this.afio, this.gpio, () => (this.rcc.apb1pcenr & 1) !== 0, TIM2_DEF);
+    // ---- the peripherals of the description, in an order in which each one finds what it needs
+    const built = new Map<PeriphDesc, Unit>();
+    const build = <T extends Unit>(type: string, make: (def: PeriphDesc) => T): T[] => {
+      const out = chip.peripherals.filter((d) => d.type === type).map((d) => {
+        const u = make(d);
+        built.set(d, u);
+        return u;
+      });
+      if (out.length === 0) throw new Error(`chip description ${chip.family}: no peripheral of type "${type}"`);
+      return out;
+    };
+    const one = <T extends Unit>(type: string, make: (def: PeriphDesc) => T): T => build(type, make)[0]!;
+    const { ctx } = this;
+    this.pfic = one('pfic', (d) => new Pfic(ctx, d));
+    this.systick = one('systick', (d) => new SysTick(ctx, d, this.pfic));
+    this.rcc = one('rcc', (d) => new Rcc(ctx, d, clock));
+    this.optionBytes = one('optionbytes', (d) => new OptionBytes(d, config.optionBytes));
+    this.flashRegs = one('flash', (d) => new FlashRegs(ctx, d, this.optionBytes));
+    this.ports = build('gpio', (d) => {
+      const g = new Gpio(ctx, d);
+      ports[g.port] = g;
+      return g;
+    });
+    this.gpio = ctx.ports;
+    this.afio = one('afio', (d) => new Afio(ctx, d));
+    this.exti = one('exti', (d) => new Exti(ctx, this.pfic, this.afio, d));
+    this.usart = one('usart', (d) => new Usart(ctx, this.pfic, this.afio, d));
+    this.i2c = one('i2c', (d) => new I2c(ctx, this.pfic, this.afio, d));
+    this.spi = one('spi', (d) => new Spi(ctx, this.pfic, this.afio, d));
+    const tims = build('tim', (d) => new Tim(ctx, this.pfic, this.afio, d));
+    this.tim1 = tims[0]!;
+    this.tim2 = tims[1]!;
     this.tim1.peer = this.tim2;
     this.tim2.peer = this.tim1;
-    this.dma = new Dma(this.ctx, this.pfic, () => (this.rcc.ahbpcenr & 1) !== 0);
-    this.adc = new Adc(this.ctx, this.pfic, apb2, () => (this.rcc.cfgr0Value >>> 11) & 31);
-    this.iwdg = new Iwdg(this.ctx);
+    this.dma = one('dma', (d) => new Dma(ctx, this.pfic, d));
+    this.adc = one('adc', (d) => new Adc(ctx, this.pfic, d, () => (this.rcc.cfgr0Value >>> 11) & 31));
+    this.iwdg = one('iwdg', (d) => new Iwdg(ctx, d));
     this.iwdg.onStart = () => this.rcc.forceLsi();
     this.rcc.pfic = this.pfic;
-    this.pwr = new Pwr(this.ctx, this.pfic, this.exti, this.rcc, this.flashRegs, () => this.runningPeripherals());
-    this.mco = new Mco(this.ctx, this.rcc, this.gpio.C);
-    this.wwdg = new Wwdg(this.ctx, this.pfic, () => (this.rcc.apb1pcenr & (1 << 11)) !== 0);
-    this.adc.dma = this.dma;
-    this.usart.dma = this.dma;
-    // requests of the peripherals to the DMA channels (TRM table 8-2; channels are 0-based here)
-    this.dma.levels[3]!.push(() => this.usart.dmaTxLevel());
-    this.dma.levels[4]!.push(() => this.usart.dmaRxLevel());
-    this.i2c.dma = this.dma;
-    this.dma.levels[5]!.push(() => this.i2c.dmaTxLevel());
-    this.dma.levels[6]!.push(() => this.i2c.dmaRxLevel());
-    this.spi.dma = this.dma;
-    this.dma.levels[1]!.push(() => this.spi.dmaRxLevel());
-    this.dma.levels[2]!.push(() => this.spi.dmaTxLevel());
-    // timers: DMA requests of TIM1 (CC1 → 2, CC2 → 3, CC3 → 6, CC4 / COM / TRIG → 4, UP → 5) and TIM2 (CC3 → 1, UP → 2, CC1 → 5, CC2 / CC4 → 7)
-    const t1 = [4, 1, 2, 5, 3, 3, 3]; // by `TimDma` source: UP, CC1, CC2, CC3, CC4, COM, TRIG → 0-based channel
-    const t2 = [1, 4, 6, 0, 6, -1, -1];
-    this.tim1.onDmaRequest = (src) => { const c = t1[src]!; if (c >= 0) this.dma.request(c); };
-    this.tim2.onDmaRequest = (src) => { const c = t2[src]!; if (c >= 0) this.dma.request(c); };
-    // timer events as triggers of the ADC
-    this.tim1.onTrigger = (src, cycle) => this.adc.onTimerTrigger(0, src, cycle);
-    this.tim2.onTrigger = (src, cycle) => this.adc.onTimerTrigger(1, src, cycle);
-    // RCC_APB2PRSTR.TIM1RST (bit 11) and RCC_APB1PRSTR.TIM2RST (bit 0) hold the timers in reset (TRM 3.4.4, 3.4.5)
-    this.rcc.resetListeners.push((a2, a1) => {
-      if ((a2 & (1 << 11)) !== 0) this.tim1.reset();
-      if ((a1 & 1) !== 0) this.tim2.reset();
-      if ((a2 & (1 << 9)) !== 0) this.adc.reset();
-      if ((a1 & (1 << 11)) !== 0) this.wwdg.reset();
-      if ((a1 & (1 << 21)) !== 0) this.i2c.reset(); // I2C1RST (TRM 3.4.5)
-      if ((a2 & (1 << 12)) !== 0) this.spi.reset(); // SPI1RST (TRM 3.4.4)
-      if ((a1 & (1 << 28)) !== 0) this.pwr.reset(); // PWRRST (TRM 3.4.5)
-    });
-    this.debugmod = new DebugModule(this.ctx);
+    this.pwr = one('pwr', (d) => new Pwr(ctx, d, this.pfic, this.exti, this.rcc, this.flashRegs, () => this.runningPeripherals()));
+    this.mco = new Mco(ctx, this.rcc);
+    this.wwdg = one('wwdg', (d) => new Wwdg(ctx, this.pfic, d));
+    this.debugmod = one('debugmod', (d) => new DebugModule(ctx, d));
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
     this.debugmod.onOutput = (cycle, bytes) => this.onDebugOutput?.(this.time.timeOf(cycle), bytes);
-    this.exten = new Exten();
+    this.exten = one('exten', (d) => new Exten(d));
     const idx = this.config.index;
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
-    this.esig = new Esig(FLASH_SIZE / 1024, uid);
+    this.esig = one('esig', (d) => new Esig(d, chip.memory.flash.size / 1024, uid));
+    build('sysflash', (d) => new SystemFlash(ctx, d));
 
-    for (const p of [this.pfic, this.systick, this.rcc, this.flashRegs, this.debugmod, this.exten, this.esig, this.afio, this.exti, this.usart, this.i2c, this.spi, this.optionBytes, new SystemFlash(this.ctx), this.pwr, this.tim1, this.tim2, this.dma, this.adc, this.iwdg, this.wwdg, this.gpio.A, this.gpio.C, this.gpio.D]) this.bus.addPeripheral(p);
-    this.peripherals = [
-      { key: 'pfic', p: this.pfic },
-      { key: 'systick', p: this.systick },
-      { key: 'rcc', p: this.rcc },
-      { key: 'flash', p: this.flashRegs },
-      { key: 'debugmod', p: this.debugmod },
-      { key: 'exten', p: this.exten },
-      { key: 'afio', p: this.afio },
-      { key: 'exti', p: this.exti },
-      { key: 'usart', p: this.usart },
-      { key: 'i2c', p: this.i2c },
-      { key: 'spi', p: this.spi },
-      { key: 'optionbytes', p: this.optionBytes },
-      { key: 'pwr', p: this.pwr },
-      { key: 'mco', p: this.mco },
-      { key: 'tim1', p: this.tim1 },
-      { key: 'tim2', p: this.tim2 },
-      { key: 'dma', p: this.dma },
-      { key: 'adc', p: this.adc },
-      { key: 'iwdg', p: this.iwdg },
-      { key: 'wwdg', p: this.wwdg },
-      { key: 'gpioA', p: this.gpio.A },
-      { key: 'gpioC', p: this.gpio.C },
-      { key: 'gpioD', p: this.gpio.D },
-    ];
+    const units = chip.peripherals.map((def) => {
+      const p = built.get(def);
+      if (p === undefined) throw new Error(`chip description ${chip.family}: this build has no peripheral of type "${def.type}" (${def.name})`);
+      return { def, p };
+    });
+    for (const u of units) this.bus.addPeripheral(u.p);
+    this.peripherals = [...units.map(({ def, p }) => ({ key: def.key, p })), { key: 'mco', p: this.mco }];
+
+    // ---- wiring: requests to the DMA channels (1-based in the description), timer events, peripheral resets
+    for (const { def, p } of units) {
+      const channel = (request: string): number => (def.dma[request] ?? 0) - 1;
+      if (p instanceof Usart || p instanceof I2c || p instanceof Spi) {
+        p.dma = this.dma;
+        this.dma.levels[channel('TX')]!.push(() => p.dmaTxLevel());
+        this.dma.levels[channel('RX')]!.push(() => p.dmaRxLevel());
+      } else if (p instanceof Adc) {
+        p.dma = this.dma;
+        p.dmaRequest = () => this.dma.request(channel('DATA'));
+      } else if (p instanceof Tim) {
+        const map = Object.keys(TimDma).map(channel); // by `TimDma` source
+        p.onDmaRequest = (src) => { const c = map[src]!; if (c >= 0) this.dma.request(c); };
+        const unit = def.params['unit']!;
+        p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(unit, src, cycle);
+      }
+    }
+    const resets = RESET_BY_RCC_ORDER.flatMap((type) => units.filter((u) => u.def.type === type && u.def.reset !== null));
+    this.rcc.resetListeners.push((apb2, apb1) => {
+      // the reset registers of the RCC hold a peripheral in reset (TRM 3.4.4, 3.4.5)
+      for (const { def, p } of resets) if ((((def.reset!.bus === 'APB2' ? apb2 : apb1) >>> def.reset!.bit) & 1) !== 0) p.reset();
+    });
+    // who is told what, in a fixed order: it decides the order of events planned for the same cycle
+    const having = <K extends keyof Hooks>(hook: K, types: readonly string[]): Array<Pick<Hooks, K>> =>
+      types.flatMap((type) => units.filter((u) => u.def.type === type).map((u) => u.p as unknown as Pick<Hooks, K>).filter((p) => p[hook] !== undefined));
+    this.onClock = having('onClockChange', ['exti', 'iwdg', 'wwdg', 'usart', 'i2c', 'spi', 'pwr', 'tim']);
+    const onReturn = having('onInterruptReturn', ['exti', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc', 'wwdg']);
+    this.receivers = having('settle', ['exti', 'usart', 'i2c', 'spi', 'tim']) as unknown as Receiver[];
+    this.resetOrder = ['exten', 'afio', 'exti'].flatMap((t) => units.filter((u) => u.def.type === t).map((u) => u.p));
+    this.resetOrder2 = ['gpio', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc'].flatMap((t) => units.filter((u) => u.def.type === t).map((u) => u.p));
 
     this.flashRegs.onLatency = (latency) => this.timing.setFlashLatency(latency);
     this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : source === RESET_SOURCE.wwdg ? 'wwdg' : source === RESET_SOURCE.lowpower ? 'lowpower' : 'software'));
     this.cpu.interruptAck = (n) => {
       this.pfic.onInterruptTaken(n);
-      if (n === Irq.SWI) this.systick.onSwiTaken();
+      if (n === this.systick.swIrq) this.systick.onSwiTaken();
     };
     this.cpu.mretHook = (n) => {
       const sleep = this.pfic.onMret(n);
-      if (n >= 0) {
-        this.exti.onInterruptReturn(n);
-        this.usart.onInterruptReturn(n);
-        this.i2c.onInterruptReturn(n);
-        this.spi.onInterruptReturn(n);
-        this.tim1.onInterruptReturn(n);
-        this.tim2.onInterruptReturn(n);
-        this.dma.onInterruptReturn(n);
-        this.adc.onInterruptReturn(n);
-        this.wwdg.onInterruptReturn(n);
-      }
+      if (n >= 0) for (const u of onReturn) u.onInterruptReturn(n);
       return sleep;
     };
-    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.onPinChange = () => {
-        this.exti.onLocalChange();
-        this.usart.onLocalChange();
-        this.i2c.onLocalChange();
-        this.spi.onLocalChange();
-        this.mco.refresh(); // PC4 may have become (or stopped being) the MCO pin
-        this.tim1.onLocalChange();
-        this.tim2.onLocalChange();
+    const beforeMco = this.receivers.filter((u) => !(u instanceof Tim));
+    for (const g of this.ports) {
+      g.onPinChange = () => {
+        for (const u of beforeMco) u.onLocalChange();
+        this.mco.refresh(); // its pin may have become (or stopped being) the MCO output
+        for (const t of tims) t.onLocalChange();
       };
+    }
     this.cpu.vtfLookup = (n) => this.pfic.vtfTarget(n);
     this.cpu.recomputeHook = () => this.pfic.recompute();
 
@@ -414,8 +439,8 @@ export class Machine {
     for (const seg of elf.segments) {
       if (seg.data.length === 0) continue;
       const a = seg.paddr;
-      const off = a < FLASH_SIZE ? a : a - FLASH_BASE;
-      if (off < 0 || off + seg.data.length > FLASH_SIZE) {
+      const off = flashOffset(this.bus.mem, a);
+      if (off < 0 || off + seg.data.length > this.bus.flash8.length) {
         this.warnings.warn('W-ELF', `segment at 0x${a.toString(16)} (${seg.data.length} bytes) is not in flash: not loaded`, this.config.chipId);
         continue;
       }
@@ -431,8 +456,8 @@ export class Machine {
   loadImage(segments: readonly ImageSegment[]): void {
     for (const seg of segments) {
       const a = seg.addr;
-      const off = a < FLASH_SIZE ? a : a - FLASH_BASE;
-      if (off < 0 || off + seg.data.length > FLASH_SIZE) {
+      const off = flashOffset(this.bus.mem, a);
+      if (off < 0 || off + seg.data.length > this.bus.flash8.length) {
         this.warnings.warn('W-ELF', `image segment at 0x${a.toString(16)} (${seg.data.length} bytes) is not in flash: not loaded`, this.config.chipId);
         continue;
       }
@@ -483,8 +508,8 @@ export class Machine {
     for (const seg of this.elf.segments) {
       if (seg.data.length === 0) continue;
       const a = seg.paddr;
-      const off = a < FLASH_SIZE ? a : a - FLASH_BASE;
-      if (off < 0 || off + seg.data.length > FLASH_SIZE) continue;
+      const off = flashOffset(this.bus.mem, a);
+      if (off < 0 || off + seg.data.length > this.bus.flash8.length) continue;
       for (let i = 0; i < seg.data.length && !modified; i++) if (this.bus.flash8[off + i] !== seg.data[i]) modified = true;
       if (modified) break;
     }
@@ -521,13 +546,13 @@ export class Machine {
     else if (mode.mode === 'fill') ram.fill(mode.byte & 0xff);
     else {
       const w = this.bus.ram32;
-      for (let i = 0; i < RAM_SIZE / 4; i++) w[i] = draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.ram, 0x2000_0000 + i * 4);
+      for (let i = 0; i < w.length; i++) w[i] = draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.ram, this.bus.mem.sram.base + i * 4);
     }
     this.bus.ramPages.markAll();
     this.bus.cache.clearRam();
     const regs = this.cpu.regs;
     regs.fill(0);
-    for (let r = 1; r <= 15; r++) {
+    for (let r = 1; r < this.part.chip.core.registers; r++) {
       if (mode.mode === 'fill') regs[r] = (mode.byte & 0xff) * 0x01010101;
       else if (mode.mode === 'random') regs[r] = draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.reg, r);
     }
@@ -537,24 +562,19 @@ export class Machine {
     this.pfic.reset();
     this.systick.reset();
     this.flashRegs.powerOn();
-    this.exten.reset();
-    this.afio.reset();
-    this.exti.reset();
-    this.rcc.powerOn();
-    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
-    this.usart.reset(); // after the ports: the TX pin idles high
-    this.i2c.reset(); // after the ports: the lines idle released
-    this.spi.reset();
-    this.tim1.reset();
-    this.tim2.reset();
-    this.dma.reset();
-    this.adc.reset();
+    this.resetPeripherals(() => this.rcc.powerOn());
+    this.afterReset('power');
+  }
+
+  private resetPeripherals(rcc: () => void): void {
+    for (const p of this.resetOrder) p.reset();
+    rcc();
+    for (const p of this.resetOrder2) p.reset(); // the ports first: the pins of the peripherals then get their idle levels
     this.iwdg.reset();
     if (this.flashRegs.iwdgHardware) this.iwdg.startHardware(); // IWDG_SW = 0 in the option bytes (M14)
     this.wwdg.reset();
     this.pwr.reset();
     this.mco.reset();
-    this.afterReset('power');
   }
 
   /** Reset-time rules that depend on the option bytes loaded by the flash controller (M14). */
@@ -575,38 +595,15 @@ export class Machine {
     this.pfic.reset();
     this.systick.reset();
     this.flashRegs.reset();
-    this.exten.reset();
-    this.afio.reset();
-    this.exti.reset();
-    this.rcc.reset(source);
-    for (const g of [this.gpio.A, this.gpio.C, this.gpio.D]) g.reset();
-    this.usart.reset();
-    this.i2c.reset();
-    this.spi.reset();
-    this.tim1.reset();
-    this.tim2.reset();
-    this.dma.reset();
-    this.adc.reset();
-    this.iwdg.reset();
-    if (this.flashRegs.iwdgHardware) this.iwdg.startHardware();
-    this.wwdg.reset();
-    this.pwr.reset();
-    this.mco.reset();
+    this.resetPeripherals(() => this.rcc.reset(source));
     this.debugmod.reset(); // keeps DMDATA0/1 (A-020), re-arms the host for data left in them
     this.afterReset(source);
   }
 
   /** Names of the peripherals that run now (for the standby warning: in hardware their clocks stop, in the model they go on, A-046). */
   private runningPeripherals(): string[] {
-    const bit = (addr: number, mask: number): boolean => (this.bus.peek(addr, 4) & mask) !== 0;
-    const out: string[] = [];
-    if (bit(0x40012c00, 1)) out.push('TIM1');
-    if (bit(0x40000000, 1)) out.push('TIM2');
-    if (bit(0x4001380c, 1 << 13)) out.push('USART1');
-    if (bit(0x40012408, 1)) out.push('ADC1');
-    if (bit(0x40005400, 1)) out.push('I2C1');
-    if (bit(0x40013000, 1 << 6)) out.push('SPI1');
-    return out;
+    return RUNNING_BIT.flatMap(([type, offset, mask]) =>
+      this.part.chip.peripherals.filter((d) => d.type === type && (this.bus.peek(d.base + offset, 4) & mask) !== 0).map((d) => d.name));
   }
 
   /** Change VDD of the chip (a board input at a batch boundary): ADC conversions and the PVD follow (M14). */
@@ -624,12 +621,7 @@ export class Machine {
 
   /** Board-independent run until `limitCycle` (ZADANI.md §5.12). */
   runUntil(limitCycle: number): RunResult {
-    this.exti.onRunStart();
-    this.usart.onRunStart();
-    this.i2c.onRunStart();
-    this.spi.onRunStart();
-    this.tim1.onRunStart();
-    this.tim2.onRunStart();
+    for (const u of this.receivers) u.onRunStart();
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {
@@ -694,17 +686,17 @@ export class Machine {
 
   /** Bring the receivers to the canonical state at a cut `(toNs, …)` of the board (see `Exti.settle`). */
   settle(toNs: number): void {
-    this.exti.settle(toNs);
-    this.usart.settle(toNs);
-    this.i2c.settle(toNs);
-    this.spi.settle(toNs);
-    this.tim1.settle(toNs);
-    this.tim2.settle(toNs);
+    for (const u of this.receivers) u.settle(toNs);
   }
 
   /** Time of the look the chip still owes at a change of a watched net that is already recorded (Infinity: none). */
   unscannedNs(): number {
-    return Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.spi.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs());
+    let t = Infinity;
+    for (const u of this.receivers) {
+      const x = u.unscannedNs();
+      if (x < t) t = x;
+    }
+    return t;
   }
 
   /**
@@ -719,7 +711,7 @@ export class Machine {
 
   /** The nets this chip reacts to without a CPU read, with their semantic lookahead (§6.4 pravidlo 2). */
   sensitiveInputs(): readonly SensitiveInput[] {
-    return [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.i2c.sensitiveInputs(), ...this.spi.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs()];
+    return this.receivers.flatMap((u) => u.sensitiveInputs());
   }
 
   /** Run the events that are already due (a halted chip does not run them by itself); no instruction, no interrupt entry. */

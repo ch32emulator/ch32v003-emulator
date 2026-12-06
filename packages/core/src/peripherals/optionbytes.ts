@@ -10,11 +10,7 @@
 import type { Peripheral } from '../bus/peripheral';
 import type { ChipContext } from './context';
 import type { StateArchive } from '../snapshot/state';
-
-export const OB_BASE = 0x1fff_f800;
-export const OB_SIZE = 0x40;
-export const SYSFLASH_BASE = 0x1fff_f000;
-export const SYSFLASH_SIZE = 0x780;
+import type { PeriphDesc } from '../chips/chip';
 
 /** What a board configuration may say about the option bytes (`board.json` `optionBytes`); everything else is the factory state. */
 export interface OptionBytesConfig {
@@ -43,14 +39,18 @@ export interface LoadedOptions {
 export const OPTION_DEFAULTS = { rdpr: 0xa5, user: 0x1f, data0: 0xff, data1: 0xff, wrpr: 0xffff_ffff } as const;
 
 export class OptionBytes implements Peripheral {
-  readonly name = 'OPTION';
-  readonly base = OB_BASE;
-  readonly size = OB_SIZE;
-  private readonly bytes = new Uint8Array(OB_SIZE).fill(0xff);
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
+  private readonly bytes: Uint8Array;
   /** Programming goes through the flash controller (it checks the unlock state): set by `FlashRegs`. */
   program: ((off: number, value: number, width: number) => void) | null = null;
 
-  constructor(cfg: OptionBytesConfig = {}) {
+  constructor(def: PeriphDesc, cfg: OptionBytesConfig = {}) {
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+    this.bytes = new Uint8Array(def.size);
     this.factory(cfg);
   }
 
@@ -97,7 +97,7 @@ export class OptionBytes implements Peripheral {
   /** Program one halfword: the low byte `v & 0xff`, the high byte its inverse; a programmed cell only goes from 1 to 0 (new = old AND data). */
   programHalfword(off: number, v: number): void {
     const at = off & ~1;
-    if (at < 0 || at + 1 >= OB_SIZE) return;
+    if (at < 0 || at + 1 >= this.size) return;
     this.bytes[at] = this.bytes[at]! & (v & 0xff);
     this.bytes[at + 1] = this.bytes[at + 1]! & (~v & 0xff);
   }
@@ -108,7 +108,7 @@ export class OptionBytes implements Peripheral {
   }
 
   peek8(off: number): number {
-    return off >= 0 && off < OB_SIZE ? this.bytes[off]! : 0;
+    return off >= 0 && off < this.size ? this.bytes[off]! : 0;
   }
   peek16(off: number): number {
     return this.peek8(off & ~1) | (this.peek8((off & ~1) + 1) << 8);
@@ -147,11 +147,18 @@ export class OptionBytes implements Peripheral {
  * is not emulated.
  */
 export class SystemFlash implements Peripheral {
-  readonly name = 'SYSFLASH';
-  readonly base = SYSFLASH_BASE;
-  readonly size = SYSFLASH_SIZE;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
-  constructor(private readonly ctx: ChipContext) {}
+  constructor(
+    private readonly ctx: ChipContext,
+    def: PeriphDesc,
+  ) {
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+  }
 
   peek8(): number {
     return 0xff;
@@ -172,7 +179,7 @@ export class SystemFlash implements Peripheral {
     return 0xffff_ffff;
   }
   private ignored(off: number): void {
-    this.ctx.warn('W-SYSFLASH', `store to the system flash at 0x${(SYSFLASH_BASE + off).toString(16)} ignored (the boot loader area is read only)`);
+    this.ctx.warn('W-SYSFLASH', `store to the system flash at 0x${(this.base + off).toString(16)} ignored (the boot loader area is read only)`);
   }
   write8(off: number): void {
     this.ignored(off);

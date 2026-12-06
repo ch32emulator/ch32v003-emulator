@@ -16,12 +16,12 @@
 import { BusStatus } from '../bus/bus';
 import { CpuState } from '../cpu/cpu';
 import { Peripheral32 } from '../bus/peripheral';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
-const CHANNELS = 7;
 const EN = 1 << 0;
 const TCIE = 1 << 1;
 const HTIE = 1 << 2;
@@ -38,32 +38,49 @@ const HTIF = 4;
 const TEIF = 8;
 
 export class Dma extends Peripheral32 {
-  readonly name = 'DMA1';
-  readonly base = 0x40020000;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private intfr = 0;
-  private readonly cfgr = new Array<number>(CHANNELS).fill(0);
-  private readonly cntr = new Array<number>(CHANNELS).fill(0);
-  private readonly paddr = new Array<number>(CHANNELS).fill(0);
-  private readonly maddr = new Array<number>(CHANNELS).fill(0);
+  private readonly cfgr: number[];
+  private readonly cntr: number[];
+  private readonly paddr: number[];
+  private readonly maddr: number[];
   /** Current pointers and the remaining count of the transfer (the registers hold what the firmware wrote, TRM 8.3: CNTR counts down). */
-  private readonly curP = new Array<number>(CHANNELS).fill(0);
-  private readonly curM = new Array<number>(CHANNELS).fill(0);
-  private readonly curN = new Array<number>(CHANNELS).fill(0);
+  private readonly curP: number[];
+  private readonly curM: number[];
+  private readonly curN: number[];
   /** Pulse requests waiting for the channel. */
-  private readonly pending = new Array<number>(CHANNELS).fill(0);
+  private readonly pending: number[];
   private busyUntil = 0;
-  private readonly high = new Array<number>(CHANNELS).fill(0);
+  private readonly high: number[];
   /** Level requests of the peripherals per channel (USART TXE / RXNE, …): called when the DMA looks for work. */
-  readonly levels: Array<Array<() => boolean>> = Array.from({ length: CHANNELS }, () => []);
+  readonly levels: Array<Array<() => boolean>>;
+  /** Number of channels. */
+  private readonly n: number;
 
   constructor(
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
-    private readonly ahbEnabled: () => boolean,
+    private readonly def: PeriphDesc,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+    const n = (this.n = def.params['channels']!);
+    const zeros = (): number[] => new Array<number>(n).fill(0);
+    this.cfgr = zeros();
+    this.cntr = zeros();
+    this.paddr = zeros();
+    this.maddr = zeros();
+    this.curP = zeros();
+    this.curM = zeros();
+    this.curN = zeros();
+    this.pending = zeros();
+    this.high = zeros();
+    this.levels = Array.from({ length: n }, () => []);
     ctx.sched.setHandler(EventKind.DMA_RUN, (cycle) => this.run(cycle));
   }
 
@@ -90,7 +107,7 @@ export class Dma extends Peripheral32 {
   }
 
   private anyReady(): boolean {
-    for (let ch = 0; ch < CHANNELS; ch++) if (this.ready(ch)) return true;
+    for (let ch = 0; ch < this.n; ch++) if (this.ready(ch)) return true;
     return false;
   }
 
@@ -107,7 +124,7 @@ export class Dma extends Peripheral32 {
   private run(cycle: number): void {
     let best = -1;
     let bestPl = -1;
-    for (let ch = 0; ch < CHANNELS; ch++) {
+    for (let ch = 0; ch < this.n; ch++) {
       if (!this.ready(ch)) continue;
       const pl = (this.cfgr[ch]! >>> 12) & 3;
       if (pl > bestPl) { best = ch; bestPl = pl; }
@@ -185,16 +202,16 @@ export class Dma extends Peripheral32 {
   }
 
   private updateIrq(): void {
-    for (let ch = 0; ch < CHANNELS; ch++) {
+    for (let ch = 0; ch < this.n; ch++) {
       const h = this.irqLevel(ch);
-      if (h === 1 && this.high[ch] === 0) this.pfic.setPending(Irq.DMA1_CH1 + ch);
+      if (h === 1 && this.high[ch] === 0) this.pfic.setPending(this.def.irq['CH1']! + ch);
       this.high[ch] = h;
     }
   }
 
   onInterruptReturn(irq: number): void {
-    const ch = irq - Irq.DMA1_CH1;
-    if (ch < 0 || ch >= CHANNELS) return;
+    const ch = irq - this.def.irq['CH1']!;
+    if (ch < 0 || ch >= this.n) return;
     this.high[ch] = 0;
     this.updateIrq();
   }
@@ -202,7 +219,7 @@ export class Dma extends Peripheral32 {
   // ------------------------------------------------------------------- bus
 
   private checkClock(): void {
-    if (this.ahbEnabled()) return;
+    if (this.ctx.clockOn(this.def)) return;
     this.ctx.warn('W-CLK', 'DMA1 accessed while its clock is disabled (RCC_AHBPCENR.DMA1EN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
@@ -211,7 +228,7 @@ export class Dma extends Peripheral32 {
     if (off === 0x00) return this.intfr;
     if (off === 0x04) return 0;
     const ch = Math.floor((off - 0x08) / 0x14);
-    if (ch < 0 || ch >= CHANNELS) return 0;
+    if (ch < 0 || ch >= this.n) return 0;
     switch ((off - 0x08) % 0x14) {
       case 0: return this.cfgr[ch]!;
       case 4: return (this.cfgr[ch]! & EN) !== 0 ? this.curN[ch]! : this.cntr[ch]!; // CNTR counts down while the channel works (TRM 8.3.4)
@@ -231,7 +248,7 @@ export class Dma extends Peripheral32 {
     const v = value >>> 0;
     if (off === 0x04) {
       // INTFCR: CGIFx clears the three flags of the channel, CTCIFx, CHTIFx, CTEIFx one each
-      for (let ch = 0; ch < CHANNELS; ch++) {
+      for (let ch = 0; ch < this.n; ch++) {
         const m = (v >>> (4 * ch)) & 0xf;
         this.intfr &= ~((m & GIF ? 0xf : m) << (4 * ch));
       }
@@ -240,7 +257,7 @@ export class Dma extends Peripheral32 {
     }
     if (off === 0x00) return; // read only
     const ch = Math.floor((off - 0x08) / 0x14);
-    if (ch < 0 || ch >= CHANNELS) return;
+    if (ch < 0 || ch >= this.n) return;
     switch ((off - 0x08) % 0x14) {
       case 0: {
         const was = this.cfgr[ch]!;
@@ -272,7 +289,7 @@ export class Dma extends Peripheral32 {
 
   reset(): void {
     this.intfr = 0;
-    for (let i = 0; i < CHANNELS; i++) {
+    for (let i = 0; i < this.n; i++) {
       this.cfgr[i] = this.cntr[i] = this.paddr[i] = this.maddr[i] = this.curP[i] = this.curM[i] = this.curN[i] = this.pending[i] = this.high[i] = 0;
     }
     this.busyUntil = 0;

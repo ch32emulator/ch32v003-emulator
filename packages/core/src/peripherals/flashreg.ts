@@ -17,6 +17,8 @@ import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { LoadedOptions, OptionBytes } from './optionbytes';
 import type { StateArchive } from '../snapshot/state';
+import { flashOffset } from '../bus/memmap';
+import type { FlashMemory, PeriphDesc } from '../chips/chip';
 
 const KEY1 = 0x45670123;
 const KEY2 = 0xcdef89ab;
@@ -39,16 +41,15 @@ const EOP = 1 << 5;
 /** STATR bit 14 MODE and bit 15 LOCK of the boot zone (TRM 16.3.4; ch32v003hw.h:1361). */
 const BOOT_MODE = 1 << 14;
 const BOOT_LOCK = 1 << 15;
-const FLASH_SIZE = 0x4000;
 const ERASE_PAGE_NS = 3_000_000;
 const MASS_ERASE_NS = 10_000_000;
 const PROGRAM_PAGE_NS = 1_000_000;
 const PROGRAM_HALFWORD_NS = 100_000;
 
 export class FlashRegs implements Peripheral {
-  readonly name = 'FLASH';
-  readonly base = 0x40022000;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   /** Called when ACTLR changes (timing model). */
   onLatency: ((latency: number) => void) | null = null;
@@ -69,14 +70,22 @@ export class FlashRegs implements Peripheral {
   private bootLatch = false;
   /** What the controller loaded from the option bytes at the last system reset. */
   private loaded: LoadedOptions;
-  /** The 16 words of the fast programming buffer (0xFFFFFFFF: not loaded) and the page they belong to (the ADDR of the last store). */
-  private readonly buf = new Array<number>(16).fill(0xffffffff);
+  /** The words of the fast programming buffer (one page) (0xFFFFFFFF: not loaded) and the page they belong to (the ADDR of the last store). */
+  private readonly buf: number[];
   private pendingOp = 0;
+  /** Size, page and sector of the main flash (chip description). */
+  private readonly flash: FlashMemory;
 
   constructor(
     private readonly ctx: ChipContext,
+    def: PeriphDesc,
     private readonly options: OptionBytes,
   ) {
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+    this.flash = ctx.chip.memory.flash;
+    this.buf = new Array<number>(this.flash.pageSize / 4).fill(0xffffffff);
     ctx.sched.setHandler(EventKind.FLASH_DONE, () => this.onDone());
     ctx.bus.flashWrite = (addr, width, value) => this.busWrite(addr, width, value);
     options.program = (off, value, width) => this.optionWrite(off, value, width);
@@ -105,8 +114,8 @@ export class FlashRegs implements Peripheral {
 
   /** Is the 1 KB sector of flash offset `off` write protected (WRPR, or the first 2 KB of a read protected chip)? */
   private writeProtected(off: number): boolean {
-    if (this.loaded.protectedRead && off < 2048) return true;
-    const sector = off >>> 10;
+    if (this.loaded.protectedRead && off < 2 * this.flash.sectorSize) return true;
+    const sector = Math.floor(off / this.flash.sectorSize);
     return sector < 32 && ((this.loaded.wrpr >>> sector) & 1) === 0;
   }
 
@@ -123,7 +132,7 @@ export class FlashRegs implements Peripheral {
     // the RDPR byte at offset 0: the unprotect code on a read protected chip erases the whole main flash first (TRM 16.5.2)
     if ((off & ~1) === 0 && (value & 0xff) === 0xa5 && this.loaded.protectedRead) {
       this.ctx.warn('W-FLASH', 'FLASH: the read protection is removed: the main flash is erased (TRM 16.5.2)');
-      this.erase(0, FLASH_SIZE);
+      this.erase(0, this.flash.size);
     }
     this.options.programHalfword(off, value);
     this.startOp(PROGRAM_HALFWORD_NS);
@@ -131,11 +140,11 @@ export class FlashRegs implements Peripheral {
 
   /** A store of the CPU to the flash: a programming mode takes it. */
   private busWrite(addr: number, width: number, value: number): boolean {
-    const off = addr < FLASH_SIZE ? addr : addr - 0x08000000;
+    const off = flashOffset(this.ctx.bus.mem, addr);
     if ((this.ctlr & LOCK) !== 0) return false;
     if ((this.ctlr & FTPG) !== 0 && (this.ctlr & FLOCK) === 0 && width === 4) {
       this.addr = addr >>> 0;
-      this.buf[(off & 63) >> 2] = value >>> 0;
+      this.buf[(off % this.flash.pageSize) >> 2] = value >>> 0;
       return true;
     }
     if ((this.ctlr & PG) !== 0 && width === 2) {
@@ -162,7 +171,7 @@ export class FlashRegs implements Peripheral {
 
   /** Flash cells can only be programmed from 1 to 0: new = old AND data. */
   private programBytes(off: number, data: readonly number[]): void {
-    if (off < 0 || off + data.length > FLASH_SIZE) return;
+    if (off < 0 || off + data.length > this.flash.size) return;
     const out = new Uint8Array(data.length);
     for (let i = 0; i < data.length; i++) out[i] = this.ctx.bus.flash8[off + i]! & data[i]!;
     this.ctx.bus.writeFlashDirect(off, out);
@@ -170,21 +179,26 @@ export class FlashRegs implements Peripheral {
 
   private erase(off: number, len: number): void {
     const start = Math.max(0, off);
-    this.ctx.bus.writeFlashDirect(start, new Uint8Array(Math.min(len, FLASH_SIZE - start)).fill(0xff));
+    this.ctx.bus.writeFlashDirect(start, new Uint8Array(Math.min(len, this.flash.size - start)).fill(0xff));
   }
 
   /** STRT: start the selected operation (TRM 16.2). */
   private strt(): void {
     const c = this.ctlr;
-    const off = (this.addr >= FLASH_SIZE ? this.addr - 0x08000000 : this.addr) >>> 0;
+    const off = flashOffset(this.ctx.bus.mem, this.addr);
+    const { pageSize, sectorSize } = this.flash;
     if ((c & FLOCK) !== 0 && (c & (FTPG | FTER)) !== 0) return; // the fast mode needs MODEKEYR
+    if (off < 0 && (c & (FTER | PER | FTPG)) !== 0) {
+      this.ctx.warn('W-FLASH', `FLASH: ADDR 0x${this.addr.toString(16)} is not in the main flash: the operation is ignored`);
+      return;
+    }
     if ((c & (FTER | PER)) !== 0 && this.writeProtected(off)) {
       this.statr |= WRPRTERR;
       return;
     }
-    if ((c & FTER) !== 0) { this.erase(off & ~63, 64); this.startOp(ERASE_PAGE_NS); }
-    else if ((c & PER) !== 0) { this.erase(off & ~1023, 1024); this.startOp(ERASE_PAGE_NS); }
-    else if ((c & MER) !== 0) { this.erase(0, FLASH_SIZE); this.startOp(MASS_ERASE_NS); }
+    if ((c & FTER) !== 0) { this.erase(off - (off % pageSize), pageSize); this.startOp(ERASE_PAGE_NS); }
+    else if ((c & PER) !== 0) { this.erase(off - (off % sectorSize), sectorSize); this.startOp(ERASE_PAGE_NS); }
+    else if ((c & MER) !== 0) { this.erase(0, this.flash.size); this.startOp(MASS_ERASE_NS); }
     else if ((c & OBER) !== 0) {
       if ((c & OBWRE) === 0) {
         this.ctx.warn('W-FLASH', 'FLASH: option byte erase without FLASH_OBKEYR unlock ignored');
@@ -193,12 +207,12 @@ export class FlashRegs implements Peripheral {
       this.options.erase();
       this.startOp(ERASE_PAGE_NS);
     } else if ((c & FTPG) !== 0) {
-      const page = off & ~63;
+      const page = off - (off % pageSize);
       if (this.writeProtected(page)) {
         this.statr |= WRPRTERR;
         return;
       }
-      for (let w = 0; w < 16; w++) {
+      for (let w = 0; w < this.buf.length; w++) {
         const v = this.buf[w]!;
         if (v !== 0xffffffff) this.programBytes(page + 4 * w, [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff]);
       }

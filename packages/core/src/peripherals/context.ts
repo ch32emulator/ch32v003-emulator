@@ -1,13 +1,21 @@
 // Services of one chip used by its peripherals (decouples peripherals from Machine).
 import type { WarningLog } from '../assumptions';
 import type { Bus } from '../bus/bus';
+import type { ChipDesc, PeriphDesc } from '../chips/chip';
 import type { Cpu } from '../cpu/cpu';
+import type { Ports } from './gpio';
 import type { NetSet } from '../nets/netset';
 import type { ChipVariations } from '../board/variations';
 import type { Scheduler } from '../scheduler/scheduler';
 import type { TimeBase } from '../time/timebase';
 
 export interface ChipContext {
+  /** The description the chip is built from (ZADANI.md §5.13). */
+  readonly chip: ChipDesc;
+  /** The GPIO ports by letter (a port the chip does not have is missing). */
+  readonly ports: Ports;
+  /** Is the clock of the peripheral enabled in the RCC (`def.clock`)? A peripheral without a gate always has one. */
+  clockOn(def: PeriphDesc): boolean;
   readonly chipId: string | undefined;
   readonly index: number;
   readonly bus: Bus;
@@ -101,29 +109,4 @@ export const EventKind = {
   SPI1_PLAN: 30,
   /** PWR: the auto-wakeup counter reaches the window (M14). */
   AWU_EVENT: 31,
-} as const;
-
-/** Interrupt numbers of the PFIC (ZADANI.md §8.1, ch32v003hw.h:67–89, QingKe manual table 3-1). */
-export const Irq = {
-  NMI: 2,
-  EXC: 3,
-  SYSTICK: 12,
-  SWI: 14,
-  WWDG: 16,
-  PVD: 17,
-  FLASH: 18,
-  RCC: 19,
-  EXTI7_0: 20,
-  AWU: 21,
-  DMA1_CH1: 22,
-  ADC1: 29,
-  I2C1_EV: 30,
-  I2C1_ER: 31,
-  USART1: 32,
-  SPI1: 33,
-  TIM1_BRK: 34,
-  TIM1_UP: 35,
-  TIM1_TRG_COM: 36,
-  TIM1_CC: 37,
-  TIM2: 38,
 } as const;

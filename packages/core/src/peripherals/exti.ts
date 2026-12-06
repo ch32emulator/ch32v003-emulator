@@ -22,23 +22,20 @@ import { Peripheral32 } from '../bus/peripheral';
 import { BusStatus } from '../bus/bus';
 import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
-import { PORT_PINS } from './gpio';
 import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc, PortName } from '../chips/chip';
 
 const LINES = 10;
 const LINE_MASK = (1 << LINES) - 1;
-const PORT_OF_EXTICR = ['A', null, 'C', 'D'] as const;
-/** Interrupt of each group of lines: 0…7, 8 (PVD), 9 (AWU), TRM table 6-1. */
-const IRQ_OF_GROUP = [Irq.EXTI7_0, Irq.PVD, Irq.AWU] as const;
 
 export class Exti extends Peripheral32 implements SensitiveSource {
-  readonly name = 'EXTI';
-  readonly base = 0x40010400;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private intenr = 0;
   private evenr = 0;
@@ -51,14 +48,23 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   private readonly netId = new Int32Array(LINES).fill(-1);
   /** Was the request of the interrupt group asserted (EXTI7_0, PVD, AWU)? */
   private readonly high = new Uint8Array(3);
+  /** Interrupt of each group of lines: 0…7, 8 (PVD), 9 (AWU), TRM table 6-1. */
+  private readonly irqOfGroup: readonly number[];
+  /** Port by its code in AFIO_EXTICR (a code without a port is reserved). */
+  private readonly portOfCode: ReadonlyMap<number, PortName>;
 
   constructor(
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
     private readonly afio: Afio,
-    private readonly apb2enr: () => number,
+    private readonly def: PeriphDesc,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+    this.irqOfGroup = [def.irq['LINES']!, def.irq['PVD']!, def.irq['AWU']!];
+    this.portOfCode = new Map(ctx.chip.peripherals.filter((x) => x.type === 'gpio').map((x) => [x.params['exticr']!, x.name.slice(-1) as PortName]));
     ctx.sched.setHandler(EventKind.EXTI_PLAN, (cycle) => this.onPlan(cycle));
     ctx.sched.setHandler(EventKind.EXTI_FLAG, (_cycle, line) => this.onFlag(line));
     afio.beforeExticr = () => this.advanceToNow();
@@ -70,9 +76,8 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   /** The net of line `line` (the pin selected in AFIO_EXTICR), or null (no pin: line 8, 9, reserved mapping, pin absent). */
   private lineNet(line: number): Net | null {
     if (line > 7) return null;
-    const port = PORT_OF_EXTICR[this.afio.exticrPort(line)];
-    if (port === null || port === undefined) return null;
-    if ((PORT_PINS[port] & (1 << line)) === 0) return null;
+    const port = this.portOfCode.get(this.afio.exticrPort(line));
+    if (port === undefined || this.ctx.chip.ports.get(port)?.includes(line) !== true) return null;
     return this.ctx.nets.pinNet(this.ctx.index, `P${port}${line}`);
   }
 
@@ -251,14 +256,14 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     const lines = [pend & 0xff, pend & 0x100, pend & 0x200];
     for (let g = 0; g < 3; g++) {
       const h = lines[g]! !== 0 ? 1 : 0;
-      if (h === 1 && this.high[g] === 0) this.pfic.setPending(IRQ_OF_GROUP[g]!);
+      if (h === 1 && this.high[g] === 0) this.pfic.setPending(this.irqOfGroup[g]!);
       this.high[g] = h;
     }
   }
 
   /** `mret` left interrupt `irq`: a flag that is still set requests it again (level-sensitive request). */
   onInterruptReturn(irq: number): void {
-    const g = IRQ_OF_GROUP.indexOf(irq as (typeof IRQ_OF_GROUP)[number]);
+    const g = this.irqOfGroup.indexOf(irq as (typeof this.irqOfGroup)[number]);
     if (g < 0) return;
     this.high[g] = 0;
     this.updateIrq();
@@ -278,7 +283,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   // ----------------------------------------------------------------- bus
 
   private checkClock(): void {
-    if ((this.apb2enr() & 1) !== 0) return; // AFIOEN gates the AFIO and EXTI registers alike (TRM 3.4.7)
+    if (this.ctx.clockOn(this.def)) return; // AFIOEN gates the AFIO and EXTI registers alike (TRM 3.4.7)
     this.ctx.warn('W-CLK', 'EXTI accessed while the AFIO clock is disabled (RCC_APB2PCENR.AFIOEN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }

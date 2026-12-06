@@ -44,7 +44,7 @@ export function resolveVariations(profileEnabled: boolean, spec?: VariationsSpec
 }
 
 /** Actual HSI frequency of a chip (whole Hz) drawn once at power-on. */
-export function drawHsiHz(seed: number, index: number, range: HsiRange, nominalHz = 24_000_000): number {
+export function drawHsiHz(seed: number, index: number, range: HsiRange, nominalHz: number): number {
   const [lo, hi] = HSI_DEVIATION_PPM[range];
   const ppm = drawRange(seed, index, Purpose.hsi, 0, lo, hi);
   return nominalHz + Math.floor((nominalHz * ppm) / 1_000_000);

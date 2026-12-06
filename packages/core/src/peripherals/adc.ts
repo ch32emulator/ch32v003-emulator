@@ -14,11 +14,11 @@
 // Calibration: RSTCAL clears after 9 ADCCLK cycles and CAL after 83 (STM32F1 values, estimates, A-024); the code goes to RDATAR (0). tSTAB after ADON = 1: 7 µs (datasheet).
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Dma } from './dma';
 import type { Pfic } from './pfic';
-import type { PortName } from './gpio';
+import type { PeriphDesc } from '../chips/chip';
 import type { StateArchive } from '../snapshot/state';
 
 // STATR
@@ -56,7 +56,6 @@ const RSTCAL_ADC_CYCLES = 9;
 const CAL_ADC_CYCLES = 83;
 const TSTAB_NS = 7000;
 const VREFINT = 1.2;
-const PINS: ReadonlyArray<readonly [PortName, number]> = [['A', 2], ['A', 1], ['C', 4], ['D', 2], ['D', 3], ['D', 5], ['D', 6], ['D', 4]];
 
 /**
  * ADCPRE (RCC_CFGR0 [15:11]) → division of HCLK (TRM 3.4.2, ch32v003hw.h:1849–1881 `RCC_ADCPRE_DIVn`): bits [4:3] select /2, /4, /6, /8, bits [2:0]
@@ -69,9 +68,9 @@ function adcDivider(code: number): number {
 }
 
 export class Adc extends Peripheral32 {
-  readonly name = 'ADC1';
-  readonly base = 0x40012400;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private statr = 0; private ctlr1 = 0; private ctlr2 = 0; private samptr1 = 0; private samptr2 = 0;
   private readonly iofr = [0, 0, 0, 0];
@@ -83,16 +82,23 @@ export class Adc extends Peripheral32 {
   private injPending = false; private injActive = false; private injIdx = 0; private injLeft = 0; private injAfterReg = false;
   private stableAt = 0; private irqHigh = 0; private calRst = 0; private cal = 0;
 
-  /** The DMA controller (channel 1 requests of the regular conversions); set by the machine. */
+  /** The DMA controller and the request of a regular conversion to its channel; set by the machine. */
   dma: Dma | null = null;
+  dmaRequest: (() => void) | null = null;
+  /** Full scale of a conversion (10 bits on the CH32V003). */
+  private readonly maxCode: number;
 
   constructor(
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
-    private readonly apb2enr: () => number,
+    private readonly def: PeriphDesc,
     private readonly adcpre: () => number,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+    this.maxCode = 2 ** def.params['bits']! - 1;
     ctx.sched.setHandler(EventKind.ADC_DONE, (cycle) => this.onDone(cycle));
     ctx.sched.setHandler(EventKind.ADC_CAL_DONE, (_c, t) => this.onCalDone(t));
   }
@@ -139,14 +145,14 @@ export class Adc extends Peripheral32 {
     if (ch === 8) return VREFINT;
     if (ch === 9) return (((this.ctlr1 >>> 25) & 3) === 2 ? 0.75 : 0.5) * vdd;
     if (ch > 7) return 0;
-    const [port, pin] = PINS[ch]!;
+    const [port, pin] = this.def.pins[`IN${ch}`]![0]!;
     const net = this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
     return this.ctx.nets.analogVolts(net, t, vdd, this.ctx.index, this.ctx.netSeq.value);
   }
 
   private code(volts: number): number {
-    const c = Math.round((volts / this.ctx.vdd) * 1023);
-    return c < 0 ? 0 : c > 1023 ? 1023 : c;
+    const c = Math.round((volts / this.ctx.vdd) * this.maxCode);
+    return c < 0 ? 0 : c > this.maxCode ? this.maxCode : c;
   }
 
   // ---------------------------------------------------------------- conversion
@@ -201,7 +207,7 @@ export class Adc extends Peripheral32 {
     if (this.busy === 1) {
       this.rdatar = (this.ctlr2 & ALIGN) !== 0 ? raw << 6 : raw;
       this.statr |= EOC;
-      if ((this.ctlr2 & DMA) !== 0) this.dma?.request(0);
+      if ((this.ctlr2 & DMA) !== 0) this.dmaRequest?.();
       this.busy = 0;
       this.regIdx++;
       this.regLeft--;
@@ -264,12 +270,12 @@ export class Adc extends Peripheral32 {
 
   private updateIrq(): void {
     const h = ((this.statr & EOC) !== 0 && (this.ctlr1 & EOCIE) !== 0) || ((this.statr & AWD) !== 0 && (this.ctlr1 & AWDIE) !== 0) || ((this.statr & JEOC) !== 0 && (this.ctlr1 & JEOCIE) !== 0) ? 1 : 0;
-    if (h === 1 && this.irqHigh === 0) this.pfic.setPending(Irq.ADC1);
+    if (h === 1 && this.irqHigh === 0) this.pfic.setPending(this.def.irq['GLOBAL']!);
     this.irqHigh = h;
   }
 
   onInterruptReturn(irq: number): void {
-    if (irq !== Irq.ADC1) return;
+    if (irq !== this.def.irq['GLOBAL']!) return;
     this.irqHigh = 0;
     this.updateIrq();
   }
@@ -277,7 +283,7 @@ export class Adc extends Peripheral32 {
   // ------------------------------------------------------------------- bus
 
   private checkClock(): void {
-    if ((this.apb2enr() & (1 << 9)) !== 0) return;
+    if (this.ctx.clockOn(this.def)) return;
     this.ctx.warn('W-CLK', 'ADC1 accessed while its clock is disabled (RCC_APB2PCENR.ADC1EN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }

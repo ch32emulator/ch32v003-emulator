@@ -30,10 +30,10 @@ import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
-import type { Gpio, PortName } from './gpio';
+import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
 
@@ -73,44 +73,10 @@ const IN_ETR = 4;
 const IN_BKIN = 5;
 const INPUTS = 6;
 
-type Pin = readonly [PortName, number];
-/** Pins by remap (TRM 7.3.2.1): [remap][channel]. */
-const TIM1_CH: ReadonlyArray<readonly Pin[]> = [
-  [['D', 2], ['A', 1], ['C', 3], ['C', 4]],
-  [['C', 6], ['C', 7], ['C', 0], ['D', 3]],
-  [['D', 2], ['A', 1], ['C', 3], ['C', 4]],
-  [['C', 4], ['C', 7], ['C', 5], ['D', 4]],
-];
-const TIM1_CHN: ReadonlyArray<readonly Pin[]> = [
-  [['D', 0], ['A', 2], ['D', 1]],
-  [['C', 3], ['C', 4], ['D', 1]],
-  [['D', 0], ['A', 2], ['D', 1]],
-  [['C', 3], ['D', 2], ['C', 6]],
-];
-const TIM1_ETR_PIN: readonly Pin[] = [['C', 5], ['C', 5], ['D', 4], ['C', 2]];
-const TIM1_BKIN_PIN: readonly Pin[] = [['C', 2], ['C', 1], ['C', 2], ['C', 1]];
-const TIM2_CH: ReadonlyArray<readonly Pin[]> = [
-  [['D', 4], ['D', 3], ['C', 0], ['D', 7]],
-  [['C', 5], ['C', 2], ['D', 2], ['C', 1]],
-  [['C', 1], ['D', 3], ['C', 0], ['D', 7]],
-  [['C', 1], ['C', 7], ['D', 6], ['D', 5]],
-];
-
 /** Input filter ICxF / ETF (TRM 10.4.3, 10.4.7): [sampling divider relative to fDTS (0: fCK_INT), N samples]. */
 const FILTER: ReadonlyArray<readonly [number, number]> = [
   [0, 0], [0, 2], [0, 4], [0, 8], [2, 6], [2, 8], [4, 6], [4, 8], [8, 6], [8, 8], [16, 5], [16, 6], [16, 8], [32, 5], [32, 6], [32, 8],
 ];
-
-export interface TimDef {
-  /** 0 = TIM1, 1 = TIM2 (target of the scheduler events and the ITR wiring). */
-  readonly n: 0 | 1;
-  readonly name: string;
-  readonly base: number;
-  readonly advanced: boolean;
-}
-
-export const TIM1_DEF: TimDef = { n: 0, name: 'TIM1', base: 0x40012c00, advanced: true };
-export const TIM2_DEF: TimDef = { n: 1, name: 'TIM2', base: 0x40000000, advanced: false };
 
 /** Trigger and DMA request sources of a timer (the DMA of M12 maps them to channels, TRM table 8-2). */
 export const TimDma = { UP: 0, CC1: 1, CC2: 2, CC3: 3, CC4: 4, COM: 5, TRIG: 6 } as const;
@@ -118,7 +84,7 @@ export const TimDma = { UP: 0, CC1: 1, CC2: 2, CC3: 3, CC4: 4, COM: 5, TRIG: 6 }
 export class Tim extends Peripheral32 implements SensitiveSource {
   readonly name: string;
   readonly base: number;
-  readonly size = 0x400;
+  readonly size: number;
   /** The other timer (ITR wiring: TIM1.TRGO → TIM2.ITR0, TIM2.TRGO → TIM1.ITR1, TRM table 10-2). */
   peer: Tim | null = null;
   /** DMA request of the timer (source of `TimDma`); wired by the DMA controller (M12). */
@@ -127,7 +93,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   onTrigger: ((source: number, cycle: number) => void) | null = null;
 
   private readonly adv: boolean;
-  private readonly n: 0 | 1;
+  private readonly n: number;
   private readonly runKind: number;
   private readonly planKind: number;
 
@@ -170,22 +136,23 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   private readonly high = [0, 0, 0, 0];
   private lastSeq = 0;
   private remap = 0;
+  private readonly irqs: readonly number[];
 
   constructor(
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
     private readonly afio: Afio,
-    private readonly ports: Readonly<Record<PortName, Gpio>>,
-    private readonly clockEnabled: () => boolean,
-    def: TimDef,
+    private readonly def: PeriphDesc,
   ) {
     super();
     this.name = def.name;
     this.base = def.base;
-    this.adv = def.advanced;
-    this.n = def.n;
-    this.runKind = def.n === 0 ? EventKind.TIM1_RUN : EventKind.TIM2_RUN;
-    this.planKind = def.n === 0 ? EventKind.TIM1_PLAN : EventKind.TIM2_PLAN;
+    this.size = def.size;
+    this.adv = def.variant === 'advanced';
+    this.n = def.params['unit']!;
+    this.runKind = [EventKind.TIM1_RUN, EventKind.TIM2_RUN][this.n]!;
+    this.planKind = [EventKind.TIM1_PLAN, EventKind.TIM2_PLAN][this.n]!;
+    this.irqs = this.adv ? [def.irq['BRK']!, def.irq['UP']!, def.irq['TRG_COM']!, def.irq['CC']!] : [def.irq['GLOBAL']!];
     ctx.sched.setHandler(this.runKind, (cycle) => { this.process(cycle); this.replan(); });
     ctx.sched.setHandler(this.planKind, (cycle) => this.onPlan(cycle));
     afio.listeners.push(() => this.applyRemap());
@@ -244,12 +211,13 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   // -------------------------------------------------------------------- pins
 
   private pinOf(kind: 'ch' | 'chn' | 'etr' | 'bkin', ch = 0): Pin | null {
-    if (!this.adv) return kind === 'ch' ? TIM2_CH[this.remap]![ch]! : kind === 'etr' ? TIM2_CH[this.remap]![0]! : null;
+    const pins = (signal: string): Pin => this.def.pins[signal]![this.remap]!;
+    if (!this.adv) return kind === 'ch' ? pins(`CH${ch + 1}`) : kind === 'etr' ? pins('ETR') : null;
     switch (kind) {
-      case 'ch': return TIM1_CH[this.remap]![ch]!;
-      case 'chn': return TIM1_CHN[this.remap]![ch]!;
-      case 'etr': return TIM1_ETR_PIN[this.remap]!;
-      default: return TIM1_BKIN_PIN[this.remap]!;
+      case 'ch': return pins(`CH${ch + 1}`);
+      case 'chn': return pins(`CH${ch + 1}N`);
+      case 'etr': return pins('ETR');
+      default: return pins('BKIN');
     }
   }
 
@@ -260,7 +228,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   }
 
   private applyRemap(): void {
-    const remap = this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap;
+    const remap = this.afio.mapping(this.def);
     if (remap === this.remap) return;
     this.process(this.ctx.cpu.cycles);
     this.advanceInputs(this.ctx.keyTimeNs());
@@ -275,7 +243,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   private releaseDriven(): void {
     for (let i = 0; i < 8; i++) {
       const p = this.drivenPin[i];
-      if (p !== null && p !== undefined) this.ports[p[0]].setAfLevel(p[1], -1);
+      if (p !== null && p !== undefined) this.ctx.ports[p[0]].setAfLevel(p[1], -1);
       this.drivenPin[i] = null;
       this.driven[i] = -1;
     }
@@ -283,9 +251,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
 
   /** Channel pins (TIMx_CHy and the complementary TIM1_CHyN) of mapping `remap`. */
   private channelPins(remap: number): Pin[] {
-    const out: Pin[] = [...(this.n === 0 ? TIM1_CH : TIM2_CH)[remap]!];
-    if (this.adv) out.push(...TIM1_CHN[remap]!);
-    return out;
+    return ['CH1', 'CH2', 'CH3', 'CH4', ...(this.adv ? ['CH1N', 'CH2N', 'CH3N'] : [])].map((k) => this.def.pins[k]![remap]!);
   }
 
   /**
@@ -297,8 +263,8 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     const keep = this.channelPins(remap);
     const old = this.channelPins(this.remap);
     this.remap = remap;
-    for (const p of keep) this.ports[p[0]].setAfIdle(p[1], 0);
-    for (const p of old) if (!keep.some((k) => k[0] === p[0] && k[1] === p[1])) this.ports[p[0]].setAfIdle(p[1], -1);
+    for (const p of keep) this.ctx.ports[p[0]].setAfIdle(p[1], 0);
+    for (const p of old) if (!keep.some((k) => k[0] === p[0] && k[1] === p[1])) this.ctx.ports[p[0]].setAfIdle(p[1], -1);
   }
 
   // ----------------------------------------------------------------- outputs
@@ -372,10 +338,10 @@ export class Tim extends Peripheral32 implements SensitiveSource {
         if (pin === null) continue;
         if (!force && out === this.driven[idx]) continue;
         if (out < 0) {
-          if (this.drivenPin[idx] !== null) this.ports[this.drivenPin[idx]![0]].setAfLevel(this.drivenPin[idx]![1], -1, t);
+          if (this.drivenPin[idx] !== null) this.ctx.ports[this.drivenPin[idx]![0]].setAfLevel(this.drivenPin[idx]![1], -1, t);
           this.drivenPin[idx] = null;
         } else {
-          this.ports[pin[0]].setAfLevel(pin[1], out as 0 | 1, t);
+          this.ctx.ports[pin[0]].setAfLevel(pin[1], out as 0 | 1, t);
           this.drivenPin[idx] = pin;
         }
         this.driven[idx] = out;
@@ -566,7 +532,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   }
 
   private irqNumber(line: number): number {
-    return this.adv ? [Irq.TIM1_BRK, Irq.TIM1_UP, Irq.TIM1_TRG_COM, Irq.TIM1_CC][line]! : Irq.TIM2;
+    return this.adv ? this.irqs[line]! : this.irqs[0]!;
   }
 
   /** Request = flag ∧ enable (level), forwarded to the PFIC when it rises; asserted again after `mret` (see USART). */
@@ -971,7 +937,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   // ------------------------------------------------------------------- bus
 
   private checkClock(): void {
-    if (this.clockEnabled()) return;
+    if (this.ctx.clockOn(this.def)) return;
     this.ctx.warn('W-CLK', `${this.name} accessed while its clock is disabled (RCC_${this.adv ? 'APB2' : 'APB1'}PCENR)`);
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
@@ -1174,7 +1140,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.edges = [];
     this.etrCount = 0;
     this.trgiLevel = 0;
-    this.moveIdle(this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap);
+    this.moveIdle(this.afio.mapping(this.def));
   }
 
   visitState(a: StateArchive): void {
@@ -1223,7 +1189,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.edges = a.list('edges', this.edges);
     if (!a.loading) return;
     // (a load must not drive anything: the idle levels are part of the GPIO state and the pins keep their histories until they are truncated)
-    this.remap = this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap;
+    this.remap = this.afio.mapping(this.def);
     // the pins the timer drives are part of the GPIO state (afLevel); `drivenPin` is derived from the mapping
     for (let i = 0; i < 8; i++) this.drivenPin[i] = this.driven[i]! < 0 ? null : this.pinOf(i < 4 ? 'ch' : 'chn', i & 3);
   }

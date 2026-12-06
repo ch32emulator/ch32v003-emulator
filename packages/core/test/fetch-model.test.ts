@@ -7,7 +7,7 @@ import { Machine } from '../src/machine';
 import { CalibratedTimingModel, defaultTimingTable, validateTimingTable } from '../src/timing';
 import { addi, ebreak, encode, halvesToBytes, li, lw, sw, wordsToBytes } from './helpers/asm';
 import { randomProgram } from './helpers/randprog';
-import { loadWords, makeRig } from './helpers/harness';
+import { CHIP, loadWords, makeRig } from './helpers/harness';
 
 const table = defaultTimingTable();
 const val = (id: string) => table.params.find((p) => p.id === id)!.value;
@@ -132,7 +132,7 @@ describe('data-access wait states by region', () => {
   const noFetch = (): CalibratedTimingModel => {
     const t = JSON.parse(JSON.stringify(table));
     for (const p of t.params) if (p.id.startsWith('fetch.flash.word') || p.id === 'fetch.sram.word') p.value = 0;
-    return new CalibratedTimingModel(validateTimingTable(t));
+    return new CalibratedTimingModel(validateTimingTable(t), CHIP.memory);
   };
   const cyc = (insns: number[], latency = 1): number => {
     const m = new Machine({ timing: { model: 'instruction' } });
@@ -225,6 +225,6 @@ describe('instruction model has no fetch or data cost (reference)', () => {
   it('CalibratedTimingModel rejects a depth outside 1..4', () => {
     const t = JSON.parse(JSON.stringify(table));
     t.params.find((p: { id: string }) => p.id === 'fetch.depth').value = 5;
-    expect(() => new CalibratedTimingModel(t)).toThrow(/depth/);
+    expect(() => new CalibratedTimingModel(t, CHIP.memory)).toThrow(/depth/);
   });
 });

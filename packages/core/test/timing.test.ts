@@ -7,7 +7,7 @@ import { CalibratedTimingModel, InstructionTimingModel, TIMING_PARAM_IDS, Timing
 import type { TimingTable } from '../src/timing';
 import raw from '../src/timing/tables/ch32v003.timing.json';
 import { addi, encode } from './helpers/asm';
-import { loadWords, makeRig } from './helpers/harness';
+import { CHIP, loadWords, makeRig } from './helpers/harness';
 
 const clone = () => JSON.parse(JSON.stringify(raw)) as Record<string, any>;
 
@@ -78,7 +78,7 @@ describe('timing models', () => {
 
   it('calibrated model: every class/form returns its table value', () => {
     const t = defaultTimingTable();
-    const m = new CalibratedTimingModel(t);
+    const m = new CalibratedTimingModel(t, CHIP.memory);
     const v = (id: string) => t.params.find((p) => p.id === id)!.value;
     expect(m.execCycles(OpClass.ALU, 2)).toBe(v('exec.alu.c16'));
     expect(m.execCycles(OpClass.ALU, 4)).toBe(v('exec.alu.c32'));
@@ -104,7 +104,7 @@ describe('timing models', () => {
     // the execution part of the model is visible; a second test below edits the fetch part.
     const prog = [addi(10, 0, 10), addi(11, 11, 1), addi(10, 10, -1), encode(Op.BNE, 0, 10, 0, -8), encode(Op.EBREAK)];
     const cyclesWith = (table: TimingTable) => {
-      const rig = makeRig({ timing: new CalibratedTimingModel(table), haltOnEbreak: true });
+      const rig = makeRig({ timing: new CalibratedTimingModel(table, CHIP.memory), haltOnEbreak: true });
       loadWords(rig.bus, 0, prog);
       rig.cpu.runUntil(1e6);
       return rig.cpu.cycles;
@@ -132,7 +132,7 @@ describe('timing models', () => {
     const run = (wordCycles: number) => {
       const t = clone();
       for (const p of t['params']) if (p.id === 'fetch.flash.word.l0') p.value = wordCycles;
-      const rig = makeRig({ timing: new CalibratedTimingModel(validateTimingTable(t)), haltOnEbreak: true });
+      const rig = makeRig({ timing: new CalibratedTimingModel(validateTimingTable(t), CHIP.memory), haltOnEbreak: true });
       loadWords(rig.bus, 0, prog);
       rig.cpu.runUntil(1e6);
       return rig.cpu.cycles;

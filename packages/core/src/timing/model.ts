@@ -1,6 +1,7 @@
 // TimingModel interface (ZADANI.md §5.11.1): a function of the decoded instruction and the chip
 // state; its own state (the prefetch buffer) belongs to the chip state and the snapshot.
-import { FLASH_SIZE, RAM_BASE, RAM_SIZE, Region, regionOf } from '../bus/memmap';
+import { Region, flashOffset, ramOffset, regionOf } from '../bus/memmap';
+import type { MemoryMap } from '../chips/chip';
 import { OpClass } from '../cpu/ops';
 import { FETCH_RING, FETCH_RING_MASK, FS } from '../cpu/fetchslots';
 import { applyState, describeState } from '../snapshot/state';
@@ -212,7 +213,10 @@ export class CalibratedTimingModel implements TimingModel {
   private readonly dbgS: number;
   private latency = 0;
 
-  constructor(readonly table: TimingTable) {
+  constructor(
+    readonly table: TimingTable,
+    private readonly mem: MemoryMap,
+  ) {
     const v = (this.values = new TimingValues(table));
     this.tableHash = timingTableHash(table);
     this.takenPenalty = v.value('ctrl.flush');
@@ -268,7 +272,7 @@ export class CalibratedTimingModel implements TimingModel {
   }
 
   dataCycles(addr: number, isStore: boolean): number {
-    switch (regionOf(addr)) {
+    switch (regionOf(this.mem, addr)) {
       case Region.SRAM: return isStore ? this.dataSramStore : this.dataSramLoad;
       case Region.FLASH: return isStore ? 0 : this.dataFlashLoad;
       case Region.APB: return isStore ? this.apbS : this.apbL;
@@ -285,8 +289,9 @@ export class CalibratedTimingModel implements TimingModel {
     const arrive = this.arriveRing;
     const consume = this.consumeRing;
     // word indices inside the region (flash aliases share the words); SRAM words are offset past flash
-    const sram = ((pc - RAM_BASE) >>> 0) < RAM_SIZE;
-    const off = sram ? FLASH_SIZE + (pc - RAM_BASE) : pc & (FLASH_SIZE - 1);
+    const ro = ramOffset(this.mem, pc);
+    const sram = ro >= 0;
+    const off = sram ? this.mem.flash.size + ro : flashOffset(this.mem, pc);
     const w0 = off >>> 2;
     const w1 = (off + len - 1) >>> 2;
     const wn = (off + len) >>> 2;

@@ -21,6 +21,7 @@ import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
 /** Default delay of the emulated host, in chip cycles ("tens of cycles", ZADANI.md §8.1, A-018). */
 export const DEFAULT_DEBUG_HOST_DELAY_CYCLES = 64;
@@ -28,9 +29,9 @@ export const DEFAULT_DEBUG_HOST_DELAY_CYCLES = 64;
 const STATUS_VALID = 0x80;
 
 export class DebugModule extends Peripheral32 {
-  readonly name = 'DebugModule';
-  readonly base = 0xe00000f0;
-  readonly size = 0x10;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
   dmdata0 = 0;
   dmdata1 = 0;
   /** DMSTATUS_SENTINEL reads 0 when a debugger is attached (ch32fun.h:1104, A-019). */
@@ -43,9 +44,15 @@ export class DebugModule extends Peripheral32 {
   private ackPending = false;
   private input: number[] = [];
 
-  constructor(private readonly ctx?: ChipContext) {
+  constructor(
+    private readonly ctx: ChipContext,
+    def: PeriphDesc,
+  ) {
     super();
-    ctx?.sched.setHandler(EventKind.DEBUG_HOST_ACK, (cycle) => this.hostAck(cycle));
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+    ctx.sched.setHandler(EventKind.DEBUG_HOST_ACK, (cycle) => this.hostAck(cycle));
   }
 
   peek32(off: number): number {
@@ -76,7 +83,7 @@ export class DebugModule extends Peripheral32 {
 
   /** A write with bit 7 set makes the host come by (once). */
   private armHost(): void {
-    if (!this.debuggerAttached || this.ctx === undefined) return;
+    if (!this.debuggerAttached) return;
     if ((this.dmdata0 & STATUS_VALID) === 0 || this.ackPending) return;
     this.ackPending = true;
     // variation mode: the delay is drawn from the key of the write that made the host come (A-018, A-028)

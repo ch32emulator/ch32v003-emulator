@@ -11,10 +11,11 @@
 // written with WDGA set while the counter is still above the window (T[6:0] > W: refreshed too early). The early wake-up interrupt (EWI, IRQ 16) is requested when the counter reaches 0x40.
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
 const LSI_HZ = 128_000;
 const KEY_UNLOCK = 0x5555;
@@ -22,9 +23,9 @@ const KEY_RELOAD = 0xaaaa;
 const KEY_START = 0xcccc;
 
 export class Iwdg extends Peripheral32 {
-  readonly name = 'IWDG';
-  readonly base = 0x40003000;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
   private pscr = 0;
   private rldr = 0xfff;
   private statr = 0;
@@ -35,8 +36,14 @@ export class Iwdg extends Peripheral32 {
   /** The watchdog starts (key 0xCCCC, or by hardware at a reset): the LSI is forced on (M14, TRM 3.3.5.3). */
   onStart: (() => void) | null = null;
 
-  constructor(private readonly ctx: ChipContext) {
+  constructor(
+    private readonly ctx: ChipContext,
+    def: PeriphDesc,
+  ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     ctx.sched.setHandler(EventKind.IWDG_EXPIRE, () => this.onExpire());
     ctx.sched.setHandler(EventKind.IWDG_UPD, () => { this.statr = 0; });
   }
@@ -150,9 +157,9 @@ export class Iwdg extends Peripheral32 {
 }
 
 export class Wwdg extends Peripheral32 {
-  readonly name = 'WWDG';
-  readonly base = 0x40002c00;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
   private ctlr = 0x7f;
   private cfgr = 0x7f;
   private statr = 0;
@@ -163,9 +170,12 @@ export class Wwdg extends Peripheral32 {
   constructor(
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
-    private readonly apb1Enabled: () => boolean,
+    private readonly def: PeriphDesc,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     ctx.sched.setHandler(EventKind.WWDG_STEP, (cycle) => this.onStep(cycle));
   }
 
@@ -223,18 +233,18 @@ export class Wwdg extends Peripheral32 {
 
   private updateIrq(): void {
     const h = (this.statr & 1) !== 0 && (this.cfgr & 0x200) !== 0 ? 1 : 0;
-    if (h === 1 && this.irqHigh === 0) this.pfic.setPending(Irq.WWDG);
+    if (h === 1 && this.irqHigh === 0) this.pfic.setPending(this.def.irq['GLOBAL']!);
     this.irqHigh = h;
   }
 
   onInterruptReturn(irq: number): void {
-    if (irq !== Irq.WWDG) return;
+    if (irq !== this.def.irq['GLOBAL']!) return;
     this.irqHigh = 0;
     this.updateIrq();
   }
 
   private checkClock(): void {
-    if (this.apb1Enabled()) return;
+    if (this.ctx.clockOn(this.def)) return;
     this.ctx.warn('W-CLK', 'WWDG accessed while its clock is disabled (RCC_APB1PCENR.WWDGEN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }

@@ -1,0 +1,439 @@
+{
+  "formatVersion": 1,
+  "family": "CH32V003",
+  "core": {
+    "name": "V2A",
+    "isa": {"base": "rv32e", "extensions": ["c", "xw"]},
+    "misa": "0x40800014",
+    "marchid": "0xdc68d841",
+    "ref": "datasheet 1.4.1; ch32fun.mk:76-77 (-march=rv32ec); QingKe V2 manual chapter 7 (misa, marchid); XW: LLVM RISCVInstrInfoXwch.td, A-023"
+  },
+  "memory": {
+    "flash": {
+      "base": "0x08000000",
+      "alias": "0x00000000",
+      "size": 16384,
+      "pageSize": 64,
+      "sectorSize": 1024,
+      "ref": "ch32fun.ld:6, ch32v003hw.h:522; pages TRM 16.2 (fast page 64 B, sector 1 KB)"
+    },
+    "sram": {"base": "0x20000000", "size": 2048, "ref": "ch32fun.ld:7, ch32v003hw.h:523"}
+  },
+  "regions": {
+    "apb": ["0x40000000", "0x40020000"],
+    "ahb": ["0x40020000", "0x40030000"],
+    "core": ["0xe000e000", "0xe0010000"],
+    "debug": ["0xe0000000", "0xe0000100"],
+    "ref": "ch32v003hw.h:529-531, 571-572, 4332-4334"
+  },
+  "interrupts": {
+    "numbers": {
+      "NonMaskableInt": 2,
+      "EXC": 3,
+      "SysTick": 12,
+      "Software": 14,
+      "WWDG": 16,
+      "PVD": 17,
+      "FLASH": 18,
+      "RCC": 19,
+      "EXTI7_0": 20,
+      "AWU": 21,
+      "DMA1_Channel1": 22,
+      "DMA1_Channel2": 23,
+      "DMA1_Channel3": 24,
+      "DMA1_Channel4": 25,
+      "DMA1_Channel5": 26,
+      "DMA1_Channel6": 27,
+      "DMA1_Channel7": 28,
+      "ADC": 29,
+      "I2C1_EV": 30,
+      "I2C1_ER": 31,
+      "USART1": 32,
+      "SPI1": 33,
+      "TIM1_BRK": 34,
+      "TIM1_UP": 35,
+      "TIM1_TRG_COM": 36,
+      "TIM1_CC": 37,
+      "TIM2": 38
+    },
+    "ref": "ch32v003hw.h:16-44; QingKe V2 manual table 3-1"
+  },
+  "ports": {"A": [1, 2], "C": [0, 1, 2, 3, 4, 5, 6, 7], "D": [0, 1, 2, 3, 4, 5, 6, 7], "ref": "datasheet table 2-1"},
+  "signals": {"SWIO": "PD1", "NRST": "PD7", "MCO": "PC4", "OSCI": "PA1", "OSCO": "PA2", "ref": "datasheet table 2-1"},
+  "peripherals": [
+    {
+      "type": "pfic",
+      "name": "PFIC",
+      "key": "pfic",
+      "base": "0xe000e000",
+      "size": 4096,
+      "variant": "v2",
+      "ref": "ch32v003hw.h:571; QingKe V2 manual chapter 3; two preemption levels"
+    },
+    {
+      "type": "systick",
+      "name": "SysTick",
+      "key": "systick",
+      "base": "0xe000f000",
+      "size": 32,
+      "variant": "v003",
+      "irq": {"MATCH": "SysTick", "SW": "Software"},
+      "ref": "ch32v003hw.h:572, 94-102; QingKe V2 manual chapter 4"
+    },
+    {
+      "type": "rcc",
+      "name": "RCC",
+      "key": "rcc",
+      "base": "0x40021000",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {"CSS": "NonMaskableInt"},
+      "ref": "ch32v003hw.h:557; TRM chapter 3 (CSS: 3.3.6)"
+    },
+    {
+      "type": "flash",
+      "name": "FLASH",
+      "key": "flash",
+      "base": "0x40022000",
+      "size": 1024,
+      "variant": "v003",
+      "ref": "ch32v003hw.h:559; TRM chapter 16"
+    },
+    {
+      "type": "debugmod",
+      "name": "DebugModule",
+      "key": "debugmod",
+      "base": "0xe00000f0",
+      "size": 16,
+      "variant": "v003",
+      "ref": "ch32v003hw.h:4332-4334 (DMDATA0/1, DMSTATUS_SENTINEL); debug manual: hartinfo.dataaddr = 0x0f4"
+    },
+    {"type": "exten", "name": "EXTEN", "key": "exten", "base": "0x40023800", "size": 1024, "variant": "v003", "ref": "ch32v003hw.h:566"},
+    {"type": "esig", "name": "ESIG", "key": "esig", "base": "0x1ffff7e0", "size": 32, "variant": "v003", "ref": "ch32v003hw.h:563, 197-211"},
+    {
+      "type": "afio",
+      "name": "AFIO",
+      "key": "afio",
+      "base": "0x40010000",
+      "size": 1024,
+      "variant": "v003",
+      "clock": {"bus": "APB2", "bit": 0},
+      "ref": "ch32v003hw.h:539; TRM 7.3.2; clock TRM 3.4.7 AFIOEN"
+    },
+    {
+      "type": "exti",
+      "name": "EXTI",
+      "key": "exti",
+      "base": "0x40010400",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {"LINES": "EXTI7_0", "PVD": "PVD", "AWU": "AWU"},
+      "clock": {"bus": "APB2", "bit": 0},
+      "ref": "ch32v003hw.h:540; TRM chapter 6, table 6-1; gated by AFIOEN (TRM 3.4.7)"
+    },
+    {
+      "type": "usart",
+      "name": "USART1",
+      "key": "usart",
+      "base": "0x40013800",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {"GLOBAL": "USART1"},
+      "clock": {"bus": "APB2", "bit": 14},
+      "remap": [2, 21],
+      "pins": {"TX": ["PD5", "PD0", "PD6", "PC0"], "RX": ["PD6", "PD1", "PD5", "PC1"]},
+      "dma": {"TX": 4, "RX": 5},
+      "ref": "ch32v003hw.h:547; TRM chapter 12; remap TRM 7.3.2.1 USART1_RM, USART1_RM1; DMA TRM table 8-2; clock TRM 3.4.7"
+    },
+    {
+      "type": "i2c",
+      "name": "I2C1",
+      "key": "i2c",
+      "base": "0x40005400",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {"EV": "I2C1_EV", "ER": "I2C1_ER"},
+      "clock": {"bus": "APB1", "bit": 21},
+      "reset": {"bus": "APB1", "bit": 21},
+      "remap": [1, 22],
+      "pins": {"SCL": ["PC2", "PD1", "PC5", "PC5"], "SDA": ["PC1", "PD0", "PC6", "PC6"]},
+      "dma": {"TX": 6, "RX": 7},
+      "ref": "ch32v003hw.h:536; TRM chapter 13; remap TRM 7.3.2.1 I2C1_RM, I2C1REMAP1 (1x: PC5 / PC6); DMA TRM table 8-2; clock and reset TRM 3.4.8, 3.4.5"
+    },
+    {
+      "type": "spi",
+      "name": "SPI1",
+      "key": "spi",
+      "base": "0x40013000",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {"GLOBAL": "SPI1"},
+      "clock": {"bus": "APB2", "bit": 12},
+      "reset": {"bus": "APB2", "bit": 12},
+      "remap": [0],
+      "pins": {"NSS": ["PC1", "PC0"], "SCK": ["PC5", "PC5"], "MISO": ["PC7", "PC7"], "MOSI": ["PC6", "PC6"]},
+      "dma": {"RX": 2, "TX": 3},
+      "ref": "ch32v003hw.h:546; TRM chapter 14; remap TRM 7.3.2.1 SPI1_RM; DMA TRM table 8-2; clock and reset TRM 3.4.7, 3.4.4"
+    },
+    {
+      "type": "optionbytes",
+      "name": "OPTION",
+      "key": "optionbytes",
+      "base": "0x1ffff800",
+      "size": 64,
+      "variant": "v003",
+      "ref": "ch32v003hw.h:562, 193-201; TRM 16.5"
+    },
+    {
+      "type": "sysflash",
+      "name": "SYSFLASH",
+      "key": "sysflash",
+      "base": "0x1ffff000",
+      "size": 1920,
+      "variant": "v003",
+      "ref": "TRM table 16-1: launcher 1920 B"
+    },
+    {
+      "type": "pwr",
+      "name": "PWR",
+      "key": "pwr",
+      "base": "0x40007000",
+      "size": 1024,
+      "variant": "v003",
+      "reset": {"bus": "APB1", "bit": 28},
+      "ref": "ch32v003hw.h:537; TRM chapter 2; reset TRM 3.4.5"
+    },
+    {
+      "type": "tim",
+      "name": "TIM1",
+      "key": "tim1",
+      "base": "0x40012c00",
+      "size": 1024,
+      "variant": "advanced",
+      "irq": {"BRK": "TIM1_BRK", "UP": "TIM1_UP", "TRG_COM": "TIM1_TRG_COM", "CC": "TIM1_CC"},
+      "clock": {"bus": "APB2", "bit": 11},
+      "reset": {"bus": "APB2", "bit": 11},
+      "remap": [6, 7],
+      "pins": {
+        "CH1": ["PD2", "PC6", "PD2", "PC4"],
+        "CH2": ["PA1", "PC7", "PA1", "PC7"],
+        "CH3": ["PC3", "PC0", "PC3", "PC5"],
+        "CH4": ["PC4", "PD3", "PC4", "PD4"],
+        "CH1N": ["PD0", "PC3", "PD0", "PC3"],
+        "CH2N": ["PA2", "PC4", "PA2", "PD2"],
+        "CH3N": ["PD1", "PD1", "PD1", "PC6"],
+        "ETR": ["PC5", "PC5", "PD4", "PC2"],
+        "BKIN": ["PC2", "PC1", "PC2", "PC1"]
+      },
+      "params": {"unit": 0},
+      "dma": {"UP": 5, "CC1": 2, "CC2": 3, "CC3": 6, "CC4": 4, "COM": 4, "TRIG": 4},
+      "ref": "ch32v003hw.h:545; TRM chapter 10; remap TRM 7.3.2.1 TIM1_RM; DMA TRM table 8-2; clock and reset TRM 3.4.7, 3.4.4"
+    },
+    {
+      "type": "tim",
+      "name": "TIM2",
+      "key": "tim2",
+      "base": "0x40000000",
+      "size": 1024,
+      "variant": "general",
+      "irq": {"GLOBAL": "TIM2"},
+      "clock": {"bus": "APB1", "bit": 0},
+      "reset": {"bus": "APB1", "bit": 0},
+      "remap": [8, 9],
+      "pins": {
+        "CH1": ["PD4", "PC5", "PC1", "PC1"],
+        "CH2": ["PD3", "PC2", "PD3", "PC7"],
+        "CH3": ["PC0", "PD2", "PC0", "PD6"],
+        "CH4": ["PD7", "PC1", "PD7", "PD5"],
+        "ETR": ["PD4", "PC5", "PC1", "PC1"]
+      },
+      "params": {"unit": 1},
+      "dma": {"UP": 2, "CC1": 5, "CC2": 7, "CC3": 1, "CC4": 7},
+      "ref": "ch32v003hw.h:533; TRM chapter 11; remap TRM 7.3.2.1 TIM2_RM; DMA TRM table 8-2; clock and reset TRM 3.4.8, 3.4.5"
+    },
+    {
+      "type": "dma",
+      "name": "DMA1",
+      "key": "dma",
+      "base": "0x40020000",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {
+        "CH1": "DMA1_Channel1",
+        "CH2": "DMA1_Channel2",
+        "CH3": "DMA1_Channel3",
+        "CH4": "DMA1_Channel4",
+        "CH5": "DMA1_Channel5",
+        "CH6": "DMA1_Channel6",
+        "CH7": "DMA1_Channel7"
+      },
+      "clock": {"bus": "AHB", "bit": 0},
+      "params": {"channels": 7},
+      "ref": "ch32v003hw.h:549-556; TRM chapter 8; clock TRM 3.4.6"
+    },
+    {
+      "type": "adc",
+      "name": "ADC1",
+      "key": "adc",
+      "base": "0x40012400",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {"GLOBAL": "ADC"},
+      "clock": {"bus": "APB2", "bit": 9},
+      "reset": {"bus": "APB2", "bit": 9},
+      "pins": {"IN0": ["PA2"], "IN1": ["PA1"], "IN2": ["PC4"], "IN3": ["PD2"], "IN4": ["PD3"], "IN5": ["PD5"], "IN6": ["PD6"], "IN7": ["PD4"]},
+      "dma": {"DATA": 1},
+      "params": {"bits": 10},
+      "ref": "ch32v003hw.h:544; TRM chapter 9; channels datasheet table 2-2; DMA TRM table 8-2; clock and reset TRM 3.4.7, 3.4.4"
+    },
+    {"type": "iwdg", "name": "IWDG", "key": "iwdg", "base": "0x40003000", "size": 1024, "variant": "v003", "ref": "ch32v003hw.h:535; TRM chapter 4"},
+    {
+      "type": "wwdg",
+      "name": "WWDG",
+      "key": "wwdg",
+      "base": "0x40002c00",
+      "size": 1024,
+      "variant": "v003",
+      "irq": {"GLOBAL": "WWDG"},
+      "clock": {"bus": "APB1", "bit": 11},
+      "reset": {"bus": "APB1", "bit": 11},
+      "ref": "ch32v003hw.h:534; TRM chapter 5; clock and reset TRM 3.4.8, 3.4.5"
+    },
+    {
+      "type": "gpio",
+      "name": "GPIOA",
+      "key": "gpioA",
+      "base": "0x40010800",
+      "size": 1024,
+      "variant": "v003",
+      "clock": {"bus": "APB2", "bit": 2},
+      "params": {"exticr": 0},
+      "ref": "ch32v003hw.h:541; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2"
+    },
+    {
+      "type": "gpio",
+      "name": "GPIOC",
+      "key": "gpioC",
+      "base": "0x40011000",
+      "size": 1024,
+      "variant": "v003",
+      "clock": {"bus": "APB2", "bit": 4},
+      "params": {"exticr": 2},
+      "ref": "ch32v003hw.h:542; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2"
+    },
+    {
+      "type": "gpio",
+      "name": "GPIOD",
+      "key": "gpioD",
+      "base": "0x40011400",
+      "size": 1024,
+      "variant": "v003",
+      "clock": {"bus": "APB2", "bit": 5},
+      "params": {"exticr": 3},
+      "ref": "ch32v003hw.h:543; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2"
+    }
+  ],
+  "clock": {
+    "hsiHz": 24000000,
+    "hseHz": 24000000,
+    "hseTolerancePpm": 50,
+    "hsiStartupNs": 10000,
+    "hseStartupNs": 2000000,
+    "pllStartupNs": 100000,
+    "lsiStartupNs": 80000,
+    "ref": "datasheet 3.3.6 (tSU(HSI) 10 us, tSU(HSE) up to 2 ms, tSU(LSI) 80 us); PLL start-up: estimate, A-028; HSE tolerance: typical crystal, A-028"
+  },
+  "timingTable": "ch32v003",
+  "electrical": {
+    "vddMin": 2.7,
+    "vddMax": 5.5,
+    "inputMax": {"fiveVoltTolerant": 5.5, "othersAboveVdd": 0.3},
+    "fiveVoltTolerant": ["PC1", "PC2", "PC5", "PC6"],
+    "ref": "datasheet table 3-2 (VDD 2.7-5.5 V), table 3-1 (VIN: FT 5.5 V, others VDD + 0.3 V), table 2-1 (I/O/FT)"
+  },
+  "packages": {
+    "TSSOP20": {
+      "pins": {
+        "1": ["PD4"],
+        "2": ["PD5"],
+        "3": ["PD6"],
+        "4": ["PD7"],
+        "5": ["PA1"],
+        "6": ["PA2"],
+        "7": ["VSS"],
+        "8": ["PD0"],
+        "9": ["VDD"],
+        "10": ["PC0"],
+        "11": ["PC1"],
+        "12": ["PC2"],
+        "13": ["PC3"],
+        "14": ["PC4"],
+        "15": ["PC5"],
+        "16": ["PC6"],
+        "17": ["PC7"],
+        "18": ["PD1"],
+        "19": ["PD2"],
+        "20": ["PD3"]
+      },
+      "ref": "datasheet 2.1 (CH32V003F4P6), table 2-1"
+    },
+    "QFN20": {
+      "pins": {
+        "0": ["VSS"],
+        "1": ["PD7"],
+        "2": ["PA1"],
+        "3": ["PA2"],
+        "4": ["VSS"],
+        "5": ["PD0"],
+        "6": ["VDD"],
+        "7": ["PC0"],
+        "8": ["PC1"],
+        "9": ["PC2"],
+        "10": ["PC3"],
+        "11": ["PC4"],
+        "12": ["PC5"],
+        "13": ["PC6"],
+        "14": ["PC7"],
+        "15": ["PD1"],
+        "16": ["PD2"],
+        "17": ["PD3"],
+        "18": ["PD4"],
+        "19": ["PD5"],
+        "20": ["PD6"]
+      },
+      "ref": "datasheet 2.1 (CH32V003F4U6), table 2-1; 0 = exposed pad"
+    },
+    "SOP16": {
+      "pins": {
+        "1": ["PC1"],
+        "2": ["PC2"],
+        "3": ["PC3"],
+        "4": ["PC4"],
+        "5": ["PC6"],
+        "6": ["PC7"],
+        "7": ["PD1"],
+        "8": ["PD4"],
+        "9": ["PD5"],
+        "10": ["PD6"],
+        "11": ["PD7"],
+        "12": ["PA1"],
+        "13": ["PA2"],
+        "14": ["VSS"],
+        "15": ["VDD"],
+        "16": ["PC0"]
+      },
+      "ref": "datasheet 2.1 (CH32V003A4M6), table 2-1"
+    },
+    "SOP8": {
+      "pins": {"1": ["PD6", "PA1"], "2": ["VSS"], "3": ["PA2"], "4": ["VDD"], "5": ["PC1"], "6": ["PC2"], "7": ["PC4"], "8": ["PD1", "PD4", "PD5"]},
+      "ref": "datasheet 2.1 (CH32V003J4M6), table 2-1: several GPIO are bonded to pins 1 and 8"
+    }
+  },
+  "parts": {
+    "CH32V003F4P6": {"package": "TSSOP20"},
+    "CH32V003F4U6": {"package": "QFN20"},
+    "CH32V003A4M6": {"package": "SOP16"},
+    "CH32V003J4M6": {"package": "SOP8"}
+  },
+  "defaultPart": "CH32V003F4P6"
+}

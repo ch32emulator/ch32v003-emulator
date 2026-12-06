@@ -149,6 +149,10 @@ export interface PinInfo {
   readonly floating: boolean;
   readonly short: boolean;
   readonly net: string;
+  /** Number of the pin of the package, or null: the GPIO is not brought out (M20). */
+  readonly lead: string | null;
+  /** Other GPIO bonded to the same pin of the package. */
+  readonly shared: readonly string[];
   /** What the UI forces on the pin. */
   readonly forced: 'z' | '0' | '1';
 }
@@ -198,6 +202,9 @@ export interface ChipStateEvent extends ChipScoped {
 /** Description of a chip and its firmware; sent when the ELF is (re)loaded and on `refresh`. */
 export interface ChipInfoEvent extends ChipScoped {
   readonly type: 'chipInfo';
+  /** Part and package of the chip (M20). */
+  readonly part: string;
+  readonly package: string;
   readonly firmware: string | null;
   readonly symbols: readonly SymbolInfo[];
   readonly flashBase: number;

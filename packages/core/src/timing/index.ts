@@ -6,7 +6,12 @@ export * from './model';
 export * from './params';
 export * from './table';
 
-/** The default table shipped with the emulator, validated at load time. */
-export function defaultTimingTable(): TimingTable {
-  return validateTimingTable(raw);
+/** The tables shipped with the emulator by the name the chip descriptions use (ZADANI.md §5.11.6). */
+const TABLES: Readonly<Record<string, unknown>> = { ch32v003: raw };
+
+/** A shipped table, validated. */
+export function defaultTimingTable(name = 'ch32v003'): TimingTable {
+  const t = TABLES[name];
+  if (t === undefined) throw new Error(`unknown timing table "${name}" (known: ${Object.keys(TABLES).join(', ')})`);
+  return validateTimingTable(t);
 }

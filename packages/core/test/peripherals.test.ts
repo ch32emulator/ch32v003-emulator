@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Machine } from '../src/machine';
-import { Irq } from '../src/peripherals/context';
+import { partOf } from '../src/chips';
 import { advance, r32, w32 } from './helpers/machine';
+
+const irq = partOf().chip.irq;
+const Irq = { SYSTICK: irq['SysTick']!, SWI: irq['Software']! } as const;
 
 const RCC = 0x40021000;
 const FLASH = 0x40022000;

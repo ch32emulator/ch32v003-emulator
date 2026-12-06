@@ -7,17 +7,16 @@ import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import type { ChipContext } from './context';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
-/** RCC_APB2PCENR.AFIOEN (TRM 3.4.7). */
-const AFIOEN = 1 << 0;
 /** Bits of PCFR1 that exist (reserved ones read 0): TRM 7.3.2.1. */
 const PCFR1_MASK = (7 << 24) | (1 << 23) | (3 << 21) | (3 << 17) | (1 << 15) | (3 << 8) | (3 << 6) | 7;
 const EXTICR_MASK = 0xffff;
 
 export class Afio extends Peripheral32 {
-  readonly name = 'AFIO';
-  readonly base = 0x40010000;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
   private pcfr1 = 0;
   private exticr = 0;
   /** Called after a write that changed a register (EXTI, USART, GPIO alternate functions follow it). */
@@ -27,12 +26,15 @@ export class Afio extends Peripheral32 {
 
   constructor(
     private readonly ctx: ChipContext,
-    private readonly apb2enr: () => number,
+    private readonly def: PeriphDesc,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
   }
 
-  /** Port of EXTI line `line` (0…7): 0 = A, 2 = C, 3 = D, 1 = reserved (no pin). */
+  /** Code of the port of EXTI line `line` (0…7); the ports of the chip have their codes in the description (`exticr`). */
   exticrPort(line: number): number {
     return (this.exticr >>> (2 * line)) & 3;
   }
@@ -41,33 +43,15 @@ export class Afio extends Peripheral32 {
     return this.pcfr1 >>> 0;
   }
 
-  /** USART1 mapping 0…3 = USART1_RM1 (bit 21) · 2 + USART1_RM (bit 2) (TRM 7.3.2.1). */
-  get usart1Remap(): number {
-    return (((this.pcfr1 >>> 21) & 1) << 1) | ((this.pcfr1 >>> 2) & 1);
-  }
-
-  /** I2C1 mapping 0…3 = I2C1REMAP1 (bit 22) · 2 + I2C1RM (bit 1); 2 and 3 are the same mapping (TRM 7.3.2.1). */
-  get i2c1Remap(): number {
-    return (((this.pcfr1 >>> 22) & 1) << 1) | ((this.pcfr1 >>> 1) & 1);
-  }
-
-  /** SPI1 mapping 0 / 1 = SPI1RM (bit 0, TRM 7.3.2.1). */
-  get spi1Remap(): number {
-    return this.pcfr1 & 1;
-  }
-
-  /** TIM1 mapping 0…3 = TIM1RM [7:6] (TRM 7.3.2.1). */
-  get tim1Remap(): number {
-    return (this.pcfr1 >>> 6) & 3;
-  }
-
-  /** TIM2 mapping 0…3 = TIM2RM [9:8] (TRM 7.3.2.1). */
-  get tim2Remap(): number {
-    return (this.pcfr1 >>> 8) & 3;
+  /** Number of the pin mapping of a peripheral: its bits of PCFR1 (`remap` of the description, lowest first; TRM 7.3.2.1). */
+  mapping(def: PeriphDesc): number {
+    let n = 0;
+    for (let i = 0; i < def.remap.length; i++) n |= ((this.pcfr1 >>> def.remap[i]!) & 1) << i;
+    return n;
   }
 
   private checkClock(): void {
-    if ((this.apb2enr() & AFIOEN) !== 0) return;
+    if (this.ctx.clockOn(this.def)) return;
     this.ctx.warn('W-CLK', 'AFIO accessed while its clock is disabled (RCC_APB2PCENR.AFIOEN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }

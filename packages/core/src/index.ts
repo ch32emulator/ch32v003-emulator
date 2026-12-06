@@ -22,6 +22,7 @@ export * from './assumptions';
 export * from './bus/bus';
 export * from './bus/decodeCache';
 export * from './bus/memmap';
+export * from './chips';
 export * from './bus/peripheral';
 export * from './cpu/cpu';
 export * from './cpu/cpuDispatchCal';

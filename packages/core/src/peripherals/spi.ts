@@ -15,11 +15,11 @@ import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
-import { EventKind, Irq } from './context';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
 import { AF_HIGH_Z } from './gpio';
-import type { Gpio, PortName } from './gpio';
+import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
 import type { StateArchive } from '../snapshot/state';
@@ -52,11 +52,8 @@ const MODF = 1 << 5;
 const OVR = 1 << 6;
 const BSY = 1 << 7;
 
-/** NSS, SCK, MISO, MOSI by mapping. */
-const PINS: ReadonlyArray<ReadonlyArray<readonly [PortName, number]>> = [
-  [['C', 1], ['C', 5], ['C', 7], ['C', 6]],
-  [['C', 0], ['C', 5], ['C', 7], ['C', 6]],
-];
+/** Signals by the numbers the code uses (`pin(k)`). */
+const SIGNALS = ['NSS', 'SCK', 'MISO', 'MOSI'] as const;
 const NSS = 0;
 const SCK = 1;
 const MISO = 2;
@@ -79,9 +76,9 @@ const enum K {
 }
 
 export class Spi extends Peripheral32 implements SensitiveSource {
-  readonly name = 'SPI1';
-  readonly base = 0x40013000;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   private ctlr1 = 0;
   private ctlr2 = 0;
@@ -126,10 +123,12 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
     private readonly afio: Afio,
-    private readonly ports: Readonly<Record<PortName, Gpio>>,
-    private readonly apb2enr: () => number,
+    private readonly def: PeriphDesc,
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
     const s = ctx.sched;
     s.setHandler(EventKind.SPI1_RUN, (cycle, _t, p) => this.onRun(cycle, p & 0xff, p >>> 8));
     s.setHandler(EventKind.SPI1_PLAN, (cycle) => this.onPlan(cycle));
@@ -140,8 +139,8 @@ export class Spi extends Peripheral32 implements SensitiveSource {
 
   // ------------------------------------------------------------------ pins
 
-  private pin(k: number, remap = this.remap): readonly [PortName, number] {
-    return PINS[remap]![k]!;
+  private pin(k: number, remap = this.remap): Pin {
+    return this.def.pins[SIGNALS[k]!]![remap]!;
   }
   private net(k: number): Net {
     const [p, i] = this.pin(k);
@@ -149,18 +148,18 @@ export class Spi extends Peripheral32 implements SensitiveSource {
   }
   private out(k: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
     const [p, i] = this.pin(k);
-    this.ports[p].setAfLevel(i, level, timeNs);
+    this.ctx.ports[p].setAfLevel(i, level, timeNs);
   }
   /** Idle levels of the pins of a mapping: SCK at CPOL, MOSI low, MISO and NSS high impedance (−1: give the pins up). */
   private claim(remap: number, on: boolean): void {
     const idle = [AF_HIGH_Z, (this.ctlr1 & CPOL) !== 0 ? 1 : 0, AF_HIGH_Z, 0] as const;
     for (let k = 0; k < 4; k++) {
       const [p, i] = this.pin(k, remap);
-      this.ports[p].setAfIdle(i, on ? idle[k]! : -1);
+      this.ctx.ports[p].setAfIdle(i, on ? idle[k]! : -1);
     }
   }
   private applyRemap(): void {
-    const remap = this.afio.spi1Remap;
+    const remap = this.afio.mapping(this.def);
     if (remap === this.remap) return;
     if (this.mBusy || this.sel) this.ctx.warn('W-SPI', 'SPI1: the pins were remapped during a transfer');
     this.advanceToNow();
@@ -541,12 +540,12 @@ export class Spi extends Peripheral32 implements SensitiveSource {
   private updateIrq(): void {
     this.dma?.poke();
     const h = this.irqLevel();
-    if (h && !this.irqHigh) this.pfic.setPending(Irq.SPI1);
+    if (h && !this.irqHigh) this.pfic.setPending(this.def.irq['GLOBAL']!);
     this.irqHigh = h;
   }
 
   onInterruptReturn(irq: number): void {
-    if (irq !== Irq.SPI1) return;
+    if (irq !== this.def.irq['GLOBAL']!) return;
     this.irqHigh = false;
     this.updateIrq();
   }
@@ -575,7 +574,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
   }
 
   private checkClock(): void {
-    if ((this.apb2enr() & (1 << 12)) !== 0) return; // SPI1EN (TRM 3.4.7)
+    if (this.ctx.clockOn(this.def)) return; // SPI1EN (TRM 3.4.7)
     this.ctx.warn('W-CLK', 'SPI1 accessed while its clock is disabled (RCC_APB2PCENR.SPI1EN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
@@ -735,7 +734,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     this.sLoaded = false;
     this.dFresh = false;
     this.irqHigh = false;
-    const remap = this.afio.spi1Remap;
+    const remap = this.afio.mapping(this.def);
     if (remap !== this.remap) this.claim(this.remap, false);
     this.remap = remap;
     this.claim(remap, true);

@@ -3,8 +3,9 @@
 import type { WarningLog } from '../assumptions';
 import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
-import { BP_FLAG, FLASH_ENTRIES } from '../bus/decodeCache';
-import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from '../bus/memmap';
+import { BP_FLAG } from '../bus/decodeCache';
+import { flashOffset, ramOffset } from '../bus/memmap';
+import type { ChipDesc } from '../chips/chip';
 import type { Scheduler } from '../scheduler/scheduler';
 import { applyState, describeState } from '../snapshot/state';
 import type { StateArchive, StateObject } from '../snapshot/state';
@@ -16,10 +17,8 @@ import {
   INTSYSCR_HWSTKEN,
   INTSYSCR_INESTEN,
   INTSYSCR_STORED_MASK,
-  MARCHID_VALUE,
   MHARTID_VALUE,
   MIMPID_VALUE,
-  MISA_VALUE,
   MSTATUS_MIE,
   MSTATUS_MPIE,
   MSTATUS_MPOP,
@@ -59,9 +58,11 @@ export const StopReason = {
 } as const;
 
 export interface CpuConfig {
+  /** The core of the chip description: identification CSRs, extensions (ZADANI.md §5.13). */
+  core: ChipDesc['core'];
   /** Strict mode: unknown CSRs / unmapped accesses raise exceptions (ZADANI.md §11). */
   strict?: boolean;
-  /** Decode XW encodings (always true on CH32V003; false only in tests). */
+  /** Override of the XW extension of the core (tests only). */
   xw?: boolean;
   /** A debugger is attached: `ebreak` halts instead of raising exception 3 (ZADANI.md §5.9). */
   haltOnEbreak?: boolean;
@@ -182,6 +183,7 @@ export class Cpu {
 
   strict: boolean;
   xw: boolean;
+  private readonly core: ChipDesc['core'];
   haltOnEbreak: boolean;
   readonly chipId: string | undefined;
 
@@ -201,7 +203,7 @@ export class Cpu {
     sched: Scheduler,
     timing: TimingModel,
     runs: RunFunctions,
-    cfg: CpuConfig = {},
+    cfg: CpuConfig,
   ) {
     this.bus = bus;
     this.sched = sched;
@@ -209,7 +211,8 @@ export class Cpu {
     this.runs = runs;
     this.warnings = bus.warnings;
     this.strict = cfg.strict ?? false;
-    this.xw = cfg.xw ?? true;
+    this.core = cfg.core;
+    this.xw = cfg.xw ?? cfg.core.extensions.includes('xw');
     this.haltOnEbreak = cfg.haltOnEbreak ?? false;
     this.chipId = cfg.chipId;
     this.takenPenalty = timing.takenPenalty;
@@ -423,8 +426,7 @@ export class Cpu {
 
   /** `irq.entry.flash` when the handler starts in flash (alias 0x0 or 0x0800_0000), else 0. */
   private entryFlashCycles(): number {
-    const pc = this.pc;
-    return pc < FLASH_SIZE || ((pc - FLASH_BASE) >>> 0) < FLASH_SIZE ? this.timing.irqEntryFlash : 0;
+    return flashOffset(this.bus.mem, this.pc) >= 0 ? this.timing.irqEntryFlash : 0;
   }
 
   /**
@@ -533,7 +535,7 @@ export class Cpu {
   csrRead(addr: number): number {
     switch (addr) {
       case CSR.MSTATUS: return this.mstatus();
-      case CSR.MISA: return MISA_VALUE;
+      case CSR.MISA: return this.core.misa;
       case CSR.MTVEC: return this.mtvec >>> 0;
       case CSR.MSCRATCH: return this.mscratch >>> 0;
       case CSR.MEPC: return this.mepc >>> 0;
@@ -541,7 +543,7 @@ export class Cpu {
       case CSR.MTVAL: return this.mtval >>> 0;
       case CSR.INTSYSCR: return this.intsyscr >>> 0;
       case CSR.DBGMCU_CR: return this.dbgmcuCr >>> 0;
-      case CSR.MARCHID: return MARCHID_VALUE;
+      case CSR.MARCHID: return this.core.marchid;
       case CSR.MIMPID: return MIMPID_VALUE;
       case CSR.MVENDORID: return MVENDORID_VALUE;
       case CSR.MHARTID: return MHARTID_VALUE;
@@ -671,16 +673,16 @@ export class Cpu {
     let lo: number;
     let hi = 0;
     let room: number; // bytes available up to the end of the region
-    if (ci < FLASH_ENTRIES) {
-      const off = pc & (FLASH_SIZE - 1);
-      lo = bus.flash16[off >> 1]!;
-      room = FLASH_SIZE - off;
-      if ((lo & 3) === 3 && room >= 4) hi = bus.flash16[(off >> 1) + 1]!;
+    const flashEntries = bus.cache.flashEntries;
+    if (ci < flashEntries) {
+      lo = bus.flash16[ci]!;
+      room = bus.flash8.length - (ci << 1);
+      if ((lo & 3) === 3 && room >= 4) hi = bus.flash16[ci + 1]!;
     } else {
-      const off = pc & (RAM_SIZE - 1);
-      lo = bus.ram16[off >> 1]!;
-      room = RAM_SIZE - off;
-      if ((lo & 3) === 3 && room >= 4) hi = bus.ram16[(off >> 1) + 1]!;
+      const k = ci - flashEntries;
+      lo = bus.ram16[k]!;
+      room = bus.ram8.length - (k << 1);
+      if ((lo & 3) === 3 && room >= 4) hi = bus.ram16[k + 1]!;
     }
     if ((lo & 3) === 3 && room < 4) {
       this.pc = pc;
@@ -691,7 +693,7 @@ export class Cpu {
     decode(lo, hi, d, this.xw);
     const cache = bus.cache;
     // the entry that a write dropped is about to be used again: remember the write for the next snapshot (`DecodeCache.takeWritten`)
-    if (cache.op[ci] === 0 && ci >= FLASH_ENTRIES) bus.ramPages.markRange((ci - FLASH_ENTRIES) << 1, 2);
+    if (cache.op[ci] === 0 && ci >= flashEntries) bus.ramPages.markRange((ci - flashEntries) << 1, 2);
     const len = d.len;
     const cls: number = OP_CLASS[d.op]!;
     let cyc: number;
@@ -717,9 +719,11 @@ export class Cpu {
 
   /** Map an executable address to its cache index, or −1 (not executable: A-030). */
   cacheIndex(pc: number): number {
-    if (pc < FLASH_SIZE) return pc >> 1;
-    if (((pc - FLASH_BASE) >>> 0) < FLASH_SIZE) return (pc & (FLASH_SIZE - 1)) >> 1;
-    if (((pc - RAM_BASE) >>> 0) < RAM_SIZE) return FLASH_ENTRIES + ((pc & (RAM_SIZE - 1)) >> 1);
+    const { mem, cache } = this.bus;
+    const fo = flashOffset(mem, pc);
+    if (fo >= 0) return fo >> 1;
+    const ro = ramOffset(mem, pc);
+    if (ro >= 0) return cache.flashEntries + (ro >> 1);
     return -1;
   }
 

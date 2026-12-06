@@ -2,18 +2,23 @@
 // Read only. The UID of every chip is configurable; the default is derived from the chip
 // index (ZADANI.md §5.3).
 import { Peripheral32 } from '../bus/peripheral';
+import type { PeriphDesc } from '../chips/chip';
 
 export class Esig extends Peripheral32 {
-  readonly name = 'ESIG';
-  readonly base = 0x1ffff7e0;
-  readonly size = 0x20;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
 
   constructor(
+    def: PeriphDesc,
     /** Flash capacity in KB (reads back in FLACAP). */
     private readonly flashKb: number,
     private readonly uid: readonly [number, number, number],
   ) {
     super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
   }
 
   peek32(off: number): number {

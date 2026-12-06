@@ -3,11 +3,20 @@
 // the PLL input is not modelled (the PLL input is always the 24 MHz HSI or the HSE).
 import { Peripheral32 } from '../bus/peripheral';
 import type { StateArchive } from '../snapshot/state';
+import type { PeriphDesc } from '../chips/chip';
 
 export class Exten extends Peripheral32 {
-  readonly name = 'EXTEN';
-  readonly base = 0x40023800;
-  readonly size = 0x400;
+  readonly name: string;
+  readonly base: number;
+  readonly size: number;
+
+  constructor(def: PeriphDesc) {
+    super();
+    this.name = def.name;
+    this.base = def.base;
+    this.size = def.size;
+  }
+
   private ctr = 0;
   peek32(off: number): number {
     return off === 0 ? this.ctr >>> 0 : 0;

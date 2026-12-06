@@ -8,7 +8,7 @@ import { Drive, compareKeys } from '../nets/history';
 import type { Net } from '../nets/netset';
 import type { ChipContext } from './context';
 import { AF_HIGH_Z } from './gpio';
-import type { Gpio } from './gpio';
+import type { PortName } from '../chips/chip';
 import type { Rcc } from './rcc';
 import type { StateArchive } from '../snapshot/state';
 
@@ -132,22 +132,22 @@ export class McoDriver implements NetDriver {
 export class Mco {
   private driver: McoDriver | null = null;
   private lastHz = -1;
+  private readonly port: PortName;
+  private readonly pin: number;
   private net: Net | null = null;
 
   constructor(
     private readonly ctx: ChipContext,
     private readonly rcc: Rcc,
-    private readonly portC: Gpio,
   ) {
+    // the pin of the MCO (TRM 3.3.5.4, datasheet table 2-1; ch32fun `mco_clock_output`)
+    [this.port, this.pin] = ctx.chip.signals['MCO']!;
     rcc.mcoListeners.push(() => this.refresh());
   }
 
-  /** PC4 is the pin of the MCO (TRM 3.3.5.4, table 7-x, ch32fun `mco_clock_output`). */
-  private static readonly PIN = 4;
-
   /** Does the pin drive the MCO now (an AF push-pull output)? */
   private pinReady(): boolean {
-    return this.portC.pinMode(Mco.PIN) === 'af';
+    return this.ctx.ports[this.port].pinMode(this.pin) === 'af';
   }
 
   /** The selection, the clock or the pin changed: a new segment when the output frequency changed. */
@@ -157,7 +157,7 @@ export class Mco {
     this.lastHz = hz;
     if (this.driver === null) {
       if (hz === 0) return;
-      this.net = this.ctx.nets.pinNet(this.ctx.index, `PC${Mco.PIN}`);
+      this.net = this.ctx.nets.pinNet(this.ctx.index, `P${this.port}${this.pin}`);
       this.driver = new McoDriver(this.ctx, this.ctx.index);
       this.ctx.nets.attach(this.net, this.driver);
     }
@@ -169,7 +169,7 @@ export class Mco {
     if (last !== undefined && last.t0 === t) segs.pop();
     segs.push({ t0: t, seq, hz });
     // the pin owns the output while the MCO is on: no warning, no idle level of a timer on it (a high-impedance level of its own)
-    this.portC.setAfLevel(Mco.PIN, hz > 0 ? AF_HIGH_Z : -1);
+    this.ctx.ports[this.port].setAfLevel(this.pin, hz > 0 ? AF_HIGH_Z : -1);
   }
 
   reset(): void {
@@ -189,7 +189,7 @@ export class Mco {
     const flat = a.list('segments', a.loading || this.driver === null ? [] : this.driver.segments.flatMap((s) => [s.t0, s.seq, s.hz]));
     if (!a.loading) return;
     if (attached && this.driver === null) {
-      this.net = this.ctx.nets.pinNet(this.ctx.index, `PC${Mco.PIN}`);
+      this.net = this.ctx.nets.pinNet(this.ctx.index, `P${this.port}${this.pin}`);
       this.driver = new McoDriver(this.ctx, this.ctx.index);
       this.ctx.nets.attach(this.net, this.driver);
     }
