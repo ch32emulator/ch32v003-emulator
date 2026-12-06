@@ -2,6 +2,8 @@
 // board's debug API, which is also what the UI uses, so a stop from GDB shows in the UI and a pause from the UI
 // shows in GDB. The board's loop is not ours (core has none, §6.6): `RunControl` is the owner of that loop
 // (the board driver of the utility process, or a simple loop in tests).
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { HaltReason } from '@ch32v003/core';
 import type { Board, BoardEvent, ReverseOutcome } from '@ch32v003/core';
 import { SIGABRT, SIGINT, SIGTRAP } from './target';
@@ -12,6 +14,11 @@ export interface RunControl {
   requestRun(): void;
   /** Stop the board at the nearest batch boundary and halt the chips (Ctrl-C from GDB). */
   requestPause(): void;
+  /**
+   * `monitor elf`: load a firmware file into a chip the way the owner of the board does it for Open ELF… (the utility process also tells
+   * the UI about the new symbols). Without it the target loads into the board itself.
+   */
+  loadFirmware?(chipId: string, bytes: Uint8Array, name: string): void;
 }
 
 export function stopInfoOf(haltReason: number): StopInfo {
@@ -180,6 +187,24 @@ export class BoardTarget implements GdbTarget {
     if (!t.enabled) return 'reverse debugging is off for this board';
     const ms = (ns: number): string => `${(ns / 1e6).toFixed(3)} ms`;
     return `recording ${ms(t.startNs)} … ${ms(t.endNs)}, the board stands at ${ms(t.nowNs)}${t.inPast ? ' (in the past)' : ''}, ${t.checkpoints} checkpoints, ${(t.bytes / 1048576).toFixed(1)} MiB`;
+  }
+
+  loadFile(file: string): string {
+    if (!path.isAbsolute(file)) throw new Error(`'${file}' is not an absolute path (the emulator does not know the working directory of GDB)`);
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(readFileSync(file));
+    } catch (e) {
+      throw new Error(`cannot read '${file}': ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+    }
+    const name = path.basename(file);
+    // a load is a cold start of the chip (like Open ELF…, ZADANI.md §6.8) and drops its holds; the session keeps the chip: halted before the first instruction (like `monitor reset halt`)
+    if (this.run.loadFirmware) this.run.loadFirmware(this.chipId, bytes, name);
+    else this.board.loadFirmware(this.chipId, bytes, name);
+    this.waiting = false;
+    this.board.resetChip(this.chipId, { halt: true });
+    const elf = this.chip.elf;
+    return elf ? `loaded ${name}: ${elf.symbols.length} symbols${elf.lines ? ', source lines' : ''}; chip halted before the first instruction` : `loaded ${name} (no symbols); chip halted before the first instruction`;
   }
 
   halt(): StopInfo {

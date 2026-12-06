@@ -6,7 +6,9 @@ Emulátor poskytuje **GDB Remote Serial Protocol** (ZADANI.md §10.3): jeden TCP
 
 `qSupported` (`PacketSize=1000`, `QStartNoAckMode+`, `qXfer:features:read+`, `swbreak+`, `hwbreak+`), `?`, `g`/`G`, `p`/`P`, `m`/`M`/`X`, `c`/`s`, `vCont;c|s|t`, `Z0`/`z0` a `Z1`/`z1` (programové i „hardwarové“ breakpointy jsou stejný příznak v cache dekódovaných instrukcí), `k`, `D`, `!` (extended-remote), `R`, `vKill`, `qAttached`, `qC`, `qfThreadInfo`/`qsThreadInfo`, `qXfer:features:read` (target description), `qRcmd` (`monitor`), Ctrl-C (0x03), kontrolní součty, `+`/`-` a `QStartNoAckMode`. Neznámé pakety dostanou prázdnou odpověď. Watchpointy (`Z2`–`Z4`) zatím ne.
 
-**Příkazy `monitor`:** `reset halt` (alias `reset init`: reset čipu jako SYSRESET, SRAM přežije, čip stojí před první instrukcí), `reset` / `reset run`, `halt`, `resume`, `help`. Neznámý příkaz vypíše vysvětlení a vrátí chybu.
+**Příkazy `monitor`:** `reset halt` (alias `reset init`: reset čipu jako SYSRESET, SRAM přežije, čip stojí před první instrukcí), `reset` / `reset run`, `halt`, `resume`, `recording` (M15), **`elf <absolutní cesta>`** (viz níže), `help`. Neznámý příkaz vypíše vysvětlení a vrátí chybu.
+
+**`monitor elf <absolutní cesta>`:** emulátor načte soubor (ELF; `.hex`/`.bin` podle přípony) **stejně jako Open ELF… v aplikaci**: flash, symboly a zdrojové řádky pro UI, studený start čipu (vzor RAM podle profilu), záznam do deníku vstupů. Čip pak zůstane zastavený před první instrukcí a držený relací (jako po `monitor reset halt`). Cesta musí být absolutní (emulátor nezná pracovní adresář GDB), smí obsahovat mezery a diakritiku (GDB posílá UTF-8) a smí být v uvozovkách. GDB `load` pak není potřeba (neškodí: zapíše tytéž bajty, odznak „flash differs from ELF“ se neukáže). Implementace: `GdbSession.monitorElf`, `BoardTarget.loadFile`, v aplikaci `BoardController.runControl.loadFirmware` (= `loadElf`, okna dostanou `chipInfo`).
 
 **`load`:** GDB zapisuje do flash paketem `X`/`M` (bez `qXfer:memory-map`, takže ji bere jako RAM). Zápis do flash z debuggeru je povolený jen za zastavení, zapíše přímo do pole flash jako programátor, zneplatní cache dekódovaných instrukcí, zvýší generaci flash a jde do deníku vstupů (A-025). Po `load` UI ukáže „flash differs from ELF“ (symboly a řádky mohou nesouhlasit s kódem).
 
@@ -34,9 +36,30 @@ gdb-multiarch -q firmware/prebuilt/debug_target.elf \
 
 Automatický test téhož (`packages/gdb/test/gdb-batch.test.ts`, jen Linux): `monitor reset halt`, `load`, breakpoint na řádek C, `step`/`next`/`finish`, globální a lokální proměnná a struktura, `continue` a Ctrl-C proti `firmware/debug_target` (přeložený s `-Og -g` bez LTO) a krokování `examples/blink` po řádcích.
 
+## F5 ve VS Code: přeložit a ladit v emulátoru jedním stiskem
+
+Postup pro vlastní projekt (ch32fun nebo PlatformIO):
+
+1. **Emulátor nechat běžet** (aplikace, nebo `pnpm dev`). Na začátku nemusí mít načtený váš program.
+2. **F5:** VS Code přeloží projekt (`preLaunchTask`, u PlatformIO samo), GDB se připojí na `localhost:3333` a **`monitor elf <cesta k sestavenému ELF>`** ho nahraje do emulátoru včetně symbolů a zdrojových řádků pro UI emulátoru. Ladí se pak ve VS Code i v emulátoru zároveň.
+3. Po úpravě kódu stačí F5 (nebo Restart) znovu.
+
+V ch32fun znamená samotné `make` **nahrání do čipu** přes minichlink (`all : flash`); pro emulátor je cíl **`make build`**. `.vscode/tasks.json`:
+
+```jsonc
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "build", "type": "shell", "command": "make build", "problemMatcher": ["$gcc"], "group": "build" }
+  ]
+}
+```
+
+ch32fun překládá s `-Os -flto`, takže proměnné bývají „optimized out“. Pro ladění lze v Makefile projektu **před** `include …/ch32fun.mk` nastavit `CFLAGS:=-g -Og -ffunction-sections -fdata-sections -fmessage-length=0 -msmall-data-limit=8` (výchozí `CFLAGS?=` v `ch32fun.mk:60` bez `-Os -flto`).
+
 ## VS Code + Cortex-Debug (`servertype: external`)
 
-Rozšíření *Cortex-Debug* (marus25). Emulátor se spouští zvlášť (`pnpm dev`); Cortex-Debug se jen připojí na stub. `.vscode/launch.json`:
+Rozšíření *Cortex-Debug* (marus25). Emulátor se spouští zvlášť (`pnpm dev`); Cortex-Debug se jen připojí na stub. `.vscode/launch.json` (pro F5 s překladem nahraďte `executable` svým ELF, přidejte `"preLaunchTask": "build"` a v `overrideLaunchCommands` místo `monitor reset halt` / `load` / `monitor reset halt` jen `"monitor elf ${workspaceFolder}/blink.elf"`; VS Code proměnné `${…}` dosadí):
 
 ```jsonc
 {
@@ -67,7 +90,31 @@ Rozšíření *Cortex-Debug* (marus25). Emulátor se spouští zvlášť (`pnpm 
 }
 ```
 
-*Native Debug* (webfreak.debug) místo toho:
+Varianta pro F5 s překladem vlastního projektu ch32fun (`TARGET:=blink`):
+
+```jsonc
+{
+  "name": "CH32V003 emulator: build + debug",
+  "type": "cortex-debug",
+  "request": "launch",
+  "servertype": "external",
+  "gdbTarget": "localhost:3333",
+  "gdbPath": "gdb-multiarch",
+  "objdumpPath": "objdump",
+  "executable": "${workspaceFolder}/blink.elf",
+  "cwd": "${workspaceFolder}",
+  "preLaunchTask": "build",
+  "runToEntryPoint": "main",
+  "overrideLaunchCommands": [
+    "set mem inaccessible-by-default off",
+    "set arch riscv:rv32",
+    "monitor elf ${workspaceFolder}/blink.elf"
+  ],
+  "overrideRestartCommands": ["monitor reset halt"]
+}
+```
+
+*Native Debug* (webfreak.debug) místo toho (pro F5 s překladem přidejte `"preLaunchTask": "build"` a v `autorun` místo `monitor reset halt`, `load`, `monitor reset halt` jen `monitor elf ${workspaceFolder}/blink.elf`):
 
 ```jsonc
 {
@@ -109,15 +156,15 @@ debug_init_cmds =
   set remotetimeout unlimited
   set breakpoint always-inserted on
   target extended-remote $DEBUG_PORT
-  monitor reset halt
-  $LOAD_CMDS
-  monitor reset halt
+  monitor elf $PROG_PATH
   $INIT_BREAK
 debug_load_cmds = load
 debug_init_break = tbreak main
 ```
 
-Je to výchozí `init_cmds` platformy `platform-ch32v` (`platform.py`, commit `f26b06a`, nástroj `wch-link`) **bez** `set disassembler-options xw`, které zná jen GDB od WCH. Firmware z PlatformIO (`-march=rv32ecxw`, překladač WCH) obsahuje instrukce XW; emulátor je spouští a krokuje (ZADANI.md §5.6). **Disassembly XW v upstream GDB (`gdb-multiarch`) může být nečitelná** (`.short 0x2114` místo `c.lbu`); UI emulátoru je zobrazuje správně (`c.lbu a3, 0(a0)`). Přesné klíče `debug_*` jsou z dokumentace PlatformIO (`projectconf/sections/env/options/debug`).
+`$PROG_PATH` dosadí PlatformIO (absolutní cesta k sestavenému `firmware.elf`, `platformio/debug/config/base.py` `reveal_patterns`); PlatformIO před laděním projekt samo přeloží, takže F5 (konfigurace *PIO Debug*) je překlad + nahrání do emulátoru + ladění. Ověřeno 2026-12-06 (`pio debug -e emulator --interface=gdb -- -batch -x .pioinit` proti stubu, který běžel s jiným programem: `loaded firmware.elf: 237 symbols, source lines`, zastavení na `main`). Dřívější varianta `monitor reset halt` / `$LOAD_CMDS` / `monitor reset halt` funguje dál, jen UI emulátoru neukáže symboly nového sestavení.
+
+Je to (až na `monitor elf`) výchozí `init_cmds` platformy `platform-ch32v` (`platform.py`, commit `f26b06a`, nástroj `wch-link`) **bez** `set disassembler-options xw`, které zná jen GDB od WCH. Firmware z PlatformIO (`-march=rv32ecxw`, překladač WCH) obsahuje instrukce XW; emulátor je spouští a krokuje (ZADANI.md §5.6). **Disassembly XW v upstream GDB (`gdb-multiarch`) může být nečitelná** (`.short 0x2114` místo `c.lbu`); UI emulátoru je zobrazuje správně (`c.lbu a3, 0(a0)`). Přesné klíče `debug_*` jsou z dokumentace PlatformIO (`projectconf/sections/env/options/debug`).
 
 **`firmware/prebuilt/pio_blink.elf`** je **skutečný** ELF postavený PlatformIO s překladačem WCH (`toolchain-riscv` 1.120200.220829, platforma `platform-ch32v` commit `f26b06a`, prostředí `emulator` z `firmware/pio_blink/platformio.ini`, `-Og`, atribut `rv32e1p9_c2p0_xw2p2`). `xw_sum` je v něm samostatná funkce s XW instrukcí `c.lbu` (`0x2394` na `0x140`); upstream `objdump` ji zobrazí jen jako `.insn 2, 0x2394`, `firmware.lst` z WCH jako `lbu`. Bez `__attribute__((noinline))` v `src/main.c` by překladač `xw_sum` vložil do `main` a XW nepoužil; release prostředí (`-Os`) vyrobí `xw_sum.constprop.0`, proto se do repa dává ELF z prostředí `emulator`. Postup jeho obnovení (Ubuntu, `pio` z rozšíření PlatformIO IDE leží v `~/.platformio/penv/bin/`):
 

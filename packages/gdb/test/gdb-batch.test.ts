@@ -108,6 +108,23 @@ describe.skipIf(!enabled)('gdb-multiarch against the stub (debug_target)', () =>
     expect(board.holds()).toEqual([]);
   }, 120_000);
 
+  it('monitor elf: the emulator takes the program (and its symbols) from the file named by the launch configuration', async () => {
+    // the emulator was started with another program; F5 in VS Code sends `monitor elf <path of the build>`
+    const { port, board } = await start('blink.elf');
+    const out = await gdb('debug_target.elf', [
+      `target extended-remote 127.0.0.1:${port}`,
+      `monitor elf ${prebuilt('debug_target.elf')}`,
+      'break outer',
+      'continue',
+      'detach',
+    ]);
+    if (process.env['GDB_TEST_DEBUG']) console.log(out);
+    expect(out).toContain('loaded debug_target.elf');
+    expect(out).toMatch(/Breakpoint 1, outer \(v=1\) at debug_target\.c:\d+/);
+    expect(board.chip('chip0').elf?.symbols.some((x) => x.name === 'outer')).toBe(true);
+    expect(board.chip('chip0').flashModifiedSinceElf()).toBe(false);
+  }, 60_000);
+
   it('Ctrl-C stops a running program; registers and memory can be read afterwards; the counter keeps counting on continue', async () => {
     const { port, board } = await start('debug_target.elf');
     const out = await gdb(

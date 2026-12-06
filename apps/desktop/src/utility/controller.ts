@@ -331,6 +331,8 @@ export class BoardController {
   readonly runControl = {
     requestRun: (): void => this.driver.run(),
     requestPause: (): void => this.pause(),
+    // `monitor elf <path>` from a GDB session: the same as Open ELF… (the UI gets the new symbols and source lines)
+    loadFirmware: (chipId: string, bytes: Uint8Array, name: string): void => this.loadElf(chipId, bytes, name),
   };
 
   private onSlice(nowMs: number): void {

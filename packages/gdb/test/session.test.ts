@@ -2,7 +2,10 @@
 // all mandatory packets, no-ack mode, extended-remote, qRcmd, load, breakpoint / step / continue / Ctrl-C.
 import { afterEach, describe, expect, it } from 'vitest';
 import { HaltReason } from '@ch32v003/core';
-import { Harness, SimpleRunner, makeBoard } from './helpers';
+import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Harness, SimpleRunner, makeBoard, prebuilt } from './helpers';
 import { TARGET_XML, encodePacket, u32le } from '../src';
 
 let h: Harness | null = null;
@@ -282,6 +285,62 @@ describe('qRcmd (monitor)', () => {
     expect(t.board.holds()).toEqual([]); // `reset` lets the chip run again
     t.runner.stop();
   }, 30_000);
+
+  it('elf <absolute path>: loads the ELF like Open ELF… (flash, symbols, lines), the chip stays halted before the first instruction, held by the session', async () => {
+    const t = open('blink.elf');
+    const chip = t.board.chip('chip0');
+    expect(chip.elf?.symbols.some((x) => x.name === 'outer')).toBe(false);
+    // a directory with a space and a non-ASCII name: GDB sends the command as UTF-8
+    const dir = path.join(mkdtempSync(path.join(tmpdir(), 'monelf-')), 'složka s mezerou');
+    mkdirSync(dir);
+    const file = path.join(dir, 'debug target.elf');
+    copyFileSync(prebuilt('debug_target.elf'), file);
+    const utf8Hex = (x: string): string => [...new TextEncoder().encode(x)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    t.send(`qRcmd,${utf8Hex(`elf ${file}`)}`);
+    let out = '';
+    let end: string;
+    for (;;) {
+      const p = await t.next();
+      if (p !== 'OK' && /^O[0-9a-f]+$/.test(p)) out += unhex(p.slice(1));
+      else {
+        end = p;
+        break;
+      }
+    }
+    expect(end).toBe('OK');
+    expect(out).toContain('loaded debug target.elf');
+    expect(out).toContain('source lines');
+    expect(chip.elf?.symbols.some((x) => x.name === 'outer')).toBe(true);
+    expect(chip.flashModifiedSinceElf()).toBe(false);
+    expect(chip.cpu.pc).toBe(0);
+    expect(chip.debug.halted).toBe(true);
+    expect(t.board.holds()).toEqual([{ chipId: 'chip0', owner: 'gdb' }]);
+    expect(await t.ask('?')).toMatch(/^T05/);
+    // the program that runs is the new one: a breakpoint on `outer` is hit
+    const outer = chip.elf!.symbols.find((x) => x.name === 'outer')!.addr;
+    expect(await t.ask(`Z0,${outer.toString(16)},2`)).toBe('OK');
+    t.send('c');
+    for (let i = 0; i < 200 && !chip.debug.halted; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(await t.next()).toMatch(/^T05/);
+    expect(chip.cpu.pc).toBe(outer);
+  }, 30_000);
+
+  it('elf: a quoted path works; no path, a relative path and a missing file are errors with an explanation', async () => {
+    const t = open('blink.elf');
+    expect((await mon(t, 'help')).out).toContain('elf <absolute path>');
+    const usage = await mon(t, 'elf');
+    expect(usage.end).toBe('E01');
+    expect(usage.out).toContain('usage: monitor elf');
+    const rel = await mon(t, 'elf build/blink.elf');
+    expect(rel.end).toBe('E01');
+    expect(rel.out).toContain('is not an absolute path');
+    const missing = await mon(t, `elf ${path.join(tmpdir(), 'no-such-dir-x', 'a.elf')}`);
+    expect(missing.end).toBe('E01');
+    expect(missing.out).toContain('cannot read');
+    const quoted = await mon(t, `elf "${prebuilt('debug_target.elf')}"`);
+    expect(quoted.end).toBe('OK');
+    expect(t.board.chip('chip0').elf?.symbols.some((x) => x.name === 'outer')).toBe(true);
+  });
 
   it('load: `reset halt`, flash written with M/X, `reset halt` again, then the new code runs', async () => {
     const t = open('blink.elf');

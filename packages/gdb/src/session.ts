@@ -18,6 +18,8 @@ const HELP = [
   '  halt                      stop the chip',
   '  resume                    let the chip run',
   '  recording                 the range of the recording that reverse-stepi / reverse-continue reach',
+  '  elf <absolute path>       load this ELF into the chip like Open ELF… in the app (flash, symbols and',
+  '                            source lines for the emulator UI, cold start); the chip stays halted',
   '  help                      this text',
   '',
 ].join('\n');
@@ -311,11 +313,38 @@ export class GdbSession {
     this.reply('O' + toHex(Uint8Array.from(text, (ch) => ch.charCodeAt(0) & 0xff)));
   }
 
+  private monitorElf(file: string): void {
+    const t = this.o.target;
+    if (!t.loadFile) {
+      this.out('this target cannot load files\n');
+      return this.reply('E01');
+    }
+    if (file === '') {
+      this.out("usage: monitor elf <absolute path to the .elf>\n");
+      return this.reply('E01');
+    }
+    // GDB quotes nothing in `monitor`; a path in quotes (copied from a shell) is accepted too
+    const unquoted = /^"(.*)"$/.exec(file)?.[1] ?? /^'(.*)'$/.exec(file)?.[1] ?? file;
+    try {
+      const msg = t.loadFile(unquoted);
+      this.running = false;
+      this.lastStop = { signal: SIGTRAP, reason: 'reset' };
+      this.out(msg + '\n');
+      return this.reply('OK');
+    } catch (e) {
+      this.out((e instanceof Error ? e.message : String(e)) + '\n');
+      return this.reply('E01');
+    }
+  }
+
   private monitor(hex: string): void {
     const bytes = fromHex(hex);
     if (!bytes) return this.reply('E01');
     const cmd = latin1(bytes).trim().replace(/\s+/g, ' ');
     const t = this.o.target;
+    // `elf <path>`: the path is taken as it is (UTF-8, spaces kept), not from the normalized command
+    const raw = new TextDecoder().decode(bytes).trim();
+    if (/^elf(\s|$)/.test(raw)) return this.monitorElf(raw.slice(3).trim());
     switch (cmd) {
       case 'reset halt':
       case 'reset init':

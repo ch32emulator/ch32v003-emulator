@@ -155,4 +155,23 @@ describe('GDB servers of the utility process', () => {
     expect(await s.next()).toBe('OK');
     expect(s.c.chipInfo('chip0').flashModified).toBe(true);
   });
+
+  it('monitor elf <path> (F5 in VS Code) loads the build like Open ELF…: the UI gets its name, symbols and lines, the flash matches it', async () => {
+    const s = await setup('blink.elf');
+    const file = path.resolve(here, '../../../firmware/prebuilt', 'debug_target.elf');
+    const hex = [...new TextEncoder().encode(`elf ${file}`)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const before = s.events.length;
+    s.send(`qRcmd,${hex}`);
+    let reply = await s.next();
+    while (/^O[0-9a-f]+$/.test(reply) && reply !== 'OK') reply = await s.next();
+    expect(reply).toBe('OK');
+    const info = s.events.slice(before).reverse().find((e) => e.type === 'chipInfo') as Extract<EmuEvent, { type: 'chipInfo' }> | undefined;
+    expect(info?.firmware).toBe('debug_target.elf');
+    expect(info?.symbols.some((x) => x.name === 'outer')).toBe(true);
+    expect(info?.lines).not.toBeNull();
+    expect(s.c.chipInfo('chip0').flashModified).toBe(false);
+    // the chip stays with the session, halted before the first instruction; the UI shows it halted
+    expect(s.board.holds()).toEqual([{ chipId: 'chip0', owner: 'gdb' }]);
+    expect(s.board.chip('chip0').cpu.pc).toBe(0);
+  });
 });

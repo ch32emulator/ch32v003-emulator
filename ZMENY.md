@@ -25,6 +25,7 @@ Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Ne
 | Testy nových částí | §13 |
 | Fáze F8–F10 (M17–M24) před F7; nové určení aktuálního milníku (tagy nejsou souvislé) | §14, CLAUDE.md |
 | Rozhodnutí 30–35 | §15 |
+| `monitor elf <cesta>`: F5 ve VS Code / PlatformIO nahraje sestavený ELF do emulátoru i se symboly pro UI (dotaz uživatele, doplněno 2026-12-06) | §10.3, `docs/GDB.md` |
 
 ### Nové soubory fází
 `faze/F8-napoveda.md` (M17, M18), `faze/F9-casova-osa-cipy.md` (M19, M20), `faze/F10-ch32v00x.md` (M21–M24). Každý má oddíl „Na co myslet kvůli dalším fázím“. `faze/F7-kalibrace.md` doplněn o souvislosti s F8–F10.

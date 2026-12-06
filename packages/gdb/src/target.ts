@@ -55,4 +55,10 @@ export interface GdbTarget {
   reverseContinue?(): StopInfo;
   /** One line about the recording for `monitor recording`. */
   recording?(): string;
+  /**
+   * `monitor elf <path>`: load the ELF (or Intel HEX / BIN by extension) from an absolute path on this computer into the chip, like
+   * Open ELF… in the app (flash, symbols, source lines, a cold start of the chip), and leave the chip halted before the first instruction,
+   * held by the session. Returns a line for the client; throws `Error` with a readable reason (no such file, not absolute, not an ELF).
+   */
+  loadFile?(file: string): string;
 }
