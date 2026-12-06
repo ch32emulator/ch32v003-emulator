@@ -87,6 +87,23 @@ describe('the pages of the site', () => {
     expect(Number(outputs['recordingCheckpoints'])).toBeGreaterThan(5);
   });
 
+  it('the site brings the sources of the ch32fun library, so the Source panel shows them (LIBRARY_SOURCES)', () => {
+    execFileSync(process.execPath, [path.join(docs, 'scripts/gen-assets.mjs')], { cwd: docs, stdio: 'ignore' });
+    const generated = text(path.join(docs, '.vitepress/theme/generated/lessonAssets.ts'));
+    const assets = text(path.join(repo, 'apps/desktop/src/lessons/assets.ts'));
+    const files = [...assets.matchAll(/file: '([^']+)'/g)].map((m) => m[1]!);
+    expect(files.length).toBeGreaterThanOrEqual(2);
+    for (const f of files) expect(generated, f).toContain(`'${f}'`);
+  });
+
+  it('a page with the live emulator gives it the whole width (the full window of the application does not fit the column of the text)', () => {
+    for (const f of pages) {
+      const t = text(f);
+      if (!/<LiveEmulator\b/.test(t) || f.includes('[id]')) continue;
+      expect(t, path.relative(docs, f)).toMatch(/^---\n(?:.*\n)*?pageClass: emu-page\n/);
+    }
+  });
+
   it('no page contains a literal path of this computer or an unfinished marker', () => {
     for (const f of pages) {
       const t = text(f);

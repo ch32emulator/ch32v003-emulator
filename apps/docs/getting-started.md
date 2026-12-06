@@ -1,18 +1,33 @@
+---
+pageClass: emu-page
+aside: false
+---
+
 # Getting started
 
 The emulator runs firmware built for the **CH32V003** (a 48 MHz RISC-V microcontroller with 16 KB of flash and 2 KB of RAM) and puts it on a **board**: chips, components such as buttons and LEDs, and the wires between them. You see what the firmware prints, what its pins do, and you can stop it, step through it and go back in time.
 
 ## Try it here
 
-This is the real emulator, running in your browser. Press **Run**: the firmware of lesson 1 blinks an LED on pin PD6 and prints a line at every change.
+This is the real emulator, running in your browser: the same window as the application, with every panel. Press **Run**: the firmware of lesson 1 blinks an LED on pin PD6 and prints a line at every change.
 
 <LiveEmulator lesson="01-blink-and-printf" :nets="['PD6']" />
+
+What you see, from the top:
+
+- the **bar of the board**: Run, Pause, Reset, the speed, and the **recording** row with the time slider (the board remembers its run, see [Going back in time](/concepts/checkpoints-and-reverse-debugging));
+- the **Board** panel: the chips and components, here one chip and an LED; click a chip to show its panels;
+- the bar of the **chip**: Step, Step over, Step out, Step back, Continue;
+- the panels of the chip: **Console**, **Source** (click the margin of a line for a breakpoint), **Disassembly**, **Registers**, **Pins**, **Peripherals**, **Memory**;
+- the **logic analyzer**: the history of the wires, here PD6.
+
+Every panel has a **?** that opens its description, and **? Lessons** at the top starts a guided lesson right here.
 
 The console prints, for example (this text was produced by the emulator when the site was built):
 
 <EmuOutput name="blinkConsole" block />
 
-The LED changes every 100 ms of firmware time, so one full blink takes <EmuOutput name="blinkPeriodMs" /> ms. Time in the emulator is *board time*: it does not depend on how fast your computer is. Press **Pause**, then **Step** to execute one instruction, or **Step back** to undo it.
+The LED changes every 100 ms of firmware time, so one full blink takes <EmuOutput name="blinkPeriodMs" /> ms. Time in the emulator is *board time*: it does not depend on how fast your computer is (the *emulated / real* number under the buttons says how fast the emulation runs). Press **Pause**, then **Step** in the bar of the chip to execute one instruction, or **Step back** to undo it.
 
 ## Install the application
 

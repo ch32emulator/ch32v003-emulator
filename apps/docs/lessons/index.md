@@ -4,7 +4,7 @@ title: Lessons
 
 # Lessons
 
-Five lessons teach the emulator on ready-made boards. Each has a live emulator next to the steps: do a step yourself and the lesson notices, or press **Do it for me**. The same lessons are in the application (**? Lessons**), where *Show me* also lights up the button or panel a step is about.
+Five lessons teach the emulator on ready-made boards. Each opens the full emulator with the steps in the **Lessons** panel, exactly as in the application (**? Lessons**): do a step yourself and the lesson notices, *Show me* lights up the button or panel a step is about, and *Do it for me* does it.
 
 <LessonList />
 

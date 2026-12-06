@@ -21,22 +21,64 @@
   gap: 8px;
   margin: 16px 0;
 }
-.emu-widget * { box-sizing: border-box; }
-.emu-widget button, .emu-widget select, .emu-widget input[type='text'] { font: inherit; color: inherit; }
-.emu-widget button { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 5px; padding: 4px 12px; cursor: pointer; }
-.emu-widget button.secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); }
-.emu-widget button:disabled { opacity: 0.45; cursor: default; }
-.emu-widget input[type='text'], .emu-widget select { background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
-.emu-widget .mono { font-family: var(--mono); font-size: 12px; }
-.emu-widget .muted { color: var(--muted); }
-.emu-widget .card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
-.emu-widget .card > .head:first-of-type { padding-right: 34px !important; }
-.emu-widget .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.emu-widget .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--border); }
-.emu-widget .badge.running { color: var(--ok); border-color: var(--ok); }
-.emu-widget .badge.sleeping { color: var(--warn); border-color: var(--warn); }
-.emu-widget .badge.halted { color: var(--bad); border-color: var(--bad); }
-.emu-widget .ghost { visibility: hidden; }
-.emu-widget pre, .emu-widget code { background: transparent; }
-.emu-widget table { display: table; margin: 0; }
-.emu-widget th, .emu-widget td, .emu-widget tr { border: 0; background: transparent; }
+/* the dark theme has a light accent: dark text on it, as in the application */
+.dark .emu-widget { --accent-fg: #0b1220; }
+.emu-widget :where(*) { box-sizing: border-box; }
+.emu-widget :where(button), .emu-widget :where(select), .emu-widget :where(input[type='text']) { font: inherit; color: inherit; }
+.emu-widget :where(button) { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 5px; padding: 4px 12px; cursor: pointer; }
+.emu-widget :where(button.secondary) { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+.emu-widget :where(button:disabled) { opacity: 0.45; cursor: default; }
+.emu-widget :where(input[type='text']), .emu-widget :where(select) { background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
+.emu-widget :where(.mono) { font-family: var(--mono); font-size: 12px; }
+.emu-widget :where(.muted) { color: var(--muted); }
+.emu-widget :where(.card) { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.emu-widget :where(.card > .head:first-of-type) { padding-right: 62px !important; }
+.emu-widget :where(.row) { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.emu-widget :where(.badge) { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--border); }
+.emu-widget :where(.badge.running) { color: var(--ok); border-color: var(--ok); }
+.emu-widget :where(.badge.sleeping) { color: var(--warn); border-color: var(--warn); }
+.emu-widget :where(.badge.halted) { color: var(--bad); border-color: var(--bad); }
+.emu-widget :where(.ghost) { visibility: hidden; }
+/* elements the page styles (`.vp-doc p`, `.vp-doc table` …): reset with at least the same weight, the components style them further */
+.emu-widget pre, .emu-widget code, .emu-widget :not(pre) > code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
+.emu-widget table { display: table; margin: 0; border-collapse: collapse; }
+.emu-widget th, .emu-widget td, .emu-widget tr, .emu-widget tr:nth-child(n) { border: 0; background: transparent; padding: 0 6px; font-size: inherit; }
+
+/* VitePress styles the headings, lists and links of a page: inside the emulator the components of the application decide */
+.emu-widget h3 { margin: 0; padding: 0; border: 0; letter-spacing: normal; font-size: 15px; line-height: 1.4; }
+.emu-widget ul, .emu-widget ol { margin: 0; }
+.emu-widget li + li { margin-top: 0; }
+.emu-widget p { margin: 4px 0; line-height: 1.5; }
+.emu-widget a { text-decoration: underline; }
+.emu-widget :where(input[type='range']) { accent-color: var(--accent); }
+.emu-widget :where(details summary) { cursor: pointer; }
+
+/*
+ * A page with the live emulator (front matter `pageClass: emu-page`): the emulator gets the whole width next to the sidebar, as in the
+ * window of the application; the text keeps a width that reads well.
+ */
+.emu-page .VPDoc .container,
+.emu-page .VPDoc.has-aside .content-container,
+.emu-page .VPDoc .content-container { max-width: 1360px !important; }
+.emu-page .vp-doc > div > :not(.emu-widget) { max-width: 760px; }
+.emu-page .vp-doc .emu-widget { margin: 20px 0 28px; }
+
+/* Diagrams of the concept pages (inline SVG): the colours of the theme, light and dark */
+.emu-fig { margin: 20px 0 24px; max-width: 760px; }
+.emu-fig svg { width: 100%; height: auto; display: block; overflow: visible; }
+.emu-fig figcaption { color: var(--vp-c-text-2); font-size: 14px; margin-top: 6px; }
+.emu-fig .label { fill: var(--vp-c-text-2); font: 13px var(--vp-font-family-base); }
+.emu-fig .label.strong { fill: var(--vp-c-text-1); font-weight: 600; }
+.emu-fig .label.accent { fill: var(--vp-c-brand-1); }
+.emu-fig .axis, .emu-fig .dim { stroke: var(--vp-c-text-3); stroke-width: 2; }
+.emu-fig .dim { stroke-width: 1; stroke-dasharray: 3 3; }
+.emu-fig .axis-head { fill: var(--vp-c-text-3); }
+.emu-fig .cp rect { fill: var(--vp-c-brand-1); }
+.emu-fig .input polygon { fill: var(--vp-c-yellow-2); }
+.emu-fig .now { stroke: var(--vp-c-text-1); stroke-width: 2; }
+.emu-fig .target { stroke: var(--vp-c-brand-1); stroke-width: 2.5; stroke-dasharray: 6 4; }
+.emu-fig .arrow { fill: none; stroke: var(--vp-c-brand-1); stroke-width: 2; }
+.emu-fig .arrow.fwd { stroke-dasharray: 5 3; }
+.emu-fig .done rect { fill: var(--vp-c-brand-soft); stroke: var(--vp-c-brand-1); stroke-width: 1.5; }
+.emu-fig .todo rect { fill: none; stroke: var(--vp-c-text-3); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.emu-fig .head { fill: var(--vp-c-brand-1); }

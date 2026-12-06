@@ -31,3 +31,14 @@ export const guideText = {
   loading: 'Loading…',
   noLessons: 'No lessons were found.',
 } as const;
+
+/** Texts of the Source panel. */
+export const sourceText = {
+  chip: (id: string): string => `chip ${id}`,
+  chipTitle: 'The chip this panel belongs to: select another chip in the Board panel',
+  noCode: (line: number, chip: string, firmware: string): string => `Line ${line} has no code in chip ${chip} (${firmware}).`,
+  noCodeHint: 'The same file may be built differently for another chip: select it in the Board panel.',
+  movedTo: (line: number, to: number): string => `Line ${line} has no code: the breakpoint is on line ${to}.`,
+  notInBrowser: (file: string): string => `The source of ${file} is not part of this page (it comes with the compiler).`,
+  seeDisasm: 'The Disassembly panel shows its instructions; Step out returns to your code.',
+};

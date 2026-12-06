@@ -18,9 +18,17 @@ export const HELP_PAGES: Readonly<Record<string, string>> = {
 /** Where the documentation lives when the application is a plain page (development: `pnpm --filter @ch32v003/docs preview`). */
 const DEV_DOCS_URL: string = (import.meta.env['VITE_DOCS_URL'] as string | undefined) ?? 'http://localhost:4173';
 
+/** Where a plain page opens the documentation; the documentation site itself sets it to its own address (`setHelpBase`). */
+let helpBase: string = DEV_DOCS_URL;
+
+/** The documentation site: the `?` opens its own pages (in a new tab, so that the emulator on the page keeps its state). */
+export function setHelpBase(base: string): void {
+  helpBase = base.replace(/\/$/, '');
+}
+
 /** Open a page of the documentation: the application opens its own window on the copy that is shipped with it, a plain page opens a tab. */
 export function openHelp(page: string): void {
   const host = window.emuHost;
   if (host?.openDocs) host.openDocs(page);
-  else window.open(DEV_DOCS_URL + page, '_blank', 'noopener');
+  else window.open(helpBase + page, '_blank', 'noopener');
 }

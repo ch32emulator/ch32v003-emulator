@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { useGuideStore } from '../stores/guide';
+import { inApplication } from '../lib/host';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
@@ -36,7 +37,8 @@ async function onSessionFile(e: Event): Promise<void> {
   input.value = '';
 }
 
-const windowHasHost = window.emuHost !== undefined;
+/** The application: GDB servers and files of this computer (a plain page, the documentation, hides what needs them). */
+const windowHasHost = inApplication();
 const running = computed(() => emu.board?.running === true);
 const stateText = computed(() => {
   const b = emu.board;
@@ -79,7 +81,7 @@ async function onFile(e: Event): Promise<void> {
           <option value="lockstep">lockstep</option>
         </select>
       </span>
-      <label class="badge" data-testid="stop-all" title="Mode of the GDB servers: the stop of one chip sends a stop reply to every waiting session (docs/GDB.md, A-014)">
+      <label v-if="windowHasHost" class="badge" data-testid="stop-all" title="Mode of the GDB servers: the stop of one chip sends a stop reply to every waiting session (docs/GDB.md, A-014)">
         <input type="checkbox" :checked="emu.board?.stopAll === true" :disabled="!emu.connected" @change="emu.setStopAll(($event.target as HTMLInputElement).checked)" /> stop all GDB sessions
       </label>
       <span class="muted">{{ emu.status }}</span>
@@ -99,11 +101,11 @@ async function onFile(e: Event): Promise<void> {
       </select>
       <button type="button" class="secondary" :disabled="!emu.connected || !chips.current" @click="fileInput?.click()">Open ELF…</button>
       <input ref="fileInput" type="file" accept=".elf,application/x-elf" hidden data-testid="elf-input" @change="onFile" />
-      <button type="button" class="secondary" :disabled="!emu.connected || !boardInput || !windowHasHost" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
+      <button v-if="windowHasHost" type="button" class="secondary" :disabled="!emu.connected || !boardInput" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
     </div>
     <div class="row" data-testid="timeline-row">
-      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-tour="reverse-continue" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀◀ Continue back</button>
+      <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-tour="reverse-continue" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀︎◀︎ Continue back</button>
       <input
         type="range"
         class="timeline"
@@ -122,7 +124,7 @@ async function onFile(e: Event): Promise<void> {
       <span class="badge halted" :class="{ ghost: !tl.inPast }" data-testid="in-past" title="The board stands in the past of the recording: Run replays it, an input (button, console, a write) starts another future">in the past</span>
       <span class="muted small" data-testid="timeline-memory" :title="`${tl.checkpoints} checkpoints and the net histories kept for them`">{{ tl.checkpoints }} checkpoints, {{ mib(tl.bytes) }} MiB</span>
       <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled" data-tour="export-session" data-testid="export-session" title="Save the recording (configuration, firmware, start snapshot, inputs) as a session file" @click="emu.exportSession()">Export session…</button>
-      <button type="button" class="secondary" :disabled="!emu.connected || !windowHasHost" data-testid="import-session" title="Open a session file: the board replays the recording" @click="sessionInput?.click()">Import session…</button>
+      <button type="button" class="secondary" :disabled="!emu.connected" data-testid="import-session" title="Open a session file: the board replays the recording" @click="sessionInput?.click()">Import session…</button>
       <input ref="sessionInput" type="file" accept=".json,application/json" hidden data-testid="session-input" @change="onSessionFile" />
     </div>
     <div class="row mono">

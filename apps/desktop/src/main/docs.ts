@@ -45,7 +45,7 @@ export function openDocs(page: unknown): void {
     docsWindow.focus();
     return;
   }
-  const win = new BrowserWindow({ width: 1100, height: 800, title: 'CH32V003 emulator: documentation', webPreferences: { contextIsolation: true, sandbox: true } });
+  const win = new BrowserWindow({ width: 1360, height: 900, title: 'CH32V003 emulator: documentation', webPreferences: { contextIsolation: true, sandbox: true } });
   docsWindow = win;
   win.setMenuBarVisibility(false);
   // a link to the outside opens in the system browser, never in this window
@@ -90,7 +90,7 @@ export async function smokeDocs(): Promise<{ ok: boolean; detail: string }> {
       await sleep(200);
     }
     const loadMs = await js<number>('window.__emuLoadMs');
-    await js(`document.querySelector('[data-testid="live-run"]').click()`);
+    await js(`document.querySelector('[data-testid="run"]').click()`);
     const t1 = Date.now();
     for (;;) {
       const text = await js<string>(`document.querySelector('[data-testid="console"]')?.textContent ?? ''`);

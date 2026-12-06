@@ -5,6 +5,8 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { isStopped } from '../lib/chipControl';
+import { sourceText as T } from '../lib/strings';
+import { inApplication } from '../lib/host';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
@@ -29,6 +31,12 @@ const follow = ref(true);
 const notice = ref('');
 const mapFrom = ref('');
 const mapTo = ref('');
+/** The notice is a hint (a line moved), or a warning (nothing happened). */
+const noticeWarn = ref(false);
+/** A board of several chips: the panel says whose source it is (the same file can be built differently for each chip). */
+const multiChip = computed(() => chips.views.length > 1);
+/** Only the application can read files of this computer: the plain page (documentation, browser) cannot map a directory. */
+const canMap = inApplication();
 
 const lines = computed(() => (text.value === null ? [] : text.value.split(/\r?\n/)));
 
@@ -106,10 +114,12 @@ function toggle(line: number): void {
   if (file.value === null || table.value === null) return;
   const r = table.value.lineToAddrs(file.value, line);
   if (r === null) {
-    notice.value = `line ${line} has no code`;
+    noticeWarn.value = true;
+    notice.value = T.noCode(line, props.chipId, view.value?.info?.firmware ?? 'no firmware') + (multiChip.value ? ' ' + T.noCodeHint : '');
     return;
   }
-  notice.value = r.line === line ? '' : `line ${line} has no code: the breakpoint is on line ${r.line}`;
+  noticeWarn.value = false;
+  notice.value = r.line === line ? '' : T.movedTo(line, r.line);
   const all = r.addresses.every((a) => bps.value.has(a));
   for (const a of r.addresses) if (all || !bps.value.has(a)) emu.setBreakpoint(props.chipId, a, !all);
 }
@@ -131,6 +141,7 @@ const open = usePanelOpen('source');
     <PanelToggle id="source" label="the source" />
     <div class="head row">
       <strong>Source</strong>
+      <span v-if="multiChip" class="badge" data-testid="source-chip" :title="T.chipTitle">{{ T.chip(chipId) }}</span>
       <select v-model="file" data-testid="source-file" :disabled="files.length === 0" title="Files of the firmware that have code (DWARF .debug_line)">
         <option v-for="f in files" :key="f" :value="f">{{ short(f) }}</option>
       </select>
@@ -138,11 +149,14 @@ const open = usePanelOpen('source');
       <span v-if="here" class="mono" data-testid="source-here">{{ base(here.file) }}:{{ here.line }}</span>
       <span v-else-if="stopped" class="muted">no line information at pc</span>
       <button type="button" class="secondary" data-testid="source-current" :disabled="here === null" title="Scroll to the current line (the pc of the stopped chip)" @click="goCurrent">Current line</button>
-      <span class="grow" />
-      <span v-if="notice" class="muted" data-testid="source-notice">{{ notice }}</span>
     </div>
+    <div v-if="notice" v-show="open" class="notice" :class="{ warn: noticeWarn }" data-testid="source-notice">{{ notice }}</div>
 
     <div v-if="table === null" v-show="open" class="pad muted">The firmware has no DWARF line information (build with <code>-g</code>).</div>
+    <div v-else-if="text === null && message && !canMap" v-show="open" class="pad" data-testid="source-missing">
+      <p>{{ T.notInBrowser(base(file ?? '')) }}</p>
+      <p class="muted">{{ T.seeDisasm }}</p>
+    </div>
     <div v-else-if="text === null && message" v-show="open" class="pad" data-testid="source-missing">
       <p>{{ message }}</p>
       <p class="muted">Map the directory of the build machine to this machine:</p>
@@ -180,6 +194,8 @@ const open = usePanelOpen('source');
 .bp:hover { background: var(--border); }
 .no { min-width: 34px; text-align: right; }
 .pad { padding: 8px 12px; }
+.notice { padding: 4px 10px; border-bottom: 1px solid var(--border); color: var(--muted); }
+.notice.warn { color: var(--warn); font-weight: 600; }
 .map { gap: 6px; }
 .map input { flex: 1; min-width: 0; }
 .foot { padding: 4px 10px; border-top: 1px solid var(--border); display: flex; gap: 12px; flex-wrap: wrap; }

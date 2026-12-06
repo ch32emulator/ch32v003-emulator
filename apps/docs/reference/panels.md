@@ -16,7 +16,9 @@ What the firmware prints with `printf` through the debug mailbox. The console sh
 
 ## Source {#source}
 
-The source file of the current line, from the DWARF line table of the firmware (build with `-g`). Click in the margin of a line to set a breakpoint on all the instructions of the line. If the file is not where the build machine had it, map the directory: the panel asks for it. A lesson brings its own sources.
+The source file of the current line, from the DWARF line table of the firmware (build with `-g`). Click in the margin of a line to set a breakpoint on all the instructions of the line; a dot in the margin marks the lines that have code. On a board of several chips the panel says whose source it is (*chip A*): one file can be built differently for each chip, and a line that has no code in the chip shown says so.
+
+The lessons and the examples bring their sources and the sources of the ch32fun library, so the panel shows them on any computer. For your own firmware, if a file is not where the build machine had it, map the directory: the panel asks for it (in the application; a web page cannot read the files of your computer). Code of the compiler's own library (for example the division routine) has no source here: the Disassembly panel shows it.
 
 ## Disassembly {#disasm}
 

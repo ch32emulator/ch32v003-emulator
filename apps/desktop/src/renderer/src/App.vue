@@ -2,11 +2,8 @@
 import { onMounted, onUnmounted, watch } from 'vue';
 import { useEmuStore } from './stores/emu';
 import { useChipsStore } from './stores/chips';
-import BoardBar from './components/BoardBar.vue';
-import BoardView from './components/BoardView.vue';
 import ChipPanel from './components/ChipPanel.vue';
-import WarningsPanel from './components/WarningsPanel.vue';
-import LogicAnalyzer from './components/LogicAnalyzer.vue';
+import EmulatorView from './components/EmulatorView.vue';
 import GuidePanel from './components/GuidePanel.vue';
 import TourOverlay from './components/TourOverlay.vue';
 import { useGuideStore } from './stores/guide';
@@ -121,17 +118,7 @@ watch(
     <p v-else class="muted">Waiting for the board…</p>
   </main>
   <main v-else class="shell">
-    <BoardBar />
-    <BoardView />
-    <template v-if="chips.current">
-      <p v-if="emu.detached.includes(chips.current.chipId)" class="muted card pad" data-testid="detached-note">
-        The panel of {{ chips.current.chipId }} is in its own window (close the window to bring it back).
-      </p>
-      <ChipPanel v-else :key="chips.current.chipId" :chip-id="chips.current.chipId" />
-    </template>
-    <p v-else class="muted">Waiting for the board…</p>
-    <LogicAnalyzer />
-    <WarningsPanel />
+    <EmulatorView />
     <GuidePanel />
     <TourOverlay />
   </main>
@@ -139,6 +126,5 @@ watch(
 
 <style scoped>
 .bar { padding: 6px 12px; }
-.pad { padding: 8px 12px; }
 .shell { max-width: 1280px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 </style>

@@ -164,7 +164,9 @@ Měřeno 2026-12-06 na vývojovém stroji (Ubuntu; Chromium v panelu aplikace pr
 | **sestavený web celkem** | **2,43 MB** v 93 souborech (JS 0,94 MB, z toho Worker emulátoru 0,36 MB, CSS 0,12 MB, HTML 0,47 MB, písma 0,64 MB, 5 obrazů firmwaru 0,26 MB) |
 | přenos se `gzip -9` | JS ≈ 279 KB, CSS ≈ 22 KB, HTML ≈ 44 KB, firmware ≈ 92 KB (písma jsou už zabalená) |
 | **načtení widgetu** (od `onMounted` po desku připravenou: Worker nastartuje, `openBoard`, firmware a zdroje načteny, první stav) | **174 ms** v prohlížeči (http, první načtení lekce 1) · **34 ms** v Electronu (soubory přes schéma `ch32docs`, `SMOKE DOCS`) |
-| běh ve Workeru | stejný `core` a stejný `BoardHost` jako proces utility; lekce 1 do `blink 2` (0,4 s emulovaného času) při max rychlosti trvá v prohlížeči zlomek sekundy |
+| běh ve Workeru | stejný `core` a stejný `BoardHost` jako proces utility, **stejná rychlost jako v Node**: lekce 1 (aktivní čekání na SysTick, kalibrovaný model) ≈ 0,3× reálného času v prohlížeči i v Node (oprava 2026-12-06: dřívější údaj „do `blink 2` za zlomek sekundy“ nebyl změřený správně) |
+
+**Po přestavbě na celé okno aplikace (Q-019, 2026-12-06):** web **2,65 MB** v 93 souborech (JS 1,14 MB, z toho Worker 0,36 MB; CSS 0,13 MB; HTML 0,48 MB; písma 0,64 MB; firmware 0,26 MB; přibyly zdroje ch32fun 0,12 MB uvnitř JS). Načtení widgetu: **214 ms** v prohlížeči (Getting started, produkční sestavení), **81 ms** v Electronu (`SMOKE DOCS`). Při běhu má hlavní vlákno stránky v reálném čase rezervu (zpoždění časovače 50 ms za 3 s běhu ≈ 20 ms); ve vývojovém serveru (`pnpm dev`, Vue v režimu vývoje) je při běhu vytížené, proto se rychlost posuzuje na `build` + `preview`.
 
 - Web si stáhne jen firmware a zdroje použité lekcemi (`scripts/gen-assets.mjs` vypíše explicitní importy: 5 z 90 předpřeložených obrazů), ne celý `firmware/prebuilt` (5,9 MB).
 - Doba načtení se měří přímo ve widgetu (`window.__emuLoadMs`); `apps/desktop/src/main/docs.ts` `smokeDocs` ji vypíše při `pnpm --filter @ch32v003/desktop smoke`.

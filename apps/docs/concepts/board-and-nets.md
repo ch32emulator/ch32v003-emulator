@@ -1,3 +1,8 @@
+---
+pageClass: emu-page
+aside: false
+---
+
 # The board and its nets
 
 A **board** is what the emulator runs: one or more chips, some components, and the nets that connect them. It is described by a [`board.json`](/reference/board-json) file, or built by clicking an example open.
@@ -30,7 +35,7 @@ You see a net's history in the **logic analyzer**: choose the nets, and every ed
 
 <LiveEmulator lesson="03-button-exti-analyzer" :nets="['BTN', 'LED']" />
 
-Try it: press **Run**, then press and release the button. The button pulls PD3 low; the firmware counts the presses in an interrupt handler and toggles the LED on PC1.
+Try it: press **Run**, then press and release the button in the **Board** panel. The button pulls PD3 low; the firmware counts the presses in an interrupt handler (the console says how many) and toggles the LED on PC1. The logic analyzer under the panels shows the wires BTN and LED: every edge on one time axis.
 
 ## Several chips
 

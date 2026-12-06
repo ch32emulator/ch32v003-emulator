@@ -38,6 +38,8 @@ export const useEmuStore = defineStore('emu', () => {
   const link = shallowRef<EmuLink | null>(null);
   const board = ref<BoardStateEvent | null>(null);
   const lastError = ref<string | null>(null);
+  /** Counts the boards the host has opened (`boardReplaced`): a page that opens a board waits for it before it shows the panels. */
+  const boardGeneration = ref(0);
   /** A time jump the utility process is still working on (the window shows a modal dialog); null when there is none. */
   const busy = ref<{ readonly what: string; readonly since: number } | null>(null);
   const sentAt = new Map<number, number>();
@@ -75,6 +77,7 @@ export const useEmuStore = defineStore('emu', () => {
         lastError.value = null;
         sourceRoots.value = [];
         useChipsStore().onEvent(event);
+        boardGeneration.value++;
         break;
       case 'pong': {
         const t0 = sentAt.get(event.seq);
@@ -212,7 +215,7 @@ export const useEmuStore = defineStore('emu', () => {
 
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
-    connected, pingsSent, pongCount, lastPong, status, board, lastError, busy, waitingFor,
+    connected, pingsSent, pongCount, lastPong, status, board, lastError, boardGeneration, busy, waitingFor,
     attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });
