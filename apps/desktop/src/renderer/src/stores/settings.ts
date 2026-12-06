@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
+import { parseTheme, type Theme } from '../../../shared/theme';
 
 const LOCAL_KEY = 'ch32v003-emulator-settings';
 
@@ -19,6 +20,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const lessonProgress = ref<Readonly<Record<string, LessonProgress>>>({});
   /** "Show me" is on: the element a step is about is highlighted from the start of the step (the user can switch it off). */
   const guideHighlight = ref(true);
+  /** Colours of the application (shared/theme.ts); only the application has the switch, the documentation site has its own. */
+  const theme = ref<Theme>('system');
   const loaded = ref(false);
 
   async function load(): Promise<void> {
@@ -42,11 +45,12 @@ export const useSettingsStore = defineStore('settings', () => {
       lessonProgress.value = out;
     }
     if (typeof data['guideHighlight'] === 'boolean') guideHighlight.value = data['guideHighlight'];
+    theme.value = parseTheme(data['theme']);
     loaded.value = true;
   }
 
   function persist(): void {
-    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value };
+    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value, theme: theme.value };
     try {
       const host = window.emuHost?.settings;
       if (host) host.set(patch);
@@ -83,5 +87,10 @@ export const useSettingsStore = defineStore('settings', () => {
     persist();
   }
 
-  return { folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
+  function setTheme(t: Theme): void {
+    theme.value = t;
+    persist();
+  }
+
+  return { theme, setTheme, folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
 });

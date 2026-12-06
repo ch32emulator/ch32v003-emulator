@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // The small fold / unfold arrow in the top right corner of a panel (the card must be `position: relative`, see `.card` in styles.css).
-// Panels are open by default; the choice is kept in the settings of the application.
+// Panels are open by default; the choice is kept in the settings of the application. A bar that does not fold (`:fold="false"`, the top bar) has
+// only the **?**.
 import { computed } from 'vue';
 import { HELP_PAGES, openHelp } from '../lib/help';
 import { useSettingsStore } from '../stores/settings';
 
-const props = defineProps<{ id: string; label?: string }>();
+const props = withDefaults(defineProps<{ id: string; label?: string; fold?: boolean }>(), { label: undefined, fold: true });
 const settings = useSettingsStore();
 const open = computed(() => settings.isOpen(props.id));
 const helpPage = computed(() => HELP_PAGES[props.id] ?? null);
@@ -16,6 +17,7 @@ const helpPage = computed(() => HELP_PAGES[props.id] ?? null);
     v-if="helpPage"
     type="button"
     class="panel-toggle panel-help"
+    :class="{ alone: !fold }"
     :data-testid="`help-${id}`"
     :title="`Help: ${label ?? id}`"
     @click="openHelp(helpPage)"
@@ -23,6 +25,7 @@ const helpPage = computed(() => HELP_PAGES[props.id] ?? null);
     ?
   </button>
   <button
+    v-if="fold"
     type="button"
     class="panel-toggle"
     :data-testid="`fold-${id}`"
@@ -52,4 +55,5 @@ const helpPage = computed(() => HELP_PAGES[props.id] ?? null);
 }
 .panel-toggle:hover { color: var(--fg); border-color: var(--border); }
 .panel-help { right: 32px; font-size: 12px; font-weight: 600; }
+.panel-help.alone { right: 6px; }
 </style>

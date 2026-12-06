@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, nativeTheme, shell, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
 import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
+import { parseTheme } from '../shared/theme';
 import { openDocs, registerDocsScheme, smokeDocs } from './docs';
 
 const smoke = process.env['EMU_SMOKE'] === '1';
@@ -67,6 +68,11 @@ function loadSettings(): void {
   } catch (e) {
     console.error(`settings ${file}: ${e instanceof Error ? e.message : String(e)} (ignored)`);
   }
+}
+
+/** The theme the user chose (`theme` in the settings) for every window of the application (shared/theme.ts). */
+function applyTheme(): void {
+  nativeTheme.themeSource = parseTheme(settings['theme']);
 }
 
 function saveSettings(): void {
@@ -205,10 +211,12 @@ void app.whenReady().then(() => {
     });
   });
   loadSettings();
+  applyTheme();
   ipcMain.handle(SETTINGS_GET_CHANNEL, () => settings);
   ipcMain.on(SETTINGS_SET_CHANNEL, (_event, patch: unknown) => {
     if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return;
     settings = { ...settings, ...(patch as Record<string, unknown>) };
+    applyTheme();
     saveSettings();
   });
   ipcMain.on(DOCS_OPEN_CHANNEL, (_event, page: unknown) => openDocs(page));

@@ -1,8 +1,9 @@
 // Context help (ZADANI.md §12.2): the **?** in the corner of a panel opens its page of the documentation. The table is data so that a test can check
 // that every panel has a page and that every page exists in `apps/docs`.
 
-/** The page of the documentation for a panel (the id of its fold arrow); a `#fragment` names a section of the page. */
+/** The page of the documentation for a panel (the id of its fold arrow, `toolbar` the top bar); a `#fragment` names a section of the page. */
 export const HELP_PAGES: Readonly<Record<string, string>> = {
+  toolbar: '/reference/panels#toolbar',
   board: '/reference/panels#board',
   console: '/reference/panels#console',
   source: '/reference/panels#source',

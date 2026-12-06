@@ -70,7 +70,7 @@ ch32fun builds with `-Os -flto`, so many variables are "optimized out". For debu
 }
 ```
 
-Native Debug is the one that offers **Step back** and **Reverse continue** buttons, because it supports the `stepBack` request of the debug adapter protocol; Cortex-Debug does not. With Cortex-Debug type `-exec reverse-stepi` in the Debug Console. See [Checkpoints and reverse debugging](/concepts/checkpoints-and-reverse-debugging).
+Native Debug is the one that offers **Step back** and **Reverse continue** buttons, because it supports the `stepBack` request of the debug adapter protocol; Cortex-Debug does not. With Cortex-Debug type `-exec reverse-stepi` in the Debug Console. See [Going back in time](/concepts/checkpoints-and-reverse-debugging).
 
 ## Several chips
 

@@ -2,11 +2,15 @@
 
 The **?** button in the corner of a panel of the application opens its section on this page.
 
-## Title bar and board {#board}
+## Top bar {#toolbar}
 
 The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RAM survives) and **Cold start** (a power cycle: RAM and registers get the start-up pattern), the speed menu (*real time* or *max speed*), **Open ELF…** (loads a firmware into the chip shown), **Open board…** (opens a [`board.json`](/reference/board-json)), the *profile* and *seed* of the board (see [Profiles and seeds](/concepts/profiles-and-seeds)), and the *scheduler* (see [Board time and cuts](/concepts/board-time-and-cuts)).
 
-The line below it belongs to the recording: **Continue back**, the **time slider** and the session file buttons (see [Checkpoints and reverse debugging](/concepts/checkpoints-and-reverse-debugging)).
+The line below it belongs to the recording: **Continue back**, the **time slider** and the session file buttons (see [Going back in time](/concepts/checkpoints-and-reverse-debugging)).
+
+**? Lessons** opens the lessons panel. In the application the *theme* menu switches the colours of every window, the documentation included: *system* follows the setting of the operating system, *light* and *dark* keep their colours. On this site the switch in the navigation bar does the same.
+
+## Board {#board}
 
 The **Board** panel shows the chips as blocks (click one to show its panels), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
 

@@ -4,10 +4,15 @@ import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { useGuideStore } from '../stores/guide';
 import { inApplication } from '../lib/host';
+import { barText as T } from '../lib/strings';
+import { useSettingsStore } from '../stores/settings';
+import { parseTheme, THEMES } from '../../../shared/theme';
+import PanelToggle from './PanelToggle.vue';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
 const guide = useGuideStore();
+const settings = useSettingsStore();
 const fileInput = ref<HTMLInputElement | null>(null);
 const boardInput = ref<HTMLInputElement | null>(null);
 
@@ -69,6 +74,7 @@ async function onFile(e: Event): Promise<void> {
 
 <template>
   <header class="bar card">
+    <PanelToggle id="toolbar" :label="T.helpLabel" :fold="false" />
     <div class="row">
       <strong>CH32V003 emulator</strong>
       <button type="button" class="secondary" data-tour="help-lessons" data-testid="help-lessons" title="Lessons: learn the emulator on ready-made boards" @click="guide.visible = !guide.visible">? Lessons</button>
@@ -83,6 +89,12 @@ async function onFile(e: Event): Promise<void> {
       </span>
       <label v-if="windowHasHost" class="badge" data-testid="stop-all" title="Mode of the GDB servers: the stop of one chip sends a stop reply to every waiting session (docs/GDB.md, A-014)">
         <input type="checkbox" :checked="emu.board?.stopAll === true" :disabled="!emu.connected" @change="emu.setStopAll(($event.target as HTMLInputElement).checked)" /> stop all GDB sessions
+      </label>
+      <label v-if="windowHasHost" class="badge" data-testid="theme" :title="T.themeTitle">
+        {{ T.theme }}
+        <select :value="settings.theme" data-testid="theme-select" @change="settings.setTheme(parseTheme(($event.target as HTMLSelectElement).value))">
+          <option v-for="t in THEMES" :key="t" :value="t">{{ T.themes[t] }}</option>
+        </select>
       </label>
       <span class="muted">{{ emu.status }}</span>
     </div>
@@ -139,7 +151,7 @@ async function onFile(e: Event): Promise<void> {
 </template>
 
 <style scoped>
-.bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+.bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 36px 8px 12px; }
 .timeline { flex: 1 1 200px; min-width: 120px; }
 .tltext { min-width: 30ch; white-space: nowrap; }
 .errline { min-height: 1.5em; }

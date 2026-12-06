@@ -42,3 +42,11 @@ export const sourceText = {
   notInBrowser: (file: string): string => `The source of ${file} is not part of this page (it comes with the compiler).`,
   seeDisasm: 'The Disassembly panel shows its instructions; Step out returns to your code.',
 };
+
+/** Texts of the top bar. */
+export const barText = {
+  helpLabel: 'the top bar',
+  theme: 'theme:',
+  themeTitle: 'Colours of the application: as the system has them, or always light or dark',
+  themes: { system: 'system', light: 'light', dark: 'dark' },
+} as const;
