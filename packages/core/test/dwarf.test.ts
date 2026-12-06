@@ -38,17 +38,34 @@ describe.each(ELFS)('%s (DWARF %i)', (name, version) => {
     expect(lines.units).toBeGreaterThan(0);
   });
 
-  it('every halfword of the code maps to the file:line of GNU addr2line (and none to a place addr2line does not know)', () => {
+  it('every halfword of the code maps to the file:line of GNU addr2line (and none to a place addr2line does not know), except where GDB and addr2line differ on purpose', () => {
     let checked = 0;
+    let statement = 0;
     for (const [a, b, loc] of v.ranges) {
       for (let addr = a; addr < b; addr += 2) {
         const got = lines.addrToLine(addr);
         const text = got ? `${got.file}:${got.line}` : null;
-        if (text !== loc) throw new Error(`0x${addr.toString(16)}: ${String(text)}, addr2line says ${String(loc)}`);
+        if (text !== loc) {
+          // addr2line takes the LAST row of an address, GDB (and so the source view) the last STATEMENT row: they differ where a non-statement row
+          // follows statement rows at one address (the closing brace of a function that is one instruction long)
+          const rowsHere = lines.rows.filter((r) => got !== null && r.address === got.address && !r.endSequence);
+          const stmt = rowsHere.filter((r) => r.isStmt);
+          const nonStmtLines = rowsHere.filter((r) => !r.isStmt).map((r) => `${lines.files[r.file]!.path}:${r.line}`);
+          if (!(stmt.length > 0 && nonStmtLines.includes(String(loc)))) throw new Error(`0x${addr.toString(16)}: ${String(text)}, addr2line says ${String(loc)}`);
+          statement++;
+        }
         checked++;
       }
     }
     expect(checked).toBeGreaterThan(300);
+    expect(statement).toBeLessThan(checked / 5); // a small part: only where a non-statement row follows statement rows
+  });
+
+  it('a statement row wins over a non-statement row at the same address (the first line of `add` is 21, not the brace on 22)', () => {
+    if (name !== 'debug_target') return;
+    const add = elf.symbols.find((s) => s.name === 'add')!;
+    expect(lines.addrToLine(add.addr)?.line).toBe(21);
+    expect(lines.addrToLine(add.addr + 2)?.line).toBe(21); // the `ret` belongs to the same rows
   });
 
   it('the statement rows are those of objdump --dwarf=decodedline (rows of discarded sections excluded)', () => {

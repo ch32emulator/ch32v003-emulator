@@ -170,6 +170,23 @@ describe('the guide store', () => {
     expect(h.guide.stepIndex).toBe(1);
   });
 
+  it('lesson 2: stepping into add() shows a line of its body (21), not the closing brace, and the first Step only moves pc on line 29', async () => {
+    const h = createHarness();
+    h.guide.autoAdvanceMs = 0;
+    await h.guide.openLesson('02-breakpoints-and-registers');
+    h.emu.setSpeed('max');
+    const idx = h.guide.lesson!.steps.findIndex((s) => s.id === 'step-into');
+    expect(await h.guide.fastForward(idx, h.waiter)).toBeNull();
+    const view = () => h.chips.views[0]!;
+    const line = (): number | undefined => view().lines!.addrToLine(view().state!.regs[16]!)?.line;
+    expect(line()).toBe(29);
+    h.emu.step('chip0');
+    expect(line()).toBe(29); // `mv a1, s0`: the same line, pc moved
+    h.emu.step('chip0');
+    expect(line()).toBe(21); // inside add()
+    expect(h.guide.step?.id).toBe('step-out'); // the step is done: the guide has gone on
+  }, 60_000);
+
   it('an unknown lesson, or a lesson whose files are missing, is a message and not a crash', async () => {
     const h = createHarness();
     await h.guide.openLesson('99-nothing');

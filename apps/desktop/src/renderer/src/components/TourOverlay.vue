@@ -25,6 +25,33 @@ function reveal(el: HTMLElement): void {
   else if (r.bottom > window.innerHeight) window.scrollBy(0, r.bottom - window.innerHeight + 12);
 }
 
+/**
+ * The frame around the element, cut to what can be seen of it: a line of the source that has scrolled out of its box, a panel folded away, an element
+ * behind the edge of the window are NOT framed (the frame is drawn over the window, so it would show where nothing is). Null: nothing of it is visible.
+ */
+function visibleBox(el: HTMLElement): { top: number; left: number; width: number; height: number } | null {
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return null;
+  let top = r.top - 4;
+  let left = r.left - 4;
+  let right = r.right + 4;
+  let bottom = r.bottom + 4;
+  const clip = (c: DOMRect): void => {
+    top = Math.max(top, c.top);
+    left = Math.max(left, c.left);
+    right = Math.min(right, c.right);
+    bottom = Math.min(bottom, c.bottom);
+  };
+  for (let p = el.parentElement; p !== null && p !== document.documentElement; p = p.parentElement) {
+    const o = getComputedStyle(p);
+    if (/(hidden|auto|scroll|clip)/.test(o.overflowX + o.overflowY)) clip(p.getBoundingClientRect());
+  }
+  clip(new DOMRect(0, 0, window.innerWidth, window.innerHeight));
+  // the element itself must be (at least partly) inside what remains, not only its frame
+  if (right - left <= 8 || bottom - top <= 8 || r.bottom <= top || r.top >= bottom || r.right <= left || r.left >= right) return null;
+  return { top, left, width: right - left, height: bottom - top };
+}
+
 let revealed: string | null = null;
 function place(): void {
   const a = guide.highlight;
@@ -42,8 +69,7 @@ function place(): void {
     reveal(el);
     revealed = a;
   }
-  const r = el.getBoundingClientRect();
-  box.value = { top: r.top - 4, left: r.left - 4, width: r.width + 8, height: r.height + 8 };
+  box.value = visibleBox(el);
 }
 
 watch(

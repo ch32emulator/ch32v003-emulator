@@ -64,7 +64,7 @@
     {
       "id": "step-into",
       "title": "Step into a function",
-      "text": "This time go *into* `add()`. **Step** executes one instruction; the call is the second one from here, so press it twice. The Source panel shows the first line of `add()`.",
+      "text": "This time go *into* `add()`. **Step** executes one *machine instruction*, and a line of C is often several of them. From here the first **Step** only moves `pc` (watch it in the Registers panel; the line stays 29), the second one executes the call and lands inside `add()`: the Source panel jumps to the body of `add()`.\n\nPress **Step** twice.",
       "anchor": "step",
       "done": { "kind": "chipStopped", "chip": "chip0", "symbol": "add" },
       "solution": [

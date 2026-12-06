@@ -330,8 +330,19 @@ export class LineTable {
       } else hi = mid - 1;
     }
     if (found < 0) return null;
-    const row = rows[found]!;
+    let row = rows[found]!;
     if (row.endSequence) return null;
+    // A statement row wins over a non-statement row at the SAME address, as in GDB: `add` of `debug_target` has the statement rows 19, 20, 21 and the
+    // non-statement row 22 (`}`) at one address, and the source view must show the line a debugger shows (21), not the brace (GNU addr2line says 22).
+    if (!row.isStmt) {
+      for (let k = found - 1; k >= 0 && rows[k]!.address === row.address; k--) {
+        const r = rows[k]!;
+        if (r.isStmt && !r.endSequence) {
+          row = r;
+          break;
+        }
+      }
+    }
     const f = this.files[row.file]!;
     if (f.artificial) return null;
     return { file: f.path, line: row.line, column: row.column, address: row.address };
