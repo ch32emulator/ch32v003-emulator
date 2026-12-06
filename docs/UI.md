@@ -4,7 +4,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 
 ## Hlavní okno
 
-- Lišta desky: profil a semínko (trvale viditelné, ZADANI.md §6.8), Run / Pause, Reset (SRAM přežije) a Cold start (zapnutí: SRAM a registry dostanou počáteční vzor), rychlost (reálný čas / maximum), čas desky (jen potvrzený, §6.5), poměr emulovaného a reálného času, a **na koho deska čeká** (§10.2: relace GDB, UI).
+- Lišta desky: profil a semínko (trvale viditelné, ZADANI.md §6.8), Run / Pause, Reset (SRAM přežije) a Cold start (zapnutí: SRAM a registry dostanou počáteční vzor), rychlost (reálný čas / maximum), čas desky (jen potvrzený, §6.5), poměr emulovaného a reálného času, a **na koho deska čeká** (§10.2: relace GDB, UI). V pravém horním rohu lišty je `?` (sekce *Top bar* nápovědy). **Téma** (jen v aplikaci): *system* / *light* / *dark*, uložené v `emulator-settings.json` (`theme`); hlavní proces ho nastaví jako `nativeTheme.themeSource`, takže ho přes `prefers-color-scheme` převezmou všechna okna (odtržené panely, okno dokumentace) i nativní prvky. Web má vlastní přepínač VitePress, proto se tam přepínač aplikace neukazuje.
 - Pohled na desku: čipy jako bloky (zatím jeden).
 - Panel čipu:
   - stav (běží / spí / zastaveno + důvod: breakpoint, ebreak, krok, pauza, reset), HCLK, počet taktů, kdo čip drží;
@@ -21,7 +21,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 
 ## Jedno okno pro aplikaci i web (Q-019)
 
-Obsah hlavního okna je komponenta **`EmulatorView.vue`** (lišta desky, deska, panel vybraného čipu, logický analyzátor, varování). `App.vue` k ní přidá panel Lessons, zvýraznění a klávesy F5–F11; web dokumentace (`apps/docs`, `LiveEmulator.vue`) ukazuje tutéž `EmulatorView` s panelem Lessons a zvýrazněním (bez kláves: F5 v prohlížeči obnoví stránku). V prohlížeči (web, mock) `lib/host.ts` skryje, co bez Electronu nejde: servery GDB („stop all GDB sessions“, odznak portu), odtržení panelu, Open board…, mapování adresáře zdrojů (panel Source místo něj řekne, že zdroj kódu kompilátoru tu není, a odkáže na Disassembly). Panel Source na desce s více čipy ukazuje, čí je (*chip A*), a řádek bez kódu ohlásí výrazně i s firmwarem čipu. Panely čipu se v úzkém místě složí do jednoho sloupce (`@container`, pod 720 px).
+Obsah hlavního okna je komponenta **`EmulatorView.vue`** (lišta desky, deska, panel vybraného čipu, logický analyzátor, varování). `App.vue` k ní přidá panel Lessons, zvýraznění a klávesy F5–F11; web dokumentace (`apps/docs`, `LiveEmulator.vue`) ukazuje tutéž `EmulatorView` s panelem Lessons a zvýrazněním (bez kláves: F5 v prohlížeči obnoví stránku). V prohlížeči (web, mock) `lib/host.ts` skryje, co bez Electronu nejde: servery GDB („stop all GDB sessions“, odznak portu), odtržení panelu, Open board…, mapování adresáře zdrojů (panel Source místo něj řekne, že zdroj kódu kompilátoru tu není, a odkáže na Disassembly). Panel Source na desce s více čipy ukazuje, čí je (*chip A*), a řádek bez kódu ohlásí výrazně i s firmwarem čipu. Panely čipu se v úzkém místě složí do jednoho sloupce (`@container`, pod 720 px). Na webu se rámeček „Show me“ a panel Lessons kreslí pod pevnou navigací stránky; `LiveEmulator.vue` předá `TourOverlay` výšku navigace (`topInset`), rámeček se na ní ořízne a prvek pod ní se nejdřív odroluje.
 
 ## Vývoj bez Electronu
 

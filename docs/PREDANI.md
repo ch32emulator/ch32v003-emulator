@@ -1,6 +1,6 @@
-# Předání práce (po F8: M17 potvrzená a otagovaná, M18 čeká na druhé kolo ručního ověření Q-019; další je F9 / M19)
+# Předání práce (po F8: M17 a M18 potvrzené a otagované; další je F9 / M19)
 
-Větev `f8` lokálního klonu `~/ch32v003`. **Tag `m17` je nastavený** (Q-018 potvrzená 2026-12-06). **Tag `m18` čeká** na druhé kolo ručního ověření **Q-019** (web a nápověda; první kolo vedlo k přestavbě webu na celé okno aplikace, viz Q-019 a `docs/DOCS-SITE.md`). Po potvrzení: `git tag m18` na HEAD větve. Následuje **F9** (`faze/F9-casova-osa-cipy.md`, M19 kompaktní kontrolní body); F9 se zahájí po potvrzení Q-018 a Q-019 nebo na pokyn zadavatele (ruční ověření od M19 nezávisí).
+Větev `f8` lokálního klonu `~/ch32v003`. **Tag `m17` je nastavený** (Q-018 potvrzená 2026-12-06). **Tag `m18` je nastavený** (Q-019 potvrzená 2026-12-06 po dvou kolech; první vedlo k přestavbě webu na celé okno aplikace, druhé přidalo `?` v horní liště, přepínač tématu v aplikaci a rámeček „Show me“ pod navigací webu). **F8 je hotová.** Následuje **F9** (`faze/F9-casova-osa-cipy.md`, M19 kompaktní kontrolní body); zahájit až na pokyn zadavatele.
 
 ## Co F8 přidala (kde to je)
 
@@ -19,12 +19,12 @@ Větev `f8` lokálního klonu `~/ch32v003`. **Tag `m17` je nastavený** (Q-018 p
 - **Rychlost emulace se posuzuje na `build` + `preview`**, ne na `pnpm dev` (Vue ve vývojovém režimu vytíží hlavní vlákno při běhu desky).
 - **Jeden emulátor na stránku webu** (stores drží jednu desku; `onMounted` připojí Worker, `ClientOnly`). `?worker` se importuje dynamicky, jinak by ho sestavení stránek vyhodnotilo na serveru.
 - **Schéma `ch32docs` se musí zaregistrovat před `app.ready`** (`registerDocsScheme()` v `main/index.ts`), jinak Worker a `fetch` v něm nepoběží.
+- **Téma aplikace** jde přes `nativeTheme.themeSource` (hlavní proces), ne přes CSS třídu: renderer zůstává u `prefers-color-scheme`. Okno dokumentace má navíc přepínač VitePress, jehož ruční volba (localStorage okna) má přednost.
 - `pkill -f` se vzorkem z vlastního příkazu zabije vlastní shell: servery zastavuj `kill $(lsof -ti:4173)`.
 - Smoke test v Electronu (`pnpm --filter @ch32v003/desktop smoke`) vyžaduje **sestavený web** (`pnpm --filter @ch32v003/docs build`); CI ho staví před ním.
 
 ## Co zbývá
 
-- Druhé kolo ručního ověření Q-019 a tag `m18`.
 - Návrh sdíleného balíčku pro komponenty a stores (jen když ho zadavatel bude chtít, `docs/DOCS-SITE.md`); kalibrace uživateli se na web doplní v M24, lekce se smíšenou deskou v M23.
 - Hosting webu (`DOCS_BASE` je připravené) určí zadavatel.
 
