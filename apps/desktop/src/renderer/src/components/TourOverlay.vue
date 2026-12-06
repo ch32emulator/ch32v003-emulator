@@ -5,7 +5,13 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { findAnchor } from '../lib/anchors';
 import { useGuideStore } from '../stores/guide';
 
+/**
+ * `topInset`: how much of the top of the viewport a bar of the page covers (the navigation of the documentation site, which stays on top while the
+ * page scrolls). The frame is never drawn over it, and an element under it is scrolled out first. The application has no such bar.
+ */
+const props = defineProps<{ topInset?: () => number }>();
 const guide = useGuideStore();
+const inset = (): number => Math.max(0, props.topInset?.() ?? 0);
 /** Where the frame is, in the coordinates of the viewport; null: nothing to show (no anchor, or the element is not there). */
 const box = ref<{ top: number; left: number; width: number; height: number } | null>(null);
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -21,7 +27,8 @@ function reveal(el: HTMLElement): void {
     }
   }
   const r = el.getBoundingClientRect();
-  if (r.top < 0) window.scrollBy(0, r.top - 12);
+  const top = inset();
+  if (r.top < top) window.scrollBy(0, r.top - top - 12);
   else if (r.bottom > window.innerHeight) window.scrollBy(0, r.bottom - window.innerHeight + 12);
 }
 
@@ -46,7 +53,8 @@ function visibleBox(el: HTMLElement): { top: number; left: number; width: number
     const o = getComputedStyle(p);
     if (/(hidden|auto|scroll|clip)/.test(o.overflowX + o.overflowY)) clip(p.getBoundingClientRect());
   }
-  clip(new DOMRect(0, 0, window.innerWidth, window.innerHeight));
+  const covered = inset();
+  clip(new DOMRect(0, covered, window.innerWidth, Math.max(0, window.innerHeight - covered)));
   // the element itself must be (at least partly) inside what remains, not only its frame
   if (right - left <= 8 || bottom - top <= 8 || r.bottom <= top || r.top >= bottom || r.right <= left || r.left >= right) return null;
   return { top, left, width: right - left, height: bottom - top };

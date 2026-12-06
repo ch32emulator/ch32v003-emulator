@@ -21,6 +21,9 @@
   gap: 8px;
   margin: 16px 0;
 }
+/* the lessons panel and the "Show me" frame stay under the navigation of the site (the frame is also cut at its edge, TourOverlay `topInset`) */
+.emu-widget .guide.card { z-index: calc(var(--vp-z-index-nav) - 1); }
+.emu-widget .tour-frame.tour-frame { z-index: calc(var(--vp-z-index-nav) - 2); }
 /* the dark theme has a light accent: dark text on it, as in the application */
 .dark .emu-widget { --accent-fg: #0b1220; }
 .emu-widget :where(*) { box-sizing: border-box; }

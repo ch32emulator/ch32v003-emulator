@@ -40,6 +40,16 @@ const error = ref('');
 const loadMs = ref<number | null>(null);
 let stop: (() => void) | null = null;
 
+/** How much of the top of the window the bars of the site cover that stay there while the page scrolls (the navigation, on a narrow window also the local one). */
+function navBottom(): number {
+  let bottom = 0;
+  for (const el of document.querySelectorAll('.VPNav, .VPLocalNav')) {
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && /fixed|sticky/.test(getComputedStyle(el).position) && r.top <= bottom + 1) bottom = Math.max(bottom, r.bottom);
+  }
+  return bottom;
+}
+
 /** Wait until `ok()` holds (the answers of the Worker change the stores). */
 function until(ok: () => boolean, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -115,7 +125,7 @@ onBeforeUnmount(() => {
         <EmulatorView />
       </div>
       <GuidePanel />
-      <TourOverlay />
+      <TourOverlay :top-inset="navBottom" />
     </div>
     <template #fallback>
       <div class="muted">The live emulator needs JavaScript.</div>
