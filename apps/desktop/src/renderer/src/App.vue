@@ -12,6 +12,7 @@ import TourOverlay from './components/TourOverlay.vue';
 import { useGuideStore } from './stores/guide';
 import { viteAssets } from './lib/lessonAssets';
 import { useSettingsStore } from './stores/settings';
+import { chipControl } from './lib/chipControl';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
@@ -30,15 +31,15 @@ function onKey(e: KeyboardEvent): void {
   if (e.ctrlKey || e.altKey || e.metaKey || emu.busy !== null) return;
   const chipId = panelOf ?? chips.current?.chipId;
   if (!chipId || !/^F\d+$/.test(e.key)) return;
-  const halted = chips.views.find((v) => v.chipId === chipId)?.state?.state === 'halted';
+  const { canStep, canHalt } = chipControl(chips.views.find((v) => v.chipId === chipId)?.state?.state, emu.board?.running === true);
   const gdbHold = emu.board?.holds.some((h) => h.owner === 'gdb') === true;
   let handled = true;
   switch (e.key + (e.shiftKey ? '+shift' : '')) {
     case 'F5':
-      if (halted && !gdbHold) emu.run();
+      if (canStep && !gdbHold) emu.run();
       break;
     case 'F6':
-      if (!halted) emu.pause();
+      if (canHalt) emu.pause();
       break;
     case 'F8':
       if (emu.board?.timeline?.enabled) emu.stepBack(chipId);
@@ -47,13 +48,13 @@ function onKey(e: KeyboardEvent): void {
       if (emu.board?.timeline?.enabled) emu.reverseContinue();
       break;
     case 'F10':
-      if (halted) emu.stepOver(chipId);
+      if (canStep) emu.stepOver(chipId);
       break;
     case 'F11':
-      if (halted) emu.step(chipId);
+      if (canStep) emu.step(chipId);
       break;
     case 'F11+shift':
-      if (halted) emu.stepOut(chipId);
+      if (canStep) emu.stepOut(chipId);
       break;
     default:
       handled = false;

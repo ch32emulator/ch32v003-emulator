@@ -229,7 +229,11 @@ export class BoardController {
   /** Step over (F10): a call runs to the instruction after it, everything else is a step. */
   stepOver(chipId: string): void {
     const chip = this.board.chip(chipId);
-    if (!chip.debug.halted) return;
+    if (!chip.debug.halted) {
+      // a sleeping chip of a board that stands: a step lets it idle to its wake-up (§10.4), there is no call to step over
+      if (chip.cpu.state === 1 && !this.driver.state.running) this.step(chipId);
+      return;
+    }
     const pc = chip.debug.readRegister(16);
     const { text, len } = this.instructionAt(chipId, pc);
     if (/^(c\.)?jalr? [^,]*$/.test(text)) this.runToTemporary(chipId, [pc + len], false);
@@ -242,7 +246,10 @@ export class BoardController {
    */
   stepOut(chipId: string): void {
     const chip = this.board.chip(chipId);
-    if (!chip.debug.halted) return;
+    if (!chip.debug.halted) {
+      if (chip.cpu.state === 1 && !this.driver.state.running) this.step(chipId); // as in stepOver
+      return;
+    }
     const pc = chip.debug.readRegister(16);
     const fn = (chip.elf?.symbols ?? []).find((s) => s.type === 'func' && s.size > 0 && pc >= s.addr && pc < s.addr + s.size);
     if (fn === undefined) {

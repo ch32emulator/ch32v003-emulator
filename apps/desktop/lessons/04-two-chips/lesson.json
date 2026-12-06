@@ -54,7 +54,7 @@
     {
       "id": "step-a",
       "title": "Step chip A",
-      "text": "You can step one chip while the others wait. Press **Step** in the panel of chip A: A executes one instruction, and chip B stays where it is.",
+      "text": "You can step one chip on its own. Press **Step** in the panel of chip A: A executes one instruction and stops again.\n\nA was asleep on a `wfi` (waiting for the byte), so the step first lets board time run on until something wakes it. Chip B runs along for that short time, which is why its time moves on with A's: the board has one common time, and a chip never stands still while another one steps.",
       "anchor": "step",
       "done": { "kind": "chipStopped", "chip": "A", "reason": "step" },
       "solution": [{ "do": "send", "command": { "type": "step", "chipId": "A" } }]

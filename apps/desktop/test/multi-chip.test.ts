@@ -88,6 +88,29 @@ describe('controller of a board of two chips', () => {
     expect(a.timeNs).toBe(s.board.timeNs);
   });
 
+  // Lesson 4, step 5: B hit a breakpoint, A was stopped with it while it sleeps on a `wfi`: it is not "halted", yet it can be stepped (ZADANI.md §10.4).
+  function sleepingA() {
+    const s = pingBoard();
+    s.send({ type: 'setBreakpoint', chipId: 'B', addr: s.board.chip('B').symbolAddress('USART1_IRQHandler')!, enabled: true });
+    s.send({ type: 'setSpeed', mode: 'max' });
+    s.send({ type: 'run' });
+    s.f.advance(5 * 60);
+    expect(s.c.boardState().running).toBe(false);
+    expect(s.c.chipState('B')).toMatchObject({ state: 'halted', haltReason: 'breakpoint' });
+    expect(s.c.chipState('A').state).toBe('sleeping');
+    return s;
+  }
+
+  for (const cmd of ['step', 'stepOver', 'stepOut'] as const) {
+    it(`${cmd} of a chip that sleeps while the board stands executes an instruction of it`, () => {
+      const s = sleepingA();
+      const before = s.c.chipState('A').cycles;
+      s.send({ type: cmd, chipId: 'A' });
+      expect(s.c.chipState('A')).toMatchObject({ state: 'halted', haltReason: 'step' });
+      expect(s.c.chipState('A').cycles).toBeGreaterThan(before);
+    });
+  }
+
   it('the GDB mode and the scheduler are set from the UI and published in the state of the board', () => {
     const s = pingBoard();
     expect(s.c.boardState().stopAll).toBe(false);

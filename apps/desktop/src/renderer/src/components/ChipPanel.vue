@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { chipControl } from '../lib/chipControl';
 import ConsolePanel from './ConsolePanel.vue';
 import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
@@ -15,7 +16,8 @@ const emu = useEmuStore();
 const chips = useChipsStore();
 const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
 const st = computed(() => view.value?.state ?? null);
-const halted = computed(() => st.value?.state === 'halted');
+/** A halted chip, or a sleeping one while the board stands, can be stepped; Halt is for a board that runs (lib/chipControl.ts). */
+const control = computed(() => chipControl(st.value?.state, emu.board?.running === true));
 /** The board stands at the beginning of the recording: there is no earlier step. */
 const atStart = computed(() => {
   const t = emu.board?.timeline;
@@ -30,11 +32,11 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
       <!-- the buttons stay where they are: every one is always shown, only enabled or disabled (a button that moves under the pointer is clicked by mistake) -->
       <div class="row buttons" data-testid="chip-buttons">
         <button type="button" class="secondary" :disabled="!emu.board?.timeline?.enabled || atStart" data-tour="step-back" data-testid="step-back" title="Step back (F8): the board goes into the cut right before the last instruction of this chip, the other chips stand in the same cut" @click="emu.stepBack(chipId)">◀ Step back</button>
-        <button type="button" :disabled="!halted" data-tour="step" data-testid="step" title="Step: execute one instruction (F11)" @click="emu.step(chipId)">Step</button>
-        <button type="button" :disabled="!halted" data-tour="step-over" data-testid="step-over" title="Step over (F10): a call runs until it returns, any other instruction is one step" @click="emu.stepOver(chipId)">Step over</button>
-        <button type="button" :disabled="!halted" data-tour="step-out" data-testid="step-out" title="Step out (Shift+F11): run until the function returns to its caller" @click="emu.stepOut(chipId)">Step out</button>
-        <button type="button" :disabled="halted" data-tour="halt" data-testid="halt" title="Halt (F6)" @click="emu.pause()">Halt</button>
-        <button type="button" :disabled="!halted || emu.board?.holds.some((h) => h.owner === 'gdb')" data-tour="continue" data-testid="continue" title="Continue (F5)" @click="emu.run()">Continue</button>
+        <button type="button" :disabled="!control.canStep" data-tour="step" data-testid="step" title="Step: execute one instruction (F11)" @click="emu.step(chipId)">Step</button>
+        <button type="button" :disabled="!control.canStep" data-tour="step-over" data-testid="step-over" title="Step over (F10): a call runs until it returns, any other instruction is one step" @click="emu.stepOver(chipId)">Step over</button>
+        <button type="button" :disabled="!control.canStep" data-tour="step-out" data-testid="step-out" title="Step out (Shift+F11): run until the function returns to its caller" @click="emu.stepOut(chipId)">Step out</button>
+        <button type="button" :disabled="!control.canHalt" data-tour="halt" data-testid="halt" title="Halt (F6)" @click="emu.pause()">Halt</button>
+        <button type="button" :disabled="!control.canStep || emu.board?.holds.some((h) => h.owner === 'gdb')" data-tour="continue" data-testid="continue" title="Continue (F5)" @click="emu.run()">Continue</button>
         <button type="button" class="secondary" data-tour="reset-chip" title="Reset the chip (SYSRESET)" @click="emu.resetChip(chipId, false)">Reset chip</button>
         <button type="button" class="secondary" title="Reset and stop before the first instruction" @click="emu.resetChip(chipId, true)">Reset &amp; halt</button>
         <button type="button" class="secondary" data-testid="detach" :disabled="inWindow || emu.detached.includes(chipId)" title="Open the panel of this chip in a window of its own" @click="emu.detachChip(chipId)">⧉ detach</button>
