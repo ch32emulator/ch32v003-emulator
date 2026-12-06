@@ -94,4 +94,4 @@ Profil `standalone` zapíná všechny položky, `dev` žádnou. `"variations": t
 { "reverse": false }
 ```
 
-Kontrolní body a deník vstupů pro `reverse-stepi` / `reverse-continue` v GDB, posuvník času v UI a [soubor relace](SESSION.md) ([REVERSE.md](REVERSE.md)). `intervalMs` = rozestup kontrolních bodů v čase desky (výchozí 10, nejméně jedna dávka), `budgetMiB` = paměťový rozpočet kontrolních bodů a historií sítí (výchozí 64). Bez pole: aplikace (Electron, mock) nahrává, `emu run` / `emu sweep` ne.
+Kontrolní body a deník vstupů pro `reverse-stepi` / `reverse-continue` v GDB, posuvník času v UI a [soubor relace](SESSION.md) ([REVERSE.md](REVERSE.md)). `intervalMs` = jeden rozestup kontrolních bodů pro celý záznam v čase desky (nejméně jedna dávka); **bez něj** platí výchozí rozestup podle stáří (od M19: 1 ms do 2 s, 5 ms do 10 s, dál 10 ms; spící deska 10 ms, [REVERSE.md](REVERSE.md)), `budgetMiB` = paměťový rozpočet kontrolních bodů a historií sítí (výchozí 64). Bez pole: aplikace (Electron, mock) nahrává, `emu run` / `emu sweep` ne.

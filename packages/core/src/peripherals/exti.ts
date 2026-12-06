@@ -27,26 +27,13 @@ import type { ChipContext } from './context';
 import type { Afio } from './afio';
 import { PORT_PINS } from './gpio';
 import type { Pfic } from './pfic';
+import type { StateArchive } from '../snapshot/state';
 
 const LINES = 10;
 const LINE_MASK = (1 << LINES) - 1;
 const PORT_OF_EXTICR = ['A', null, 'C', 'D'] as const;
 /** Interrupt of each group of lines: 0…7, 8 (PVD), 9 (AWU), TRM table 6-1. */
 const IRQ_OF_GROUP = [Irq.EXTI7_0, Irq.PVD, Irq.AWU] as const;
-
-export interface ExtiState {
-  intenr: number;
-  evenr: number;
-  rtenr: number;
-  ftenr: number;
-  swievr: number;
-  intfr: number;
-  /** Per line: level before `scanNs` (−1: line not tracked) and the time up to which the history has been examined. */
-  level: number[];
-  scanNs: number[];
-  netId: number[];
-  high: number[];
-}
 
 export class Exti extends Peripheral32 implements SensitiveSource {
   readonly name = 'EXTI';
@@ -357,33 +344,17 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     this.ctx.sched.cancel(EventKind.EXTI_FLAG);
   }
 
-  saveState(): ExtiState {
-    return {
-      intenr: this.intenr,
-      evenr: this.evenr,
-      rtenr: this.rtenr,
-      ftenr: this.ftenr,
-      swievr: this.swievr,
-      intfr: this.intfr,
-      level: Array.from(this.level),
-      scanNs: Array.from(this.scanNs),
-      netId: Array.from(this.netId),
-      high: Array.from(this.high),
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as ExtiState;
-    this.intenr = s.intenr;
-    this.evenr = s.evenr;
-    this.rtenr = s.rtenr;
-    this.ftenr = s.ftenr;
-    this.swievr = s.swievr;
-    this.intfr = s.intfr;
-    this.level.set(s.level);
-    this.scanNs.set(s.scanNs);
-    this.netId.set(s.netId);
-    this.high.set(s.high);
+  visitState(a: StateArchive): void {
+    this.intenr = a.num('intenr', this.intenr);
+    this.evenr = a.num('evenr', this.evenr);
+    this.rtenr = a.num('rtenr', this.rtenr);
+    this.ftenr = a.num('ftenr', this.ftenr);
+    this.swievr = a.num('swievr', this.swievr);
+    this.intfr = a.num('intfr', this.intfr);
+    a.f64s('scanNs', this.scanNs);
+    a.i32s('netId', this.netId);
+    a.i8s('level', this.level);
+    a.u8s('high', this.high);
     // scheduler events (plan, flags) come back with the scheduler state
   }
 }

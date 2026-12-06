@@ -34,6 +34,7 @@ import type { Afio } from './afio';
 import type { Gpio, PortName } from './gpio';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
+import type { StateArchive } from '../snapshot/state';
 
 // STATR (TRM 12.10.1)
 const PE = 1 << 0;
@@ -88,36 +89,6 @@ const enum Rx {
   WAIT = 1,
   /** A start bit was found; the frame is decoded at the stop bit sample. */
   FRAME = 2,
-}
-
-export interface UsartState {
-  statr: number;
-  datar: number;
-  tdr: number;
-  brr: number;
-  ctlr1: number;
-  ctlr2: number;
-  ctlr3: number;
-  gpr: number;
-  srRead: boolean;
-  // transmitter
-  txBusy: boolean;
-  txBits: number[];
-  txStart: number;
-  txBrr: number;
-  txEnd: number;
-  txPending: boolean;
-  // receiver
-  rxMode: number;
-  scanNs: number;
-  level: number;
-  netId: number;
-  frameStart: number;
-  frameBrr: number;
-  idleArmed: boolean;
-  idleDeadlineNs: number;
-  irqHigh: boolean;
-  remap: number;
 }
 
 export class Usart extends Peripheral32 implements SensitiveSource {
@@ -730,63 +701,32 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.drive(1); // the TX pin idles high
   }
 
-  saveState(): UsartState {
-    return {
-      statr: this.statr,
-      datar: this.datar,
-      tdr: this.tdr,
-      brr: this.brr,
-      ctlr1: this.ctlr1,
-      ctlr2: this.ctlr2,
-      ctlr3: this.ctlr3,
-      gpr: this.gpr,
-      srRead: this.srRead,
-      txBusy: this.txBusy,
-      txBits: [...this.txBits],
-      txStart: this.txStart,
-      txBrr: this.txBrr,
-      txEnd: this.txEnd,
-      txPending: this.txPending,
-      rxMode: this.rxMode,
-      scanNs: this.scanNs,
-      level: this.level,
-      netId: this.netId,
-      frameStart: this.frameStart,
-      frameBrr: this.frameBrr,
-      idleArmed: this.idleArmed,
-      idleDeadlineNs: this.idleDeadlineNs === Infinity ? -1 : this.idleDeadlineNs,
-      irqHigh: this.irqHigh,
-      remap: this.remap,
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as UsartState;
-    this.statr = s.statr;
-    this.datar = s.datar;
-    this.tdr = s.tdr;
-    this.brr = s.brr;
-    this.ctlr1 = s.ctlr1;
-    this.ctlr2 = s.ctlr2;
-    this.ctlr3 = s.ctlr3;
-    this.gpr = s.gpr;
-    this.srRead = s.srRead;
-    this.txBusy = s.txBusy;
-    this.txBits = [...s.txBits];
-    this.txStart = s.txStart;
-    this.txBrr = s.txBrr;
-    this.txEnd = s.txEnd;
-    this.txPending = s.txPending;
-    this.rxMode = s.rxMode;
-    this.scanNs = s.scanNs;
-    this.level = s.level;
-    this.netId = s.netId;
-    this.frameStart = s.frameStart;
-    this.frameBrr = s.frameBrr;
-    this.idleArmed = s.idleArmed;
-    this.idleDeadlineNs = s.idleDeadlineNs < 0 ? Infinity : s.idleDeadlineNs;
-    this.irqHigh = s.irqHigh;
-    this.remap = s.remap;
+  visitState(a: StateArchive): void {
+    this.statr = a.num('statr', this.statr);
+    this.datar = a.num('datar', this.datar);
+    this.tdr = a.num('tdr', this.tdr);
+    this.brr = a.num('brr', this.brr);
+    this.ctlr1 = a.num('ctlr1', this.ctlr1);
+    this.ctlr2 = a.num('ctlr2', this.ctlr2);
+    this.ctlr3 = a.num('ctlr3', this.ctlr3);
+    this.gpr = a.num('gpr', this.gpr);
+    this.txStart = a.num('txStart', this.txStart);
+    this.txBrr = a.num('txBrr', this.txBrr);
+    this.txEnd = a.num('txEnd', this.txEnd);
+    this.scanNs = a.num('scanNs', this.scanNs);
+    this.frameStart = a.num('frameStart', this.frameStart);
+    this.frameBrr = a.num('frameBrr', this.frameBrr);
+    this.idleDeadlineNs = a.num('idleDeadlineNs', this.idleDeadlineNs);
+    this.netId = a.num('netId', this.netId);
+    this.rxMode = a.u8('rxMode', this.rxMode);
+    this.level = a.u8('level', this.level);
+    this.remap = a.u8('remap', this.remap);
+    this.srRead = a.bool('srRead', this.srRead);
+    this.txBusy = a.bool('txBusy', this.txBusy);
+    this.txPending = a.bool('txPending', this.txPending);
+    this.idleArmed = a.bool('idleArmed', this.idleArmed);
+    this.irqHigh = a.bool('irqHigh', this.irqHigh);
+    this.txBits = a.byteList('txBits', this.txBits);
     // the GPIO state (alternate-function level of the TX pin) is restored with the GPIO ports; events with the scheduler
   }
 }

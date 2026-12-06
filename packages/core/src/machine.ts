@@ -7,6 +7,12 @@ import { Bus, BusStatus } from './bus/bus';
 import { FLASH_BASE, FLASH_SIZE, RAM_SIZE } from './bus/memmap';
 import { Cpu, CpuState, HaltReason, StopReason } from './cpu/cpu';
 import type { CpuSnapshot } from './cpu/cpu';
+import { StateImager } from './snapshot/pages';
+import type { PageTable, SnapshotContext, StateImage } from './snapshot/pages';
+import { StateWriter, applyState, describeState, schemaText } from './snapshot/state';
+import type { StateArchive, StateObject, Stateful } from './snapshot/state';
+import { fingerprint } from './util/hash';
+import type { HistoryState } from './nets/history';
 import { runCal } from './cpu/cpuDispatchCal';
 import { runFast } from './cpu/cpuDispatchFast';
 import { parseElf } from './loader/elf';
@@ -88,8 +94,9 @@ export type RunResult =
   | { readonly reason: 'needSync'; readonly netId: number; readonly timeNs: number }
   | { readonly reason: 'timeRange'; readonly message: string };
 
+/** Readable, self-contained state of a chip (tests, debugging). The snapshots of a board are `ChipImage`s. */
 export interface MachineSnapshot {
-  readonly version: 1;
+  readonly version: typeof MACHINE_STATE_VERSION;
   readonly cpu: CpuSnapshot;
   readonly sched: SchedulerState;
   readonly timing: TimingModelState;
@@ -98,15 +105,42 @@ export interface MachineSnapshot {
   readonly flashGeneration: number;
   /** Present only when the flash changed since the snapshot base (or when requested). */
   readonly flash: Uint8Array | null;
-  readonly peripherals: Record<string, unknown>;
-  /** Order counter of the chip's net accesses (missing in snapshots from before M4). */
-  readonly netSeq?: number;
+  /** State of every peripheral by its key; the GPIO ports also have the histories of their pins. */
+  readonly peripherals: Record<string, StateObject | PortState>;
+  /** Order counter of the chip's net accesses. */
+  readonly netSeq: number;
   /** Resets of the chip by source since power-on (M14: the CLI rule "no reset by a watchdog"). */
-  readonly resetCounts?: Record<string, number>;
-  /** The warning log (snapshots of a board only). */
-  readonly warnings?: WarningRecord[];
+  readonly resetCounts: Record<string, number>;
 }
 
+/** Readable state of a GPIO port with the histories of its pins. */
+export interface PortState {
+  readonly state: StateObject;
+  readonly histories: ReadonlyArray<HistoryState | null>;
+}
+
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects. */
+export const MACHINE_STATE_VERSION = 2;
+
+/**
+ * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
+ * chip truncates them) and stands on its own: restoring it needs no other snapshot. `release` gives its pages back.
+ */
+export class ChipImage {
+  constructor(
+    readonly ram: PageTable,
+    readonly flash: PageTable,
+    readonly state: StateImage,
+    readonly warnings: readonly WarningRecord[],
+  ) {}
+  release(): void {
+    this.ram.release();
+    this.flash.release();
+    this.state.release();
+  }
+}
+
+const RESET_KINDS = ['software', 'watchdog', 'wwdg', 'lowpower'] as const;
 const RESET_SOURCE = { software: 1, watchdog: 2, wwdg: 3, lowpower: 4 } as const;
 
 export class Machine {
@@ -156,7 +190,8 @@ export class Machine {
   /** Board-time limit of the running `runUntilNs`, or null. */
   private timeLimitNs: number | null = null;
 
-  private readonly peripherals: ReadonlyArray<{ key: string; p: { saveState(): unknown; loadState(s: unknown): void } }>;
+  private readonly peripherals: ReadonlyArray<{ key: string; p: Stateful }>;
+  private readonly imager = new StateImager(this);
   private readonly ctx: ChipContext;
 
   constructor(config: MachineConfig = {}, shared: { nets?: NetSet } = {}) {
@@ -488,6 +523,7 @@ export class Machine {
       const w = this.bus.ram32;
       for (let i = 0; i < RAM_SIZE / 4; i++) w[i] = draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.ram, 0x2000_0000 + i * 4);
     }
+    this.bus.ramPages.markAll();
     this.bus.cache.clearRam();
     const regs = this.cpu.regs;
     regs.fill(0);
@@ -759,15 +795,56 @@ export class Machine {
 
   // ------------------------------------------------------------- snapshots
 
+  /** The whole state of the chip except its memories, the histories of its pins and the texts of its warnings (ZADANI.md §5.2 bod 7, §7.1). */
+  visitState(a: StateArchive): void {
+    // what changes all the time first (it shares pages), the time base before the peripherals that may use it
+    a.part('cpu', this.cpu);
+    a.part('timing', this.timing);
+    this.netSeq.value = a.num('netSeq', this.netSeq.value);
+    a.part('sched', this.sched);
+    a.part('time', this.time);
+    for (const k of RESET_KINDS) this.resetCounts[k] = a.num(`resets_${k}`, this.resetCounts[k]!);
+    for (const { key, p } of this.peripherals) a.part(key, p);
+    this.warnings.visitCounts(a);
+    if (a.loading) this.pfic.recompute();
+  }
+
+  /** Fingerprint of the layout of the state: a session file can be loaded only by a build with the same layout (§7.4). */
+  stateLayout(): string {
+    return fingerprint(schemaText(new StateWriter().schema(this)));
+  }
+
+  /** Snapshot of the chip that shares the unchanged pages with the previous ones of the board. */
+  capture(ctx: SnapshotContext): ChipImage {
+    return new ChipImage(this.bus.ramPages.capture(ctx.store), this.bus.flashPages.capture(ctx.store), this.imager.capture(ctx), this.warnings.shape());
+  }
+
+  /** Put the chip into the state of `image`; only the pages that differ are written, and only their decoded instructions are dropped (§5.6). */
+  restore(ctx: SnapshotContext, image: ChipImage): void {
+    const { bus } = this;
+    bus.ramPages.restore(ctx.store, image.ram, (off, len) => bus.cache.invalidateRam(off, len));
+    let flashChanged = false;
+    bus.flashPages.restore(ctx.store, image.flash, (off, len) => {
+      bus.cache.invalidateFlash(off, len);
+      flashChanged = true;
+    });
+    if (flashChanged) bus.flashGeneration++;
+    this.warnings.restoreShape(image.warnings);
+    this.imager.restore(ctx, image.state);
+  }
+
   /**
-   * Complete state of the chip as plain data and typed arrays (ZADANI.md §5.2 bod 7, §7.1).
+   * Complete readable state of the chip (tests, debugging), generated from the layout of the packed state.
    * The flash is included only if it changed since `baseFlashGeneration` (or when that is undefined).
    */
-  saveState(baseFlashGeneration?: number, opts: { histories?: boolean; warnings?: boolean } = {}): MachineSnapshot {
-    const peripherals: Record<string, unknown> = {};
-    for (const { key, p } of this.peripherals) peripherals[key] = key.startsWith('gpio') && opts.histories === false ? (p as Gpio).saveState(false) : p.saveState();
+  saveState(baseFlashGeneration?: number): MachineSnapshot {
+    const peripherals: Record<string, StateObject | PortState> = {};
+    for (const { key, p } of this.peripherals) {
+      const state = describeState(p);
+      peripherals[key] = p instanceof Gpio ? ({ state, histories: p.saveHistories() } satisfies PortState) : state;
+    }
     return {
-      version: 1,
+      version: MACHINE_STATE_VERSION,
       cpu: this.cpu.saveState(),
       sched: this.sched.saveState(),
       timing: this.timing.saveState(),
@@ -778,15 +855,16 @@ export class Machine {
       peripherals,
       netSeq: this.netSeq.value,
       resetCounts: { ...this.resetCounts },
-      ...(opts.warnings === true ? { warnings: this.warnings.saveState() } : {}),
     };
   }
 
   loadState(s: MachineSnapshot): void {
-    if (s.version !== 1) throw new Error(`unsupported machine snapshot version ${String(s.version)}`);
+    if (s.version !== MACHINE_STATE_VERSION) throw new Error(`unsupported machine snapshot version ${String(s.version)}`);
     this.bus.ram8.set(s.ram);
+    this.bus.ramPages.markAll();
     if (s.flash !== null) {
       this.bus.flash8.set(s.flash);
+      this.bus.flashPages.markAll();
       this.bus.flashGeneration = s.flashGeneration;
       this.bus.cache.clearFlash();
     } else if (s.flashGeneration !== this.bus.flashGeneration) {
@@ -796,10 +874,17 @@ export class Machine {
     this.cpu.loadState(s.cpu); // also drops the whole decode cache (ZADANI.md §5.6)
     this.sched.loadState(s.sched);
     this.timing.loadState(s.timing);
-    for (const { key, p } of this.peripherals) if (s.peripherals[key] !== undefined) p.loadState(s.peripherals[key]);
-    this.netSeq.value = s.netSeq ?? 0;
+    for (const { key, p } of this.peripherals) {
+      const st = s.peripherals[key];
+      if (st === undefined) throw new Error(`the snapshot has no state of "${key}"`);
+      if (p instanceof Gpio) {
+        const port = st as PortState;
+        applyState(p, port.state);
+        p.loadHistories(port.histories);
+      } else applyState(p, st);
+    }
+    this.netSeq.value = s.netSeq;
     this.resetCounts = { software: 0, watchdog: 0, wwdg: 0, lowpower: 0, ...s.resetCounts };
-    if (s.warnings !== undefined) this.warnings.loadState(s.warnings);
     this.pfic.recompute();
   }
 

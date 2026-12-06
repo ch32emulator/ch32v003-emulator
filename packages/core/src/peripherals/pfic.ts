@@ -16,6 +16,8 @@
 import type { Peripheral } from '../bus/peripheral';
 import { INTSYSCR_INESTEN } from '../cpu/csr';
 import type { ChipContext } from './context';
+import { applyState, describeState } from '../snapshot/state';
+import type { StateArchive, StateObject } from '../snapshot/state';
 
 const IRQS = 256;
 const WORDS = IRQS / 32;
@@ -28,22 +30,6 @@ const SCTLR_WFITOWFE = 1 << 3;
 const SCTLR_SEVONPEND = 1 << 4;
 const SCTLR_SETEVENT = 1 << 5;
 const SCTLR_SYSRESET = 0x8000_0000;
-
-export interface PficState {
-  enabled: number[];
-  pending: number[];
-  active: number[];
-  prior: number[];
-  ithresdr: number;
-  cfgr: number;
-  vtfidr: number;
-  vtfaddr: number[];
-  sctlr: number;
-  /** Interrupts being served, innermost last (M6; missing in snapshots of M2–M5: one level at most). */
-  levels?: number[];
-  /** Missing in snapshots of M2–M5. */
-  activeIrq?: number;
-}
 
 export class Pfic implements Peripheral {
   readonly name = 'PFIC';
@@ -338,34 +324,27 @@ export class Pfic implements Peripheral {
     else this.write32(w, ((this.peek32(w) & ~(0xff << sh)) | ((v & 0xff) << sh)) >>> 0);
   }
 
-  saveState(): PficState {
-    return {
-      enabled: Array.from(this.enabled),
-      pending: Array.from(this.pending),
-      active: Array.from(this.active),
-      prior: Array.from(this.prior),
-      ithresdr: this.ithresdr,
-      cfgr: this.cfgr,
-      vtfidr: this.vtfidr,
-      vtfaddr: Array.from(this.vtfaddr),
-      sctlr: this.sctlr,
-      levels: [...this.levels],
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as PficState;
-    this.enabled.set(s.enabled);
-    this.pending.set(s.pending);
-    this.active.set(s.active);
-    this.prior.set(s.prior);
-    this.ithresdr = s.ithresdr;
-    this.cfgr = s.cfgr;
-    this.vtfidr = s.vtfidr;
-    this.vtfaddr.set(s.vtfaddr);
-    this.sctlr = s.sctlr & (SCTLR_SLEEPONEXIT | SCTLR_SLEEPDEEP | SCTLR_WFITOWFE | SCTLR_SEVONPEND);
-    this.levels = s.levels ? [...s.levels] : s.activeIrq !== undefined && s.activeIrq >= 0 ? [s.activeIrq] : [];
+  visitState(a: StateArchive): void {
+    a.u32s('enabled', this.enabled);
+    a.u32s('pending', this.pending);
+    a.u32s('active', this.active);
+    a.u8s('prior', this.prior);
+    this.ithresdr = a.num('ithresdr', this.ithresdr);
+    this.cfgr = a.num('cfgr', this.cfgr);
+    this.vtfidr = a.num('vtfidr', this.vtfidr);
+    a.u32s('vtfaddr', this.vtfaddr);
+    this.sctlr = a.num('sctlr', this.sctlr);
+    this.levels = a.list('levels', this.levels);
+    if (!a.loading) return;
     this.applySctlr();
     this.recompute();
+  }
+
+  /** Readable state (tests, debugging). */
+  saveState(): StateObject {
+    return describeState(this);
+  }
+  loadState(state: unknown): void {
+    applyState(this, state);
   }
 }

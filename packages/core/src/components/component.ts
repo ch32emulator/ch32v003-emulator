@@ -3,6 +3,7 @@
 // which sits on a net; it may drive its terminals (it is a net driver like a pin), it has a key index of its own
 // (N + order, §6.2), a serializable state and a description for the UI.
 import type { NetDriver } from '../nets/driver';
+import type { Stateful } from '../snapshot/state';
 
 export interface ComponentEnv {
   /** Key index of this component: the number of chips + its order (§6.2). */
@@ -19,16 +20,15 @@ export interface ComponentView {
   readonly props: Readonly<Record<string, string | number | boolean>>;
 }
 
-export interface Component {
+export interface Component extends Stateful {
   readonly id: string;
   readonly type: string;
   readonly terminals: readonly string[];
   /** The driver of a terminal, or null for a terminal that only reads the net (e.g. the LED's anode). */
   driver(terminal: string): NetDriver | null;
   view(): ComponentView;
-  /** Plain data (components with a history save it here). */
-  saveState(): unknown;
-  loadState(state: unknown): void;
+  // `visitState` (Stateful): the state as named, typed fields (snapshot/state.ts). The histories of the drivers are not part of it: they
+  // are truncated when the board goes back (§7.1).
 }
 
 /** One entry of `board.json` `components` (validated by `parseBoardJson`). */

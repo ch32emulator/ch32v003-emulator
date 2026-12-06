@@ -1,4 +1,4 @@
-# Ladění pozpátku (M15, ZADANI.md §7.1, §7.4, §10.3, §10.5)
+# Ladění pozpátku (M15, M19, ZADANI.md §7.1, §7.4, §10.3, §10.5)
 
 Deska si pamatuje svůj běh: **kontrolní body** (snímky celé desky) v rozestupu na hranicích dávek a **deník vstupů** s řezy. Z nich umí vrátit celou desku do libovolného dřívějšího řezu: `reverse-stepi`, `reverse-continue`, posuvník času, a uložit běh jako [soubor relace](SESSION.md).
 
@@ -7,13 +7,32 @@ Deska si pamatuje svůj běh: **kontrolní body** (snímky celé desky) v rozest
 - `BoardConfig.reverse` (`true` nebo `{ intervalNs, budgetBytes }`), v `board.json` pole `reverse` (viz [BOARD-JSON.md](BOARD-JSON.md)). Výchozí v jádru: **vypnuto** (série `apps/cli` záznam nepotřebují). **Aplikace (Electron, mock) ho zapíná**, pokud ho soubor nevypíná.
 - Bez záznamu je `GdbSession` neohlašuje (`qSupported` bez `ReverseStep+`), `stepBack` odpoví chybou „reverse debugging is off“.
 
-## Co je kontrolní bod
+## Co je kontrolní bod (M19)
 
-Snímek desky na hranici dávky (řez `(T, −∞)`): `Machine.saveState` všech čipů **bez historií pinů a bez flash**, stav součástek a shluků, stimuly z UI, varování součástek, odkaz na načtené ELF a firmware. **Flash** je jedno pole sdílené kontrolními body, mezi nimiž se nezměnila (porovnání 16 KB, ne kopie). **Historie sítí se do kontrolního bodu neukládají**: jsou jedna, souvislá a při obnově se oříznou na čas bodu (`NetSet.truncateSource`, `Cluster.restore`); přehrání je vytvoří znovu stejné. Proto se historie uchovávají zpět **až k nejstaršímu kontrolnímu bodu** (starší se zahodí, `base` zůstane stav v tom čase); počet záznamů na ovladač už nelimituje `limitHistory`, limit je rozpočet.
+Snímek desky na hranici dávky (řez `(T, −∞)`). **Je samostatný a úplný**: obnova potřebuje jen jeden bod, nikdy neskládá řetěz rozdílů, a její cena proto nezávisí na počtu ani stáří bodů (test počítá zkopírované stránky).
 
-První kontrolní bod vzniká při prvním běhu nebo kroku (ne při vytvoření desky: testy a hostitelé ELF načítají až po něm). Další na první hranici dávky nejméně o `intervalNs` (výchozí **10 ms**) po předchozím. Interval kratší než dávka (1 ms) se zaokrouhlí na dávku.
+- **Stav v typovaných polích s pevným rozložením** (`snapshot/state.ts`). CPU, plánovač, časování, periferie i součástky popisují svůj stav jednou, v metodě `visitState(a)` (jméno, typ, hodnota); stejná metoda ukládá i obnovuje. Pole pevné délky leží na stálých místech, seznamy proměnné délky za nimi. Hodnota, která se do typu pole nevejde, je chyba, nikdy tichá změna. Z rozložení se generuje **schéma**: čitelný popis stavu (`saveState()`, `describeState`, testy `describeBoard`) a otisk rozložení v souboru relace.
+- **Stránky 256 B se sdílením** (`snapshot/pages.ts`). Bod drží pro každý čip úplné tabulky odkazů na neměnné stránky: SRAM, flash a zabalený stav. Stránka, která se od předchozího bodu nezměnila, se nekopíruje, oba body odkazují na stejnou. Stránky i tabulky mají počty odkazů; vyřazení bodu vrátí jen to, na co nic jiného neodkazuje.
+- **Špinavé stránky** (`PagedMemory`): rychlá cesta CPU nepočítá nic navíc. Každý zápis do SRAM už dřív nuloval položky cache dekódovaných instrukcí, které překrývá; nulová položka je zároveň značka „stránka se změnila“ (`DecodeCache.takeWritten`, vybere ji až snímek; položku, která se mezitím znovu dekódovala, nahlásí `Cpu.decodeMiss`). Zápisy do flash jdou jen přes `Bus.writeFlashDirect`, který příznak nastaví. DMA, HPE, programování flash, debugger i deník jdou přes tyto cesty. **Nový zápis do `ram8` / `flash8` musí zneplatnit cache, resp. zavolat `markRange`** (hlídá vlastnostní test proti úplným kopiím, `checkpoints.test.ts`).
+- Bod dál nese délku deníku, odkaz na načtené ELF a firmware a seznam varování (sdílený, dokud nepřibude nové).
+- Stejné snímky používá zarovnání při zastavení (§7.2): vrácený čip se obnoví z obrazu na začátku dávky.
 
-**Rozpočet** (`budgetBytes`, výchozí **64 MiB**; součet kontrolních bodů a historií): při překročení se **starší polovina** kontrolních bodů ředí (každý druhý pryč), takže nedávná minulost zůstane hustá a dosah do minulosti roste; když není co ředit, odpadne nejstarší a historie se oříznou. Odhad velikosti je `estimateBytes` (`snapshot/codec.ts`), historie 21 B na změnu. Změřená spotřeba je v [BENCHMARKS.md](BENCHMARKS.md).
+**Historie sítí nejsou v bodu**: jsou jedna, souvislá, a uchovávají se zpět k nejstaršímu bodu. Při návratu se platnost historie posune na čas bodu, ale **zaznamenaná budoucnost v ní zůstane** (`History.moveTo`, `n` platných a `m` uložených změn). Běh vpřed ji jen znovu potvrzuje a skok vpřed na pozdější bod ji celou zase zplatní. Vstup v minulosti ji zahodí (`forgetFuture`, §7.3).
+
+> **Oprava chyby z M15.** Do M19 se historie při návratu ořízly. Po skoku zpět a pak vpřed na pozdější kontrolní bod v nich chyběly hrany mezi oběma časy, deska měla špatné úrovně sítí a pokračovala jinak než původní běh (`uart_ping`: po okruhu 7 ms → 1 ms → 7 ms zbyly na síti AB 3 změny z 27). Druhá oprava: obnova stavu časovače zapisovala klidovou úroveň do historie pinů a skok zpět mohl skončit výjimkou „history keys must not decrease“.
+
+**Rozestup.** První bod vzniká při prvním běhu nebo kroku (ne při vytvoření desky: testy a hostitelé ELF načítají až po něm), další na hranicích dávek:
+
+| stáří bodu | výchozí rozestup |
+|---|---|
+| do 2 s | 1 ms (každá dávka) |
+| do 10 s | 5 ms |
+| starší | 10 ms |
+| **celá deska spí** (od posledního bodu se žádný čip neprobudil) | 10 ms: přehrání spánku je levné |
+
+Cenu skoku určuje přehrání od nejbližšího bodu, proto je blízká minulost hustá. `intervalNs` (`reverse.intervalMs`) nastaví jeden rozestup pro celý záznam a platí přesně, i když deska spí.
+
+**Rozpočet** (`budgetBytes`, výchozí **64 MiB**; stránky, tabulky, režie bodů a historie 21 B na změnu): při překročení se **starší polovina** bodů ředí (každý druhý pryč), takže nedávná minulost zůstane hustá a dosah roste. Když většinu rozpočtu zabírají historie (rychlé PWM), nebo už není co ředit, odpadne začátek záznamu a historie se oříznou. Uvolňuje se na 90 % rozpočtu, aby se ředění nespouštělo u každého bodu. Spotřeba a dosah: [BENCHMARKS.md](BENCHMARKS.md) (M19).
 
 ## Deník vstupů a řezy
 
@@ -27,7 +46,7 @@ Deska stojí mezi operacemi vždy v **řezu** (§6.2): na hranici dávky `(T, �
 
 ## Operace
 
-- **Reverse step čipu X** (`Board.reverseStep`): deska se vrátí do řezu těsně před posledním krokem čipu X (krok = to, co dělá `step`: vstup do přerušení + první instrukce obsluhy je jeden krok); ostatní čipy stojí ve stejném řezu. Hledání: z kontrolního bodu se přehraje do bodu o 256 cyklů (pak ×8) před stavem, odtud se krokuje X (lockstep, jako `step`) a poslední hranice před současným řezem je cíl; pak se přehraje do ní. Čip, který **spí**, se vrací k instrukci, kterou usnul (`Cpu.sleepSince`), ne po jedné dávce. Stojí-li deska u nejstaršího bodu, je výsledek `begin`.
+- **Reverse step čipu X** (`Board.reverseStep`): deska se vrátí do řezu těsně před posledním krokem čipu X (krok = to, co dělá `step`: vstup do přerušení + první instrukce obsluhy je jeden krok); ostatní čipy stojí ve stejném řezu. Hledání: z kontrolního bodu se přehraje do bodu o 64 cyklů (pak ×8) před stavem, odtud se krokuje X (lockstep, jako `step`) a poslední hranice před současným řezem je cíl; pak se přehraje do ní. Asi 8 000 cyklů před místem hledání si deska nechá **pomocný bod** (`Board.near`, mimo seznam, není v souboru relace): další kroky zpět přehrávají od něj. Čip, který **spí**, se vrací k instrukci, kterou usnul (`Cpu.sleepSince`), ne po jedné dávce. Stojí-li deska u nejstaršího bodu, je výsledek `begin`.
 - **Reverse continue** (`Board.reverseContinue`): od posledního kontrolního bodu před řezem se přehrává s **aktivními breakpointy všech čipů** do současného řezu a sbírají se zásahy `(čas, index)`; nejpozdější vyhrává (prázdné → předchozí úsek). **Více zásahů v téže nanosekundě: později je zásah s větším indexem čipu** (klíč §6.2: při jízdě zpět se jde nejdřív do čipu s větším indexem, potom s menším; v řezu `(t, i)` už čipy s nižším indexem vykonaly instrukce začínající v `t`). Zásah v samém řezu, kde deska stojí, se nepočítá. Žádný zásah → začátek záznamu (`begin`: všechny čipy zastaveny na nejstarším kontrolním bodě).
 - **Posuvník** (`Board.seek`): řez `(T, −∞)`, `T` se omezí na rozsah záznamu; všechny čipy zastavené.
 - **Vpřed v minulosti:** `Run`, `step`, `continue` pokračují z řezu; dokud na desku čekají vstupy deníku, běží po **úsecích do jejich řezů** (kauzálně od hranice dávky, ve stopu lockstep) a použijí je. Dosáhne-li deska nejzazšího řezu, je zase „živá“.
@@ -53,7 +72,7 @@ DAP má `supportsStepBack`, požadavky `stepBack` a `reverseContinue`. Čtení z
 
 **Doporučení:**
 1. **Nic nevyvíjet.** Ovládání zpět je v **konzoli GDB** ve VS Code (Debug Console, `-exec reverse-stepi`, `-exec reverse-continue`) i v terminálu `gdb-multiarch`; stub je podporuje. V Cortex-Debug tlačítka Krok zpět **nejsou**.
-2. Chce-li zadavatel tlačítka ve VS Code, je nejmenší cesta **Native Debug** s `request: attach`, `target: localhost:3333`, `remote: true`, `gdbpath: gdb-multiarch` (sdílí stub). `stepBack` je tam **řádkový** `reverse-step` (GDB ho skládá z řady `bs`: jeden krok = přehrání do 10 ms, takže řádek s tisíci instrukcí zdrží). Ruční ověření: Q-017 krok 6.
+2. Chce-li zadavatel tlačítka ve VS Code, je nejmenší cesta **Native Debug** s `request: attach`, `target: localhost:3333`, `remote: true`, `gdbpath: gdb-multiarch` (sdílí stub). `stepBack` je tam **řádkový** `reverse-step` (GDB ho skládá z řady `bs`, od M19 ≈ 1 ms na instrukci; řádek s dlouhou smyčkou pořád zdrží). Ruční ověření: Q-017 krok 6.
 3. Vlastní DAP adaptér (rozhoduje zadavatel, M17+): jen když je Native Debug nedostatečný; stub má vše, co by potřeboval (`bs`/`bc`, `replaylog`).
 
 ## UI
@@ -62,7 +81,7 @@ DAP má `supportsStepBack`, požadavky `stepBack` a `reverseContinue`. Čtení z
 
 ## Omezení a odchylky
 
-- **Řádkový Step Back ve VS Code (Native Debug) a `reverse-step` / `reverse-next` v GDB přes dlouhou smyčku trvají prakticky neomezeně dlouho** (rozhodnutí zadavatele 2026-12-06: ponecháno jako omezení). GDB skládá řádkový krok zpět z jednotlivých `bs` (instrukcí) a končí, až se dostane na jiný řádek. Před řádkem za `Delay_Ms(250)` je to smyčka `while( ((int32_t)( SysTick->CNT - targend )) < 0 );` (`ch32fun.c:1890`), asi 4,5 milionu instrukcí; jeden `bs` stojí 40–45 ms (obnova kontrolního bodu a přehrání), tedy dny. Naměřeno na `blink.elf`: 3000 `bs` = 125 s a posun o 0,17 ms emulovaného času. Čip při tom není zacyklený, jen se vrací smyčkou. Obejití: **Reverse / `reverse-continue`** k breakpointu, breakpoint před `Delay_Ms`, nebo přesný `-exec reverse-stepi`; rozjetý krok jde zastavit Pause / Stop ve VS Code. Tlačítko **Step back** v emulátoru (F8) vrací jednu instrukci a omezení se ho netýká. Stub nepozná řádkový krok od `reverse-stepi` (oba jsou `bs`), takže jej nelze zrychlit přeskočením smyčky bez ztráty přesnosti `reverse-stepi`.
+- **Řádkový Step Back ve VS Code (Native Debug) a `reverse-step` / `reverse-next` v GDB přes dlouhou smyčku trvají prakticky neomezeně dlouho** (rozhodnutí zadavatele 2026-12-06: ponecháno jako omezení). GDB skládá řádkový krok zpět z jednotlivých `bs` (instrukcí) a končí, až se dostane na jiný řádek. Před řádkem za `Delay_Ms(250)` je to smyčka `while( ((int32_t)( SysTick->CNT - targend )) < 0 );` (`ch32fun.c:1890`), asi 4,5 milionu instrukcí; jeden `bs` stál v M15 40–45 ms (obnova kontrolního bodu a přehrání), tedy dny. **Od M19 stojí ≈ 0,9 ms**: 3000 `bs` přes `Delay_Ms` (0,15 ms emulovaného času) trvá 2,6 s místo 163 s (63×). Celá prodleva 250 ms je pořád víc než hodina, omezení proto platí dál. Čip při tom není zacyklený, jen se vrací smyčkou. Obejití: **Reverse / `reverse-continue`** k breakpointu, breakpoint před `Delay_Ms`, nebo přesný `-exec reverse-stepi`; rozjetý krok jde zastavit Pause / Stop ve VS Code. Tlačítko **Step back** v emulátoru (F8) vrací jednu instrukci a omezení se ho netýká. Stub nepozná řádkový krok od `reverse-stepi` (oba jsou `bs`), takže jej nelze zrychlit přeskočením smyčky bez ztráty přesnosti `reverse-stepi`.
 
 - Pokud se **volba kroku** čipu v minulosti rozhodne jinak než při běhu (spící čip: krok skončí na hranici dávky, `W-STEP-SLEEP`), je hranice kroků jiná než u běhu vpřed; `reverse-stepi` spícího čipu vrací **k instrukci, kterou usnul**, ne o „prázdný krok“ (A-048).
 - Kauzální plánovač: viz Q-016 (délka volání ≥ 3 ms dává jiný výsledek než lockstep); přehrání proto jde po dávkách.

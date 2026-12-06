@@ -3,6 +3,7 @@
 // table", 10.1.3 addressing modes): addressing modes, column / page windows, page addressing, display on / off, inversion, entire display on,
 // segment remap, COM scan direction, multiplex ratio, display offset and start line (they change the picture), contrast. Timing,
 // charge pump, oscillator and pre-charge are stored and have no effect; scrolling is not emulated (warning).
+import type { StateArchive } from '../snapshot/state';
 
 /** Number of argument bytes that follow a command byte (datasheet chapter 9). */
 function argCount(cmd: number): number {
@@ -37,12 +38,6 @@ export function panelHeight(spec: { readonly id: string; readonly [k: string]: u
   const h = spec['height'] === undefined ? 64 : Number(spec['height']);
   if (h !== 32 && h !== 64) throw new Error(`component "${spec.id}": "height" must be 32 or 64`);
   return h;
-}
-
-export interface Ssd1306State {
-  readonly ram: number[];
-  readonly regs: number[];
-  readonly cmd: number[];
 }
 
 export class Ssd1306Core {
@@ -234,35 +229,26 @@ export class Ssd1306Core {
     return out;
   }
 
-  saveState(): Ssd1306State {
-    return {
-      ram: Array.from(this.ram),
-      regs: [this.mode, this.colStart, this.colEnd, this.pageStart, this.pageEnd, this.col, this.page, this.on ? 1 : 0, this.invert ? 1 : 0, this.allOn ? 1 : 0, this.segRemap ? 1 : 0, this.comRemap ? 1 : 0, this.mux, this.offset, this.startLine, this.contrast, this.comPins],
-      cmd: [...this.pend],
-    };
-  }
-
-  loadState(s: Ssd1306State): void {
-    this.ram.set(s.ram);
-    const r = s.regs;
-    this.mode = r[0]!;
-    this.colStart = r[1]!;
-    this.colEnd = r[2]!;
-    this.pageStart = r[3]!;
-    this.pageEnd = r[4]!;
-    this.col = r[5]!;
-    this.page = r[6]!;
-    this.on = r[7] === 1;
-    this.invert = r[8] === 1;
-    this.allOn = r[9] === 1;
-    this.segRemap = r[10] === 1;
-    this.comRemap = r[11] === 1;
-    this.mux = r[12]!;
-    this.offset = r[13]!;
-    this.startLine = r[14]!;
-    this.contrast = r[15]!;
-    this.comPins = r[16]!;
-    this.pend = [...s.cmd];
+  visitState(a: StateArchive): void {
+    this.mode = a.num('mode', this.mode);
+    this.colStart = a.num('colStart', this.colStart);
+    this.colEnd = a.num('colEnd', this.colEnd);
+    this.pageStart = a.num('pageStart', this.pageStart);
+    this.pageEnd = a.num('pageEnd', this.pageEnd);
+    this.col = a.num('col', this.col);
+    this.page = a.num('page', this.page);
+    this.mux = a.num('mux', this.mux);
+    this.offset = a.num('offset', this.offset);
+    this.startLine = a.num('startLine', this.startLine);
+    this.contrast = a.num('contrast', this.contrast);
+    this.comPins = a.num('comPins', this.comPins);
+    this.on = a.bool('on', this.on);
+    this.invert = a.bool('invert', this.invert);
+    this.allOn = a.bool('allOn', this.allOn);
+    this.segRemap = a.bool('segRemap', this.segRemap);
+    this.comRemap = a.bool('comRemap', this.comRemap);
+    a.u8s('ram', this.ram);
+    this.pend = a.byteList('cmd', this.pend);
   }
 
   /** The picture for the UI: width, height of the panel and the rows packed 8 pixels per byte (MSB = left pixel), as hex. */

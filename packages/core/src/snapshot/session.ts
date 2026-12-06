@@ -6,7 +6,7 @@
 // This module is the format: types, validation, errors. The board builds and applies it (`Board.exportSession`, `Board.importSession`).
 
 export const SESSION_FORMAT = 'ch32v003-session';
-export const SESSION_FORMAT_VERSION = 1;
+export const SESSION_FORMAT_VERSION = 2;
 
 /** A session cannot be used: a wrong file, another version, other firmware or another timing table than the recording had. */
 export class SessionError extends Error {
@@ -32,6 +32,8 @@ export interface SessionChip {
   };
   /** Timing model and the fingerprint of its table (§5.11): a replay with another table gives another run. */
   readonly timing: { readonly model: 'instruction' | 'calibrated'; readonly tableHash: string };
+  /** Fingerprint of the layout of the packed chip state (`Machine.stateLayout`). */
+  readonly stateLayout: string;
 }
 
 export interface SessionFile {

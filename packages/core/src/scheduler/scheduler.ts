@@ -3,6 +3,9 @@
 // `{ cycle, kind, targetId, payload }`; handlers are looked up by `kind` and
 // are registered by the owner at construction, so the queue is serializable.
 
+import { applyState, describeState } from '../snapshot/state';
+import type { StateArchive } from '../snapshot/state';
+
 export type EventHandler = (cycle: number, targetId: number, payload: number) => void;
 
 export interface SchedulerState {
@@ -135,31 +138,33 @@ export class Scheduler {
     this.nextCycle = Infinity;
   }
 
-  saveState(): SchedulerState {
+  /** The queue as it lies in the heap: cycles, orders, kinds, targets and payloads of the events, one list each. */
+  visitState(a: StateArchive): void {
+    this.seq = a.num('seq', this.seq);
     const n = this.n;
-    return {
-      seq: this.seq,
-      cycle: Array.from(this.cycleA.subarray(0, n)),
-      order: Array.from(this.orderA.subarray(0, n)),
-      kind: Array.from(this.kindA.subarray(0, n)),
-      target: Array.from(this.targetA.subarray(0, n)),
-      payload: Array.from(this.payloadA.subarray(0, n)),
-    };
+    const cycle = a.head('cycle', this.cycleA, n);
+    const order = a.head('order', this.orderA, n);
+    const kind = a.head('kind', this.kindA, n);
+    const target = a.head('target', this.targetA, n);
+    const payload = a.head('payload', this.payloadA, n);
+    if (cycle === null) return; // (saved)
+    while (this.cap < cycle.length) this.grow();
+    this.n = cycle.length;
+    this.cycleA.set(cycle);
+    this.orderA.set(order!);
+    this.kindA.set(kind!);
+    this.targetA.set(target!);
+    this.payloadA.set(payload!);
+    this.heapify();
+  }
+
+  /** Readable state (tests, debugging). */
+  saveState(): SchedulerState {
+    return describeState(this) as unknown as SchedulerState;
   }
 
   loadState(s: SchedulerState): void {
-    const n = s.cycle.length;
-    while (this.cap < n) this.grow();
-    this.n = n;
-    this.seq = s.seq;
-    for (let i = 0; i < n; i++) {
-      this.cycleA[i] = s.cycle[i]!;
-      this.orderA[i] = s.order[i]!;
-      this.kindA[i] = s.kind[i]!;
-      this.targetA[i] = s.target[i]!;
-      this.payloadA[i] = s.payload[i]!;
-    }
-    this.heapify();
+    applyState(this, s);
   }
 
   // ---------------------------------------------------------------- heap

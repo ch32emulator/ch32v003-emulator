@@ -35,6 +35,7 @@ import type { ChipContext } from './context';
 import type { Afio } from './afio';
 import type { Gpio, PortName } from './gpio';
 import type { Pfic } from './pfic';
+import type { StateArchive } from '../snapshot/state';
 
 // CTLR1 (TRM 10.4.1)
 const CEN = 1 << 0;
@@ -113,20 +114,6 @@ export const TIM2_DEF: TimDef = { n: 1, name: 'TIM2', base: 0x40000000, advanced
 
 /** Trigger and DMA request sources of a timer (the DMA of M12 maps them to channels, TRM table 8-2). */
 export const TimDma = { UP: 0, CC1: 1, CC2: 2, CC3: 3, CC4: 4, COM: 5, TRIG: 6 } as const;
-
-export interface TimState {
-  ctlr1: number; ctlr2: number; smcfgr: number; dmainter: number; intfr: number; chctlr1: number; chctlr2: number; ccer: number;
-  pscReg: number; arrReg: number; rptcr: number; ccrReg: number[]; bdtr: number; dmacfgr: number; dmaadr: number;
-  // active (shadow) values
-  pscAct: number; arrAct: number; ccrAct: number[]; repCnt: number;
-  // counter
-  cnt: number; base: number; dir: number; pscCnt: number; gate: boolean;
-  // outputs
-  ref: number[]; dtMain: number[]; dtComp: number[]; dtAt: number[]; dtLv: number[]; driven: number[];
-  // inputs
-  inLevel: number[]; rawLevel: number[]; inScan: number[]; inNet: number[]; edges: number[]; icCount: number[]; etrCount: number; trgiLevel: number; lastSeq: number;
-  high: number[];
-}
 
 export class Tim extends Peripheral32 implements SensitiveSource {
   readonly name: string;
@@ -1190,39 +1177,53 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.moveIdle(this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap);
   }
 
-  saveState(): TimState {
-    return {
-      ctlr1: this.ctlr1, ctlr2: this.ctlr2, smcfgr: this.smcfgr, dmainter: this.dmainter, intfr: this.intfr, chctlr1: this.chctlr1,
-      chctlr2: this.chctlr2, ccer: this.ccer, pscReg: this.pscReg, arrReg: this.arrReg, rptcr: this.rptcr, ccrReg: [...this.ccrReg],
-      bdtr: this.bdtr, dmacfgr: this.dmacfgr, dmaadr: this.dmaadr, pscAct: this.pscAct, arrAct: this.arrAct, ccrAct: [...this.ccrAct],
-      repCnt: this.repCnt, cnt: this.cnt, base: this.baseCycle, dir: this.dir, pscCnt: this.pscCnt, gate: this.gate, ref: [...this.ref],
-      dtMain: [...this.dtMain], dtComp: [...this.dtComp], dtAt: this.dtAt.map((x) => (x === Infinity ? -1 : x)), dtLv: [...this.dtLv],
-      driven: [...this.driven], inLevel: Array.from(this.inLevel), rawLevel: Array.from(this.rawLevel), inScan: Array.from(this.inScan), inNet: Array.from(this.inNet),
-      edges: [...this.edges], icCount: [...this.icCount], etrCount: this.etrCount, trgiLevel: this.trgiLevel, lastSeq: this.lastSeq,
-      high: [...this.high],
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as TimState;
-    this.ctlr1 = s.ctlr1; this.ctlr2 = s.ctlr2; this.smcfgr = s.smcfgr; this.dmainter = s.dmainter; this.intfr = s.intfr;
-    this.chctlr1 = s.chctlr1; this.chctlr2 = s.chctlr2; this.ccer = s.ccer; this.pscReg = s.pscReg; this.arrReg = s.arrReg;
-    this.rptcr = s.rptcr; this.bdtr = s.bdtr; this.dmacfgr = s.dmacfgr; this.dmaadr = s.dmaadr; this.pscAct = s.pscAct;
-    this.arrAct = s.arrAct; this.repCnt = s.repCnt; this.cnt = s.cnt; this.baseCycle = s.base; this.dir = s.dir; this.pscCnt = s.pscCnt;
-    this.gate = s.gate;
-    for (let i = 0; i < 4; i++) {
-      this.ccrReg[i] = s.ccrReg[i]!; this.ccrAct[i] = s.ccrAct[i]!; this.ref[i] = s.ref[i]!; this.dtMain[i] = s.dtMain[i]!;
-      this.dtComp[i] = s.dtComp[i]!; this.icCount[i] = s.icCount[i]!; this.high[i] = s.high[i]!;
-    }
-    for (let i = 0; i < 8; i++) {
-      this.dtAt[i] = s.dtAt[i]! < 0 ? Infinity : s.dtAt[i]!;
-      this.dtLv[i] = s.dtLv[i]!;
-      this.driven[i] = s.driven[i]!;
-    }
-    this.inLevel.set(s.inLevel); this.rawLevel.set(s.rawLevel); this.inScan.set(s.inScan); this.inNet.set(s.inNet);
-    this.edges = [...s.edges];
-    this.etrCount = s.etrCount; this.trgiLevel = s.trgiLevel; this.lastSeq = s.lastSeq;
-    this.moveIdle(this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap);
+  visitState(a: StateArchive): void {
+    this.ctlr1 = a.num('ctlr1', this.ctlr1);
+    this.ctlr2 = a.num('ctlr2', this.ctlr2);
+    this.smcfgr = a.num('smcfgr', this.smcfgr);
+    this.dmainter = a.num('dmainter', this.dmainter);
+    this.intfr = a.num('intfr', this.intfr);
+    this.chctlr1 = a.num('chctlr1', this.chctlr1);
+    this.chctlr2 = a.num('chctlr2', this.chctlr2);
+    this.ccer = a.num('ccer', this.ccer);
+    this.pscReg = a.num('pscReg', this.pscReg);
+    this.arrReg = a.num('arrReg', this.arrReg);
+    this.rptcr = a.num('rptcr', this.rptcr);
+    this.bdtr = a.num('bdtr', this.bdtr);
+    this.dmacfgr = a.num('dmacfgr', this.dmacfgr);
+    this.dmaadr = a.num('dmaadr', this.dmaadr);
+    this.pscAct = a.num('pscAct', this.pscAct);
+    this.arrAct = a.num('arrAct', this.arrAct);
+    this.repCnt = a.num('repCnt', this.repCnt);
+    // counter
+    this.cnt = a.num('cnt', this.cnt);
+    this.baseCycle = a.num('baseCycle', this.baseCycle);
+    this.dir = a.num('dir', this.dir);
+    this.pscCnt = a.num('pscCnt', this.pscCnt);
+    this.gate = a.bool('gate', this.gate);
+    a.f64s('ccrReg', this.ccrReg);
+    a.f64s('ccrAct', this.ccrAct);
+    // outputs
+    a.f64s('dtAt', this.dtAt);
+    a.i8s('ref', this.ref);
+    a.i8s('dtMain', this.dtMain);
+    a.i8s('dtComp', this.dtComp);
+    a.i8s('dtLv', this.dtLv);
+    a.i8s('driven', this.driven);
+    // inputs
+    a.f64s('inScan', this.inScan);
+    a.f64s('icCount', this.icCount);
+    a.i32s('inNet', this.inNet);
+    a.i8s('inLevel', this.inLevel);
+    a.i8s('rawLevel', this.rawLevel);
+    a.i8s('high', this.high);
+    this.etrCount = a.num('etrCount', this.etrCount);
+    this.trgiLevel = a.num('trgiLevel', this.trgiLevel);
+    this.lastSeq = a.num('lastSeq', this.lastSeq);
+    this.edges = a.list('edges', this.edges);
+    if (!a.loading) return;
+    // (a load must not drive anything: the idle levels are part of the GPIO state and the pins keep their histories until they are truncated)
+    this.remap = this.n === 0 ? this.afio.tim1Remap : this.afio.tim2Remap;
     // the pins the timer drives are part of the GPIO state (afLevel); `drivenPin` is derived from the mapping
     for (let i = 0; i < 8; i++) this.drivenPin[i] = this.driven[i]! < 0 ? null : this.pinOf(i < 4 ? 'ch' : 'chn', i & 3);
   }

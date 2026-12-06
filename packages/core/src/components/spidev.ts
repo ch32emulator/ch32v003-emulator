@@ -8,7 +8,7 @@ import { ClusterDriver } from './cluster';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { ComponentEnv, ComponentSpec, ComponentView } from './component';
 import { Ssd1306Core, panelHeight } from './ssd1306';
-import type { Ssd1306State } from './ssd1306';
+import type { StateArchive } from '../snapshot/state';
 
 const EV_MISO = 1;
 
@@ -73,8 +73,8 @@ abstract class SpiSlaveDevice implements Behaviour {
     return 0;
   }
   protected onPin(_host: BehaviourHost, _terminal: string, _level: 0 | 1): void {}
-  protected abstract saveDevice(): unknown;
-  protected abstract loadDevice(s: unknown): void;
+  /** State of the device above the bit level. */
+  protected abstract visitDevice(a: StateArchive): void;
   abstract view(): ComponentView;
 
   driver(terminal: string): NetDriver | null {
@@ -150,18 +150,15 @@ abstract class SpiSlaveDevice implements Behaviour {
   reactionNs(terminal: string): number {
     return this.misoDrv && (terminal === 'sck' || terminal === 'cs') ? this.holdNs : Infinity;
   }
-  saveBehaviour(): unknown {
-    return { b: { ...this.b }, d: this.saveDevice() };
+  visitState(a: StateArchive): void {
+    const b = this.b;
+    b.rx = a.num('rx', b.rx);
+    b.tx = a.num('tx', b.tx);
+    b.sck = a.i8('sck', b.sck);
+    b.edge = a.i8('edge', b.edge);
+    b.sel = a.bool('sel', b.sel);
+    a.part('device', { visitState: (x) => this.visitDevice(x) });
   }
-  loadBehaviour(s: unknown): void {
-    const x = s as { b: SlaveState; d: unknown };
-    this.b = { ...x.b };
-    this.loadDevice(x.d);
-  }
-  saveState(): unknown {
-    return null; // the cluster saves the state (Board.saveState → clusters)
-  }
-  loadState(): void {}
 }
 
 interface ValueSource {
@@ -251,15 +248,11 @@ export class SpiGenericDevice extends SpiSlaveDevice {
     this.values.forEach((v, k) => (props[`value:${v.name}`] = this.current[k]!));
     return { id: this.id, type: this.type, props };
   }
-  protected saveDevice(): unknown {
-    return { regs: [...this.regs], ptr: this.ptr, cmd: this.cmd, current: [...this.current] };
-  }
-  protected loadDevice(s: unknown): void {
-    const x = s as { regs: number[]; ptr: number; cmd: number; current: number[] };
-    this.regs = [...x.regs];
-    this.ptr = x.ptr;
-    this.cmd = x.cmd;
-    this.current = [...x.current];
+  protected visitDevice(a: StateArchive): void {
+    a.u8s('regs', this.regs);
+    a.f64s('current', this.current);
+    this.ptr = a.num('ptr', this.ptr);
+    this.cmd = a.num('cmd', this.cmd);
   }
 }
 
@@ -295,13 +288,9 @@ export class Ssd1306Spi extends SpiSlaveDevice {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: this.core.viewProps() };
   }
-  protected saveDevice(): unknown {
-    return { core: this.core.saveState(), reported: [...this.reported] };
-  }
-  protected loadDevice(s: unknown): void {
-    const x = s as { core: Ssd1306State; reported: number[] };
-    this.core.loadState(x.core);
-    this.reported = [...x.reported];
+  protected visitDevice(a: StateArchive): void {
+    a.part('core', this.core);
+    this.reported = a.list('reported', this.reported);
   }
 }
 
@@ -464,15 +453,18 @@ export class SpiMaster implements Behaviour {
     const last = this.s.results[this.s.results.length - 1];
     return { id: this.id, type: this.type, props: { transactions: this.s.results.length, last: last ? last.map((x) => x.toString(16).padStart(2, '0')).join(' ') : '' } };
   }
-  saveBehaviour(): unknown {
-    return { ...this.s, got: [...this.s.got], results: this.s.results.map((r) => [...r]) };
+  visitState(a: StateArchive): void {
+    const s = this.s;
+    s.op = a.num('op', s.op);
+    s.byte = a.num('byte', s.byte);
+    s.edge = a.num('edge', s.edge);
+    s.tx = a.num('tx', s.tx);
+    s.rx = a.num('rx', s.rx);
+    s.got = a.list('got', s.got);
+    // the results one after the other: number of words, words
+    const flat = a.list('results', a.loading ? [] : s.results.flatMap((r) => [r.length, ...r]));
+    if (!a.loading) return;
+    s.results = [];
+    for (let i = 0; i < flat.length; i += 1 + flat[i]!) s.results.push(flat.slice(i + 1, i + 1 + flat[i]!));
   }
-  loadBehaviour(st: unknown): void {
-    const x = st as SpiMasterState;
-    this.s = { ...x, got: [...x.got], results: x.results.map((r) => [...r]) };
-  }
-  saveState(): unknown {
-    return null;
-  }
-  loadState(): void {}
 }

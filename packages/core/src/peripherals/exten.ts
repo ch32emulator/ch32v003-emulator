@@ -2,6 +2,7 @@
 // EXTEN_PLL_HSI_PRE during SystemInit on some variants (ch32fun.c:2164). Its effect on
 // the PLL input is not modelled (the PLL input is always the 24 MHz HSI or the HSE).
 import { Peripheral32 } from '../bus/peripheral';
+import type { StateArchive } from '../snapshot/state';
 
 export class Exten extends Peripheral32 {
   readonly name = 'EXTEN';
@@ -20,10 +21,7 @@ export class Exten extends Peripheral32 {
   reset(): void {
     this.ctr = 0;
   }
-  saveState(): unknown {
-    return { ctr: this.ctr };
-  }
-  loadState(s: unknown): void {
-    this.ctr = (s as { ctr: number }).ctr;
+  visitState(a: StateArchive): void {
+    this.ctr = a.num('ctr', this.ctr);
   }
 }

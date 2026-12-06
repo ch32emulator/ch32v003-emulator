@@ -16,6 +16,7 @@ import type { Peripheral } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { LoadedOptions, OptionBytes } from './optionbytes';
+import type { StateArchive } from '../snapshot/state';
 
 const KEY1 = 0x45670123;
 const KEY2 = 0xcdef89ab;
@@ -43,25 +44,6 @@ const ERASE_PAGE_NS = 3_000_000;
 const MASS_ERASE_NS = 10_000_000;
 const PROGRAM_PAGE_NS = 1_000_000;
 const PROGRAM_HALFWORD_NS = 100_000;
-
-export interface FlashRegState {
-  actlr: number;
-  keyr: number;
-  obkeyr: number;
-  statr: number;
-  ctlr: number;
-  addr: number;
-  modekeyr: number;
-  bootModekeyr: number;
-  keyStage?: number;
-  modeStage?: number;
-  obStage?: number;
-  bootStage?: number;
-  bootLatch?: boolean;
-  loaded?: LoadedOptions;
-  buf?: number[];
-  pendingOp?: number;
-}
 
 export class FlashRegs implements Peripheral {
   readonly name = 'FLASH';
@@ -350,27 +332,31 @@ export class FlashRegs implements Peripheral {
     this.write32(w, ((this.peek32(w) & ~(0xff << sh)) | ((v & 0xff) << sh)) >>> 0);
   }
 
-  saveState(): FlashRegState {
-    return { actlr: this.actlr, keyr: this.keyr, obkeyr: this.obkeyr, statr: this.statr, ctlr: this.ctlr, addr: this.addr, modekeyr: this.modekeyr, bootModekeyr: this.bootModekeyr, keyStage: this.keyStage, modeStage: this.modeStage, obStage: this.obStage, bootStage: this.bootStage, bootLatch: this.bootLatch, loaded: { ...this.loaded }, buf: [...this.buf], pendingOp: this.pendingOp };
-  }
-  loadState(state: unknown): void {
-    const s = state as FlashRegState;
-    this.actlr = s.actlr;
-    this.keyr = s.keyr;
-    this.obkeyr = s.obkeyr;
-    this.statr = s.statr;
-    this.ctlr = s.ctlr;
-    this.addr = s.addr;
-    this.modekeyr = s.modekeyr;
-    this.bootModekeyr = s.bootModekeyr;
-    this.keyStage = s.keyStage ?? 0;
-    this.modeStage = s.modeStage ?? 0;
-    this.obStage = s.obStage ?? 0;
-    this.bootStage = s.bootStage ?? 0;
-    this.bootLatch = s.bootLatch ?? false;
-    this.loaded = s.loaded !== undefined ? { ...s.loaded } : this.options.load();
-    this.buf.splice(0, 16, ...(s.buf ?? new Array<number>(16).fill(0xffffffff)));
-    this.pendingOp = s.pendingOp ?? 0;
-    this.onLatency?.(this.actlr & 3);
+  visitState(a: StateArchive): void {
+    this.actlr = a.num('actlr', this.actlr);
+    this.keyr = a.num('keyr', this.keyr);
+    this.obkeyr = a.num('obkeyr', this.obkeyr);
+    this.statr = a.num('statr', this.statr);
+    this.ctlr = a.num('ctlr', this.ctlr);
+    this.addr = a.num('addr', this.addr);
+    this.modekeyr = a.num('modekeyr', this.modekeyr);
+    this.bootModekeyr = a.num('bootModekeyr', this.bootModekeyr);
+    this.keyStage = a.u8('keyStage', this.keyStage);
+    this.modeStage = a.u8('modeStage', this.modeStage);
+    this.obStage = a.u8('obStage', this.obStage);
+    this.bootStage = a.u8('bootStage', this.bootStage);
+    this.bootLatch = a.bool('bootLatch', this.bootLatch);
+    const o = this.loaded;
+    this.loaded = {
+      user: a.num('loadedUser', o.user),
+      protectedRead: a.bool('loadedProtectedRead', o.protectedRead),
+      data0: a.num('loadedData0', o.data0),
+      data1: a.num('loadedData1', o.data1),
+      wrpr: a.num('loadedWrpr', o.wrpr),
+      error: a.bool('loadedError', o.error),
+    };
+    a.f64s('buf', this.buf);
+    this.pendingOp = a.num('pendingOp', this.pendingOp);
+    if (a.loading) this.onLatency?.(this.actlr & 3);
   }
 }

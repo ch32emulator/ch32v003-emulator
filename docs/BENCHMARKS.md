@@ -155,6 +155,55 @@ Cena jedné události časovače (jeden tik, který něco mění: shoda nebo akt
 - **Reverse step** je přehrání z nejbližšího bodu (≤ 10 ms, v minulosti ~ 25 ms pro běžící čip) plus krokování okna (256 cyklů, pak ×8, dokud nejsou aspoň dva kroky). **Spící čip** (usnul před 300 ms): okno vede přímo k `wfi` (`Cpu.sleepSince`), bez toho by hledání přehrávalo celé spaní (1,5–2,7 s).
 - **Reverse continue** přehrává záznam od nejbližšího bodu zpět po úsecích a nese cenu přehrání celého záznamu, když zásah není (0,99 s pro 400 ms `blink`, tj. ≈ 0,4× reálného času se zapnutými breakpointy; čipy spí rychleji).
 
+## M19: kompaktní samostatné kontrolní body
+
+`pnpm --filter @ch32v003/core bench:reverse` a `node scripts/run-bench.mjs packages/core/bench/reach.bench.ts` (2026-12-06, stejný stroj jako M15). Oba programy používají jen veřejné API desky, takže stejný soubor změřil i původní kód (commit `1c613b2`; jediná úprava: oprava obnovy časovače, bez které měření v M15 skončí výjimkou, viz [REVERSE.md](REVERSE.md)). Střídavě, jedno vlákno, kalibrovaný model, **výchozí nastavení** obou verzí.
+
+| | M15 | M19 | poměr |
+|---|---:|---:|---:|
+| **velikost dalšího bodu**, `blink` (1 čip) | 21,3 KiB | **1,10 KiB** (halda 1,27) | 19× |
+| `uart_ping` (2 čipy) | 42,5 KiB | 2,43 KiB | 17× |
+| `uart_ring` (10 čipů) | 211 KiB | 11,1 KiB | 19× |
+| **samostatný reverse step**, `blink` | 20,1 ms | **2,1 ms** | 9,6× |
+| `uart_ping` | 23,0 ms | **2,5 ms** | 9,2× |
+| `uart_ring` 10 | 30,8 ms | 3,5 ms | 8,9× |
+| reverse stepy za sebou, `blink` / `uart_ping` | 42,2 / 42,0 ms | 1,4 / 2,1 ms | 30× / 20× |
+| **seek do náhodného místa posledních 1 s**, `blink` | 10,9 ms | **1,3–2,1 ms** | 5,3–8,6× |
+| `uart_ping`, dokud čipy bdí (prvních 8 ms) | 8,8 ms | **1,4 ms** | 6,4× |
+| `uart_ping`, celý záznam (98 % je spánek) | 0,18 ms | 0,20 ms | beze změny |
+| reverse continue přes celý záznam (1 s `blink`) | 2,28 s | 2,41 s | beze změny |
+| **běh se záznamem**, `blink` 1 s (medián z 5) | 2575 ms | 2362 ms | v rozptylu |
+| `uart_ping` 400 ms | 57 ms | 50 ms | v rozptylu |
+| `uart_ring` 10, 200 ms | 115 ms | 41 ms | 2,8× |
+| **dosah rozpočtu 4 MiB**, výchozí rozestup | 1,9 s | **17,9 s** | 9,4× |
+| dosah 4 MiB, rozestup 10 ms | 1,9 s | **44,8 s** | 24× |
+| 3000 reverse stepů přes `Delay_Ms` | 162,6 s | 2,6 s | 63× |
+
+- **Dosah** = čas desky, než se záznam jednoho čipu (`blink`) poprvé nevejde do rozpočtu a začne se ředit. Měřeno s rozpočtem 4 MiB, protože celý rozpočet 64 MiB by znamenal hodinu běhu. Přepočet z velikosti bodu pro **64 MiB**: M15 ≈ 30 s, M19 ≈ 9 minut pro jeden čip, ≈ 4 minuty pro dva, ≈ 33 s pro deset běžících čipů; potom se ředí a dosah dál roste.
+- **Cíl „seek ≥ 5×“ u `uart_ping`** platí tam, kde se něco přehrává. Skok do spánku stál 0,2 ms už v M15 (obnova a několik prázdných dávek) a nezrychlil se.
+- **Kde je čas:** skok = obnova (desítky µs) + přehrání od nejbližšího bodu. Body po 1 ms přehrání zkrátily z ≈ 5 na ≈ 0,5 ms času desky, pomocný bod 8 000 cyklů před místem práce ho zkrátí při krocích za sebou ještě víc. Uložení bodu stojí ≈ 25 µs na čip v zahřátém běhu a ≈ 70 µs, když mezi body běží firmware.
+
+**Velikost stránky** (velikost dalšího bodu; časy se v rozptylu měření neliší):
+
+| stránka | `blink` | `uart_ping` | `uart_ring` 10 | položek tabulky flash 16 K / 62 K |
+|---|---:|---:|---:|---:|
+| 128 B | 1,04 KiB | 1,81 KiB | 7,95 KiB | 128 / 496 |
+| **256 B** | 1,10 KiB | 2,43 KiB | 11,1 KiB | 64 / 248 |
+| 512 B | 1,07 KiB | 2,87 KiB | 13,3 KiB | 32 / 124 |
+
+Volba: 256 B. Menší stránka ušetří u spících desek asi čtvrtinu, ale zdvojnásobí tabulky čipů s větší RAM a flash (F10, V4).
+
+**Horká smyčka:** beze změny rychlosti. První verze nastavovala u každého zápisu příznak stránky a ve smyčce plné zápisů stála asi 8 % (nejlepší běhy 52 → 47 MIPS). Konečná verze pozná změněnou stránku z položek cache instrukcí, které zápis stejně nuluje ([REVERSE.md](REVERSE.md)). Měřeno střídavě, na jednom připnutém jádře, všechny běhy:
+
+| MIPS | M15 | M19 |
+|---|---|---|
+| sběrnice, SRAM | 47, 52, 55 | 49, 51, 53 |
+| sběrnice, flash | 47, 50, 52 | 47, 50, 50 |
+| instrukční model, 32 bit / RVC | 44, 48 / 56, 57 | 48, 48 / 60, 60 |
+| kalibrovaný model, 32 bit / RVC | 16, 17 / 25, 25 | 16, 17 / 25, 25 |
+
+`bench:board causal`: všechny scénáře v rozptylu (`uart_ping` 1,24 → 1,62×, `blink` 1 čip 0,36 → 0,40×, 20 spících čipů 8,2 → 7,6×).
+
 ## M18: web dokumentace (`apps/docs`) a živý emulátor
 
 Měřeno 2026-12-06 na vývojovém stroji (Ubuntu; Chromium v panelu aplikace pro prohlížeč, Electron 45 pod `xvfb`). Sestavení: `pnpm --filter @ch32v003/docs build` (VitePress 1.6.4), 22 stránek (5 lekcí z jednoho zdroje dat), 14 s.

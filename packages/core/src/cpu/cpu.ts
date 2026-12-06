@@ -6,6 +6,8 @@ import type { Bus } from '../bus/bus';
 import { BP_FLAG, FLASH_ENTRIES } from '../bus/decodeCache';
 import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from '../bus/memmap';
 import type { Scheduler } from '../scheduler/scheduler';
+import { applyState, describeState } from '../snapshot/state';
+import type { StateArchive, StateObject } from '../snapshot/state';
 import type { TimingModel } from '../timing/model';
 import {
   CSR,
@@ -66,50 +68,8 @@ export interface CpuConfig {
   chipId?: string;
 }
 
-export interface CpuSnapshot {
-  readonly regs: number[];
-  readonly pc: number;
-  readonly cycles: number;
-  readonly state: number;
-  readonly haltReason: number;
-  readonly mie: number;
-  readonly mpie: number;
-  readonly mpop: number;
-  readonly mppop: number;
-  readonly mtvec: number;
-  readonly mscratch: number;
-  readonly mepc: number;
-  readonly mcause: number;
-  readonly mtval: number;
-  readonly intsyscr: number;
-  readonly dbgmcuCr: number;
-  readonly dcsr: number;
-  readonly dpc: number;
-  readonly dscratch0: number;
-  readonly dscratch1: number;
-  readonly irqPending: boolean;
-  readonly wakePending: boolean;
-  readonly irqNumber: number;
-  readonly bpSkipPc: number;
-  /** The chip was asleep (`wfi`) when it was halted: it falls asleep again on resume. */
-  readonly resumeSleep?: boolean;
-  /** Cycle of the last fall asleep (reverse debugging). */
-  readonly sleepSince?: number;
-  /** Entered exception / interrupt contexts (interrupt number, −1 for an exception), innermost last (M6). */
-  readonly trapStack?: number[];
-  /** WFE event register and the kind of the current sleep (M6). */
-  readonly eventLatch?: boolean;
-  readonly sleepWfe?: boolean;
-  /** The core sleeps in standby (M14): only `standbyWake` wakes it. */
-  readonly standby?: boolean;
-  readonly standbyWake?: boolean;
-  /** Number of synchronous exceptions taken so far (diagnostics: `emu --expect nofault`, M8). */
-  readonly exceptions?: number;
-  readonly stallPc?: number;
-  readonly stallBase?: number;
-  /** Start cycle of an instruction that waits for its fetch at the limit of the last run (0: none). */
-  readonly stallStart?: number;
-}
+/** Readable state of the core (`describeState`): the fields of `Cpu.visitState`. */
+export type CpuSnapshot = StateObject & { readonly regs: number[]; readonly pc: number; readonly cycles: number; readonly state: number };
 
 /** A hot loop (`runFast`: instruction model, `runCal`: calibrated model; ZADANI.md §5.7). */
 export type RunFunction = (cpu: Cpu, limit: number) => number;
@@ -730,6 +690,8 @@ export class Cpu {
     const d = this.dec;
     decode(lo, hi, d, this.xw);
     const cache = bus.cache;
+    // the entry that a write dropped is about to be used again: remember the write for the next snapshot (`DecodeCache.takeWritten`)
+    if (cache.op[ci] === 0 && ci >= FLASH_ENTRIES) bus.ramPages.markRange((ci - FLASH_ENTRIES) << 1, 2);
     const len = d.len;
     const cls: number = OP_CLASS[d.op]!;
     let cyc: number;
@@ -768,7 +730,7 @@ export class Cpu {
     if (ci < 0) throw new RangeError(`breakpoint address 0x${addr.toString(16)} is not in flash or SRAM`);
     const cache = this.bus.cache;
     cache.bp[ci] = 1;
-    if (cache.op[ci] !== 0) cache.op[ci] = cache.op[ci]! | BP_FLAG;
+    if ((cache.op[ci]! & 0x7f) !== 0) cache.op[ci] = cache.op[ci]! | BP_FLAG;
   }
 
   removeBreakpoint(addr: number): void {
@@ -776,7 +738,7 @@ export class Cpu {
     if (ci < 0) return;
     const cache = this.bus.cache;
     cache.bp[ci] = 0;
-    cache.op[ci] = cache.op[ci]! & ~BP_FLAG;
+    if ((cache.op[ci]! & 0x7f) !== 0) cache.op[ci] = cache.op[ci]! & ~BP_FLAG;
   }
 
   // ----------------------------------------------------- bus convenience
@@ -789,85 +751,58 @@ export class Cpu {
 
   // ------------------------------------------------------------- state
 
+  /**
+   * Everything that defines the core, without the timing model (the machine saves it) and the decode cache (never saved, ZADANI.md §5.2
+   * bod 7: whoever changes a memory while restoring drops the entries of the pages that changed, §5.6).
+   */
+  visitState(a: StateArchive): void {
+    // (the fields that change all the time come first: they share pages)
+    this.cycles = a.num('cycles', this.cycles);
+    this.pc = a.num('pc', this.pc);
+    a.i32s('regs', this.regs);
+    this.stallPc = a.num('stallPc', this.stallPc);
+    this.stallBase = a.num('stallBase', this.stallPc >= 0 || a.loading ? this.stallBase : 0);
+    // the start of an instruction that waits for its fetch at the limit of the last run (a restored chip must not keep the value of a later run)
+    this.stallStart = a.num('stallStart', this.stallStart);
+    this.state = a.u8('state', this.state);
+    this.haltReason = a.u8('haltReason', this.haltReason);
+    this.mie = a.u8('mie', this.mie);
+    this.mpie = a.u8('mpie', this.mpie);
+    this.mpop = a.u8('mpop', this.mpop);
+    this.mppop = a.u8('mppop', this.mppop);
+    this.irqPending = a.bool('irqPending', this.irqPending);
+    this.wakePending = a.bool('wakePending', this.wakePending);
+    this.resumeSleep = a.bool('resumeSleep', this.resumeSleep);
+    this.eventLatch = a.bool('eventLatch', this.eventLatch);
+    this.sleepWfe = a.bool('sleepWfe', this.sleepWfe);
+    this.standby = a.bool('standby', this.standby);
+    this.standbyWake = a.bool('standbyWake', this.standbyWake);
+    this.irqNumber = a.num('irqNumber', this.irqNumber);
+    this.sleepSince = a.num('sleepSince', this.sleepSince);
+    this.bpSkipPc = a.num('bpSkipPc', this.bpSkipPc);
+    this.mepc = a.num('mepc', this.mepc);
+    this.mcause = a.num('mcause', this.mcause);
+    this.mtval = a.num('mtval', this.mtval);
+    this.exceptions = a.num('exceptions', this.exceptions);
+    this.mtvec = a.num('mtvec', this.mtvec);
+    this.mscratch = a.num('mscratch', this.mscratch);
+    this.intsyscr = a.num('intsyscr', this.intsyscr);
+    this.dbgmcuCr = a.num('dbgmcuCr', this.dbgmcuCr);
+    this.dcsr = a.num('dcsr', this.dcsr);
+    this.dpc = a.num('dpc', this.dpc);
+    this.dscratch0 = a.num('dscratch0', this.dscratch0);
+    this.dscratch1 = a.num('dscratch1', this.dscratch1);
+    this.trapStack = a.list('trapStack', this.trapStack);
+  }
+
+  /** Readable state (tests, debugging). */
   saveState(): CpuSnapshot {
-    return {
-      regs: Array.from(this.regs),
-      pc: this.pc,
-      cycles: this.cycles,
-      state: this.state,
-      haltReason: this.haltReason,
-      mie: this.mie,
-      mpie: this.mpie,
-      mpop: this.mpop,
-      mppop: this.mppop,
-      mtvec: this.mtvec,
-      mscratch: this.mscratch,
-      mepc: this.mepc,
-      mcause: this.mcause,
-      mtval: this.mtval,
-      intsyscr: this.intsyscr,
-      dbgmcuCr: this.dbgmcuCr,
-      dcsr: this.dcsr,
-      dpc: this.dpc,
-      dscratch0: this.dscratch0,
-      dscratch1: this.dscratch1,
-      irqPending: this.irqPending,
-      wakePending: this.wakePending,
-      irqNumber: this.irqNumber,
-      bpSkipPc: this.bpSkipPc,
-      resumeSleep: this.resumeSleep,
-      sleepSince: this.sleepSince,
-      trapStack: [...this.trapStack],
-      eventLatch: this.eventLatch,
-      sleepWfe: this.sleepWfe,
-      standby: this.standby,
-      standbyWake: this.standbyWake,
-      exceptions: this.exceptions,
-      stallPc: this.stallPc,
-      stallBase: this.stallPc >= 0 ? this.stallBase : 0,
-      stallStart: this.stallStart,
-    };
+    return describeState(this) as unknown as CpuSnapshot;
   }
 
   loadState(s: CpuSnapshot): void {
-    this.regs.set(s.regs);
-    this.pc = s.pc;
-    this.cycles = s.cycles;
-    this.state = s.state;
-    this.haltReason = s.haltReason;
-    this.mie = s.mie;
-    this.mpie = s.mpie;
-    this.mpop = s.mpop;
-    this.mppop = s.mppop;
-    this.mtvec = s.mtvec;
-    this.mscratch = s.mscratch;
-    this.mepc = s.mepc;
-    this.mcause = s.mcause;
-    this.mtval = s.mtval;
-    this.intsyscr = s.intsyscr;
-    this.dbgmcuCr = s.dbgmcuCr;
-    this.dcsr = s.dcsr;
-    this.dpc = s.dpc;
-    this.dscratch0 = s.dscratch0;
-    this.dscratch1 = s.dscratch1;
-    this.irqPending = s.irqPending;
-    this.wakePending = s.wakePending;
-    this.irqNumber = s.irqNumber;
-    this.bpSkipPc = s.bpSkipPc;
-    this.resumeSleep = s.resumeSleep ?? false;
-    this.sleepSince = s.sleepSince ?? 0;
-    this.trapStack = s.trapStack ? [...s.trapStack] : [];
-    this.eventLatch = s.eventLatch ?? false;
-    this.sleepWfe = s.sleepWfe ?? false;
-    this.standby = s.standby ?? false;
-    this.standbyWake = s.standbyWake ?? false;
-    this.exceptions = s.exceptions ?? 0;
-    this.stallPc = s.stallPc ?? -1;
-    this.stallBase = s.stallBase ?? 0;
-    // the start of an instruction that waits for its fetch at the limit of the last run (a restored chip must not keep the value of a later run)
-    this.stallStart = s.stallStart ?? 0;
-    // (the timing model state is restored by the machine)
-    // The decode cache is never saved; it is invalidated on restore (ZADANI.md §5.2 bod 7, §5.6).
+    applyState(this, s);
+    // the memories may have been replaced behind our back: drop every decoded entry (ZADANI.md §5.6)
     this.bus.cache.clear();
   }
 }

@@ -1,8 +1,9 @@
 // Peripheral interface on the bus (ZADANI.md §5.4).
 
+import type { StateArchive, Stateful } from '../snapshot/state';
 import type { Bus } from './bus';
 
-export interface Peripheral {
+export interface Peripheral extends Stateful {
   readonly name: string;
   readonly base: number;
   readonly size: number;
@@ -23,9 +24,7 @@ export interface Peripheral {
    */
   syncCheck?(offset: number, width: number, bus: Bus): boolean;
   reset(): void;
-  /** Plain data (numbers, strings, arrays, typed arrays) for snapshots (ZADANI.md §5.2 bod 7). */
-  saveState(): unknown;
-  loadState(state: unknown): void;
+  // `visitState` (Stateful): the state as named, typed fields for snapshots (ZADANI.md §5.2 bod 7, §7.1, snapshot/state.ts)
 }
 
 /**
@@ -42,8 +41,7 @@ export abstract class Peripheral32 implements Peripheral {
   abstract write32(offset: number, value: number): void;
   abstract peek32(offset: number): number;
   abstract reset(): void;
-  abstract saveState(): unknown;
-  abstract loadState(state: unknown): void;
+  abstract visitState(a: StateArchive): void;
 
   read8(offset: number): number {
     return (this.read32(offset & ~3) >>> ((offset & 3) << 3)) & 0xff;

@@ -22,6 +22,7 @@ import { AF_HIGH_Z } from './gpio';
 import type { Gpio, PortName } from './gpio';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
+import type { StateArchive } from '../snapshot/state';
 
 // CTLR1 (TRM 14.3.1)
 const CPHA = 1 << 0;
@@ -75,14 +76,6 @@ const enum K {
   RX_WORD = 3,
   /** Slave: the next word is loaded into the shift register (TXE), its MSB driven when CPHA = 0. */
   LOAD = 4,
-}
-
-export interface SpiState {
-  readonly regs: number[];
-  readonly m: number[];
-  readonly d: number[];
-  readonly irq: boolean;
-  readonly remap: number;
 }
 
 export class Spi extends Peripheral32 implements SensitiveSource {
@@ -748,49 +741,37 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     this.claim(remap, true);
   }
 
-  saveState(): SpiState {
-    return {
-      regs: [this.ctlr1, this.ctlr2, this.statr, this.crcpoly, this.rxcrc, this.txcrc, this.rxDr, this.txBuf, this.txFull ? 1 : 0, this.srSeen],
-      m: [this.mBusy ? 1 : 0, this.mTx, this.mRx, this.mEdge, this.mBits, this.mCrc ? 1 : 0],
-      d: [this.dOn, this.scanNs, this.sck, this.nss, this.sel ? 1 : 0, this.sEdge, this.sTx, this.sRx, this.sBits, this.sLoaded ? 1 : 0, this.dFresh ? 1 : 0],
-      irq: this.irqHigh,
-      remap: this.remap,
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as SpiState;
-    const r = s.regs;
-    this.ctlr1 = r[0]!;
-    this.ctlr2 = r[1]!;
-    this.statr = r[2]!;
-    this.crcpoly = r[3]!;
-    this.rxcrc = r[4]!;
-    this.txcrc = r[5]!;
-    this.rxDr = r[6]!;
-    this.txBuf = r[7]!;
-    this.txFull = r[8] === 1;
-    this.srSeen = r[9]!;
-    const m = s.m;
-    this.mBusy = m[0] === 1;
-    this.mTx = m[1]!;
-    this.mRx = m[2]!;
-    this.mEdge = m[3]!;
-    this.mBits = m[4]!;
-    this.mCrc = m[5] === 1;
-    const d = s.d;
-    this.dOn = d[0]!;
-    this.scanNs = d[1]!;
-    this.sck = d[2]!;
-    this.nss = d[3]!;
-    this.sel = d[4] === 1;
-    this.sEdge = d[5]!;
-    this.sTx = d[6]!;
-    this.sRx = d[7]!;
-    this.sBits = d[8]!;
-    this.sLoaded = d[9] === 1;
-    this.dFresh = d[10] === 1;
-    this.irqHigh = s.irq;
-    this.remap = s.remap;
+  visitState(a: StateArchive): void {
+    this.ctlr1 = a.num('ctlr1', this.ctlr1);
+    this.ctlr2 = a.num('ctlr2', this.ctlr2);
+    this.statr = a.num('statr', this.statr);
+    this.crcpoly = a.num('crcpoly', this.crcpoly);
+    this.rxcrc = a.num('rxcrc', this.rxcrc);
+    this.txcrc = a.num('txcrc', this.txcrc);
+    this.rxDr = a.num('rxDr', this.rxDr);
+    this.txBuf = a.num('txBuf', this.txBuf);
+    this.srSeen = a.num('srSeen', this.srSeen);
+    this.txFull = a.bool('txFull', this.txFull);
+    // master
+    this.mTx = a.num('mTx', this.mTx);
+    this.mRx = a.num('mRx', this.mRx);
+    this.mEdge = a.i8('mEdge', this.mEdge);
+    this.mBits = a.i8('mBits', this.mBits);
+    this.mBusy = a.bool('mBusy', this.mBusy);
+    this.mCrc = a.bool('mCrc', this.mCrc);
+    // slave
+    this.scanNs = a.num('scanNs', this.scanNs);
+    this.sTx = a.num('sTx', this.sTx);
+    this.sRx = a.num('sRx', this.sRx);
+    this.dOn = a.i8('dOn', this.dOn);
+    this.sck = a.i8('sck', this.sck);
+    this.nss = a.i8('nss', this.nss);
+    this.sEdge = a.i8('sEdge', this.sEdge);
+    this.sBits = a.i8('sBits', this.sBits);
+    this.sel = a.bool('sel', this.sel);
+    this.sLoaded = a.bool('sLoaded', this.sLoaded);
+    this.dFresh = a.bool('dFresh', this.dFresh);
+    this.irqHigh = a.bool('irqHigh', this.irqHigh);
+    this.remap = a.u8('remap', this.remap);
   }
 }

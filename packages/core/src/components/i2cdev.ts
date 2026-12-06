@@ -9,7 +9,7 @@ import { ClusterDriver } from './cluster';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { ComponentEnv, ComponentSpec, ComponentView } from './component';
 import { Ssd1306Core, panelHeight } from './ssd1306';
-import type { Ssd1306State } from './ssd1306';
+import type { StateArchive } from '../snapshot/state';
 
 /** Events of the device base (subclasses use kinds ≥ 10, inputs from the UI ≥ 100). */
 const EV_SDA = 1;
@@ -89,8 +89,8 @@ abstract class I2cSlaveDevice implements Behaviour {
   /** STOP after the device was addressed. */
   protected onStop(_host: BehaviourHost): void {}
   protected onDeviceEvent(_host: BehaviourHost, _kind: number, _arg: number): void {}
-  protected abstract saveDevice(): unknown;
-  protected abstract loadDevice(s: unknown): void;
+  /** State of the device above the bit level. */
+  protected abstract visitDevice(a: StateArchive): void;
   abstract view(): ComponentView;
 
   driver(terminal: string): NetDriver | null {
@@ -214,18 +214,20 @@ abstract class I2cSlaveDevice implements Behaviour {
     return this.holdNs;
   }
 
-  saveBehaviour(): unknown {
-    return { b: { ...this.b }, d: this.saveDevice() };
+  visitState(a: StateArchive): void {
+    const b = this.b;
+    b.shift = a.num('shift', b.shift);
+    b.tx = a.num('tx', b.tx);
+    b.ph = a.i8('ph', b.ph);
+    b.bit = a.i8('bit', b.bit);
+    b.scl = a.i8('scl', b.scl);
+    b.sda = a.i8('sda', b.sda);
+    b.read = a.bool('read', b.read);
+    b.ackNow = a.bool('ackNow', b.ackNow);
+    b.nack = a.bool('nack', b.nack);
+    b.sdaLow = a.bool('sdaLow', b.sdaLow);
+    a.part('device', { visitState: (x) => this.visitDevice(x) });
   }
-  loadBehaviour(s: unknown): void {
-    const x = s as { b: BaseState; d: unknown };
-    this.b = { ...x.b };
-    this.loadDevice(x.d);
-  }
-  saveState(): unknown {
-    return null; // the cluster saves the state (Board.saveState → clusters)
-  }
-  loadState(): void {}
 }
 
 // ----------------------------------------------------------------------------------- generic device
@@ -331,15 +333,11 @@ export class I2cGenericDevice extends I2cSlaveDevice {
     this.values.forEach((v, k) => (props[`value:${v.name}`] = this.current[k]!));
     return { id: this.id, type: this.type, props };
   }
-  protected saveDevice(): unknown {
-    return { regs: [...this.regs], ptr: this.ptr, first: this.first, current: [...this.current] };
-  }
-  protected loadDevice(s: unknown): void {
-    const x = s as { regs: number[]; ptr: number; first: boolean; current: number[] };
-    this.regs = [...x.regs];
-    this.ptr = x.ptr;
-    this.first = x.first;
-    this.current = [...x.current];
+  protected visitDevice(a: StateArchive): void {
+    a.u8s('regs', this.regs);
+    a.f64s('current', this.current);
+    this.ptr = a.num('ptr', this.ptr);
+    this.first = a.bool('first', this.first);
   }
 }
 
@@ -412,17 +410,13 @@ export class Eeprom24c02 extends I2cSlaveDevice {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { address: this.address, writes: this.writes } };
   }
-  protected saveDevice(): unknown {
-    return { mem: [...this.mem], ptr: this.ptr, first: this.first, pending: [...this.pending], busyUntil: this.busyUntil, writes: this.writes };
-  }
-  protected loadDevice(s: unknown): void {
-    const x = s as { mem: number[]; ptr: number; first: boolean; pending: number[]; busyUntil: number; writes: number };
-    this.mem = [...x.mem];
-    this.ptr = x.ptr;
-    this.first = x.first;
-    this.pending = [...x.pending];
-    this.busyUntil = x.busyUntil;
-    this.writes = x.writes;
+  protected visitDevice(a: StateArchive): void {
+    this.ptr = a.num('ptr', this.ptr);
+    this.busyUntil = a.num('busyUntil', this.busyUntil);
+    this.writes = a.num('writes', this.writes);
+    this.first = a.bool('first', this.first);
+    this.pending = a.byteList('pending', this.pending);
+    a.u8s('mem', this.mem);
   }
 }
 
@@ -475,15 +469,11 @@ export class Ssd1306I2c extends I2cSlaveDevice {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { address: this.address, ...this.core.viewProps() } };
   }
-  protected saveDevice(): unknown {
-    return { core: this.core.saveState(), ctl: this.ctl, expectCtl: this.expectCtl, reported: [...this.reported] };
-  }
-  protected loadDevice(s: unknown): void {
-    const x = s as { core: Ssd1306State; ctl: number; expectCtl: boolean; reported: number[] };
-    this.core.loadState(x.core);
-    this.ctl = x.ctl;
-    this.expectCtl = x.expectCtl;
-    this.reported = [...x.reported];
+  protected visitDevice(a: StateArchive): void {
+    this.ctl = a.num('ctl', this.ctl);
+    this.expectCtl = a.bool('expectCtl', this.expectCtl);
+    a.part('core', this.core);
+    this.reported = a.list('reported', this.reported);
   }
 }
 
@@ -749,15 +739,21 @@ export class I2cMaster implements Behaviour {
       props: { transactions: this.s.results.length, last: last ? `${last.acked ? 'ACK' : 'NACK'} ${last.read.map((x) => x.toString(16).padStart(2, '0')).join(' ')}` : '' },
     };
   }
-  saveBehaviour(): unknown {
-    return { ...this.s, results: this.s.results.map((r) => ({ ...r, read: [...r.read] })) };
+  visitState(a: StateArchive): void {
+    const s = this.s;
+    s.op = a.num('op', s.op);
+    s.pos = a.num('pos', s.pos);
+    s.byte = a.num('byte', s.byte);
+    s.resume = a.num('resume', s.resume);
+    s.ph = a.i8('ph', s.ph);
+    s.bit = a.i8('bit', s.bit);
+    s.tx = a.bool('tx', s.tx);
+    s.ack = a.bool('ack', s.ack);
+    s.waitScl = a.bool('waitScl', s.waitScl);
+    // the results one after the other: address, acknowledged, number of bytes, bytes
+    const flat = a.list('results', a.loading ? [] : s.results.flatMap((r) => [r.address, r.acked ? 1 : 0, r.read.length, ...r.read]));
+    if (!a.loading) return;
+    s.results = [];
+    for (let i = 0; i < flat.length; i += 3 + flat[i + 2]!) s.results.push({ address: flat[i]!, acked: flat[i + 1] === 1, read: flat.slice(i + 3, i + 3 + flat[i + 2]!) });
   }
-  loadBehaviour(st: unknown): void {
-    const x = st as MasterState;
-    this.s = { ...x, results: x.results.map((r) => ({ ...r, read: [...r.read] })) };
-  }
-  saveState(): unknown {
-    return null;
-  }
-  loadState(): void {}
 }

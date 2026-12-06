@@ -6,17 +6,13 @@
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import type { ChipContext } from './context';
+import type { StateArchive } from '../snapshot/state';
 
 /** RCC_APB2PCENR.AFIOEN (TRM 3.4.7). */
 const AFIOEN = 1 << 0;
 /** Bits of PCFR1 that exist (reserved ones read 0): TRM 7.3.2.1. */
 const PCFR1_MASK = (7 << 24) | (1 << 23) | (3 << 21) | (3 << 17) | (1 << 15) | (3 << 8) | (3 << 6) | 7;
 const EXTICR_MASK = 0xffff;
-
-export interface AfioState {
-  pcfr1: number;
-  exticr: number;
-}
 
 export class Afio extends Peripheral32 {
   readonly name = 'AFIO';
@@ -113,13 +109,8 @@ export class Afio extends Peripheral32 {
     this.exticr = 0;
   }
 
-  saveState(): AfioState {
-    return { pcfr1: this.pcfr1, exticr: this.exticr };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as AfioState;
-    this.pcfr1 = s.pcfr1;
-    this.exticr = s.exticr;
+  visitState(a: StateArchive): void {
+    this.pcfr1 = a.num('pcfr1', this.pcfr1);
+    this.exticr = a.num('exticr', this.exticr);
   }
 }

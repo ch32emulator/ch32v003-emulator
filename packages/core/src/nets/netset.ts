@@ -6,6 +6,7 @@
 // computed from the states the drivers had at k, and it is VALID only if every driver has already executed
 // everything with a key < k (its progress key is >= k). Otherwise the reader must wait (`needSync`).
 import type { NetDriver } from './driver';
+import type { History } from './history';
 import { Drive } from './history';
 
 /** Result flags of `NetSet.read` (bit 0 of the code is the level). */
@@ -245,18 +246,30 @@ export class NetSet {
     for (const n of this.nets) for (const d of n.drivers) d.limit?.(max);
   }
 
-  /** Drop everything the drivers of `source` recorded at or after `fromNs` (a chip is restored from a snapshot, §7.2). */
-  truncateSource(source: number, fromNs: number): void {
-    for (const n of this.nets) {
-      for (const d of n.drivers) {
-        const h = (d as { history?: { truncateFrom(t: number, i: number, s: number): void } }).history;
-        if (d.source === source && h !== undefined) h.truncateFrom(fromNs, -1, -1);
-      }
-    }
+  /** Chip `source` is restored to `t` (§7.2, §7.4): its changes before `t` are valid, the ones up to `futureNs` stay stored (`History.moveTo`). */
+  moveSource(source: number, t: number, futureNs: number): void {
+    for (const n of this.nets) for (const d of n.drivers) if (d.source === source) historyOf(d)?.moveTo(t, futureNs);
+  }
+
+  /** Another future begins (§7.3). */
+  forgetFuture(): void {
+    for (const n of this.nets) for (const d of n.drivers) historyOf(d)?.forgetFuture();
+  }
+
+  /** Changes held in memory by all drivers. */
+  storedChanges(): number {
+    let k = 0;
+    for (const n of this.nets) for (const d of n.drivers) k += historyOf(d)?.stored ?? 0;
+    return k;
   }
 
   /** Drop history older than `beforeNs` in every driver (§6.3 cleanup). */
   trim(beforeNs: number): void {
     for (const n of this.nets) for (const d of n.drivers) d.trim(beforeNs);
   }
+}
+
+/** The stored history of a driver (pins, buttons, outputs of components with behaviour), undefined for constants and functions of time. */
+export function historyOf(d: NetDriver): History | undefined {
+  return (d as { history?: History }).history;
 }

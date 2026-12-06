@@ -128,31 +128,3 @@ export function decodeValue(j: Json): unknown {
   for (const [k, x] of Object.entries(o)) out[k] = decodeValue(x);
   return out;
 }
-
-/**
- * Approximate size of a state in bytes (typed arrays by their length, numbers 8, strings 2 per character, a little overhead per object
- * and array), for the memory budget of the checkpoints (§7.1). `seen` lets several values share what they share (the flash image of
- * consecutive checkpoints is one array): a shared object is counted once.
- */
-export function estimateBytes(v: unknown, seen: Set<object> = new Set()): number {
-  if (v === null || v === undefined) return 0;
-  switch (typeof v) {
-    case 'number': return 8;
-    case 'boolean': return 4;
-    case 'string': return 16 + 2 * v.length;
-    case 'object': {
-      if (seen.has(v)) return 0;
-      seen.add(v);
-      if (ArrayBuffer.isView(v)) return 32 + v.byteLength;
-      if (Array.isArray(v)) {
-        let n = 32;
-        for (const x of v) n += estimateBytes(x, seen);
-        return n;
-      }
-      let n = 32;
-      for (const [k, x] of Object.entries(v)) n += 8 + 2 * k.length + estimateBytes(x, seen);
-      return n;
-    }
-    default: return 0;
-  }
-}

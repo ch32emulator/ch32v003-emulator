@@ -1,6 +1,10 @@
 // Change history of ONE net driver (ZADANI.md §6.3): changes ordered by the key (time ns, index, order)
 // of §6.2. A driver's state at a key is the state after the last change with a smaller key.
 // Typed arrays, binary search; old entries can be dropped (the state before the first kept entry is remembered).
+//
+// A board that goes back in its recording (§7.4) keeps the changes of the recorded future: `n` changes are valid where the board stands,
+// `m` ≥ `n` are stored. Going forward again produces the same changes (they are only recognized), and a jump forward to a later
+// checkpoint makes them valid at once. Another future (§7.3) begins with `forgetFuture`.
 
 /** State of a driver. Strong beats weak; two strong drivers with different values are a short circuit (§6.3). */
 export const Drive = {
@@ -31,6 +35,7 @@ export interface HistoryState {
 
 export class History {
   private n = 0;
+  private m = 0;
   private cap = 16;
   private t = new Float64Array(this.cap);
   private i = new Int32Array(this.cap);
@@ -41,6 +46,11 @@ export class History {
 
   get length(): number {
     return this.n;
+  }
+
+  /** Changes held in memory, the recorded future included. */
+  get stored(): number {
+    return this.m;
   }
 
   /** State after the last change. */
@@ -59,8 +69,10 @@ export class History {
     if (this.n > 0 && compareKeys(t, index, seq, this.t[this.n - 1]!, this.i[this.n - 1]!, this.s[this.n - 1]!) < 0) {
       throw new Error(`history keys must not decrease: (${t},${index},${seq}) after (${this.t[this.n - 1]},${this.i[this.n - 1]},${this.s[this.n - 1]})`);
     }
-    if (this.n === this.cap) this.grow();
     const k = this.n++;
+    if (k < this.m && this.t[k] === t && this.i[k] === index && this.s[k] === seq && this.st[k] === state) return true; // the recorded future, again
+    if (k === this.cap) this.grow();
+    this.m = k + 1;
     this.t[k] = t;
     this.i[k] = index;
     this.s[k] = seq;
@@ -69,9 +81,9 @@ export class History {
   }
 
   /** Index of the first entry with key >= (t,index,seq) (binary search). */
-  private lowerBound(t: number, index: number, seq: number): number {
+  private lowerBound(t: number, index: number, seq: number, end = this.n): number {
     let lo = 0;
-    let hi = this.n;
+    let hi = end;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
       if (compareKeys(this.t[mid]!, this.i[mid]!, this.s[mid]!, t, index, seq) < 0) lo = mid + 1;
@@ -113,16 +125,20 @@ export class History {
     this.base = state;
   }
 
+  private dropFirst(k: number): void {
+    this.base = this.st[k - 1]!;
+    this.t.copyWithin(0, k, this.m);
+    this.i.copyWithin(0, k, this.m);
+    this.s.copyWithin(0, k, this.m);
+    this.st.copyWithin(0, k, this.m);
+    this.n -= k;
+    this.m -= k;
+  }
+
   /** Drop every change with time < `beforeNs`; the state at that point is kept as the base (§6.3 cleanup). */
   trim(beforeNs: number): number {
     const k = this.lowerBound(beforeNs, -1, -1);
-    if (k === 0) return 0;
-    this.base = this.st[k - 1]!;
-    this.t.copyWithin(0, k, this.n);
-    this.i.copyWithin(0, k, this.n);
-    this.s.copyWithin(0, k, this.n);
-    this.st.copyWithin(0, k, this.n);
-    this.n -= k;
+    if (k > 0) this.dropFirst(k);
     return k;
   }
 
@@ -130,22 +146,38 @@ export class History {
   limit(max: number): number {
     if (this.n <= max) return 0;
     const drop = this.n - (max >> 1);
-    this.base = this.st[drop - 1]!;
-    this.t.copyWithin(0, drop, this.n);
-    this.i.copyWithin(0, drop, this.n);
-    this.s.copyWithin(0, drop, this.n);
-    this.st.copyWithin(0, drop, this.n);
-    this.n -= drop;
+    this.dropFirst(drop);
     return drop;
   }
 
-  /** Drop every change with key >= (t,index,seq) (restore of a snapshot, §7.2). */
+  /** Drop every change with key >= (t,index,seq), stored future included. */
   truncateFrom(t: number, index: number, seq: number): void {
-    this.n = this.lowerBound(t, index, seq);
+    this.n = this.m = this.lowerBound(t, index, seq);
+  }
+
+  /**
+   * The owner goes to time `t` (restore of a snapshot, §7.2, §7.4): the changes before `t` are valid. Changes before `futureNs`, the end of
+   * what the board has recorded, stay stored; later ones come from a run that does not count (a chip that ran ahead of a stop).
+   */
+  moveTo(t: number, futureNs: number): void {
+    this.m = this.lowerBound(futureNs, -1, -1, this.m);
+    this.n = this.lowerBound(t, -1, -1, this.m);
+  }
+
+  /** The same for a driver that numbers its changes itself: the changes with an order below `seq` are valid. */
+  moveToSeq(seq: number): void {
+    let k = 0;
+    while (k < this.m && this.s[k]! < seq) k++;
+    this.n = k;
+  }
+
+  /** Another future begins (§7.3): the stored changes behind the present are not valid any more. */
+  forgetFuture(): void {
+    this.m = this.n;
   }
 
   clear(): void {
-    this.n = 0;
+    this.n = this.m = 0;
     this.base = Drive.Z;
   }
 
@@ -155,7 +187,7 @@ export class History {
 
   loadState(s: HistoryState): void {
     while (this.cap < s.t.length) this.grow();
-    this.n = s.t.length;
+    this.n = this.m = s.t.length;
     this.base = s.base;
     for (let k = 0; k < this.n; k++) {
       this.t[k] = s.t[k]!;

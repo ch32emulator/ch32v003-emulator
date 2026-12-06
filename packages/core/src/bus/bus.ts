@@ -5,6 +5,7 @@ import { WarningLog } from '../assumptions';
 import { DecodeCache } from './decodeCache';
 import { FLASH_BASE, FLASH_SIZE, RAM_BASE, RAM_SIZE } from './memmap';
 import type { Peripheral } from './peripheral';
+import { PagedMemory } from '../snapshot/pages';
 
 /** `Bus.status` after a slow-path access. */
 export const BusStatus = {
@@ -30,6 +31,13 @@ export class Bus {
   readonly ram8 = new Uint8Array(this.ramBuf);
   readonly ram16 = new Uint16Array(this.ramBuf);
   readonly ram32 = new Uint32Array(this.ramBuf);
+
+  /**
+   * Pages of both memories for the snapshots (ZADANI.md §7.1). A write marks its page where it drops the decoded instructions it overlaps:
+   * for SRAM the dropped entry itself is the mark (the fast path of the CPU computes nothing new), flash writes set the flag.
+   */
+  readonly ramPages = new PagedMemory(this.ramBuf, (off, len) => this.cache.takeWritten(off, len));
+  readonly flashPages = new PagedMemory(this.flashBuf);
 
   readonly cache = new DecodeCache();
   readonly warnings: WarningLog;
@@ -197,6 +205,7 @@ export class Bus {
       throw new RangeError(`flash write out of range: ${off}+${bytes.length}`);
     }
     this.flash8.set(bytes, off);
+    this.flashPages.markRange(off, bytes.length);
     this.cache.invalidateFlash(off, bytes.length);
     if (bytes.length > 0) this.cache.invalidateFlash(off + bytes.length - 1, 1);
     this.flashGeneration++;

@@ -26,7 +26,7 @@ Prefer a guided tour? [Lesson 5, going back in time](/lessons/05-going-back-in-t
 
 While the board runs, it keeps two things:
 
-- **checkpoints**: complete snapshots of the board, taken every 10 ms of board time;
+- **checkpoints**: complete snapshots of the board, taken every millisecond of board time (every 10 ms while all chips sleep). Parts of the memory that did not change are shared between them, so a checkpoint of one chip costs about 1 KiB;
 - the **journal of inputs**: everything that came from outside (a button you pressed, text you typed into the console, a firmware you loaded), each with the exact moment it happened.
 
 To show you the board at an earlier moment *t*, the emulator restores the nearest checkpoint before *t* and **replays** the run from there to *t*, applying the inputs of the journal at their original moments. The emulator is deterministic, so the replay is exact: the board at *t* is, bit for bit, what it was the first time.
@@ -48,7 +48,7 @@ To show you the board at an earlier moment *t*, the emulator restores the neares
   </g>
   <text class="label strong" x="76" y="108" text-anchor="middle">checkpoint</text>
   <line class="dim" x1="216" y1="170" x2="356" y2="170" />
-  <text class="label" x="286" y="188" text-anchor="middle">every 10 ms</text>
+  <text class="label" x="286" y="188" text-anchor="middle">every 1 ms</text>
   <g class="input">
     <polygon points="286,118 296,130 286,142 276,130" /><polygon points="566,118 576,130 566,142 556,130" />
   </g>
@@ -61,10 +61,10 @@ To show you the board at an earlier moment *t*, the emulator restores the neares
   <path class="arrow fwd" d="M 360 144 C 374 172, 410 172, 426 146" marker-end="url(#emu-fig-head)" />
   <text class="label accent" x="440" y="172">② replay to t</text>
 </svg>
-<figcaption>Going back to <em>t</em> costs one restore and a replay of at most 10 ms of board time, however long the run was.</figcaption>
+<figcaption>Going back to <em>t</em> costs one restore and a short replay, however long the run was: at most 1 ms of board time in the last two seconds, up to 10 ms further back.</figcaption>
 </figure>
 
-The recording lives in memory, under a budget (64 MiB by default). When the budget is full, the older checkpoints are thinned out: the recent past stays dense, the distant past gets coarser, and the oldest part is dropped last. To give you an idea: 100 ms of the blink board took <EmuOutput name="recordingCheckpoints" /> checkpoints, about <EmuOutput name="recordingKiB" /> KiB (numbers from the emulator that built this page).
+The recording lives in memory, under a budget (64 MiB by default). Checkpoints older than two seconds are kept every 5 ms, older than ten seconds every 10 ms. When the budget is full, the older ones are thinned out further: the recent past stays dense, the distant past gets coarser, and the oldest part is dropped last. To give you an idea: 100 ms of the blink board took <EmuOutput name="recordingCheckpoints" /> checkpoints, about <EmuOutput name="recordingKiB" /> KiB (numbers from the emulator that built this page).
 
 ## What goes back, and what does not
 

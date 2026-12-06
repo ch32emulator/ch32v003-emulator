@@ -10,18 +10,18 @@ import { createComponent } from '../components/parts';
 import { Button } from '../components/parts';
 import { AnalogSource } from '../components/analog';
 import type { Component, ComponentSpec, ComponentView } from '../components/component';
-import { buildClusters } from '../components/cluster';
+import { buildClusters, isBehaviour } from '../components/cluster';
 import type { NetDriver } from '../nets/driver';
 import type { Cluster, ClusterState } from '../components/cluster';
 import { WarningLog } from '../assumptions';
 import { CpuState, HaltReason } from '../cpu/cpu';
 import type { JournalWrite } from '../debug/chipDebug';
 import type { LoadedElf } from '../loader/elf';
-import { Machine } from '../machine';
+import { ChipImage, Machine } from '../machine';
 import type { MachineConfig, MachineSnapshot } from '../machine';
 import { BoundaryDriver } from '../nets/drivers';
 import { Drive } from '../nets/history';
-import { NetSet } from '../nets/netset';
+import { NetSet, historyOf } from '../nets/netset';
 import type { Net } from '../nets/netset';
 import { PORT_PINS } from '../peripherals/gpio';
 import type { PinMode, PortName } from '../peripherals/gpio';
@@ -31,9 +31,14 @@ import type { CausalOptions, CausalStats } from './causal';
 import { runLockstep } from './lockstep';
 import type { Cut, LockstepOptions, LockstepOutcome } from './lockstep';
 import { applyProfile, PROFILES } from './profiles';
-import { DEFAULT_CHECKPOINT_BUDGET_BYTES, DEFAULT_CHECKPOINT_INTERVAL_NS, HISTORY_ENTRY_BYTES, chooseThinning, cutLE, cutLT } from './reverse';
+import { CHECKPOINT_OVERHEAD_BYTES, CHIP_IMAGE_OVERHEAD_BYTES, CheckpointList, DEFAULT_CHECKPOINT_BUDGET_BYTES, DEFAULT_SPACING, HISTORY_ENTRY_BYTES, cutLE, cutLT, releaseCheckpoint } from './reverse';
 import type { Checkpoint, FirmwareSource, ReverseConfig, ReverseOutcome, Timeline } from './reverse';
-import { base64Decode, base64Encode, decodeValue, encodeValue, estimateBytes } from '../snapshot/codec';
+import { base64Decode, base64Encode, decodeValue, encodeValue } from '../snapshot/codec';
+import { PageStore, PageTable, StateImage, StateImager } from '../snapshot/pages';
+import type { SnapshotContext } from '../snapshot/pages';
+import { StateReader, StateWriter, applyState, describeState, schemaText } from '../snapshot/state';
+import type { StateArchive, Stateful } from '../snapshot/state';
+import { fingerprint } from '../util/hash';
 import { SESSION_FORMAT, SESSION_FORMAT_VERSION, SessionError, checkSession } from '../snapshot/session';
 import type { SessionChip, SessionFile } from '../snapshot/session';
 import { sha256Hex } from '../util/sha256';
@@ -69,7 +74,7 @@ export interface BoardConfig {
   readonly variations?: VariationsSpec;
   /**
    * Reverse debugging and the session file (§7.1, §7.4, M15): the board takes checkpoints (snapshots of the whole board) at batch
-   * boundaries and keeps the net histories back to the oldest of them. `true` = the defaults (`DEFAULT_CHECKPOINT_INTERVAL_NS`,
+   * boundaries and keeps the net histories back to the oldest of them. `true` = the defaults (`DEFAULT_SPACING`,
    * `DEFAULT_CHECKPOINT_BUDGET_BYTES`); off by default (a headless series does not need it).
    */
   readonly reverse?: boolean | ReverseConfig;
@@ -225,14 +230,19 @@ export class Board {
   /** A silent replay is running: debugger writes and inputs are applied, not recorded. */
   private replaying = false;
   /** Reverse debugging (`BoardConfig.reverse`): the checkpoints, oldest first, and the limits. */
-  private readonly reverseCfg: { intervalNs: number; budgetBytes: number } | null;
-  private readonly checkpoints: Checkpoint[] = [];
+  private readonly reverseCfg: { budgetBytes: number } | null;
+  private readonly checkpoints: CheckpointList<Checkpoint>;
+  /** What the snapshots of this board share: the pages (§7.1) and the buffers of the packing. */
+  private readonly snap: SnapshotContext = { store: new PageStore(), writer: new StateWriter(), reader: new StateReader() };
+  /** State of the components without behaviour, of the pins forced from the UI and of the warnings of the components. */
+  private readonly parts: Stateful = { visitState: (a) => this.visitParts(a) };
+  private readonly partsImager = new StateImager(this.parts);
   /** The furthest board time the board has run (the present); the board stands earlier after a reverse step. */
   private hwCut: Cut = { timeNs: 0, index: -1 };
   /** Console output before this time was delivered once already: a replay does not deliver it again (§6.5). */
   private deliveredNs = 0;
   /** The firmware files loaded through the board (kept for the session file, §7.4). */
-  private readonly firmware: Array<FirmwareSource | null>;
+  private firmware: ReadonlyArray<FirmwareSource | null>;
   /** The configuration the board was built from (the session file keeps it, §7.4). */
   private readonly configData: BoardConfig;
 
@@ -246,8 +256,10 @@ export class Board {
     this.scheduler = config.scheduler ?? 'causal';
     this.stopAllSessions = config.gdb?.stopAll === true;
     const rv = config.reverse;
-    this.reverseCfg = rv === undefined || rv === false ? null : { intervalNs: (rv === true ? undefined : rv.intervalNs) ?? DEFAULT_CHECKPOINT_INTERVAL_NS, budgetBytes: (rv === true ? undefined : rv.budgetBytes) ?? DEFAULT_CHECKPOINT_BUDGET_BYTES };
-    if (this.reverseCfg !== null && !(this.reverseCfg.intervalNs > 0)) throw new RangeError('reverse.intervalNs must be positive');
+    this.reverseCfg = rv === undefined || rv === false ? null : { budgetBytes: (rv === true ? undefined : rv.budgetBytes) ?? DEFAULT_CHECKPOINT_BUDGET_BYTES };
+    const interval = typeof rv === 'object' ? rv.intervalNs : undefined;
+    if (interval !== undefined && !(interval > 0)) throw new RangeError('reverse.intervalNs must be positive');
+    this.checkpoints = new CheckpointList<Checkpoint>(interval === undefined ? DEFAULT_SPACING : [{ ageNs: Infinity, intervalNs: interval }], releaseCheckpoint);
     this.firmware = config.chips.map(() => null);
     const chipIds = config.chips.map((c, index) => c.chipId ?? `chip${index}`);
     const specs = config.components ?? [];
@@ -433,19 +445,26 @@ export class Board {
    * restored. A chip is saved the first time it RUNS in the phase (`beforeRun`); a sleeping chip that only idles to the limit (nothing of
    * its own before it) needs just its cycle counter. Chips that did not run in the phase stand where they stood.
    */
-  private phase: { timeNs: number; snaps: Array<MachineSnapshot | 'idle' | undefined>; idleCycles: number[]; clusters: ClusterState[] } | null = null;
+  private phase: { timeNs: number; snaps: Array<ChipImage | 'idle' | undefined>; /** Cycle where an idling chip stood, −1: not idling. */ idleCycles: number[]; clusters: StateImage[] } | null = null;
+
+  /** The phase is over: its snapshots give their pages back. */
+  private dropPhase(): void {
+    const ph = this.phase;
+    if (ph === null) return;
+    for (const x of ph.snaps) if (x !== undefined && x !== 'idle') x.release();
+    for (const x of ph.clusters) x.release();
+    this.phase = null;
+  }
 
   private snapshotPhase(): void {
-    if (this.scheduler !== 'causal' || this.chips.length < 2) {
-      this.phase = null;
-      return;
-    }
+    this.dropPhase();
+    if (this.scheduler !== 'causal' || this.chips.length < 2) return;
     // the clusters stand at the start of the phase (they are advanced to every cut and batch end); their outputs are not copied, a restore truncates them
     this.phase = {
       timeNs: this.time,
-      snaps: new Array<MachineSnapshot | 'idle' | undefined>(this.chips.length).fill(undefined),
-      idleCycles: new Array<number>(this.chips.length).fill(0),
-      clusters: this.clusters.map((k) => k.saveState()),
+      snaps: new Array<ChipImage | 'idle' | undefined>(this.chips.length).fill(undefined),
+      idleCycles: new Array<number>(this.chips.length).fill(-1),
+      clusters: this.clusters.map((k) => k.capture(this.snap)),
     };
   }
 
@@ -463,10 +482,9 @@ export class Board {
       }
       return;
     }
-    // histories of the pin drivers are not copied: a restored chip truncates them (they only grow); the flash is not copied (unchanged)
-    const full = chip.saveState(chip.bus.flashGeneration, { histories: false, warnings: true });
-    // (a chip that has idled since the phase began is saved at the cycle where it stood then)
-    ph.snaps[i] = prev === 'idle' ? { ...full, cpu: { ...full.cpu, cycles: ph.idleCycles[i]! } } : full;
+    // the histories of the pin drivers are not part of it: a restored chip truncates them (they only grow)
+    // (a chip that has idled since the phase began goes back to the cycle where it stood then: `idleCycles`)
+    ph.snaps[i] = chip.capture(this.snap);
   };
 
   /** Put chip `i` back into the state at the start of the phase and forget what it produced since. */
@@ -476,13 +494,17 @@ export class Board {
     const chipId = this.chipIdOf(i);
     const snap = ph.snaps[i];
     if (snap === undefined) return; // it did not run in the phase
-    if (snap === 'idle') chip.cpu.cycles = ph.idleCycles[i]!;
-    else chip.loadState(snap);
+    if (snap !== 'idle') {
+      chip.restore(this.snap, snap);
+      snap.release();
+    }
+    if (ph.idleCycles[i]! >= 0) chip.cpu.cycles = ph.idleCycles[i]!;
     ph.snaps[i] = undefined; // it is in the state of the phase start again
-    this.nets.truncateSource(i, ph.timeNs);
+    ph.idleCycles[i] = -1;
+    this.nets.moveSource(i, ph.timeNs, this.hwCut.timeNs);
     // a cluster that derived its outputs from what the chip produced since goes back too, it derives them again on demand
     this.clusters.forEach((k, n) => {
-      if (k.dependsOn(i) && k.doneNs > ph.timeNs) k.restore(ph.clusters[n]!, ph.timeNs);
+      if (k.dependsOn(i) && k.doneNs > ph.timeNs) k.restore(this.snap, ph.clusters[n]!, ph.timeNs, this.hwCut.timeNs);
     });
     this.outputs = this.outputs.filter((o) => !(o.chipId === chipId && o.timeNs >= ph.timeNs));
     this.stats.rollbacks++;
@@ -668,7 +690,7 @@ export class Board {
     // Until the stepped chip has had its turn the chips run in the exact order of the keys (lockstep, nothing to align): the
     // causal scheduler could let another chip run ahead and stop at a later key before the step. After the step the causal scheduler
     // brings the others to the cut of the next instruction of the stepped chip.
-    this.phase = null;
+    this.dropPhase();
     const out = this.runStepPhase1(end, idx);
     if (out.kind === 'halted' && out.chip !== idx) return this.finishBatch(out, end, true); // another chip stops the board first: the step stays pending
     this.pendingStep = null;
@@ -691,7 +713,7 @@ export class Board {
     let aligned = false;
     if (out.kind === 'stepped') {
       // (a board that stands in the past with inputs still to apply catches up in lockstep, §7.4: nothing to align)
-      if (this.journalPos < this.journal.length) this.phase = null;
+      if (this.journalPos < this.journal.length) this.dropPhase();
       else this.snapshotPhase();
       if (this.phase !== null) {
         // causal scheduler: the other chips may have run ahead of the next instruction of the stepped chip: align them to its cut (§7.2)
@@ -752,7 +774,7 @@ export class Board {
     this.diverge();
     const elf = chip.loadElf(bytes);
     chip.powerOn();
-    this.firmware[chip.config.index] = { name: '', bytes: bytes.slice() };
+    this.setFirmware(chip.config.index, { name: '', bytes: bytes.slice() });
     this.record({ chipId, kind: 'loadElf', size: bytes.length, bytes: bytes.slice(), name: '' });
     if (this.holdSet.delete(chipId)) {
       this.emit({ type: 'resumed', chipId });
@@ -767,12 +789,17 @@ export class Board {
     this.diverge();
     chip.loadFirmware(bytes, fileName);
     chip.powerOn();
-    this.firmware[chip.config.index] = { name: fileName, bytes: bytes.slice() };
+    this.setFirmware(chip.config.index, { name: fileName, bytes: bytes.slice() });
     this.record({ chipId, kind: 'loadElf', size: bytes.length, bytes: bytes.slice(), name: fileName });
     if (this.holdSet.delete(chipId)) {
       this.emit({ type: 'resumed', chipId });
       this.emit({ type: 'waitingFor', holds: this.holds() });
     }
+  }
+
+  /** The list is shared by the checkpoints: a change makes a new one. */
+  private setFirmware(i: number, f: FirmwareSource): void {
+    this.firmware = this.firmware.map((x, k) => (k === i ? f : x));
   }
 
   // --------------------------------------------------- components, pins
@@ -1000,7 +1027,7 @@ export class Board {
   timeline(): Timeline {
     return {
       enabled: this.reverseCfg !== null,
-      startNs: this.checkpoints.length > 0 ? this.checkpoints[0]!.cut.timeNs : this.time,
+      startNs: this.checkpoints.oldest?.cut.timeNs ?? this.time,
       endNs: Math.max(this.hwCut.timeNs, this.time),
       nowNs: this.time,
       checkpoints: this.checkpoints.length,
@@ -1011,7 +1038,7 @@ export class Board {
 
   /** Cuts of the checkpoints (oldest first), for tests, the benchmark and the session file. */
   checkpointCuts(): Cut[] {
-    return this.checkpoints.map((c) => c.cut);
+    return Array.from({ length: this.checkpoints.length }, (_, i) => this.checkpoints.at(i).cut);
   }
 
   private markCut(index: number): void {
@@ -1040,10 +1067,12 @@ export class Board {
     if (!this.inPast) return;
     this.journal.length = this.journalPos;
     while (this.checkpoints.length > 1) {
-      const last = this.checkpoints[this.checkpoints.length - 1]!;
+      const last = this.checkpoints.newest!;
       if (cutLE(last.cut, this.cut) && last.journalLen <= this.journalPos) break;
       this.checkpoints.pop();
     }
+    if (this.near !== null && !(cutLE(this.near.cut, this.cut) && this.near.journalLen <= this.journalPos)) this.setNear(null);
+    this.nets.forgetFuture();
     this.hwCut = this.cut;
     if (this.deliveredNs > this.cut.timeNs) this.deliveredNs = this.cut.timeNs;
     this.outputs = this.outputs.filter((o) => o.timeNs < this.cut.timeNs);
@@ -1062,109 +1091,137 @@ export class Board {
       return;
     }
     if (this.replaying || this.cut.index !== -1) return;
-    const last = this.checkpoints[this.checkpoints.length - 1];
-    if (last !== undefined && (!cutLT(last.cut, this.cut) || this.time - last.cut.timeNs < this.reverseCfg.intervalNs)) return;
+    const last = this.checkpoints.newest;
+    if (last !== undefined && (!cutLT(last.cut, this.cut) || !this.checkpoints.due(this.time - last.cut.timeNs, this.asleepSinceCheckpoint))) return;
     this.takeCheckpoint();
     this.enforceBudget();
   }
 
   private takeCheckpoint(): void {
-    const prev = this.checkpoints[this.checkpoints.length - 1];
-    let flashBytes = 0;
-    // the flash image is shared by the checkpoints between which it does not change (16 KB compared, not copied)
-    const flash = this.chips.map((c, i) => {
-      const before = prev?.flash[i];
-      if (before !== undefined && bytesEqual(before, c.bus.flash8)) return before;
-      flashBytes += c.bus.flash8.length;
-      return c.bus.flash8.slice();
-    });
-    const chips = this.chips.map((c) => c.saveState(c.bus.flashGeneration, { histories: false, warnings: true }));
-    const stimuli: Record<string, unknown> = {};
-    for (const [k, d] of this.stimuli) stimuli[k] = d.saveState();
-    const body = {
-      chips,
-      components: this.components.map((c) => c.saveState()),
-      clusters: this.clusters.map((k) => k.saveState()),
-      stimuli,
-      componentWarnings: this.componentWarnings.saveState(),
-    };
-    this.checkpoints.push({
+    this.checkpoints.push(this.captureBoard());
+    this.chips.forEach((c, i) => (this.checkpointCycles[i] = c.cpu.cycles));
+  }
+
+  /** Cycle counters of the chips at the last checkpoint taken or restored. */
+  private readonly checkpointCycles: number[] = [];
+  private readonly asleepSinceCheckpoint = (): boolean => this.chips.every((c, i) => c.cpu.state === CpuState.SLEEP && c.cpu.sleepSince < this.checkpointCycles[i]!);
+
+  /**
+   * A checkpoint outside the list a little before the cut where the reverse debugging works now: consecutive reverse steps (a line step
+   * back of GDB is thousands of them) replay from here instead of from the checkpoint of the recording before it.
+   */
+  private near: Checkpoint | null = null;
+
+  private setNear(cp: Checkpoint | null): void {
+    if (this.near !== null) releaseCheckpoint(this.near);
+    this.near = cp;
+  }
+
+  /** Snapshot of the whole board in the cut where it stands; what did not change since the last one is shared with it. */
+  private captureBoard(): Checkpoint {
+    const prev = this.checkpoints.newest;
+    const elfs = this.chips.map((c) => c.elfRef());
+    const partWarnings = this.componentWarnings.shape();
+    return {
       cut: this.cut,
       journalLen: this.journalPos,
-      ...body,
-      flash,
-      elfs: this.chips.map((c) => c.elfRef()),
-      firmware: [...this.firmware],
-      bytes: estimateBytes(body) + flashBytes,
-    });
+      chips: this.chips.map((c) => c.capture(this.snap)),
+      clusters: this.clusters.map((k) => k.capture(this.snap)),
+      parts: this.partsImager.capture(this.snap),
+      stimuli: prev !== undefined && prev.stimuli.length === this.stimuli.size ? prev.stimuli : [...this.stimuli.keys()],
+      partWarnings,
+      elfs: prev !== undefined && prev.elfs.every((e, i) => e.elf === elfs[i]!.elf && e.modified === elfs[i]!.modified) ? prev.elfs : elfs,
+      firmware: this.firmware,
+    };
+  }
+
+  private visitParts(a: StateArchive): void {
+    for (const c of this.components) if (!isBehaviour(c)) a.part(c.id.replace(/\./g, '_'), c);
+    this.componentWarnings.visitCounts(a);
+    // the pins forced from the UI so far, in the order they were first used; one that came later is released
+    const flat = a.list('stimuli', a.loading ? [] : [...this.stimuli.values()].flatMap((d) => d.pack()));
+    if (!a.loading) return;
+    let i = 0;
+    for (const d of this.stimuli.values()) {
+      if (i < flat.length) d.unpack(flat[i]!, flat[i + 1]!, flat[i + 2]!);
+      else d.reset();
+      i += 3;
+    }
   }
 
   private checkpointAtOrBefore(cut: Cut): Checkpoint {
-    for (let i = this.checkpoints.length - 1; i >= 0; i--) if (cutLE(this.checkpoints[i]!.cut, cut)) return this.checkpoints[i]!;
-    return this.checkpoints[0]!;
+    const cp = this.checkpoints.at(Math.max(0, this.checkpoints.indexAtOrBefore(cut)));
+    const near = this.near;
+    return near !== null && cutLE(near.cut, cut) && cutLT(cp.cut, near.cut) ? near : cp;
+  }
+
+  /** The checkpoint to replay to `target` from; puts `near` up to `backNs` before it when the recording has none that close. */
+  private anchorBefore(target: Cut, backNs: number): Checkpoint {
+    const cp = this.checkpointAtOrBefore(target);
+    const t = target.timeNs - backNs;
+    if (cp === this.near || t <= cp.cut.timeNs) return cp;
+    this.replayTo(cp, { timeNs: t, index: -1 }, null);
+    this.setNear(this.captureBoard());
+    return this.near!;
   }
 
   private historyBytes(): number {
-    let n = 0;
-    for (const net of this.nets.nets) for (const d of net.drivers) n += ((d as { history?: { length: number } }).history?.length ?? 0) * HISTORY_ENTRY_BYTES;
-    return n;
+    return this.nets.storedChanges() * HISTORY_ENTRY_BYTES;
+  }
+
+  private checkpointBytes(): number {
+    return this.snap.store.bytes + this.checkpoints.length * (CHECKPOINT_OVERHEAD_BYTES + this.chips.length * CHIP_IMAGE_OVERHEAD_BYTES);
   }
 
   private retainedBytes(): number {
-    let n = this.historyBytes();
-    for (const c of this.checkpoints) n += c.bytes;
-    return n;
+    return this.historyBytes() + this.checkpointBytes();
   }
 
-  /** Memory budget (§7.1): the older checkpoints get sparser, then the oldest goes; the net histories are kept back to the oldest checkpoint only. */
+  /**
+   * Memory budget (§7.1): the older checkpoints get sparser, then the oldest go; the net histories are kept back to the oldest checkpoint
+   * only. It frees a little more than it must, so that it does not run at every checkpoint of a full recording.
+   */
   private enforceBudget(): void {
-    const cfg = this.reverseCfg!;
-    for (let guard = 0; guard < 64; guard++) {
+    const budget = this.reverseCfg!.budgetBytes;
+    if (this.retainedBytes() <= budget) return;
+    const target = budget * 0.9;
+    const list = this.checkpoints;
+    while (list.length > 1) {
       const hist = this.historyBytes();
-      const total = this.retainedBytes();
-      const drop = chooseThinning(this.checkpoints.map((c) => c.bytes), total, cfg.budgetBytes);
-      if (drop.length === 0) break;
-      const set = new Set(drop);
-      const keep = this.checkpoints.filter((_, i) => !set.has(i));
-      this.checkpoints.length = 0;
-      this.checkpoints.push(...keep);
-      // histories older than the oldest checkpoint are of no use to a replay
-      this.nets.trim(this.checkpoints[0]!.cut.timeNs);
-      if (this.historyBytes() === hist && this.checkpoints.length <= 1) break;
+      const points = this.checkpointBytes();
+      if (hist + points <= target) break;
+      // histories that take most of the budget get shorter only when the recording starts later
+      if (hist > points || !list.thin()) {
+        list.dropOldest(Math.max(1, list.length >> 3));
+        this.nets.trim(list.oldest!.cut.timeNs); // histories older than the oldest checkpoint are of no use to a replay
+      }
     }
   }
 
   /** Put the whole board back into the state of `cp`; the pin histories (not in the checkpoint) are cut at its time. */
   private restoreCheckpoint(cp: Checkpoint): void {
     const t = cp.cut.timeNs;
+    this.dropPhase();
     this.chips.forEach((chip, i) => {
-      const snap = cp.chips[i]!;
-      const flash = cp.flash[i]!;
-      // the flash is written back only when it differs (a restore rarely meets another firmware)
-      chip.loadState(bytesEqual(chip.bus.flash8, flash) ? { ...snap, flash: null, flashGeneration: chip.bus.flashGeneration } : { ...snap, flash });
+      chip.restore(this.snap, cp.chips[i]!);
       chip.restoreElfRef(cp.elfs[i]!);
-      this.nets.truncateSource(i, t);
+      this.nets.moveSource(i, t, this.hwCut.timeNs);
     });
-    this.components.forEach((c, i) => c.loadState(cp.components[i]));
     // a stimulus of the checkpoint that this board has not created yet (a session starts on a new board), in the order they were made
-    for (const key of Object.keys(cp.stimuli)) {
+    for (const key of cp.stimuli) {
       const dot = key.indexOf('.');
       if (!this.stimuli.has(key)) this.stimulus(this.chip(key.slice(0, dot)), key.slice(dot + 1));
     }
-    for (const [k, d] of this.stimuli) {
-      const st = cp.stimuli[k];
-      if (st !== undefined) d.loadState(st as Parameters<BoundaryDriver['loadState']>[0]);
-      else d.reset();
-    }
-    this.clusters.forEach((k, n) => k.restore(cp.clusters[n]!, t));
-    this.componentWarnings.loadState(cp.componentWarnings as Parameters<WarningLog['loadState']>[0]);
-    cp.firmware.forEach((f, i) => (this.firmware[i] = f));
+    this.componentWarnings.restoreShape(cp.partWarnings);
+    this.partsImager.restore(this.snap, cp.parts);
+    this.clusters.forEach((k, n) => k.restore(this.snap, cp.clusters[n]!, t, this.hwCut.timeNs));
+    this.firmware = cp.firmware;
     this.outputs = this.outputs.filter((o) => o.timeNs < t);
     this.pendingStep = null;
-    this.phase = null;
     this.time = t;
     this.cut = cp.cut;
     this.journalPos = cp.journalLen;
+    this.chips.forEach((c, i) => (this.checkpointCycles[i] = c.cpu.cycles));
   }
 
   // ----------------------------------------------------------------- inputs
@@ -1186,7 +1243,7 @@ export class Board {
         if (e.bytes === undefined) throw new Error(`the journal has no firmware image for the load into chip "${e.chipId}"`);
         chip.loadFirmware(e.bytes, e.name ?? '');
         chip.powerOn();
-        this.firmware[chip.config.index] = { name: e.name ?? '', bytes: e.bytes };
+        this.setFirmware(chip.config.index, { name: e.name ?? '', bytes: e.bytes });
         break;
       }
       case 'pin':
@@ -1261,7 +1318,7 @@ export class Board {
    * lockstep reference when one call spans several milliseconds on `uart_ping` (Q-016), a replay must not depend on that.
    */
   private runSilentTo(cut: Cut, hits: Array<{ index: number; timeNs: number }> | null): void {
-    this.phase = null;
+    this.dropPhase();
     while (!cutLE(cut, this.cut)) {
       for (const c of this.chips) if (c.cpu.state === CpuState.HALTED) c.cpu.resume();
       const seg: Cut = this.cut.timeNs + this.batchNs < cut.timeNs ? { timeNs: this.cut.timeNs + this.batchNs, index: -1 } : cut;
@@ -1287,7 +1344,7 @@ export class Board {
     const chip = this.chips[x]!;
     if (chip.cpu.state === CpuState.HALTED) chip.cpu.resume();
     for (const c of this.chips) if (c !== chip && c.cpu.state === CpuState.HALTED) c.cpu.resume();
-    this.phase = null;
+    this.dropPhase();
     // 1. the others run up to the turn of the chip (inputs due before its instruction are applied first)
     let out: LockstepOutcome;
     for (;;) {
@@ -1359,7 +1416,7 @@ export class Board {
       if (this.scheduler === 'causal' && this.chips.length >= 2 && this.cut.index === -1) {
         this.snapshotPhase();
         causal = this.phase !== null;
-      } else this.phase = null;
+      } else this.dropPhase();
       if (causal) out = this.schedule(target, {});
       else out = runLockstep(this.chips, target, this.maxSliceNs !== undefined ? { maxSliceNs: this.maxSliceNs } : {}, this.onSlice);
       if (ec === null || target !== ec || (out.kind !== 'end' && out.kind !== 'barrier')) return this.finishBatch(out, end, !causal);
@@ -1414,14 +1471,14 @@ export class Board {
     const chip = this.chip(chipId);
     const x = chip.config.index;
     const here = this.cut;
-    const oldest = this.checkpoints[0]!;
+    const oldest = this.checkpoints.oldest!;
     if (cutLE(here, oldest.cut)) return { kind: 'begin', timeNs: this.time };
     // starting points ever further back (in cycles of the chip), computed before the first replay changes the chip
     const starts: number[] = [];
     // a sleeping chip: its last step is where it fell asleep (`Cpu.sleepSince`), however long ago; the first window already reaches it
     const asleep = chip.cpu.state === CpuState.SLEEP || (chip.cpu.state === CpuState.HALTED && chip.cpu.resumeSleep);
     const fellAsleepAt = asleep ? chip.cpu.sleepSince : -1;
-    for (let back = asleep ? chip.cpu.cycles - chip.cpu.sleepSince + 256 : 256; ; back *= 8) {
+    for (let back = asleep ? chip.cpu.cycles - chip.cpu.sleepSince + FIRST_WINDOW_CYCLES : FIRST_WINDOW_CYCLES; ; back *= 8) {
       const t = chip.time.timeOf(Math.max(0, chip.cpu.cycles - back));
       if (t <= oldest.cut.timeNs || back > 2 ** 40) {
         starts.push(oldest.cut.timeNs);
@@ -1453,11 +1510,11 @@ export class Board {
 
   /** Replay to `s`, then step chip `x` while its next step starts before `limit`: the cut before the last step and the number of steps. */
   private lastStepStart(x: number, s: Cut, limit: Cut, fellAsleepAt: number): { before: Cut; steps: number } {
-    this.replayTo(this.checkpointAtOrBefore(s), s, null);
+    const chip = this.chips[x]!;
+    this.replayTo(this.anchorBefore(s, Math.round((NEAR_CYCLES * 1e9) / chip.time.freqHz)), s, null);
     this.replaying = true;
     this.suppressBreakpoints(true);
     try {
-      const chip = this.chips[x]!;
       let prev: Cut = { timeNs: chip.timeNs, index: x };
       let before = prev;
       let steps = 0;
@@ -1498,7 +1555,7 @@ export class Board {
     // without a breakpoint there is no hit: do not replay the whole recording to find that out (seconds for a long one)
     const anyBreakpoint = this.chips.some((c) => c.debug.breakpoints().length > 0);
     for (let i = this.checkpoints.length - 1; anyBreakpoint && i >= 0; i--) {
-      const cp = this.checkpoints[i]!;
+      const cp = this.checkpoints.at(i);
       if (!cutLT(cp.cut, upper)) continue;
       const hits: Array<{ index: number; timeNs: number }> = [];
       this.replayTo(cp, upper, hits);
@@ -1512,7 +1569,7 @@ export class Board {
       }
       upper = cp.cut;
     }
-    const oldest = this.checkpoints[0]!;
+    const oldest = this.checkpoints.oldest!;
     this.replayTo(oldest, oldest.cut, null);
     for (const c of this.chips) if (c.cpu.state !== CpuState.HALTED) c.cpu.halt(HaltReason.PAUSE);
     for (let i = 0; i < this.chips.length; i++) this.holdChip(this.chipIdOf(i), this.sessions.has(this.chipIdOf(i)) ? 'gdb' : 'ui');
@@ -1527,7 +1584,7 @@ export class Board {
   private seekTo(timeNs: number): ReverseOutcome {
     const bad = this.unavailable();
     if (bad !== null) return bad;
-    const oldest = this.checkpoints[0]!;
+    const oldest = this.checkpoints.oldest!;
     const t = Math.max(oldest.cut.timeNs, Math.min(timeNs, this.hwCut.timeNs));
     const target: Cut = { timeNs: t, index: -1 };
     this.replayTo(this.checkpointAtOrBefore(target), target, null);
@@ -1546,28 +1603,36 @@ export class Board {
    */
   exportSession(opts: { embedFirmware?: boolean } = {}): SessionFile {
     if (this.reverseCfg === null || this.checkpoints.length === 0) throw new SessionError('there is no recording: the board has not run, or reverse debugging is off (BoardConfig.reverse)');
-    const cp = this.checkpoints[0]!;
+    const cp = this.checkpoints.oldest!;
     const chips = this.chips.map((chip, i): SessionChip => {
       const src = cp.firmware[i];
       const fw = src !== null && src !== undefined
         ? { name: src.name, size: src.bytes.length, sha256: sha256Hex(src.bytes), source: 'file' as const, ...(opts.embedFirmware === true ? { embedded: base64Encode(src.bytes) } : {}) }
-        : { name: '', size: cp.flash[i]!.length, sha256: sha256Hex(cp.flash[i]!), source: 'flash' as const };
-      return { id: this.chipIdOf(i), firmware: fw, timing: { model: chip.timing.kind, tableHash: chip.timing.tableHash } };
+        : { name: '', size: chip.bus.flash8.length, sha256: sha256Hex(cp.chips[i]!.flash.toBytes(chip.bus.flash8.length)), source: 'flash' as const };
+      return { id: this.chipIdOf(i), firmware: fw, timing: { model: chip.timing.kind, tableHash: chip.timing.tableHash }, stateLayout: chip.stateLayout() };
     });
     const bases: Record<string, number> = {};
     for (const net of this.nets.nets) {
       net.drivers.forEach((d, k) => {
-        const h = (d as { history?: History }).history;
+        const h = historyOf(d);
         if (h === undefined) return;
         const st = h.stateBefore(cp.cut.timeNs);
         if (st !== Drive.Z) bases[`${net.id}:${k}`] = st;
       });
     }
-    const body = { chips: cp.chips, flash: cp.flash, components: cp.components, clusters: cp.clusters, stimuli: cp.stimuli, componentWarnings: cp.componentWarnings };
+    const image = (x: StateImage): Uint8Array => x.table.toBytes(x.length);
+    const body: SessionStart = {
+      chips: cp.chips.map((c, i) => ({ ram: c.ram.toBytes(this.chips[i]!.bus.ram8.length), flash: c.flash.toBytes(this.chips[i]!.bus.flash8.length), state: image(c.state), warnings: c.warnings })),
+      clusters: cp.clusters.map(image),
+      parts: image(cp.parts),
+      partsLayout: this.partsLayout(),
+      stimuli: cp.stimuli,
+      partWarnings: cp.partWarnings,
+    };
     return {
       format: SESSION_FORMAT,
       formatVersion: SESSION_FORMAT_VERSION,
-      writtenBy: 'ch32v003 emulator (M15)',
+      writtenBy: 'ch32v003 emulator (M19)',
       config: encodeValue(this.configData),
       chips,
       start: { cut: { timeNs: cp.cut.timeNs, index: cp.cut.index }, state: encodeValue(body), bases },
@@ -1601,6 +1666,9 @@ export class Board {
             'a replay with another timing table gives another run',
         );
       }
+      if (sc.stateLayout !== chip.stateLayout()) {
+        throw new SessionError(`chip "${sc.id}": the session holds the chip state in another layout (${sc.stateLayout}) than this build uses (${chip.stateLayout()}): it was recorded by another version of the emulator`);
+      }
       const given = firmware[sc.id];
       const fw = sc.firmware;
       let bytes: Uint8Array | null = null;
@@ -1618,19 +1686,13 @@ export class Board {
       }
       if (bytes !== null) {
         chip.loadFirmware(bytes, name);
-        this.firmware[i] = { name, bytes };
+        this.setFirmware(i, { name, bytes });
       }
     });
-    const body = decodeValue(session.start.state as Parameters<typeof decodeValue>[0]) as {
-      chips: MachineSnapshot[];
-      flash: Uint8Array[];
-      components: unknown[];
-      clusters: ClusterState[];
-      stimuli: Record<string, unknown>;
-      componentWarnings: unknown;
-    };
+    const body = decodeValue(session.start.state as Parameters<typeof decodeValue>[0]) as SessionStart;
+    if (body.partsLayout !== this.partsLayout()) throw new SessionError('the session holds the state of the components in another layout than this build uses: it was recorded by another version of the emulator');
     session.chips.forEach((sc, i) => {
-      if (sc.firmware.source === 'flash' && sha256Hex(body.flash[i]!) !== sc.firmware.sha256) throw new SessionError(`chip "${sc.id}": the flash image of the session does not match its fingerprint (the file is damaged)`);
+      if (sc.firmware.source === 'flash' && sha256Hex(body.chips[i]!.flash) !== sc.firmware.sha256) throw new SessionError(`chip "${sc.id}": the flash image of the session does not match its fingerprint (the file is damaged)`);
     });
     // the state of the drivers before the start, then the start itself
     for (const [key, st] of Object.entries(session.start.bases)) {
@@ -1639,26 +1701,32 @@ export class Board {
       h?.setBase(st);
     }
     const cut: Cut = { timeNs: session.start.cut.timeNs, index: session.start.cut.index };
+    const { store } = this.snap;
+    const image = (b: Uint8Array): StateImage => new StateImage(PageTable.fromBytes(store, b), b.length);
     const cp: Checkpoint = {
       cut,
       journalLen: 0,
-      chips: body.chips,
-      flash: body.flash,
-      elfs: this.chips.map((c) => c.elfRef()),
-      firmware: [...this.firmware],
-      components: body.components,
-      clusters: body.clusters,
+      chips: body.chips.map((c) => new ChipImage(PageTable.fromBytes(store, c.ram), PageTable.fromBytes(store, c.flash), image(c.state), c.warnings)),
+      clusters: body.clusters.map(image),
+      parts: image(body.parts),
       stimuli: body.stimuli,
-      componentWarnings: body.componentWarnings,
-      bytes: 0,
+      partWarnings: body.partWarnings,
+      elfs: this.chips.map((c) => c.elfRef()),
+      firmware: this.firmware,
     };
     this.journal.length = 0;
     for (const e of session.journal) this.journal.push(decodeValue(e as Parameters<typeof decodeValue>[0]) as JournalEntry);
-    this.checkpoints.length = 0;
+    this.setNear(null);
+    this.checkpoints.clear();
     this.restoreCheckpoint(cp);
-    this.checkpoints.push({ ...cp, bytes: estimateBytes({ chips: cp.chips, components: cp.components, clusters: cp.clusters, stimuli: cp.stimuli }) });
+    this.checkpoints.push(cp);
     this.hwCut = { timeNs: session.end.timeNs, index: session.end.index };
     this.deliveredNs = cut.timeNs; // the output of the recording is new to this board
+  }
+
+  /** Fingerprint of the layouts of the components and clusters (session file). */
+  private partsLayout(): string {
+    return fingerprint([this.parts, ...this.clusters].map((x) => schemaText(this.snap.writer.schema(x))).join('\n\n'));
   }
 
   // ------------------------------------------------------------ snapshots
@@ -1670,7 +1738,7 @@ export class Board {
     return {
       timeNs: this.time,
       chips: this.chips.map((c) => c.saveState()),
-      components: this.components.map((c) => c.saveState()),
+      components: this.components.map((c) => (c instanceof Button ? c.drv.saveState() : isBehaviour(c) ? null : describeState(c))),
       clusters: this.clusters.map((k) => k.saveState({ histories: true })),
       stimuli,
     };
@@ -1682,7 +1750,10 @@ export class Board {
    */
   loadState(s: BoardSnapshot): void {
     this.chips.forEach((c, i) => c.loadState(s.chips[i]!));
-    this.components.forEach((c, i) => c.loadState(s.components[i]));
+    this.components.forEach((c, i) => {
+      if (c instanceof Button) c.drv.loadState(s.components[i] as Parameters<BoundaryDriver['loadState']>[0]);
+      else if (!isBehaviour(c)) applyState(c, s.components[i]);
+    });
     this.clusters.forEach((k, i) => k.loadState(s.clusters[i]!));
     for (const [k, d] of this.stimuli) {
       const st = s.stimuli[k];
@@ -1690,15 +1761,21 @@ export class Board {
       else d.history.clear();
     }
     this.time = s.timeNs;
-    this.phase = null;
+    this.dropPhase();
     // the recording does not reach across a restored snapshot: it starts anew at the next run
-    this.checkpoints.length = 0;
+    this.setNear(null);
+    this.checkpoints.clear();
     this.journalPos = this.journal.length;
     this.cut = { timeNs: s.timeNs, index: -1 };
     this.hwCut = this.cut;
     this.deliveredNs = Math.max(this.deliveredNs, 0);
   }
 }
+
+/** First window (cycles before the present) in which a reverse step looks for the last two steps of the chip; it grows 8 × until they are in it. */
+const FIRST_WINDOW_CYCLES = 64;
+/** How far (cycles) before such a window a reverse step leaves the checkpoint `near` for the next reverse steps. */
+const NEAR_CYCLES = 8192;
 
 /** An input without the stamp that `record` adds (`timeNs`, `cutIndex`). */
 type JournalBody = JournalEntry extends infer E ? (E extends unknown ? Omit<E, 'timeNs' | 'cutIndex'> : never) : never;
@@ -1713,8 +1790,12 @@ function batchEndFor(cut: Cut): number {
   return cut.index >= 0 ? cut.timeNs + 1 : cut.timeNs;
 }
 
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
+/** `start.state` of a session file: the packed state of the board (§7.4, docs/SESSION.md). */
+interface SessionStart {
+  readonly chips: ReadonlyArray<{ readonly ram: Uint8Array; readonly flash: Uint8Array; readonly state: Uint8Array; readonly warnings: readonly WarningRecord[] }>;
+  readonly clusters: readonly Uint8Array[];
+  readonly parts: Uint8Array;
+  readonly partsLayout: string;
+  readonly stimuli: readonly string[];
+  readonly partWarnings: readonly WarningRecord[];
 }

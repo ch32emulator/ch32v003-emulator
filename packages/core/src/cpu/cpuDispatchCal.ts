@@ -85,7 +85,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
 
     let opv = opA[ci]!;
     if (opv === 0 || opv > 127) {
-      if (opv === 0) {
+      if (opv === 0 || opv === 128) { // not decoded (128: and not written since the last snapshot, `DecodeCache`)
         cpu.pc = pc;
         cpu.cycles = cycles;
         if (!cpu.decodeMiss(pc, ci)) {
@@ -483,7 +483,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
       }
 
       // --------------------------------------------------------- stores
-      // A store into SRAM drops the decoded entries it may overlap: [off−2, off+w)
+      // A store into SRAM drops the decoded entries it may overlap (a dropped entry also says that its page changed, `DecodeCache.takeWritten`): [off−2, off+w)
       // aligned to 2 (ZADANI.md §5.6): entries e−1 … e+(w>>1) where e = FLASH_ENTRIES + (off >> 1).
       case 16: { // SB
         const a = (regs[rs1A[ci]!]! + immA[ci]!) | 0;

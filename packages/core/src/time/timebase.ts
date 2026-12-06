@@ -8,6 +8,8 @@
 // BigInt: quotient/remainder split plus a long division in base 1000 (every
 // intermediate value stays below 10¹¹). Never used in the hot CPU loop (ZADANI.md §6.2).
 
+import type { StateArchive } from '../snapshot/state';
+
 /** Largest representable board time (2^53 − 1 ns). */
 export const MAX_TIME_NS = Number.MAX_SAFE_INTEGER;
 
@@ -44,6 +46,8 @@ export function scaleCyclesToNs(d: number, f: number): number {
 
 export class TimeBase {
   private segs: TimeSegment[];
+  /** The segments as a flat list for the snapshots (kept until they change: a snapshot is taken far more often). */
+  private flat: number[] | null = null;
 
   constructor(freqHz: number, startCycle = 0, startTimeNs = 0) {
     TimeBase.checkFreq(freqHz);
@@ -120,6 +124,7 @@ export class TimeBase {
     TimeBase.checkFreq(freqHz);
     const cur = this.current;
     if (freqHz === cur.freqHz) return;
+    this.flat = null;
     if (c < cur.startCycle) throw new RangeError('frequency change before the start of the current segment');
     const startTimeNs = c === cur.startCycle ? cur.startTimeNs : this.timeOf(c);
     if (c === cur.startCycle) this.segs[this.segs.length - 1] = { startCycle: c, startTimeNs, freqHz };
@@ -130,7 +135,17 @@ export class TimeBase {
   trimBefore(cycle: number): void {
     let keep = 0;
     for (let i = 0; i < this.segs.length - 1; i++) if (this.segs[i + 1]!.startCycle <= cycle) keep = i + 1;
-    if (keep > 0) this.segs = this.segs.slice(keep);
+    if (keep === 0) return;
+    this.segs = this.segs.slice(keep);
+    this.flat = null;
+  }
+
+  visitState(a: StateArchive): void {
+    const flat = a.list('segments', a.loading ? [] : (this.flat ??= this.segs.flatMap((x) => [x.startCycle, x.startTimeNs, x.freqHz])));
+    if (!a.loading) return;
+    const segs: TimeSegment[] = [];
+    for (let i = 0; i < flat.length; i += 3) segs.push({ startCycle: flat[i]!, startTimeNs: flat[i + 1]!, freqHz: flat[i + 2]! });
+    this.loadState(segs);
   }
 
   saveState(): TimeSegment[] {
@@ -140,5 +155,6 @@ export class TimeBase {
   loadState(state: readonly TimeSegment[]): void {
     if (state.length === 0) throw new Error('empty time base state');
     this.segs = state.map((x) => ({ ...x }));
+    this.flat = null;
   }
 }

@@ -11,8 +11,14 @@ export const CACHE_ENTRIES = FLASH_ENTRIES + RAM_ENTRIES;
 export const BP_FLAG = 0x80;
 
 export class DecodeCache {
-  /** Operation code (`Op`), 0 = not decoded; `| BP_FLAG` when a breakpoint is set. */
+  /** Operation code (`Op`), 0 or 0x80 = not decoded (see below); `| BP_FLAG` when a breakpoint is set. */
   readonly op = new Uint8Array(CACHE_ENTRIES);
+  /**
+   * An entry without a decoded instruction (the low 7 bits are 0) in SRAM says whether the halfword was written since the last snapshot:
+   * 0 = dropped by a write (every write drops the entries it overlaps), 0x80 = not written since `DecodeCache.takeWritten` looked. The fast
+   * path of the CPU thus marks the changed pages of the snapshots (§7.1) without computing anything new.
+   */
+  private readonly opWords = new Uint32Array(this.op.buffer);
   readonly rd = new Uint8Array(CACHE_ENTRIES);
   readonly rs1 = new Uint8Array(CACHE_ENTRIES);
   readonly rs2 = new Uint8Array(CACHE_ENTRIES);
@@ -25,6 +31,27 @@ export class DecodeCache {
   readonly cyc2 = new Uint16Array(CACHE_ENTRIES);
   /** Breakpoints survive invalidation (they belong to the address, not the code). */
   readonly bp = new Uint8Array(CACHE_ENTRIES);
+
+  /**
+   * Was anything written into the SRAM bytes [`off`, `off + len`) since the last call (`len` a multiple of 8)? May say yes for a write next
+   * to the range or for dropped entries without a write; never no after a write. (An entry decoded again after a write is reported by
+   * `Cpu.decodeMiss`.)
+   */
+  takeWritten(off: number, len: number): boolean {
+    const w = this.opWords;
+    const from = (FLASH_ENTRIES + (off >> 1)) >> 2;
+    const to = from + (len >> 3);
+    let written = false;
+    for (let i = from; i < to; i++) {
+      const v = w[i]!;
+      // the high bit of every byte that is 0 (and only then: bytes are 0, 0x80 or an operation below 0x80, with or without the high bit)
+      const zero = ~(((v & 0x7f7f7f7f) + 0x7f7f7f7f) | v) & 0x80808080;
+      if (zero === 0) continue;
+      w[i] = v | zero;
+      written = true;
+    }
+    return written;
+  }
 
   /** Drop all decoded entries (breakpoints are kept). */
   clear(): void {

@@ -10,6 +10,7 @@ import type { ChipContext } from './context';
 import { AF_HIGH_Z } from './gpio';
 import type { Gpio } from './gpio';
 import type { Rcc } from './rcc';
+import type { StateArchive } from '../snapshot/state';
 
 /** The edges of the MCO net handed out by one call of `forEachChange` (the picture of the logic analyzer needs far fewer, a longer window is cut here). */
 export const MAX_EDGES = 200_000;
@@ -27,7 +28,7 @@ export class McoDriver implements NetDriver {
   readonly name: string;
   /** Segments in time order (the history of this driver, kept in the snapshot of the chip). */
   segments: Segment[] = [];
-  /** `NetSet.truncateSource` cuts a driver that has a `history`: the model has none, the snapshot restores the list. */
+  /** `NetSet.moveSource` moves a driver that has a `history`: the model has none, the snapshot restores the list. */
   constructor(
     private readonly ctx: ChipContext,
     readonly source: number,
@@ -128,11 +129,6 @@ export class McoDriver implements NetDriver {
   }
 }
 
-export interface McoState {
-  segments: Array<{ t0: number; seq: number; hz: number }>;
-  attached: boolean;
-}
-
 export class Mco {
   private driver: McoDriver | null = null;
   private lastHz = -1;
@@ -188,18 +184,19 @@ export class Mco {
     }
   }
 
-  saveState(): McoState {
-    return { segments: this.driver === null ? [] : this.driver.segments.map((s) => ({ ...s })), attached: this.driver !== null };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as McoState;
-    if (s.attached && this.driver === null) {
+  visitState(a: StateArchive): void {
+    const attached = a.bool('attached', this.driver !== null);
+    const flat = a.list('segments', a.loading || this.driver === null ? [] : this.driver.segments.flatMap((s) => [s.t0, s.seq, s.hz]));
+    if (!a.loading) return;
+    if (attached && this.driver === null) {
       this.net = this.ctx.nets.pinNet(this.ctx.index, `PC${Mco.PIN}`);
       this.driver = new McoDriver(this.ctx, this.ctx.index);
       this.ctx.nets.attach(this.net, this.driver);
     }
-    if (this.driver !== null) this.driver.segments = s.segments.map((x) => ({ ...x }));
+    if (this.driver !== null) {
+      this.driver.segments = [];
+      for (let i = 0; i < flat.length; i += 3) this.driver.segments.push({ t0: flat[i]!, seq: flat[i + 1]!, hz: flat[i + 2]! });
+    }
     this.lastHz = this.driver !== null && this.driver.segments.length > 0 ? this.driver.segments[this.driver.segments.length - 1]!.hz : -1;
   }
 }

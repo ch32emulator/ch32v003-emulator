@@ -2,7 +2,6 @@
 // waveform generator. I2C/SPI devices (M13) and the analog source (M12) will implement the same `Component`.
 import { BoundaryDriver, ConstantDriver, WaveformDriver } from '../nets/drivers';
 import { Drive } from '../nets/history';
-import type { HistoryState } from '../nets/history';
 import type { NetDriver } from '../nets/driver';
 import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './component';
 import { AnalogSource } from './analog';
@@ -10,6 +9,7 @@ import { ClusterDriver } from './cluster';
 import { Eeprom24c02, I2cGenericDevice, I2cMaster, Ssd1306I2c } from './i2cdev';
 import { SpiGenericDevice, SpiMaster, Ssd1306Spi } from './spidev';
 import type { Behaviour, BehaviourHost } from './cluster';
+import type { StateArchive } from '../snapshot/state';
 
 function str(spec: ComponentSpec, key: string, fallback: string): string {
   const v = spec[key];
@@ -42,10 +42,7 @@ export class PullResistor implements Component {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { ohms: this.ohms } };
   }
-  saveState(): unknown {
-    return null;
-  }
-  loadState(): void {}
+  visitState(): void {} // no state
 }
 
 /**
@@ -77,11 +74,8 @@ export class Button implements Component {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { pressed: this.pressed, to: this.to } };
   }
-  saveState(): unknown {
-    return this.drv.saveState();
-  }
-  loadState(s: unknown): void {
-    this.drv.loadState(s as HistoryState & { seq?: number });
+  visitState(a: StateArchive): void {
+    this.drv.visitState(a);
   }
 }
 
@@ -99,10 +93,7 @@ export class Led implements Component {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { color: this.color } };
   }
-  saveState(): unknown {
-    return null;
-  }
-  loadState(): void {}
+  visitState(): void {} // no state
 }
 
 /**
@@ -185,10 +176,7 @@ export class Generator implements Component {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { waveform: this.desc } };
   }
-  saveState(): unknown {
-    return null; // a pure function of time: no state
-  }
-  loadState(): void {}
+  visitState(): void {} // a pure function of time: no state
 }
 
 /**
@@ -231,14 +219,7 @@ export class Gate implements Behaviour {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { fn: this.invert ? 'not' : 'buf', delayNs: this.delayNs } };
   }
-  saveBehaviour(): unknown {
-    return null;
-  }
-  loadBehaviour(): void {}
-  saveState(): unknown {
-    return null; // the cluster saves the state (Board.saveState → clusters)
-  }
-  loadState(): void {}
+  visitState(): void {} // its events are part of the state of the cluster
 }
 
 /** Create a component from its `board.json` entry. */

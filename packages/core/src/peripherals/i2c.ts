@@ -29,6 +29,7 @@ import type { Afio } from './afio';
 import type { Gpio, PortName } from './gpio';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
+import type { StateArchive } from '../snapshot/state';
 
 // CTLR1 (TRM 13.11.1)
 const PE = 1 << 0;
@@ -146,18 +147,6 @@ const enum S {
   RX = 3,
   TX = 4,
   IGNORE = 5,
-}
-
-export interface I2cState {
-  readonly regs: number[];
-  readonly sr1Seen: number;
-  readonly rxDr: number;
-  readonly txDr: number;
-  readonly txFull: boolean;
-  readonly m: number[];
-  readonly d: number[];
-  readonly irq: boolean[];
-  readonly remap: number;
 }
 
 export class I2c extends Peripheral32 implements SensitiveSource {
@@ -1355,58 +1344,49 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.claimPins(remap, 1);
   }
 
-  saveState(): I2cState {
-    return {
-      regs: [this.ctlr1, this.ctlr2, this.oaddr1, this.oaddr2, this.star1, this.star2, this.ckcfgr],
-      sr1Seen: this.sr1Seen,
-      rxDr: this.rxDr,
-      txDr: this.txDr,
-      txFull: this.txFull,
-      m: [this.mPhase, this.mByte, this.mBit, this.mTx ? 1 : 0, this.mWhat, this.mAck, this.mWait, this.mRxPending ? 1 : 0, this.mRxByte, this.m10Done ? 1 : 0],
-      d: [this.dOn, this.scanNs, this.scl, this.sda, this.busy ? 1 : 0, this.sState, this.sBit, this.sShift, this.sTxShift, this.sAck ? 1 : 0, this.sNack ? 1 : 0, this.sMatch, this.sStretch ? 1 : 0, this.sRxPending ? 1 : 0, this.sHeld, this.dOwn ? 1 : 0, this.dFresh ? 1 : 0],
-      irq: [this.irqEv, this.irqEr],
-      remap: this.remap,
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as I2cState;
-    [this.ctlr1, this.ctlr2, this.oaddr1, this.oaddr2, this.star1, this.star2, this.ckcfgr] = s.regs as [number, number, number, number, number, number, number];
-    this.sr1Seen = s.sr1Seen;
-    this.rxDr = s.rxDr;
-    this.txDr = s.txDr;
-    this.txFull = s.txFull;
-    const m = s.m;
-    this.mPhase = m[0]!;
-    this.mByte = m[1]!;
-    this.mBit = m[2]!;
-    this.mTx = m[3] === 1;
-    this.mWhat = m[4]!;
-    this.mAck = m[5]!;
-    this.mWait = m[6]!;
-    this.mRxPending = m[7] === 1;
-    this.mRxByte = m[8]!;
-    this.m10Done = m[9] === 1;
-    const d = s.d;
-    this.dOn = d[0]!;
-    this.scanNs = d[1]!;
-    this.scl = d[2]!;
-    this.sda = d[3]!;
-    this.busy = d[4] === 1;
-    this.sState = d[5]!;
-    this.sBit = d[6]!;
-    this.sShift = d[7]!;
-    this.sTxShift = d[8]!;
-    this.sAck = d[9] === 1;
-    this.sNack = d[10] === 1;
-    this.sMatch = d[11]!;
-    this.sStretch = d[12] === 1;
-    this.sRxPending = d[13] === 1;
-    this.sHeld = d[14] ?? 0;
-    this.dOwn = d[15] === 1;
-    this.dFresh = d[16] === 1;
-    this.irqEv = s.irq[0]!;
-    this.irqEr = s.irq[1]!;
-    this.remap = s.remap;
+  visitState(a: StateArchive): void {
+    this.ctlr1 = a.num('ctlr1', this.ctlr1);
+    this.ctlr2 = a.num('ctlr2', this.ctlr2);
+    this.oaddr1 = a.num('oaddr1', this.oaddr1);
+    this.oaddr2 = a.num('oaddr2', this.oaddr2);
+    this.star1 = a.num('star1', this.star1);
+    this.star2 = a.num('star2', this.star2);
+    this.ckcfgr = a.num('ckcfgr', this.ckcfgr);
+    this.sr1Seen = a.num('sr1Seen', this.sr1Seen);
+    this.rxDr = a.num('rxDr', this.rxDr);
+    this.txDr = a.num('txDr', this.txDr);
+    this.txFull = a.bool('txFull', this.txFull);
+    // master
+    this.mByte = a.num('mByte', this.mByte);
+    this.mRxByte = a.num('mRxByte', this.mRxByte);
+    this.mPhase = a.i8('mPhase', this.mPhase);
+    this.mBit = a.i8('mBit', this.mBit);
+    this.mWhat = a.i8('mWhat', this.mWhat);
+    this.mAck = a.i8('mAck', this.mAck);
+    this.mWait = a.i8('mWait', this.mWait);
+    this.mTx = a.bool('mTx', this.mTx);
+    this.mRxPending = a.bool('mRxPending', this.mRxPending);
+    this.m10Done = a.bool('m10Done', this.m10Done);
+    // slave and the monitor of the bus
+    this.scanNs = a.num('scanNs', this.scanNs);
+    this.sShift = a.num('sShift', this.sShift);
+    this.sTxShift = a.num('sTxShift', this.sTxShift);
+    this.sMatch = a.num('sMatch', this.sMatch);
+    this.sHeld = a.num('sHeld', this.sHeld);
+    this.dOn = a.i8('dOn', this.dOn);
+    this.scl = a.i8('scl', this.scl);
+    this.sda = a.i8('sda', this.sda);
+    this.sState = a.i8('sState', this.sState);
+    this.sBit = a.i8('sBit', this.sBit);
+    this.busy = a.bool('busy', this.busy);
+    this.sAck = a.bool('sAck', this.sAck);
+    this.sNack = a.bool('sNack', this.sNack);
+    this.sStretch = a.bool('sStretch', this.sStretch);
+    this.sRxPending = a.bool('sRxPending', this.sRxPending);
+    this.dOwn = a.bool('dOwn', this.dOwn);
+    this.dFresh = a.bool('dFresh', this.dFresh);
+    this.irqEv = a.bool('irqEv', this.irqEv);
+    this.irqEr = a.bool('irqEr', this.irqEr);
+    this.remap = a.u8('remap', this.remap);
   }
 }

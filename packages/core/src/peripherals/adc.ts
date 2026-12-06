@@ -19,6 +19,7 @@ import type { ChipContext } from './context';
 import type { Dma } from './dma';
 import type { Pfic } from './pfic';
 import type { PortName } from './gpio';
+import type { StateArchive } from '../snapshot/state';
 
 // STATR
 const AWD = 1;
@@ -65,15 +66,6 @@ function adcDivider(code: number): number {
   const base = [2, 4, 6, 8][(code >>> 3) & 3]!;
   const lo = code & 7;
   return lo < 4 ? base : base << (lo - 3);
-}
-
-export interface AdcState {
-  statr: number; ctlr1: number; ctlr2: number; samptr1: number; samptr2: number; iofr: number[]; wdhtr: number; wdltr: number;
-  rsqr1: number; rsqr2: number; rsqr3: number; isqr: number; idatar: number[]; rdatar: number; dlyr: number;
-  /** 0 idle, 1 regular conversion running, 2 injected conversion running */
-  busy: number; startCycle: number; convChannel: number; convSample: number;
-  regActive: boolean; regIdx: number; regLeft: number; injPending: boolean; injActive: boolean; injIdx: number; injLeft: number; injAfterReg: boolean;
-  stableAt: number; irqHigh: number; calRst: number; cal: number;
 }
 
 export class Adc extends Peripheral32 {
@@ -389,21 +381,37 @@ export class Adc extends Peripheral32 {
     this.ctx.sched.cancel(EventKind.ADC_CAL_DONE);
   }
 
-  saveState(): AdcState {
-    return {
-      statr: this.statr, ctlr1: this.ctlr1, ctlr2: this.ctlr2, samptr1: this.samptr1, samptr2: this.samptr2, iofr: [...this.iofr], wdhtr: this.wdhtr, wdltr: this.wdltr,
-      rsqr1: this.rsqr1, rsqr2: this.rsqr2, rsqr3: this.rsqr3, isqr: this.isqr, idatar: [...this.idatar], rdatar: this.rdatar, dlyr: this.dlyr,
-      busy: this.busy, startCycle: this.startCycle, convChannel: this.convChannel, convSample: this.convSample, regActive: this.regActive, regIdx: this.regIdx, regLeft: this.regLeft,
-      injPending: this.injPending, injActive: this.injActive, injIdx: this.injIdx, injLeft: this.injLeft, injAfterReg: this.injAfterReg, stableAt: this.stableAt, irqHigh: this.irqHigh, calRst: this.calRst, cal: this.cal,
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as AdcState;
-    this.statr = s.statr; this.ctlr1 = s.ctlr1; this.ctlr2 = s.ctlr2; this.samptr1 = s.samptr1; this.samptr2 = s.samptr2; this.wdhtr = s.wdhtr; this.wdltr = s.wdltr;
-    this.rsqr1 = s.rsqr1; this.rsqr2 = s.rsqr2; this.rsqr3 = s.rsqr3; this.isqr = s.isqr; this.rdatar = s.rdatar; this.dlyr = s.dlyr;
-    for (let i = 0; i < 4; i++) { this.iofr[i] = s.iofr[i]!; this.idatar[i] = s.idatar[i]!; }
-    this.busy = s.busy; this.startCycle = s.startCycle; this.convChannel = s.convChannel; this.convSample = s.convSample; this.regActive = s.regActive; this.regIdx = s.regIdx; this.regLeft = s.regLeft;
-    this.injPending = s.injPending; this.injActive = s.injActive; this.injIdx = s.injIdx; this.injLeft = s.injLeft; this.injAfterReg = s.injAfterReg; this.stableAt = s.stableAt; this.irqHigh = s.irqHigh; this.calRst = s.calRst; this.cal = s.cal;
+  visitState(a: StateArchive): void {
+    this.statr = a.num('statr', this.statr);
+    this.ctlr1 = a.num('ctlr1', this.ctlr1);
+    this.ctlr2 = a.num('ctlr2', this.ctlr2);
+    this.samptr1 = a.num('samptr1', this.samptr1);
+    this.samptr2 = a.num('samptr2', this.samptr2);
+    this.wdhtr = a.num('wdhtr', this.wdhtr);
+    this.wdltr = a.num('wdltr', this.wdltr);
+    this.rsqr1 = a.num('rsqr1', this.rsqr1);
+    this.rsqr2 = a.num('rsqr2', this.rsqr2);
+    this.rsqr3 = a.num('rsqr3', this.rsqr3);
+    this.isqr = a.num('isqr', this.isqr);
+    this.rdatar = a.num('rdatar', this.rdatar);
+    this.dlyr = a.num('dlyr', this.dlyr);
+    a.f64s('iofr', this.iofr);
+    a.f64s('idatar', this.idatar);
+    this.startCycle = a.num('startCycle', this.startCycle);
+    this.convSample = a.num('convSample', this.convSample);
+    this.stableAt = a.num('stableAt', this.stableAt);
+    this.calRst = a.num('calRst', this.calRst);
+    this.cal = a.num('cal', this.cal);
+    this.busy = a.i8('busy', this.busy);
+    this.convChannel = a.i8('convChannel', this.convChannel);
+    this.regIdx = a.i8('regIdx', this.regIdx);
+    this.regLeft = a.i8('regLeft', this.regLeft);
+    this.injIdx = a.i8('injIdx', this.injIdx);
+    this.injLeft = a.i8('injLeft', this.injLeft);
+    this.irqHigh = a.i8('irqHigh', this.irqHigh);
+    this.regActive = a.bool('regActive', this.regActive);
+    this.injPending = a.bool('injPending', this.injPending);
+    this.injActive = a.bool('injActive', this.injActive);
+    this.injAfterReg = a.bool('injAfterReg', this.injAfterReg);
   }
 }

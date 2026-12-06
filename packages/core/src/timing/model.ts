@@ -3,25 +3,17 @@
 import { FLASH_SIZE, RAM_BASE, RAM_SIZE, Region, regionOf } from '../bus/memmap';
 import { OpClass } from '../cpu/ops';
 import { FETCH_RING, FETCH_RING_MASK, FS } from '../cpu/fetchslots';
+import { applyState, describeState } from '../snapshot/state';
+import type { StateArchive, StateObject, Stateful } from '../snapshot/state';
 import { TimingValues, timingTableHash } from './table';
 import type { TimingTable } from './table';
 
 export type TimingKind = 'instruction' | 'calibrated';
 
-export interface FetchState {
-  /** Scalar state, see `FS`. */
-  fs: number[];
-  arrive: number[];
-  consume: number[];
-}
+/** Readable state of a timing model (tests, debugging). */
+export type TimingModelState = StateObject;
 
-export interface TimingModelState {
-  readonly kind: TimingKind;
-  readonly latency: number;
-  readonly fetch: FetchState | null;
-}
-
-export interface TimingModel {
+export interface TimingModel extends Stateful {
   readonly kind: TimingKind;
   /** Fingerprint of the timing table; empty for the instruction model. */
   readonly tableHash: string;
@@ -81,6 +73,14 @@ export interface TimingModel {
   loadState(state: TimingModelState): void;
 }
 
+const KINDS: readonly TimingKind[] = ['instruction', 'calibrated'];
+
+/** A state belongs to one kind of model (the first field says which). */
+function checkKind(a: StateArchive, kind: TimingKind): void {
+  const k = a.u8('kind', KINDS.indexOf(kind));
+  if (KINDS[k] !== kind) throw new Error(`timing model mismatch: ${String(KINDS[k])} vs ${kind}`);
+}
+
 /** Instruction model: one cycle per instruction, the fastest reference (ZADANI.md §5.11.1). */
 export class InstructionTimingModel implements TimingModel {
   readonly kind = 'instruction' as const;
@@ -125,12 +125,15 @@ export class InstructionTimingModel implements TimingModel {
   setFlashLatency(latency: number): void {
     this.latency = latency;
   }
+  visitState(a: StateArchive): void {
+    checkKind(a, this.kind);
+    this.latency = a.num('latency', this.latency);
+  }
   saveState(): TimingModelState {
-    return { kind: this.kind, latency: this.latency, fetch: null };
+    return describeState(this);
   }
   loadState(state: TimingModelState): void {
-    if (state.kind !== this.kind) throw new Error(`timing model mismatch: ${state.kind} vs ${this.kind}`);
-    this.latency = state.latency;
+    applyState(this, state);
   }
 }
 
@@ -332,25 +335,20 @@ export class CalibratedTimingModel implements TimingModel {
     this.consumeRing.fill(0);
   }
 
+  visitState(a: StateArchive): void {
+    checkKind(a, this.kind);
+    const latency = a.num('latency', this.latency);
+    if (a.loading) this.setFlashLatency(latency);
+    a.f64s('fs', this.fs);
+    a.f64s('arrive', this.arriveRing);
+    a.f64s('consume', this.consumeRing);
+  }
+
   saveState(): TimingModelState {
-    return {
-      kind: this.kind,
-      latency: this.latency,
-      fetch: {
-        fs: Array.from(this.fs),
-        arrive: Array.from(this.arriveRing),
-        consume: Array.from(this.consumeRing),
-      },
-    };
+    return describeState(this);
   }
 
   loadState(state: TimingModelState): void {
-    if (state.kind !== this.kind) throw new Error(`timing model mismatch: ${state.kind} vs ${this.kind}`);
-    this.setFlashLatency(state.latency);
-    const f = state.fetch;
-    if (f === null) throw new Error('calibrated timing model state without fetch state');
-    this.fs.set(f.fs);
-    this.arriveRing.set(f.arrive);
-    this.consumeRing.set(f.consume);
+    applyState(this, state);
   }
 }

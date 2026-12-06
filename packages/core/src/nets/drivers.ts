@@ -4,6 +4,7 @@
 import type { NetDriver } from './driver';
 import { Drive, History, compareKeys } from './history';
 import type { HistoryState } from './history';
+import type { StateArchive } from '../snapshot/state';
 
 /** How a chip tells the nets how far it has come: the key of its next net access (§6.2). */
 export interface ChipProgress {
@@ -101,10 +102,30 @@ export class BoundaryDriver extends HistoryDriver {
   coveredUntilNs(): number {
     return this.batchEnd();
   }
-  /** Forget everything (a restore to a time before the driver was used). */
+  /** A restore to a time before the driver was used. */
   reset(): void {
-    this.history.clear();
+    this.history.moveToSeq(0);
     this.seq = 0;
+  }
+  /**
+   * The state without the history: going back drops the changes made later (order `seq` and above); a driver that does not have the
+   * history (a session on a new board, §7.4) gets the present state as one change.
+   */
+  visitState(a: StateArchive): void {
+    const [seq, state, lastNs] = this.pack();
+    const q = a.num('seq', seq);
+    const st = a.num('state', state);
+    const t = a.num('lastNs', lastNs);
+    if (a.loading) this.unpack(q, st, t);
+  }
+  /** Order of the next change, the present state and the time of the last change. */
+  pack(): [number, number, number] {
+    return [this.seq, this.state, this.history.lastKey()?.[0] ?? 0];
+  }
+  unpack(seq: number, state: number, lastNs: number): void {
+    this.seq = seq;
+    this.history.moveToSeq(seq);
+    if (this.history.last !== state) this.history.append(lastNs, this.source, seq - 1, state);
   }
   override saveState(): HistoryState & { seq: number } {
     return { ...this.history.saveState(), seq: this.seq };

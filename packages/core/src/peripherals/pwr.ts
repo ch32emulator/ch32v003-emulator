@@ -23,6 +23,7 @@ import type { Exti } from './exti';
 import type { FlashRegs } from './flashreg';
 import type { Pfic } from './pfic';
 import type { Rcc } from './rcc';
+import type { StateArchive } from '../snapshot/state';
 
 const PDDS = 1 << 1;
 const PVDE = 1 << 4;
@@ -42,17 +43,6 @@ const PVD_THRESHOLDS: ReadonlyArray<readonly [number, number]> = [
 ];
 /** AWUPSC code → divider (TRM 2.4.5). */
 const AWU_DIVIDER = [1, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 0x2800, 0xf000] as const;
-
-export interface PwrState {
-  ctlr: number;
-  awucsr: number;
-  awuwr: number;
-  awupsc: number;
-  pvd: boolean;
-  /** Board time (ns) of the next AWU event, −1: none; and the time the counter was started (the phase). */
-  awuNextNs: number;
-  awuStartNs: number;
-}
 
 export class Pwr extends Peripheral32 {
   readonly name = 'PWR';
@@ -240,18 +230,13 @@ export class Pwr extends Peripheral32 {
     this.awuNextNs = Infinity;
   }
 
-  saveState(): PwrState {
-    return { ctlr: this.ctlr, awucsr: this.awucsr, awuwr: this.awuwr, awupsc: this.awupsc, pvd: this.pvd, awuNextNs: this.awuNextNs === Infinity ? -1 : this.awuNextNs, awuStartNs: this.awuStartNs };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as PwrState;
-    this.ctlr = s.ctlr;
-    this.awucsr = s.awucsr;
-    this.awuwr = s.awuwr;
-    this.awupsc = s.awupsc;
-    this.pvd = s.pvd;
-    this.awuNextNs = s.awuNextNs < 0 ? Infinity : s.awuNextNs;
-    this.awuStartNs = s.awuStartNs;
+  visitState(a: StateArchive): void {
+    this.ctlr = a.num('ctlr', this.ctlr);
+    this.awucsr = a.num('awucsr', this.awucsr);
+    this.awuwr = a.num('awuwr', this.awuwr);
+    this.awupsc = a.num('awupsc', this.awupsc);
+    this.awuNextNs = a.num('awuNextNs', this.awuNextNs);
+    this.awuStartNs = a.num('awuStartNs', this.awuStartNs);
+    this.pvd = a.bool('pvd', this.pvd);
   }
 }

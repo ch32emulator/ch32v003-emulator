@@ -11,20 +11,13 @@ import type { Peripheral } from '../bus/peripheral';
 import { EventKind, Irq } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
+import type { StateArchive } from '../snapshot/state';
 
 const STE = 1;
 const STIE = 2;
 const STCLK = 4;
 const STRE = 8;
 const SWIE = 0x80000000;
-
-export interface SysTickState {
-  ctlr: number;
-  sr: number;
-  cmp: number;
-  baseCnt: number;
-  baseCycle: number;
-}
 
 export class SysTick implements Peripheral {
   readonly name = 'SysTick';
@@ -172,17 +165,12 @@ export class SysTick implements Peripheral {
     this.write32(w, ((this.peek32(w) & ~(0xff << sh)) | ((v & 0xff) << sh)) >>> 0);
   }
 
-  saveState(): SysTickState {
-    return { ctlr: this.ctlr, sr: this.sr, cmp: this.cmp, baseCnt: this.baseCnt, baseCycle: this.baseCycle };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as SysTickState;
-    this.ctlr = s.ctlr;
-    this.sr = s.sr;
-    this.cmp = s.cmp;
-    this.baseCnt = s.baseCnt;
-    this.baseCycle = s.baseCycle;
+  visitState(a: StateArchive): void {
+    this.ctlr = a.num('ctlr', this.ctlr);
+    this.sr = a.num('sr', this.sr);
+    this.cmp = a.num('cmp', this.cmp);
+    this.baseCnt = a.num('baseCnt', this.baseCnt);
+    this.baseCycle = a.num('baseCycle', this.baseCycle);
     // scheduler events are restored with the scheduler state, nothing to re-plan
   }
 }

@@ -116,7 +116,8 @@ describe('session file', () => {
   }, 300_000);
 
   it('a session that starts later than the board did (the older checkpoints were thinned out) replays from there', () => {
-    const board = new Board({ ...CONFIG, reverse: { intervalNs: 10 * MS, budgetBytes: 150_000 } });
+    // (the budget holds the flash images and a few checkpoints only: since M19 150 kB would keep the whole run)
+    const board = new Board({ ...CONFIG, reverse: { intervalNs: 10 * MS, budgetBytes: 75_000 } });
     for (const [id, elf] of Object.entries(FW)) board.loadElf(id, firmware(elf));
     drive(board);
     const tl = board.timeline();

@@ -9,6 +9,7 @@
 // The block is non-volatile: it survives resets and power cycles and is part of the snapshot of the chip.
 import type { Peripheral } from '../bus/peripheral';
 import type { ChipContext } from './context';
+import type { StateArchive } from '../snapshot/state';
 
 export const OB_BASE = 0x1fff_f800;
 export const OB_SIZE = 0x40;
@@ -40,10 +41,6 @@ export interface LoadedOptions {
 }
 
 export const OPTION_DEFAULTS = { rdpr: 0xa5, user: 0x1f, data0: 0xff, data1: 0xff, wrpr: 0xffff_ffff } as const;
-
-export interface OptionBytesState {
-  readonly bytes: number[];
-}
 
 export class OptionBytes implements Peripheral {
   readonly name = 'OPTION';
@@ -140,12 +137,8 @@ export class OptionBytes implements Peripheral {
   reset(): void {
     // non-volatile: nothing happens at a reset (the controller reloads its registers, `FlashRegs.reset`)
   }
-  saveState(): OptionBytesState {
-    return { bytes: Array.from(this.bytes) };
-  }
-  loadState(state: unknown): void {
-    const s = state as OptionBytesState;
-    this.bytes.set(s.bytes);
+  visitState(a: StateArchive): void {
+    a.u8s('bytes', this.bytes);
   }
 }
 
@@ -191,8 +184,5 @@ export class SystemFlash implements Peripheral {
     this.ignored(off);
   }
   reset(): void {}
-  saveState(): unknown {
-    return null;
-  }
-  loadState(): void {}
+  visitState(): void {} // constant content
 }

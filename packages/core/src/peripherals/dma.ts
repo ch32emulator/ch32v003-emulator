@@ -19,6 +19,7 @@ import { Peripheral32 } from '../bus/peripheral';
 import { EventKind, Irq } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
+import type { StateArchive } from '../snapshot/state';
 
 const CHANNELS = 7;
 const EN = 1 << 0;
@@ -35,20 +36,6 @@ const GIF = 1;
 const TCIF = 2;
 const HTIF = 4;
 const TEIF = 8;
-
-export interface DmaState {
-  intfr: number;
-  cfgr: number[];
-  cntr: number[];
-  paddr: number[];
-  maddr: number[];
-  curP: number[];
-  curM: number[];
-  curN: number[];
-  pending: number[];
-  busyUntil: number;
-  high: number[];
-}
 
 export class Dma extends Peripheral32 {
   readonly name = 'DMA1';
@@ -292,17 +279,17 @@ export class Dma extends Peripheral32 {
     this.ctx.sched.cancel(EventKind.DMA_RUN);
   }
 
-  saveState(): DmaState {
-    return { intfr: this.intfr, cfgr: [...this.cfgr], cntr: [...this.cntr], paddr: [...this.paddr], maddr: [...this.maddr], curP: [...this.curP], curM: [...this.curM], curN: [...this.curN], pending: [...this.pending], busyUntil: this.busyUntil, high: [...this.high] };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as DmaState;
-    this.intfr = s.intfr;
-    for (let i = 0; i < CHANNELS; i++) {
-      this.cfgr[i] = s.cfgr[i]!; this.cntr[i] = s.cntr[i]!; this.paddr[i] = s.paddr[i]!; this.maddr[i] = s.maddr[i]!;
-      this.curP[i] = s.curP[i]!; this.curM[i] = s.curM[i]!; this.curN[i] = s.curN[i]!; this.pending[i] = s.pending[i]!; this.high[i] = s.high[i]!;
-    }
-    this.busyUntil = s.busyUntil;
+  visitState(a: StateArchive): void {
+    this.intfr = a.num('intfr', this.intfr);
+    this.busyUntil = a.num('busyUntil', this.busyUntil);
+    a.f64s('cfgr', this.cfgr);
+    a.f64s('cntr', this.cntr);
+    a.f64s('paddr', this.paddr);
+    a.f64s('maddr', this.maddr);
+    a.f64s('curP', this.curP);
+    a.f64s('curM', this.curM);
+    a.f64s('curN', this.curN);
+    a.f64s('pending', this.pending);
+    a.u8s('high', this.high);
   }
 }

@@ -9,6 +9,7 @@ import { Peripheral32 } from '../bus/peripheral';
 import { EventKind, Irq } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
+import type { StateArchive } from '../snapshot/state';
 
 /**
  * RCC_CFGR0 reset value. ZADANI.md §5.8/§6.2/§8.1 state 0x00000020 (HPRE = 0010: HSI/3 = 8 MHz
@@ -65,21 +66,6 @@ export const DEFAULT_CLOCK: ClockConfig = {
   pllStartupNs: 100_000,
   lsiStartupNs: 80_000,
 };
-
-export interface RccState {
-  ctlr: number;
-  cfgr0: number;
-  intr: number;
-  apb2prstr: number;
-  apb1prstr: number;
-  ahbpcenr: number;
-  apb2pcenr: number;
-  apb1pcenr: number;
-  rstsckr: number;
-  readyAt: { hsi: number; hse: number; pll: number; lsi: number };
-  hclk: number;
-  lsiForced?: boolean;
-}
 
 const NOT_PENDING = -1;
 
@@ -444,36 +430,21 @@ export class Rcc extends Peripheral32 {
     this.applyHclk();
   }
 
-  saveState(): RccState {
-    return {
-      ctlr: this.ctlr,
-      cfgr0: this.cfgr0,
-      intr: this.intr,
-      apb2prstr: this.apb2prstr,
-      apb1prstr: this.apb1prstr,
-      ahbpcenr: this.ahbpcenr,
-      apb2pcenr: this.apb2pcenr,
-      apb1pcenr: this.apb1pcenr,
-      rstsckr: this.rstsckr,
-      readyAt: { ...this.readyAt },
-      hclk: this.hclk,
-      lsiForced: this.lsiForced,
-    };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as RccState;
-    this.ctlr = s.ctlr;
-    this.cfgr0 = s.cfgr0;
-    this.intr = s.intr;
-    this.apb2prstr = s.apb2prstr;
-    this.apb1prstr = s.apb1prstr;
-    this.ahbpcenr = s.ahbpcenr;
-    this.apb2pcenr = s.apb2pcenr;
-    this.apb1pcenr = s.apb1pcenr;
-    this.rstsckr = s.rstsckr;
-    this.readyAt = { ...s.readyAt };
-    this.lsiForced = s.lsiForced ?? false;
-    this.hclk = s.hclk; // the time base is restored by the machine; events by the scheduler
+  visitState(a: StateArchive): void {
+    this.ctlr = a.num('ctlr', this.ctlr);
+    this.cfgr0 = a.num('cfgr0', this.cfgr0);
+    this.intr = a.num('intr', this.intr);
+    this.apb2prstr = a.num('apb2prstr', this.apb2prstr);
+    this.apb1prstr = a.num('apb1prstr', this.apb1prstr);
+    this.ahbpcenr = a.num('ahbpcenr', this.ahbpcenr);
+    this.apb2pcenr = a.num('apb2pcenr', this.apb2pcenr);
+    this.apb1pcenr = a.num('apb1pcenr', this.apb1pcenr);
+    this.rstsckr = a.num('rstsckr', this.rstsckr);
+    this.readyAt.hsi = a.num('hsiReadyAt', this.readyAt.hsi);
+    this.readyAt.hse = a.num('hseReadyAt', this.readyAt.hse);
+    this.readyAt.pll = a.num('pllReadyAt', this.readyAt.pll);
+    this.readyAt.lsi = a.num('lsiReadyAt', this.readyAt.lsi);
+    this.lsiForced = a.bool('lsiForced', this.lsiForced);
+    this.hclk = a.num('hclk', this.hclk); // the time base is restored by the machine; events by the scheduler
   }
 }

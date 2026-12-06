@@ -21,6 +21,10 @@ import { HistoryDriver } from '../nets/drivers';
 import type { HistoryState } from '../nets/history';
 import type { Net, NetSet } from '../nets/netset';
 import type { Component } from './component';
+import { StateImager } from '../snapshot/pages';
+import type { SnapshotContext, StateImage } from '../snapshot/pages';
+import { applyState, describeState } from '../snapshot/state';
+import type { StateArchive, StateObject } from '../snapshot/state';
 
 /** What a member sees and may do while it reacts (only inside `onNetChange`, `onEvent`, `start`). */
 export interface BehaviourHost {
@@ -53,9 +57,7 @@ export interface Behaviour extends Component {
    * sampled at them). A lower bound: smaller is always correct, only slower (§6.4).
    */
   reactionNs(terminal: string): number;
-  /** Internal state as plain data (the histories of the outputs are saved by the cluster). */
-  saveBehaviour(): unknown;
-  loadBehaviour(state: unknown): void;
+  // `visitState`: the internal state (the cluster saves it, with the events of the members)
 }
 
 export function isBehaviour(c: Component): c is Behaviour {
@@ -112,13 +114,9 @@ interface ClusterEvent {
   arg: number;
 }
 
+/** Readable state of a cluster (tests, debugging). */
 export interface ClusterState {
-  readonly doneNs: number;
-  readonly seq: number;
-  readonly started: boolean;
-  readonly events: ClusterEvent[];
-  readonly levels: number[];
-  readonly members: unknown[];
+  readonly state: StateObject;
   /** Histories of the outputs (`saveState({ histories: true })`); a rollback within a phase keeps them and truncates. */
   readonly histories?: HistoryState[];
 }
@@ -428,32 +426,37 @@ export class Cluster {
 
   // ------------------------------------------------------------------ state
 
+  visitState(a: StateArchive): void {
+    this.doneNs = a.num('doneNs', this.doneNs);
+    this.seq = a.num('seq', this.seq);
+    this.started = a.bool('started', this.started);
+    a.i8s('levels', this.levels);
+    this.members.forEach((m, k) => a.part(`member${k}`, m));
+    const flat = a.list('events', a.loading ? [] : this.events.flatMap((e) => [e.t, e.m, e.s, e.kind, e.arg]));
+    if (!a.loading) return;
+    this.events = [];
+    for (let i = 0; i < flat.length; i += 5) this.events.push({ t: flat[i]!, m: flat[i + 1]!, s: flat[i + 2]!, kind: flat[i + 3]!, arg: flat[i + 4]! });
+  }
+
   saveState(opts: { histories?: boolean } = {}): ClusterState {
-    return {
-      doneNs: this.doneNs,
-      seq: this.seq,
-      started: this.started,
-      events: this.events.map((e) => ({ ...e })),
-      levels: Array.from(this.levels),
-      members: this.members.map((m) => m.saveBehaviour()),
-      ...(opts.histories === true ? { histories: this.outputs.map((d) => d.history.saveState()) } : {}),
-    };
+    return { state: describeState(this), ...(opts.histories === true ? { histories: this.outputs.map((d) => d.history.saveState()) } : {}) };
   }
 
   loadState(s: ClusterState): void {
-    this.doneNs = s.doneNs;
-    this.seq = s.seq;
-    this.started = s.started;
-    this.events = s.events.map((e) => ({ ...e }));
-    this.levels = Int8Array.from(s.levels);
-    this.members.forEach((m, k) => m.loadBehaviour(s.members[k]));
+    applyState(this, s.state);
     if (s.histories !== undefined) this.outputs.forEach((d, k) => d.history.loadState(s.histories![k]!));
   }
 
-  /** Back to a state of the phase start at `fromNs` (§7.2): the outputs produced since are dropped and will be produced again on demand. */
-  restore(s: ClusterState, fromNs: number): void {
-    this.loadState(s);
-    for (const d of this.outputs) d.history.truncateFrom(fromNs, -1, -1);
+  private readonly imager = new StateImager(this);
+
+  capture(ctx: SnapshotContext): StateImage {
+    return this.imager.capture(ctx);
+  }
+
+  /** Go to an image taken at `atNs` (§7.2): the outputs behind it are not valid until they are produced again; `futureNs`: see `History.moveTo`. */
+  restore(ctx: SnapshotContext, image: StateImage, atNs: number, futureNs: number): void {
+    this.imager.restore(ctx, image);
+    for (const d of this.outputs) d.history.moveTo(atNs, futureNs);
   }
 }
 

@@ -1,5 +1,6 @@
 // Test peripheral: 64 x 32-bit registers with a side effect on read (counter).
 import { Peripheral32 } from '../../src/bus/peripheral';
+import type { StateArchive } from '../../src/snapshot/state';
 
 export class TestPeripheral extends Peripheral32 {
   readonly name = 'test';
@@ -24,13 +25,9 @@ export class TestPeripheral extends Peripheral32 {
   reset(): void {
     this.regs.fill(0);
   }
-  saveState(): unknown {
-    return { regs: Array.from(this.regs), reads: this.reads, writes: this.writes };
-  }
-  loadState(s: unknown): void {
-    const st = s as { regs: number[]; reads: number; writes: number };
-    this.regs.set(st.regs);
-    this.reads = st.reads;
-    this.writes = st.writes;
+  visitState(a: StateArchive): void {
+    a.u32s('regs', this.regs);
+    this.reads = a.num('reads', this.reads);
+    this.writes = a.num('writes', this.writes);
   }
 }

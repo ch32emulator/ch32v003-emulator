@@ -20,14 +20,7 @@
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
-
-export interface DebugModuleState {
-  dmdata0: number;
-  dmdata1: number;
-  ackPending: boolean;
-  /** Bytes typed into the console that the firmware has not yet received. */
-  input: number[];
-}
+import type { StateArchive } from '../snapshot/state';
 
 /** Default delay of the emulated host, in chip cycles ("tens of cycles", ZADANI.md §8.1, A-018). */
 export const DEFAULT_DEBUG_HOST_DELAY_CYCLES = 64;
@@ -133,14 +126,10 @@ export class DebugModule extends Peripheral32 {
     this.ackPending = false;
     this.input = [];
   }
-  saveState(): DebugModuleState {
-    return { dmdata0: this.dmdata0, dmdata1: this.dmdata1, ackPending: this.ackPending, input: this.input.slice() };
-  }
-  loadState(state: unknown): void {
-    const s = state as DebugModuleState;
-    this.dmdata0 = s.dmdata0;
-    this.dmdata1 = s.dmdata1;
-    this.ackPending = s.ackPending ?? false;
-    this.input = (s.input ?? []).slice();
+  visitState(a: StateArchive): void {
+    this.dmdata0 = a.num('dmdata0', this.dmdata0);
+    this.dmdata1 = a.num('dmdata1', this.dmdata1);
+    this.ackPending = a.bool('ackPending', this.ackPending);
+    this.input = a.byteList('input', this.input);
   }
 }

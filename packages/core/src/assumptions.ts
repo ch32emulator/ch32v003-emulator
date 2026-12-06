@@ -2,6 +2,8 @@
 // tolerant / strict mode and warning de-duplication (ZADANI.md §11).
 // Every entry has a counterpart in docs/ASSUMPTIONS.md.
 
+import type { StateArchive } from './snapshot/state';
+
 export interface AssumptionInfo {
   readonly id: string;
   readonly title: string;
@@ -111,10 +113,33 @@ export class WarningLog {
     this.lastPc = pc;
     this.byKey.set(key, rec);
     this.records.push(rec);
+    this.shapeCache = null;
     this.onNew?.(rec);
   }
 
-  /** Copy of the log for the snapshot of a board (a rollback must not leave the counts of the undone run, §7.2). */
+  private shapeCache: readonly WarningRecord[] | null = null;
+
+  /**
+   * The log for a snapshot of a board (a rollback must not leave the counts of the undone run, §7.2): the records, shared by the
+   * snapshots between which no new one came; their counts are part of the packed state (`visitCounts`).
+   */
+  shape(): readonly WarningRecord[] {
+    return (this.shapeCache ??= this.saveState());
+  }
+
+  /** Counts of the records. A load needs the records of the snapshot: `restoreShape` first. */
+  visitCounts(a: StateArchive): void {
+    const counts = a.list('warningCounts', a.loading ? [] : this.records.map((r) => r.count));
+    if (a.loading) counts.forEach((n, i) => (this.records[i]!.count = n));
+  }
+
+  restoreShape(shape: readonly WarningRecord[]): void {
+    if (shape === this.shapeCache) return;
+    this.loadState(shape);
+    this.shapeCache = shape;
+  }
+
+  /** Readable copy of the log. */
   saveState(): WarningRecord[] {
     return this.records.map((r) => ({ ...r }));
   }
@@ -132,5 +157,6 @@ export class WarningLog {
     this.last = null;
     this.byKey.clear();
     this.records.length = 0;
+    this.shapeCache = null;
   }
 }

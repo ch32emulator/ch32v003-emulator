@@ -7,6 +7,7 @@
 import type { NetDriver } from '../nets/driver';
 import { Drive } from '../nets/history';
 import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './component';
+import type { StateArchive } from '../snapshot/state';
 
 /** A net driver that carries a voltage and never changes the digital state of the net (high impedance). */
 export class AnalogDriver implements NetDriver {
@@ -95,13 +96,10 @@ export class AnalogSource implements Component {
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { volts: this.volts, min: this.min, max: this.max } };
   }
-  saveState(): unknown {
-    return { changes: this.drv.changes.map((c) => [c[0], c[1]]) };
-  }
-  loadState(s: unknown): void {
-    const st = s as { changes: Array<[number, number]> } | null;
-    if (st === null) return;
+  visitState(a: StateArchive): void {
+    const flat = a.list('changes', a.loading ? [] : this.drv.changes.flat());
+    if (!a.loading) return;
     this.drv.changes.length = 0;
-    for (const c of st.changes) this.drv.changes.push([c[0], c[1]]);
+    for (let i = 0; i < flat.length; i += 2) this.drv.changes.push([flat[i]!, flat[i + 1]!]);
   }
 }

@@ -15,11 +15,12 @@ import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import { PinDriver } from '../nets/drivers';
-import type { HistoryState } from '../nets/history';
 import { Drive } from '../nets/history';
 import type { Net } from '../nets/netset';
 import { NetFlag } from '../nets/netset';
 import type { ChipContext } from './context';
+import type { HistoryState } from '../nets/history';
+import type { StateArchive } from '../snapshot/state';
 
 /** Level of an alternate-function output that a peripheral owns but does not drive (high impedance, no warning; SPI MISO of a deselected slave). */
 export const AF_HIGH_Z = 2;
@@ -36,21 +37,6 @@ export const CFGLR_RESET = 0x4444_4444;
 
 /** Pin configuration as shown by the UI. */
 export type PinMode = 'input' | 'input-pull' | 'analog' | 'output' | 'output-od' | 'af' | 'af-od' | 'unavailable';
-
-export interface GpioState {
-  cfglr: number;
-  outdr: number;
-  lckBits: number;
-  lockActive: boolean;
-  lockStep: number;
-  lockSeq: number;
-  lockReadPhase: number;
-  afLevel: number[];
-  /** Weak idle level of the peripherals that own the pin (see `setAfIdle`); absent in states saved before M11. */
-  afIdle?: number[];
-  /** Histories of the pin drivers; absent in the snapshots of a board, which truncates them instead (§7.2). */
-  histories?: Array<HistoryState | null>;
-}
 
 export class Gpio extends Peripheral32 {
   readonly name: string;
@@ -393,35 +379,26 @@ export class Gpio extends Peripheral32 {
     return this.outdr;
   }
 
-  saveState(withHistories = true): GpioState {
-    return {
-      cfglr: this.cfglr,
-      outdr: this.outdr,
-      lckBits: this.lckBits,
-      lockActive: this.lockActive,
-      lockStep: this.lockStep,
-      lockSeq: this.lockSeq,
-      lockReadPhase: this.lockReadPhase,
-      afLevel: Array.from(this.afLevel),
-      afIdle: Array.from(this.afIdle),
-      ...(withHistories ? { histories: this.drivers.map((d) => (d ? d.saveState() : null)) } : {}),
-    };
+  /** Histories of the pin drivers (readable snapshots of a lone chip; the snapshots of a board truncate them instead, §7.2). */
+  saveHistories(): Array<HistoryState | null> {
+    return this.drivers.map((d) => (d ? d.saveState() : null));
+  }
+  loadHistories(h: ReadonlyArray<HistoryState | null>): void {
+    h.forEach((x, i) => {
+      if (x && this.drivers[i]) this.drivers[i]!.loadState(x);
+    });
   }
 
-  loadState(state: unknown): void {
-    const s = state as GpioState;
-    this.cfglr = s.cfglr | 0;
-    this.outdr = s.outdr;
-    this.lckBits = s.lckBits;
-    this.lockActive = s.lockActive;
-    this.lockStep = s.lockStep;
-    this.lockSeq = s.lockSeq;
-    this.lockReadPhase = s.lockReadPhase;
-    this.afLevel.set(s.afLevel);
-    this.afIdle.set(s.afIdle ?? new Array<number>(8).fill(-1));
-    for (let i = 0; i < 8; i++) {
-      const h = s.histories?.[i];
-      if (h && this.drivers[i]) this.drivers[i]!.loadState(h);
-    }
+  visitState(a: StateArchive): void {
+    // (the histories of the pins are not part of it: a snapshot of a board truncates them, §7.2; `Machine.saveState` adds them)
+    this.cfglr = a.num('cfglr', this.cfglr);
+    this.outdr = a.num('outdr', this.outdr);
+    this.lckBits = a.num('lckBits', this.lckBits);
+    this.lockSeq = a.num('lockSeq', this.lockSeq);
+    this.lockActive = a.bool('lockActive', this.lockActive);
+    this.lockStep = a.u8('lockStep', this.lockStep);
+    this.lockReadPhase = a.u8('lockReadPhase', this.lockReadPhase);
+    a.i8s('afLevel', this.afLevel);
+    a.i8s('afIdle', this.afIdle);
   }
 }

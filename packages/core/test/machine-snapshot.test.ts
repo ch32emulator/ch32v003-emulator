@@ -57,7 +57,7 @@ describe('Machine snapshot: flash generation counter (ZADANI.md §5.6, §7.1)', 
 
   it('the snapshot version is checked', () => {
     const m = new Machine();
-    const snap = { ...m.saveState(), version: 2 } as unknown as Parameters<Machine['loadState']>[0];
+    const snap = { ...m.saveState(), version: 1 } as unknown as Parameters<Machine['loadState']>[0];
     expect(() => m.loadState(snap)).toThrow(/version/);
   });
 });

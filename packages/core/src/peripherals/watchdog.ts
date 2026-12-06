@@ -14,15 +14,12 @@ import { Peripheral32 } from '../bus/peripheral';
 import { EventKind, Irq } from './context';
 import type { ChipContext } from './context';
 import type { Pfic } from './pfic';
+import type { StateArchive } from '../snapshot/state';
 
 const LSI_HZ = 128_000;
 const KEY_UNLOCK = 0x5555;
 const KEY_RELOAD = 0xaaaa;
 const KEY_START = 0xcccc;
-
-export interface IwdgState {
-  pscr: number; rldr: number; statr: number; unlocked: boolean; running: boolean; deadlineNs: number; updAt: number;
-}
 
 export class Iwdg extends Peripheral32 {
   readonly name = 'IWDG';
@@ -141,19 +138,16 @@ export class Iwdg extends Peripheral32 {
     this.ctx.sched.cancel(EventKind.IWDG_UPD);
   }
 
-  saveState(): IwdgState {
-    return { pscr: this.pscr, rldr: this.rldr, statr: this.statr, unlocked: this.unlocked, running: this.running, deadlineNs: this.deadlineNs === Infinity ? -1 : this.deadlineNs, updAt: this.updAt };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as IwdgState;
-    this.pscr = s.pscr; this.rldr = s.rldr; this.statr = s.statr; this.unlocked = s.unlocked; this.running = s.running;
-    this.deadlineNs = s.deadlineNs < 0 ? Infinity : s.deadlineNs;
-    this.updAt = s.updAt;
+  visitState(a: StateArchive): void {
+    this.pscr = a.num('pscr', this.pscr);
+    this.rldr = a.num('rldr', this.rldr);
+    this.statr = a.num('statr', this.statr);
+    this.deadlineNs = a.num('deadlineNs', this.deadlineNs);
+    this.updAt = a.num('updAt', this.updAt);
+    this.unlocked = a.bool('unlocked', this.unlocked);
+    this.running = a.bool('running', this.running);
   }
 }
-
-export interface WwdgState { ctlr: number; cfgr: number; statr: number; base: number; irqHigh: number }
 
 export class Wwdg extends Peripheral32 {
   readonly name = 'WWDG';
@@ -300,12 +294,11 @@ export class Wwdg extends Peripheral32 {
     this.ctx.sched.cancel(EventKind.WWDG_STEP);
   }
 
-  saveState(): WwdgState {
-    return { ctlr: this.ctlr, cfgr: this.cfgr, statr: this.statr, base: this.baseCycle, irqHigh: this.irqHigh };
-  }
-
-  loadState(state: unknown): void {
-    const s = state as WwdgState;
-    this.ctlr = s.ctlr; this.cfgr = s.cfgr; this.statr = s.statr; this.baseCycle = s.base; this.irqHigh = s.irqHigh;
+  visitState(a: StateArchive): void {
+    this.ctlr = a.num('ctlr', this.ctlr);
+    this.cfgr = a.num('cfgr', this.cfgr);
+    this.statr = a.num('statr', this.statr);
+    this.baseCycle = a.num('baseCycle', this.baseCycle);
+    this.irqHigh = a.u8('irqHigh', this.irqHigh);
   }
 }

@@ -32,8 +32,5 @@ export class Esig extends Peripheral32 {
     // read-only: ignored
   }
   reset(): void {}
-  saveState(): unknown {
-    return null;
-  }
-  loadState(): void {}
+  visitState(): void {} // constants
 }
