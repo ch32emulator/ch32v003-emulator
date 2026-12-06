@@ -23,11 +23,11 @@ const steps = computed(() => guide.lesson?.steps ?? []);
       <!-- the Markdown renderer escapes everything of the source first -->
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div class="text" data-testid="lesson-step-text" v-html="html" />
-      <div class="status" :class="{ ok: guide.stepDone }" data-testid="lesson-status">{{ guide.stepDone ? '✓ Done' : 'Do this in the emulator, or press “Do it for me”.' }}</div>
+      <div class="status" :class="{ ok: guide.stepDone }" data-testid="lesson-status">{{ guide.stepDone ? (guide.step.advance === 'manual' ? '✓ Done. Press Next when you are ready.' : '✓ Done') : guide.step.advance === 'manual' ? 'Wait for it in the emulator, or press “Do it for me”.' : 'Do this in the emulator, or press “Do it for me”.' }}</div>
       <div class="row buttons">
         <button type="button" class="secondary" :disabled="guide.stepIndex === 0" data-testid="lesson-back" @click="guide.back()">‹ Back</button>
         <button type="button" data-testid="lesson-do" @click="guide.doIt()">Do it for me</button>
-        <button type="button" class="secondary" data-testid="lesson-next" @click="guide.next()">Next ›</button>
+        <button type="button" :class="{ secondary: !(guide.stepDone && guide.step.advance === 'manual') }" data-testid="lesson-next" @click="guide.next()">Next ›</button>
       </div>
     </template>
     <template v-else>

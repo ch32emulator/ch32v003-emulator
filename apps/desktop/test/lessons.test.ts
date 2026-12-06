@@ -36,7 +36,15 @@ describe('the lessons of the application', () => {
           h.guide.doIt();
           const ok = await h.waiter(() => h.guide.stepDone || h.guide.stepIndex > i || h.guide.finished);
           expect(ok, `step ${i + 1} (${step.id}) is done after its solution`).toBe(true);
-          // autoAdvanceMs = 0: the guide has gone on as soon as the condition held
+          if (step.advance === 'manual') {
+            // a step the board completes by itself waits for Next: it is shown done, and stays
+            expect(h.guide.stepDone, `step ${i + 1} (${step.id}) shows it is done`).toBe(true);
+            expect(h.guide.stepIndex, `the guide waits for Next at step ${i + 1}`).toBe(i);
+            await h.run(200);
+            expect(h.guide.stepIndex, `the guide still waits at step ${i + 1}`).toBe(i);
+            h.guide.next();
+          }
+          // autoAdvanceMs = 0: the guide has gone on as soon as the condition held (or the user pressed Next)
           if (i + 1 < lesson.steps.length) expect(h.guide.stepIndex, `the guide went on after step ${i + 1}`).toBe(i + 1);
           else expect(h.guide.finished).toBe(true);
         }

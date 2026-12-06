@@ -17,6 +17,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const folded = ref<readonly string[]>([]);
   /** Progress in the lessons (M17): per lesson id the step the user has reached (0-based) and whether the lesson was finished. */
   const lessonProgress = ref<Readonly<Record<string, LessonProgress>>>({});
+  /** "Show me" is on: the element a step is about is highlighted from the start of the step (the user can switch it off). */
+  const guideHighlight = ref(true);
   const loaded = ref(false);
 
   async function load(): Promise<void> {
@@ -39,11 +41,12 @@ export const useSettingsStore = defineStore('settings', () => {
       }
       lessonProgress.value = out;
     }
+    if (typeof data['guideHighlight'] === 'boolean') guideHighlight.value = data['guideHighlight'];
     loaded.value = true;
   }
 
   function persist(): void {
-    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value } };
+    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value };
     try {
       const host = window.emuHost?.settings;
       if (host) host.set(patch);
@@ -75,5 +78,10 @@ export const useSettingsStore = defineStore('settings', () => {
     persist();
   }
 
-  return { folded, loaded, load, isOpen, setOpen, lessonProgress, setLessonProgress, resetLessons };
+  function setGuideHighlight(on: boolean): void {
+    guideHighlight.value = on;
+    persist();
+  }
+
+  return { folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
 });

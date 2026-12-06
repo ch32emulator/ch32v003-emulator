@@ -68,6 +68,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.tour-frame { position: fixed; z-index: 60; pointer-events: none; border: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.18), 0 0 14px var(--accent); animation: tour-pulse 1.4s ease-in-out infinite; }
-@keyframes tour-pulse { 50% { box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.18), 0 0 26px var(--accent); } }
+/* the frame is on from the start of every step: a glow only, nothing dims the window or the panel of the guide */
+.tour-frame { position: fixed; z-index: 40; pointer-events: none; border: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 0 10px var(--accent); animation: tour-pulse 1.4s ease-in-out infinite; }
+@keyframes tour-pulse { 50% { box-shadow: 0 0 22px var(--accent); } }
 </style>

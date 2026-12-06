@@ -56,6 +56,17 @@ describe('the anchors of the lessons', () => {
   }
 });
 
+describe('the pace of the steps', () => {
+  for (const lesson of lessons) {
+    it(`${lesson.id}: a step in which the user does nothing (its solution only opens a panel) waits for Next, so that it is not over before it is read`, () => {
+      for (const step of lesson.steps) {
+        const passive = step.solution.every((a) => a.do === 'openPanel');
+        if (passive) expect(step.advance, `${lesson.id}/${step.id}`).toBe('manual');
+      }
+    });
+  }
+});
+
 describe('what a lesson names exists on its board', () => {
   for (const lesson of lessons) {
     it(`${lesson.id}: chips, nets, pins, components and panels of the conditions and actions`, () => {
@@ -157,6 +168,7 @@ describe('validation of the lesson format', () => {
     bad((l) => (((l['steps'] as Array<Record<string, unknown>>)[0]!)['anchor'] = 'Not An Anchor'), /anchor/);
     bad((l) => (((l['steps'] as Array<Record<string, unknown>>)[0]!)['solution'] = []), /"solution" must be a non-empty list/);
     bad((l) => delete ((l['steps'] as Array<Record<string, unknown>>)[0]!)['text'], /"text" must be a non-empty string/);
+    bad((l) => (((l['steps'] as Array<Record<string, unknown>>)[0]!)['advance'] = 'sometimes'), /"advance" must be one of auto, manual/);
     expect(step0()['anchor']).toBe('run');
   });
 

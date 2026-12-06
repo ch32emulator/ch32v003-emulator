@@ -86,6 +86,12 @@ export interface LessonStep {
   /** What "Show me" highlights: the name of a `data-tour` anchor, optionally `name@id` for one of several elements (the `data-tour-id`). */
   readonly anchor: string;
   readonly done: Condition;
+  /**
+   * What happens when the condition holds: `auto` (default) the guide goes on by itself, `manual` the step shows it is done and waits for **Next**.
+   * A step the user does not act in (the board does it: "wait until the console shows …", "watch the LED") is `manual`: it would be over
+   * before it was read.
+   */
+  readonly advance: 'auto' | 'manual';
   readonly solution: readonly SolutionAction[];
 }
 
@@ -309,7 +315,7 @@ export function parseLesson(data: unknown): Lesson {
   const steps = stepsRaw.map((s: unknown, k): LessonStep => {
     const where = `${id} step ${k + 1}`;
     if (!isObj(s)) throw new LessonFormatError(`${where}: must be an object`);
-    KNOWN(s, ['id', 'title', 'text', 'anchor', 'done', 'solution'], where);
+    KNOWN(s, ['id', 'title', 'text', 'anchor', 'done', 'advance', 'solution'], where);
     const sid = str(s, 'id', where);
     if (!ID.test(sid)) throw new LessonFormatError(`${where}: "id" must be lower-case words joined by -`);
     if (seen.has(sid)) throw new LessonFormatError(`${where}: duplicate step id "${sid}"`);
@@ -318,7 +324,7 @@ export function parseLesson(data: unknown): Lesson {
     if (!ANCHOR.test(anchor)) throw new LessonFormatError(`${where}: "anchor" must be the name of a data-tour anchor (optionally name@id)`);
     const sol = s['solution'];
     if (!Array.isArray(sol) || sol.length === 0) throw new LessonFormatError(`${where}: "solution" must be a non-empty list of actions`);
-    return { id: sid, title: str(s, 'title', where), text: str(s, 'text', where), anchor, done: parseCondition(s['done'], `${where}.done`), solution: sol.map((a, i) => parseAction(a, `${where}.solution[${i}]`)) };
+    return { id: sid, title: str(s, 'title', where), text: str(s, 'text', where), anchor, done: parseCondition(s['done'], `${where}.done`), advance: s['advance'] === undefined ? 'auto' : oneOf(s, 'advance', ['auto', 'manual'], where), solution: sol.map((a, i) => parseAction(a, `${where}.solution[${i}]`)) };
   });
   return { formatVersion: 1, id, title: str(raw, 'title', 'lesson'), summary: str(raw, 'summary', 'lesson'), board, boardText: JSON.stringify(raw['board']), sources: sourcesRaw as string[], speed, steps };
 }

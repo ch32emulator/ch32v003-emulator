@@ -38,8 +38,6 @@ export const useGuideStore = defineStore('guide', () => {
   const lessonId = ref<string | null>(null);
   const stepIndex = ref(0);
   const finished = ref(false);
-  /** The anchor "Show me" has lit up (cleared when the step changes). */
-  const highlight = ref<string | null>(null);
   const loading = ref(false);
   const message = ref<string | null>(null);
   /** Pause before the guide goes on after a step is done (the user sees the tick); 0 in tests. */
@@ -59,6 +57,11 @@ export const useGuideStore = defineStore('guide', () => {
 
   const lesson = computed(() => lessons.value.find((l) => l.id === lessonId.value) ?? null);
   const step = computed<LessonStep | null>(() => (finished.value ? null : (lesson.value?.steps[stepIndex.value] ?? null)));
+
+  /** "Show me" is on (a setting of the user, on by default): the anchor of the step is lit from the moment the step starts. */
+  const highlightOn = computed(() => settings.guideHighlight);
+  /** The anchor to light up now: the one of the step in progress, while the panel is open and "Show me" is on. */
+  const highlight = computed<string | null>(() => (visible.value && view.value === 'lesson' && highlightOn.value ? (step.value?.anchor ?? null) : null));
 
   // ------------------------------------------------ what the conditions ask the board
 
@@ -142,7 +145,8 @@ export const useGuideStore = defineStore('guide', () => {
   function scheduleAuto(from: number): void {
     if (autoTimer !== null) clearTimeout(autoTimer);
     autoTimer = null;
-    if (suppressAuto || holdIndex === from) return;
+    // a step that waits for Next (`advance: manual`) shows it is done, the user moves on
+    if (suppressAuto || holdIndex === from || lesson.value?.steps[from]?.advance === 'manual') return;
     if (autoAdvanceMs.value <= 0) advanceFrom(from);
     else autoTimer = setTimeout(() => stepDone.value && stepIndex.value === from && advanceFrom(from), autoAdvanceMs.value);
   }
@@ -151,7 +155,6 @@ export const useGuideStore = defineStore('guide', () => {
   function advanceFrom(from: number): void {
     const l = lesson.value;
     if (l === null || finished.value || stepIndex.value !== from) return;
-    highlight.value = null;
     holdIndex = -1;
     if (from + 1 >= l.steps.length) finished.value = true;
     else stepIndex.value = from + 1;
@@ -161,7 +164,6 @@ export const useGuideStore = defineStore('guide', () => {
   }
   const next = (): void => advanceFrom(stepIndex.value);
   function back(): void {
-    highlight.value = null;
     // hold the step before the guide moves to it: the watcher of the condition runs synchronously with the change
     holdIndex = finished.value ? stepIndex.value : Math.max(0, stepIndex.value - 1);
     if (finished.value) finished.value = false;
@@ -241,11 +243,9 @@ export const useGuideStore = defineStore('guide', () => {
 
   /** "Show me": light up the anchor of the step. */
   function showMe(): void {
-    highlight.value = step.value?.anchor ?? null;
+    settings.setGuideHighlight(true);
   }
-  const hideHighlight = (): void => {
-    highlight.value = null;
-  };
+  const hideHighlight = (): void => settings.setGuideHighlight(false);
 
   /** Default waiter: the condition becomes true by itself while the board runs. */
   const realWaiter: Waiter = (pred, timeoutMs = 60_000) =>
@@ -310,7 +310,6 @@ export const useGuideStore = defineStore('guide', () => {
       holdIndex = -1;
       stepIndex.value = 0;
       finished.value = false;
-      highlight.value = null;
       edgeCounts.value = {};
       variableValues.value = {};
       view.value = 'lesson';
@@ -349,7 +348,6 @@ export const useGuideStore = defineStore('guide', () => {
 
   function closeLesson(): void {
     lessonId.value = null;
-    highlight.value = null;
     view.value = 'lessons';
   }
 
@@ -361,7 +359,7 @@ export const useGuideStore = defineStore('guide', () => {
   const progressOf = (id: string): { step: number; done: boolean } | null => settings.lessonProgress[id] ?? null;
 
   return {
-    lessons, examples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, loading, message, autoAdvanceMs,
+    lessons, examples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
     init, openLesson, openExample, closeLesson, next, back, doIt, showMe, hideHighlight, fastForward, resetProgress, progressOf, anchorName,
   };
 });

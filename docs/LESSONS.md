@@ -43,7 +43,8 @@ Validace (`parseLesson`) odmítne neznámé pole, špatný druh podmínky a nepo
 
 - `text`: Markdown, anglicky: odstavce, seznamy `-` a `1.`, `**tučně**`, `*kurzíva*`, `` `kód` ``, `[odkaz](https://…)` (jen `http(s)`, otevře se v systémovém prohlížeči). Cokoli jiného se zobrazí jako text (HTML se escapuje).
 - `anchor`: jméno kotvy `data-tour` prvku, který „Show me“ zvýrazní; `jméno@id` vybere jeden z více prvků (`data-tour-id`).
-- `done`: **podmínka** splnění (níže). Průvodce ji vyhodnocuje stále; jakmile platí, po `autoAdvanceMs` (700 ms) jde na další krok. Krok, jehož podmínka platí už při jeho začátku, se přeskočí hned; po „Back“ na hotový krok se průvodce sám nikam nehýbe.
+- `done`: **podmínka** splnění (níže). Průvodce ji vyhodnocuje stále.
+- `advance` (`auto` výchozí, nebo `manual`): co se stane, když podmínka platí. `auto`: po `autoAdvanceMs` (700 ms) jde průvodce na další krok sám; krok, jehož podmínka platí už při jeho začátku, se přeskočí hned; po „Back“ na hotový krok se nehýbe. **`manual`**: krok ukáže „✓ Done“ a čeká na **Next**. Patří tam kroky, ve kterých uživatel nic nedělá a splní je deska sama („počkej na výpis“, „sleduj LED“): jinak by skončily dřív, než je uživatel přečte, a průvodce by přeskakoval několik kroků za sebou (test hlídá: krok, jehož řešení jen otevře panel, musí být `manual`).
 - `solution`: referenční řešení, to, co by udělal uživatel (tlačítko „Do it for me“ a test).
 
 **Pravidlo pro autory:** podmínka kroku nesmí platit dřív, než uživatel krok udělá (test to hlídá: „not done before it“). Podmínka má popisovat **výsledek** (konzole ukáže text, čip stojí na řádku), ne kliknutí (tlačítko se dá stisknout a hned pustit).
@@ -108,7 +109,7 @@ Prvky UI, na které lekce odkazují, mají **stálou kotvu** (ZADANI.md §1.2 bo
 
 ## Panel Lessons a galerie
 
-Tlačítko **? Lessons** v liště otevře plovoucí panel: seznam lekcí (průběh, „Start“ / „Start over“ / „Continue at step n“, „Reset my progress“) a záložku **Examples** (galerie: desky z `docs/boards/` bez `ci-*`, „Open“ je otevře s jejich firmwarem). V lekci: text kroku, „Show me“ (rámeček kolem kotvy, sleduje změny rozložení; posouvá jen krabice se scrollem, ne celou stránku, viz PREDANI), „Do it for me“ (řešení kroku), Back / Next, stav „✓ Done“.
+Tlačítko **? Lessons** v liště otevře plovoucí panel: seznam lekcí (průběh, „Start“ / „Start over“ / „Continue at step n“, „Reset my progress“) a záložku **Examples** (galerie: desky z `docs/boards/` bez `ci-*`, „Open“ je otevře s jejich firmwarem). V lekci: text kroku, „Show me“ (**přepínač, ve výchozím stavu zapnutý**: rámeček kolem kotvy se ukáže hned, jak krok začne, a drží se po celou lekci; „Hide“ ho vypne pro všechny kroky a volba se pamatuje v `emulator-settings.json` jako `guideHighlight`; rámeček sleduje změny rozložení; posouvá jen krabice se scrollem, ne celou stránku, viz PREDANI), „Do it for me“ (řešení kroku), Back / Next, stav „✓ Done“.
 
 Průběh (`lessonProgress` v `emulator-settings.json`): u každé lekce krok, ke kterému se uživatel dostal, a zda ji dokončil. „Continue at step n“ otevře **novou desku** a vykoná řešení předchozích kroků nejvyšší rychlostí (`guide.fastForward`, tentýž kód jako v testu), takže deska je ve stavu, v jakém ji lekce čeká.
 

@@ -28,6 +28,7 @@
       "title": "Read the console",
       "text": "The **Console** shows what the firmware printed with `printf`. A real chip sends that text through its debug cable; the emulator plays the part of the programmer that reads it.\n\nWait until the console shows `blink 1`.",
       "anchor": "console",
+      "advance": "manual",
       "done": { "kind": "console", "chip": "chip0", "text": "blink 1" },
       "solution": [{ "do": "openPanel", "panel": "console" }]
     },
@@ -36,6 +37,7 @@
       "title": "Watch the LED",
       "text": "The orange LED in the **Board** panel is wired to pin PD6 by a *net*. It follows the level of the pin: on while the firmware prints `LED on`, off after `LED off`.\n\nWatch it blink a few times.",
       "anchor": "component@led_pd6",
+      "advance": "manual",
       "done": { "kind": "netEdges", "net": "PD6", "op": "ge", "value": 4 },
       "solution": [{ "do": "openPanel", "panel": "board" }]
     },

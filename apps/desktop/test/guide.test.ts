@@ -115,19 +115,49 @@ describe('the guide store', () => {
     expect(h.settings.lessonProgress).toEqual({});
   }, 60_000);
 
-  it('"Show me" lights up the anchor of the step until the step changes', async () => {
+  it('"Show me" is on from the start: every step lights up its anchor; Hide switches it off for all steps, Show me on again', async () => {
     const h = createHarness();
     await h.guide.openLesson('01-blink-and-printf');
+    // the panel is closed: nothing is lit
     expect(h.guide.highlight).toBeNull();
-    h.guide.showMe();
-    expect(h.guide.highlight).toBe('run');
+    h.guide.visible = true;
+    expect(h.guide.highlightOn).toBe(true);
+    expect(h.guide.highlight).toBe('run'); // lit as the step starts, without a click
     h.guide.next();
-    expect(h.guide.highlight).toBeNull();
-    h.guide.showMe();
     expect(h.guide.highlight).toBe('console');
     h.guide.hideHighlight();
     expect(h.guide.highlight).toBeNull();
+    h.guide.next();
+    expect(h.guide.highlight).toBeNull(); // the choice stays for the next steps
+    expect(h.settings.guideHighlight).toBe(false);
+    h.guide.showMe();
+    expect(h.guide.highlight).toBe('component@led_pd6');
+    h.guide.closeLesson();
+    expect(h.guide.highlight).toBeNull();
   });
+
+  it('a step the board completes by itself waits for Next; a step the user completes goes on by itself', async () => {
+    const h = createHarness();
+    h.guide.autoAdvanceMs = 0;
+    await h.guide.openLesson('01-blink-and-printf');
+    h.emu.setSpeed('max');
+    expect(h.guide.step?.advance).toBe('auto');
+    h.guide.doIt(); // Run
+    expect(h.guide.stepIndex).toBe(1);
+    expect(h.guide.step?.advance).toBe('manual');
+    expect(await h.waiter(() => h.guide.stepDone)).toBe(true);
+    // the console shows `blink 1`: the guide does not rush on, and not into the step after it either
+    await h.run(500);
+    expect(h.guide.stepIndex).toBe(1);
+    h.guide.next();
+    expect(h.guide.stepIndex).toBe(2);
+    expect(h.guide.step?.advance).toBe('manual');
+    expect(await h.waiter(() => h.guide.stepDone)).toBe(true);
+    await h.run(300);
+    expect(h.guide.stepIndex).toBe(2);
+    h.guide.next();
+    expect(h.guide.step?.id).toBe('pause');
+  }, 60_000);
 
   it('with a delay the guide waits before it goes on (the user sees the step done)', async () => {
     const h = createHarness();

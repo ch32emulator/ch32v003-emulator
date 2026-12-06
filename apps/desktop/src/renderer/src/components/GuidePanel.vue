@@ -45,13 +45,16 @@ const canContinue = (id: string): boolean => {
         <!-- the Markdown renderer escapes everything of the source first (lessons/markdown.ts) -->
         <!-- eslint-disable-next-line vue/no-v-html -->
         <div class="text" data-testid="guide-step-text" v-html="stepHtml" />
-        <div class="status" :class="{ ok: guide.stepDone }" data-testid="guide-status">{{ guide.stepDone ? T.done : T.waiting }}</div>
+        <div class="status" :class="{ ok: guide.stepDone }" data-testid="guide-status">
+          {{ guide.stepDone ? (guide.step.advance === 'manual' ? T.doneManual : T.done) : guide.step.advance === 'manual' ? T.waitingManual : T.waiting }}
+        </div>
         <div class="row buttons">
           <button type="button" class="secondary" :disabled="guide.stepIndex === 0" data-testid="guide-back" @click="guide.back()">{{ T.back }}</button>
-          <button v-if="guide.highlight === null" type="button" class="secondary" data-testid="guide-show" @click="guide.showMe()">{{ T.showMe }}</button>
-          <button v-else type="button" class="secondary" data-testid="guide-hide" @click="guide.hideHighlight()">{{ T.hide }}</button>
+          <!-- a switch: on by default, the step lights up its part of the window as soon as it starts -->
+          <button v-if="!guide.highlightOn" type="button" class="secondary" data-testid="guide-show" :title="T.showMeTitle" @click="guide.showMe()">{{ T.showMe }}</button>
+          <button v-else type="button" class="secondary" data-testid="guide-hide" :title="T.hideTitle" @click="guide.hideHighlight()">{{ T.hide }}</button>
           <button type="button" data-testid="guide-do" @click="guide.doIt()">{{ T.doIt }}</button>
-          <button type="button" class="secondary" data-testid="guide-next" @click="guide.next()">{{ T.next }}</button>
+          <button type="button" :class="{ secondary: !(guide.stepDone && guide.step.advance === 'manual') }" data-testid="guide-next" @click="guide.next()">{{ T.next }}</button>
         </div>
       </template>
       <template v-else>

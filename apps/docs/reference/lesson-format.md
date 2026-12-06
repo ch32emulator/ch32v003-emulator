@@ -18,13 +18,14 @@ A lesson is data: a JSON file `apps/desktop/lessons/<id>/lesson.json`. The appli
       "text": "Markdown…",
       "anchor": "source-gutter@29",            // what "Show me" lights up in the application
       "done": { "kind": "breakpoint", "chip": "chip0", "line": { "file": "debug_target.c", "line": 29 } },
+      "advance": "auto",                       // or "manual": a step the board completes by itself waits for Next
       "solution": [{ "do": "breakAtLine", "chip": "chip0", "line": { "file": "debug_target.c", "line": 29 } }]
     }
   ]
 }
 ```
 
-The **text** is Markdown with paragraphs, lists, `**bold**`, `*emphasis*`, `` `code` `` and links; anything else is shown as text. A step is **done** when its condition holds over the state of the emulator; the guide notices by itself and goes on. The **solution** is what a user would do; "Do it for me" and the tests do it.
+The **text** is Markdown with paragraphs, lists, `**bold**`, `*emphasis*`, `` `code` `` and links; anything else is shown as text. A step is **done** when its condition holds over the state of the emulator; the guide notices by itself. With `"advance": "auto"` (the default) it goes on, with `"manual"` it shows the step done and waits for **Next**: use that for a step in which the user does nothing but watch. The **solution** is what a user would do; "Do it for me" and the tests do it.
 
 On this site there are no anchors (there is no application to highlight): a step shows its text and tells whether its condition holds over the live emulator.
 
@@ -68,6 +69,7 @@ On this site there are no anchors (there is no application to highlight): a step
 ## Rules for authors
 
 - The condition of a step must **not hold before the user does the step**; the tests check it.
+- A step the user does not act in (the board completes it: "wait until the console shows …") is `"advance": "manual"`, so that it is not over before it is read. The tests check it.
 - A condition describes a **result** (the console shows the text, the chip stands on the line), not a click: a button can be pressed and released in a blink.
 - Refer to the interface by **anchors**, never by text or position of an element.
 - A lesson must not depend on how many checkpoints the recording holds, only on the state after a step.
