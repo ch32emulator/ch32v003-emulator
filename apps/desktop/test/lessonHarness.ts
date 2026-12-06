@@ -10,6 +10,7 @@ import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { DriverEnv } from '../src/utility/boardDriver';
 import { BoardHost } from '../src/utility/boardHost';
 import { LayeredSources } from '../src/utility/layeredSources';
+import { LIBRARY_SOURCES } from '../src/lessons/assets';
 import type { LessonAssets } from '../src/lessons/assets';
 import type { PortLike } from '../src/renderer/src/emuLink';
 import { useAnalyzerStore } from '../src/renderer/src/stores/analyzer';
@@ -26,6 +27,7 @@ export const repoRoot = path.resolve(here, '../../..');
 export const fsAssets: LessonAssets = {
   firmware: async (name) => new Uint8Array(readFileSync(path.join(repoRoot, 'firmware/prebuilt', name))),
   source: async (name) => readFileSync(path.join(repoRoot, 'firmware', name), 'utf8'),
+  library: async () => LIBRARY_SOURCES.map((l) => ({ name: l.name, text: readFileSync(path.join(repoRoot, 'firmware', l.file), 'utf8') })),
 };
 
 /** Fake wall clock: it advances only by the work of the driver (a fixed cost per batch) and by timers; `advance(untilMs)` runs what is due. */

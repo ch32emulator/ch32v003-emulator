@@ -2,7 +2,7 @@
 // gallery, the progress, and every kind of condition on a fake state.
 import { describe, expect, it } from 'vitest';
 import { LineTable } from '@ch32v003/core';
-import type { ComponentInfo, Timeline } from '@ch32v003/core';
+import type { ComponentInfo, EmuCommand, Timeline } from '@ch32v003/core';
 import { evaluate, needsOf, registerIndex } from '../src/lessons/conditions';
 import type { ChipFacts, LessonState } from '../src/lessons/conditions';
 import { parseCondition } from '../src/lessons/format';
@@ -187,12 +187,24 @@ describe('the guide store', () => {
     expect(h.guide.step?.id).toBe('step-out'); // the step is done: the guide has gone on
   }, 60_000);
 
+  it('openLessonBoard opens the board of a lesson without starting it, with the lesson sources and the ch32fun library (a page of the docs)', async () => {
+    const h = createHarness();
+    await h.guide.openLessonBoard('04-two-chips');
+    await h.run(10);
+    expect(h.guide.lessonId).toBeNull();
+    expect(h.chips.views.map((v) => v.chipId)).toEqual(['A', 'B']);
+    const open = h.commands.find((c) => c.type === 'openBoard') as Extract<EmuCommand, { type: 'openBoard' }>;
+    expect((open.sources ?? []).map((x) => x.name)).toEqual(['multi/uart_ping.c', 'multi/multi.h', 'ch32fun/ch32fun.c', 'ch32fun/ch32fun.h']);
+    await h.guide.openLessonBoard('99-nothing');
+    expect(h.guide.message).toMatch(/no lesson/);
+  });
+
   it('an unknown lesson, or a lesson whose files are missing, is a message and not a crash', async () => {
     const h = createHarness();
     await h.guide.openLesson('99-nothing');
     expect(h.guide.lessonId).toBeNull();
     const saved = fsAssets.firmware;
-    h.guide.init({ firmware: () => Promise.reject(new Error('firmware image not found: lesson_blink.elf')), source: fsAssets.source });
+    h.guide.init({ firmware: () => Promise.reject(new Error('firmware image not found: lesson_blink.elf')), source: fsAssets.source, library: fsAssets.library });
     await h.guide.openLesson('01-blink-and-printf');
     expect(h.guide.message).toMatch(/not found/);
     expect(h.guide.loading).toBe(false);

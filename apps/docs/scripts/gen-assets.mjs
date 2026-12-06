@@ -18,6 +18,8 @@ for (const dir of readdirSync(lessonsDir, { withFileTypes: true })) {
   for (const c of lesson.board.chips) if (c.firmware) firmware.add(c.firmware.split(/[\\/]/).pop());
   for (const s of lesson.sources ?? []) sources.add(s);
 }
+// the library every firmware is built with (LIBRARY_SOURCES in apps/desktop/src/lessons/assets.ts): the Source panel shows it on the web too
+for (const s of ['vendor/ch32fun/ch32fun.c', 'vendor/ch32fun/ch32fun.h']) sources.add(s);
 
 // import paths are relative to the generated file and always use `/`
 const rel = (...p) => path.relative(path.dirname(out), path.join(repo, ...p)).split(path.sep).join('/');

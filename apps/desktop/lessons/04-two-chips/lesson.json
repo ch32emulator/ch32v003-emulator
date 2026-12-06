@@ -4,7 +4,7 @@
   "title": "4. Two chips on one board",
   "summary": "Two chips talk over a UART. Stop one of them on a breakpoint and the whole board stops at the same instant.",
   "speed": "max",
-  "sources": ["multi/uart_ping.c"],
+  "sources": ["multi/uart_ping.c", "multi/multi.h"],
   "board": {
     "formatVersion": 1,
     "name": "Lesson 4: A sends bytes over USART1, B answers with the echo",
@@ -64,7 +64,13 @@
       "title": "Continue",
       "text": "Press **Continue**: the board runs again, both chips together, until the breakpoint hits again for the next byte.",
       "anchor": "continue",
-      "done": { "kind": "boardRunning", "running": true },
+      "done": {
+        "kind": "any",
+        "of": [
+          { "kind": "boardRunning", "running": true },
+          { "kind": "chipStopped", "chip": "B", "reason": "breakpoint", "line": { "file": "uart_ping.c", "line": 114 } }
+        ]
+      },
       "solution": [{ "do": "send", "command": { "type": "run" } }]
     }
   ]

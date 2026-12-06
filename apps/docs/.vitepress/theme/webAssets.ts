@@ -1,5 +1,6 @@
 // The files of the lessons on the web: the firmware images and sources the build collected (`generated/lessonAssets.ts`, written by `scripts/gen-assets.mjs`).
 import type { LessonAssets } from '@desktop/lessons/assets';
+import { LIBRARY_SOURCES } from '@desktop/lessons/assets';
 import { firmwareUrls, sourceTexts } from './generated/lessonAssets';
 
 export const webAssets: LessonAssets = {
@@ -14,5 +15,8 @@ export const webAssets: LessonAssets = {
     const text = sourceTexts[name];
     if (text === undefined) throw new Error(`source file not found: ${name}`);
     return text;
+  },
+  async library() {
+    return Promise.all(LIBRARY_SOURCES.map(async (l) => ({ name: l.name, text: await this.source(l.file) })));
   },
 };

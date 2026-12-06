@@ -294,7 +294,9 @@ export const useGuideStore = defineStore('guide', () => {
         return { chipId: f.chipId, name: f.name, bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer };
       }),
     );
-    const sources = await Promise.all(sourceNames.map(async (name) => ({ name, text: await assets!.source(name) })));
+    const own = await Promise.all(sourceNames.map(async (name) => ({ name, text: await assets!.source(name) })));
+    // the library code (start-up, Delay_Ms, printf) is shown too, on any computer (LessonAssets.library)
+    const sources = [...own, ...(await assets.library())];
     return { fw, sources };
   }
 
@@ -329,15 +331,38 @@ export const useGuideStore = defineStore('guide', () => {
     }
   }
 
+  /** Open the board of a lesson without starting the lesson (a page of the documentation that shows the board to try things out). */
+  async function openLessonBoard(id: string): Promise<void> {
+    const l = lessons.value.find((x) => x.id === id);
+    if (l === undefined) {
+      message.value = `no lesson ${id}`;
+      return;
+    }
+    message.value = null;
+    loading.value = true;
+    try {
+      const { fw, sources } = await readAssets(boardFirmware(l.board), l.sources);
+      lessonId.value = null;
+      finished.value = false;
+      view.value = 'lessons';
+      emu.openBoard(l.boardText, fw, sources);
+      emu.setSpeed(l.speed === 'max' ? 'max' : 'realtime');
+    } catch (e) {
+      message.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      loading.value = false;
+    }
+  }
+
   /** Open the board of an example of the gallery (no lesson). */
   async function openExample(ex: Example): Promise<void> {
     message.value = null;
     loading.value = true;
     try {
-      const { fw } = await readAssets(boardFirmware(ex.board), []);
+      const { fw, sources } = await readAssets(boardFirmware(ex.board), []);
       lessonId.value = null;
       finished.value = false;
-      emu.openBoard(ex.boardText, fw, []);
+      emu.openBoard(ex.boardText, fw, sources);
       view.value = 'examples';
     } catch (e) {
       message.value = e instanceof Error ? e.message : String(e);
@@ -360,6 +385,6 @@ export const useGuideStore = defineStore('guide', () => {
 
   return {
     lessons, examples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
-    init, openLesson, openExample, closeLesson, next, back, doIt, showMe, hideHighlight, fastForward, resetProgress, progressOf, anchorName,
+    init, openLesson, openLessonBoard, openExample, closeLesson, next, back, doIt, showMe, hideHighlight, fastForward, resetProgress, progressOf, anchorName,
   };
 });
