@@ -29,7 +29,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m18`.
 
 ### Q-018: Ruční ověření lekcí 1–5 v Electronu (M17)
-- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m17`)
+- **Stav:** zodpovězená 2026-12-06: zadavatel prošel lekce 1–5 v Electronu, v pořádku; tag `m17` nastaven. Ruční ověření vedlo k opravám: pasivní kroky čekají na Next (`advance: manual`), zvýraznění je výchozí, rámeček se ořezává k rolovacímu panelu, `addrToLine` dává přednost řádkům `is_stmt` (jako GDB), Step / Step over / Step out a panely Source, Memory, Peripherals fungují i u čipu, který spí na `wfi`, když deska stojí (lekce 4, krok 5).
 - **Kontext:** Automaticky ověřeno: `lessons.test.ts` (každá lekce projde referenčním řešením po protokolu okna, před krokem jeho podmínka neplatí, po něm ano), `lessons-format.test.ts` (formát, kotvy v komponentách, odkazy na desku a firmware), `guide.test.ts` (otevření desky z dat, galerie, store, všechny druhy podmínek); v prohlížeči (`pnpm --filter @ch32v003/desktop mock`, `?mock`) prošla lekce 2 celá přes „Do it for me“. Co automat neověří: srozumitelnost textů, to, že rámeček leží na správném místě, vzhled v obou tématech, Electron (okno, odtržený panel, otevření odkazu v systémovém prohlížeči).
 - **Postup (Linux, `pnpm dev`):**
   1. Tlačítko **? Lessons** v liště: panel se seznamem pěti lekcí a záložkou Examples; zavře se křížkem; po restartu si pamatuje průběh (u lekce „step n of N“ nebo „finished“).
@@ -42,7 +42,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   8. Tmavé i světlé téma (přepnutí v systému): panel a rámeček jsou čitelné. Galerie **Examples**: otevři `blink-leds`, `uart-ping`, `i2c-oled`; deska se vymění, panely ukazují nové čipy a konzole je prázdná.
   9. Texty lekcí: srozumitelné? Něco se má přeformulovat, přidat, vynechat? (Angličtina, M17 je zdrojem pro web v M18.)
 - **Co se při ověření ptá:** je-li rámeček na špatném místě, uveď lekci a krok; je-li krok splněn dřív nebo později, než čekáš, také.
-- **Blokuje:** tag `m17`.
+- **Blokuje:** nic.
 
 ### Q-017: Ruční ověření ladění pozpátku a souboru relace v UI a ve VS Code (M15)
 - **Stav:** zodpovězená 2026-12-06: zadavatel ověřil kroky 1–5 (UI) a 6 (VS Code + Native Debug); tag `m15` nastaven
