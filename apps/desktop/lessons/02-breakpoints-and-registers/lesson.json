@@ -64,7 +64,7 @@
     {
       "id": "step-into",
       "title": "Step into a function",
-      "text": "This time go *into* `add()`. **Step** executes one *machine instruction*, and a line of C is often several of them. From here the first **Step** only moves `pc` (watch it in the Registers panel; the line stays 29), the second one executes the call and lands inside `add()`: the Source panel jumps to the body of `add()`.\n\nPress **Step** twice.",
+      "text": "This time go *into* `add()`. **Step** executes one *machine instruction*, and a line of C is often several of them. From here the first **Step** only moves `pc` (watch it in the Registers panel; the line stays 29), the second one executes the call and lands inside `add()`: the Source panel jumps into the body of `add()`. It shows line 21, `return sum;`, not line 20: this build is optimized, so the compiler folded lines 19–21 into the one instruction `add a0, a0, a1`, and a debugger (GDB, VS Code) shows the last of the lines that share an instruction.\n\nPress **Step** twice.",
       "anchor": "step",
       "done": { "kind": "chipStopped", "chip": "chip0", "symbol": "add" },
       "solution": [
