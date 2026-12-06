@@ -8,6 +8,7 @@ import { PERIPH_MAPS, decodeReg } from '@ch32v003/core';
 import type { PeriphDef, RegDef } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { isStopped } from '../lib/chipControl';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
@@ -19,7 +20,8 @@ const live = ref(false);
 const values = ref<Record<number, number>>({});
 const previous = ref<Record<number, number>>({});
 const periph = computed<PeriphDef>(() => PERIPH_MAPS.find((p) => p.id === selected.value) ?? PERIPH_MAPS[0]!);
-const halted = computed(() => view.value?.state?.state === 'halted');
+/** Stopped chip: halted, or asleep while the board stands (lib/chipControl.ts). */
+const stopped = computed(() => isStopped(view.value?.state?.state, emu.board?.running === true));
 
 /** A request to the utility process is under way: the live refresh does not pile up requests when the answers are late. */
 let inFlight = false;
@@ -62,8 +64,8 @@ watch(() => props.chipId, () => {
   previous.value = {};
   void refresh();
 });
-watch(() => [view.value?.state?.cycles, halted.value], () => {
-  if (halted.value) void refresh();
+watch(() => [view.value?.state?.cycles, stopped.value], () => {
+  if (stopped.value) void refresh();
 });
 
 let timer: ReturnType<typeof setInterval> | null = null;

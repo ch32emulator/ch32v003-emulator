@@ -8,6 +8,14 @@ import type { ChipRunState } from '@ch32v003/core';
  * spícího čipu"). Only a chip that runs, or a board that runs, is not.
  */
 export function chipControl(state: ChipRunState | undefined, boardRunning: boolean): { readonly canStep: boolean; readonly canHalt: boolean } {
-  const canStep = !boardRunning && (state === 'halted' || state === 'sleeping');
+  const canStep = isStopped(state, boardRunning);
   return { canStep, canHalt: boardRunning };
+}
+
+/**
+ * The chip stands still at a stop of the board, so its pc, registers and memory are a consistent snapshot: halted, or asleep on a `wfi`
+ * while the board is stopped (another chip hit a breakpoint). The Source, Memory and Peripherals panels show such a chip like a halted one.
+ */
+export function isStopped(state: ChipRunState | undefined, boardRunning: boolean): boolean {
+  return !boardRunning && (state === 'halted' || state === 'sleeping');
 }

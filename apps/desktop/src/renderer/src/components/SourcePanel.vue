@@ -4,6 +4,7 @@ import { usePanelOpen } from '../lib/panel';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { isStopped } from '../lib/chipControl';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
@@ -13,10 +14,11 @@ const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
 const table = computed(() => view.value?.lines ?? null);
 const files = computed(() => table.value?.sourceFiles() ?? []);
 const state = computed(() => view.value?.state ?? null);
-const halted = computed(() => state.value?.state === 'halted');
+/** Stopped chip: halted, or asleep while the board stands (lib/chipControl.ts). */
+const stopped = computed(() => isStopped(state.value?.state, emu.board?.running === true));
 const pc = computed(() => state.value?.regs[16] ?? 0);
 /** Where the chip stands (only meaningful while it is stopped, ZADANI.md §12). */
-const here = computed(() => (halted.value ? (table.value?.addrToLine(pc.value) ?? null) : null));
+const here = computed(() => (stopped.value ? (table.value?.addrToLine(pc.value) ?? null) : null));
 const bps = computed(() => new Set(state.value?.breakpoints ?? []));
 
 const file = ref<string | null>(null);
@@ -134,7 +136,7 @@ const open = usePanelOpen('source');
       </select>
       <label class="muted"><input v-model="follow" type="checkbox" /> follow pc</label>
       <span v-if="here" class="mono" data-testid="source-here">{{ base(here.file) }}:{{ here.line }}</span>
-      <span v-else-if="halted" class="muted">no line information at pc</span>
+      <span v-else-if="stopped" class="muted">no line information at pc</span>
       <button type="button" class="secondary" data-testid="source-current" :disabled="here === null" title="Scroll to the current line (the pc of the stopped chip)" @click="goCurrent">Current line</button>
       <span class="grow" />
       <span v-if="notice" class="muted" data-testid="source-notice">{{ notice }}</span>

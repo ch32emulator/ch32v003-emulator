@@ -4,6 +4,7 @@ import { usePanelOpen } from '../lib/panel';
 import { computed, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { isStopped } from '../lib/chipControl';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
@@ -36,9 +37,12 @@ async function load(): Promise<void> {
   bytes.value = await emu.readMemory(props.chipId, addr.value, SIZE);
 }
 
-watch(() => [view.value?.state?.cycles, view.value?.state?.state === 'halted'], () => {
-  if (view.value?.state?.state === 'halted') void load();
-});
+/** Stopped chip: halted, or asleep while the board stands (lib/chipControl.ts). */
+const stopped = computed(() => isStopped(view.value?.state?.state, emu.board?.running === true));
+// also when the panel appears over a chip that already stands (a chip chosen after the board stopped)
+watch(() => [view.value?.state?.cycles, stopped.value], () => {
+  if (stopped.value) void load();
+}, { immediate: true });
 
 const rows = computed(() => {
   const out: Array<{ addr: number; hex: string[]; ascii: string }> = [];
