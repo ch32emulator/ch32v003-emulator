@@ -24,6 +24,9 @@ jobs:
       - run: pnpm check:generated
       - run: pnpm typecheck
       - run: pnpm test
+      # the documentation site builds without a dead link (ZADANI.md §12.2); a link to a page that does not exist fails the build
+      - name: documentation site (apps/docs)
+        run: pnpm --filter @ch32v003/docs build
       - name: series of apps/cli (profile standalone, many seeds)
         run: pnpm ci:series
 
@@ -39,4 +42,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y xvfb
+      # the smoke test also opens the documentation shipped with the application (a lesson page with its live emulator in a Web Worker): build it first
+      - run: pnpm --filter @ch32v003/docs build
       - run: xvfb-run -a pnpm --filter @ch32v003/desktop smoke

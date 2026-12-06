@@ -1,0 +1,58 @@
+# Getting started
+
+The emulator runs firmware built for the **CH32V003** (a 48 MHz RISC-V microcontroller with 16 KB of flash and 2 KB of RAM) and puts it on a **board**: chips, components such as buttons and LEDs, and the wires between them. You see what the firmware prints, what its pins do, and you can stop it, step through it and go back in time.
+
+## Try it here
+
+This is the real emulator, running in your browser. Press **Run**: the firmware of lesson 1 blinks an LED on pin PD6 and prints a line at every change.
+
+<LiveEmulator lesson="01-blink-and-printf" :nets="['PD6']" />
+
+The console prints, for example (this text was produced by the emulator when the site was built):
+
+<EmuOutput name="blinkConsole" block />
+
+The LED changes every 100 ms of firmware time, so one full blink takes <EmuOutput name="blinkPeriodMs" /> ms. Time in the emulator is *board time*: it does not depend on how fast your computer is. Press **Pause**, then **Step** to execute one instruction, or **Step back** to undo it.
+
+## Install the application
+
+You need Node.js 22 and pnpm.
+
+```bash
+git clone <repository>
+cd <repository>
+pnpm install
+pnpm dev
+```
+
+`pnpm dev` starts the application. It opens with an empty board; load a firmware with **Open ELF…** or open a whole board with **Open board…**.
+
+## Learn it by doing
+
+Press **? Lessons** at the top of the window. The five lessons teach the emulator on ready-made boards, and every step is checked by the emulator itself:
+
+1. [Blink and printf](/lessons/01-blink-and-printf): run a board, read the console, watch an LED.
+2. [Breakpoints, stepping and registers](/lessons/02-breakpoints-and-registers): stop on a source line, step into and over functions.
+3. [A button, an interrupt and the logic analyzer](/lessons/03-button-exti-analyzer): press a button wired to a pin and watch the signals.
+4. [Two chips on one board](/lessons/04-two-chips): a breakpoint on one chip stops the whole board.
+5. [Going back in time](/lessons/05-going-back-in-time): step back, continue back, drag the time slider.
+
+The same lessons are on this site, next to a live emulator: see [all lessons](/lessons/). The **Examples** tab of the Lessons panel opens ready-made boards (an OLED display, a button with a pull-up, two chips on a UART, …).
+
+## Use your own firmware
+
+Build your program with [ch32fun](https://github.com/cnlohr/ch32fun) or [PlatformIO](/guides/platformio) and load the `.elf`:
+
+```bash
+make build        # in a ch32fun project: build the .elf, do not flash a chip
+```
+
+In the application choose **Open ELF…**. For a source-level view the firmware needs debug information (`-g`); the emulator reads the DWARF line table and shows the current source line.
+
+To debug from VS Code, connect to the GDB server the emulator starts for every chip: see [Debugging in VS Code](/guides/vscode).
+
+## What next
+
+- [The board and its nets](/concepts/board-and-nets): how chips, components and wires fit together.
+- [Board time and cuts](/concepts/board-time-and-cuts): why a breakpoint on one chip can stop all of them at the same instant.
+- [Series of runs](/guides/emu-run-and-sweep): run a board hundreds of times with different seeds from the command line, for tests.

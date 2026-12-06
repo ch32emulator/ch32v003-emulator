@@ -15,6 +15,19 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-019: Ruční ověření webu dokumentace a nápovědy v aplikaci (M18)
+- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m18`)
+- **Kontext:** Automaticky ověřeno: `apps/docs/test/worker.test.ts` (živý emulátor ve Workeru dá pro lekce 1 a 4 stejnou konzoli a stejné hrany sítí jako `core` v Node), `pages.test.ts` (odkazy, lekce, hodnoty), `apps/desktop/test/help.test.ts` (každé `?` vede na existující stránku a sekci, okno dokumentace servíruje jen soubory webu), sestavení webu bez mrtvých odkazů (`pnpm --filter @ch32v003/docs build`, CI), smoke test v Electronu (`SMOKE DOCS OK`: lekce z webu načtená ze schématu `ch32docs`, živý emulátor ve Workeru nastartuje a vypíše výstup firmwaru). V prohlížeči (Chromium panel) prošly přes „Do it for me“ lekce 1 a 4 celé. Neověřeno: srozumitelnost a správnost textů, vzhled (světlé i tmavé téma, úzké okno), chování v Electronu na Linuxu se skutečným oknem.
+- **Postup:**
+  1. `pnpm --filter @ch32v003/docs build && pnpm --filter @ch32v003/docs preview`, otevřít `http://localhost:4173`. Projít stránky Getting started, Concepts (5), Guides (3), Reference (5): jsou texty pravdivé a srozumitelné, jsou v nich chyby nebo věci, které chybí? Výstupy v textech (konzole blinku, perioda 200,1 ms, 8,7 µs jeden bit UARTu) vznikly při sestavení.
+  2. **Živý emulátor na stránkách** (Getting started, Board and nets, Board time and cuts, Checkpoints): Run, Pause, Step, Step back, přepnutí rychlosti, LED a tlačítko, konzole, zdrojový řádek, logický analyzátor. Jde to plynule? Chová se jako v aplikaci?
+  3. **Lekce na webu** (`/lessons/`): všech pět projít sám podle textů a jednou přes „Do it for me“. Stejné kroky a stejné podmínky jako v aplikaci (texty jsou z téhož souboru).
+  4. Světlé i tmavé téma webu (přepínač vpravo nahoře), úzké okno (≈ 600 px): widget se přeskládá, nic nepřetéká.
+  5. **V aplikaci** (`pnpm --filter @ch32v003/docs build && pnpm --filter @ch32v003/desktop build`, pak spustit; nebo `pnpm dev` po sestavení webu): **Help → Documentation** (F1) otevře okno s webem, a to i **bez sítě** (odpojit síť); lekce v něm mají funkční živý emulátor. **Help → Lessons** otevře panel lekcí.
+  6. **`?`** v rohu každého panelu (Board, Console, Source, Disassembly, Registers, Pins, Peripherals, Memory, Logic analyzer, Warnings) otevře správnou sekci stránky *The window and its panels*. Odkaz na vnější adresu (v textech jsou) se otevře v **systémovém prohlížeči**, ne v okně.
+  7. Lekce 1–5 v aplikaci a na webu jdou projít ze stejných dat: stejné kroky, stejné texty.
+- **Blokuje:** tag `m18`.
+
 ### Q-018: Ruční ověření lekcí 1–5 v Electronu (M17)
 - **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m17`)
 - **Kontext:** Automaticky ověřeno: `lessons.test.ts` (každá lekce projde referenčním řešením po protokolu okna, před krokem jeho podmínka neplatí, po něm ano), `lessons-format.test.ts` (formát, kotvy v komponentách, odkazy na desku a firmware), `guide.test.ts` (otevření desky z dat, galerie, store, všechny druhy podmínek); v prohlížeči (`pnpm --filter @ch32v003/desktop mock`, `?mock`) prošla lekce 2 celá přes „Do it for me“. Co automat neověří: srozumitelnost textů, to, že rámeček leží na správném místě, vzhled v obou tématech, Electron (okno, odtržený panel, otevření odkazu v systémovém prohlížeči).

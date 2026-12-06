@@ -1,0 +1,42 @@
+/* The look of the components of the application inside the documentation: the same variables and helper classes as apps/desktop/src/renderer/src/styles.css,
+   scoped to `.emu-widget` and mapped to the variables of the VitePress theme, so that the light and dark themes of the site apply. */
+.emu-widget {
+  --bg: var(--vp-c-bg-alt);
+  --fg: var(--vp-c-text-1);
+  --muted: var(--vp-c-text-2);
+  --card: var(--vp-c-bg);
+  --border: var(--vp-c-divider);
+  --accent: var(--vp-c-brand-1);
+  --accent-fg: #ffffff;
+  --ok: var(--vp-c-green-1);
+  --warn: var(--vp-c-yellow-1);
+  --bad: var(--vp-c-red-1);
+  --changed: var(--vp-c-yellow-soft);
+  --current: var(--vp-c-brand-soft);
+  --mono: var(--vp-font-family-mono);
+  color: var(--fg);
+  font: 13px/1.45 var(--vp-font-family-base);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+.emu-widget * { box-sizing: border-box; }
+.emu-widget button, .emu-widget select, .emu-widget input[type='text'] { font: inherit; color: inherit; }
+.emu-widget button { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 5px; padding: 4px 12px; cursor: pointer; }
+.emu-widget button.secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+.emu-widget button:disabled { opacity: 0.45; cursor: default; }
+.emu-widget input[type='text'], .emu-widget select { background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
+.emu-widget .mono { font-family: var(--mono); font-size: 12px; }
+.emu-widget .muted { color: var(--muted); }
+.emu-widget .card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.emu-widget .card > .head:first-of-type { padding-right: 34px !important; }
+.emu-widget .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.emu-widget .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--border); }
+.emu-widget .badge.running { color: var(--ok); border-color: var(--ok); }
+.emu-widget .badge.sleeping { color: var(--warn); border-color: var(--warn); }
+.emu-widget .badge.halted { color: var(--bad); border-color: var(--bad); }
+.emu-widget .ghost { visibility: hidden; }
+.emu-widget pre, .emu-widget code { background: transparent; }
+.emu-widget table { display: table; margin: 0; }
+.emu-widget th, .emu-widget td, .emu-widget tr { border: 0; background: transparent; }

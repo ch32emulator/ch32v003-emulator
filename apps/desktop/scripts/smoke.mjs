@@ -14,19 +14,30 @@ const viteCli = path.join(path.dirname(require.resolve('electron-vite/package.js
 const build = spawnSync(process.execPath, [viteCli, 'build'], { cwd: root, stdio: 'inherit' });
 if (build.status !== 0) process.exit(build.status ?? 1);
 
-const env = { ...process.env, EMU_SMOKE: '1', EMU_ELF: path.resolve(root, '../../firmware/prebuilt/blink.elf') };
-if (process.platform === 'linux') env.EMU_NO_SANDBOX = '1';
-const child = spawn(electronBin, ['.'], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
-let out = '';
-child.stdout.on('data', (d) => {
-  out += d;
-  process.stdout.write(d);
-});
-const killer = setTimeout(() => {
-  console.error('SMOKE FAIL: timeout');
-  child.kill('SIGKILL');
-}, 30000);
-child.on('exit', (code) => {
-  clearTimeout(killer);
-  process.exit(code === 0 && out.includes('SMOKE OK') ? 0 : 1);
-});
+/** Run the application once with `extra` in its environment and wait for `marker` in its output. */
+function runApp(extra, marker) {
+  return new Promise((resolve) => {
+    const env = { ...process.env, ...extra };
+    if (process.platform === 'linux') env.EMU_NO_SANDBOX = '1';
+    const child = spawn(electronBin, ['.'], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    child.stdout.on('data', (d) => {
+      out += d;
+      process.stdout.write(d);
+    });
+    const killer = setTimeout(() => {
+      console.error(`${marker} FAIL: timeout`);
+      child.kill('SIGKILL');
+    }, 90000);
+    child.on('exit', (code) => {
+      clearTimeout(killer);
+      resolve(code === 0 && out.includes(`${marker} OK`));
+    });
+  });
+}
+
+// 1. the board in a window: ping, run (M0, M2)
+const boardOk = await runApp({ EMU_SMOKE: '1', EMU_ELF: path.resolve(root, '../../firmware/prebuilt/blink.elf') }, 'SMOKE');
+// 2. the documentation shipped with the application: a lesson page and its live emulator in a Web Worker, offline (M18); needs `pnpm --filter @ch32v003/docs build`
+const docsOk = await runApp({ EMU_SMOKE_DOCS: '1' }, 'SMOKE DOCS');
+process.exit(boardOk && docsOk ? 0 : 1);

@@ -1,0 +1,26 @@
+// Context help (ZADANI.md §12.2): the **?** in the corner of a panel opens its page of the documentation. The table is data so that a test can check
+// that every panel has a page and that every page exists in `apps/docs`.
+
+/** The page of the documentation for a panel (the id of its fold arrow); a `#fragment` names a section of the page. */
+export const HELP_PAGES: Readonly<Record<string, string>> = {
+  board: '/reference/panels#board',
+  console: '/reference/panels#console',
+  source: '/reference/panels#source',
+  disasm: '/reference/panels#disasm',
+  registers: '/reference/panels#registers',
+  pins: '/reference/panels#pins',
+  peripherals: '/reference/panels#peripherals',
+  memory: '/reference/panels#memory',
+  analyzer: '/reference/panels#analyzer',
+  warnings: '/reference/panels#warnings',
+};
+
+/** Where the documentation lives when the application is a plain page (development: `pnpm --filter @ch32v003/docs preview`). */
+const DEV_DOCS_URL: string = (import.meta.env['VITE_DOCS_URL'] as string | undefined) ?? 'http://localhost:4173';
+
+/** Open a page of the documentation: the application opens its own window on the copy that is shipped with it, a plain page opens a tab. */
+export function openHelp(page: string): void {
+  const host = window.emuHost;
+  if (host?.openDocs) host.openDocs(page);
+  else window.open(DEV_DOCS_URL + page, '_blank', 'noopener');
+}

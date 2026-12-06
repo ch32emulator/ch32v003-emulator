@@ -1,11 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, MessageChannelMain, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, shell, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
-import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
+import { openDocs, registerDocsScheme, smokeDocs } from './docs';
 
 const smoke = process.env['EMU_SMOKE'] === '1';
+
+registerDocsScheme();
 
 // Chromium's sandbox needs unprivileged user namespaces; recent Ubuntu releases
 // restrict them via AppArmor. Opt out explicitly (dev / CI only).
@@ -156,6 +159,23 @@ function createWindow(panelOf?: string): BrowserWindow {
   return win;
 }
 
+/** The menu: the standard menus of the platform and Help (the lessons and the documentation shipped with the application, M17, M18). */
+function buildMenu(): Menu {
+  return Menu.buildFromTemplate([
+    { role: 'fileMenu' },
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    { role: 'windowMenu' },
+    {
+      role: 'help',
+      submenu: [
+        { label: 'Lessons', click: () => mainWindow?.webContents.send(LESSONS_OPEN_CHANNEL) },
+        { label: 'Documentation', accelerator: 'F1', click: () => openDocs('/') },
+      ],
+    },
+  ]);
+}
+
 app.on('before-quit', (event) => {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -165,6 +185,15 @@ app.on('before-quit', (event) => {
 app.on('window-all-closed', () => app.quit());
 
 void app.whenReady().then(() => {
+  if (process.env['EMU_SMOKE_DOCS'] === '1') {
+    // smoke test of the documentation in the application: no board, no utility process
+    void smokeDocs().then((r) => {
+      console.log(`SMOKE DOCS ${r.ok ? 'OK' : 'FAIL'}: ${r.detail}`);
+      shuttingDown = true;
+      app.exit(r.ok ? 0 : 1);
+    });
+    return;
+  }
   utility = startUtility();
   ipcMain.on(SMOKE_RESULT_CHANNEL, (_event, result: SmokeResult) => {
     void stopUtility().then((code) => {
@@ -182,6 +211,8 @@ void app.whenReady().then(() => {
     settings = { ...settings, ...(patch as Record<string, unknown>) };
     saveSettings();
   });
+  ipcMain.on(DOCS_OPEN_CHANNEL, (_event, page: unknown) => openDocs(page));
+  Menu.setApplicationMenu(buildMenu());
   ipcMain.on(DETACH_CHIP_CHANNEL, (_event, chipId: unknown) => {
     if (typeof chipId === 'string' && chipId.length > 0 && mainWindow) openPanelWindow(chipId);
   });

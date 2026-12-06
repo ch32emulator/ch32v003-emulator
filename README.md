@@ -48,11 +48,14 @@ Poznámky:
 | `node scripts/calibration-import.mjs <log>` | import protokolu měření na čipu (`docs/CALIBRATION.md`) |
 | `EMU_BOARD=docs/boards/blink-leds.json pnpm dev` | aplikace s deskou z `board.json` (`docs/BOARD-JSON.md`); GDB server na `127.0.0.1:3333` (`docs/GDB.md`) |
 | `pnpm --filter @ch32v003/desktop mock` | jen renderer v běžném prohlížeči (`?mock&demo=blink`, `docs/UI.md`) |
+| `pnpm --filter @ch32v003/docs dev` / `build` / `preview` | web dokumentace s živým emulátorem (`docs/DOCS-SITE.md`); sestavený web je v aplikaci jako Help → Documentation a `?` u panelů |
 | `firmware/build.sh [název]` | přeloží testovací firmwary (jen Linux/WSL) |
 
 ## Struktura
 
 - `packages/core` – čistý TS emulátor (žádné Node/Electron/DOM)
 - `packages/gdb` – GDB Remote Serial Protocol server
-- `apps/desktop` – Electron (main, preload, utility proces) + Vue 3 renderer
+- `apps/desktop` – Electron (main, preload, utility proces) + Vue 3 renderer; lekce průvodce v `apps/desktop/lessons/`
+- `apps/cli` – headless série a průzkum kombinací (`pnpm emu`)
+- `apps/docs` – web dokumentace (VitePress) s živým emulátorem ve Workeru
 - `firmware/`, `calibration/`, `docs/`, `faze/`

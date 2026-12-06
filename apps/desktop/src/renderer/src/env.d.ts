@@ -13,6 +13,10 @@ interface EmuHostApi {
     get(): Promise<Record<string, unknown>>;
     set(patch: Record<string, unknown>): void;
   };
+  /** Open a page of the documentation (`/reference/panels#console`) in its own window (the documentation is shipped with the application). */
+  openDocs(page: string): void;
+  /** The Help menu asks for the lessons. */
+  onOpenLessons(callback: () => void): void;
   /** The id of the chip this window is the panel of, or null in the main window. */
   readonly panelOf: string | null;
 }

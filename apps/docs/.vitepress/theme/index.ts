@@ -1,0 +1,18 @@
+import DefaultTheme from 'vitepress/theme';
+import type { Theme } from 'vitepress';
+import { createPinia } from 'pinia';
+import LessonList from './LessonList.vue';
+import LiveEmulator from './LiveEmulator.vue';
+import EmuOutput from './EmuOutput.vue';
+import './widget.css';
+
+export default {
+  extends: DefaultTheme,
+  enhanceApp({ app }) {
+    // the stores of the application (emu, chips, analyzer, guide, settings) drive the live emulator
+    app.use(createPinia());
+    app.component('LiveEmulator', LiveEmulator);
+    app.component('LessonList', LessonList);
+    app.component('EmuOutput', EmuOutput);
+  },
+} satisfies Theme;

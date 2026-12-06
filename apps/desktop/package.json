@@ -5,7 +5,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node scripts/copy-docs.mjs",
     "preview": "electron-vite preview",
     "smoke": "node scripts/smoke.mjs",
     "test": "vitest run",
@@ -20,6 +20,7 @@
     "vue": "^3.5.46"
   },
   "devDependencies": {
+    "@ch32v003/docs": "workspace:*",
     "@vitejs/plugin-vue": "^6.0.11",
     "electron": "^45.4.1",
     "electron-vite": "^6.0.0",

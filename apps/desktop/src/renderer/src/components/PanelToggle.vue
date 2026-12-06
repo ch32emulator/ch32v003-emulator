@@ -2,14 +2,26 @@
 // The small fold / unfold arrow in the top right corner of a panel (the card must be `position: relative`, see `.card` in styles.css).
 // Panels are open by default; the choice is kept in the settings of the application.
 import { computed } from 'vue';
+import { HELP_PAGES, openHelp } from '../lib/help';
 import { useSettingsStore } from '../stores/settings';
 
 const props = defineProps<{ id: string; label?: string }>();
 const settings = useSettingsStore();
 const open = computed(() => settings.isOpen(props.id));
+const helpPage = computed(() => HELP_PAGES[props.id] ?? null);
 </script>
 
 <template>
+  <button
+    v-if="helpPage"
+    type="button"
+    class="panel-toggle panel-help"
+    :data-testid="`help-${id}`"
+    :title="`Help: ${label ?? id}`"
+    @click="openHelp(helpPage)"
+  >
+    ?
+  </button>
   <button
     type="button"
     class="panel-toggle"
@@ -39,4 +51,5 @@ const open = computed(() => settings.isOpen(props.id));
   border-radius: 4px;
 }
 .panel-toggle:hover { color: var(--fg); border-color: var(--border); }
+.panel-help { right: 32px; font-size: 12px; font-weight: 600; }
 </style>

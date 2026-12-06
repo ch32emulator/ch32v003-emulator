@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, EMU_PORT_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult } from '../shared/ipc';
 
 // The preload only forwards the MessagePort to the page (contextIsolation
@@ -16,6 +16,12 @@ contextBridge.exposeInMainWorld('emuHost', {
   detachChip: (chipId: string) => ipcRenderer.send(DETACH_CHIP_CHANNEL, chipId),
   onDetached: (callback: (chipIds: readonly string[]) => void) => {
     ipcRenderer.on(DETACHED_CHANNEL, (_event, ids: readonly string[]) => callback(ids));
+  },
+  /** A page of the documentation shipped with the application opens in a window of its own. */
+  openDocs: (page: string) => ipcRenderer.send(DOCS_OPEN_CHANNEL, page),
+  /** The Help menu → Lessons. */
+  onOpenLessons: (callback: () => void) => {
+    ipcRenderer.on(LESSONS_OPEN_CHANNEL, () => callback());
   },
   /** Settings of the application, kept by the main process in a JSON file next to the application. */
   settings: {

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
+    "types": ["vitepress/client"],
+    "jsx": "preserve",
+    "paths": { "@desktop/*": ["../desktop/src/*"] }
+  },
+  "include": [".vitepress/**/*.ts", ".vitepress/**/*.vue", "lessons/*.ts", "test/**/*.ts", "../desktop/src/renderer/src/env.d.ts"],
+  "exclude": [".vitepress/cache", ".vitepress/dist"]
+}

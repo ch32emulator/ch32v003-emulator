@@ -154,3 +154,18 @@ Cena jedné události časovače (jeden tik, který něco mění: shoda nebo akt
 - **Cena záznamu za běhu:** uložení bodu je desítky µs až jednotky ms (desítky čipů); měření běhu s a bez záznamu kolísá o ±15 % (benchmarky jsou krátké: 1 čip +14 %, ostatní v šumu spícího provozu), `retain()` při dávce bez bodu nic nedělá.
 - **Reverse step** je přehrání z nejbližšího bodu (≤ 10 ms, v minulosti ~ 25 ms pro běžící čip) plus krokování okna (256 cyklů, pak ×8, dokud nejsou aspoň dva kroky). **Spící čip** (usnul před 300 ms): okno vede přímo k `wfi` (`Cpu.sleepSince`), bez toho by hledání přehrávalo celé spaní (1,5–2,7 s).
 - **Reverse continue** přehrává záznam od nejbližšího bodu zpět po úsecích a nese cenu přehrání celého záznamu, když zásah není (0,99 s pro 400 ms `blink`, tj. ≈ 0,4× reálného času se zapnutými breakpointy; čipy spí rychleji).
+
+## M18: web dokumentace (`apps/docs`) a živý emulátor
+
+Měřeno 2026-12-06 na vývojovém stroji (Ubuntu; Chromium v panelu aplikace pro prohlížeč, Electron 45 pod `xvfb`). Sestavení: `pnpm --filter @ch32v003/docs build` (VitePress 1.6.4), 22 stránek (5 lekcí z jednoho zdroje dat), 14 s.
+
+| co | velikost / doba |
+|---|---|
+| **sestavený web celkem** | **2,43 MB** v 93 souborech (JS 0,94 MB, z toho Worker emulátoru 0,36 MB, CSS 0,12 MB, HTML 0,47 MB, písma 0,64 MB, 5 obrazů firmwaru 0,26 MB) |
+| přenos se `gzip -9` | JS ≈ 279 KB, CSS ≈ 22 KB, HTML ≈ 44 KB, firmware ≈ 92 KB (písma jsou už zabalená) |
+| **načtení widgetu** (od `onMounted` po desku připravenou: Worker nastartuje, `openBoard`, firmware a zdroje načteny, první stav) | **174 ms** v prohlížeči (http, první načtení lekce 1) · **34 ms** v Electronu (soubory přes schéma `ch32docs`, `SMOKE DOCS`) |
+| běh ve Workeru | stejný `core` a stejný `BoardHost` jako proces utility; lekce 1 do `blink 2` (0,4 s emulovaného času) při max rychlosti trvá v prohlížeči zlomek sekundy |
+
+- Web si stáhne jen firmware a zdroje použité lekcemi (`scripts/gen-assets.mjs` vypíše explicitní importy: 5 z 90 předpřeložených obrazů), ne celý `firmware/prebuilt` (5,9 MB).
+- Doba načtení se měří přímo ve widgetu (`window.__emuLoadMs`); `apps/desktop/src/main/docs.ts` `smokeDocs` ji vypíše při `pnpm --filter @ch32v003/desktop smoke`.
+- Test `apps/docs/test/worker.test.ts` porovnává Worker s `core` v Node (konzole a všechny hrany sítí lekcí 1 a 4 jsou shodné).

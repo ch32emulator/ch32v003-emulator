@@ -1,0 +1,47 @@
+# The window and its panels
+
+The **?** button in the corner of a panel of the application opens its section on this page.
+
+## Title bar and board {#board}
+
+The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RAM survives) and **Cold start** (a power cycle: RAM and registers get the start-up pattern), the speed menu (*real time* or *max speed*), **Open ELF…** (loads a firmware into the chip shown), **Open board…** (opens a [`board.json`](/reference/board-json)), the *profile* and *seed* of the board (see [Profiles and seeds](/concepts/profiles-and-seeds)), and the *scheduler* (see [Board time and cuts](/concepts/board-time-and-cuts)).
+
+The line below it belongs to the recording: **Continue back**, the **time slider** and the session file buttons (see [Checkpoints and reverse debugging](/concepts/checkpoints-and-reverse-debugging)).
+
+The **Board** panel shows the chips as blocks (click one to show its panels), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
+
+## Console {#console}
+
+What the firmware prints with `printf` through the debug mailbox. The console shows the output of the board time the board stands at: after a step back it hides the output that has not happened yet. The input line sends text to the firmware (it reads it with `handle_debug_input`). Only the last lines are shown while the output is long (*show all* lifts that).
+
+## Source {#source}
+
+The source file of the current line, from the DWARF line table of the firmware (build with `-g`). Click in the margin of a line to set a breakpoint on all the instructions of the line. If the file is not where the build machine had it, map the directory: the panel asks for it. A lesson brings its own sources.
+
+## Disassembly {#disasm}
+
+The instructions around the `pc`, with the symbols of the ELF and the XW instructions of the core. Click the margin to set a breakpoint on one instruction.
+
+## Registers {#registers}
+
+x0–x15 with their ABI names, the `pc` and the main CSRs. After a stop the registers that changed since the previous stop are highlighted.
+
+## Pins {#pins}
+
+The pins of the chip shown: the mode (input, output, alternate function), the level of the net, which net it is in, and a menu to **force** an input to 0 or 1 (a strong driver on the net, until you set it to `–`). A floating input and a short are marked.
+
+## Peripherals {#peripherals}
+
+The registers of a peripheral (EXTI, TIM1, TIM2, DMA, ADC, USART, I2C, SPI, IWDG, WWDG, PWR, FLASH, …) decoded into their fields. The registers are read without side effects; *live* refreshes them while the chip runs.
+
+## Memory {#memory}
+
+A hex dump of flash, RAM or any address; type an address or the name of a symbol.
+
+## Logic analyzer {#analyzer}
+
+The levels of the nets you choose over the board time, **for all the chips**, up to the confirmed time. The *cursor* is at the stop of the board. A decoder can show a UART net as characters.
+
+## Warnings {#warnings}
+
+What the emulator was not sure about: a firmware that does something the manual does not describe, a floating input, a short. The same warning is listed once with a count. Strict mode (the `standalone` profile) turns such situations into exceptions.

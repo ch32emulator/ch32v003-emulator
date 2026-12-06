@@ -93,6 +93,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/out/**',
+      '**/.vitepress/cache/**',
+      'apps/docs/.vitepress/theme/generated/**',
       '**/coverage/**',
       'firmware/**',
       'calibration/**',
@@ -123,6 +125,10 @@ export default tseslint.config(
       'apps/desktop/*.config.{ts,mts}',
       'apps/cli/{src,test,scripts,bin}/**/*.{ts,mjs,mts}',
       'apps/cli/*.config.ts',
+      'apps/docs/{scripts,test}/**/*.{mjs,ts}',
+      'apps/docs/*.config.ts',
+      'apps/docs/.vitepress/config.ts',
+      'apps/docs/lessons/*.ts',
     ],
     languageOptions: { globals: { ...globals.node } },
   },
@@ -131,9 +137,9 @@ export default tseslint.config(
     files: ['packages/*/test/**/*.ts', 'apps/*/test/**/*.ts'],
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
-  // Renderer: DOM.
+  // Renderer and the pages of the documentation site: DOM.
   {
-    files: ['apps/desktop/src/renderer/**/*.{ts,vue}'],
+    files: ['apps/desktop/src/renderer/**/*.{ts,vue}', 'apps/docs/.vitepress/theme/**/*.{ts,vue}'],
     languageOptions: { globals: { ...globals.browser } },
   },
   // Vue single-file components.

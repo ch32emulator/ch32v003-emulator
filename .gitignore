@@ -23,3 +23,7 @@ firmware/.deps/
 # headless runs of apps/cli
 emu-failures/
 emulator-settings.json
+
+# documentation site (apps/docs)
+apps/docs/.vitepress/cache/
+apps/docs/.vitepress/theme/generated/

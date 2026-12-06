@@ -72,6 +72,7 @@ onMounted(() => {
   } else {
     stop = emu.init();
     window.emuHost?.onDetached((ids) => emu.setDetached(ids));
+    window.emuHost?.onOpenLessons(() => (guide.visible = true));
   }
 });
 onUnmounted(() => {

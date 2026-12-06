@@ -1,0 +1,72 @@
+# board.json
+
+A board file describes **chips, components and nets**. Open it with **Open board…** in the application, with `EMU_BOARD=<file> pnpm dev`, or run it from the [command line](/reference/cli). Examples are in `docs/boards/`. The file has a `formatVersion` (currently `1`); another version is a clear error.
+
+```jsonc
+{
+  "formatVersion": 1,
+  "name": "an optional name",
+  "profile": "dev",             // dev (default) | standalone, see Profiles and seeds
+  "seed": 0,                    // seed of the board
+  "batchNs": 1000000,           // length of a batch; the result must not depend on it
+  "scheduler": "causal",        // causal (default) | lockstep (slow reference, same result)
+  "variations": true,           // true / false, or { "items": { "hsi": false, … }, "hsiRange": "room" | "full" }
+  "reverse": true,              // recording for reverse debugging: true / false / { "intervalMs": 10, "budgetMiB": 64 }
+  "chips": [
+    {
+      "id": "chip0",            // letters, digits, - and _; unique in the board
+      "firmware": "blink.elf",  // path of the ELF, relative to the board file
+      "gdbPort": 3333,          // port of the GDB server (default 3333 + index of the chip)
+      "timing": "calibrated",   // calibrated (default) | instruction
+      "debuggerAttached": true, // overrides the profile
+      "strict": false,          // overrides the profile
+      "ramInit": { "mode": "random" },  // zero | fill (+ "byte") | random, overrides the profile
+      "clock": { "hsiHz": 24300000 },   // real frequency of the HSI / HSE in whole Hz and start-up times in ns
+      "uid": [1, 2, 3],         // the unique id of the chip (default derived from the index)
+      "vdd": 3.3,               // supply voltage (reference of the ADC, PVD)
+      "optionBytes": { "user": 31 }     // rdpr, user, data0, data1, wrpr
+    }
+  ],
+  "components": [ /* see below */ ],
+  "nets": [
+    { "id": "BTN", "pins": ["chip0.PD3", "pu.a", "sw1.a"] }   // chipId.PXn or componentId.terminal
+  ]
+}
+```
+
+## Nets
+
+A member of a net is a pin of a chip (`chipId.PXn`: PA1–PA2, PC0–PC7, PD0–PD7) or a terminal of a component (`componentId.terminal`). A pin is in at most one net; a pin that is in none has a net of its own. A net may join pins of different chips.
+
+A strong driver (push-pull, a component) overrides a weak one (pull-up, pull-down, an input with a pull resistor). Two strong drivers with different values are a **short**: a warning (strict mode stops the chip), the net reads low. A net without a driver floats: it reads 0 with a warning.
+
+## Components
+
+| `type` | Terminals | Parameters | Description |
+|---|---|---|---|
+| `pullup`, `pulldown` | `a` | `ohms` (informative) | weak driver to supply / ground |
+| `button` | `a` | `to`: `gnd` (default) / `vdd` | a switch between `a` and ground / supply; drives strongly while pressed |
+| `led` | `a` (anode) | `color` | display only; its brightness is the share of the last 50 ms the net was high |
+| `generator` | `out` | `waveform` | a strong driver, a pure function of the board time |
+| `analog` | `out` | `volts`, `min`, `max` | a voltage set with a slider; read by the ADC |
+| `gate` | `a`, `y` | `fn`: `buf` / `not`, `delayNs` | a gate with a delay (a shorter pulse passes, delayed) |
+| `i2c-device` | `scl`, `sda` | `address`, `size`, `registers`, `autoIncrement`, `values`, `holdNs`, `stretchNs` | a general I2C device with a register map; its `values` are sources you change in the window |
+| `eeprom-24c02` | `scl`, `sda` | `address` (0x50–0x57), `writeCycleNs`, `data`, `holdNs` | EEPROM with byte and page write, current / random / sequential read and ACK polling |
+| `ssd1306-i2c` | `scl`, `sda` | `address` (0x3C / 0x3D), `height` (32 / 64) | an OLED controller; the picture is in the window |
+| `i2c-master` | `scl`, `sda` | `clockHz`, `startNs`, `script`, `repeat` | a scripted I2C master (the counterpart of a chip that is a slave) |
+| `spi-device` | `sck`, `mosi`, `miso`, `cs` | `mode`, `size`, `registers`, `values`, `holdNs` | a general SPI device (a command byte with bit 7 = read) |
+| `ssd1306-spi` | `sck`, `mosi`, `cs`, `dc`, `res` | `height` | an OLED on 4-wire SPI |
+| `spi-master` | `sck`, `mosi`, `miso`, `cs` | `clockHz`, `mode`, `startNs`, `script`, `repeat` | a scripted SPI master |
+
+`generator.waveform` is either
+
+- `{ "kind": "square", "periodNs": 1000000, "duty": 50, "offsetNs": 0, "startLevel": 0 }`, or
+- `{ "kind": "edges", "initial": 0, "edges": [{ "tNs": 100000, "level": 1 }], "repeatNs": 0 }`: a list of edges with increasing times.
+
+## Inputs from the window
+
+A button, a slider or a forced pin takes effect at the **next batch boundary** of the board and is written to the journal of inputs, so a recording and a session file reproduce it exactly.
+
+## Checks
+
+Ids of chips, components and nets are unique, the members of nets exist, a pin is in at most one net, two chips do not share a GDB port. An error names the place, for example `net "X": chip "c0" has no pin "PA5"`.

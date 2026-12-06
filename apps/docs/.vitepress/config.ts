@@ -1,0 +1,78 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitepress';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+/** The sources of the application: the live emulator reuses its stores and components (ZADANI.md §12.2). */
+const desktop = path.resolve(here, '../../desktop/src');
+const repo = path.resolve(here, '../../..');
+
+export default defineConfig({
+  title: 'CH32V003 emulator',
+  description: 'An emulator of the CH32V003 microcontroller with a simulated board: run firmware, debug it, go back in time, connect several chips.',
+  lang: 'en-US',
+  // the site is shipped inside the application and served from its own address there: the base is a build setting (DOCS_BASE), never a literal
+  base: process.env['DOCS_BASE'] ?? '/',
+  cleanUrls: true,
+  // a dead link is an error of the build (ZADANI.md §12.2)
+  ignoreDeadLinks: false,
+  head: [['link', { rel: 'icon', href: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%232563eb%22/><rect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22white%22/></svg>' }]],
+  themeConfig: {
+    nav: [
+      { text: 'Getting started', link: '/getting-started' },
+      { text: 'Concepts', link: '/concepts/board-and-nets' },
+      { text: 'Guides', link: '/guides/vscode' },
+      { text: 'Reference', link: '/reference/board-json' },
+      { text: 'Lessons', link: '/lessons/' },
+    ],
+    sidebar: [
+      { text: 'Start', items: [{ text: 'Getting started', link: '/getting-started' }] },
+      {
+        text: 'Concepts',
+        items: [
+          { text: 'The board and its nets', link: '/concepts/board-and-nets' },
+          { text: 'Board time and cuts', link: '/concepts/board-time-and-cuts' },
+          { text: 'Checkpoints and reverse debugging', link: '/concepts/checkpoints-and-reverse-debugging' },
+          { text: 'Profiles and seeds', link: '/concepts/profiles-and-seeds' },
+          { text: 'Timing models', link: '/concepts/timing-models' },
+        ],
+      },
+      {
+        text: 'Guides',
+        items: [
+          { text: 'Debugging in VS Code', link: '/guides/vscode' },
+          { text: 'PlatformIO', link: '/guides/platformio' },
+          { text: 'Series of runs: emu run and emu sweep', link: '/guides/emu-run-and-sweep' },
+        ],
+      },
+      {
+        text: 'Reference',
+        items: [
+          { text: 'board.json', link: '/reference/board-json' },
+          { text: 'Command line (emu)', link: '/reference/cli' },
+          { text: 'The window and its panels', link: '/reference/panels' },
+          { text: 'GDB and monitor commands', link: '/reference/monitor-commands' },
+          { text: 'Lesson format', link: '/reference/lesson-format' },
+        ],
+      },
+      { text: 'Lessons', items: [{ text: 'All lessons', link: '/lessons/' }] },
+    ],
+    search: { provider: 'local' },
+    outline: { level: [2, 3] },
+    footer: { message: 'Every output on these pages was produced by the emulator when the site was built.' },
+  },
+  // the lesson pages come from one template: each takes its title from its lesson
+  transformPageData(pageData) {
+    const title = (pageData.params as { title?: string } | undefined)?.title;
+    if (title !== undefined) {
+      pageData.title = title;
+      pageData.frontmatter.title = title; // the front matter wins over the page title
+    }
+  },
+  vite: {
+    resolve: { alias: { '@desktop': desktop } },
+    server: { fs: { allow: [repo] } },
+    build: { chunkSizeWarningLimit: 4000 },
+    worker: { format: 'es' },
+  },
+});

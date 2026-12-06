@@ -1,4 +1,34 @@
-# Předání práce (zadání verze 3.0: další je F8 / M17)
+# Předání práce (po F8: M17 a M18 hotové, čekají na ruční ověření; další je F9 / M19)
+
+Větev `f8` lokálního klonu `~/ch32v003`. **Tagy `m17` a `m18` nejsou nastavené**: čeká na ruční ověření zadavatelem (**Q-018** lekce v aplikaci, **Q-019** web a nápověda; CLAUDE.md: ruční ověření blokuje tag). Automatická kritéria obou milníků jsou splněná (testy, lint, typecheck, sestavení webu, smoke v Electronu). Po potvrzení: `git tag m17 <commit M17>` a `git tag m18` (commit M17 je ten s „guide in the application, lessons 1-5 as data and tests (M17)“, M18 je HEAD větve po posledním commitu F8). Následuje **F9** (`faze/F9-casova-osa-cipy.md`, M19 kompaktní kontrolní body); F9 se zahájí po potvrzení Q-018 a Q-019 nebo na pokyn zadavatele (ruční ověření od M19 nezávisí).
+
+## Co F8 přidala (kde to je)
+
+- **`openBoard`** (`packages/core/src/protocol`): deska jako data (text `board.json`, firmware podle id čipu, zdrojové soubory). **`BoardHost`** (`apps/desktop/src/utility/boardHost.ts`) drží kontrolér desky a vyřizuje příkazy, které desku **nahrazují** (`loadBoard`, `openBoard`, `importSession`); posílá událost **`boardReplaced`** a hned celý stav nové desky. Totéž používá proces utility (`index.ts`, doplňuje GDB servery přes `onInstall`), mock v prohlížeči (`mockHost.ts`), Worker webu a testy. `LayeredSources` (zdroje lekce se hledají podle **konce cesty**), `boardData.ts` (`loadBoardData`, `LoadedBoard`).
+- **Lekce** (`docs/LESSONS.md`): formát `apps/desktop/src/lessons/format.ts`, vyhodnocení `conditions.ts` (čistá funkce nad `LessonState`), `markdown.ts`, `registry.ts` (Vite `import.meta.glob` lekcí a `docs/boards/*.json`). Data v `apps/desktop/lessons/<id>/lesson.json`. **`stores/guide.ts`** (průvodce, podmínky ve storu), `GuidePanel.vue`, `TourOverlay.vue`, kotvy `data-tour` (seznam v LESSONS.md), `lib/anchors.ts`, `lib/strings.ts`, `lib/lessonAssets.ts`, průběh v `settings.ts` (`lessonProgress`). Firmware `lesson_blink`, `lesson_button`.
+- **Web** (`docs/DOCS-SITE.md`): `apps/docs` (VitePress 1.6.4), živý emulátor ve Workeru (`emulator.worker.ts` = `BoardHost`), widget `LiveEmulator.vue` a `LessonSteps.vue` nad stores a komponentami aplikace (alias `@desktop`), dynamická trasa `lessons/[id]`, generované výstupy (`scripts/outputs.ts`), `?` u panelů (`lib/help.ts`, `reference/panels.md`), Help → Documentation / Lessons, schéma `ch32docs://` (`main/docs.ts`, `docsPath.ts`), `scripts/copy-docs.mjs`, druhá fáze smoke testu.
+
+## Pasti F8
+
+- **Lekce neříkají čísla, která se změní.** M19 změní kontrolní body (počet, rozestup): lekce 5 testuje jen stav po kroku. Číslo kontrolních bodů v textu webu je generované (`recordingCheckpoints`), samo se změní.
+- **Podmínka kroku nesmí platit před krokem** (test „not done before it“). Pozor na `timeline.inPast`: **po posuvníku úplně doprava zůstává `true`** (čekají vstupy deníku), proto lekce 5 používá `atEnd`. Lekce 3: tlačítko stisknuté hned po Run chybí hranu (firmware ještě nenastavil EXTI), proto je krok 1 hotový až výpisem „Press the button“.
+- **Hlídač kroku je hranový**: průvodce jde dál, když podmínka *začne* platit nebo když krok *začne* s platnou podmínkou; po „Back“ se průvodce sám nepohne (`holdIndex`). `autoAdvanceMs` je 0 jen v testech.
+- **`lesson_blink` čeká 100 ms** (ne 250): test projde lekci při emulaci ≈ 5× pomalejší než v samostatném Node; delší prodlevy by prodloužily CI.
+- Testovací hodiny (`test/lessonHarness.ts`): dávka stojí 5 ms falešného času; čekač se zastaví po 20 s falešného času.
+- **Jeden emulátor na stránku webu** (stores drží jednu desku; `onMounted` připojí Worker, `ClientOnly`). `?worker` se importuje dynamicky, jinak by ho sestavení stránek vyhodnotilo na serveru.
+- **Schéma `ch32docs` se musí zaregistrovat před `app.ready`** (`registerDocsScheme()` v `main/index.ts`), jinak Worker a `fetch` v něm nepoběží.
+- `pkill -f` se vzorkem z vlastního příkazu zabije vlastní shell: servery zastavuj `kill $(lsof -ti:4173)`.
+- Smoke test v Electronu (`pnpm --filter @ch32v003/desktop smoke`) vyžaduje **sestavený web** (`pnpm --filter @ch32v003/docs build`); CI ho staví před ním.
+
+## Co zbývá
+
+- Ruční ověření Q-018, Q-019 a tagy `m17`, `m18`.
+- Návrh sdíleného balíčku pro komponenty a stores (jen když ho zadavatel bude chtít, `docs/DOCS-SITE.md`); kalibrace uživateli se na web doplní v M24, lekce se smíšenou deskou v M23.
+- Hosting webu (`DOCS_BASE` je připravené) určí zadavatel.
+
+---
+
+# Předání práce (zadání verze 3.0: stav před F8)
 
 Větev `f8` lokálního klonu `~/ch32v003` (z `f6`/`m15`). Zadavatel 2026-12-06 rozhodl: **F7 (M16) čeká na hardware** (CH32V003 je na cestě), mezitím se dělají **F8 → F9 → F10** (M17–M24). Zadání je ve verzi 3.0 (`ZMENY.md`), podklad a zdůvodnění v `docs/NAVRH-M17.md`. Aktuální milník se určuje podle ZADANI.md §14 (první milník bez tagu v pořadí M0 … M15, M17 … M24), ne „poslední tag + 1“.
 
