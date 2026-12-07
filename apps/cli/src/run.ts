@@ -79,7 +79,7 @@ export function executeRun(task: RunTask): RunOutcome {
     const monitors: Array<{ key: object; rule: Rule }> = [];
     for (const r of rules) if (monitorable(r)) monitors.push({ key: r, rule: r });
     for (const m of metrics) if (m.kind === 'first') monitors.push({ key: m, rule: m.rule });
-    const allMonitorable = rules.length > 0 && rules.every((r) => monitorable(r) || r.kind === 'nofault' || r.kind === 'nohalt' || r.kind === 'nowatchdogreset' || r.kind === 'nowarning');
+    const allMonitorable = rules.length > 0 && rules.every((r) => monitorable(r) || r.kind === 'nofault' || r.kind === 'nohalt' || r.kind === 'nowatchdogreset' || r.kind === 'noerc' || r.kind === 'nowarning');
 
     while (board.timeNs < until) {
       let stop = until;

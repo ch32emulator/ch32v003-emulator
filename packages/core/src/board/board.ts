@@ -24,8 +24,9 @@ import { Drive } from '../nets/history';
 import { NetSet, historyOf } from '../nets/netset';
 import type { Net } from '../nets/netset';
 import type { PinMode } from '../peripherals/gpio';
-import { partOf } from '../chips';
+import { partNames, partOf } from '../chips';
 import { runCausal } from './causal';
+import { BoardErc } from './erc';
 import { cutLimitNs } from './lockstep';
 import type { CausalOptions, CausalStats } from './causal';
 import { runLockstep } from './lockstep';
@@ -352,6 +353,10 @@ export class Board {
       },
       (d) => this.inputCoveredNs(d),
     );
+    // electrical rules (§6.10): the wiring now, the pins while the firmware runs
+    const erc = new BoardErc({ chips: this.chips, nets: this.nets, components: this.components, netOf: (c, t) => this.terminalNets.get(`${c.id}.${t}`)!, warn: (subject, id, message) => this.componentWarnings.warnAbout(subject, id, message) });
+    erc.checkBoard();
+    erc.attach();
     for (const chip of this.chips) {
       const chipId = chip.config.chipId!;
       chip.onDebugOutput = (timeNs, bytes) => this.outputs.push({ chipId, timeNs, bytes });
@@ -1634,7 +1639,7 @@ export class Board {
       const fw = src !== null && src !== undefined
         ? { name: src.name, size: src.bytes.length, sha256: sha256Hex(src.bytes), source: 'file' as const, ...(opts.embedFirmware === true ? { embedded: base64Encode(src.bytes) } : {}) }
         : { name: '', size: chip.bus.flash8.length, sha256: sha256Hex(cp.chips[i]!.flash.toBytes(chip.bus.flash8.length)), source: 'flash' as const };
-      return { id: this.chipIdOf(i), firmware: fw, timing: { model: chip.timing.kind, tableHash: chip.timing.tableHash }, stateLayout: chip.stateLayout() };
+      return { id: this.chipIdOf(i), part: chip.part.name, firmware: fw, timing: { model: chip.timing.kind, tableHash: chip.timing.tableHash }, stateLayout: chip.stateLayout() };
     });
     const bases: Record<string, number> = {};
     for (const net of this.nets.nets) {
@@ -1657,7 +1662,7 @@ export class Board {
     return {
       format: SESSION_FORMAT,
       formatVersion: SESSION_FORMAT_VERSION,
-      writtenBy: 'ch32v003 emulator (M19)',
+      writtenBy: 'ch32v003 emulator (M20)',
       config: encodeValue(this.configData),
       chips,
       start: { cut: { timeNs: cp.cut.timeNs, index: cp.cut.index }, state: encodeValue(body), bases },
@@ -1675,6 +1680,7 @@ export class Board {
   static fromSession(session: SessionFile, opts: { firmware?: Readonly<Record<string, { name: string; bytes: Uint8Array }>>; reverse?: boolean | ReverseConfig } = {}): Board {
     checkSession(session);
     const config = decodeValue(session.config as Parameters<typeof decodeValue>[0]) as BoardConfig;
+    for (const sc of session.chips) if (!partNames().includes(sc.part)) throw new SessionError(`chip "${sc.id}": this build does not know the part "${sc.part}" (it knows ${partNames().join(', ')})`);
     const board = new Board({ ...config, reverse: opts.reverse ?? config.reverse ?? true });
     board.importSession(session, opts.firmware ?? {});
     return board;
@@ -1685,6 +1691,7 @@ export class Board {
     session.chips.forEach((sc, i) => {
       const chip = this.chips[i]!;
       if (sc.id !== this.chipIdOf(i)) throw new SessionError(`chip ${i} is "${this.chipIdOf(i)}" on this board, "${sc.id}" in the session`);
+      if (sc.part !== chip.part.name) throw new SessionError(`chip "${sc.id}": the session was recorded with a ${sc.part}, this board has a ${chip.part.name}: a replay on another part gives another run`);
       if (sc.timing.model !== chip.timing.kind || sc.timing.tableHash !== chip.timing.tableHash) {
         throw new SessionError(
           `chip "${sc.id}": the session was recorded with the ${sc.timing.model} timing model (table ${sc.timing.tableHash || 'none'}); this board has the ${chip.timing.kind} model (table ${chip.timing.tableHash || 'none'}): ` +
@@ -1731,7 +1738,7 @@ export class Board {
     const cp: Checkpoint = {
       cut,
       journalLen: 0,
-      chips: body.chips.map((c) => new ChipImage(PageTable.fromBytes(store, c.ram), PageTable.fromBytes(store, c.flash), image(c.state), c.warnings)),
+      chips: body.chips.map((c, i) => new ChipImage(this.chips[i]!.part.name, PageTable.fromBytes(store, c.ram), PageTable.fromBytes(store, c.flash), image(c.state), c.warnings)),
       clusters: body.clusters.map(image),
       parts: image(body.parts),
       stimuli: body.stimuli,

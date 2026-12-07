@@ -52,6 +52,7 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `mco_clock_output` | M14 | auto (varianta) | tamtéž: `mco_clock_output_fast.elf` (20 ms na nastavení): frekvence na síti PC4 = nic / SYSCLK 48 MHz / HSI 24 MHz / HSE 24 MHz / PLL 48 MHz / nic (`McoDriver`, A-047) |
 | `hsitrim` | M14 | auto | tamtéž: znaky `.` a `,` z konzole mění `HSITRIM`, frekvence HSI na PC4 se mění po 60 kHz na krok |
 | `sysclk_config` | M14 | auto | tamtéž: HSE + PLL (48 MHz) s CSS a MCO; `Board.failHse` → NMI, přechod na HSI, výpis `HSE Fail, switched to HSI, no PLL`; část `xtal_pin_test` (PA1, PA2 jako GPIO a TIM1) HSE neovlivní (neemuluje se, A-047) |
+| (vlastní) `j4m6_pins`, `j4m6_conflict` | M20 | auto | `packages.test.ts`, `apps/cli/test/cli.test.ts`: sdružený vývod 8 pouzdra SOP8 bez konfliktu a s konfliktem dvou výstupů |
 | (vlastní) `wdg_margin` | M14 | auto | `apps/cli/test/cli.test.ts`: IWDG s rezervou 1 ms; s variacemi HSI selže pravidlo `nowatchdogreset` přesně u semínek s HSI pomalejším o víc než 1 % (docs/boards/wdg-margin.json) |
 | (vlastní, 2 čipy) `multi/pin_pulser` + `standby_btn` | M14 | auto | `m14-examples.test.ts`: spící čip se budí hranami druhého čipu, kauzální = lockstep |
 | `blink_raw`, `direct_gpio`, `struct_direct_gpio`, `struct_gpio`, `branchless_gpio_lib`, `breathe`, `template` | M14 | auto (smoke) | `examples-smoke.test.ts`: běží 100 ms bez výjimky; `struct_gpio` vypíše `CFGLR: 44444444`, `template` `+0` / `-1`; chování pinů se dál nekontroluje |

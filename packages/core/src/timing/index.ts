@@ -1,5 +1,6 @@
 import { validateTimingTable } from './table';
 import type { TimingTable } from './table';
+import { partOf } from '../chips';
 import raw from './tables/ch32v003.timing.json';
 
 export * from './model';
@@ -10,7 +11,7 @@ export * from './table';
 const TABLES: Readonly<Record<string, unknown>> = { ch32v003: raw };
 
 /** A shipped table, validated. */
-export function defaultTimingTable(name = 'ch32v003'): TimingTable {
+export function defaultTimingTable(name: string = partOf().chip.timingTable): TimingTable {
   const t = TABLES[name];
   if (t === undefined) throw new Error(`unknown timing table "${name}" (known: ${Object.keys(TABLES).join(', ')})`);
   return validateTimingTable(t);

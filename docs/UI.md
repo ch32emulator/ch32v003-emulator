@@ -126,3 +126,11 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 ## Průvodce, lekce a příklady (M17)
 
 Tlačítko **? Lessons** v liště desky otevře panel s lekcemi a galerií příkladů; zvýraznění „Show me“ kreslí `TourOverlay.vue` kolem prvku s kotvou `data-tour`. Formát lekcí, druhy podmínek a seznam kotev jsou v `docs/LESSONS.md`. Deska se z dat (příklad, lekce) otevírá příkazem `openBoard`; okna po něm dostanou událost `boardReplaced` a zapomenou starou desku (`chips.ts` `resetBoard`, `emu.ts`). V prohlížeči (`?mock`) funguje totéž (`mockHost.ts` používá `BoardHost` jako proces utility).
+
+## Díl, pouzdro a ERC (M20)
+
+- **Blok čipu** (`BoardView.vue`) ukazuje díl a pouzdro (`CH32V003J4M6 · SOP8`); díl se volí v `board.json` ([BOARD-JSON.md](BOARD-JSON.md)), výběr v UI přijde s M23.
+- **Pins**: sloupec *no.* je číslo vývodu pouzdra, u sdruženého vývodu zvýrazněné složení (`8 = PD4 + PD1 + PD5`), u nevyvedeného GPIO „not brought out“ (nejde vynutit).
+- **Warnings**: nálezy `ERC-xxx` mají v bublině u ID název pravidla a zdroj ([CHIPS.md](CHIPS.md)).
+- Panely **Peripherals**, **Memory** a **Disassembly** berou adresy z popisu čipu (`lib/part.ts`, `registerMaps`).
+- Ukázka v prohlížeči: `?mock&demo=j4m6`; v aplikaci Examples → `j4m6-conflict`, `j4m6-shared-pins`.

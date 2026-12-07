@@ -12,7 +12,7 @@ The line below it belongs to the recording: **Continue back**, the **time slider
 
 ## Board {#board}
 
-The **Board** panel shows the chips as blocks (click one to show its panels), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
+The **Board** panel shows the chips as blocks with their [part and package](/reference/board-json#parts-and-packages) (click one to show its panels), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
 
 ## Console {#console}
 
@@ -34,7 +34,7 @@ x0–x15 with their ABI names, the `pc` and the main CSRs. After a stop the regi
 
 ## Pins {#pins}
 
-The pins of the chip shown: the mode (input, output, alternate function), the level of the net, which net it is in, and a menu to **force** an input to 0 or 1 (a strong driver on the net, until you set it to `–`). A floating input and a short are marked.
+The pins of the chip shown: the number of the pin on the package (with the other GPIO that share it, or *not brought out*), the mode (input, output, alternate function), the level of the net, which net it is in, and a menu to **force** an input to 0 or 1 (a strong driver on the net, until you set it to `–`). A floating input and a short are marked.
 
 ## Peripherals {#peripherals}
 
@@ -51,3 +51,14 @@ The levels of the nets you choose over the board time, **for all the chips**, up
 ## Warnings {#warnings}
 
 What the emulator was not sure about: a firmware that does something the manual does not describe, a floating input, a short. The same warning is listed once with a count. Strict mode (the `standalone` profile) turns such situations into exceptions.
+
+Warnings that start with **ERC** come from the electrical rule check. They point at mistakes that ideal wires hide but a real board does not:
+
+| Id | What it found |
+|---|---|
+| `ERC-001` | a GPIO that the package does not bring out is an output or an external interrupt input |
+| `ERC-002` | GPIO that share a pin of the package drive different levels |
+| `ERC-003` | an output shares its pin with the debug line SWIO |
+| `ERC-004` | an I2C line has no pull-up |
+
+Open the example **j4m6-conflict** to see them. They never stop the board; on the command line `--expect noerc` makes them fail a run.

@@ -50,3 +50,14 @@ export const barText = {
   themeTitle: 'Colours of the application: as the system has them, or always light or dark',
   themes: { system: 'system', light: 'light', dark: 'dark' },
 } as const;
+
+/** Texts about the package of a chip and the electrical rule check (M20). */
+export const partText = {
+  package: (part: string, pkg: string): string => `${part} in the package ${pkg}`,
+  pinHead: 'no.',
+  pinHeadTitle: 'Number of the pin of the package',
+  sharedTitle: (lead: string, others: readonly string[]): string => `Pin ${lead} of the package is also ${others.join(' and ')}: they are one net`,
+  notOut: 'not brought out',
+  notOutTitle: 'This GPIO exists on the chip, but the package has no pin for it',
+  erc: (title: string, ref: string): string => `Electrical rule check: ${title} (${ref})`,
+} as const;

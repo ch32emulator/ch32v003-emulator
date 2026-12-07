@@ -8,6 +8,7 @@
 
 import { parseDebugLine } from './dwarf';
 import type { LineTable } from './dwarf';
+import type { ChipDesc } from '../chips/chip';
 
 export class ElfError extends Error {
   constructor(message: string) {
@@ -113,7 +114,26 @@ function parseAttributes(sec: Uint8Array): string | undefined {
   return undefined;
 }
 
-export function parseElf(file: Uint8Array): LoadedElf {
+/** Extensions that every core here has in some form or that say nothing about new instructions. */
+const NEUTRAL = new Set(['i', 'e', 'zicsr', 'zifencei', 'zca']);
+
+/**
+ * Extensions of `Tag_RISCV_arch` (`rv32e2p0_c2p0_zmmul1p0`) that the core does not have (§5.13.2): their instructions raise exception 2.
+ * The names of the XW extension in LLVM (`xwchc`) and in the compiler of WCH (`xw`) mean the same.
+ */
+export function missingExtensions(arch: string, core: ChipDesc['core']): string[] {
+  const m = /^rv32([a-z])(?:\d+p\d+)?(.*)$/.exec(arch);
+  if (!m) return [arch];
+  // after the base come single letters (rv32imac or rv32i2p1_m2p0) and names separated by _
+  const names = m[2]!.split('_').flatMap((x) => {
+    const bare = x.replace(/\d+p\d+$/, '');
+    return /^[zxs]/.test(bare) ? [bare] : [...x.replace(/\d+p\d+/g, '')];
+  });
+  return names.map((n) => (n === 'xwchc' ? 'xw' : n)).filter((n) => n !== '' && !NEUTRAL.has(n) && !core.extensions.includes(n));
+}
+
+/** Parse an ELF image; `core` is the core it will run on (its registers and extensions are checked, warnings). */
+export function parseElf(file: Uint8Array, core?: ChipDesc['core']): LoadedElf {
   if (file.length < 52 || file[0] !== 0x7f || file[1] !== 0x45 || file[2] !== 0x4c || file[3] !== 0x46) {
     throw new ElfError('not an ELF file (bad magic)');
   }
@@ -133,9 +153,9 @@ export function parseElf(file: Uint8Array): LoadedElf {
   const shnum = dv.getUint16(48, true);
   const shstrndx = dv.getUint16(50, true);
 
-  if ((flags & EF_RISCV_RVE) === 0) warnings.push('e_flags: RVE is not set (the CH32V003 has 16 registers); expected ilp32e');
+  if ((flags & EF_RISCV_RVE) === 0 && (core?.registers ?? 16) === 16) warnings.push('e_flags: RVE is not set (the core has 16 registers); expected ilp32e');
   if ((flags & EF_RISCV_FLOAT_ABI) !== 0) warnings.push('e_flags: a floating-point ABI is set; the core has no FPU');
-  if ((flags & EF_RISCV_RVC) === 0) warnings.push('e_flags: RVC is not set (code is 32-bit only; the CH32V003 supports compressed code)');
+  if ((flags & EF_RISCV_RVC) === 0) warnings.push('e_flags: RVC is not set (code is 32-bit only; the core supports compressed code)');
 
   const segments: ElfSegment[] = [];
   for (let i = 0; i < phnum; i++) {
@@ -200,9 +220,12 @@ export function parseElf(file: Uint8Array): LoadedElf {
     }
   }
   if (arch !== undefined) {
-    const known = /^rv32e\d+p\d+(_c\d+p\d+)?(_zca\d+p\d+)?(_zicsr\d+p\d+)?(_zifencei\d+p\d+)?(_xwchc\d+p\d+)?$/;
-    if (!/^rv32e/.test(arch)) warnings.push(`.riscv.attributes: architecture "${arch}" is not RV32E`);
-    else if (!known.test(arch)) warnings.push(`.riscv.attributes: unrecognised extensions in "${arch}"`);
+    const base = core === undefined || core.registers === 16 ? 'rv32e' : 'rv32i';
+    if (!arch.startsWith(base)) warnings.push(`.riscv.attributes: architecture "${arch}" is not ${base.toUpperCase()}`);
+    else if (core !== undefined) {
+      const missing = missingExtensions(arch, core);
+      if (missing.length > 0) warnings.push(`.riscv.attributes: the firmware is built for ${missing.map((x) => `"${x}"`).join(', ')}, which the core ${core.name} does not have (${arch}): such instructions raise exception 2`);
+    }
   }
   if (dwarf.line !== undefined && dwarf.line.length > 0) {
     try {

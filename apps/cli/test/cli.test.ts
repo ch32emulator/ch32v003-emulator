@@ -119,6 +119,16 @@ describe('exploration of combinations', () => {
   }, 300_000);
 });
 
+describe('rule noerc (M20)', () => {
+  it('two outputs on the shared pin 8 of a CH32V003J4M6 fail with the explanation; the board without a conflict passes', async () => {
+    const run = async (board: string): ReturnType<typeof runSeries> => runSeries((await buildTasks(await plan(board, { seeds: [1], untilNs: 20_000_000, expect: ['noerc'] }))).tasks, 1, null);
+    const bad = (await run('j4m6-conflict.json'))[0]!;
+    expect(bad.ok).toBe(false);
+    expect(bad.failures.join()).toContain('ERC-002 chip0: pin 8 of the package SOP8 of the CH32V003J4M6 is PD1 + PD4 + PD5');
+    expect((await run('j4m6-shared-pins.json'))[0]!.ok).toBe(true);
+  }, 60_000);
+});
+
 describe('rule nowatchdogreset (M14)', () => {
   it('a firmware that feeds the IWDG with a 1 ms margin fails exactly for the seeds whose HSI is slower than −1 % (variation mode, firmware/wdg_margin)', async () => {
     const seeds = Array.from({ length: 100 }, (_, i) => i + 1);

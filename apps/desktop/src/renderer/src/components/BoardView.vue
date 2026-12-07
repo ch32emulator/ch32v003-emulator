@@ -4,6 +4,7 @@ import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { partText } from '../lib/strings';
 import OledDisplay from './OledDisplay.vue';
 import DeviceValueInput from './DeviceValueInput.vue';
 
@@ -48,7 +49,8 @@ const open = usePanelOpen('board');
     <div class="row" :class="{ dense: list.length > 6 }" data-testid="chips">
       <button v-for="v in list" :key="v.chipId" type="button" class="chip" :class="{ sel: chips.current?.chipId === v.chipId, dense: list.length > 6 }" :data-chip="v.chipId" data-tour="chip-tab" :data-tour-id="v.chipId" @click="chips.selected = v.chipId">
         <span class="name">{{ v.chipId }}</span>
-        <span class="mono small">{{ v.info?.firmware ?? 'CH32V003' }}</span>
+        <span class="mono small">{{ v.info?.firmware ?? 'no firmware' }}</span>
+        <span v-if="v.info" class="mono small muted" data-testid="chip-part" data-tour="chip-part" :data-tour-id="v.chipId" :title="partText.package(v.info.part, v.info.package)">{{ v.info.part }}<template v-if="list.length <= 6"> · {{ v.info.package }}</template></span>
         <span class="badge" :class="v.state?.state">{{ v.state?.state ?? '–' }}</span>
         <span v-if="emu.detached.includes(v.chipId)" class="small muted">⧉ own window</span>
         <span v-if="list.length <= 6 || v.state?.heldBy" class="mono small muted">t {{ v.state ? (v.state.timeNs / 1e6).toFixed(3) + ' ms' : '–' }}</span>

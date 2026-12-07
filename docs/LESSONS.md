@@ -99,12 +99,15 @@ Prvky UI, na které lekce odkazují, mají **stálou kotvu** (ZADANI.md §1.2 bo
 | `open-example` | záložka Examples |
 | `board` | panel desky |
 | `chip-tab` (`@chipId`) | blok čipu v panelu desky |
+| `chip-part` (`@chipId`) | díl a pouzdro v bloku čipu |
 | `component` (`@componentId`) | součástka (LED, tlačítko, …) |
 | `chip-panel`, `chip-state` | panel čipu, štítek stavu |
 | `step-back`, `step`, `step-over`, `step-out`, `halt`, `continue`, `reset-chip` | tlačítka čipu |
 | `console`, `console-input` | konzole a její vstup |
 | `source`, `source-gutter` (`@řádek`) | panel zdroje; okraj řádku pro breakpoint |
 | `disasm`, `registers`, `pins`, `peripherals`, `memory`, `warnings` | panely |
+| `pin-number` (`@PD4`) | číslo vývodu v panelu Pins |
+| `erc-warning` (`@ERC-002`) | ID nálezu ERC v panelu Warnings |
 | `analyzer`, `analyzer-nets` | logický analyzátor, výběr sítí |
 
 ## Panel Lessons a galerie

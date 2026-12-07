@@ -55,6 +55,7 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-046', title: 'PWR: standby (probudí jen EXTI a AWU, periferie se nezastavují), AWU (okno + 1 dílků, pak 64), PVD s hysterezí, PWR bez kontroly hodin', hwCase: 'HWCHECK.STANDBY (M16)' },
   { id: 'A-047', title: 'MCO jako funkce času, CSS (selhání HSE z desky, NMI), HSE bypass po 6 taktech, LSI vynucené IWDG, variace HSE (frekvence, náběh)', hwCase: 'HWCHECK.CLOCKOUT (M16)' },
   { id: 'A-048', title: 'Reverse debugging: input journal kept whole, a step back of a sleeping chip returns to the wfi it fell asleep with, later hit = larger chip index, silent replay delivers no output twice', hwCase: 'none (emulator function)' },
+  { id: 'A-049', title: 'Packages: a GPIO that is not brought out is a pad of its own, GPIO bonded to one pin are one net, the debug interface is not disturbed by outputs on the SWIO pin', hwCase: 'HWCHECK.PACKAGE (M16, needs a CH32V003J4M6)' },
   { id: 'A-044', title: 'SPI1: clock PCLK / 2^(BR+1) from the word start, slave reaction 2 cycles after an edge, MISO high impedance while deselected, no data written = the shift register is sent again, STM32F1 flags', hwCase: 'HWCHECK.SPI (M16)' },
   { id: 'A-043', title: 'I2C / SPI device models: hold time, reaction 1 ns, 24C02 write committed at STOP, SSD1306 subset (no scrolling)', hwCase: 'HWCHECK.I2C_DEVICES (M16)' },
 ];
@@ -67,10 +68,16 @@ export interface WarningRecord {
   readonly id: string;
   readonly chipId: string | undefined;
   readonly pc: number | undefined;
+  /** What the warning is about when the place in the program does not tell it apart (a pin, a net: the rules of the board, §6.10). */
+  readonly subject?: string;
   readonly message: string;
   /** Board time (ns) of the first occurrence, or −1 when the log has no clock. */
   readonly timeNs: number;
   count: number;
+}
+
+function keyOf(r: { readonly id: string; readonly chipId: string | undefined; readonly pc: number | undefined; readonly subject?: string }): string {
+  return `${r.id}|${r.chipId ?? ''}|${r.subject !== undefined ? `#${r.subject}` : (r.pc ?? '')}`;
 }
 
 /**
@@ -96,7 +103,7 @@ export class WarningLog {
       last.count++;
       return;
     }
-    const key = `${id}|${chipId ?? ''}|${pc ?? ''}`;
+    const key = keyOf({ id, chipId, pc });
     const existing = this.byKey.get(key);
     if (existing) {
       existing.count++;
@@ -149,8 +156,22 @@ export class WarningLog {
     for (const r of records) {
       const rec = { ...r };
       this.records.push(rec);
-      this.byKey.set(`${rec.id}|${rec.chipId ?? ''}|${rec.pc ?? ''}`, rec);
+      this.byKey.set(keyOf(rec), rec);
     }
+  }
+
+  /** A warning about `subject`: de-duplicated by (id, chipId, subject), whatever instruction caused it; `pc` is the first one. */
+  warnAbout(subject: string, id: string, message: string, chipId?: string, pc?: number): void {
+    const existing = this.byKey.get(keyOf({ id, chipId, pc, subject }));
+    if (existing) {
+      existing.count++;
+      return;
+    }
+    const rec: WarningRecord = { id, chipId, pc, subject, message, timeNs: this.clock ? this.clock() : -1, count: 1 };
+    this.byKey.set(keyOf(rec), rec);
+    this.records.push(rec);
+    this.shapeCache = null;
+    this.onNew?.(rec);
   }
 
   clear(): void {

@@ -1,6 +1,8 @@
 // Register maps of the peripherals for the UI panels (ZADANI.md §12: decoded registers, read through `peek`) and for the tests that check
 // the emulated registers against `ch32v003hw.h`. Pure data: names, offsets and bit fields of TRM chapters; no behaviour.
 
+import type { ChipDesc } from '../chips/chip';
+
 export interface RegField {
   readonly name: string;
   readonly lsb: number;
@@ -18,11 +20,20 @@ export interface RegDef {
   readonly note?: string;
 }
 
+/** Registers of a type of peripheral (and of one variant, when the variants differ). */
+interface PeriphRegs {
+  readonly type: string;
+  readonly variant?: string;
+  /** Chapter of the TRM. */
+  readonly trm: string;
+  readonly regs: readonly RegDef[];
+}
+
+/** Register map of one peripheral of a chip. */
 export interface PeriphDef {
   readonly id: string;
   readonly name: string;
   readonly base: number;
-  /** Chapter of the TRM. */
   readonly trm: string;
   readonly regs: readonly RegDef[];
 }
@@ -45,7 +56,7 @@ function chctlr(name: string, offset: number, a: number, b: number): RegDef {
   ], `capture mode: IC${a}PSC = bits [3:2], IC${a}F = bits [7:4], IC${b}PSC = [11:10], IC${b}F = [15:12]`);
 }
 
-function tim(id: string, name: string, base: number, advanced: boolean, trm: string): PeriphDef {
+function tim(advanced: boolean, trm: string): PeriphRegs {
   const ccer = advanced
     ? [f('CC1E', 0), f('CC1P', 1), f('CC1NE', 2), f('CC1NP', 3), f('CC2E', 4), f('CC2P', 5), f('CC2NE', 6), f('CC2NP', 7), f('CC3E', 8), f('CC3P', 9), f('CC3NE', 10), f('CC3NP', 11), f('CC4E', 12), f('CC4P', 13), f('CC4NP', 15)]
     : [f('CC1E', 0), f('CC1P', 1), f('CC2E', 4), f('CC2P', 5), f('CC3E', 8), f('CC3P', 9), f('CC4E', 12), f('CC4P', 13)];
@@ -73,19 +84,19 @@ function tim(id: string, name: string, base: number, advanced: boolean, trm: str
     r16('DMACFGR', 0x48, [f('DBA', 0, 5), f('DBL', 8, 5)]),
     r16('DMAADR', 0x4c, [f('DMAB', 0, 16)]),
   ];
-  return { id, name, base, trm, regs };
+  return { type: 'tim', variant: advanced ? 'advanced' : 'general', trm, regs };
 }
 
-export const TIM1_MAP: PeriphDef = tim('tim1', 'TIM1', 0x40012c00, true, '10 Advanced-control timer');
-export const TIM2_MAP: PeriphDef = tim('tim2', 'TIM2', 0x40000000, false, '11 General-purpose timer');
+const TIM_ADVANCED = tim(true, '10 Advanced-control timer');
+const TIM_GENERAL = tim(false, '11 General-purpose timer');
 
-export const EXTI_MAP: PeriphDef = {
-  id: 'exti', name: 'EXTI', base: 0x40010400, trm: '6 EXTI',
+const EXTI_MAP: PeriphRegs = {
+  type: 'exti', trm: '6 EXTI',
   regs: ['INTENR', 'EVENR', 'RTENR', 'FTENR', 'SWIEVR', 'INTFR'].map((n, i) => r32(n, i * 4, Array.from({ length: 10 }, (_, k) => f(`${k}`, k)))),
 };
 
-export const AFIO_MAP: PeriphDef = {
-  id: 'afio', name: 'AFIO', base: 0x40010000, trm: '7.3 AFIO',
+const AFIO_MAP: PeriphRegs = {
+  type: 'afio', trm: '7.3 AFIO',
   regs: [
     r32('PCFR1', 0x04, [f('SPI1_RM', 0), f('I2C1_RM', 1), f('USART1_RM', 2), f('TIM1_RM', 6, 2), f('TIM2_RM', 8, 2), f('PA12_RM', 15), f('ADC_ETRGINJ_RM', 17), f('ADC_ETRGREG_RM', 18), f('USART1_RM1', 21), f('I2C1_RM1', 22), f('SWCFG', 24, 3)]),
     r32('EXTICR', 0x08, Array.from({ length: 8 }, (_, k) => f(`EXTI${k}`, 2 * k, 2, { 0: 'PA', 2: 'PC', 3: 'PD' }))),
@@ -94,8 +105,8 @@ export const AFIO_MAP: PeriphDef = {
 
 const dmaCfg = [f('EN', 0), f('TCIE', 1), f('HTIE', 2), f('TEIE', 3), f('DIR', 4), f('CIRC', 5), f('PINC', 6), f('MINC', 7), f('PSIZE', 8, 2, { 0: '8 bit', 1: '16 bit', 2: '32 bit' }), f('MSIZE', 10, 2, { 0: '8 bit', 1: '16 bit', 2: '32 bit' }), f('PL', 12, 2, { 0: 'low', 1: 'medium', 2: 'high', 3: 'very high' }), f('MEM2MEM', 14)];
 
-export const DMA_MAP: PeriphDef = {
-  id: 'dma', name: 'DMA1', base: 0x40020000, trm: '8 DMA',
+const DMA_MAP: PeriphRegs = {
+  type: 'dma', trm: '8 DMA',
   regs: [
     r32('INTFR', 0x00, Array.from({ length: 7 }, (_, c) => [f(`GIF${c + 1}`, 4 * c), f(`TCIF${c + 1}`, 4 * c + 1), f(`HTIF${c + 1}`, 4 * c + 2), f(`TEIF${c + 1}`, 4 * c + 3)]).flat()),
     ...Array.from({ length: 7 }, (_, c) => [
@@ -107,8 +118,8 @@ export const DMA_MAP: PeriphDef = {
   ],
 };
 
-export const ADC_MAP: PeriphDef = {
-  id: 'adc', name: 'ADC1', base: 0x40012400, trm: '9 ADC',
+const ADC_MAP: PeriphRegs = {
+  type: 'adc', trm: '9 ADC',
   regs: [
     r32('STATR', 0x00, [f('AWD', 0), f('EOC', 1), f('JEOC', 2), f('JSTRT', 3), f('STRT', 4)]),
     r32('CTLR1', 0x04, [f('AWDCH', 0, 5), f('EOCIE', 5), f('AWDIE', 6), f('JEOCIE', 7), f('SCAN', 8), f('AWDSGL', 9), f('JAUTO', 10), f('DISCEN', 11), f('JDISCEN', 12), f('DISCNUM', 13, 3), f('JAWDEN', 22), f('AWDEN', 23), f('CALVOL', 25, 2, { 1: '2/4 AVDD', 2: '3/4 AVDD' })]),
@@ -127,8 +138,8 @@ export const ADC_MAP: PeriphDef = {
   ],
 };
 
-export const IWDG_MAP: PeriphDef = {
-  id: 'iwdg', name: 'IWDG', base: 0x40003000, trm: '14 IWDG',
+const IWDG_MAP: PeriphRegs = {
+  type: 'iwdg', trm: '14 IWDG',
   regs: [
     r32('CTLR', 0x00, [f('KEY', 0, 16)], 'write only: 0x5555 unlock, 0xAAAA reload, 0xCCCC start'),
     r32('PSCR', 0x04, [f('PR', 0, 3, { 0: '/4', 1: '/8', 2: '/16', 3: '/32', 4: '/64', 5: '/128', 6: '/256', 7: '/256' })]),
@@ -137,8 +148,8 @@ export const IWDG_MAP: PeriphDef = {
   ],
 };
 
-export const WWDG_MAP: PeriphDef = {
-  id: 'wwdg', name: 'WWDG', base: 0x40002c00, trm: '15 WWDG',
+const WWDG_MAP: PeriphRegs = {
+  type: 'wwdg', trm: '15 WWDG',
   regs: [
     r32('CTLR', 0x00, [f('T', 0, 7), f('WDGA', 7)]),
     r32('CFGR', 0x04, [f('W', 0, 7), f('WDGTB', 7, 2, { 0: '/1', 1: '/2', 2: '/4', 3: '/8' }), f('EWI', 9)]),
@@ -146,8 +157,8 @@ export const WWDG_MAP: PeriphDef = {
   ],
 };
 
-export const FLASH_MAP: PeriphDef = {
-  id: 'flash', name: 'FLASH', base: 0x40022000, trm: '16 Flash',
+const FLASH_MAP: PeriphRegs = {
+  type: 'flash', trm: '16 Flash',
   regs: [
     r32('ACTLR', 0x00, [f('LATENCY', 0, 2)]),
     r32('STATR', 0x0c, [f('BSY', 0), f('WRPRTERR', 4), f('EOP', 5), f('MODE', 14), f('LOCK', 15)]),
@@ -158,8 +169,8 @@ export const FLASH_MAP: PeriphDef = {
   ],
 };
 
-export const PWR_MAP: PeriphDef = {
-  id: 'pwr', name: 'PWR', base: 0x40007000, trm: '2 PWR',
+const PWR_MAP: PeriphRegs = {
+  type: 'pwr', trm: '2 PWR',
   regs: [
     r32('CTLR', 0x00, [f('PDDS', 1, 1, { 0: 'sleep', 1: 'standby' }), f('PVDE', 4), f('PLS', 5, 3, { 0: '2.85 / 2.7 V', 1: '3.05 / 2.9 V', 2: '3.3 / 3.15 V', 3: '3.5 / 3.3 V', 4: '3.7 / 3.5 V', 5: '3.9 / 3.7 V', 6: '4.1 / 3.9 V', 7: '4.4 / 4.2 V' })]),
     r32('CSR', 0x04, [f('PVD0', 2, 1, { 0: 'VDD above', 1: 'VDD below' })]),
@@ -169,8 +180,8 @@ export const PWR_MAP: PeriphDef = {
   ],
 };
 
-export const I2C_MAP: PeriphDef = {
-  id: 'i2c', name: 'I2C1', base: 0x40005400, trm: '13 I2C',
+const I2C_MAP: PeriphRegs = {
+  type: 'i2c', trm: '13 I2C',
   regs: [
     r16('CTLR1', 0x00, [f('PE', 0), f('SMBUS', 1), f('ENPEC', 5), f('ENGC', 6), f('NOSTRETCH', 7), f('START', 8), f('STOP', 9), f('ACK', 10), f('POS', 11), f('PEC', 12), f('SWRST', 15)]),
     r16('CTLR2', 0x04, [f('FREQ', 0, 6), f('ITERREN', 8), f('ITEVTEN', 9), f('ITBUFEN', 10), f('DMAEN', 11), f('LAST', 12)]),
@@ -183,8 +194,8 @@ export const I2C_MAP: PeriphDef = {
   ],
 };
 
-export const SPI_MAP: PeriphDef = {
-  id: 'spi', name: 'SPI1', base: 0x40013000, trm: '14 SPI',
+const SPI_MAP: PeriphRegs = {
+  type: 'spi', trm: '14 SPI',
   regs: [
     r16('CTLR1', 0x00, [f('CPHA', 0), f('CPOL', 1), f('MSTR', 2, 1, { 0: 'slave', 1: 'master' }), f('BR', 3, 3, { 0: '/2', 1: '/4', 2: '/8', 3: '/16', 4: '/32', 5: '/64', 6: '/128', 7: '/256' }), f('SPE', 6), f('SSI', 8), f('SSM', 9), f('RXONLY', 10), f('DFF', 11, 1, { 0: '8 bit', 1: '16 bit' }), f('CRCNEXT', 12), f('CRCEN', 13), f('BIDIOE', 14), f('BIDIMODE', 15)]),
     r16('CTLR2', 0x04, [f('RXDMAEN', 0), f('TXDMAEN', 1), f('SSOE', 2), f('ERRIE', 5), f('RXNEIE', 6), f('TXEIE', 7)]),
@@ -196,7 +207,16 @@ export const SPI_MAP: PeriphDef = {
   ],
 };
 
-export const PERIPH_MAPS: readonly PeriphDef[] = [TIM1_MAP, TIM2_MAP, DMA_MAP, ADC_MAP, I2C_MAP, SPI_MAP, PWR_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
+/** What the panels can show, in the order of the list in the UI. */
+const REGS: readonly PeriphRegs[] = [TIM_ADVANCED, TIM_GENERAL, DMA_MAP, ADC_MAP, I2C_MAP, SPI_MAP, PWR_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
+
+/** Register maps of the peripherals of `chip`: addresses and names from its description (ZADANI.md §5.13.1). */
+export function registerMaps(chip: ChipDesc): PeriphDef[] {
+  return REGS.flatMap((r) =>
+    chip.peripherals
+      .filter((d) => d.type === r.type && (r.variant === undefined || d.variant === r.variant))
+      .map((d) => ({ id: d.key, name: d.name, base: d.base, trm: r.trm, regs: r.regs })));
+}
 
 /** Decode `value` of `reg` into `[field name, field value, name of the value]`. */
 export function decodeReg(reg: RegDef, value: number): Array<readonly [string, number, string | undefined]> {

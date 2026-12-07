@@ -371,3 +371,10 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** §6.3, §7.1, §7.4, §10.4 (krok spícího čipu), A-033 (halt spícího čipu).
 - **Ověření na HW:** bez vazby na HW (emulátorová funkce).
 - **Výsledek ověření:** `reverse.test.ts`, `session.test.ts`, `gdb-reverse.test.ts`.
+
+### A-049: Pouzdra: nevyvedený GPIO, sdružený vývod, SWIO na vývodu 8 CH32V003J4M6 (M20)
+- **Popis:** Datasheet (V1.1, tab. 2-1) říká, které GPIO jsou na kterém vývodu, ale ne, jak se chová GPIO bez vývodu a co udělá výstup na vývodu, na kterém je i debug rozhraní.
+- **Zvolené chování:** (1) **Nevyvedený GPIO** má na čipu vlastní plošku: výstup nebudí nic venku, ale čip na něm přečte svou úroveň; jako vstup je plovoucí (A-015). (2) **GPIO na jednom vývodu** jsou jeden ideální drát: vstupy čtou společnou úroveň, dva výstupy s různou úrovní jsou zkrat (A-016). (3) **SWIO (PD1) na vývodu 8 J4M6:** emulovaný debug hostitel (printf) a GDB výstupem na PD4 / PD5 netrpí; na skutečném čipu se výstup pere s programátorem. Emulátor na to upozorní (ERC-003). PD1 se chová jako běžný GPIO i bez `AFIO_PCFR1.SWCFG` = 100 (stejně jako u ostatních pouzder).
+- **Zdroj nejistoty:** Datasheet 1.4.16: debug funkce pinu je po zapnutí i resetu zapnutá; RM 7.3.2.1: `SWCFG` = 100 ji vypne a pin je GPIO. Jak se PD1 chová jako GPIO při zapnutém SDI a jak spojení ruší jiný výstup na stejném vývodu, zdroje neuvádějí.
+- **Ověření na HW:** `HWCHECK.PACKAGE` (M16, potřebuje CH32V003J4M6): úroveň PD1 a PD5 při buzení PD4; připojení `minichlink` při trvalém výstupu na PD4.
+- **Výsledek ověření:** zatím jen testy modelu (`packages.test.ts`).

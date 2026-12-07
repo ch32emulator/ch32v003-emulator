@@ -39,6 +39,16 @@ const DEMOS: Record<string, { board: unknown; firmware: Record<string, string> }
       ],
     },
   },
+  j4m6: {
+    firmware: { chip0: 'j4m6_conflict.elf' },
+    board: {
+      formatVersion: 2,
+      name: 'CH32V003J4M6: two outputs short-circuited on the shared pin 8',
+      chips: [{ id: 'chip0', part: 'CH32V003J4M6' }],
+      components: [{ id: 'led1', type: 'led', color: 'red' }],
+      nets: [{ id: 'PIN8', pins: ['chip0.PD4', 'led1.a'] }],
+    },
+  },
   ping: {
     firmware: { A: 'uart_ping_a.elf', B: 'uart_ping_b.elf' },
     board: {

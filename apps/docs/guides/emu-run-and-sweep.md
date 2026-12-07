@@ -45,6 +45,6 @@ This passes a token around a ring of 2, 5, 10 and 20 chips. `--sample K` runs on
 | `var:<chip>.<symbol><op><number>[@time]` | a 32-bit variable of the firmware compares as stated |
 | `net:<net>=<0\|1>@<time>` | the net has the level at the time |
 | `edges:<net><op><n>[@time]` | the net had that many edges |
-| `nofault`, `nohalt`, `nowatchdogreset`, `nowarning[:id]` | nothing like that happened |
+| `nofault`, `nohalt`, `nowatchdogreset`, `noerc`, `nowarning[:id]` | nothing like that happened |
 
 The full list and all options are in the [command-line reference](/reference/cli). The result of a series does not depend on `--jobs` (the number of parallel runs) or on the order they finish in.

@@ -4,6 +4,7 @@ import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { partText } from '../lib/strings';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
@@ -24,19 +25,24 @@ const open = usePanelOpen('pins');
     <div class="head"><strong>Pins</strong> <span class="muted">(an input can be forced from here)</span></div>
     <table v-show="open" class="mono" data-testid="pins">
       <thead>
-        <tr><th>pin</th><th>mode</th><th>level</th><th>net</th><th>force</th></tr>
+        <tr><th>pin</th><th :title="partText.pinHeadTitle">{{ partText.pinHead }}</th><th>mode</th><th>level</th><th>net</th><th>force</th></tr>
       </thead>
       <tbody>
         <tr v-for="p in pins" :key="p.name" :data-pin="p.name">
-          <td>{{ p.name }}</td>
+          <td :class="{ muted: p.lead === null }">{{ p.name }}</td>
+          <td class="lead" :data-lead="p.name" data-tour="pin-number" :data-tour-id="p.name">
+            <span v-if="p.lead === null" class="muted" :title="partText.notOutTitle">{{ partText.notOut }}</span>
+            <span v-else-if="p.shared.length > 0" class="shared" :title="partText.sharedTitle(p.lead, p.shared)">{{ p.lead }} = {{ [p.name, ...p.shared].join(' + ') }}</span>
+            <template v-else>{{ p.lead }}</template>
+          </td>
           <td class="muted">{{ MODE_TEXT[p.mode] }}</td>
           <td>
             <span class="dot" :class="{ hi: p.level === 1, fl: p.floating, sh: p.short }" :data-level="p.level" />
             {{ levelText(p) }}
           </td>
-          <td class="muted">{{ p.net.replace(/^chip\d+\./, '') === p.name ? '' : p.net }}</td>
+          <td class="muted">{{ /^chip\d+\./.test(p.net) ? '' : p.net }}</td>
           <td>
-            <select :disabled="!isInput(p.mode)" :value="p.forced" :data-force="p.name" @change="emu.setPin(chipId, p.name, ($event.target as HTMLSelectElement).value as 'z' | '0' | '1')">
+            <select :disabled="!isInput(p.mode) || p.lead === null" :value="p.forced" :data-force="p.name" @change="emu.setPin(chipId, p.name, ($event.target as HTMLSelectElement).value as 'z' | '0' | '1')">
               <option value="z">–</option>
               <option value="0">0</option>
               <option value="1">1</option>
@@ -53,6 +59,8 @@ const open = usePanelOpen('pins');
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 8px; }
 td { padding: 1px 8px; }
+.lead { white-space: nowrap; }
+.shared { color: var(--warn); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); margin-right: 4px; vertical-align: middle; }
 .dot.hi { background: var(--ok); border-color: var(--ok); }
 .dot.fl { border-style: dotted; }

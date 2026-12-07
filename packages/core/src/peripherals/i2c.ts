@@ -233,6 +233,10 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   private pinOf(k: 0 | 1, remap = this.remap): Pin {
     return this.def.pins[k === 0 ? 'SCL' : 'SDA']![remap]!;
   }
+  /** SCL and SDA while the peripheral is enabled, else nothing (electrical rule check, §6.10). */
+  activePins(): readonly Pin[] {
+    return (this.ctlr1 & PE) !== 0 ? [this.pinOf(0), this.pinOf(1)] : [];
+  }
   private netOf(k: 0 | 1): Net {
     const [p, i] = this.pinOf(k);
     return this.ctx.nets.pinNet(this.ctx.index, `P${p}${i}`);
@@ -261,6 +265,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.remap = remap;
     this.claimPins(remap, 1);
     this.rearm();
+    this.ctx.erc?.i2cLines(this.activePins());
   }
 
   /** Are SDA or SCL not yet valid at the time of cycle `cycle` (another driver is behind)? Sets the sync request of the bus. Pure. */
@@ -1255,6 +1260,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     if ((v & (SMBUS | ENPEC | PEC)) !== 0) this.unsupported('SMBus / PEC');
     if ((v & POS) !== 0) this.unsupported('CTLR1.POS');
     this.ctlr1 = v & 0x9fe1;
+    if ((old & PE) === 0 && (v & PE) !== 0) this.ctx.erc?.i2cLines(this.activePins());
     if ((this.sr1Seen & STOPF) !== 0 && (this.star1 & STOPF) !== 0) {
       this.star1 &= ~STOPF; // STOPF: STAR1 read, then CTLR1 written (TRM 13.11.6)
       this.sr1Seen &= ~STOPF;

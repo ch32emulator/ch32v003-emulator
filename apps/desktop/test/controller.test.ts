@@ -37,6 +37,25 @@ describe('BoardController', () => {
     expect(info.flashSize).toBe(0x4000);
   });
 
+  it('the part, its package and memory, the numbers of its pins and the findings of the electrical rules reach the window (M20)', () => {
+    const board = new Board({ chips: [{ chipId: 'u', part: 'CH32V003J4M6' }] });
+    const f = fakeEnv(5, board);
+    const events: EmuEvent[] = [];
+    const c = new BoardController(board, f.env, (e) => events.push(e));
+    c.loadElf('u', fw('j4m6_conflict.elf'), 'j4m6_conflict.elf');
+    c.handle({ type: 'run' }, () => undefined);
+    f.advance(150);
+    c.handle({ type: 'pause' }, () => undefined);
+    f.advance(300);
+    const state = c.snapshotEvents();
+    expect(state.find((e) => e.type === 'chipInfo')).toMatchObject({ part: 'CH32V003J4M6', package: 'SOP8', flashSize: 0x4000, ramSize: 0x800 });
+    const pins = (state.find((e) => e.type === 'pins') as Extract<EmuEvent, { type: 'pins' }>).chips[0]!.pins;
+    expect(pins.find((p) => p.name === 'PD4')).toMatchObject({ lead: '8', shared: ['PD1', 'PD5'] });
+    expect(pins.find((p) => p.name === 'PD0')).toMatchObject({ lead: null });
+    const w = (state.find((e) => e.type === 'warnings') as Extract<EmuEvent, { type: 'warnings' }>).warnings;
+    expect(w.map((x) => x.id)).toEqual(expect.arrayContaining(['ERC-002', 'ERC-003', 'A-016']));
+  });
+
   it('run → console output arrives, pause halts the chip and publishes its state', () => {
     const s = setup('debugprintfdemo.elf');
     s.send({ type: 'setSpeed', mode: 'max' });

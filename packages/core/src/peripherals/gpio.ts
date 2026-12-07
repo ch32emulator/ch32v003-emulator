@@ -152,27 +152,34 @@ export class Gpio extends Peripheral32 {
     // a peripheral that acts at its own event time (USART bits) passes it; CPU accesses use the time of the instruction
     const t = timeNs ?? ctx.keyTimeNs();
     const seq = ctx.netSeq.value++;
-    let changed = false;
+    let changed = 0;
     for (let i = 0; i < 8; i++) {
-      if ((mask & (1 << i)) === 0) continue;
-      const d = this.drivers[i];
-      if (!d) continue;
-      if (d.set(t, seq, this.driveState(i))) {
-        changed = true;
-        this.checkShort(i, t, seq);
-      }
+      if ((mask & (1 << i)) !== 0 && this.drivers[i]?.set(t, seq, this.driveState(i)) === true) changed |= 1 << i;
     }
-    if (changed) this.onPinChange?.();
+    if (changed === 0) return;
+    // judged when all pins of the access have changed: two of them may be on one net (a pin of the package shared by several GPIO)
+    for (let i = 0; i < 8; i++) {
+      if ((changed & (1 << i)) === 0) continue;
+      this.checkShort(i, t, seq);
+      ctx.erc?.driveChanged(this.port, i);
+    }
+    this.onPinChange?.();
   }
 
   /** Two strong drivers with different values on a net: short circuit (A-016); strict mode halts the chip (§6.3). */
   private checkShort(i: number, t: number, seq: number): void {
     const net = this.nets[i]!;
     if (net.drivers.length < 2) return;
-    // the new change is visible to a read just behind it; drivers that are not valid yet cannot be judged now
-    if (net.external && this.ctx.nets.firstInvalid(net, t, this.ctx.index, seq + 1) !== null) return;
-    const code = this.ctx.nets.read(net, t, this.ctx.index, seq + 1);
-    if ((code >> 1) & NetFlag.SHORT) this.ctx.shortCircuit(`short circuit on net "${net.name}": two strong drivers disagree (pin P${this.port}${i}); the net reads ${this.ctx.nets.shortLevel}`);
+    // the new change is visible to a read just behind it; drivers that are not valid yet cannot be judged now (the chip's own always can)
+    if (net.external && !this.ownShort(net) && this.ctx.nets.firstInvalid(net, t, this.ctx.index, seq + 1) !== null) return;
+    if (this.ownShort(net) || (this.ctx.nets.read(net, t, this.ctx.index, seq + 1) >> 1) & NetFlag.SHORT) this.ctx.shortCircuit(`short circuit on net "${net.name}": two strong drivers disagree (pin P${this.port}${i}); the net reads ${this.ctx.nets.shortLevel}`);
+  }
+
+  /** Do two pins of this chip on `net` (bonded to one pin of the package, or joined by the board) drive different strong levels? */
+  private ownShort(net: Net): boolean {
+    let seen = 0;
+    for (const d of net.drivers) if (d.source === this.ctx.index && d instanceof PinDriver) seen |= d.state === Drive.LOW ? 1 : d.state === Drive.HIGH ? 2 : 0;
+    return seen === 3;
   }
 
   // ------------------------------------------------------- input data reg
@@ -280,7 +287,10 @@ export class Gpio extends Peripheral32 {
         }
         const changed = this.changedNibbles(this.cfglr, next);
         this.cfglr = next | 0;
-        if (changed) this.commit(changed);
+        if (!changed) break;
+        this.commit(changed);
+        const { erc } = this.ctx;
+        if (erc !== null) for (let i = 0; i < 8; i++) if ((changed & (1 << i)) !== 0 && this.drivers[i]) erc.pinConfigured(this.port, i);
         break;
       }
       case 0x0c: {

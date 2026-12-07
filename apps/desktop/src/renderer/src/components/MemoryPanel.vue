@@ -5,14 +5,19 @@ import { computed, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { isStopped } from '../lib/chipControl';
+import { partOfInfo } from '../lib/part';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
 const chips = useChipsStore();
 
 const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
-const target = ref('0x20000000');
-const addr = ref(0x2000_0000);
+const chip = computed(() => partOfInfo(view.value?.info).chip);
+const hexAddr = (a: number): string => `0x${a.toString(16)}`;
+/** Address of a peripheral of this chip. */
+const baseOf = (name: string): string => hexAddr(chip.value.peripherals.find((p) => p.name === name)?.base ?? 0);
+const target = ref(hexAddr(chip.value.memory.sram.base));
+const addr = ref(chip.value.memory.sram.base);
 const bytes = ref<Uint8Array>(new Uint8Array(0));
 const error = ref('');
 const SIZE = 256;
@@ -71,10 +76,10 @@ const open = usePanelOpen('memory');
       <strong>Memory</strong>
       <input v-model="target" type="text" class="mono" size="14" placeholder="0x… or symbol" data-testid="mem-addr" @keydown.enter="load" />
       <button type="button" class="secondary" @click="load">Go</button>
-      <button type="button" class="secondary" @click="jump('0x20000000')">SRAM</button>
+      <button type="button" class="secondary" @click="jump(hexAddr(chip.memory.sram.base))">SRAM</button>
       <button type="button" class="secondary" @click="jump('0x0')">Flash</button>
-      <button type="button" class="secondary" @click="jump('0x40021000')">RCC</button>
-      <button type="button" class="secondary" @click="jump('0xe000f000')">SysTick</button>
+      <button type="button" class="secondary" @click="jump(baseOf('RCC'))">RCC</button>
+      <button type="button" class="secondary" @click="jump(baseOf('SysTick'))">SysTick</button>
       <span v-if="error" style="color: var(--bad)">{{ error }}</span>
     </div>
     <div v-show="open" class="dump mono" data-testid="memory">

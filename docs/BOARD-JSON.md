@@ -1,10 +1,10 @@
-# Formát `board.json` (verze 1)
+# Formát `board.json` (verze 2)
 
-Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dostává jako data (`parseBoardJson` → `BoardSpec` → `specToBoardConfig` → `new Board(...)`); soubory (JSON i firmware, který zmiňuje) čte desktop (`apps/desktop/src/utility/loadBoard.ts`) nebo `apps/cli` (M8). Formát se verzuje polem `formatVersion`; jiná verze je srozumitelná chyba. Příklady: `docs/boards/*.json`. Spuštění: `EMU_BOARD=docs/boards/blink-leds.json pnpm dev`, nebo **Open board…** v hlavním okně.
+Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dostává jako data (`parseBoardJson` → `BoardSpec` → `specToBoardConfig` → `new Board(...)`); soubory (JSON i firmware, který zmiňuje) čte desktop (`apps/desktop/src/utility/loadBoard.ts`) nebo `apps/cli` (M8). Formát se verzuje polem `formatVersion`: **2** (od M20, pole `part`); **verze 1 se čte dál** a znamená totéž co verze 2 bez `part`. Jiná verze je srozumitelná chyba. Příklady: `docs/boards/*.json`. Spuštění: `EMU_BOARD=docs/boards/blink-leds.json pnpm dev`, nebo **Open board…** v hlavním okně.
 
 ```jsonc
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "volitelný název",
   "profile": "dev",               // dev (výchozí) | standalone, ZADANI.md §6.8
   "seed": 0,                      // semínko desky (losování, §6.8)
@@ -14,6 +14,7 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
   "chips": [
     {
       "id": "chip0",              // písmena, číslice, - a _; jedinečné v celé desce
+      "part": "CH32V003F4P6",     // díl = čip a pouzdro (od verze 2; výchozí CH32V003F4P6), seznam v CHIPS.md
       "firmware": "blink.elf",    // cesta k ELF, relativně k souboru desky
       "gdbPort": 3333,            // port GDB serveru (M5), výchozí 3333 + index čipu
       "timing": "calibrated",     // calibrated (výchozí) | instruction
@@ -34,7 +35,7 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
 
 ## Sítě
 
-Síť je ideální drát (bez zpoždění a délky, ZADANI.md §6.3). Členem je pin čipu `chipId.PXn` (PA1–PA2, PC0–PC7, PD0–PD7) nebo vývod součástky `idSoučástky.vývod`. Pin, který v žádné síti není, má vlastní vnitřní síť. Pin ani vývod nesmí být ve dvou sítích. Síť smí spojovat **piny různých čipů** (od M8, `docs/LOCKSTEP.md`): deska běží v lockstepu na jedné časové ose, ve stejné nanosekundě rozhoduje klíč `(čas, index čipu, pořadí)`. Příklady: `docs/boards/uart-ping.json` (dva čipy po USART), `docs/boards/uart-ring.gen.mjs` (kruh z `n` čipů, generátor).
+Síť je ideální drát (bez zpoždění a délky, ZADANI.md §6.3). Členem je pin čipu `chipId.PXn` (PA1–PA2, PC0–PC7, PD0–PD7) nebo vývod součástky `idSoučástky.vývod`. Pin musí být v pouzdru dílu **vyvedený**, jinak je to chyba načtení. U **sdruženého vývodu** (`CH32V003J4M6`, vývod 8 = PD1 + PD4 + PD5) stačí uvést jeden z jeho GPIO, na síti jsou pak všechny; dvě různé sítě na jednom vývodu jsou chyba ([CHIPS.md](CHIPS.md)). Pin, který v žádné síti není, má vlastní vnitřní síť. Pin ani vývod nesmí být ve dvou sítích. Síť smí spojovat **piny různých čipů** (od M8, `docs/LOCKSTEP.md`): deska běží v lockstepu na jedné časové ose, ve stejné nanosekundě rozhoduje klíč `(čas, index čipu, pořadí)`. Příklady: `docs/boards/uart-ping.json` (dva čipy po USART), `docs/boards/uart-ring.gen.mjs` (kruh z `n` čipů, generátor).
 
 Hodnota sítě: silný budič (push-pull, součástka) převáží slabý (pull-up/pull-down, vstup s pull režimem). Dva silné budiče s různou hodnotou jsou **zkrat** (A-016: varování, v přísném režimu zastavení čipu s důvodem `fault`; čte se nízká úroveň). Síť bez budiče (plovoucí vstup) čte 0 s varováním A-015.
 

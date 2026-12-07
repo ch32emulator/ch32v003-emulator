@@ -38,6 +38,7 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 | `nofault` | no chip took a synchronous exception or stopped on an error in strict mode |
 | `nohalt` | the board never stopped (breakpoint, `ebreak`, error) |
 | `nowatchdogreset` | no chip was reset by a watchdog |
+| `noerc` | no finding of the [electrical rule check](/reference/panels#warnings) (`ERC-…`) |
 | `nowarning[:<id>]` | no warning (or none with the id) |
 
 `@time` is a **deadline**: the run stops there, on a batch boundary, and the values are judged there. An error in a rule (an unknown chip or symbol) is an error of the run, never a silent pass.

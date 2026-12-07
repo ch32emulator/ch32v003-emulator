@@ -50,6 +50,7 @@ import { binSegment, parseIntelHex } from './loader/image';
 import { utf8Decode } from './util/utf8';
 import type { ImageSegment } from './loader/image';
 import { Adc } from './peripherals/adc';
+import type { ErcHooks } from './board/erc';
 import { ChipVariations } from './board/variations';
 import { Purpose, draw } from './random/draw';
 import { Scheduler } from './scheduler/scheduler';
@@ -101,6 +102,8 @@ export type RunResult =
 /** Readable, self-contained state of a chip (tests, debugging). The snapshots of a board are `ChipImage`s. */
 export interface MachineSnapshot {
   readonly version: typeof MACHINE_STATE_VERSION;
+  /** Part the state belongs to (§5.13.2). */
+  readonly part: string;
   readonly cpu: CpuSnapshot;
   readonly sched: SchedulerState;
   readonly timing: TimingModelState;
@@ -123,8 +126,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects. */
-export const MACHINE_STATE_VERSION = 2;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part. */
+export const MACHINE_STATE_VERSION = 3;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -132,6 +135,7 @@ export const MACHINE_STATE_VERSION = 2;
  */
 export class ChipImage {
   constructor(
+    readonly part: string,
     readonly ram: PageTable,
     readonly flash: PageTable,
     readonly state: StateImage,
@@ -297,6 +301,7 @@ export class Machine {
       keyTimeNs: () => (this.ctx.busTimeNs !== null ? this.ctx.busTimeNs : this.time.timeOf(this.cpu.cycles)),
       progressNs: () => this.progressNs(),
       vary: this.vary,
+      erc: null,
       endSlice: () => {
         // only a run of the board (runUntilNs) has a scheduler that computes horizons; the instruction under way completes
         if (this.timeLimitNs === null) return;
@@ -434,7 +439,7 @@ export class Machine {
 
   /** Parse an ELF image and write its segments into flash (by physical address, ZADANI.md §9). */
   loadElf(bytes: Uint8Array): LoadedElf {
-    const elf = parseElf(bytes);
+    const elf = parseElf(bytes, this.part.chip.core);
     for (const w of elf.warnings) this.warnings.warn('W-ELF', w, this.config.chipId);
     for (const seg of elf.segments) {
       if (seg.data.length === 0) continue;
@@ -604,6 +609,11 @@ export class Machine {
   private runningPeripherals(): string[] {
     return RUNNING_BIT.flatMap(([type, offset, mask]) =>
       this.part.chip.peripherals.filter((d) => d.type === type && (this.bus.peek(d.base + offset, 4) & mask) !== 0).map((d) => d.name));
+  }
+
+  /** Connect the electrical rule check of the board (ZADANI.md §6.10). */
+  setErc(erc: ErcHooks): void {
+    this.ctx.erc = erc;
   }
 
   /** Change VDD of the chip (a board input at a batch boundary): ADC conversions and the PVD follow (M14). */
@@ -806,13 +816,18 @@ export class Machine {
     return fingerprint(schemaText(new StateWriter().schema(this)));
   }
 
+  private checkPart(part: string): void {
+    if (part !== this.part.name) throw new Error(`the snapshot belongs to a ${part}, this chip is a ${this.part.name}`);
+  }
+
   /** Snapshot of the chip that shares the unchanged pages with the previous ones of the board. */
   capture(ctx: SnapshotContext): ChipImage {
-    return new ChipImage(this.bus.ramPages.capture(ctx.store), this.bus.flashPages.capture(ctx.store), this.imager.capture(ctx), this.warnings.shape());
+    return new ChipImage(this.part.name, this.bus.ramPages.capture(ctx.store), this.bus.flashPages.capture(ctx.store), this.imager.capture(ctx), this.warnings.shape());
   }
 
   /** Put the chip into the state of `image`; only the pages that differ are written, and only their decoded instructions are dropped (§5.6). */
   restore(ctx: SnapshotContext, image: ChipImage): void {
+    this.checkPart(image.part);
     const { bus } = this;
     bus.ramPages.restore(ctx.store, image.ram, (off, len) => bus.cache.invalidateRam(off, len));
     let flashChanged = false;
@@ -837,6 +852,7 @@ export class Machine {
     }
     return {
       version: MACHINE_STATE_VERSION,
+      part: this.part.name,
       cpu: this.cpu.saveState(),
       sched: this.sched.saveState(),
       timing: this.timing.saveState(),
@@ -852,6 +868,7 @@ export class Machine {
 
   loadState(s: MachineSnapshot): void {
     if (s.version !== MACHINE_STATE_VERSION) throw new Error(`unsupported machine snapshot version ${String(s.version)}`);
+    this.checkPart(s.part);
     this.bus.ram8.set(s.ram);
     this.bus.ramPages.markAll();
     if (s.flash !== null) {

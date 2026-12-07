@@ -220,6 +220,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
         this.level[line] = ctx.nets.levelBefore(net, t);
         this.scanNs[line] = t;
         this.netId[line] = net.id;
+        ctx.erc?.extiEnabled(this.portOfCode.get(this.afio.exticrPort(line))!, line);
       }
     }
     this.plan();

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 2,
+  "name": "CH32V003J4M6 (SOP8): a button on the shared pin 8 (PD1 + PD4 + PD5), an LED on PC4",
+  "chips": [{ "id": "chip0", "part": "CH32V003J4M6", "firmware": "../../firmware/prebuilt/j4m6_pins.elf" }],
+  "components": [
+    { "id": "pu", "type": "pullup" },
+    { "id": "sw1", "type": "button", "to": "gnd" },
+    { "id": "led1", "type": "led", "color": "green" }
+  ],
+  "nets": [
+    { "id": "BTN", "pins": ["chip0.PD4", "pu.a", "sw1.a"] },
+    { "id": "LED", "pins": ["chip0.PC4", "led1.a"] }
+  ]
+}

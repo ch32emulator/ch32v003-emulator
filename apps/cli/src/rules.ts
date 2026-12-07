@@ -7,9 +7,10 @@
 //   net:<net>=<0|1>@<time>                level of the net at the time
 //   edges:<net><op><n>[@t]                number of changes of the level of the net by the time
 //   nofault | nohalt | nowarning[:<id>]   no exception taken / no stop of the board / no warning
+//   noerc                                 no finding of the electrical rule check (ERC-xxx, M20)
 //   nowatchdogreset                       no chip was reset by the IWDG or the WWDG (M14)
 import type { Board } from '@ch32v003/core';
-import { HaltReason, utf8Decode } from '@ch32v003/core';
+import { HaltReason, isErc, utf8Decode } from '@ch32v003/core';
 import { parseDuration } from './duration';
 
 export type Op = '==' | '!=' | '<' | '<=' | '>' | '>=';
@@ -24,6 +25,7 @@ export type Rule =
   | { readonly kind: 'nofault' }
   | { readonly kind: 'nohalt' }
   | { readonly kind: 'nowatchdogreset' }
+  | { readonly kind: 'noerc' }
   | { readonly kind: 'nowarning'; readonly id?: string };
 
 export type Metric =
@@ -62,6 +64,7 @@ export function parseRule(text: string): Rule {
     case 'nofault': return { kind: 'nofault' };
     case 'nohalt': return { kind: 'nohalt' };
     case 'nowatchdogreset': return { kind: 'nowatchdogreset' };
+    case 'noerc': return { kind: 'noerc' };
     case 'nowarning': return rest === '' ? { kind: 'nowarning' } : { kind: 'nowarning', id: rest };
     case 'console': {
       const { body, atNs } = splitTime(rest);
@@ -96,7 +99,7 @@ export function parseRule(text: string): Rule {
       return { kind: 'edges', net: c.left, op: c.op, value: c.value, ...(atNs !== undefined ? { atNs } : {}) };
     }
     default:
-      throw new RuleError(`unknown rule "${text}" (console, uart, var, net, edges, nofault, nohalt, nowatchdogreset, nowarning)`);
+      throw new RuleError(`unknown rule "${text}" (console, uart, var, net, edges, nofault, nohalt, nowatchdogreset, noerc, nowarning)`);
   }
 }
 
@@ -258,6 +261,10 @@ export function evaluate(rule: Rule, w: RunWatch, endNs: number): Verdict {
     case 'nowatchdogreset': {
       const bad = board.chips.filter((c) => (c.resetCounts['watchdog'] ?? 0) + (c.resetCounts['wwdg'] ?? 0) > 0);
       return bad.length === 0 ? { ok: true, message: 'no watchdog reset' } : { ok: false, message: `reset by a watchdog: ${bad.map((c) => `${c.config.chipId} (IWDG ×${c.resetCounts['watchdog'] ?? 0}, WWDG ×${c.resetCounts['wwdg'] ?? 0})`).join(', ')}` };
+    }
+    case 'noerc': {
+      const found = board.warnings().filter((x) => isErc(x.id));
+      return found.length === 0 ? { ok: true, message: 'no finding of the electrical rule check' } : { ok: false, message: `electrical rules: ${found.map((x) => `${x.id} ${x.chipId !== undefined ? `${x.chipId}: ` : ''}${x.message}`).join('; ')}` };
     }
     case 'nowarning': {
       const ws = board.warnings().filter((x) => rule.id === undefined || x.id === rule.id);

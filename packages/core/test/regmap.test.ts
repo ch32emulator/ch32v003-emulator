@@ -1,7 +1,10 @@
 // The register maps of the UI panels (ZADANI.md §12) agree with the emulated registers.
 import { describe, expect, it } from 'vitest';
 import { Machine } from '../src/machine';
-import { PERIPH_MAPS, decodeReg } from '../src/peripherals/regmap';
+import { partOf } from '../src/chips';
+import { decodeReg, registerMaps } from '../src/peripherals/regmap';
+
+const PERIPH_MAPS = registerMaps(partOf().chip);
 
 describe('register maps', () => {
   it.each(PERIPH_MAPS.map((p) => [p.name, p] as const))('%s: fields lie inside their registers, offsets are unique and every register can be peeked', (_n, p) => {

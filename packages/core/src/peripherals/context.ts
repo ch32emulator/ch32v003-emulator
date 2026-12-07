@@ -5,6 +5,7 @@ import type { ChipDesc, PeriphDesc } from '../chips/chip';
 import type { Cpu } from '../cpu/cpu';
 import type { Ports } from './gpio';
 import type { NetSet } from '../nets/netset';
+import type { ErcHooks } from '../board/erc';
 import type { ChipVariations } from '../board/variations';
 import type { Scheduler } from '../scheduler/scheduler';
 import type { TimeBase } from '../time/timebase';
@@ -45,6 +46,8 @@ export interface ChipContext {
   progressNs(): number;
   /** Variation mode of the chip (§6.8): the draws for start-up times, latencies and delays; all nominal when off. */
   readonly vary: ChipVariations;
+  /** The electrical rule check of the board (§6.10), null for a lone chip. */
+  erc: ErcHooks | null;
   /** A short circuit was found: a warning (A-016), in strict mode the chip halts (§6.3, §11). */
   shortCircuit(message: string): void;
   /**

@@ -1,10 +1,10 @@
 # board.json
 
-A board file describes **chips, components and nets**. Open it with **Open board…** in the application, with `EMU_BOARD=<file> pnpm dev`, or run it from the [command line](/reference/cli). Examples are in `docs/boards/`. The file has a `formatVersion` (currently `1`); another version is a clear error.
+A board file describes **chips, components and nets**. Open it with **Open board…** in the application, with `EMU_BOARD=<file> pnpm dev`, or run it from the [command line](/reference/cli). Examples are in `docs/boards/`. The file has a `formatVersion`, currently `2`. Version `1` files still open: they mean the same without `part`. Any other version is a clear error.
 
 ```jsonc
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "an optional name",
   "profile": "dev",             // dev (default) | standalone, see Profiles and seeds
   "seed": 0,                    // seed of the board
@@ -15,6 +15,7 @@ A board file describes **chips, components and nets**. Open it with **Open board
   "chips": [
     {
       "id": "chip0",            // letters, digits, - and _; unique in the board
+      "part": "CH32V003F4P6",   // the chip and its package, see Parts and packages (default CH32V003F4P6)
       "firmware": "blink.elf",  // path of the ELF, relative to the board file
       "gdbPort": 3333,          // port of the GDB server (default 3333 + index of the chip)
       "timing": "calibrated",   // calibrated (default) | instruction
@@ -33,6 +34,17 @@ A board file describes **chips, components and nets**. Open it with **Open board
   ]
 }
 ```
+
+## Parts and packages
+
+| `part` | Package | GPIO without a pin | Pins with several GPIO |
+|---|---|---|---|
+| `CH32V003F4P6` (default) | TSSOP20 | none | none |
+| `CH32V003F4U6` | QFN20 | none | none |
+| `CH32V003A4M6` | SOP16 | PC5, PD0, PD2, PD3 | none |
+| `CH32V003J4M6` | SOP8 | PC0, PC3, PC5, PC6, PC7, PD0, PD2, PD3, PD7 | 1 = PD6 + PA1, 8 = PD1 (SWIO) + PD4 + PD5 |
+
+A GPIO that the package does not bring out still works inside the chip, but it cannot be wired: a net that names it is an error. GPIO that share a pin are **one net**. Name any one of them and all are on it; two of them driven to different levels are a short inside the package.
 
 ## Nets
 

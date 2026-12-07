@@ -99,6 +99,11 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 calibration3; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
+# j4m6_pins: one source, with and without a conflict on the shared pin 8 of the CH32V003J4M6 (M20)
+if [ "$WHAT" = all ] || [ "$WHAT" = j4m6_pins ]; then
+  EXTRA_CFLAGS=-DCONFLICT=0 build_own j4m6_pins j4m6_pins
+  EXTRA_CFLAGS=-DCONFLICT=1 build_own j4m6_pins j4m6_pins j4m6_conflict
+fi
 for own in lesson_blink lesson_button; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done

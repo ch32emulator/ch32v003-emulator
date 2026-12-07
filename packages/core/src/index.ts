@@ -23,6 +23,8 @@ export * from './bus/bus';
 export * from './bus/decodeCache';
 export * from './bus/memmap';
 export * from './chips';
+export { ERC_RULES, isErc } from './board/erc';
+export type { ErcRule } from './board/erc';
 export * from './bus/peripheral';
 export * from './cpu/cpu';
 export * from './cpu/cpuDispatchCal';

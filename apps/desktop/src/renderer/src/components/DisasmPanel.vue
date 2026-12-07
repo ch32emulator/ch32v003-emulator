@@ -2,7 +2,8 @@
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 import { computed, nextTick, ref, watch } from 'vue';
-import { disassemble, makeSymbolizer } from '@ch32v003/core';
+import { disassemble, makeSymbolizer, flashOffset } from '@ch32v003/core';
+import { partOfInfo } from '../lib/part';
 import type { DisasmLine } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -23,8 +24,8 @@ const WINDOW = 1024;
 function windowBase(): number {
   const p = pc.value;
   const f = (view.value?.info?.symbols ?? []).find((s) => s.type === 'func' && p >= s.addr && p < s.addr + Math.max(s.size, 2));
-  const flash = p < 0x4000 || (p >= 0x0800_0000 && p < 0x0800_4000);
-  const base = f ? f.addr : Math.max(flash ? 0 : 0x2000_0000, (p - 32) & ~1);
+  const mem = partOfInfo(view.value?.info).chip.memory;
+  const base = f ? f.addr : Math.max(flashOffset(mem, p) >= 0 ? 0 : mem.sram.base, (p - 32) & ~1);
   return base;
 }
 

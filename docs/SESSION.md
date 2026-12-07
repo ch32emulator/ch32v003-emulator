@@ -1,18 +1,18 @@
-# Soubor relace (M15, formát 2 od M19, ZADANI.md §7.4)
+# Soubor relace (M15, formát 3 od M20, ZADANI.md §7.4)
 
 Záznam běhu desky, který jde přenést na jiný počítač a přesně přehrát (bit po bitu stejná historie sítí, výstupy a konečný stav; test `packages/core/test/session.test.ts`). Je to JSON (UTF-8), přípona `.json`, výchozí název `session.ch32v003-session.json`.
 
 Vytvoření: `Board.exportSession({ embedFirmware })` (UI: **Export session…**, příkaz `exportSession` → událost `sessionFile`). Otevření: `Board.fromSession(session, { firmware?, reverse? })` (UI: **Import session…**, příkaz `importSession`: celá deska se nahradí deskou relace, stojí na jejím začátku a **Run** ji přehrává; vstupy se použijí v jejich řezech, potom běh pokračuje živě).
 
-## Formát (`formatVersion` 2)
+## Formát (`formatVersion` 3)
 
 | Pole | Obsah |
 |---|---|
 | `format` | `"ch32v003-session"` |
-| `formatVersion` | `2`; jiná verze = srozumitelná chyba („session file format version 1 is not supported by this build (it reads version 2)“). Relace z M15 (verze 1) se neotevřou: stav čipu v nich byl strom objektů. |
+| `formatVersion` | `3`; jiná verze = srozumitelná chyba („session file format version 1 is not supported by this build (it reads version 3)“). Verze 1 (M15) měla stav čipu jako strom objektů, verze 2 (M19) neměla díl. |
 | `writtenBy` | informativní |
 | `config` | `BoardConfig` jako data (`encodeValue`): čipy (`chipId`, hodinová konfigurace, `uid`, `timing`, `ramInit`, `optionBytes`, …), sítě, součástky, **profil, semínko desky, variace**, plánovač, délka dávky, nastavení záznamu |
-| `chips[]` | na čip: `id`; `firmware`: `name`, `size`, **`sha256`** souboru, `source` (`file`, nebo `flash` = otisk 16 KB obrazu flash, když firmware nešel přes API desky), volitelně `embedded` (soubor v Base64); `timing`: **`model`** (`instruction`/`calibrated`) a **`tableHash`** (otisk tabulky časování); **`stateLayout`**: otisk rozložení zabaleného stavu čipu (`Machine.stateLayout`) |
+| `chips[]` | na čip: `id`; **`part`** (díl, [CHIPS.md](CHIPS.md)); `firmware`: `name`, `size`, **`sha256`** souboru, `source` (`file`, nebo `flash` = otisk 16 KB obrazu flash, když firmware nešel přes API desky), volitelně `embedded` (soubor v Base64); `timing`: **`model`** (`instruction`/`calibrated`) a **`tableHash`** (otisk tabulky časování); **`stateLayout`**: otisk rozložení zabaleného stavu čipu (`Machine.stateLayout`) |
 | `start` | `cut` `{timeNs, index}` (nejstarší kontrolní bod = počáteční snímek), `state` (`encodeValue` kontrolního bodu: na čip `ram`, `flash`, `state` = zabalený stav jako bajty, `warnings`; `clusters` a `parts` = zabalený stav shluků a ostatních součástek, `partsLayout` = otisk jejich rozložení, `stimuli` = piny vynucené z UI, `partWarnings`), `bases` (stav ovladačů sítí před začátkem: historie před startem v souboru není) |
 | `journal[]` | deník vstupů **od startu** (`encodeValue`): `timeNs`, `cutIndex?` (řez, kde vstup platí), `kind` a údaje (`button`, `analog`, `deviceValue`, `pin`, `console`, `debugger`, `vdd`, `hseFail`, `coldReset`, `loadElf` s **obrazem firmwaru** v `bytes`, `writeMemory`, `writeRegister`, `reset`, `flashWrite`) |
 | `end` | nejzazší řez záznamu |
@@ -25,6 +25,7 @@ Vytvoření: `Board.exportSession({ embedFirmware })` (UI: **Export session…**
 
 - soubor není relace / jiná verze formátu / poškozený (`checkSession`, `parseSession`),
 - počet a názvy čipů,
+- **díl** každého čipu (`chips[].part`): „the session was recorded with a CH32V003J4M6, this board has a …“, nebo díl, který build nezná,
 - **rozložení stavu** čipů a součástek: „the session holds the chip state in another layout … it was recorded by another version of the emulator“,
 - **model časování a otisk jeho tabulky** na čipu: „the session was recorded with the calibrated timing model (table …); this board has …: a replay with another timing table gives another run“,
 - **otisk firmwaru**: soubor hostitele (`firmware[chipId]`) musí mít `sha256` ze záznamu: „chip "A": the firmware file "x.elf" is not the one of the session (SHA-256 …)“; vložený (`embedded`) i obraz flash se ověřují proti otisku (poškození souboru).

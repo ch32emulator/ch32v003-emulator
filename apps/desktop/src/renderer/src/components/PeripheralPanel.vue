@@ -4,22 +4,25 @@ import { usePanelOpen } from '../lib/panel';
 // Panel of the peripherals (ZADANI.md §12, M11): the registers of the selected peripheral decoded into fields. The registers are read with
 // `peek` (the same path as the Memory panel, no side effects), while the chip is halted, on demand, or continuously ("live").
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { PERIPH_MAPS, decodeReg } from '@ch32v003/core';
+import { decodeReg, registerMaps } from '@ch32v003/core';
 import type { PeriphDef, RegDef } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { isStopped } from '../lib/chipControl';
+import { partOfInfo } from '../lib/part';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
 const chips = useChipsStore();
 
 const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
-const selected = ref<string>(PERIPH_MAPS[0]!.id);
+/** The peripherals of this chip (its description says which and where). */
+const maps = computed(() => registerMaps(partOfInfo(view.value?.info).chip));
+const selected = ref<string>(maps.value[0]!.id);
 const live = ref(false);
 const values = ref<Record<number, number>>({});
 const previous = ref<Record<number, number>>({});
-const periph = computed<PeriphDef>(() => PERIPH_MAPS.find((p) => p.id === selected.value) ?? PERIPH_MAPS[0]!);
+const periph = computed<PeriphDef>(() => maps.value.find((p) => p.id === selected.value) ?? maps.value[0]!);
 /** Stopped chip: halted, or asleep while the board stands (lib/chipControl.ts). */
 const stopped = computed(() => isStopped(view.value?.state?.state, emu.board?.running === true));
 
@@ -102,7 +105,7 @@ const open = usePanelOpen('peripherals');
     <div class="head row">
       <strong>Peripherals</strong>
       <select v-model="selected" data-testid="periph-select">
-        <option v-for="p in PERIPH_MAPS" :key="p.id" :value="p.id">{{ p.name }}</option>
+        <option v-for="p in maps" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
       <button type="button" class="secondary" @click="refresh">Refresh</button>
       <label class="muted" title="Read the registers every 250 ms while the chip runs (no side effects)"><input v-model="live" type="checkbox" data-testid="periph-live" /> live</label>
