@@ -204,6 +204,29 @@ Volba: 256 B. Menší stránka ušetří u spících desek asi čtvrtinu, ale zd
 
 `bench:board causal`: všechny scénáře v rozptylu (`uart_ping` 1,24 → 1,62×, `blink` 1 čip 0,36 → 0,40×, 20 spících čipů 8,2 → 7,6×).
 
+## M20: čip sestavený z popisu
+
+Srovnání `m19` → M20, střídavě na stejném stroji (2026-12-07). Velikosti flash a SRAM jsou nově hodnoty za běhu (dřív konstanty v kódu), báze pamětí vkládá generátor horké smyčky.
+
+| MIPS (připnuté jádro, všechny běhy) | M19 | M20 |
+|---|---|---|
+| instrukční model, 32 bit / RVC | 47, 49 / 60, 60 | 50, 49 / 61, 60 |
+| kalibrovaný model, 32 bit / RVC | 17, 17 / 26, 26 | 18, 18 / 27, 26 |
+| sběrnice, SRAM (4 běhy) | 48–59 | 51–60 |
+| sběrnice, flash (4 běhy) | 45–55 | 49–58 |
+
+`bench:board causal` (× reálný čas, nejlepší ze tří běhů):
+
+| scénář | čipů | M19 | M20 |
+|---|---:|---:|---:|
+| spící, bez komunikace | 1 / 20 | 20,8 / 8,9 | 19,5 / 9,0 |
+| spící na EXTI, dvojice čekají na sebe | 2 / 10 / 20 | 0,136 / 0,016 / 0,005 | 0,149 / 0,019 / 0,006 |
+| běžící (`blink`) | 1 / 2 / 20 | 0,39 / 0,19 / 0,018 | 0,41 / 0,20 / 0,019 |
+| `uart_ring` | 2 / 10 / 20 | 1,32 / 0,69 / 0,67 | 1,84 / 0,57 / 0,62 |
+| `uart_ping` | 2 | 1,89 | 1,81 |
+
+Scénáře s komunikací trvají jen desítky ms, jejich běhy se v obou verzích liší až o 40 % a rozsahy se překrývají (`uart_ring` 10: M19 0,50–0,69, M20 0,51–0,57). **Past:** první verze M20 procházela přijímače (EXTI, USART, I2C, SPI, TIM) obecnou smyčkou a síť linky EXTI hledala v mapě; desky čekající na EXTI tím byly **2,5× pomalejší**. `Machine` proto periferie, které má každý čip, volá jménem a přes seznam jdou jen další instance (`moreReceivers`).
+
 ## M18: web dokumentace (`apps/docs`) a živý emulátor
 
 Měřeno 2026-12-06 na vývojovém stroji (Ubuntu; Chromium v panelu aplikace pro prohlížeč, Electron 45 pod `xvfb`). Sestavení: `pnpm --filter @ch32v003/docs build` (VitePress 1.6.4), 22 stránek (5 lekcí z jednoho zdroje dat), 14 s.

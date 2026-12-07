@@ -1,33 +1,28 @@
-# Předání práce (F9: M19 hotový, M20 rozpracovaný, přerušeno 2026-12-06 na pokyn zadavatele)
+# Předání práce (po F9: M19 a M20 hotové; další je F10 / M21)
 
-Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). **Tag `m19` je nastavený** (commit `ff14b8c`; M19 nemá ruční ověření). Na sdílení zatím není nic z F9. Poslední commit větve je mezistav M20, tag `m20` ještě nastavit nejde.
+Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompaktní kontrolní body) a **`m20`** (popis čipu, pouzdra, ERC). Ani jeden milník nemá v zadání ruční ověření; UI M20 je ověřené v prohlížeči (`?mock&demo=j4m6`) a testem v Electronu pod `xvfb`. Na sdílení zatím není nic z F9 (přenos jen na pokyn). Následuje **F10** (`faze/F10-ch32v00x.md`, M21 jádro V2C), zahájit až na pokyn zadavatele.
 
-## Co je v M20 hotové
+## Co F9 přidala (kde to je)
 
-- **Popis čipu** `packages/core/src/chips/ch32v003.chip.json` (díly F4P6, F4U6, A4M6, J4M6; vývody ověřené v datasheetu V1.1), schéma a validace `chips/chip.ts` (`validateChip`, `PartDesc`), registr `chips/index.ts` (`partOf`, `partNames`, `DEFAULT_PART`).
-- **Generátor** `scripts/gen-chip.mjs` a `scripts/lib/ch32fun.mjs`; fakta z hlaviček v `packages/core/test/vectors/ch32fun-ch32v003.json` (vytvoří `--facts`).
-- **Horká smyčka z popisu:** `scripts/lib/dispatch.mjs` (značky `//@cal`, `//@isa:<rozšíření>`), `gen-dispatch.mjs` generuje i tabulku `cpu/dispatch.ts` podle jádra. M21 jen přidá řádky `//@isa:zmmul`.
-- **`Machine` se staví z popisu** (`machine.ts`): báze, přerušení, hodinové brány, reset, AFIO mapování, kanály DMA, piny. Konstanty v `bus/memmap.ts` a `Irq` v `context.ts` zmizely. Pořadí seznamů v konstruktoru rozhoduje o pořadí událostí ve stejném taktu, neměň ho.
-- **Deska:** `MachineConfig.part`, `board.json` verze 2 s `part` (verze 1 se dál čte), chyba pro nevyvedený pin, sdružené vývody jako jedna síť (`chipN.pin8`), `PinView.lead` / `shared`, `chipInfo.part` / `package` v protokolu.
-- Testy `core` v tomto stavu prošly všechny (1140) beze změny očekávaných hodnot; typecheck všech balíčků a lint také. **Nespuštěné** po změnách M20: testy `gdb`, `cli`, `desktop`, `docs`.
-
-## Co v M20 zbývá
-
-1. Testy `gdb`, `cli`, `desktop`, `docs`. Rychlost proti `m19` (měření přerušeno, **výsledek není**): `~/bench-f9/scripts/ab.sh 3` (pracovní strom `~/ch32v003-m19`), potom `bench:board causal`.
-2. Testy: popis proti hlavičkám (vektor, a když je `firmware/.deps/ch32fun`, i přímo), validace schématu, zakázané konstanty mimo `chips/` (a generované `cpuDispatch*.ts`), `expand`/`variantsOf`, pouzdra, `board.json` 1 a 2.
-3. Zbylé konstanty čipu: `peripherals/regmap.ts` (báze), `renderer/components/DisasmPanel.vue:26`, `MemoryPanel.vue:76`, výchozí jméno tabulky v `timing/index.ts`.
-4. Díl v souboru relace (`SessionChip.part`, srozumitelná chyba pro jiný díl, zvýšit verzi formátu) a v kontrolních bodech; kontrola `Tag_RISCV_arch` proti jádru při načtení ELF (§5.13.2).
-5. **ERC** (`board/erc.ts`, §6.10). Návrh: ERC-001 výstup nebo EXTI na nevyvedeném pinu, ERC-002 vysvětlení zkratu na sdruženém vývodu („pin 8 = PD1 + PD4 + PD5“), ERC-003 GPIO sdružený se SWIO nastavený jako výstup, ERC-004 síť SDA/SCL bez pull-upu (staticky podle součástek, dynamicky při zapnutí I2C1). Hlásit do logu čipu v klíči jeho přístupu (vrací se s čipem, nezávisí na plánovači); deduplikace varování potřebuje navíc pin, dnes je klíč (id, čip, pc). `--expect noerc` v `apps/cli/src/rules.ts`. Test kauzální = lockstep.
-6. Předpoklad A-049 (nevyvedený pin: pad existuje, výstup si čip přečte; sdružený vývod; SWIO na vývodu 8 J4M6). RM 7.3.2.1 `SWCFG` = 100 vypíná SDI, datasheet 1.4.16: po zapnutí je SDI zapnuté.
-7. UI: díl a pouzdro v bloku čipu (`BoardView.vue`), číslo vývodu a sdružení v `PinsPanel.vue`, kotvy `data-tour`.
-8. Desky v `docs/boards/` s J4M6 (firmware s konfliktem na vývodu 8 a bez něj), `docs/CHIPS.md`, `docs/BOARD-JSON.md`, web `apps/docs`, `BENCHMARKS.md`, předání.
+- **Stav s pevným rozložením** (`snapshot/state.ts`: `visitState`, `StateWriter`, `StateReader`, `describeState`), **stránky se sdílením** (`snapshot/pages.ts`), **seznam kontrolních bodů** s rozestupem podle stáří a rozpočtem (`board/reverse.ts`), pomocný bod pro kroky zpět (`Board.near`), historie s uloženou budoucností (`nets/history.ts`). Popis v [REVERSE.md](REVERSE.md), [SESSION.md](SESSION.md), měření v [BENCHMARKS.md](BENCHMARKS.md).
+- **Popis čipu** (`chips/`), generátor `scripts/gen-chip.mjs`, horká smyčka podle jádra (`scripts/lib/dispatch.mjs`, `cpu/dispatch.ts`), díly a pouzdra, `board.json` 2, díl ve snímku a v relaci (formát 3). Popis a postup, jak přidat čip: [CHIPS.md](CHIPS.md).
+- **ERC** (`board/erc.ts`): ERC-001 až ERC-004, varování podle pinu nebo sítě (`WarningLog.warnAbout`), `--expect noerc`.
+- **UI**: díl a pouzdro v bloku čipu, čísla vývodů v Pins, adresy panelů z popisu (`lib/part.ts`, `registerMaps`). Desky `docs/boards/j4m6-*.json`, firmware `j4m6_pins`.
+- **Opravené chyby z M15:** ztráta hran sítí po skoku zpět a vpřed; obnova časovače psala do historie pinů. **Z dřívějška:** jeden zápis, který mění dva piny na stejné síti, už nehlásí zkrat mezi nimi.
 
 ## Pasti F9
 
-- **Stav se popisuje jen ve `visitState`** (`snapshot/state.ts`); načtení stavu nesmí nic budit ani psát do historií. Nový zápis do `ram8` / `flash8` musí zneplatnit cache instrukcí, resp. zavolat `markRange` ([REVERSE.md](REVERSE.md)).
+- **Stav se popisuje jen ve `visitState`**; načtení stavu nesmí nic budit ani psát do historií. Nový zápis do `ram8` / `flash8` musí zneplatnit cache instrukcí, resp. zavolat `markRange`.
 - **Historie sítí si při návratu nechává zaznamenanou budoucnost** (`History.moveTo`); zahodí ji `forgetFuture` při vstupu v minulosti.
-- Benchmarky se sestavují z pracovního stromu: při A/B měření ho neměň a nepouštěj dvě měření najednou.
-- Pomocné stromy `~/ch32v003-base` (M18 s opravou časovače) a `~/ch32v003-m19` po uzavření M20 odstraň (`git worktree remove --force`), stejně jako `~/bench-f9`.
+- **Pořadí seznamů v konstruktoru `Machine`** rozhoduje o pořadí událostí ve stejném taktu.
+- **Cesta plánovače** (`progressNs`, `unscannedNs`, `sensitiveInputs`, `Exti.lineNet`) je horká: žádné mapy ani smyčky přes různé třídy (měření v BENCHMARKS.md, M20). Po změně pusť `bench:board causal`.
+- Benchmarky se sestavují z pracovního stromu: při srovnání ho neměň a nepouštěj dvě měření najednou.
+
+## Pro F10
+
+- M21: `FAMILIES` v `scripts/lib/ch32fun.mjs`, popis V00x, instrukce `//@isa:zmmul` v šabloně, `decode()` zatím zná jen přepínač `xw` (rozšíření bere z `core.extensions`). Flash 62 K není mocnina dvou: smyčka i `flashOffset` s tím počítají.
+- M22: `Machine` má pojmenovaná pole pro jednu instanci USART, I2C, SPI a dva časovače; další instance potřebuje vlastní druhy událostí (`EventKind`), na DMA, hodiny a reset se zapojí z popisu sama.
+- M23: limity napětí a 5V tolerantní piny už v popisu jsou (`electrical`), ERC má přístup k sítím, popisu a konfiguraci pinů; `vdd` čipu je v `ChipContext`.
 
 ---
 

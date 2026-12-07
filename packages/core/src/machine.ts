@@ -226,8 +226,12 @@ export class Machine {
 
   private readonly peripherals: ReadonlyArray<{ key: string; p: Stateful }>;
   private onClock: ReadonlyArray<Pick<Hooks, 'onClockChange'>> = []; // (the RCC sets HCLK before the others exist)
-  /** Peripherals that look at input nets (§6.4). */
-  private readonly receivers: readonly Receiver[];
+  /**
+   * Peripherals that look at input nets (§6.4) beyond the first of every kind. The schedulers ask the receivers hundreds of thousands of
+   * times per second: the ones every chip has are called by name (a loop over objects of several classes made boards that wait on EXTI 2.5 ×
+   * slower, docs/BENCHMARKS.md, M20), only further instances go through this list.
+   */
+  private readonly moreReceivers: readonly Receiver[];
   private readonly resetOrder: readonly Unit[];
   private readonly resetOrder2: readonly Unit[];
   private readonly imager = new StateImager(this);
@@ -403,7 +407,9 @@ export class Machine {
       types.flatMap((type) => units.filter((u) => u.def.type === type).map((u) => u.p as unknown as Pick<Hooks, K>).filter((p) => p[hook] !== undefined));
     this.onClock = having('onClockChange', ['exti', 'iwdg', 'wwdg', 'usart', 'i2c', 'spi', 'pwr', 'tim']);
     const onReturn = having('onInterruptReturn', ['exti', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc', 'wwdg']);
-    this.receivers = having('settle', ['exti', 'usart', 'i2c', 'spi', 'tim']) as unknown as Receiver[];
+    const receivers = having('settle', ['exti', 'usart', 'i2c', 'spi', 'tim']) as unknown as Receiver[];
+    const named: readonly unknown[] = [this.exti, this.usart, this.i2c, this.spi, this.tim1, this.tim2];
+    this.moreReceivers = receivers.filter((u) => !named.includes(u));
     this.resetOrder = ['exten', 'afio', 'exti'].flatMap((t) => units.filter((u) => u.def.type === t).map((u) => u.p));
     this.resetOrder2 = ['gpio', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc'].flatMap((t) => units.filter((u) => u.def.type === t).map((u) => u.p));
 
@@ -418,7 +424,7 @@ export class Machine {
       if (n >= 0) for (const u of onReturn) u.onInterruptReturn(n);
       return sleep;
     };
-    const beforeMco = this.receivers.filter((u) => !(u instanceof Tim));
+    const beforeMco = receivers.filter((u) => !(u instanceof Tim));
     for (const g of this.ports) {
       g.onPinChange = () => {
         for (const u of beforeMco) u.onLocalChange();
@@ -631,7 +637,13 @@ export class Machine {
 
   /** Board-independent run until `limitCycle` (ZADANI.md §5.12). */
   runUntil(limitCycle: number): RunResult {
-    for (const u of this.receivers) u.onRunStart();
+    this.exti.onRunStart();
+    this.usart.onRunStart();
+    this.i2c.onRunStart();
+    this.spi.onRunStart();
+    this.tim1.onRunStart();
+    this.tim2.onRunStart();
+    for (const u of this.moreReceivers) u.onRunStart();
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {
@@ -696,16 +708,19 @@ export class Machine {
 
   /** Bring the receivers to the canonical state at a cut `(toNs, …)` of the board (see `Exti.settle`). */
   settle(toNs: number): void {
-    for (const u of this.receivers) u.settle(toNs);
+    this.exti.settle(toNs);
+    this.usart.settle(toNs);
+    this.i2c.settle(toNs);
+    this.spi.settle(toNs);
+    this.tim1.settle(toNs);
+    this.tim2.settle(toNs);
+    for (const u of this.moreReceivers) u.settle(toNs);
   }
 
   /** Time of the look the chip still owes at a change of a watched net that is already recorded (Infinity: none). */
   unscannedNs(): number {
-    let t = Infinity;
-    for (const u of this.receivers) {
-      const x = u.unscannedNs();
-      if (x < t) t = x;
-    }
+    let t = Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.spi.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs());
+    for (const u of this.moreReceivers) t = Math.min(t, u.unscannedNs());
     return t;
   }
 
@@ -721,7 +736,9 @@ export class Machine {
 
   /** The nets this chip reacts to without a CPU read, with their semantic lookahead (§6.4 pravidlo 2). */
   sensitiveInputs(): readonly SensitiveInput[] {
-    return this.receivers.flatMap((u) => u.sensitiveInputs());
+    const out = [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.i2c.sensitiveInputs(), ...this.spi.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs()];
+    for (const u of this.moreReceivers) out.push(...u.sensitiveInputs());
+    return out;
   }
 
   /** Run the events that are already due (a halted chip does not run them by itself); no instruction, no interrupt entry. */

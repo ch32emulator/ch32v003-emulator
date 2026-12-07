@@ -52,6 +52,8 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   private readonly irqOfGroup: readonly number[];
   /** Port by its code in AFIO_EXTICR (a code without a port is reserved). */
   private readonly portOfCode: ReadonlyMap<number, PortName>;
+  /** Net of every line for every port code, `8 * code + line` (the schedulers ask for it all the time). */
+  private readonly netOfLine: ReadonlyArray<Net | null>;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -65,6 +67,10 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     this.size = def.size;
     this.irqOfGroup = [def.irq['LINES']!, def.irq['PVD']!, def.irq['AWU']!];
     this.portOfCode = new Map(ctx.chip.peripherals.filter((x) => x.type === 'gpio').map((x) => [x.params['exticr']!, x.name.slice(-1) as PortName]));
+    this.netOfLine = Array.from({ length: 8 * 4 }, (_, k) => {
+      const port = this.portOfCode.get(k >> 3);
+      return port !== undefined && ctx.chip.ports.get(port)?.includes(k & 7) === true ? ctx.nets.pinNet(ctx.index, `P${port}${k & 7}`) : null;
+    });
     ctx.sched.setHandler(EventKind.EXTI_PLAN, (cycle) => this.onPlan(cycle));
     ctx.sched.setHandler(EventKind.EXTI_FLAG, (_cycle, line) => this.onFlag(line));
     afio.beforeExticr = () => this.advanceToNow();
@@ -76,9 +82,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   /** The net of line `line` (the pin selected in AFIO_EXTICR), or null (no pin: line 8, 9, reserved mapping, pin absent). */
   private lineNet(line: number): Net | null {
     if (line > 7) return null;
-    const port = this.portOfCode.get(this.afio.exticrPort(line));
-    if (port === undefined || this.ctx.chip.ports.get(port)?.includes(line) !== true) return null;
-    return this.ctx.nets.pinNet(this.ctx.index, `P${port}${line}`);
+    return this.netOfLine[8 * this.afio.exticrPort(line) + line]!;
   }
 
   /** A line is tracked when it can produce anything: enabled as interrupt or event, with an edge selected. */
