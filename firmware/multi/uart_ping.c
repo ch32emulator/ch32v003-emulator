@@ -38,14 +38,14 @@ static inline void dma_setup( void )
 }
 #endif
 
-void USART1_IRQHandler( void ) INTERRUPT_DECORATOR;
-void USART1_IRQHandler( void )
+void UART_IRQHandler( void ) INTERRUPT_DECORATOR;
+void UART_IRQHandler( void )
 {
-	uint32_t s = USART1->STATR;
+	uint32_t s = UART->STATR;
 #if USE_DMA
 	if ( s & USART_STATR_IDLE )
 	{
-		(void)USART1->DATAR; // STATR then DATAR clears IDLE
+		(void)UART->DATAR; // STATR then DATAR clears IDLE
 		uint32_t head = (64 - DMA1_Channel5->CNTR) & 63;
 		rx_len += (head - dma_tail) & 63;
 		dma_tail = head;
@@ -54,12 +54,12 @@ void USART1_IRQHandler( void )
 #else
 	if ( s & USART_STATR_RXNE )
 	{
-		rx_buf[rx_len & 63] = USART1->DATAR; // reading DATAR clears RXNE
+		rx_buf[rx_len & 63] = UART->DATAR; // reading DATAR clears RXNE
 		rx_len++;
 	}
 	else if ( s & USART_STATR_IDLE )
 	{
-		(void)USART1->DATAR; // STATR then DATAR clears IDLE (TRM, USART)
+		(void)UART->DATAR; // STATR then DATAR clears IDLE (TRM, USART)
 		rx_idle++;
 	}
 #endif
@@ -74,7 +74,7 @@ int main()
 #else
 	uart_init( BAUD, USE_IDLE ? (USART_CTLR1_RXNEIE | USART_CTLR1_IDLEIE) : USART_CTLR1_RXNEIE );
 #endif
-	NVIC_EnableIRQ( USART1_IRQn );
+	NVIC_EnableIRQ( UART_IRQn );
 
 #if ROLE == 0
 	Delay_Ms( 2 ); // the peer has started by then

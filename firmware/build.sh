@@ -57,6 +57,17 @@ build_multi() { # <source> <ELF name in prebuilt/> <cflags>
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
+# multi/ for another part (M23, mixed board): <source> <ELF name in prebuilt/> <cflags> <TARGET_MCU>
+build_multi_mcu() {
+  local dir="$HERE/multi"
+  echo "== multi/$1 -> $2 ($3) for $4"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s SRC="$1" TARGET_MCU="$4" EXTRA_CFLAGS="$3" "$1.elf"
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/$1.elf" "$HERE/prebuilt/$2.elf"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+}
+
 build_dwarf4() {
   local dir="$HERE/debug_target"
   echo "== debug_target (DWARF 4)"
@@ -115,6 +126,21 @@ build_calibration_v00x() {
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
+# A variant of an example of examples_x00x for one part: <example> <variant name> <TARGET_MCU> <sed expression> -> prebuilt/x00x_<variant>_<mcu>.elf
+build_variant_x00x() {
+  local src="$CH32FUN_DIR/examples_x00x/$1" dir="$CH32FUN_DIR/examples_x00x/$2" out="x00x_$2_$(echo "$3" | tr 'A-Z' 'a-z')"
+  echo "== variant $2 of examples_x00x/$1 for $3"
+  rm -rf "$dir"; cp -r "$src" "$dir"
+  sed -i "s/^all : flash/all : $2.elf/; s/^TARGET:=.*/TARGET:=$2/" "$dir/Makefile"
+  sed -i -e "$4" "$dir/$1.c"
+  mv "$dir/$1.c" "$dir/$2.c"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s TARGET_MCU="$3" "$2.elf"
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/$2.elf" "$HERE/prebuilt/$out.elf"
+  rm -rf "$dir"
+}
+
 WHAT="${1:-all}"
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration calibration; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration-v00x ]; then build_calibration_v00x; fi
@@ -155,6 +181,13 @@ if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
   build_multi spi_master_slave spi_master_slave_a "-DROLE=0"
   build_multi pin_pulser pin_pulser "-DROLE=0"
 fi
+# the mixed board (M23): the same sources for a CH32V006 (USART2 with the remapping 3, I2C1 on the default pins); the other chip is the CH32V003 build above
+if [ "$WHAT" = all ] || [ "$WHAT" = multi ] || [ "$WHAT" = multi_v006 ]; then
+  build_multi_mcu uart_ping uart_ping_v006_a "-DROLE=0 -DUSE_IDLE=0 -DUSE_USART2" CH32V006
+  build_multi_mcu uart_ping uart_ping_v006_b "-DROLE=1 -DUSE_IDLE=0 -DUSE_USART2" CH32V006
+  build_multi_mcu i2c_master_slave i2c_master_slave_v006_a "-DROLE=0" CH32V006
+  build_multi_mcu i2c_master_slave i2c_master_slave_v006_b "-DROLE=1" CH32V006
+fi
 # pio_blink.elf is built by PlatformIO with the WCH compiler (docs/GDB.md); this is its GCC substitute (raw XW halfword), kept as pio_blink_gcc.elf
 if [ "$WHAT" = all ] || [ "$WHAT" = pio_blink ]; then build_own pio_blink pio_blink pio_blink_gcc; fi
 for ex in blink debugprintfdemo self_modify_code function_in_ram systick_irq exti_pin_change_isr vector_free_table_irq uartdemo tim1_pwm tim2_pwm tim2_pwm_remap tim1_pwm_complementary_outputs tim1_phase_shifted_pwm tim1_tim2_cascade input_capture tim2_encoder adc_polled adc_fixed_fs adc_injection dma_gpio dma_gpio_mem2mem uart_tx_dma usart_dma_rx_circular tim1_capture_dma adc_dma_opamp iwdg flashtest i2c_oled spi_oled i2c_slave spi_slave dma_spi standby_autowake standby_btn optionbytes optiondata external_crystal mco_clock_output hsitrim sysclk_config; do
@@ -182,6 +215,10 @@ for ex in blink adc_polled dual_usart pvd_voltage_detector standby_autowake; do
     esac
   fi
 done
+# standby_autowake_fast for the CH32V00x: the 5 s "time to reprogram" shortened to 5 ms and the auto-wakeup prescaler 64 (a wake-up every 32 ms instead of 2 s)
+if [ "$WHAT" = all ] || [ "$WHAT" = x00x ] || [ "$WHAT" = x00x_standby_autowake_fast ]; then
+  for mcu in CH32V002 CH32V006; do build_variant_x00x standby_autowake standby_autowake_fast $mcu 's/Delay_Ms(5000)/Delay_Ms(5)/;s/PWR_AWU_Prescaler_4096/PWR_AWU_Prescaler_64/'; done
+fi
 # iwdg_fast: the original with every delay and the reload divided by ten (the full example takes 130 s of test time); `iwdg.elf` stays the original
 if [ "$WHAT" = all ] || [ "$WHAT" = iwdg_fast ]; then build_variant iwdg iwdg_fast 's/Delay_Ms( 1500 )/Delay_Ms( 150 )/;s/Delay_Ms( 1000 )/Delay_Ms( 100 )/;s/Delay_Ms( 3000 )/Delay_Ms( 300 )/;s/Delay_Ms( 250 )/Delay_Ms( 25 )/;s/iwdg_setup(0xfff,/iwdg_setup(0x199,/'; fi
 # standby_*_fast: the original with the 5 s "time to reprogram" shortened to 5 ms; the auto-wakeup of standby_autowake with the prescaler 64 (a wake-up every 32 ms instead of 2 s)
