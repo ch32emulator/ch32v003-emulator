@@ -156,6 +156,7 @@ const PARAM_BY_CLASS: ReadonlyArray<readonly [string | null, string | null]> = (
   t[OpClass.ECALL_EBREAK] = ['exec.ecall.c16', 'exec.ecall.c32'];
   t[OpClass.FENCE] = [NONE, 'exec.fence.c32'];
   t[OpClass.WFI] = [NONE, 'exec.wfi.c32'];
+  t[OpClass.MUL] = [NONE, 'exec.mul.c32'];
   return t;
 })();
 
@@ -201,8 +202,8 @@ export class CalibratedTimingModel implements TimingModel {
   flashWordCycles: number;
   readonly sramWordCycles: number;
   private readonly values: TimingValues;
-  private readonly flashWord: [number, number];
-  private readonly flashLoad: [number, number];
+  private readonly flashWord: number[];
+  private readonly flashLoad: number[];
   private readonly apbL: number;
   private readonly apbS: number;
   private readonly ahbL: number;
@@ -237,10 +238,12 @@ export class CalibratedTimingModel implements TimingModel {
     this.extiSyncTolerance = v.tolerance('sync.exti');
     this.fetchDepth = v.value('fetch.depth');
     if (this.fetchDepth < 1 || this.fetchDepth > 4) throw new Error('fetch.depth must be 1..4');
-    this.flashWord = [v.value('fetch.flash.word.l0'), v.value('fetch.flash.word.l1')];
+    // the third latency (ACTLR = 2) only exists on the core V2C (RM CH32V00x 18.3.1): its table has the parameters
+    const l2 = table.header.core === 'V2C';
+    this.flashWord = [v.value('fetch.flash.word.l0'), v.value('fetch.flash.word.l1'), ...(l2 ? [v.value('fetch.flash.word.l2')] : [])];
     this.flashWordCycles = this.flashWord[0];
     this.sramWordCycles = v.value('fetch.sram.word');
-    this.flashLoad = [v.value('data.flash.load.l0'), v.value('data.flash.load.l1')];
+    this.flashLoad = [v.value('data.flash.load.l0'), v.value('data.flash.load.l1'), ...(l2 ? [v.value('data.flash.load.l2')] : [])];
     this.dataSramLoad = v.value('data.sram.load');
     this.dataSramStore = v.value('data.sram.store');
     this.dataFlashLoad = this.flashLoad[0];
@@ -266,7 +269,7 @@ export class CalibratedTimingModel implements TimingModel {
   }
 
   setFlashLatency(latency: number): void {
-    this.latency = latency === 0 ? 0 : 1;
+    this.latency = Math.min(latency, this.flashLoad.length - 1);
     this.dataFlashLoad = this.flashLoad[this.latency]!;
     this.flashWordCycles = this.flashWord[this.latency]!;
   }

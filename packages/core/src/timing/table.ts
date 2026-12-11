@@ -1,6 +1,6 @@
 // Timing parameter table: schema, validation, fingerprint (ZADANI.md §5.11.2).
 import { fingerprint } from '../util/hash';
-import { TIMING_PARAM_IDS } from './params';
+import { TIMING_PARAM_IDS, paramsOfCore } from './params';
 
 export type ParamSource = 'measured' | 'published' | 'estimate';
 
@@ -24,6 +24,8 @@ export interface TimingTableHeader {
   readonly chipUid: string | null;
   /** Version of the calibration firmware, or null. */
   readonly calibrationFirmware: string | null;
+  /** Core the table is for (`V2A` when the table does not say, as in all tables before M21): it decides which parameters it has. */
+  readonly core: string;
 }
 
 export interface TimingTable {
@@ -69,7 +71,10 @@ export function validateTimingTable(data: unknown): TimingTable {
     origin: str(h['origin'], 'header.origin'),
     chipUid: nullableStr(h['chipUid'], 'header.chipUid'),
     calibrationFirmware: nullableStr(h['calibrationFirmware'], 'header.calibrationFirmware'),
+    core: h['core'] === undefined ? 'V2A' : str(h['core'], 'header.core'),
   };
+  const known = paramsOfCore(header.core);
+  if (header.core !== 'V2A' && known.size === paramsOfCore('V2A').size) throw new TimingTableError(`header.core "${header.core}" is not a core with parameters of its own (V2A, V2C)`);
   const raw = data['params'];
   if (!Array.isArray(raw)) throw new TimingTableError('params must be an array');
   const seen = new Set<string>();
@@ -78,6 +83,7 @@ export function validateTimingTable(data: unknown): TimingTable {
     if (!isObj(item)) throw new TimingTableError('every parameter must be an object');
     const id = str(item['id'], 'parameter id');
     if (!TIMING_PARAM_IDS.has(id)) throw new TimingTableError(`unknown parameter "${id}"`);
+    if (!known.has(id)) throw new TimingTableError(`parameter "${id}" does not belong to a table of core ${header.core}`);
     if (seen.has(id)) throw new TimingTableError(`duplicate parameter "${id}"`);
     seen.add(id);
     const value = item['value'];
@@ -105,7 +111,7 @@ export function validateTimingTable(data: unknown): TimingTable {
     };
     params.push(param);
   }
-  for (const id of TIMING_PARAM_IDS) {
+  for (const id of known) {
     if (!seen.has(id)) throw new TimingTableError(`missing parameter "${id}"`);
   }
   return { formatVersion: 1, header, params };

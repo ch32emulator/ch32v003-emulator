@@ -5,9 +5,12 @@
 export interface ParamInfo {
   readonly id: string;
   readonly doc: string;
+  /** Only a table of this core has the parameter (`header.core`, ZADANI.md §5.11.6); a table of another core must not have it. */
+  readonly core?: string;
 }
 
 const p = (id: string, doc: string): ParamInfo => ({ id, doc });
+const v2c = (id: string, doc: string): ParamInfo => ({ id, doc, core: 'V2C' });
 
 export const TIMING_PARAMS: readonly ParamInfo[] = [
   // §5.11.1 bod 1: execution cycles by operation class and instruction form
@@ -71,6 +74,15 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   // §5.11.1 bod 7: DMA (M12, A-026)
   p('dma.transfer', 'HCLK cycles of one DMA transfer of a data unit (read of the source and write of the destination on the bus)'),
   p('dma.cpu.stall', 'cycles by which the CPU is delayed while the DMA controller occupies the bus, per DMA transfer'),
+  // Core V2C of CH32V00x (M21): Zmmul and the third flash latency (RM CH32V00x 18.3.1: LATENCY = 10 for SYSCLK above 24 MHz)
+  v2c('exec.mul.c32', 'mul / mulh / mulhsu / mulhu (Zmmul), 32-bit form: cycles of the instruction itself'),
+  v2c('fetch.flash.word.l2', 'cycles per 32-bit word delivered from flash, FLASH_ACTLR.LATENCY = 2'),
+  v2c('data.flash.load.l2', 'extra cycles of a load from flash, LATENCY = 2'),
 ];
 
 export const TIMING_PARAM_IDS: ReadonlySet<string> = new Set(TIMING_PARAMS.map((x) => x.id));
+
+/** The parameters a table of `core` has: the common ones and those of its core. */
+export function paramsOfCore(core: string): ReadonlySet<string> {
+  return new Set(TIMING_PARAMS.filter((x) => x.core === undefined || x.core === core).map((x) => x.id));
+}

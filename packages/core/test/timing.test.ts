@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Op, OpClass } from '../src/cpu/ops';
-import { CalibratedTimingModel, InstructionTimingModel, TIMING_PARAM_IDS, TimingTableError, defaultTimingTable, timingTableHash, validateTimingTable } from '../src/timing';
+import { CalibratedTimingModel, InstructionTimingModel, TIMING_PARAM_IDS, TimingTableError, defaultTimingTable, paramsOfCore, timingTableHash, validateTimingTable } from '../src/timing';
 import type { TimingTable } from '../src/timing';
 import raw from '../src/timing/tables/ch32v003.timing.json';
 import { addi, encode } from './helpers/asm';
@@ -14,8 +14,27 @@ const clone = () => JSON.parse(JSON.stringify(raw)) as Record<string, any>;
 describe('timing table schema (ZADANI.md §5.11.2)', () => {
   it('the shipped table validates and covers exactly the known parameters', () => {
     const t = defaultTimingTable();
-    expect(new Set(t.params.map((p) => p.id))).toEqual(new Set(TIMING_PARAM_IDS));
+    expect(new Set(t.params.map((p) => p.id))).toEqual(new Set(paramsOfCore('V2A')));
+    expect(t.header.core).toBe('V2A');
     expect(t.formatVersion).toBe(1);
+  });
+
+  it('the table of the CH32V00x (core V2C, M21) has the parameters of its core, all of them estimates', () => {
+    const t = defaultTimingTable('ch32v00x');
+    expect(t.header.core).toBe('V2C');
+    expect(new Set(t.params.map((p) => p.id))).toEqual(new Set(paramsOfCore('V2C')));
+    expect(paramsOfCore('V2C').size).toBe(TIMING_PARAM_IDS.size);
+    for (const p of t.params) expect(p.source, p.id).toBe('estimate');
+    expect(t.params.find((p) => p.id === 'exec.mul.c32')?.value).toBe(1);
+  });
+
+  it('a parameter of the other core is an error (mul on the V2A table, no mul on the V2C table)', () => {
+    const a = clone();
+    a['params'].push({ id: 'exec.mul.c32', value: 1, source: 'estimate', ref: 'not a V2A parameter' });
+    expect(() => validateTimingTable(a)).toThrow(/exec\.mul\.c32/);
+    const c = JSON.parse(JSON.stringify(defaultTimingTable('ch32v00x'))) as { params: Array<{ id: string }> };
+    c.params = c.params.filter((p) => p.id !== 'exec.mul.c32');
+    expect(() => validateTimingTable(c)).toThrow(/exec\.mul\.c32/);
   });
 
   it('every parameter has a source and a reference/justification', () => {

@@ -2,13 +2,14 @@ import { validateTimingTable } from './table';
 import type { TimingTable } from './table';
 import { partOf } from '../chips';
 import raw from './tables/ch32v003.timing.json';
+import rawV00x from './tables/ch32v00x.timing.json';
 
 export * from './model';
 export * from './params';
 export * from './table';
 
 /** The tables shipped with the emulator by the name the chip descriptions use (ZADANI.md §5.11.6). */
-const TABLES: Readonly<Record<string, unknown>> = { ch32v003: raw };
+const TABLES: Readonly<Record<string, unknown>> = { ch32v003: raw, ch32v00x: rawV00x };
 
 /** A shipped table, validated. */
 export function defaultTimingTable(name: string = partOf().chip.timingTable): TimingTable {

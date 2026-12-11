@@ -1,0 +1,352 @@
+{
+  "formatVersion": 1,
+  "header": {
+    "version": "0.1.0",
+    "date": "2026-12-11",
+    "origin": "CH32V00x (core V2C): all values are the values of the V2A table (CH32V003) taken over as estimates until a measurement on a CH32V00x chip exists (docs/TIMING.md, A-051); new: exec.mul.c32 and the latency-2 parameters (estimates)",
+    "chipUid": null,
+    "calibrationFirmware": null,
+    "core": "V2C"
+  },
+  "params": [
+    {
+      "id": "exec.alu.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (published), taken over for the V2C core without a measurement: CaiB/CH32V003-Architecture-Exploration@e293b2a Analysis/InstructionTimingProcess.md: compressed ALU instructions run at 1 CPI in series (5x = 5 cycles, 9x = 9 cycles)",
+      "tolerance": 0
+    },
+    {
+      "id": "exec.alu.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Execution part only. CaiB measured 8 cycles for 5 and 16 for 9 uncompressed ALU instructions in series; this is attributed to instruction fetch throughput (2 cycles per 32-bit word from flash), which the fetch model (M2) reproduces. To be confirmed by CAL.ALU32.*",
+      "note": "hypothesis, ZADANI.md 5.11.1 bod 2"
+    },
+    {
+      "id": "exec.shift.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Assumed equal to ALU (single-cycle shifter assumed); CAL.SHIFT.C16"
+    },
+    {
+      "id": "exec.shift.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Assumed equal to ALU; CAL.SHIFT.C32"
+    },
+    {
+      "id": "exec.upper.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: c.lui executes like an ALU operation; CAL.UPPER.C16"
+    },
+    {
+      "id": "exec.upper.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: lui/auipc execute like an ALU operation; CAL.UPPER.C32"
+    },
+    {
+      "id": "exec.branch.nt.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Static prediction: not-taken branch continues the sequential fetch without a bubble; CAL.BRANCH.NT.C16"
+    },
+    {
+      "id": "exec.branch.nt.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: As above; CAL.BRANCH.NT.C32"
+    },
+    {
+      "id": "exec.branch.t.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C16"
+    },
+    {
+      "id": "exec.branch.t.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C32"
+    },
+    {
+      "id": "exec.jal.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Jump instruction itself; refill in ctrl.flush; CAL.JAL.C16"
+    },
+    {
+      "id": "exec.jal.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Jump instruction itself; refill in ctrl.flush; CAL.JAL.C32"
+    },
+    {
+      "id": "exec.jalr.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Jump instruction itself; refill in ctrl.flush; CAL.JALR.C16"
+    },
+    {
+      "id": "exec.jalr.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Jump instruction itself; refill in ctrl.flush; CAL.JALR.C32"
+    },
+    {
+      "id": "exec.load.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Issue cycle only; wait states of the data access are added by the data-access model (M2); CAL.LOAD.*"
+    },
+    {
+      "id": "exec.load.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: As above; CAL.LOAD.*"
+    },
+    {
+      "id": "exec.store.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Issue cycle only; ch32fun function_in_ram.c:47 reports about 2 cycles for a c.sw to GPIO BSHR in total (issue 1 + APB wait 1); CAL.STORE.*"
+    },
+    {
+      "id": "exec.store.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: As above; CAL.STORE.*"
+    },
+    {
+      "id": "exec.csr.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: No published value; CAL.CSR"
+    },
+    {
+      "id": "exec.mret.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: mret itself; refill in ctrl.flush (HPE restore cycles join in M6); CAL.MRET (stage 2)"
+    },
+    {
+      "id": "exec.ecall.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: No published value; not measured (exception entry cost belongs to the interrupt model, M6)"
+    },
+    {
+      "id": "exec.ecall.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: As above"
+    },
+    {
+      "id": "exec.fence.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: No published value; CAL.FENCE"
+    },
+    {
+      "id": "exec.wfi.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: wfi itself; wake-up latency belongs to the interrupt model (M6)"
+    },
+    {
+      "id": "fetch.flash.word.l0",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: At 24 MHz or less with LATENCY = 0 the flash is assumed to deliver one 32-bit word per cycle (no wait state). CAL.ALU32 in 24M.ACTLR0.FLASH"
+    },
+    {
+      "id": "fetch.flash.word.l1",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (published), taken over for the V2C core without a measurement: CaiB InstructionTimingProcess.md: compressed ALU runs at 1 cycle per instruction and uncompressed ALU at 2 cycles in series (5 → 8, 9 → 16 cycles at 48 MHz): one 32-bit word per 2 cycles. Hypothesis of the author, to be confirmed by CAL.ALU.C16/C32 (ZADANI.md 5.11.1 bod 2)"
+    },
+    {
+      "id": "fetch.sram.word",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: SRAM assumed to deliver a word per cycle; CAL.ALU.C32 in 48M.ACTLR1.RAM"
+    },
+    {
+      "id": "fetch.depth",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (published), taken over for the V2C core without a measurement: CaiB: after a slow prefix the first two uncompressed instructions of a series take 1 cycle each (8 cycles for 5, 7 for the aligned first series): two words buffered. Hypothesis, CAL.ALU.C32.COLD"
+    },
+    {
+      "id": "data.sram.load",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Two-stage pipeline: load data returns one cycle after the access; CAL.LOAD.SRAM.W32 minus CAL.ALU.C32 (RAM execution)"
+    },
+    {
+      "id": "data.sram.store",
+      "value": 0,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Stores are assumed to be posted; CAL.STORE.SRAM.W32 minus CAL.ALU.C32"
+    },
+    {
+      "id": "data.flash.load.l0",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Flash data read, no latency: one extra cycle; CAL.LOAD.FLASH.W32 (24M.ACTLR0.RAM)"
+    },
+    {
+      "id": "data.flash.load.l1",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Flash data read with one wait state; CAL.LOAD.FLASH.W32 (48M.ACTLR1.RAM)"
+    },
+    {
+      "id": "data.apb.load",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: APB access through the bridge: two extra cycles; CAL.LOAD.GPIO.W32"
+    },
+    {
+      "id": "data.apb.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (published), taken over for the V2C core without a measurement: ch32fun examples/function_in_ram/function_in_ram.c:47: a c.sw to GPIO BSHR takes about 2 cycles in total (1 + 1 here); CAL.STORE.GPIO.W32"
+    },
+    {
+      "id": "data.ahb.load",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: As APB; CAL (RCC/FLASH reads are not in stage 1)"
+    },
+    {
+      "id": "data.ahb.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: As APB"
+    },
+    {
+      "id": "data.core.load",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Core-private PFIC / SysTick are close to the core: one extra cycle; CAL.LOAD.SYSTICK.W32"
+    },
+    {
+      "id": "data.core.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: As the load; CAL.STORE.SYSTICK.W32"
+    },
+    {
+      "id": "data.debug.load",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Debug module registers; not measured"
+    },
+    {
+      "id": "data.debug.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Debug module registers; not measured"
+    },
+    {
+      "id": "ctrl.trap",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Placeholder charged for entering a synchronous exception so that time always advances; the real entry latency is measured in calibration stage 2 (M6)"
+    },
+    {
+      "id": "ctrl.flush",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Two-stage pipeline (QingKe V2 manual, chapter 1): a taken control transfer discards one fetched instruction; the refetch wait of the target is added by the fetch model (M2). CAL.BRANCH.T.*, CAL.JAL.*, CAL.JALR.*"
+    },
+    {
+      "id": "sync.gpio.indr",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Two-flip-flop input synchronizer on HCLK (usual for GPIO input paths; the TRM figure 7-2 shows only the Schmitt trigger and the data register). The pin-to-pin latency of examples/exti_pin_change_isr/README.md (15–29 cycles) includes it. To be measured in calibration stage 2 (M6), A-010"
+    },
+    {
+      "id": "irq.entry.base",
+      "value": 7,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Fitted (docs/TIMING.md, M6) so that the pin-to-pin latency of the four naked-handler variants of examples/exti_pin_change_isr/README.md is reproduced within 1.5 cycles: flash 21 / 23 (HPE off / on), SRAM 16 / 15 at 48 MHz. Together with irq.entry.vector.abs (2) and sync.exti (2) it covers: wait for the running instruction, CSR update, pipeline flush, first fetch. CAL.IRQ.* (stage 2) will separate the parts"
+    },
+    {
+      "id": "irq.entry.vector.abs",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: The vector word is read from flash like a data read at 48 MHz (data.flash.load.l1 = 2); the sum with irq.entry.base is what the published latencies determine. CAL.IRQ.TABLE_ABS"
+    },
+    {
+      "id": "irq.entry.flash",
+      "value": 5,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Fitted with irq.entry.base to the published difference of the handler in flash and in SRAM (naked, HPE off: 21 vs 16 cycles; README of examples/exti_pin_change_isr). Hypothesis: random access to the flash after a redirect costs more than the sequential word time (fetch.flash.word.l1); the generic redirect is NOT changed for ordinary jumps (§5.11.4: needs the measurement CAL.JAL.* / CAL.IRQ.* and the requester's consent)"
+    },
+    {
+      "id": "irq.entry.vtf",
+      "value": 0,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: A VTF entry has no vector table read; its saving against irq.entry.vector.abs is the only difference. No published value; CAL.IRQ.VTF"
+    },
+    {
+      "id": "irq.hpe.push",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Fitted: the published cost of HPE at the entry is +2 cycles in flash (23 vs 21) and −1 in SRAM (15 vs 16); the stacking is assumed to overlap the vector fetch, only the remainder counts. CAL.IRQ.HPE"
+    },
+    {
+      "id": "irq.hpe.pop",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Assumed equal to irq.hpe.push (no published value; the epilogue overlaps the refetch after mret). CAL.IRQ.HPE"
+    },
+    {
+      "id": "irq.wake",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Cycles from the wake-up condition to the first action of the core after wfi (clock restart, no deep sleep); CAL.IRQ.WAKE"
+    },
+    {
+      "id": "sync.exti",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Cycles between a change of the level on a pin and the setting of the EXTI flag (edge detector behind the input synchronizer, TRM figure 6-1; same flip-flops as sync.gpio.indr); CAL.SYNC.EXTI (stage 2), A-010"
+    },
+    {
+      "id": "dma.transfer",
+      "value": 2,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: A transfer of one data unit reads the source and writes the destination, one AHB cycle each (TRM chapter 8: one transfer per request, the arbitration between channels per transfer); CAL.DMA.M2M (stage 3), A-026"
+    },
+    {
+      "id": "dma.cpu.stall",
+      "value": 1,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: The CPU and the DMA controller share the bus matrix (TRM figure 1-1): a transfer to SRAM / peripherals delays a simultaneous CPU access by about one cycle; CAL.DMA.STALL (stage 3), A-026"
+    },
+    {
+      "id": "exec.mul.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "No source gives the cost of mul / mulh / mulhsu / mulhu of the V2C core (RM CH32V00x only says that the m extension is the multiplication subset). Assumed equal to an ALU instruction (single-cycle multiplier); CAL.MUL.C32 on a CH32V00x chip decides (A-051).",
+      "note": "hypothesis"
+    },
+    {
+      "id": "fetch.flash.word.l2",
+      "value": 3,
+      "source": "estimate",
+      "ref": "LATENCY = 2 is the setting of ch32fun above 25 MHz (ch32fun.c:1988-1996); by the pattern of l0 = 1, l1 = 2 one cycle more per word (A-051); CAL.FETCH.L2"
+    },
+    {
+      "id": "data.flash.load.l2",
+      "value": 3,
+      "source": "estimate",
+      "ref": "As fetch.flash.word.l2: by the pattern l0 = 1, l1 = 2 one cycle more (A-051); CAL.LOAD.FLASH.L2"
+    }
+  ]
+}
