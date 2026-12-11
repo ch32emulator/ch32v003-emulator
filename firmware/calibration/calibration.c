@@ -14,6 +14,12 @@
 #define CH32FUN_COMMIT "unknown"
 #endif
 
+#ifdef CH32V00x
+#define CAL_TARGET " target=CH32V00x" /* tells the importer which timing table the protocol belongs to (M21) */
+#else
+#define CAL_TARGET ""
+#endif
+
 #define REPS 9
 #define NUNITS 64
 #define RAM_BUF_BYTES 272
@@ -30,6 +36,9 @@ BLK(blk_st_sram_w8); BLK(blk_st_sram_w16); BLK(blk_st_sram_w32); BLK(blk_st_sram
 BLK(blk_ld_flash_w8); BLK(blk_ld_flash_w16); BLK(blk_ld_flash_w32); BLK(blk_ld_flash_w32c);
 BLK(blk_ld_gpio_w32); BLK(blk_st_gpio_w32); BLK(blk_st_gpio_w32c); BLK(blk_st_gpio_w8);
 BLK(blk_ld_systick_w32); BLK(blk_ld_systick_w16); BLK(blk_ld_systick_w8); BLK(blk_st_systick_w32);
+#ifdef CH32V00x
+BLK(blk_mul_c32);
+#endif
 
 enum { F_COLD = 1 };
 
@@ -49,6 +58,9 @@ static const cal_case_t cases[] = {
 	{ "ALU.C32.MISALIGNED",  blk_alu_c32m,        4, 2, 0 },
 	{ "ALU.C16.COLD",        blk_alu_c16,         2, 0, F_COLD },
 	{ "ALU.C32.COLD",        blk_alu_c32,         4, 0, F_COLD },
+#ifdef CH32V00x
+	{ "MUL.C32",             blk_mul_c32,         4, 0, 0 },
+#endif
 	{ "SHIFT.C32",           blk_shift_c32,       4, 0, 0 },
 	{ "UPPER.C32",           blk_upper_c32,       4, 0, 0 },
 	{ "CSR.C32",             blk_csr_c32,         4, 0, 0 },
@@ -144,6 +156,11 @@ static void print_group(const char *config) {
 }
 
 // ---- clock configurations (ZADANI.md §5.11.3): HCLK = SYSCLK, SysTick counts HCLK ----
+#ifdef CH32V00x
+#define FULL_SPEED_LATENCY FLASH_ACTLR_LATENCY_2 /* ch32fun: LATENCY_2 above 25 MHz (RM CH32V00x 18.3.1) */
+#else
+#define FULL_SPEED_LATENCY FLASH_ACTLR_LATENCY_1
+#endif
 static void set_48mhz(uint32_t latency) {
 	FLASH->ACTLR = latency; /* latency first when speeding up */
 	RCC->CTLR |= RCC_PLLON;
@@ -168,13 +185,17 @@ int main(void) {
 		for (;;) {}
 	}
 
-	printf(CAL_FORMAT " uid=%08x%08x%08x flash=%d fw=" CAL_FW_VERSION " ch32fun=" CH32FUN_COMMIT "\n",
+	printf(CAL_FORMAT " uid=%08x%08x%08x flash=%d fw=" CAL_FW_VERSION " ch32fun=" CH32FUN_COMMIT CAL_TARGET "\n",
 	       (unsigned)ESIG->UNIID1, (unsigned)ESIG->UNIID2, (unsigned)ESIG->UNIID3, (int)ESIG->FLACAP);
 
 	hwcheck_run();
 
 	static const struct { const char *name; int mhz; uint32_t latency; } cfgs[] = {
+#ifdef CH32V00x
+		{ "48M.ACTLR2", 48, FLASH_ACTLR_LATENCY_2 },
+#else
 		{ "48M.ACTLR1", 48, FLASH_ACTLR_LATENCY_1 },
+#endif
 		{ "24M.ACTLR0", 24, FLASH_ACTLR_LATENCY_0 },
 		{ "24M.ACTLR1", 24, FLASH_ACTLR_LATENCY_1 },
 	};
@@ -185,11 +206,11 @@ int main(void) {
 			if (cfgs[k].mhz == 48) set_48mhz(cfgs[k].latency);
 			else set_24mhz(cfgs[k].latency);
 			measure_group(in_ram);
-			set_48mhz(FLASH_ACTLR_LATENCY_1); /* print at full speed, outside any measurement */
+			set_48mhz(FULL_SPEED_LATENCY); /* print at full speed, outside any measurement */
 			print_group(config);
 		}
 	}
-	set_48mhz(FLASH_ACTLR_LATENCY_1);
+	set_48mhz(FULL_SPEED_LATENCY);
 	printf("CAL done\n");
 
 	hwcheck_reset_state(); /* prints the power-on capture, then triggers SYSRESET */

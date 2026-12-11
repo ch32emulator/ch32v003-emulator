@@ -28,10 +28,13 @@ const bundled = path.join(tmp, 'timing-validate.mjs');
 await build({ entryPoints: [path.join(root, 'packages/core/src/timing/index.ts')], outfile: bundled, bundle: true, format: 'esm', platform: 'node', logLevel: 'silent' });
 const timing = await import(pathToFileURL(bundled).href);
 
-const derived = deriveParameters(protocol.cases, timing.defaultTimingTable());
+// the table the protocol belongs to: `target=CH32V00x` in the header of the V00x firmware (M21), the CH32V003 otherwise
+const tableName = protocol.header.target === 'CH32V00x' ? 'ch32v00x' : 'ch32v003';
+const baseTable = timing.defaultTimingTable(tableName);
+const derived = deriveParameters(protocol.cases, baseTable);
 const today = new Date().toISOString().slice(0, 10);
 const name = path.basename(log).replace(/\.log$/, '');
-const table = proposeTable(timing.defaultTimingTable(), derived, protocol.header, path.basename(log), today);
+const table = proposeTable(baseTable, derived, protocol.header, path.basename(log), today);
 timing.validateTimingTable(table);
 
 mkdirSync(outDir, { recursive: true });

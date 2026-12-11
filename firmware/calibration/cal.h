@@ -2,7 +2,12 @@
 #define CAL_H
 #include <stdint.h>
 
+#ifdef CH32V00x
+/* build for the CH32V00x family (core V2C, M21): MUL.C32 case, LATENCY 2 at 48 MHz */
+#define CAL_FW_VERSION "1.1.0"
+#else
 #define CAL_FW_VERSION "1.0.1"
+#endif
 #define CAL_FORMAT "CAL v1"
 
 /* Capture area written by startup.S */

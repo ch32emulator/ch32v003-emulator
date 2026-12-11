@@ -77,6 +77,17 @@ build_example() { # <ch32fun example name>
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
+# The examples of ch32fun for the CH32V00x family (examples_x00x, M21): `<example> <TARGET_MCU>` -> prebuilt/x00x_<example>_<mcu in lower case>.elf (needs GCC >= 13 for zmmul)
+build_x00x() {
+  local dir="$CH32FUN_DIR/examples_x00x/$1" out="x00x_$1_$(echo "$2" | tr 'A-Z' 'a-z')"
+  echo "== ch32fun examples_x00x/$1 for $2"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s TARGET_MCU="$2" "$1.elf"
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/$1.elf" "$HERE/prebuilt/$out.elf"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+}
+
 # A variant of a ch32fun example: the original is copied next to the examples, a sed expression changes it, then it is built.
 # (ZADANI.md §13: `vector_free_table_irq_vtf` = the original with TEST_VTF 1.)
 build_variant() { # <example> <variant name> <sed expression>
@@ -93,8 +104,20 @@ build_variant() { # <example> <variant name> <sed expression>
   rm -rf "$dir"
 }
 
+# The calibration firmware for the CH32V00x (core V2C, M21): the same sources with the MUL.C32 case and LATENCY 2 (-DCH32V00x comes from TARGET_MCU)
+build_calibration_v00x() {
+  local dir="$HERE/calibration"
+  echo "== calibration for the CH32V00x"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s TARGET_MCU=CH32V006 calibration.elf
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/calibration.elf" "$HERE/prebuilt/calibration-v00x.elf"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+}
+
 WHAT="${1:-all}"
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration ]; then build_own calibration calibration; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = calibration-v00x ]; then build_calibration_v00x; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 calibration2; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 calibration3; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
@@ -149,6 +172,15 @@ fi
 SMOKE_EXAMPLES="app_without_flash bldc_gimbal blink_raw bootload branchless_gpio_lib breathe cap_touch_adc cap_touch_exti color_lcd constructors cpp_virtual_methods direct_gpio dma_gpio_ws2812 dma_scheduled_io gpio_and_adc hc595_demo random_numbers spi_24L01_rx spi_24L01_tx spi_dac spi_lora_sx126x spi_lora_sx127x spi_max7219 struct_direct_gpio struct_gpio template tim1_capture_dma_pwm_in ws2812bdemo"
 for ex in $SMOKE_EXAMPLES; do
   if [ "$WHAT" = all ] || [ "$WHAT" = smoke ] || [ "$WHAT" = "$ex" ]; then build_example "$ex" || echo "!! $ex does not build"; fi
+done
+# examples_x00x: every example for the CH32V002 (16 KB / 4 KB) and the CH32V006 (62 KB / 8 KB); adc_polled and blink are the acceptance of M21, the others belong to M22
+for ex in blink adc_polled dual_usart pvd_voltage_detector standby_autowake; do
+  if [ "$WHAT" = all ] || [ "$WHAT" = x00x ] || [ "$WHAT" = "x00x_$ex" ]; then
+    case "$ex" in
+      dual_usart) build_x00x "$ex" CH32V006 ;;
+      *) build_x00x "$ex" CH32V002 ; build_x00x "$ex" CH32V006 ;;
+    esac
+  fi
 done
 # iwdg_fast: the original with every delay and the reload divided by ten (the full example takes 130 s of test time); `iwdg.elf` stays the original
 if [ "$WHAT" = all ] || [ "$WHAT" = iwdg_fast ]; then build_variant iwdg iwdg_fast 's/Delay_Ms( 1500 )/Delay_Ms( 150 )/;s/Delay_Ms( 1000 )/Delay_Ms( 100 )/;s/Delay_Ms( 3000 )/Delay_Ms( 300 )/;s/Delay_Ms( 250 )/Delay_Ms( 25 )/;s/iwdg_setup(0xfff,/iwdg_setup(0x199,/'; fi

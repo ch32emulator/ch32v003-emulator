@@ -67,6 +67,10 @@ blk_empty:
 BLOCK16  blk_alu_c16,    c.addi a0, 1
 BLOCK32  blk_alu_c32,    addi a0, a0, 1
 BLOCK32M blk_alu_c32m,   addi a0, a0, 1
+#ifdef CH32V00x
+# Zmmul (core V2C, M21): a multiplication of the accumulator by itself (0), 32-bit encoding
+BLOCK32  blk_mul_c32,    mul a0, a0, a0
+#endif
 BLOCK32  blk_shift_c32,  slli a0, a0, 1
 BLOCK32  blk_upper_c32,  lui a0, 1
 BLOCK32  blk_csr_c32,    csrr a0, 0xf12

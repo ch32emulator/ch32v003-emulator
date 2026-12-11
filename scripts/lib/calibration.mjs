@@ -91,8 +91,11 @@ export function deriveParameters(cases, baseTable = null) {
     if (Math.abs(raw - Math.round(raw)) > 0.2) mismatches.push(`${pid}: derived value ${raw.toFixed(2)} is not close to an integer number of cycles`);
   };
 
-  const RAM = '48M.ACTLR1.RAM';
-  const FLASH = '48M.ACTLR1.FLASH';
+  // CH32V00x (core V2C): the full speed uses LATENCY 2, there is the MUL.C32 case (M21); the CH32V003 has LATENCY 1 at 48 MHz
+  const v2c = idx.has('MUL.C32|48M.ACTLR2.RAM|8') || cases.some((c) => c.config === '48M.ACTLR2.RAM');
+  const FULL = v2c ? 'ACTLR2' : 'ACTLR1';
+  const RAM = `48M.${FULL}.RAM`;
+  const FLASH = `48M.${FULL}.FLASH`;
   const ref = (u) => `CAL ${u.id} ${u.cfg} (T64-T8)/56`;
   const take = (pid, u, offset = 0, tol = u?.spread ?? 0) => {
     if (!u) {
@@ -107,6 +110,7 @@ export function deriveParameters(cases, baseTable = null) {
 
   const alu16 = take('exec.alu.c16', unit('ALU.C16', RAM));
   const alu32 = take('exec.alu.c32', unit('ALU.C32', RAM));
+  if (v2c) take('exec.mul.c32', unit('MUL.C32', RAM));
   take('exec.shift.c32', unit('SHIFT.C32', RAM));
   take('exec.upper.c32', unit('UPPER.C32', RAM));
   take('exec.csr.c32', unit('CSR.C32', RAM));
@@ -149,7 +153,8 @@ export function deriveParameters(cases, baseTable = null) {
     };
     w('data.sram.load', 'LOAD.SRAM.W32', RAM);
     w('data.sram.store', 'STORE.SRAM.W32', RAM);
-    w('data.flash.load.l1', 'LOAD.FLASH.W32', RAM);
+    w(`data.flash.load.l${v2c ? 2 : 1}`, 'LOAD.FLASH.W32', RAM);
+    if (v2c) w('data.flash.load.l1', 'LOAD.FLASH.W32', '24M.ACTLR1.RAM');
     w('data.flash.load.l0', 'LOAD.FLASH.W32', '24M.ACTLR0.RAM');
     w('data.apb.load', 'LOAD.GPIO.W32', RAM);
     w('data.apb.store', 'STORE.GPIO.W32', RAM);
@@ -158,7 +163,9 @@ export function deriveParameters(cases, baseTable = null) {
   }
   // fetch: steady-state cycles per 32-bit instruction from flash = cycles per word
   const uF1 = unit('ALU.C32', FLASH);
-  if (uF1) take('fetch.flash.word.l1', uF1, 0);
+  if (uF1) take(`fetch.flash.word.l${v2c ? 2 : 1}`, uF1, 0);
+  const uF1b = v2c ? unit('ALU.C32', '24M.ACTLR1.FLASH') : null;
+  if (uF1b) take('fetch.flash.word.l1', uF1b, 0);
   const uF0 = unit('ALU.C32', '24M.ACTLR0.FLASH');
   if (uF0) take('fetch.flash.word.l0', uF0, 0);
   const uS = unit('ALU.C32', RAM);
@@ -244,6 +251,7 @@ export function proposeTable(baseTable, derived, header, logName, today) {
     version: baseTable.header.version,
     date: today,
     origin: `measured on the requester's chip, protocol ${logName}; parameters without measurement keep their previous source`,
+    core: baseTable.header.core ?? 'V2A',
     chipUid: header.uid ?? null,
     calibrationFirmware: header.fw ?? null,
   };
