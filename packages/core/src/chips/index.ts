@@ -1,9 +1,10 @@
 // The chips this build knows (ZADANI.md §5.13): the descriptions are data, validated once and never changed.
-import { PartDesc, validateChip } from './chip';
+import { PartDesc, splitDies, validateChip } from './chip';
 import type { ChipDesc } from './chip';
 import ch32v003 from './ch32v003.chip.json';
+import ch32v00x from './ch32v00x.chip.json';
 
-export const CHIPS: readonly ChipDesc[] = [validateChip(ch32v003)];
+export const CHIPS: readonly ChipDesc[] = [validateChip(ch32v003), ...splitDies(ch32v00x).map((d) => validateChip(d))];
 
 const PARTS: ReadonlyMap<string, PartDesc> = new Map(CHIPS.flatMap((c) => [...c.parts.keys()].map((p) => [p, new PartDesc(p, c)] as const)));
 

@@ -11,6 +11,10 @@
 // `onTimerTrigger`). The pin triggers (EXTSEL = 110, JEXTSEL = 110: EXTI line) are not emulated (`W-ADC`).
 // EOC is set at the end of every regular conversion (TRM 9.2.2.5) and cleared by a read of RDATAR; JEOC at the end of the injected group; the DMA request (channel 1) comes with
 // every regular conversion when CTLR2.DMA is set. The analog watchdog compares the raw result (AWDEN regular, JAWDEN injected, AWDSGL + AWDCH one channel) with WDLTR / WDHTR.
+// CH32V00x variant (`def.variant` = 'v00x', RM CH32V00x chapter 9; A-052): 12 bits, round(V / VDD · 4095), left alignment << 4; TCONV = sampling time + 12.5 ADCCLK cycles (RM 9.2.2, 3 Msps at 48 MHz); the sampling times
+// 3.5 / 7.5 / 11.5 / 19.5 / 35.5 / 55.5 / 71.5 / 239.5 (ADC_CTLR3.ADC_LP = 0) or 3.5 / 7.5 / 13.5 / 28.5 / 41.5 / 55.5 / 71.5 / 239.5 (ADC_LP = 1, the reset state) come from SAMPTR2 (SMP0…9, no SAMPTR1, no DLYR);
+// RCC_CFGR0.ADC_CLK_MODE = 1 makes ADCCLK = HCLK; CTLR3 (+0x50, reset 1), WDTR1 / WDTR2 (+0x54 / +0x58, reset 0x0FFF0000) are stored (the watchdogs 1 and 2 are not modelled); no CAL / RSTCAL (no calibration, the bits are reserved);
+// CTLR2 has TGINJE (bit 5) and TGREGU (bit 4, OPA trigger selection, stored); channel 9 is the OPA output (0 V until M22); the start semantics of ADON = 1 on a powered ADC are those of the CH32V003 (Q-020).
 // Calibration: RSTCAL clears after 9 ADCCLK cycles and CAL after 83 (STM32F1 values, estimates, A-024); the code goes to RDATAR (0). tSTAB after ADON = 1: 7 µs (datasheet).
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
@@ -51,6 +55,14 @@ const JSWSTART = 1 << 21;
 const SWSTART = 1 << 22;
 
 const SAMPLE_CYCLES = [3, 9, 15, 30, 43, 57, 73, 241] as const;
+/** CH32V00x sampling times in HALF ADCCLK cycles (RM CH32V00x 9.3.4): ADC_LP = 1 (reset) and ADC_LP = 0. */
+const SAMPLE_HALF_LP = [7, 15, 27, 57, 83, 111, 143, 479] as const;
+const SAMPLE_HALF = [7, 15, 23, 39, 71, 111, 143, 479] as const;
+const CONV_HALF_V00X = 25;
+const MASK_CTLR1_V00X = 0x07c0ffff;
+const MASK_CTLR2_V00X = 0x007ef933;
+const CTLR3_MASK = 0x00ff077f;
+const WDTR_RESET = 0x0fff0000;
 const CONV_CYCLES = 11;
 const RSTCAL_ADC_CYCLES = 9;
 const CAL_ADC_CYCLES = 83;
@@ -77,6 +89,8 @@ export class Adc extends Peripheral32 {
   private wdhtr = 0; private wdltr = 0; private rsqr1 = 0; private rsqr2 = 0; private rsqr3 = 0; private isqr = 0;
   private readonly idatar = [0, 0, 0, 0];
   private rdatar = 0; private dlyr = 0;
+  // CH32V00x: CTLR3, WDTR1, WDTR2 (stored)
+  private ctlr3 = 1; private wdtr1 = WDTR_RESET; private wdtr2 = WDTR_RESET;
   private busy = 0; private startCycle = 0; private convChannel = 0; private convSample = 0;
   private regActive = false; private regIdx = 0; private regLeft = 0;
   private injPending = false; private injActive = false; private injIdx = 0; private injLeft = 0; private injAfterReg = false;
@@ -87,18 +101,22 @@ export class Adc extends Peripheral32 {
   dmaRequest: (() => void) | null = null;
   /** Full scale of a conversion (10 bits on the CH32V003). */
   private readonly maxCode: number;
+  private readonly v00x: boolean;
 
   constructor(
     private readonly ctx: ChipContext,
     private readonly pfic: Pfic,
     private readonly def: PeriphDesc,
-    private readonly adcpre: () => number,
+    /** RCC_CFGR0 (ADCPRE [15:11], on the CH32V00x also ADC_CLK_MODE bit 31). */
+    private readonly cfgr0: () => number,
   ) {
     super();
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
     this.maxCode = 2 ** def.params['bits']! - 1;
+    this.v00x = def.variant === 'v00x';
+    this.wdhtr = this.v00x ? 0xfff : 0;
     ctx.sched.setHandler(EventKind.ADC_DONE, (cycle) => this.onDone(cycle));
     ctx.sched.setHandler(EventKind.ADC_CAL_DONE, (_c, t) => this.onCalDone(t));
   }
@@ -106,7 +124,13 @@ export class Adc extends Peripheral32 {
   // ------------------------------------------------------------------ helpers
 
   private div(): number {
-    return adcDivider(this.adcpre());
+    const c = this.cfgr0();
+    return this.v00x && (c >>> 31) !== 0 ? 1 : adcDivider((c >>> 11) & 31);
+  }
+
+  /** HCLK cycles of `half` half ADCCLK cycles (CH32V00x: 3.5-cycle steps). */
+  private halfCycles(half: number): number {
+    return Math.ceil((half * this.div()) / 2);
   }
 
   /** Channel number of position `pos` (0-based) of the regular sequence (SQ1 = pos 0, TRM 9.3.9–9.3.11). */
@@ -130,9 +154,19 @@ export class Adc extends Peripheral32 {
     return (this.isqr >>> (5 * (first + pos))) & 31;
   }
 
-  private sampleCycles(ch: number): number {
+  /** Sampling time of channel `ch` in HCLK cycles. */
+  private sampleHclk(ch: number): number {
+    if (this.v00x) {
+      const sel = ch < 10 ? (this.samptr2 >>> (3 * ch)) & 7 : 0;
+      return this.halfCycles(((this.ctlr3 & 1) !== 0 ? SAMPLE_HALF_LP : SAMPLE_HALF)[sel]!);
+    }
     const sel = ch < 10 ? (this.samptr2 >>> (3 * ch)) & 7 : (this.samptr1 >>> (3 * (ch - 10))) & 7;
-    return SAMPLE_CYCLES[sel]!;
+    return SAMPLE_CYCLES[sel]! * this.div();
+  }
+
+  /** HCLK cycles of the conversion proper (after the sampling time). */
+  private convHclk(): number {
+    return this.v00x ? this.halfCycles(CONV_HALF_V00X) : CONV_CYCLES * this.div();
   }
 
   private powered(): boolean {
@@ -143,7 +177,7 @@ export class Adc extends Peripheral32 {
   private voltage(ch: number, t: number): number {
     const vdd = this.ctx.vdd;
     if (ch === 8) return VREFINT;
-    if (ch === 9) return (((this.ctlr1 >>> 25) & 3) === 2 ? 0.75 : 0.5) * vdd;
+    if (ch === 9) return this.v00x ? 0 : (((this.ctlr1 >>> 25) & 3) === 2 ? 0.75 : 0.5) * vdd; // V00x: the OPA output (M22)
     if (ch > 7) return 0;
     const [port, pin] = this.def.pins[`IN${ch}`]![0]!;
     const net = this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
@@ -190,22 +224,21 @@ export class Adc extends Peripheral32 {
       ch = this.regChannel(this.regIdx);
       this.busy = 1;
     } else return;
-    const div = this.div();
     this.convChannel = ch;
-    this.convSample = this.sampleCycles(ch);
+    this.convSample = this.sampleHclk(ch); // HCLK cycles
     this.startCycle = at;
-    this.ctx.sched.schedule(at + (this.convSample + CONV_CYCLES) * div, EventKind.ADC_DONE);
+    this.ctx.sched.schedule(at + this.convSample + this.convHclk(), EventKind.ADC_DONE);
   }
 
   private onDone(cycle: number): void {
     const ch = this.convChannel;
     // the sampling ends `CONV_CYCLES` ADCCLK cycles before the end of the conversion
-    const tSample = this.ctx.time.timeOf(this.startCycle + this.convSample * this.div());
+    const tSample = this.ctx.time.timeOf(this.startCycle + this.convSample);
     const raw = this.code(this.voltage(ch, tSample));
     const awdOn = this.busy === 1 ? (this.ctlr1 & AWDEN) !== 0 : (this.ctlr1 & JAWDEN) !== 0;
-    if (awdOn && ((this.ctlr1 & AWDSGL) === 0 || ch === (this.ctlr1 & 31)) && (raw > (this.wdhtr & 0x3ff) || raw < (this.wdltr & 0x3ff))) this.statr |= AWD;
+    if (awdOn && ((this.ctlr1 & AWDSGL) === 0 || ch === (this.ctlr1 & 31)) && (raw > (this.wdhtr & this.maxCode) || raw < (this.wdltr & this.maxCode))) this.statr |= AWD;
     if (this.busy === 1) {
-      this.rdatar = (this.ctlr2 & ALIGN) !== 0 ? raw << 6 : raw;
+      this.rdatar = (this.ctlr2 & ALIGN) !== 0 ? raw << (this.v00x ? 4 : 6) : raw;
       this.statr |= EOC;
       if ((this.ctlr2 & DMA) !== 0) this.dmaRequest?.();
       this.busy = 0;
@@ -228,9 +261,9 @@ export class Adc extends Peripheral32 {
       }
     } else {
       // injected data: the result minus the offset IOFRx, sign-extended (TRM 9.2.2.6)
-      const off = this.iofr[this.injIdx]! & 0x3ff;
+      const off = this.iofr[this.injIdx]! & this.maxCode;
       const v = raw - off;
-      this.idatar[this.injIdx] = (this.ctlr2 & ALIGN) !== 0 ? ((v << 6) & 0xffff) | (v < 0 ? 0x10000 : 0) : v & 0xffff;
+      this.idatar[this.injIdx] = (this.ctlr2 & ALIGN) !== 0 ? (this.v00x ? ((v << 3) & 0x7fff) | (v < 0 ? 0x8000 : 0) : ((v << 6) & 0xffff) | (v < 0 ? 0x10000 : 0)) : v & 0xffff;
       this.busy = 0;
       this.injIdx++;
       this.injLeft--;
@@ -289,6 +322,15 @@ export class Adc extends Peripheral32 {
   }
 
   peek32(off: number): number {
+    if (this.v00x) {
+      switch (off & ~3) {
+        case 0x0c: return 0; // no SAMPTR1
+        case 0x50: return this.ctlr3;
+        case 0x54: return this.wdtr1;
+        case 0x58: return this.wdtr2;
+        default: break;
+      }
+    }
     switch (off & ~3) {
       case 0x00: return this.statr;
       case 0x04: return this.ctlr1;
@@ -320,15 +362,24 @@ export class Adc extends Peripheral32 {
     this.checkClock();
     const v = value >>> 0;
     const cycle = this.ctx.cpu.cycles;
+    if (this.v00x) {
+      switch (off & ~3) {
+        case 0x0c: return;
+        case 0x50: this.ctlr3 = v & CTLR3_MASK; return;
+        case 0x54: this.wdtr1 = v & 0x0fff0fff; return;
+        case 0x58: this.wdtr2 = v & 0x0fff0fff; return;
+        default: break;
+      }
+    }
     switch (off & ~3) {
       case 0x00: this.statr &= v | ~0x1f; this.updateIrq(); break; // the flags clear by writing 0
-      case 0x04: this.ctlr1 = v & 0x07ffffff; this.updateIrq(); break;
+      case 0x04: this.ctlr1 = v & (this.v00x ? MASK_CTLR1_V00X : 0x07ffffff); this.updateIrq(); break;
       case 0x08: this.writeCtlr2(v, cycle); break;
       case 0x0c: this.samptr1 = v & 0x00ffffff; break;
       case 0x10: this.samptr2 = v & 0x3fffffff; break;
-      case 0x14: case 0x18: case 0x1c: case 0x20: this.iofr[(off - 0x14) >> 2] = v & 0x3ff; break;
-      case 0x24: this.wdhtr = v & 0x3ff; break;
-      case 0x28: this.wdltr = v & 0x3ff; break;
+      case 0x14: case 0x18: case 0x1c: case 0x20: this.iofr[(off - 0x14) >> 2] = v & this.maxCode; break;
+      case 0x24: this.wdhtr = v & this.maxCode; break;
+      case 0x28: this.wdltr = v & this.maxCode; break;
       case 0x2c: this.rsqr1 = v & 0x00ffffff; this.restartIfRunning(); break;
       case 0x30: this.rsqr2 = v & 0x3fffffff; this.restartIfRunning(); break;
       case 0x34: this.rsqr3 = v & 0x3fffffff; this.restartIfRunning(); break;
@@ -342,10 +393,11 @@ export class Adc extends Peripheral32 {
     this.regIdx = 0;
   }
 
-  private writeCtlr2(v: number, cycle: number): void {
+  private writeCtlr2(vIn: number, cycle: number): void {
+    const v = this.v00x ? vIn & MASK_CTLR2_V00X : vIn; // V00x: no CAL / RSTCAL (bits 2, 3 reserved)
     const was = this.ctlr2;
     const keep = was & (CAL | RSTCAL);
-    this.ctlr2 = (v & 0x00fef90f & ~(CAL | RSTCAL | SWSTART | JSWSTART)) | keep;
+    this.ctlr2 = (v & (this.v00x ? MASK_CTLR2_V00X : 0x00fef90f) & ~(CAL | RSTCAL | SWSTART | JSWSTART)) | keep;
     const on = (this.ctlr2 & ADON) !== 0;
     if (on && (was & ADON) === 0) this.stableAt = this.ctx.cycleAfterNs(TSTAB_NS);
     if (!on && (was & ADON) !== 0) {
@@ -377,8 +429,11 @@ export class Adc extends Peripheral32 {
   }
 
   reset(): void {
+    this.ctlr3 = 1;
+    this.wdtr1 = this.wdtr2 = WDTR_RESET;
     this.statr = this.ctlr1 = this.ctlr2 = this.samptr1 = this.samptr2 = this.wdhtr = this.wdltr = this.rsqr1 = this.rsqr2 = this.rsqr3 = this.isqr = this.rdatar = this.dlyr = 0;
     for (let i = 0; i < 4; i++) this.iofr[i] = this.idatar[i] = 0;
+    if (this.v00x) this.wdhtr = 0xfff; // RM CH32V00x 9.3.6: reset FFFh
     this.busy = 0; this.startCycle = 0; this.convChannel = 0; this.convSample = 0;
     this.regActive = this.injPending = this.injActive = false;
     this.regIdx = this.regLeft = this.injIdx = this.injLeft = 0;
@@ -401,6 +456,11 @@ export class Adc extends Peripheral32 {
     this.isqr = a.num('isqr', this.isqr);
     this.rdatar = a.num('rdatar', this.rdatar);
     this.dlyr = a.num('dlyr', this.dlyr);
+    if (this.v00x) {
+      this.ctlr3 = a.num('ctlr3', this.ctlr3);
+      this.wdtr1 = a.num('wdtr1', this.wdtr1);
+      this.wdtr2 = a.num('wdtr2', this.wdtr2);
+    }
     a.f64s('iofr', this.iofr);
     a.f64s('idatar', this.idatar);
     this.startCycle = a.num('startCycle', this.startCycle);

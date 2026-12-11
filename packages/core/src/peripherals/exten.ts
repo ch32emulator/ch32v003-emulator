@@ -10,11 +10,16 @@ export class Exten extends Peripheral32 {
   readonly base: number;
   readonly size: number;
 
+  /** Reset value: 0 on the CH32V003 (as measured by the SDK users, A-053), 0x40 on the CH32V00x (LKUPEN, RM CH32V00x chapter 20, ch32x00xhw.h:2842). */
+  private readonly resetValue: number;
+
   constructor(def: PeriphDesc) {
     super();
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
+    this.resetValue = def.variant === 'v00x' ? 0x40 : 0;
+    this.ctr = this.resetValue;
   }
 
   private ctr = 0;
@@ -28,7 +33,7 @@ export class Exten extends Peripheral32 {
     if (off === 0) this.ctr = v | 0;
   }
   reset(): void {
-    this.ctr = 0;
+    this.ctr = this.resetValue;
   }
   visitState(a: StateArchive): void {
     this.ctr = a.num('ctr', this.ctr);

@@ -92,7 +92,7 @@ describe('format of a description', () => {
   });
 
   it('the parts; an unknown one names the known ones', () => {
-    expect(partNames()).toEqual(['CH32V003F4P6', 'CH32V003F4U6', 'CH32V003A4M6', 'CH32V003J4M6']);
+    expect(partNames().slice(0, 4)).toEqual(['CH32V003F4P6', 'CH32V003F4U6', 'CH32V003A4M6', 'CH32V003J4M6']); // the CH32V00x follow (chips-v00x.test.ts)
     expect(DEFAULT_PART).toBe('CH32V003F4P6');
     expect(() => partOf('CH32V999')).toThrow(/unknown part "CH32V999" \(known: CH32V003F4P6, /);
   });

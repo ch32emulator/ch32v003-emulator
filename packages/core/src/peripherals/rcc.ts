@@ -30,9 +30,14 @@ const CSSON = 1 << 19;
 const PLLON = 1 << 24;
 const PLLRDY = 1 << 25;
 const CTLR_WRITABLE = HSION | (0x1f << 3) | HSEON | HSEBYP | CSSON | PLLON;
+/** CH32V00x (RM CH32V00x 3.4.1): HSI_LP bit 2, HSE_LP bit 20, SYSCM_EN bit 21, HSE_SI [23:22] are stored; reset value 0x0050XX83 (HSE_SI = 01, HSE_LP = 1). */
+const CTLR_V00X_EXTRA = (1 << 2) | (1 << 20) | (1 << 21) | (3 << 22);
+const CTLR_V00X_RESET = (1 << 20) | (1 << 22);
 
 // RCC_CFGR0 (TRM 3.4.2)
 const CFGR0_WRITABLE = (7 << 24) | (1 << 16) | (0x1f << 11) | (7 << 8) | (0xf << 4) | 3;
+/** CH32V00x (RM CH32V00x 3.4.2): ADC_CLK_MODE bit 31 and ADC_CLK_ADJ bit 28; bits [10:8] are reserved there (the register is the V003 one otherwise). */
+const CFGR0_V00X_WRITABLE = ((1 << 31) | (1 << 28) | (7 << 24) | (1 << 16) | (0x1f << 11) | (0xf << 4) | 3);
 // RCC_INTR flags / enables (TRM 3.4.3, table 3-1 gives the offset 0x08)
 const INTR_FLAGS = (1 << 0) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 7);
 const INTR_ENABLES = (1 << 8) | (1 << 10) | (1 << 11) | (1 << 12);
@@ -69,6 +74,8 @@ export class Rcc extends Peripheral32 {
     return (((b.bus === 'AHB' ? this.ahbpcenr : b.bus === 'APB1' ? this.apb1pcenr : this.apb2pcenr) >>> b.bit) & 1) !== 0;
   }
 
+  /** CH32V00x variant of the register set (the clock tree is the same, RM CH32V00x chapter 3). */
+  private readonly v00x: boolean;
   private ctlr = 0;
   private cfgr0 = 0;
   private intr = 0;
@@ -104,6 +111,7 @@ export class Rcc extends Peripheral32 {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
+    this.v00x = def.variant === 'v00x';
     const s = ctx.sched;
     s.setHandler(EventKind.RCC_HSI_READY, () => this.becomeReady('hsi'));
     s.setHandler(EventKind.RCC_HSE_READY, () => this.becomeReady('hse'));
@@ -210,11 +218,11 @@ export class Rcc extends Peripheral32 {
   }
 
   private resetRegs(): void {
-    this.ctlr = HSION | HSIRDY | (HSITRIM_DEFAULT << 3) | (0x80 << 8); // 0x0000xx83; HSICAL (factory) = 0x80
+    this.ctlr = HSION | HSIRDY | (HSITRIM_DEFAULT << 3) | (0x80 << 8) | (this.v00x ? CTLR_V00X_RESET : 0); // 0x0000xx83 (V00x: 0x0050xx83); HSICAL (factory) = 0x80
     this.cfgr0 = RCC_CFGR0_RESET;
     this.intr = 0;
     this.apb2prstr = this.apb1prstr = 0;
-    this.ahbpcenr = 0x14;
+    this.ahbpcenr = this.v00x ? 0x4 : 0x14; // RM CH32V00x 3.4.6: reset 4 (SRAMEN)
     this.apb2pcenr = this.apb1pcenr = 0;
     this.readyAt = { hsi: NOT_PENDING, hse: NOT_PENDING, pll: NOT_PENDING, lsi: NOT_PENDING };
     this.lsiForced = false;
@@ -334,16 +342,16 @@ export class Rcc extends Peripheral32 {
         return;
       }
       case 0x0c:
-        this.apb2prstr = value & 0x00005a35; // implemented module bits (TRM 3.4.4)
+        this.apb2prstr = value & (this.v00x ? 0x00007a3d : 0x00005a35); // implemented module bits (TRM 3.4.4; RM CH32V00x 3.4.4: IOPBRST bit 3, USART2RST bit 13)
         for (const f of this.resetListeners) f(this.apb2prstr, 0);
         return;
       case 0x10:
-        this.apb1prstr = value & 0x10200801; // TRM 3.4.5
+        this.apb1prstr = value & (this.v00x ? 0x10200805 : 0x10200801); // TRM 3.4.5 (RM CH32V00x 3.4.5: TIM3RST bit 2)
         for (const f of this.resetListeners) f(0, this.apb1prstr);
         return;
       case 0x14: this.ahbpcenr = value & 0x5; return; // DMA1EN, SRAMEN (TRM 3.4.6)
-      case 0x18: this.apb2pcenr = value & 0x00005a35; return;
-      case 0x1c: this.apb1pcenr = value & 0x10200801; return;
+      case 0x18: this.apb2pcenr = value & (this.v00x ? 0x00007a3d : 0x00005a35); return;
+      case 0x1c: this.apb1pcenr = value & (this.v00x ? 0x10200805 : 0x10200801); return;
       case 0x24: {
         if (value & (1 << 24)) this.rstsckr &= 0x03ffffff; // RMVF clears the reset flags
         const lsion = this.lsiForced ? 1 : value & 1; // the LSI cannot be turned off while the IWDG runs (TRM 3.3.5.3)
@@ -357,7 +365,8 @@ export class Rcc extends Peripheral32 {
 
   private writeCtlr(value: number): void {
     const old = this.ctlr;
-    let nv = (old & ~CTLR_WRITABLE) | (value & CTLR_WRITABLE);
+    const writable = this.v00x ? CTLR_WRITABLE | CTLR_V00X_EXTRA : CTLR_WRITABLE;
+    let nv = (old & ~writable) | (value & writable);
     // HSEBYP is written with HSEON = 0 (TRM 3.4.1, 3.3.2): a change while the HSE is on is ignored
     if (((old ^ nv) & HSEBYP) !== 0 && (old & HSEON) !== 0) {
       nv = (nv & ~HSEBYP) | (old & HSEBYP);
@@ -410,7 +419,8 @@ export class Rcc extends Peripheral32 {
 
   private writeCfgr0(value: number): void {
     const old = this.cfgr0;
-    let nv = (old & ~CFGR0_WRITABLE) | (value & CFGR0_WRITABLE);
+    const writable = this.v00x ? CFGR0_V00X_WRITABLE : CFGR0_WRITABLE;
+    let nv = (old & ~writable) | (value & writable);
     if (((old >>> 16) & 1) !== ((nv >>> 16) & 1) && (this.ctlr & PLLON) !== 0) {
       nv = (nv & ~(1 << 16)) | (old & (1 << 16)); // PLLSRC is write-only while the PLL is off (TRM 3.4.2)
       this.ctx.warn('W-RCC-PLLSRC', 'PLLSRC written while the PLL is on: ignored');

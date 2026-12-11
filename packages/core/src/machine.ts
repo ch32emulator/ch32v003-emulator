@@ -39,6 +39,7 @@ import { SysTick } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
 import { I2c } from './peripherals/i2c';
 import { Pwr } from './peripherals/pwr';
+import { Unsupported } from './peripherals/unsupported';
 import { Mco } from './peripherals/mco';
 import { OptionBytes, SystemFlash } from './peripherals/optionbytes';
 import type { OptionBytesConfig } from './peripherals/optionbytes';
@@ -323,7 +324,7 @@ export class Machine {
     // ---- the peripherals of the description, in an order in which each one finds what it needs
     const built = new Map<PeriphDesc, Unit>();
     const build = <T extends Unit>(type: string, make: (def: PeriphDesc) => T): T[] => {
-      const out = chip.peripherals.filter((d) => d.type === type).map((d) => {
+      const out = chip.peripherals.filter((d) => d.type === type && d.supported).map((d) => {
         const u = make(d);
         built.set(d, u);
         return u;
@@ -355,7 +356,7 @@ export class Machine {
     this.tim1.peer = this.tim2;
     this.tim2.peer = this.tim1;
     this.dma = one('dma', (d) => new Dma(ctx, this.pfic, d));
-    this.adc = one('adc', (d) => new Adc(ctx, this.pfic, d, () => (this.rcc.cfgr0Value >>> 11) & 31));
+    this.adc = one('adc', (d) => new Adc(ctx, this.pfic, d, () => this.rcc.cfgr0Value));
     this.iwdg = one('iwdg', (d) => new Iwdg(ctx, d));
     this.iwdg.onStart = () => this.rcc.forceLsi();
     this.rcc.pfic = this.pfic;
@@ -372,6 +373,7 @@ export class Machine {
     this.esig = one('esig', (d) => new Esig(d, chip.memory.flash.size / 1024, uid));
     build('sysflash', (d) => new SystemFlash(ctx, d));
 
+    for (const d of chip.peripherals) if (!d.supported) built.set(d, new Unsupported(ctx, d)); // listed in the description, emulated later (§8.8)
     const units = chip.peripherals.map((def) => {
       const p = built.get(def);
       if (p === undefined) throw new Error(`chip description ${chip.family}: this build has no peripheral of type "${def.type}" (${def.name})`);

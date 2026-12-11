@@ -96,7 +96,7 @@ const EXTI_MAP: PeriphRegs = {
 };
 
 const AFIO_MAP: PeriphRegs = {
-  type: 'afio', trm: '7.3 AFIO',
+  type: 'afio', variant: 'v003', trm: '7.3 AFIO',
   regs: [
     r32('PCFR1', 0x04, [f('SPI1_RM', 0), f('I2C1_RM', 1), f('USART1_RM', 2), f('TIM1_RM', 6, 2), f('TIM2_RM', 8, 2), f('PA12_RM', 15), f('ADC_ETRGINJ_RM', 17), f('ADC_ETRGREG_RM', 18), f('USART1_RM1', 21), f('I2C1_RM1', 22), f('SWCFG', 24, 3)]),
     r32('EXTICR', 0x08, Array.from({ length: 8 }, (_, k) => f(`EXTI${k}`, 2 * k, 2, { 0: 'PA', 2: 'PC', 3: 'PD' }))),
@@ -119,7 +119,7 @@ const DMA_MAP: PeriphRegs = {
 };
 
 const ADC_MAP: PeriphRegs = {
-  type: 'adc', trm: '9 ADC',
+  type: 'adc', variant: 'v003', trm: '9 ADC',
   regs: [
     r32('STATR', 0x00, [f('AWD', 0), f('EOC', 1), f('JEOC', 2), f('JSTRT', 3), f('STRT', 4)]),
     r32('CTLR1', 0x04, [f('AWDCH', 0, 5), f('EOCIE', 5), f('AWDIE', 6), f('JEOCIE', 7), f('SCAN', 8), f('AWDSGL', 9), f('JAUTO', 10), f('DISCEN', 11), f('JDISCEN', 12), f('DISCNUM', 13, 3), f('JAWDEN', 22), f('AWDEN', 23), f('CALVOL', 25, 2, { 1: '2/4 AVDD', 2: '3/4 AVDD' })]),
@@ -158,7 +158,7 @@ const WWDG_MAP: PeriphRegs = {
 };
 
 const FLASH_MAP: PeriphRegs = {
-  type: 'flash', trm: '16 Flash',
+  type: 'flash', variant: 'v003', trm: '16 Flash',
   regs: [
     r32('ACTLR', 0x00, [f('LATENCY', 0, 2)]),
     r32('STATR', 0x0c, [f('BSY', 0), f('WRPRTERR', 4), f('EOP', 5), f('MODE', 14), f('LOCK', 15)]),
@@ -170,7 +170,7 @@ const FLASH_MAP: PeriphRegs = {
 };
 
 const PWR_MAP: PeriphRegs = {
-  type: 'pwr', trm: '2 PWR',
+  type: 'pwr', variant: 'v003', trm: '2 PWR',
   regs: [
     r32('CTLR', 0x00, [f('PDDS', 1, 1, { 0: 'sleep', 1: 'standby' }), f('PVDE', 4), f('PLS', 5, 3, { 0: '2.85 / 2.7 V', 1: '3.05 / 2.9 V', 2: '3.3 / 3.15 V', 3: '3.5 / 3.3 V', 4: '3.7 / 3.5 V', 5: '3.9 / 3.7 V', 6: '4.1 / 3.9 V', 7: '4.4 / 4.2 V' })]),
     r32('CSR', 0x04, [f('PVD0', 2, 1, { 0: 'VDD above', 1: 'VDD below' })]),

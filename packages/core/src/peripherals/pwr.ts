@@ -42,6 +42,16 @@ const PVD_THRESHOLDS: ReadonlyArray<readonly [number, number]> = [
   [4.1, 3.9],
   [4.4, 4.2],
 ];
+/** CH32V00x: PLS[1:0] → [rising, falling] threshold in V (RM CH32V00x 2.4.1: 1.86 / 1.85, 2.22 / 2.21, 2.42 / 2.40, 2.64 / 2.59; only CH32V002, 005, 006, 007 have PLS). */
+const PVD_THRESHOLDS_V00X: ReadonlyArray<readonly [number, number]> = [
+  [1.86, 1.85],
+  [2.22, 2.21],
+  [2.42, 2.4],
+  [2.64, 2.59],
+];
+/** PWR_CTLR of the CH32V00x: FLASH_LP [11:10], FLASH_LP_REG 9, PLS [6:5], PVDE 4, LDO_MODE [3:2] (reset 10b), PDDS 1; reset value 0x408 (RM CH32V00x 2.4.1). */
+const CTLR_V00X_WRITABLE = (3 << 10) | (1 << 9) | (3 << 5) | PVDE | (3 << 2) | PDDS;
+const CTLR_V00X_RESET = 0x408;
 /** AWUPSC code → divider (TRM 2.4.5). */
 const AWU_DIVIDER = [1, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 0x2800, 0xf000] as const;
 
@@ -50,6 +60,7 @@ export class Pwr extends Peripheral32 {
   readonly base: number;
   readonly size: number;
 
+  private readonly v00x: boolean;
   private ctlr = 0;
   private awucsr = 0;
   private awuwr = 0x3f;
@@ -72,6 +83,8 @@ export class Pwr extends Peripheral32 {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
+    this.v00x = def.variant === 'v00x';
+    this.ctlr = this.v00x ? CTLR_V00X_RESET : 0;
     ctx.sched.setHandler(EventKind.AWU_EVENT, () => this.onAwu());
     ctx.cpu.sleepHook = () => this.onSleep();
   }
@@ -154,7 +167,7 @@ export class Pwr extends Peripheral32 {
 
   /** Thresholds of the selected level as [rising, falling] (V). */
   private thresholds(): readonly [number, number] {
-    return PVD_THRESHOLDS[(this.ctlr >>> 5) & 7]!;
+    return this.v00x ? PVD_THRESHOLDS_V00X[(this.ctlr >>> 5) & 3]! : PVD_THRESHOLDS[(this.ctlr >>> 5) & 7]!;
   }
 
   /** The detector is switched on or its level changed: the output is "VDD below the rising threshold" (A-046). */
@@ -202,8 +215,8 @@ export class Pwr extends Peripheral32 {
     switch (off & ~3) {
       case 0x00: {
         const old = this.ctlr;
-        this.ctlr = v & (0xe0 | PVDE | PDDS);
-        if (((old ^ this.ctlr) & (0xe0 | PVDE)) !== 0) this.pvdStart();
+        this.ctlr = v & (this.v00x ? CTLR_V00X_WRITABLE : 0xe0 | PVDE | PDDS);
+        if (((old ^ this.ctlr) & (this.v00x ? 0x60 | PVDE : 0xe0 | PVDE)) !== 0) this.pvdStart();
         break;
       }
       case 0x08: {
@@ -227,7 +240,7 @@ export class Pwr extends Peripheral32 {
 
   reset(): void {
     this.ctx.sched.cancel(EventKind.AWU_EVENT);
-    this.ctlr = 0;
+    this.ctlr = this.v00x ? CTLR_V00X_RESET : 0;
     this.awucsr = 0;
     this.awuwr = 0x3f;
     this.awupsc = 0;

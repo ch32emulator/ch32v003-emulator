@@ -35,6 +35,9 @@ const FTPG = 1 << 16;
 const FTER = 1 << 17;
 const BUFLOAD = 1 << 18;
 const BUFRST = 1 << 19;
+/** CH32V00x: fast block erase of 32 KB at 0x08000000 (BER32, FLASH_CTLR bit 23; ch32x00xhw.h:1506, RM CH32V00x 18.4). */
+const BER32 = 1 << 23;
+const BER32_BYTES = 32768;
 const BSY = 1;
 const WRPRTERR = 1 << 4;
 const EOP = 1 << 5;
@@ -75,6 +78,10 @@ export class FlashRegs implements Peripheral {
   private pendingOp = 0;
   /** Size, page and sector of the main flash (chip description). */
   private readonly flash: FlashMemory;
+  /** Highest valid FLASH_ACTLR.LATENCY: 1 on the CH32V003 (TRM 16.3.1), 2 on the CH32V00x (RM CH32V00x 18.3.1: 00 / 01 / 10, 11 reserved; ch32fun uses 2 above 25 MHz). */
+  private readonly maxLatency: number;
+  /** Size of the unit of FLASH_WPR: one bit = 1 KB on the CH32V003 (TRM 16.3.8), 2 KB = 8 pages of 256 B on the CH32V00x (RM CH32V00x 18.3.8). */
+  private readonly protUnit: number;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -85,6 +92,8 @@ export class FlashRegs implements Peripheral {
     this.base = def.base;
     this.size = def.size;
     this.flash = ctx.chip.memory.flash;
+    this.maxLatency = def.variant === 'v00x' ? 2 : 1;
+    this.protUnit = def.variant === 'v00x' ? 2048 : this.flash.sectorSize;
     this.buf = new Array<number>(this.flash.pageSize / 4).fill(0xffffffff);
     ctx.sched.setHandler(EventKind.FLASH_DONE, () => this.onDone());
     ctx.bus.flashWrite = (addr, width, value) => this.busWrite(addr, width, value);
@@ -112,10 +121,10 @@ export class FlashRegs implements Peripheral {
     return (this.loaded.user & 0x20) !== 0 || (this.bootLatch && source === 'software');
   }
 
-  /** Is the 1 KB sector of flash offset `off` write protected (WRPR, or the first 2 KB of a read protected chip)? */
+  /** Is the unit (1 KB, CH32V00x: 2 KB) of flash offset `off` write protected (WRPR, or the first 2 KB of a read protected chip)? */
   private writeProtected(off: number): boolean {
     if (this.loaded.protectedRead && off < 2 * this.flash.sectorSize) return true;
-    const sector = Math.floor(off / this.flash.sectorSize);
+    const sector = Math.floor(off / this.protUnit);
     return sector < 32 && ((this.loaded.wrpr >>> sector) & 1) === 0;
   }
 
@@ -199,6 +208,7 @@ export class FlashRegs implements Peripheral {
     if ((c & FTER) !== 0) { this.erase(off - (off % pageSize), pageSize); this.startOp(ERASE_PAGE_NS); }
     else if ((c & PER) !== 0) { this.erase(off - (off % sectorSize), sectorSize); this.startOp(ERASE_PAGE_NS); }
     else if ((c & MER) !== 0) { this.erase(0, this.flash.size); this.startOp(MASS_ERASE_NS); }
+    else if ((c & BER32) !== 0 && this.maxLatency === 2) { this.erase(0, Math.min(BER32_BYTES, this.flash.size)); this.startOp(MASS_ERASE_NS); }
     else if ((c & OBER) !== 0) {
       if ((c & OBWRE) === 0) {
         this.ctx.warn('W-FLASH', 'FLASH: option byte erase without FLASH_OBKEYR unlock ignored');
@@ -282,7 +292,7 @@ export class FlashRegs implements Peripheral {
     switch (off) {
       case 0x00: {
         const lat = value & 3;
-        if (lat > 1) this.ctx.warn('W-FLASH-LATENCY', `FLASH_ACTLR.LATENCY = ${lat} is invalid (TRM 16.3.1)`);
+        if (lat > this.maxLatency) this.ctx.warn('W-FLASH-LATENCY', `FLASH_ACTLR.LATENCY = ${lat} is invalid (TRM 16.3.1)`);
         this.actlr = lat;
         this.onLatency?.(lat);
         break;

@@ -57,6 +57,11 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-048', title: 'Reverse debugging: input journal kept whole, a step back of a sleeping chip returns to the wfi it fell asleep with, later hit = larger chip index, silent replay delivers no output twice', hwCase: 'none (emulator function)' },
   { id: 'A-049', title: 'Packages: a GPIO that is not brought out is a pad of its own, GPIO bonded to one pin are one net, the debug interface is not disturbed by outputs on the SWIO pin', hwCase: 'HWCHECK.PACKAGE (M16, needs a CH32V003J4M6)' },
   { id: 'A-044', title: 'SPI1: clock PCLK / 2^(BR+1) from the word start, slave reaction 2 cycles after an edge, MISO high impedance while deselected, no data written = the shift register is sent again, STM32F1 flags', hwCase: 'HWCHECK.SPI (M16)' },
+  { id: 'A-050', title: 'Core V2C: misa 0x40801014 and marchid 0xDC68D843 derived, XW present, mul* legal and div* / rem* illegal', hwCase: 'HWCHECK.V2C (needs a CH32V00x)' },
+  { id: 'A-051', title: 'Timing of the core V2C: the V2A table as estimates, mul = 1 cycle, flash latency 2 = 3 cycles per word', hwCase: 'CAL.MUL.C32, CAL.FETCH.L2 (M24)' },
+  { id: 'A-052', title: 'ADC of the CH32V00x: round(V / VDD · 4095), (sampling + 12.5) ADC cycles, ADC_LP sampling times, channel 9 = OPA (0 V), ADON = 1 starts a conversion even when other bits change', hwCase: 'HWCHECK.ADC_V00X (needs a CH32V00x)' },
+  { id: 'A-053', title: 'Other registers of the CH32V00x: RCC / PWR / EXTEN reset values, flash latency 2, 256 B pages, BER32, WPR = 2 KB, ATRLR reset 0xFFFF; peripherals not emulated yet warn', hwCase: 'HWCHECK.V00X_REGS (needs a CH32V00x)' },
+  { id: 'A-054', title: 'A remapping to a pin the die does not have (CH32V002, CH32V004) and a reserved code keep the default mapping', hwCase: 'none (not on hardware)' },
   { id: 'A-043', title: 'I2C / SPI device models: hold time, reaction 1 ns, 24C02 write committed at STOP, SSD1306 subset (no scrolling)', hwCase: 'HWCHECK.I2C_DEVICES (M16)' },
 ];
 

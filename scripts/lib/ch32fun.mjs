@@ -6,6 +6,10 @@ import path from 'node:path';
 /** Where ch32fun describes a family: the header, `TARGET_MCU_LD` of the linker script (ch32fun.mk) and the name of the target. */
 export const FAMILIES = {
   CH32V003: { header: 'ch32v003hw.h', ld: 0, target: 'CH32V003' },
+  // the CH32V00x family: one header, TARGET_MCU_LD 5 (V002), 6 (V004, V005), 7 (V006, V007) in ch32fun.mk (M21)
+  CH32V002: { header: 'ch32x00xhw.h', ld: 5, target: 'CH32V002' },
+  CH32V004: { header: 'ch32x00xhw.h', ld: 6, target: 'CH32V004' },
+  CH32V006: { header: 'ch32x00xhw.h', ld: 7, target: 'CH32V006' },
 };
 
 /** Commit of ch32fun the project is checked against (ZADANI.md §2.1). */
@@ -44,7 +48,10 @@ export function parseLd(text, ld) {
 
 /** `-march` for the CH32V00x branch of ch32fun.mk: the CH32V003 differs from the rest of the family (line 76). */
 export function parseMarch(text, target) {
-  const m = new RegExp(`ifeq \\(\\$\\(TARGET_MCU\\),${target}\\)\\s*\\n\\s*CFLAGS_ARCH\\+=-march=(\\S+)`).exec(text);
+  // CH32V00x: the branch for GCC 13 or newer (zmmul is not a command line option of older compilers)
+  const m = target === 'CH32V003'
+    ? new RegExp(`ifeq \\(\\$\\(TARGET_MCU\\),${target}\\)\\s*\\n\\s*CFLAGS_ARCH\\+=-march=(\\S+)`).exec(text)
+    : /GCCVERSION13\)" "1"\s*\n\s*CFLAGS_ARCH\+=-march=(\S+)/.exec(text);
   if (!m) throw new Error(`ch32fun.mk: no -march for ${target}`);
   return m[1];
 }

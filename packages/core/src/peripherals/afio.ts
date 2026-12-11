@@ -2,6 +2,8 @@
 //   PCFR1  (+0x04) remap register 1: USART1_RM bit 2, USART1_RM1 bit 21, I2C1_RM bit 1, I2C1_RM1 bit 22,
 //          SPI1_RM bit 0, TIM1_RM [7:6], TIM2_RM [9:8], PA12_RM bit 15, ADC trigger remaps 17/18, SWCFG [26:24] (WO)
 //   EXTICR (+0x08) EXTIx[1:0] at bits 2x+1:2x, x = 0…7: 00 = PA, 10 = PC, 11 = PD (01 reserved)
+// CH32V00x (RM CH32V00x 7.3.2): EXTICR is the same (+0x08, port codes 00 PA, 01 PB, 10 PC, 11 PD), PCFR1 is at +0x0C: SPI1_RM [2:0], I2C1_RM [5:3], USART1_RM [9:6], TIM1_RM [13:10],
+// TIM2_RM [16:14], PA1PA2_RM bit 17, ADC_ETRGINJ_RM 18, ADC_ETRGREG_RM 19, USART2_RM [22:20], SWCFG [26:24] (WO).
 // Reset values 0. The registers must be accessed as words (TRM); narrower accesses are composed like the base class does.
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
@@ -11,6 +13,8 @@ import type { PeriphDesc } from '../chips/chip';
 
 /** Bits of PCFR1 that exist (reserved ones read 0): TRM 7.3.2.1. */
 const PCFR1_MASK = (7 << 24) | (1 << 23) | (3 << 21) | (3 << 17) | (1 << 15) | (3 << 8) | (3 << 6) | 7;
+/** Bits of PCFR1 on the CH32V00x: RM CH32V00x 7.3.2.2. */
+const PCFR1_MASK_V00X = (7 << 24) | (7 << 20) | (7 << 17) | (7 << 14) | (0xf << 10) | (0xf << 6) | (7 << 3) | 7;
 const EXTICR_MASK = 0xffff;
 
 export class Afio extends Peripheral32 {
@@ -19,6 +23,9 @@ export class Afio extends Peripheral32 {
   readonly size: number;
   private pcfr1 = 0;
   private exticr = 0;
+  /** Offset of PCFR1: +0x04 on the CH32V003, +0x0C on the CH32V00x. */
+  private readonly pcfrOff: number;
+  private readonly pcfrMask: number;
   /** Called after a write that changed a register (EXTI, USART, GPIO alternate functions follow it). */
   readonly listeners: Array<() => void> = [];
   /** Called BEFORE EXTICR changes so that EXTI can finish what it has seen under the old mapping. */
@@ -32,6 +39,9 @@ export class Afio extends Peripheral32 {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
+    const v00x = def.variant === 'v00x';
+    this.pcfrOff = v00x ? 0x0c : 0x04;
+    this.pcfrMask = v00x ? PCFR1_MASK_V00X : PCFR1_MASK;
   }
 
   /** Code of the port of EXTI line `line` (0…7); the ports of the chip have their codes in the description (`exticr`). */
@@ -57,11 +67,9 @@ export class Afio extends Peripheral32 {
   }
 
   peek32(off: number): number {
-    switch (off & ~3) {
-      case 0x04: return this.pcfr1 >>> 0;
-      case 0x08: return this.exticr >>> 0;
-      default: return 0;
-    }
+    const o = off & ~3;
+    if (o === this.pcfrOff) return this.pcfr1 >>> 0;
+    return o === 0x08 ? this.exticr >>> 0 : 0;
   }
 
   read32(off: number): number {
@@ -72,19 +80,15 @@ export class Afio extends Peripheral32 {
   write32(off: number, value: number): void {
     this.checkClock();
     const v = value >>> 0;
-    switch (off & ~3) {
-      case 0x04:
-        // SWCFG [26:24] is write-only (reads 0): 100 turns the SWD pin function off, which has no effect in the emulator
-        this.pcfr1 = v & PCFR1_MASK & ~(7 << 24);
-        for (const l of this.listeners) l();
-        break;
-      case 0x08:
-        this.beforeExticr?.();
-        this.exticr = v & EXTICR_MASK;
-        for (const l of this.listeners) l();
-        break;
-      default:
-        break;
+    const o = off & ~3;
+    if (o === this.pcfrOff) {
+      // SWCFG [26:24] is write-only (reads 0): 100 turns the SWD pin function off, which has no effect in the emulator
+      this.pcfr1 = v & this.pcfrMask & ~(7 << 24);
+      for (const l of this.listeners) l();
+    } else if (o === 0x08) {
+      this.beforeExticr?.();
+      this.exticr = v & EXTICR_MASK;
+      for (const l of this.listeners) l();
     }
   }
 

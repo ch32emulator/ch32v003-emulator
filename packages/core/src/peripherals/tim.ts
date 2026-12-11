@@ -1117,8 +1117,9 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.ctx.sched.cancel(this.runKind);
     this.ctx.sched.cancel(this.planKind);
     this.ctlr1 = this.ctlr2 = this.smcfgr = this.dmainter = this.intfr = this.chctlr1 = this.chctlr2 = this.ccer = 0;
-    this.pscReg = this.arrReg = this.rptcr = this.bdtr = this.dmacfgr = this.dmaadr = 0;
-    this.pscAct = this.arrAct = this.repCnt = 0;
+    this.pscReg = this.rptcr = this.bdtr = this.dmacfgr = this.dmaadr = 0;
+    this.pscAct = this.repCnt = 0;
+    this.arrReg = this.arrAct = this.def.params['atrlr'] ?? 0; // reset value of ATRLR: 0 on the CH32V003 (TRM), 0xFFFF on the CH32V00x (RM CH32V00x 11.4 / 12.4)
     for (let i = 0; i < 4; i++) {
       this.ccrReg[i] = this.ccrAct[i] = 0;
       this.ref[i] = this.dtMain[i] = this.dtComp[i] = 0;

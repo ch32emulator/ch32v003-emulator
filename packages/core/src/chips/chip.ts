@@ -54,6 +54,8 @@ export interface PeriphDesc {
   /** DMA channel (1…) of every request. */
   readonly dma: Readonly<Record<string, number>>;
   readonly params: Readonly<Record<string, number>>;
+  /** False: the chip has the peripheral, this build does not model it yet; the address range answers with a warning (M21 → M22). */
+  readonly supported: boolean;
 }
 
 export interface ClockDefaults {
@@ -163,6 +165,67 @@ export const pinName = ([port, n]: Pin): string => `P${port}${n}`;
 
 const POWER = new Set(['VSS', 'VDD']);
 
+/**
+ * A description file may describe several dies of a family (CH32V002 … CH32V007 differ in memory and in the peripherals they have, but share
+ * everything else): `dies` maps the name of a die to what is its own (`memory` sizes, `ports`, `signals`, `electrical`, `clock`,
+ * `timingTable`), a peripheral or package with `dies` belongs only to the dies listed, a part names its `die`. The result is one plain
+ * description (the shape of a file without `dies`) per die, `family` = the name of the die.
+ */
+export function splitDies(data: unknown): unknown[] {
+  if (!isObj(data) || data['dies'] === undefined) return [data];
+  const dies = data['dies'];
+  if (!isObj(dies)) throw new ChipDescError('dies must be an object');
+  return Object.entries(dies).map(([name, v]) => {
+    const own = obj(v, `dies.${name}`, 'memory? ports? signals? electrical? clock? timingTable? core? defaultPart? ref');
+    str(own['ref'], `dies.${name}.ref`);
+    const d = JSON.parse(JSON.stringify(data)) as Obj; // (a description is plain JSON)
+    delete d['dies'];
+    d['family'] = name;
+    const { ref: _ref, ...over } = own;
+    for (const [k, x] of Object.entries(over)) {
+      const cur = d[k];
+      d[k] = isObj(x) && isObj(cur) ? mergeObj(cur, x) : x;
+    }
+    const keep = (item: unknown, what: string): boolean => {
+      if (!isObj(item) || item['dies'] === undefined) return true;
+      const list = item['dies'];
+      if (!Array.isArray(list)) throw new ChipDescError(`${what}.dies must be a list of dies`);
+      delete item['dies'];
+      return list.includes(name);
+    };
+    d['peripherals'] = (Array.isArray(d['peripherals']) ? d['peripherals'] : []).filter((x, i) => keep(x, `peripherals[${i}]`));
+    if (isObj(d['packages'])) {
+      // a package that differs between dies is written once per group of dies: the key `TSSOP20@CH32V005,CH32V006` is the package TSSOP20 of those dies
+      d['packages'] = Object.fromEntries(
+        Object.entries(d['packages'])
+          .filter(([k, x]) => {
+            const at = k.indexOf('@');
+            return keep(x, `packages.${k}`) && (at < 0 || k.slice(at + 1).split(',').includes(name));
+          })
+          .map(([k, x]) => [k.split('@')[0]!, x]),
+      );
+    }
+    if (isObj(d['parts'])) {
+      d['parts'] = Object.fromEntries(
+        Object.entries(d['parts']).filter(([k, x]) => {
+          if (!isObj(x)) return true;
+          const die = x['die'];
+          delete x['die'];
+          if (die === undefined) throw new ChipDescError(`parts.${k}: "die" is missing`);
+          return die === name;
+        }),
+      );
+    }
+    return d;
+  });
+}
+
+function mergeObj(a: Obj, b: Obj): Obj {
+  const out: Obj = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(a[k]) ? mergeObj(a[k] as Obj, v) : v;
+  return out;
+}
+
 /** Validate untrusted data; every section must name its source (`ref`). */
 export function validateChip(data: unknown): ChipDesc {
   const d = obj(data, 'root', 'formatVersion family core memory regions interrupts ports signals peripherals clock timingTable electrical packages parts defaultPart');
@@ -210,7 +273,7 @@ export function validateChip(data: unknown): ChipDesc {
   if (!Array.isArray(d['peripherals'])) throw new ChipDescError('peripherals must be a list');
   const names = new Set<string>();
   const peripherals = (d['peripherals'] as unknown[]).map((x, i): PeriphDesc => {
-    const o = obj(x, `peripherals[${i}]`, 'type name key base size variant irq? clock? reset? remap? pins? dma? params? ref');
+    const o = obj(x, `peripherals[${i}]`, 'type name key base size variant irq? clock? reset? remap? pins? dma? params? supported? ref');
     const name = str(o['name'], `peripherals[${i}].name`);
     const key = str(o['key'], `${name}.key`);
     for (const n of [name, `key ${key}`]) {
@@ -241,6 +304,7 @@ export function validateChip(data: unknown): ChipDesc {
       }),
       dma: record(o['dma'], `${name}.dma`, num),
       params: record(o['params'], `${name}.params`, num),
+      supported: o['supported'] === undefined ? true : o['supported'] === true,
     };
   });
   for (const p of ports.keys()) if (!peripherals.some((x) => x.type === 'gpio' && x.name === `GPIO${p}`)) throw new ChipDescError(`port ${p} has no GPIO peripheral`);
