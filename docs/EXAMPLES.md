@@ -33,7 +33,7 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `adc_polled` | M12 | auto | `dma-adc-firmware.test.ts`: analogový zdroj na PD4 (A7), výpis `adc: <kód>` odpovídá napětí (A-024); změna posuvníkem přes deník se projeví v dalších řádcích |
 | `adc_injection` | M12 | auto | tamtéž: `IDATAR1…4` = kódy PA2, PA1, PC4, PD2 |
 | `adc_fixed_fs` | M12 | auto | tamtéž (s HSE z konfigurace čipu): TIM1 TRGO spouští ADC, kruhové DMA plní vyrovnávací paměť kódy PC4, perioda vzorkování = `(ATRLR + 1)(PSC + 1)` taktů |
-| `adc_dma_opamp` | M12 | auto bez OPA | OPA je mimo rozsah (`EXTEN_OPA_EN` se ukládá bez účinku); příklad se spojitým skenem PD4, PD3, PD2, PC4 do `adc_buffer` přes DMA projde proti analogovým zdrojům |
+| `adc_dma_opamp` | M12, M22 | auto | v M12 bez OPA; od M22 je OPA ideální prvek (A-057, řádek `adc_dma_opamp (CH32V003, M22)` níže): příklad se spojitým skenem PD4, PD3, PD2, PC4 do `adc_buffer` přes DMA projde proti analogovým zdrojům a OPA |
 | `dma_gpio` | M12 | auto | TIM1 CC1 žádá DMA kanál 2, zápis bajtů do `GPIOC->OUTDR` po 12 taktech (4 MHz), PC0 přepíná s periodou 12 taktů |
 | `dma_gpio_mem2mem` | M12 | auto | paměť → `GPIOC->OUTDR`, jeden bajt za `dma.transfer` taktů, přerušení `TC` překreslí buffer |
 | `uart_tx_dma` | M12 | auto | DMA kanál 4 krmí USART1 (TXE), „Hello World!\r\n“ každou sekundu, LED na PD6 přepíná po každé zprávě |
@@ -79,7 +79,9 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 |---|---|---|---|
 | `blink` | M21 | auto | `v00x-examples.test.ts`: CH32V002F4P6 i CH32V006F8P7, PD0/PD4/PD6/PC0 se přepínají společně s periodou 250 ms (historie sítě), ELF `rv32e_c_zmmul` se načte bez varování; na CH32V003 stejný ELF varuje (`Tag_RISCV_arch`) |
 | `adc_polled` | M21 | auto | tamtéž: kód 12 bitů napětí na PD4 (kanál 7) na obou dílech, změna napětí z UI se projeví v dalších řádcích; start převodu zápisem `CTLR2 |= 0x10` (Q-020, A-052) |
-| `dual_usart` | M22 | čeká na M22 | potřebuje USART2 (zatím `supported: false`) |
-| `pvd_voltage_detector` | M22 | čeká na M22 | PWR s `PLS` o dvou bitech je v M21, příklad se ověří spolu s ostatními v M22 |
-| `standby_autowake` | M22 | čeká na M22 | stejný PWR a EXTI jako u CH32V003 (A-046), ověří se v M22 |
+| `dual_usart` | M22 | auto | `v00x-usart2.test.ts`: CH32V006, USART1 (PD5) i USART2 (PD2, přemapování 3) vysílají současně banner a `tick N via USARTn` při 115200 Bd, nezávislý dekodér z historie sítí, oba modely časování |
+| `pvd_voltage_detector` | M22 | auto | `v00x-examples.test.ts`: CH32V002 i CH32V006, `PLS` = 1 (2,22 / 2,21 V podle RM a datasheetu; komentář příkladu uvádí jiná čísla), `Normal` při 3,3 V, `BELOW THRESHOLD!` pod 2,21 V, hystereze do 2,22 V |
+| `standby_autowake` (varianta `_fast`) | M22 | auto | tamtéž: standby, probuzení událostí AWU (čára 9 EXTI) po 32,8 ms (předdělička 64, okno 63); originál (5 s zpoždění) stejně jako u CH32V003 jen s `EMU_SLOW=1` |
 | (vlastní) `calibration` pro CH32V00x | M21 | auto | `calibration-v00x.test.ts`: případ `MUL.C32`, konfigurace s `LATENCY` 0, 1, 2, protokol = předpověď tabulky `ch32v00x`; měření na čipu: M24 |
+| `adc_dma_opamp` (CH32V003, M22) | M22 | auto | `dma-adc-firmware.test.ts`: ideální OPA v `EXTEN_CTR` (A-057): PD4 čte výstup OPA (sledovač: PD4 spojený s PA1, vstup PA2), změna napětí z UI se projeví v dalším průchodu |
+| (vlastní) TIM3, TKEY, OPA, CMP1 | M22 | auto | `v00x-tim3.test.ts`, `v00x-analog.test.ts`: počítání a shody TIM3 včetně DMA a spouštění ADC, TKEY s dotykovou plochou, OPA (PGA, sledovač, otevřená smyčka, zámky), CMP1 (hystereze), kauzální = lockstep na desce se zdroji a plochou |

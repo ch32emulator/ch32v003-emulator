@@ -1,4 +1,4 @@
-# Předání práce (F10 rozpracovaná: M21 hotový, další M22)
+# Předání práce (F10 rozpracovaná: M21 a M22 hotové, další M23)
 
 Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); z F10 na sdílení zatím nic není (přenos jen na pokyn).
 
@@ -18,11 +18,22 @@ Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 
 - `ch32v00x.chip.json` už nemá generátor: změny dělej přímo v něm (a spusť `chips-v00x.test.ts`).
 - `W-UNSUPPORTED` je varování po periferii (`warnAbout`), ne po instrukci.
 
-## Pro M22
+## Co M22 přidal (kde to je)
 
-- USART2: `Usart` má 5 druhů událostí s pevnými čísly (`USART_*`); druhá instance potřebuje vlastní `EventKind` (nová čísla od 32, nikdy nepřečíslovat) nebo druh podle instance; v `Machine` je `usart` jedno pole.
-- TIM3 je „streamlined timer“ (RM kap. 13): `CTLR` +0, `DMAINTENR` +4, `CNT` +8, `ATRLR` +0xC (reset 0xFFFF), `CH1CVR`…`CH4CVR` +0x10…0x1C; jen DMA (CH3 → kanál 1, CH4 → kanál 4) a spouštění ADC (JEXTSEL 100, 101); bez pinů a bez přerušení. TKEY: zápis do adresy `IDATAR1` (0x3C) = `TKEY_CHG`, zápis do `RDATAR` (0x4C) = `TKEY_DISCHG` a start převodu.
-- OPA (RM kap. 17): `CFGR1` +0, `CTLR1` +4 (reset 0x800C0736), `CFGR2` +8, `CTLR2` +0xC (reset 0x80000078), `OPA_KEY`, `CMP_KEY`, `POLL_KEY` +0x10, +0x14, +0x18.
+- **USART2** = druhá instance `Usart` (`params.instance`, druhy událostí `USART2_*` 32–36, `KINDS` v `usart.ts`); `RESET_BY_RCC_ORDER` má teď i `usart` a `sltm` (reset z RCC platí i pro USART1 u V003).
+- **TIM3** = `peripherals/sltm.ts` (typ `sltm`, model fází čítače a jedna událost `TIM3_RUN`), DMA žádosti kanálů 3 a 4, spouštění ADC (`Adc.onTimerTrigger(2, …)`).
+- **TKEY** v `Adc` (zápis na 0x3C a 0x4C), součástka `touch-pad` (`components/touchpad.ts`, `NetSet.touchTauCycles`, `Board.setTouch`, deník `touch`, příkaz `setTouch`, ovládání v `BoardView.vue`).
+- **OPA a CMP** = `peripherals/opa.ts` (`Opa` pro V005–V007, `ExtenOpa` pro V003, rozhraní `OpaSource`); `Machine.runUntil` volá `opa.refresh`; ADC čte výstup OPA (pin výstupu, kanál 9).
+- **regmap:** mapy V00x (AFIO, ADC, FLASH, PWR), TIM3, OPA; V003 mapy mají `variant: 'v003'`.
+- Testy: `v00x-usart2`, `v00x-tim3`, `v00x-analog`, rozšířené `v00x-examples` (pvd, standby), `regmap`, `dma-adc-firmware` (OPA V003). Firmware: `x00x_standby_autowake_fast_*` (`build_variant_x00x`).
+- A-055 až A-057.
+
+## Pasti M22
+
+- OPA a komparátory se vyhodnocují **při zápisu registrů a na začátku běhu čipu** (`Opa.refresh`): analogové vstupy se mění jen na hranicích dávek (§6.6).
+- Výstup CMP1 jde na PC0 přes `setAfLevel`: pin musí být nastavený jako alternativní funkce.
+- `Unsupported` (`supported: false`) zůstává jako mechanismus popisu, popis V00x ho už nepoužívá.
+- `adc_dma_opamp` na V003 už nečte analogový zdroj na PD4, ale výstup OPA (sledovač: PD4 spojený s PA1).
 
 ---
 

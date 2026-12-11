@@ -66,6 +66,12 @@ Hodnota `variant` říká, ve kterém chování je periferie: `v003` = jako CH32
 | `ERC-002` | GPIO na jednom vývodu pouzdra budí různé úrovně (vysvětluje zkrat A-016) | dynamické |
 | `ERC-003` | výstup na sdruženém vývodu, na kterém je i SWIO (vývod 8 J4M6) | dynamické |
 | `ERC-004` | linka I2C bez pull-upu: vývod `scl`/`sda` součástky (při načtení desky), nebo pin zapnutého I2C1 v režimu AF open-drain | statické i dynamické |
+| `ERC-005` | **přepětí na vstupu:** pin čipu budí úroveň 1 napětím `vdd` čipu, nebo součástka s `"vdd"` budí síť, a nějaký jiný čip na síti snese míň: nejvýš `vdd` čtecího čipu + 0,3 V, na pinu FT 5,5 V (CH32V003: PC1, PC2, PC5, PC6; čipy V00x žádný FT pin nemají). Zdroj: datasheety tab. 3-1, 2-1. V přísném režimu zastaví čip, který budí (poškození čipu) | statické (součástky) i dynamické (pin čipu, změna `vdd` z UI) |
+| `ERC-006` | výstup open-drain (GPIO nebo AF) na síti bez pull-upu; linky periferie I2C mají `ERC-004` | dynamické |
+| `ERC-007` | zapnutá linka EXTI nebo přijímač USART (UE a RE) na pinu, na jehož síti není nic dalšího (součástka ani pin jiného čipu) a který nemá vlastní pull; plovoucí vstup čte neurčitou úroveň | dynamické |
+| `ERC-008` | síť spojuje čipy s různým napájením (`vdd`) bez převodníku úrovní (součástka později); i po změně `vdd` z UI | statické i dynamické |
+
+Součástky mohou mít v `board.json` položku `"vdd"` (V): napájení, ze kterého budí síť; je to zdroj pro `ERC-005` (generátor, tlačítko k VDD, pull-up, hradlo). Čip má `vdd` v konfiguraci (výchozí 3,3 V) a z UI se mění (`Board.setChipVdd`, deník vstupů).
 
 Dynamická pravidla volá čip ve chvíli, kdy něco změní (`ChipContext.erc`), a rozhodují se jen z jeho stavu a z pevného zapojení. Nález jde do logu čipu, který se vrací a přehrává s ním, takže výsledek nezávisí na plánovači (test kauzální = lockstep, jiná délka dávky, návrat v čase). Nové pravidlo = řádek v `ERC_RULES` se zdrojem, háček v `ErcHooks`, pokud je potřeba, a test. M23 přidá napětí, obecný open-drain a plovoucí vstupy.
 
