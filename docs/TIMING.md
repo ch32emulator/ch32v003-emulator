@@ -90,6 +90,12 @@ Označení: `T(případ, N)` = medián (`med`) z řádku `CAL <případ> <konfig
 
 Zdroje publikovaných hodnot: CaiB/CH32V003-Architecture-Exploration `Analysis/InstructionTimingProcess.md` (komprimované ALU 1 takt/instrukci, nekomprimované 5 → 8 a 9 → 16 taktů v sérii, první série odchylka), `examples/function_in_ram/function_in_ram.c:47` (zápis do GPIO ≈ 2 takty), `examples/exti_pin_change_isr/README.md` (latence EXTI 15–29 taktů; použije se v M6).
 
+## Jádro V2C a tabulka `ch32v00x` (M21)
+
+Hlavička tabulky má pole `core` (`V2A`, výchozí u starších tabulek; `V2C`): určuje, které parametry tabulka musí mít. **Tabulka `ch32v00x.timing.json`** (CH32V002 … V007) má všechny parametry V2A a navíc `exec.mul.c32` (`mul`, `mulh`, `mulhsu`, `mulhu`), `fetch.flash.word.l2` a `data.flash.load.l2` (`FLASH_ACTLR.LATENCY` = 2). Všechny hodnoty jsou odhady (`source: estimate`): převzaté z V2A, `mul` = 1 takt, třetí latence o takt víc než druhá (A-051). Struktura modelu se nezměnila (§5.11.4); `MUL` je třída operace s parametrem `exec.mul.c32`.
+
+Kalibrační firmware se překládá i pro CH32V00x (`firmware/build.sh calibration-v00x`, `firmware/prebuilt/calibration-v00x.elf`, verze 1.1.0): přibyl případ `MUL.C32`, na 48 MHz se měří s `LATENCY` 2 (konfigurace `48M.ACTLR2.*`), hlavička protokolu má `target=CH32V00x` a `scripts/calibration-import.mjs` podle ní vybere tabulku. V emulátoru běží jako regresní test (`calibration-v00x.test.ts`, předpověď v `packages/core/test/vectors/emulator-protocol-v00x.log`). Odvození: `exec.mul.c32` = (T64 − T8) / 56 z `MUL.C32` v RAM; `fetch.flash.word.l2` a `data.flash.load.l2` stejně jako `l1` u V003, ze konfigurací `48M.ACTLR2.*`; `l1` a `l0` z `24M.ACTLR1.*` a `24M.ACTLR0.*`. Etapy 2 a 3 pro V00x jsou M24.
+
 ## Rozšíření modelu
 
 Každé rozšíření struktury (§5.11.4) se zapíše sem: jev, měření, nové parametry, a do A-005.

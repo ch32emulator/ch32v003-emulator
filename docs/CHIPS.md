@@ -22,7 +22,7 @@ Schéma a kontrola jsou v `chips/chip.ts` (`validateChip`): **chybějící i nez
 | Sekce | Obsah |
 |---|---|
 | `family` | jméno rodiny |
-| `core` | `name` (`V2A`), `isa` (`base` `rv32e`/`rv32i`, `extensions`), `misa`, `marchid`. Jméno jádra vybírá vygenerovanou horkou smyčku |
+| `core` | `name` (`V2A`, `V2C`), `isa` (`base` `rv32e`/`rv32i`, `extensions`), `misa`, `marchid`. Jméno jádra vybírá vygenerovanou horkou smyčku |
 | `memory` | `flash` (`base`, `alias`, `size`, `pageSize` rychlého a `sectorSize` standardního mazání), `sram` |
 | `regions` | rozsahy sběrnic, které rozlišuje model časování |
 | `interrupts.numbers` | jméno (jako v hlavičce bez `_IRQn`) → číslo |
@@ -34,6 +34,12 @@ Schéma a kontrola jsou v `chips/chip.ts` (`validateChip`): **chybějící i nez
 | `packages`, `parts`, `defaultPart` | pouzdro: číslo vývodu → seznam GPIO (víc GPIO = sdružený vývod) nebo `VDD`/`VSS`; díl → pouzdro |
 
 **Periferie:** `type` (vybírá třídu v `peripherals/`), `name`, `key` (klíč stavu ve snímku), `base`, `size`, `variant` (rozdíly uvnitř typu), `irq` (požadavek → jméno přerušení), `clock` a `reset` (sběrnice a bit v RCC), `remap` (bity `AFIO_PCFR1`, které tvoří číslo mapování, od nejnižšího), `pins` (signál → pin pro každé mapování), `dma` (požadavek → kanál od 1), `params` (čísla: počet kanálů DMA, bity ADC, pořadí časovače `unit`, kód portu v `EXTICR`).
+
+## Rodina v jednom souboru: `dies` (M21)
+
+Soubor popisu může mít nejvyšší klíč `dies`: jméno die → jen to, co je vlastní (`memory`, `ports`, `signals`, `electrical`, `clock`, `timingTable`, `defaultPart`, povinně `ref`). Zbytek souboru je společný základ (u `ch32v00x.chip.json` die CH32V002). `splitDies` z něj udělá jeden běžný popis na die (`family` = jméno die); `chips/index.ts` je pak ověří stejným `validateChip`. Periferie a pouzdra s polem `dies: ["CH32V005", …]` patří jen uvedeným die; pouzdro, které se u jednotlivých die liší, se píše vícekrát s klíčem `TSSOP20@CH32V002,CH32V004` (za `@` jsou die, jméno pouzdra je před ním). Díl uvádí `die`. Pole `supported: false` u periferie říká, že ji popis zná, ale build ji ještě neemuluje: v mapě je (`Unsupported`), přístup je varování `W-UNSUPPORTED` (čte 0) nebo v přísném režimu access fault.
+
+Hodnota `variant` říká, ve kterém chování je periferie: `v003` = jako CH32V003, `v00x` = podle RM CH32V00x (RCC, FLASH, AFIO, ADC, PWR, EXTEN); rozdíly jsou v [V00X.md](V00X.md). Parametr `atrlr` u časovače je reset hodnota `ATRLR`.
 
 ## Jak přidat čip
 

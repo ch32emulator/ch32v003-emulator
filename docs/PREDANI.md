@@ -1,3 +1,31 @@
+# Předání práce (F10 rozpracovaná: M21 hotový, další M22)
+
+Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); z F10 na sdílení zatím nic není (přenos jen na pokyn).
+
+## Co M21 přidal (kde to je)
+
+- **Jádro V2C (Zmmul):** `cpu/ops.ts` (`MUL`…`MULHU`, `OP_EXTENSION`, třída `MUL`), `cpu/decode.ts` (přepínač `zmmul`), `cpu/mul.ts` (horní polovina po 16bitových částech), blok `//@isa-begin:zmmul` v šabloně, vygenerované `cpuDispatch*V2C.ts` (po změně šablony `node scripts/gen-dispatch.mjs`; V2A soubory se nezměnily). `Cpu.zmmul` z `core.extensions`; disassembler bere `zmmul`.
+- **Tabulky časování podle jádra:** `header.core` (`V2A` výchozí, `V2C`), parametry s `core` v `timing/params.ts`, `paramsOfCore`; tabulka `ch32v00x.timing.json` (odhady, A-051).
+- **Popis rodiny:** `chips/ch32v00x.chip.json` (jeden soubor, šest die přes `dies`, `splitDies` v `chips/chip.ts`, klíče pouzder `name@die,die`), vygenerovaný jednorázově ze skriptu z RM tabulek (skript v repu není, soubor se dál upravuje ručně). Periferie `supported: false` (USART2, TIM3, OPA) dostanou `Unsupported`. Varianta `v00x` je v RCC, FLASH, AFIO, ADC, PWR, EXTEN (a parametr `atrlr` časovače). GPIOB je plná instance od M21.
+- **Firmware:** `firmware/build.sh x00x` (`x00x_<příklad>_<díl>.elf`), `calibration-v00x.elf` (případ `MUL.C32`, `LATENCY` 2, `target=CH32V00x` v hlavičce protokolu; importér podle toho vybírá tabulku).
+- **Testy:** `zmmul`, `chips-v00x`, `v00x-examples` (`blink`, `adc_polled` na V002 a V006), `calibration-v00x` (předpověď `vectors/emulator-protocol-v00x.log`), `timing`, `ops-literals`.
+- **Dokumenty:** [V00X.md](V00X.md), A-050…A-054, Q-020, EXAMPLES.md (oddíl `examples_x00x`), TIMING.md, CHIPS.md.
+
+## Pasti M21
+
+- Panely registrů pro AFIO, ADC, FLASH, PWR se u čipů `v00x` neukazují (mapy v `regmap.ts` mají `variant: 'v003'`): mapy V00x doplň v M22.
+- Dispatch benchmark: V2A smyčka je bajt po bajtu stejná jako v M20.
+- `ch32v00x.chip.json` už nemá generátor: změny dělej přímo v něm (a spusť `chips-v00x.test.ts`).
+- `W-UNSUPPORTED` je varování po periferii (`warnAbout`), ne po instrukci.
+
+## Pro M22
+
+- USART2: `Usart` má 5 druhů událostí s pevnými čísly (`USART_*`); druhá instance potřebuje vlastní `EventKind` (nová čísla od 32, nikdy nepřečíslovat) nebo druh podle instance; v `Machine` je `usart` jedno pole.
+- TIM3 je „streamlined timer“ (RM kap. 13): `CTLR` +0, `DMAINTENR` +4, `CNT` +8, `ATRLR` +0xC (reset 0xFFFF), `CH1CVR`…`CH4CVR` +0x10…0x1C; jen DMA (CH3 → kanál 1, CH4 → kanál 4) a spouštění ADC (JEXTSEL 100, 101); bez pinů a bez přerušení. TKEY: zápis do adresy `IDATAR1` (0x3C) = `TKEY_CHG`, zápis do `RDATAR` (0x4C) = `TKEY_DISCHG` a start převodu.
+- OPA (RM kap. 17): `CFGR1` +0, `CTLR1` +4 (reset 0x800C0736), `CFGR2` +8, `CTLR2` +0xC (reset 0x80000078), `OPA_KEY`, `CMP_KEY`, `POLL_KEY` +0x10, +0x14, +0x18.
+
+---
+
 # Předání práce (po F9: M19 a M20 hotové; další je F10 / M21)
 
 Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompaktní kontrolní body) a **`m20`** (popis čipu, pouzdra, ERC). Ani jeden milník nemá v zadání ruční ověření; UI M20 je ověřené v prohlížeči (`?mock&demo=j4m6`) a testem v Electronu pod `xvfb`. Na sdílení zatím není nic z F9 (přenos jen na pokyn). Následuje **F10** (`faze/F10-ch32v00x.md`, M21 jádro V2C), zahájit až na pokyn zadavatele.

@@ -378,3 +378,38 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** Datasheet 1.4.16: debug funkce pinu je po zapnutí i resetu zapnutá; RM 7.3.2.1: `SWCFG` = 100 ji vypne a pin je GPIO. Jak se PD1 chová jako GPIO při zapnutém SDI a jak spojení ruší jiný výstup na stejném vývodu, zdroje neuvádějí.
 - **Ověření na HW:** `HWCHECK.PACKAGE` (M16, potřebuje CH32V003J4M6): úroveň PD1 a PD5 při buzení PD4; připojení `minichlink` při trvalém výstupu na PD4.
 - **Výsledek ověření:** zatím jen testy modelu (`packages.test.ts`).
+
+### A-050: Jádro V2C: identita, XW, dělení (M21)
+- **Popis:** RM CH32V00x říká jen „RV32EmC“ a že „m“ je podmnožina násobení; neuvádí `misa`, `marchid`, jestli jádro dekóduje rozšíření XW (komprimované load/store, A-023) ani co dělá `div`.
+- **Zvolené chování:** `marchid` = 0xDC68D843 (QingKe V2 manual 7.2: kód verze C = 3 místo A = 1 u V2A), `misa` = 0x40801014 (`E`, `C`, **`M`** = bit 12, MXL = 1; 0x40800014 u V2A). **XW se dekóduje i na V2C** (ZADANI.md 5.6: jádro V2C = V2A + násobení). `mul`, `mulh`, `mulhsu`, `mulhu` jsou legální, **`div`, `divu`, `rem`, `remu` jsou nelegální** (výjimka 2, `mtval` = bity instrukce); `mul*` na V2A nelegální. ELF s `zmmul` na V2A: varování při načtení a výjimka 2 při vykonání (`loader/elf.ts`).
+- **Zdroj nejistoty:** `misa`, `marchid`: odvozeno ze vzoru V2A, žádný zdroj je neuvádí; XW na V2C: není v RM; `div*`: RM říká „multiplication subset“, `ch32fun` překládá s `zmmul`.
+- **Ověření na HW:** `HWCHECK.V2C` (čip CH32V00x): čtení `misa`, `marchid`; jedna instrukce XW (`c.lbu`); `div` s ověřením výjimky 2.
+- **Výsledek ověření:** neověřeno (zadavatel nemá CH32V00x)
+
+### A-051: Časování jádra V2C (M21)
+- **Popis:** Nikdo nezměřil cykly instrukcí jádra V2C ani flash s latencí 2. Zdroje (CaiB) měřily jen CH32V003.
+- **Zvolené chování:** Tabulka `ch32v00x.timing.json` (hlavička `core: "V2C"`) obsahuje **hodnoty tabulky V2A převzaté jako odhady** (`source: estimate`, zdůvodnění s původním zdrojem) a tři parametry navíc: `exec.mul.c32` = 1 (násobení jako ALU, jednocyklové násobičky odhad), `fetch.flash.word.l2` = 3 a `data.flash.load.l2` = 3 (podle vzoru l0 = 1, l1 = 2: jeden cyklus navíc). Struktura modelu se nemění (ZADANI.md 5.11.4).
+- **Zdroj nejistoty:** žádný zdroj; ch32fun volí LATENCY 2 nad 25 MHz („per TRM“, `ch32fun.c:1988`).
+- **Ověření na HW:** `CAL.MUL.C32`, `CAL.FETCH.L2`, `CAL.LOAD.FLASH.L2` na čipu CH32V00x (M24, `emu calibrate`); regresní test `calibration-v00x.elf` v emulátoru.
+- **Výsledek ověření:** neověřeno (zadavatel nemá CH32V00x)
+
+### A-052: ADC CH32V00x: 12 bitů, doby převodu, start převodu (M21)
+- **Popis:** RM CH32V00x kap. 9 dává registry a časy, ale neurčuje zaokrouhlení kódu, přesný okamžik odběru napětí, výstup kanálu 9 (OPA) bez emulace OPA, chování `ADON` = 1 u zapnutého ADC při změně jiných bitů, ani analogové hlídače 1 a 2.
+- **Zvolené chování:** Kód = `round(V / VDD · 4095)` (jako A-024). Převod trvá (vzorkování + 12,5) taktů ADC (RM 9.2.2); vzorkování podle `ADC_CTLR3.ADC_LP` (reset 1: 3,5 / 7,5 / 13,5 / 28,5 / 41,5 / 55,5 / 71,5 / 239,5; 0: 3,5 / 7,5 / 11,5 / 19,5 / 35,5 / 55,5 / 71,5 / 239,5); napětí se odebírá na konci vzorkování. Zarovnání doleva `<< 4`. Kanál 9 = výstup OPA čte do M22 0 V. `CTLR3`, `WDTR1`, `WDTR2`, `CTLR1.BUFEN/TKITUNE/TKENABLE`, `CTLR2.TGREGU/TGINJE` se ukládají bez účinku (analogové hlídače 1 a 2 a hlídání skenu `AWD_SCAN` se nemodelují, `AWDx_RES` se nenastaví). Zápis `ADON` = 1 do zapnutého ADC startuje převod jako u V003 (A-024), **i když se změní jiný bit** (RM: „a new conversion will not be started“, Q-020).
+- **Zdroj nejistoty:** RM 9.2.2, 9.3; příklad `examples_x00x/adc_polled` zapisuje `CTLR2 |= 0x10` a čeká na `EOC`.
+- **Ověření na HW:** `HWCHECK.ADC_V00X` (čip CH32V00x): kód vstupu, doba převodu při `ADC_LP` = 0 a 1, start zápisem `ADON` = 1 se změnou jiného bitu.
+- **Výsledek ověření:** neověřeno (zadavatel nemá CH32V00x)
+
+### A-053: Ostatní registry CH32V00x: RCC, FLASH, PWR, EXTEN, TIM (M21)
+- **Popis:** RM CH32V00x popisuje registry sdílených periferií, ale neurčuje účinek nových bitů a neřeší, co se stane s hodnotami mimo tabulky.
+- **Zvolené chování:** **RCC**: reset `CTLR` 0x0050XX83, `HBPCENR` 4; `HSE_SI`, `HSE_LP`, `SYSCM_EN`, `HSI_LP`, `ADC_CLK_ADJ` se ukládají bez účinku; `ADC_CLK_MODE` = 1 → ADCCLK = HCLK. **FLASH**: `LATENCY` 0, 1, 2 platné, 3 varování `W-FLASH-LATENCY`; stránka rychlého programování 256 B (z popisu čipu), mazání 1 KB, `BER32` maže 32 KB od 0x08000000 (nebo celou flash, je-li menší); `FLASH_WPR` jeden bit = 2 KB. **PWR**: `CTLR` reset 0x408, `PLS` [6:5] se čtyřmi prahy; `FLASH_LP`, `LDO_MODE` se ukládají. **EXTEN**: reset 0x40. **TIM1, TIM2**: `ATRLR` reset 0xFFFF; TIM2 `DTCR` a doplňkové výstupy `CH1N`/`CH2N` se do M22 nemodelují. **GPIOB** je plná instance `Gpio` již od M21 (potřebují ji přemapování); **USART2, TIM3, OPA/CMP** jsou v popisu `supported: false`: přístup je varování `W-UNSUPPORTED` (čte 0), v přísném režimu access fault.
+- **Zdroj nejistoty:** RM CH32V00x 2.4, 3.4, 7.3, 11.4, 12.4, 18.3, 20; `ch32x00xhw.h`.
+- **Ověření na HW:** `HWCHECK.V00X_REGS` (čip CH32V00x): čtení resetových hodnot po resetu, zápis `LATENCY` = 3, `BER32`, zápis `WPR` po resetu.
+- **Výsledek ověření:** neověřeno (zadavatel nemá CH32V00x)
+
+### A-054: Přemapování na pin, který die nemá (M21)
+- **Popis:** Tabulky 7-8 až 7-13 RM CH32V00x platí pro celou rodinu a odkazují i na piny PA0, PA3…PA7, PB0…PB6, které die CH32V002 a CH32V004 nemají (jen PA1, PA2, PC, PD); datasheet tyto kódy u V002/V004 nejmenuje. Vyhrazené kódy (TIM1 10–15, SPI a USART2 111, I2C 1xx = jeden kód) RM nepopisuje.
+- **Zvolené chování:** Signál zůstane na pinu **výchozího mapování** (kód 0), když vybrané mapování nemá na tomto die pin; vyhrazené kódy jsou výchozí mapování. Firmware to u skutečného čipu nepoužívá (pin neexistuje).
+- **Zdroj nejistoty:** RM 7.2.11, 7.3.2.2.
+- **Ověření na HW:** bez ověření (nesmysl na hardwaru, jen aby model nespadl).
+- **Výsledek ověření:** bez vazby na HW

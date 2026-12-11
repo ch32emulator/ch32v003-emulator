@@ -204,6 +204,17 @@ Volba: 256 B. Menší stránka ušetří u spících desek asi čtvrtinu, ale zd
 
 `bench:board causal`: všechny scénáře v rozptylu (`uart_ping` 1,24 → 1,62×, `blink` 1 čip 0,36 → 0,40×, 20 spících čipů 8,2 → 7,6×).
 
+## M21: jádro V2C (Zmmul)
+
+Srovnání `m20` → M21 (`pnpm --filter @ch32v003/core bench`, 2026-12-11, týž stroj, jeden pár měření střídavě, ostatní procesy vypnuté): **CH32V003 bez zhoršení.** Vygenerované soubory horké smyčky V2A (`cpuDispatchFast.ts`, `cpuDispatchCal.ts`) jsou **bajt po bajtu stejné jako v M20**, V2C má vlastní dvojici (`cpuDispatchFastV2C.ts`, `cpuDispatchCalV2C.ts`) s `case 51…54`.
+
+| MIPS (dispatch, nejlepší ze 3 běhů) | M20 | M21 |
+|---|---|---|
+| instrukční model, 32 bit / RVC | 62 / 64 | 61 / 61 |
+| kalibrovaný model, 32 bit / RVC | 25 / 27 | 24 / 28 |
+
+Rozdíly jsou v rozptylu měření (stejné číslo se mezi běhy liší o 5 %). Dekodér má jeden parametr navíc (`zmmul`), který se vyhodnotí jen v 32bitové větvi `funct7 = 1`.
+
 ## M20: čip sestavený z popisu
 
 Srovnání `m19` → M20, střídavě na stejném stroji (2026-12-07). Velikosti flash a SRAM jsou nově hodnoty za běhu (dřív konstanty v kódu), báze pamětí vkládá generátor horké smyčky.

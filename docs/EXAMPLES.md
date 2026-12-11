@@ -70,3 +70,16 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `spi_slave` | M13 | auto | `spi.test.ts`: protistrana = skriptovaný master (`spi-master`, protokol z README) i druhý čip (`multi/spi_master_slave`), odpověď `xx yy BE EF`, kauzální = lockstep |
 | `dma_spi` | M13 | auto | `spi.test.ts`: vysílání přes DMA kanál 3, obecné SPI zařízení dostane `00 01 … 07` (registry 0..6 = 1..7) |
 | (vlastní) `i2c_sensor_read`, `i2c_eeprom`, `multi/i2c_master_slave` | M13 | auto | `i2c.test.ts`; 1 master a 10 slave: `apps/cli` test s `docs/boards/i2c-bus.gen.mjs` |
+
+## Příklady `examples_x00x` (rodina CH32V00x, F10)
+
+`firmware/build.sh x00x` je překládá pro CH32V002 (16 KB / 4 KB) a CH32V006 (62 KB / 8 KB), `dual_usart` jen pro CH32V006 (USART2). ELF jsou `firmware/prebuilt/x00x_<příklad>_<díl>.elf`. Poznámky o rozdílech proti CH32V003: [V00X.md](V00X.md).
+
+| Příklad | Milník | Stav | Poznámka |
+|---|---|---|---|
+| `blink` | M21 | auto | `v00x-examples.test.ts`: CH32V002F4P6 i CH32V006F8P7, PD0/PD4/PD6/PC0 se přepínají společně s periodou 250 ms (historie sítě), ELF `rv32e_c_zmmul` se načte bez varování; na CH32V003 stejný ELF varuje (`Tag_RISCV_arch`) |
+| `adc_polled` | M21 | auto | tamtéž: kód 12 bitů napětí na PD4 (kanál 7) na obou dílech, změna napětí z UI se projeví v dalších řádcích; start převodu zápisem `CTLR2 |= 0x10` (Q-020, A-052) |
+| `dual_usart` | M22 | čeká na M22 | potřebuje USART2 (zatím `supported: false`) |
+| `pvd_voltage_detector` | M22 | čeká na M22 | PWR s `PLS` o dvou bitech je v M21, příklad se ověří spolu s ostatními v M22 |
+| `standby_autowake` | M22 | čeká na M22 | stejný PWR a EXTI jako u CH32V003 (A-046), ověří se v M22 |
+| (vlastní) `calibration` pro CH32V00x | M21 | auto | `calibration-v00x.test.ts`: případ `MUL.C32`, konfigurace s `LATENCY` 0, 1, 2, protokol = předpověď tabulky `ch32v00x`; měření na čipu: M24 |
