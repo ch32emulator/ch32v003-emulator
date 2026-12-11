@@ -174,6 +174,15 @@ export class NetSet {
     return (this.read(net, t, index, seq) & 1) !== 0 ? vdd : 0;
   }
 
+  /** τ (HBCLK cycles) of the touch pad on `net` at board time `t` (`TouchPad`, the touch key unit of the ADC, A-055), null: no touch pad on the net. */
+  touchTauCycles(net: Net, t: number): number | null {
+    for (const d of net.drivers) {
+      const a = d as { tauAt?: (t: number) => number };
+      if (a.tauAt !== undefined) return a.tauAt(t);
+    }
+    return null;
+  }
+
   /**
    * Level (0/1) of `net` just before time `t`: what a reader with the smallest key at `t` sees (all changes with time < t).
    */

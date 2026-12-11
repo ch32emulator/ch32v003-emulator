@@ -86,6 +86,20 @@ const open = usePanelOpen('board');
           />
           <span class="mono small" data-testid="analog-volts">{{ Number(c.props['volts']).toFixed(2) }} V</span>
         </template>
+        <template v-else-if="c.type === 'touch-pad'">
+          <button
+            type="button"
+            class="push"
+            :class="{ on: c.props['touched'] === true }"
+            data-testid="touch-pad"
+            @mousedown="emu.setTouch(c.id, true)"
+            @mouseup="emu.setTouch(c.id, false)"
+            @mouseleave="c.props['touched'] === true && emu.setTouch(c.id, false)"
+          >
+            {{ c.props['touched'] === true ? 'touched' : 'touch' }}
+          </button>
+          <label class="small"><input type="checkbox" :checked="c.props['touched'] === true" @change="emu.setTouch(c.id, ($event.target as HTMLInputElement).checked)" /> hold</label>
+        </template>
         <template v-else-if="c.type === 'ssd1306-i2c' || c.type === 'ssd1306-spi'">
           <OledDisplay :pixels="String(c.props['pixels'] ?? '')" :width="Number(c.props['width'] ?? 128)" :height="Number(c.props['height'] ?? 64)" :on="c.props['on'] === true" :contrast="Number(c.props['contrast'] ?? 127)" />
         </template>

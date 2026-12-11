@@ -135,6 +135,10 @@ export class BoardController {
         b.setAnalog(c.componentId, c.volts);
         this.publishPins();
         break;
+      case 'setTouch':
+        b.setTouch(c.componentId, c.touched);
+        this.publishPins();
+        break;
       case 'setDeviceValue':
         b.setDeviceValue(c.componentId, c.name, c.value);
         this.publishPins();

@@ -23,6 +23,10 @@ export class Exten extends Peripheral32 {
   }
 
   private ctr = 0;
+  /** EXTEN_CTR (the bits of the OPA of the CH32V003 are read from it, `ExtenOpa`). */
+  get value(): number {
+    return this.ctr >>> 0;
+  }
   peek32(off: number): number {
     return off === 0 ? this.ctr >>> 0 : 0;
   }

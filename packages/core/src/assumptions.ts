@@ -62,6 +62,9 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-052', title: 'ADC of the CH32V00x: round(V / VDD · 4095), (sampling + 12.5) ADC cycles, ADC_LP sampling times, channel 9 = OPA (0 V), ADON = 1 starts a conversion even when other bits change', hwCase: 'HWCHECK.ADC_V00X (needs a CH32V00x)' },
   { id: 'A-053', title: 'Other registers of the CH32V00x: RCC / PWR / EXTEN reset values, flash latency 2, 256 B pages, BER32, WPR = 2 KB, ATRLR reset 0xFFFF; peripherals not emulated yet warn', hwCase: 'HWCHECK.V00X_REGS (needs a CH32V00x)' },
   { id: 'A-054', title: 'A remapping to a pin the die does not have (CH32V002, CH32V004) and a reserved code keep the default mapping', hwCase: 'none (not on hardware)' },
+  { id: 'A-055', title: 'Touch key unit: the pad is an RC element, V = VDD · tCHG / (tCHG + τ) with τ = 30 cycles untouched, 90 touched; TKEY_DISCHG starts the conversion', hwCase: 'HWCHECK.TKEY (needs a CH32V006)' },
+  { id: 'A-056', title: 'TIM3 (streamlined timer): counts HCLK, matches of CH1/CH2 trigger the ADC, CH3/CH4 request the DMA, no slave modes', hwCase: 'HWCHECK.TIM3 (needs a CH32V006)' },
+  { id: 'A-057', title: 'OPA, CMP1 and CMP2 as ideal elements (PGA gain, follower or open loop, VBCMP, hysteresis ±24 mV); OPA of the CH32V003 (EXTEN_CTR)', hwCase: 'HWCHECK.OPA (needs a CH32V006 / V007)' },
   { id: 'A-043', title: 'I2C / SPI device models: hold time, reaction 1 ns, 24C02 write committed at STOP, SSD1306 subset (no scrolling)', hwCase: 'HWCHECK.I2C_DEVICES (M16)' },
 ];
 

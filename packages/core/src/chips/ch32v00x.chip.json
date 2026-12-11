@@ -1632,8 +1632,10 @@
         "TX": 5,
         "RX": 7
       },
-      "supported": false,
-      "ref": "ch32x00xhw.h:663; RM CH32V00x chapter 14 (USART2); remap RM 7.3.2.2 USART2_RM, table 7-11 (code 111 reserved: default mapping; the text of 101 names RTS/PA11, the table PA1: the table is followed); DMA RM table 8-2; clock RM 3.4.7 USART2EN; arrives with M22",
+      "params": {
+        "instance": 1
+      },
+      "ref": "ch32x00xhw.h:663; RM CH32V00x chapter 14 (USART2); remap RM 7.3.2.2 USART2_RM, table 7-11 (code 111 reserved: default mapping; the text of 101 names RTS/PA11, the table PA1: the table is followed); DMA RM table 8-2; clock RM 3.4.7 USART2EN",
       "dies": [
         "CH32V005",
         "CH32V006",
@@ -1642,7 +1644,7 @@
       ]
     },
     {
-      "type": "tim",
+      "type": "sltm",
       "name": "TIM3",
       "key": "tim3",
       "base": "0x40000800",
@@ -1663,8 +1665,7 @@
         "CC3": 1,
         "CC4": 4
       },
-      "supported": false,
-      "ref": "ch32x00xhw.h:660; RM CH32V00x chapter 13 (TIM3, streamlined timer: no interrupt); DMA RM table 8-2 note (2) (CH3 -> channel 1, CH4 -> channel 4); clock and reset RM 3.4.8, 3.4.5; arrives with M22",
+      "ref": "ch32x00xhw.h:660; RM CH32V00x chapter 13 (TIM3, streamlined timer: no interrupt); DMA RM table 8-2 note (2) (CH3 -> channel 1, CH4 -> channel 4); clock and reset RM 3.4.8, 3.4.5",
       "dies": [
         "CH32V006",
         "CH32V006F4",
@@ -1681,11 +1682,30 @@
       "irq": {
         "GLOBAL": "OPCM"
       },
-      "supported": false,
-      "ref": "ch32x00xhw.h:690; RM CH32V00x chapter 17 (OPA of CH32V005 / 006 / 007, without polling on the CH32V005; CH32V007 also CMP1 / CMP2); arrives with M22",
+      "params": {
+        "cmp1": 0
+      },
+      "ref": "ch32x00xhw.h:690; RM CH32V00x chapter 17 (OPA of CH32V005 / 006 / 007, without polling on the CH32V005; CMP1 only on the CH32V007); ideal elements, A-057",
       "dies": [
         "CH32V005",
-        "CH32V006",
+        "CH32V006"
+      ]
+    },
+    {
+      "type": "opa",
+      "name": "OPA",
+      "key": "opa",
+      "base": "0x40024000",
+      "size": 1024,
+      "variant": "opa",
+      "irq": {
+        "GLOBAL": "OPCM"
+      },
+      "params": {
+        "cmp1": 1
+      },
+      "ref": "ch32x00xhw.h:690; RM CH32V00x chapter 17 (OPA of CH32V005 / 006 / 007, without polling on the CH32V005; CMP1 only on the CH32V007); ideal elements, A-057",
+      "dies": [
         "CH32V007"
       ]
     }

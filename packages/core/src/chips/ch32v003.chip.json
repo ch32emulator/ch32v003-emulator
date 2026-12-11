@@ -108,7 +108,7 @@
       "variant": "v003",
       "ref": "ch32v003hw.h:4332-4334 (DMDATA0/1, DMSTATUS_SENTINEL); debug manual: hartinfo.dataaddr = 0x0f4"
     },
-    {"type": "exten", "name": "EXTEN", "key": "exten", "base": "0x40023800", "size": 1024, "variant": "v003", "ref": "ch32v003hw.h:566"},
+    {"type": "exten", "name": "EXTEN", "key": "exten", "base": "0x40023800", "size": 1024, "variant": "v003", "params": {"opa": 1}, "ref": "ch32v003hw.h:566, 2479-2481 (OPA_EN, OPA_NSEL, OPA_PSEL); TRM chapter 17"},
     {"type": "esig", "name": "ESIG", "key": "esig", "base": "0x1ffff7e0", "size": 32, "variant": "v003", "ref": "ch32v003hw.h:563, 197-211"},
     {
       "type": "afio",

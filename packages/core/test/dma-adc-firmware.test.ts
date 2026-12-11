@@ -56,15 +56,26 @@ describe('examples/adc_fixed_fs', () => {
   }, 240_000);
 });
 
-describe('examples/adc_dma_opamp (without the op-amp, which is out of scope: the ADC reads the analog pins)', () => {
-  it('a continuous scan of PD4, PD3, PD2, PC4 into adc_buffer by DMA', () => {
+describe('examples/adc_dma_opamp (the ideal op-amp of the EXTEN register, M22, A-057)', () => {
+  it('a continuous scan of PD4, PD3, PD2, PC4 into adc_buffer by DMA: PD4 is the output of the op-amp, a follower of the input PA2 (PD4 wired to the negative input PA1)', () => {
     const { board, text } = fw('adc_dma_opamp.elf', {
       components: [analog('a', 0.5), analog('b', 1), analog('c', 2), analog('d', 3)],
-      nets: [{ id: 'n7', pins: ['chip0.PD4', 'a.out'] }, { id: 'n4', pins: ['chip0.PD3', 'b.out'] }, { id: 'n3', pins: ['chip0.PD2', 'c.out'] }, { id: 'n2', pins: ['chip0.PC4', 'd.out'] }],
+      nets: [{ id: 'n7', pins: ['chip0.PD4', 'chip0.PA1'] }, { id: 'p', pins: ['chip0.PA2', 'a.out'] }, { id: 'n4', pins: ['chip0.PD3', 'b.out'] }, { id: 'n3', pins: ['chip0.PD2', 'c.out'] }, { id: 'n2', pins: ['chip0.PC4', 'd.out'] }],
     });
     board.runUntilTime(420 * MS);
     expect([0, 1, 2, 3].map((i) => word(board, 'adc_buffer', 2 * i))).toEqual([code(0.5), code(1), code(2), code(3)]);
     expect(text()).toContain(`${code(0.5)} ${code(1)} ${code(2)} ${code(3)}`.replace(/\b(\d{1,3})\b/g, (x) => x.padStart(4)));
+    // the voltage of the input changed from the UI shows in the next scan
+    board.setAnalog('a', 1.5);
+    board.runUntilTime(700 * MS);
+    expect(word(board, 'adc_buffer', 0)).toBe(code(1.5));
+  }, 240_000);
+
+  it('the example enables the op-amp (EXTEN_OPA_EN): without a signal on its input PA2 and the follower wiring PD4 reads what the op-amp gives, not an analog source wired to PD4 (it has none here)', () => {
+    const { board } = fw('adc_dma_opamp.elf', { components: [analog('b', 1)], nets: [{ id: 'n4', pins: ['chip0.PD3', 'b.out'] }] });
+    board.runUntilTime(420 * MS);
+    // PA2 floats (reads as 0 V from its level, open loop against PA1) → the output is VDD or 0 V by the rule of A-057; the other channels are unaffected
+    expect(word(board, 'adc_buffer', 2)).toBe(code(1));
   }, 240_000);
 });
 

@@ -1,7 +1,13 @@
 // M21 (faze/F10): the descriptions of the CH32V00x family (chips/ch32v00x.chip.json, one file with a description per die): memory, interrupts and bases against the headers of ch32fun,
 // the parts and packages against the datasheets, the remapping against RM CH32V00x 7.2.11, a Machine for every part, peripherals that are listed but not emulated yet.
 import { describe, expect, it } from 'vitest';
-import { CHIPS, partNames, partOf } from '../src/chips';
+import { WarningLog } from '../src/assumptions';
+import { BusStatus } from '../src/bus/bus';
+import { CHIPS, partNames, partOf, validateChip } from '../src/chips';
+import { splitDies } from '../src/chips/chip';
+import ch32v00xRaw from '../src/chips/ch32v00x.chip.json';
+import type { ChipContext } from '../src/peripherals/context';
+import { Unsupported } from '../src/peripherals/unsupported';
 import { Machine } from '../src/machine';
 import f002 from './vectors/ch32fun-ch32v002.json';
 import f004 from './vectors/ch32fun-ch32v004.json';
@@ -150,22 +156,43 @@ describe('a Machine of every part', () => {
   });
 });
 
-describe('peripherals that are listed but not emulated yet (§8.8)', () => {
-  it('USART2, TIM3 and OPA: tolerant mode warns and reads 0, strict mode makes an access fault', () => {
-    const m = new Machine({ part: 'CH32V006F8P7' });
-    m.bus.write(0x40004400 + 8, 4, 0x1234);
-    expect(m.bus.read(0x40004400 + 8, 4)).toBe(0);
-    expect(m.bus.read(0x40000800, 4)).toBe(0);
-    expect(m.bus.read(0x40024000, 4)).toBe(0);
-    const ids = m.warnings.saveState().filter((w) => w.id === 'W-UNSUPPORTED');
-    expect(ids.map((w) => w.subject).sort()).toEqual(['OPA', 'TIM3', 'USART2']);
-    expect(ids.find((w) => w.subject === 'USART2')!.message).toContain('USART2');
-    const strict = new Machine({ part: 'CH32V006F8P7', strict: true });
-    strict.bus.read(0x40004400, 4);
-    expect(strict.bus.status).not.toBe(0);
+describe('peripherals that are listed but not emulated (supported: false, §8.8)', () => {
+  const def = { type: 'x', name: 'PERIPH', key: 'periph', base: 0x40004400, size: 1024, variant: 'v', irq: {}, clock: null, reset: null, remap: [], pins: {}, dma: {}, params: {}, supported: false } as const;
+  const make = (strict: boolean) => {
+    const warnings = new WarningLog();
+    const bus = { status: 0 };
+    const ctx = { warnings, strict, chipId: 'chip0', cpu: { pc: 0x100 }, bus } as unknown as ChipContext;
+    return { unit: new Unsupported(ctx, def), warnings, bus };
+  };
+
+  it('tolerant mode: a warning per peripheral (W-UNSUPPORTED), reads give 0, writes change nothing', () => {
+    const { unit, warnings, bus } = make(false);
+    unit.write32(8, 0x1234);
+    expect(unit.read32(8)).toBe(0);
+    expect(unit.peek32(8)).toBe(0);
+    const w = warnings.saveState().filter((x) => x.id === 'W-UNSUPPORTED');
+    expect(w).toHaveLength(1);
+    expect(w[0]!.subject).toBe('PERIPH');
+    expect(w[0]!.count).toBe(2);
+    expect(bus.status).toBe(0);
   });
 
-  it('the dies that do not have them do not map them', () => {
+  it('strict mode: an access fault', () => {
+    const { unit, bus } = make(true);
+    unit.read32(0);
+    expect(bus.status).toBe(BusStatus.FAULT);
+  });
+
+  it('the description format knows the flag (default: supported)', () => {
+    expect(die('CH32V006').peripherals.every((p) => p.supported)).toBe(true);
+    const raw = JSON.parse(JSON.stringify(ch32v00xRaw)) as { peripherals: Array<{ name: string; supported?: boolean }> };
+    expect(raw.peripherals.length).toBeGreaterThan(10);
+    const d = splitDies(raw)[0] as { peripherals: Array<{ name: string; supported?: boolean }> };
+    d.peripherals.find((p) => p.name === 'DMA1')!.supported = false;
+    expect(validateChip(d).peripherals.find((p) => p.name === 'DMA1')!.supported).toBe(false);
+  });
+
+  it('a die without USART2, TIM3 and OPA does not map them', () => {
     const m = new Machine({ part: 'CH32V002F4P6' });
     m.bus.read(0x40004400, 4);
     expect(m.warnings.saveState().some((w) => w.id === 'W-UNSUPPORTED')).toBe(false);

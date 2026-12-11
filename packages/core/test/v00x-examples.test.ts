@@ -54,3 +54,37 @@ describe('the architecture tag of an ELF against the core (§5.13.2)', () => {
     expect(w.some((m) => m.includes('"zmmul"') && m.includes('V2A'))).toBe(true);
   });
 });
+
+describe.each(PARTS)('examples_x00x/pvd_voltage_detector on the %s (PLS of two bits: 1.86 / 2.22 / 2.42 / 2.64 V, RM 2.4.1)', (part, suffix) => {
+  it('PVD_init(1): "Status: Normal" at 3.3 V, "BELOW THRESHOLD!" when VDD falls under 2.21 V, "Normal" again above 2.22 V', () => {
+    const { board, text } = fw(`x00x_pvd_voltage_detector_${suffix}.elf`, { chip: { part } });
+    board.runUntilTime(1500 * MS);
+    expect(text()).toContain('~PVD Voltage Detector Example~');
+    const status = (): string => text().trim().split(/\n/).filter((l) => l.startsWith('Status:')).slice(-1)[0]!;
+    expect(status()).toBe('Status: Normal');
+    expect(text()).toContain('Threshold: 2.3VV'); // (sic: the example prints V twice) PLS = 1
+    board.setChipVdd('chip0', 2.0);
+    board.runUntilTime(3000 * MS);
+    expect(status()).toBe('Status: BELOW THRESHOLD!');
+    board.setChipVdd('chip0', 2.215); // between the falling (2.21) and the rising (2.22) threshold: the hysteresis keeps it low
+    board.runUntilTime(4500 * MS);
+    expect(status()).toBe('Status: BELOW THRESHOLD!');
+    board.setChipVdd('chip0', 3.3);
+    board.runUntilTime(6000 * MS);
+    expect(status()).toBe('Status: Normal');
+  }, 240_000);
+});
+
+describe.each(PARTS)('examples_x00x/standby_autowake_fast on the %s (standby, AWU event on EXTI line 9)', (part, suffix) => {
+  it('the chip sleeps in standby and wakes every 32.8 ms (prescaler 64, window 63) with "awake, n"', () => {
+    const { board, text } = fw(`x00x_standby_autowake_fast_${suffix}.elf`, { chip: { part, clock: { hseAvailable: false } } });
+    board.runUntilTime(100 * MS);
+    expect(text()).toContain('entering sleep loop');
+    expect((text().match(/awake, \d+/g) ?? []).length).toBe(2);
+    board.runUntilTime(400 * MS);
+    const t = text();
+    expect((t.match(/awake, \d+/g) ?? []).length).toBeGreaterThanOrEqual(10);
+    expect(t).toMatch(/awake, 0[\s\S]*awake, 1[\s\S]*awake, 2/);
+    expect(board.warnings().filter((w) => w.id !== 'W-PWR-STANDBY').map((w) => w.id)).toEqual([]);
+  }, 240_000);
+});

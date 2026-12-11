@@ -26,7 +26,7 @@ export class Unsupported extends Peripheral32 {
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
 
-  peek32(): number {
+  peek32(_off?: number): number {
     return 0;
   }
 
@@ -35,7 +35,7 @@ export class Unsupported extends Peripheral32 {
     return 0;
   }
 
-  write32(off: number): void {
+  write32(off: number, _value?: number): void {
     this.touch('write', off);
   }
 

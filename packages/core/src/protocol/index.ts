@@ -62,6 +62,7 @@ export type EmuCommand =
   // --- pins and components (ZADANI.md §6.3, §6.6, §7.1): inputs from the UI get the nearest batch boundary as their time
   | { readonly type: 'setButton'; readonly componentId: string; readonly pressed: boolean }
   | { readonly type: 'setAnalog'; readonly componentId: string; readonly volts: number }
+  | { readonly type: 'setTouch'; readonly componentId: string; readonly touched: boolean }
   /** A value source of a generic I2C / SPI device (M13). */
   | { readonly type: 'setDeviceValue'; readonly componentId: string; readonly name: string; readonly value: number }
   /** Force a pin from the UI: strong 0 / 1, or `z` to let go. */

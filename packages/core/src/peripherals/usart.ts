@@ -1,4 +1,4 @@
-// USART1 (TRM chapter 12; ZADANI.md §6.4, §8.2). Registers (APB2, 0x40013800): STATR +0 (reset 0xC0), DATAR +4,
+// USART1 and, as a second instance of the same class (`params.instance` = 1, own event kinds), USART2 of the CH32V005 / 006 / 007 (RM CH32V00x chapter 14, M22) (TRM chapter 12; ZADANI.md §6.4, §8.2). Registers (APB2, 0x40013800): STATR +0 (reset 0xC0), DATAR +4,
 // BRR +8, CTLR1 +0xC, CTLR2 +0x10, CTLR3 +0x14, GPR +0x18.
 //
 // Pins (AFIO_PCFR1 USART1_RM1 bit 21, USART1_RM bit 2; TRM 7.3.2.1): remap 0 TX PD5 / RX PD6, 1 PD0 / PD1, 2 PD6 / PD5,
@@ -88,6 +88,12 @@ const enum Rx {
   FRAME = 2,
 }
 
+/** The event kinds of one instance of the USART (USART1, USART2): `params.instance` of the description. */
+const KINDS = [
+  { txBit: EventKind.USART_TX_BIT, txEnd: EventKind.USART_TX_END, rxPlan: EventKind.USART_RX_PLAN, rxDone: EventKind.USART_RX_DONE, rxFlag: EventKind.USART_RX_FLAG },
+  { txBit: EventKind.USART2_TX_BIT, txEnd: EventKind.USART2_TX_END, rxPlan: EventKind.USART2_RX_PLAN, rxDone: EventKind.USART2_RX_DONE, rxFlag: EventKind.USART2_RX_FLAG },
+] as const;
+
 export class Usart extends Peripheral32 implements SensitiveSource {
   readonly name: string;
   readonly base: number;
@@ -124,6 +130,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   private idleDeadlineNs = Infinity;
   private irqHigh = false;
   private remap = 0;
+  /** Event kinds of this instance. */
+  private readonly k: (typeof KINDS)[number];
   /** The DMA controller (channel 4 = USART1_TX, channel 5 = USART1_RX, TRM table 8-2); set by the machine. */
   dma: Dma | null = null;
 
@@ -137,12 +145,13 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
+    this.k = KINDS[def.params['instance'] ?? 0]!;
     const s = ctx.sched;
-    s.setHandler(EventKind.USART_TX_BIT, (cycle, bit) => this.onTxBit(cycle, bit));
-    s.setHandler(EventKind.USART_TX_END, (cycle) => this.onTxEnd(cycle));
-    s.setHandler(EventKind.USART_RX_PLAN, (cycle) => this.onRxPlan(cycle));
-    s.setHandler(EventKind.USART_RX_DONE, (cycle) => this.onRxDone(cycle));
-    s.setHandler(EventKind.USART_RX_FLAG, (_cycle, _t, mask) => this.setFlags(mask));
+    s.setHandler(this.k.txBit, (cycle, bit) => this.onTxBit(cycle, bit));
+    s.setHandler(this.k.txEnd, (cycle) => this.onTxEnd(cycle));
+    s.setHandler(this.k.rxPlan, (cycle) => this.onRxPlan(cycle));
+    s.setHandler(this.k.rxDone, (cycle) => this.onRxDone(cycle));
+    s.setHandler(this.k.rxFlag, (_cycle, _t, mask) => this.setFlags(mask));
     afio.listeners.push(() => this.applyRemap());
   }
 
@@ -194,18 +203,18 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   }
 
   private unsupported(what: string): void {
-    this.ctx.warn('W-USART', `USART1: ${what} is not emulated`);
+    this.ctx.warn('W-USART', `${this.name}: ${what} is not emulated`);
   }
 
   // ------------------------------------------------------------ transmitter
 
   private writeData(v: number): void {
     if (!this.enabled() || (this.ctlr1 & TE) === 0) {
-      this.ctx.warn('W-USART', 'USART1: DATAR written while the transmitter is not enabled (UE, TE): ignored');
+      this.ctx.warn('W-USART', `${this.name}: DATAR written while the transmitter is not enabled (UE, TE): ignored`);
       return;
     }
     if (this.brr === 0) {
-      this.ctx.warn('W-USART', 'USART1: BRR = 0: the baud rate generator does not run, nothing is sent');
+      this.ctx.warn('W-USART', `${this.name}: BRR = 0: the baud rate generator does not run, nothing is sent`);
       return;
     }
     this.tdr = v & 0x1ff;
@@ -244,8 +253,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     // the stop part lasts stopHalves / 2 bit times
     const stopCycles = Math.floor((this.txBrr * this.stopHalves()) / 2);
     this.txEnd = at + (bits.length - 1) * this.txBrr + stopCycles;
-    for (let i = 0; i < bits.length; i++) sched.schedule(at + i * this.txBrr, EventKind.USART_TX_BIT, i);
-    sched.schedule(this.txEnd, EventKind.USART_TX_END);
+    for (let i = 0; i < bits.length; i++) sched.schedule(at + i * this.txBrr, this.k.txBit, i);
+    sched.schedule(this.txEnd, this.k.txEnd);
   }
 
   private onTxBit(cycle: number, bit: number): void {
@@ -276,9 +285,9 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   /** (Re)start the receiver after a change of the configuration; edges before this instant are not frames. */
   private rearm(): void {
     const ctx = this.ctx;
-    ctx.sched.cancel(EventKind.USART_RX_PLAN);
+    ctx.sched.cancel(this.k.rxPlan);
     if (!this.rxActive()) {
-      if (this.rxMode === Rx.FRAME) ctx.sched.cancel(EventKind.USART_RX_DONE);
+      if (this.rxMode === Rx.FRAME) ctx.sched.cancel(this.k.rxDone);
       this.rxMode = Rx.OFF;
       this.netId = -1;
       return;
@@ -304,7 +313,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   /** Schedule the next look at the history (like EXTI: the next known change, or the end of the covered range). */
   private planRx(): void {
     const ctx = this.ctx;
-    ctx.sched.cancel(EventKind.USART_RX_PLAN);
+    ctx.sched.cancel(this.k.rxPlan);
     if (this.rxMode !== Rx.WAIT) return;
     const net = this.rxNet()!;
     const known = ctx.nets.nextChange(net, this.scanNs);
@@ -312,7 +321,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const deadline = this.idleDeadlineNs;
     if (deadline < known && deadline <= covered) {
       // the idle window ends before anything can happen on the line: look exactly at its end (the flag belongs to that instant)
-      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), EventKind.USART_RX_PLAN);
+      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), this.k.rxPlan);
       return;
     }
     const want = known < covered ? known : covered;
@@ -320,7 +329,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
     // waiting for coverage that cannot arrive during this run: the next run looks again (`onRunStart`), see EXTI
     if (known >= covered && cycle <= ctx.cpu.cycles) return;
-    ctx.sched.schedule(cycle, EventKind.USART_RX_PLAN);
+    ctx.sched.schedule(cycle, this.k.rxPlan);
   }
 
   /** Earliest change of the RX net that is in the history but has not been examined yet (see `Exti.unscannedNs`). */
@@ -347,7 +356,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
 
   /** At a cut of the board the histories are final up to `toNs`: look at all of it, drop the planned look (see `Exti.settle`). */
   settle(toNs: number): void {
-    this.ctx.sched.cancel(EventKind.USART_RX_PLAN);
+    this.ctx.sched.cancel(this.k.rxPlan);
     if (this.rxMode === Rx.WAIT) this.advanceRx(toNs, false);
   }
 
@@ -378,7 +387,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     // IDLE: the line stayed high for a whole frame after the last stop bit (no falling edge before the deadline)
     const deadline = this.idleDeadlineNs;
     if (deadline <= toNs && deadline < edge) {
-      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), EventKind.USART_RX_FLAG, 0, IDLE);
+      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), this.k.rxFlag, 0, IDLE);
       this.idleDeadlineNs = Infinity;
       this.idleArmed = false;
     }
@@ -406,7 +415,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     // the frame is decoded when its stop bit has been sampled: after 1 start + word bits, at 9/16 of the next bit
     const stopBit = 1 + this.wordBits();
     const doneCycle = this.sampleCycle(this.frameStart, this.frameBrr, stopBit, 10);
-    ctx.sched.schedule(doneCycle, EventKind.USART_RX_DONE);
+    ctx.sched.schedule(doneCycle, this.k.rxDone);
   }
 
   /** Majority of the three samples of bit `k` (value, and whether they disagree). */
@@ -540,22 +549,22 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const asyncIdle = (c1 & IDLEIE) !== 0;
     const asyncLbd = (this.ctlr2 & LBDIE) !== 0 && (this.ctlr2 & LINEN) !== 0;
     const out: SensitiveInput[] = [];
-    if (!asyncData && !asyncIdle && !asyncLbd) return [{ netId: net.id, source: 'USART1.RX', lookaheadNs: Infinity, notBeforeNs: 0 }];
+    if (!asyncData && !asyncIdle && !asyncLbd) return [{ netId: net.id, source: `${this.name}.RX`, lookaheadNs: Infinity, notBeforeNs: 0 }];
     if (this.rxMode === Rx.FRAME) {
       const word = this.wordBits();
       const done = this.sampleCycle(this.frameStart, this.frameBrr, 1 + word, 10);
-      out.push({ netId: net.id, source: 'USART1.RX', lookaheadNs: 0, notBeforeNs: this.ctx.time.timeOf(done) });
+      out.push({ netId: net.id, source: `${this.name}.RX`, lookaheadNs: 0, notBeforeNs: this.ctx.time.timeOf(done) });
       return out;
     }
     // waiting for a start bit
     if (asyncData || asyncLbd) {
       const bits = asyncLbd && !asyncData ? ((this.ctlr2 & LBDL) !== 0 ? 11 : 10) : 1 + this.wordBits();
-      out.push({ netId: net.id, source: 'USART1.RX', lookaheadNs: Math.floor((bits * this.brr * 1e9) / MAX_HCLK_HZ), notBeforeNs: 0 });
+      out.push({ netId: net.id, source: `${this.name}.RX`, lookaheadNs: Math.floor((bits * this.brr * 1e9) / MAX_HCLK_HZ), notBeforeNs: 0 });
     }
     if (asyncIdle) {
       // an edge also cancels the idle window: without an open window IDLE needs a frame first (→ the entry above or ∞)
-      if (this.idleArmed) out.push({ netId: net.id, source: 'USART1.RX.IDLE', lookaheadNs: 0, notBeforeNs: this.idleDeadlineNs });
-      else if (out.length === 0) out.push({ netId: net.id, source: 'USART1.RX', lookaheadNs: Math.floor(((1 + this.wordBits()) * this.brr * 1e9) / MAX_HCLK_HZ), notBeforeNs: 0 });
+      if (this.idleArmed) out.push({ netId: net.id, source: `${this.name}.RX.IDLE`, lookaheadNs: 0, notBeforeNs: this.idleDeadlineNs });
+      else if (out.length === 0) out.push({ netId: net.id, source: `${this.name}.RX`, lookaheadNs: Math.floor(((1 + this.wordBits()) * this.brr * 1e9) / MAX_HCLK_HZ), notBeforeNs: 0 });
     }
     return out;
   }
@@ -581,7 +590,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
 
   private checkClock(): void {
     if (this.ctx.clockOn(this.def)) return; // USARTxEN (TRM 3.4.7)
-    this.ctx.warn('W-CLK', 'USART1 accessed while its clock is disabled (RCC_APB2PCENR.USART1EN)');
+    this.ctx.warn('W-CLK', `${this.name} accessed while its clock is disabled (RCC_APB2PCENR.${this.name}EN)`);
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
 
@@ -677,11 +686,11 @@ export class Usart extends Peripheral32 implements SensitiveSource {
 
   reset(): void {
     this.drive(-1);
-    this.ctx.sched.cancel(EventKind.USART_TX_BIT);
-    this.ctx.sched.cancel(EventKind.USART_TX_END);
-    this.ctx.sched.cancel(EventKind.USART_RX_PLAN);
-    this.ctx.sched.cancel(EventKind.USART_RX_DONE);
-    this.ctx.sched.cancel(EventKind.USART_RX_FLAG);
+    this.ctx.sched.cancel(this.k.txBit);
+    this.ctx.sched.cancel(this.k.txEnd);
+    this.ctx.sched.cancel(this.k.rxPlan);
+    this.ctx.sched.cancel(this.k.rxDone);
+    this.ctx.sched.cancel(this.k.rxFlag);
     this.statr = STATR_RESET;
     this.datar = 0;
     this.tdr = 0;

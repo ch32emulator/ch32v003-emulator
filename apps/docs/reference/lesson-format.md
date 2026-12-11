@@ -58,7 +58,7 @@ On this site there are no anchors (there is no application to highlight): a step
 
 | `do` | Fields | Does |
 |---|---|---|
-| `send` | `command` | a command of the protocol: `run`, `pause`, `step`, `stepOver`, `stepOut`, `stepBack`, `reverseContinue`, `reset`, `resetChip`, `setSpeed`, `setButton`, `setAnalog`, `setPin`, `setDeviceValue`, `consoleInput`, `seek` |
+| `send` | `command` | a command of the protocol: `run`, `pause`, `step`, `stepOver`, `stepOut`, `stepBack`, `reverseContinue`, `reset`, `resetChip`, `setSpeed`, `setButton`, `setAnalog`, `setTouch`, `setPin`, `setDeviceValue`, `consoleInput`, `seek` |
 | `breakAtLine` | `chip`, `line` | a breakpoint on all addresses of a source line |
 | `breakAtSymbol` | `chip`, `symbol` | a breakpoint on a function |
 | `seek` | `fraction` | go to a point of the recording (0 start, 1 end) |

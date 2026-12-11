@@ -62,7 +62,7 @@ export type ConditionKind = Condition['kind'];
 /** Commands of the protocol a reference solution may send (the ones a user triggers with a click). */
 export const SOLUTION_COMMANDS = [
   'run', 'pause', 'step', 'stepOver', 'stepOut', 'stepBack', 'reverseContinue', 'reset', 'resetChip', 'setSpeed',
-  'setButton', 'setAnalog', 'setPin', 'setDeviceValue', 'consoleInput', 'seek',
+  'setButton', 'setAnalog', 'setTouch', 'setPin', 'setDeviceValue', 'consoleInput', 'seek',
 ] as const;
 
 /** What the reference solution of a step does. */

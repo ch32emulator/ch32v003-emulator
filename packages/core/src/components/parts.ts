@@ -5,6 +5,7 @@ import { Drive } from '../nets/history';
 import type { NetDriver } from '../nets/driver';
 import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './component';
 import { AnalogSource } from './analog';
+import { TouchPad } from './touchpad';
 import { ClusterDriver } from './cluster';
 import { Eeprom24c02, I2cGenericDevice, I2cMaster, Ssd1306I2c } from './i2cdev';
 import { SpiGenericDevice, SpiMaster, Ssd1306Spi } from './spidev';
@@ -239,6 +240,8 @@ export function createComponent(spec: ComponentSpec, env: ComponentEnv): Compone
       return new Generator(spec.id, env, spec);
     case 'analog':
       return new AnalogSource(spec.id, env, spec);
+    case 'touch-pad':
+      return new TouchPad(spec.id, env, spec);
     case 'i2c-device':
       return new I2cGenericDevice(spec.id, env, spec);
     case 'eeprom-24c02':

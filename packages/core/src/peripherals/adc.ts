@@ -21,6 +21,8 @@ import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Dma } from './dma';
+import type { OpaSource } from './opa';
+import { TOUCH_TAU_UNTOUCHED } from '../components/touchpad';
 import type { Pfic } from './pfic';
 import type { PeriphDesc } from '../chips/chip';
 import type { StateArchive } from '../snapshot/state';
@@ -42,6 +44,7 @@ const DISCEN = 1 << 11;
 const JDISCEN = 1 << 12;
 const JAWDEN = 1 << 22;
 const AWDEN = 1 << 23;
+const TKENABLE = 1 << 24;
 // CTLR2
 const ADON = 1;
 const CONT = 2;
@@ -91,6 +94,8 @@ export class Adc extends Peripheral32 {
   private rdatar = 0; private dlyr = 0;
   // CH32V00x: CTLR3, WDTR1, WDTR2 (stored)
   private ctlr3 = 1; private wdtr1 = WDTR_RESET; private wdtr2 = WDTR_RESET;
+  // TKEY (RM CH32V00x chapter 10): charge and discharge time in HBCLK cycles; a write to TKEY_DISCHG starts the conversion
+  private tkChg = 0; private tkDischg = 0; private tkeyPending = false; private convTkey = false;
   private busy = 0; private startCycle = 0; private convChannel = 0; private convSample = 0;
   private regActive = false; private regIdx = 0; private regLeft = 0;
   private injPending = false; private injActive = false; private injIdx = 0; private injLeft = 0; private injAfterReg = false;
@@ -98,6 +103,8 @@ export class Adc extends Peripheral32 {
 
   /** The DMA controller and the request of a regular conversion to its channel; set by the machine. */
   dma: Dma | null = null;
+  /** The operational amplifier whose output the channel of its output pin reads (and channel 9 of the CH32V00x), or null (A-057). */
+  opa: OpaSource | null = null;
   dmaRequest: (() => void) | null = null;
   /** Full scale of a conversion (10 bits on the CH32V003). */
   private readonly maxCode: number;
@@ -177,11 +184,25 @@ export class Adc extends Peripheral32 {
   private voltage(ch: number, t: number): number {
     const vdd = this.ctx.vdd;
     if (ch === 8) return VREFINT;
-    if (ch === 9) return this.v00x ? 0 : (((this.ctlr1 >>> 25) & 3) === 2 ? 0.75 : 0.5) * vdd; // V00x: the OPA output (M22)
+    if (ch === 9) return this.v00x ? (this.opa?.outputVolts(t) ?? 0) : (((this.ctlr1 >>> 25) & 3) === 2 ? 0.75 : 0.5) * vdd; // V00x: the internal output of the OPA
     if (ch > 7) return 0;
     const [port, pin] = this.def.pins[`IN${ch}`]![0]!;
+    const out = this.opa?.opaEnabled === true ? this.opa.outputPin() : null;
+    if (out !== null && out[0] === port && out[1] === pin) return this.opa!.outputVolts(t); // the pin of the OPA output carries its voltage
     const net = this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
     return this.ctx.nets.analogVolts(net, t, vdd, this.ctx.index, this.ctx.netSeq.value);
+  }
+
+  /**
+   * Touch key conversion (A-055): the channel charges for `tkChg` cycles, the pad is an RC element: V = VDD · tCHG / (tCHG + τ), τ from the touch pad on the net of the pin (`TouchPad`, untouched or touched) or, without a pad,
+   * the τ of an untouched one; the code is round(V / VDD · 4095).
+   */
+  private tkeyCode(ch: number, t: number): number {
+    const pin = ch < 8 ? this.def.pins[`IN${ch}`]![0]! : null;
+    const net = pin === null ? null : this.ctx.nets.pinNet(this.ctx.index, `P${pin[0]}${pin[1]}`);
+    const tau = (net === null ? null : this.ctx.nets.touchTauCycles(net, t)) ?? TOUCH_TAU_UNTOUCHED;
+    const c = Math.round((this.tkChg / (this.tkChg + tau)) * this.maxCode);
+    return c < 0 ? 0 : c > this.maxCode ? this.maxCode : c;
   }
 
   private code(volts: number): number {
@@ -225,7 +246,9 @@ export class Adc extends Peripheral32 {
       this.busy = 1;
     } else return;
     this.convChannel = ch;
-    this.convSample = this.sampleHclk(ch); // HCLK cycles
+    this.convTkey = this.tkeyPending && this.busy === 1;
+    if (this.busy === 1) this.tkeyPending = false;
+    this.convSample = this.convTkey ? this.tkDischg + this.tkChg : this.sampleHclk(ch); // HCLK cycles
     this.startCycle = at;
     this.ctx.sched.schedule(at + this.convSample + this.convHclk(), EventKind.ADC_DONE);
   }
@@ -234,7 +257,7 @@ export class Adc extends Peripheral32 {
     const ch = this.convChannel;
     // the sampling ends `CONV_CYCLES` ADCCLK cycles before the end of the conversion
     const tSample = this.ctx.time.timeOf(this.startCycle + this.convSample);
-    const raw = this.code(this.voltage(ch, tSample));
+    const raw = this.convTkey ? this.tkeyCode(ch, tSample) : this.code(this.voltage(ch, tSample));
     const awdOn = this.busy === 1 ? (this.ctlr1 & AWDEN) !== 0 : (this.ctlr1 & JAWDEN) !== 0;
     if (awdOn && ((this.ctlr1 & AWDSGL) === 0 || ch === (this.ctlr1 & 31)) && (raw > (this.wdhtr & this.maxCode) || raw < (this.wdltr & this.maxCode))) this.statr |= AWD;
     if (this.busy === 1) {
@@ -293,8 +316,9 @@ export class Adc extends Peripheral32 {
     if (!this.powered()) return;
     const ext = (this.ctlr2 >>> 17) & 7;
     const jext = (this.ctlr2 >>> 12) & 7;
-    const reg = timer === 0 ? (source === 0 ? 0 : source === 1 ? 1 : source === 2 ? 2 : -1) : source === 0 ? 3 : source === 1 ? 4 : source === 2 ? 5 : -1;
-    const inj = timer === 0 ? (source === 3 ? 0 : source === 4 ? 1 : -1) : source === 3 ? 2 : source === 4 ? 3 : -1;
+    // timer 2 = TIM3 of the CH32V00x: only CC1 and CC2 as the trigger of the injected group (JEXTSEL 100, 101; RM table 9-4)
+    const reg = timer === 2 ? -1 : timer === 0 ? (source === 0 ? 0 : source === 1 ? 1 : source === 2 ? 2 : -1) : source === 0 ? 3 : source === 1 ? 4 : source === 2 ? 5 : -1;
+    const inj = timer === 2 ? (source === 1 ? 4 : source === 2 ? 5 : -1) : timer === 0 ? (source === 3 ? 0 : source === 4 ? 1 : -1) : source === 3 ? 2 : source === 4 ? 3 : -1;
     if ((this.ctlr2 & EXTTRIG) !== 0 && reg >= 0 && reg === ext && !this.regActive) this.startRegular(cycle);
     if ((this.ctlr2 & JEXTTRIG) !== 0 && inj >= 0 && inj === jext) this.startInjected(cycle);
   }
@@ -365,6 +389,18 @@ export class Adc extends Peripheral32 {
     if (this.v00x) {
       switch (off & ~3) {
         case 0x0c: return;
+        case 0x3c: if ((this.ctlr1 & TKENABLE) !== 0) this.tkChg = v & 0x7ff; return; // TKEY_CHG (a read is IDATAR1)
+        case 0x4c: { // TKEY_DISCHG: the discharge time; starts a touch key conversion of the first channel of the regular sequence
+          if ((this.ctlr1 & TKENABLE) === 0 || !this.powered()) return;
+          this.tkDischg = v & 0x7ff;
+          this.tkeyPending = true;
+          this.regLeft = 1;
+          this.regIdx = 0;
+          this.regActive = true;
+          this.statr |= STRT;
+          this.kick(cycle);
+          return;
+        }
         case 0x50: this.ctlr3 = v & CTLR3_MASK; return;
         case 0x54: this.wdtr1 = v & 0x0fff0fff; return;
         case 0x58: this.wdtr2 = v & 0x0fff0fff; return;
@@ -430,6 +466,8 @@ export class Adc extends Peripheral32 {
 
   reset(): void {
     this.ctlr3 = 1;
+    this.tkChg = this.tkDischg = 0;
+    this.tkeyPending = this.convTkey = false;
     this.wdtr1 = this.wdtr2 = WDTR_RESET;
     this.statr = this.ctlr1 = this.ctlr2 = this.samptr1 = this.samptr2 = this.wdhtr = this.wdltr = this.rsqr1 = this.rsqr2 = this.rsqr3 = this.isqr = this.rdatar = this.dlyr = 0;
     for (let i = 0; i < 4; i++) this.iofr[i] = this.idatar[i] = 0;
@@ -457,6 +495,10 @@ export class Adc extends Peripheral32 {
     this.rdatar = a.num('rdatar', this.rdatar);
     this.dlyr = a.num('dlyr', this.dlyr);
     if (this.v00x) {
+      this.tkChg = a.num('tkChg', this.tkChg);
+      this.tkDischg = a.num('tkDischg', this.tkDischg);
+      this.tkeyPending = a.bool('tkeyPending', this.tkeyPending);
+      this.convTkey = a.bool('convTkey', this.convTkey);
       this.ctlr3 = a.num('ctlr3', this.ctlr3);
       this.wdtr1 = a.num('wdtr1', this.wdtr1);
       this.wdtr2 = a.num('wdtr2', this.wdtr2);

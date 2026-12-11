@@ -207,8 +207,85 @@ const SPI_MAP: PeriphRegs = {
   ],
 };
 
+const AFIO_V00X_MAP: PeriphRegs = {
+  type: 'afio', variant: 'v00x', trm: 'RM CH32V00x 7.3 AFIO',
+  regs: [
+    r32('EXTICR', 0x08, Array.from({ length: 8 }, (_, k) => f(`EXTI${k}`, 2 * k, 2, { 0: 'PA', 1: 'PB', 2: 'PC', 3: 'PD' }))),
+    r32('PCFR1', 0x0c, [f('SPI1_RM', 0, 3), f('I2C1_RM', 3, 3), f('USART1_RM', 6, 4), f('TIM1_RM', 10, 4), f('TIM2_RM', 14, 3), f('PA1PA2_RM', 17), f('ADC_ETRGINJ_RM', 18), f('ADC_ETRGREG_RM', 19), f('USART2_RM', 20, 3), f('SWCFG', 24, 3)]),
+  ],
+};
+
+const ADC_V00X_MAP: PeriphRegs = {
+  type: 'adc', variant: 'v00x', trm: 'RM CH32V00x 9 ADC',
+  regs: [
+    r32('STATR', 0x00, [f('AWD', 0), f('EOC', 1), f('JEOC', 2), f('JSTRT', 3), f('STRT', 4)]),
+    r32('CTLR1', 0x04, [f('AWDCH', 0, 5), f('EOCIE', 5), f('AWDIE', 6), f('JEOCIE', 7), f('SCAN', 8), f('AWDSGL', 9), f('JAUTO', 10), f('DISCEN', 11), f('JDISCEN', 12), f('DISCNUM', 13, 3), f('JAWDEN', 22), f('AWDEN', 23), f('TKENABLE', 24), f('TKITUNE', 25), f('BUFEN', 26)]),
+    r32('CTLR2', 0x08, [f('ADON', 0), f('CONT', 1), f('TGREGU', 4), f('TGINJE', 5), f('DMA', 8), f('ALIGN', 11), f('JEXTSEL', 12, 3), f('JEXTTRIG', 15), f('EXTSEL', 17, 3), f('EXTTRIG', 20), f('JSWSTART', 21), f('SWSTART', 22)]),
+    r32('SAMPTR2', 0x10, Array.from({ length: 10 }, (_, k) => f(`SMP${k}`, 3 * k, 3))),
+    ...[1, 2, 3, 4].map((k) => r32(`IOFR${k}`, 0x14 + 4 * (k - 1), [f('JOFFSET', 0, 12)])),
+    r32('WDHTR', 0x24, [f('HT', 0, 12)]),
+    r32('WDLTR', 0x28, [f('LT', 0, 12)]),
+    r32('RSQR1', 0x2c, [f('SQ13', 0, 5), f('SQ14', 5, 5), f('SQ15', 10, 5), f('SQ16', 15, 5), f('RLEN', 20, 4)]),
+    r32('RSQR2', 0x30, Array.from({ length: 6 }, (_, k) => f(`SQ${7 + k}`, 5 * k, 5))),
+    r32('RSQR3', 0x34, Array.from({ length: 6 }, (_, k) => f(`SQ${1 + k}`, 5 * k, 5))),
+    r32('ISQR', 0x38, [f('JSQ1', 0, 5), f('JSQ2', 5, 5), f('JSQ3', 10, 5), f('JSQ4', 15, 5), f('JL', 20, 2)]),
+    ...[1, 2, 3, 4].map((k) => r32(`IDATAR${k}`, 0x3c + 4 * (k - 1), [f('IDATA', 0, 16)], k === 1 ? 'a write is TKEY_CHG (charge time, TKEY)' : undefined)),
+    r32('RDATAR', 0x4c, [f('DATA', 0, 16)], 'a write is TKEY_DISCHG (discharge time) and starts a touch key conversion'),
+    r32('CTLR3', 0x50, [f('ADC_LP', 0), f('DUTYEN', 1), f('DRVEN', 2), f('AWD_SCAN', 3), f('AWD0_RST_EN', 4), f('AWD1_RST_EN', 5), f('AWD2_RST_EN', 6), f('AWD0_RES', 8), f('AWD1_RES', 9), f('AWD2_RES', 10), f('DRV_OUTEN', 16, 8)]),
+    r32('WDTR1', 0x54, [f('LTR1', 0, 12), f('HTR1', 16, 12)]),
+    r32('WDTR2', 0x58, [f('LTR2', 0, 12), f('HTR2', 16, 12)]),
+  ],
+};
+
+const FLASH_V00X_MAP: PeriphRegs = {
+  type: 'flash', variant: 'v00x', trm: 'RM CH32V00x 18 Flash',
+  regs: [
+    r32('ACTLR', 0x00, [f('LATENCY', 0, 2, { 0: '0 wait states', 1: '1 wait state', 2: '2 wait states' })]),
+    r32('STATR', 0x0c, [f('BSY', 0), f('WRPRTERR', 4), f('EOP', 5), f('MODE', 14), f('LOCK', 15)]),
+    r32('CTLR', 0x10, [f('PG', 0), f('PER', 1), f('MER', 2), f('OBPG', 4), f('OBER', 5), f('STRT', 6), f('LOCK', 7), f('OBWRE', 9), f('ERRIE', 10), f('EOPIE', 12), f('FLOCK', 15), f('FTPG', 16), f('FTER', 17), f('BUFLOAD', 18), f('BUFRST', 19), f('BER32', 23)]),
+    r32('ADDR', 0x14, [f('FAR', 0, 32)]),
+    r32('OBR', 0x1c, [f('OBERR', 0), f('RDPRT', 1), f('IWDG_SW', 2, 1, { 0: 'hardware IWDG', 1: 'software IWDG' }), f('STANDBY_RST', 4), f('RST_MODE', 5, 2), f('START_MODE', 7), f('DATA0', 10, 8), f('DATA1', 18, 8)]),
+    r32('WPR', 0x20, [f('WPR', 0, 32)], 'bit = 0: the 2 KB (8 pages) are write protected; loaded at the reset'),
+  ],
+};
+
+const PWR_V00X_MAP: PeriphRegs = {
+  type: 'pwr', variant: 'v00x', trm: 'RM CH32V00x 2 PWR',
+  regs: [
+    r32('CTLR', 0x00, [f('PDDS', 1, 1, { 0: 'sleep', 1: 'standby' }), f('LDO_MODE', 2, 2, { 1: 'low power 1.0 V', 2: 'normal 1.2 V', 3: 'energy saving 1.0 V' }), f('PVDE', 4), f('PLS', 5, 2, { 0: '1.86 / 1.85 V', 1: '2.22 / 2.21 V', 2: '2.42 / 2.40 V', 3: '2.64 / 2.59 V' }), f('FLASH_LP_REG', 9), f('FLASH_LP', 10, 2)]),
+    r32('CSR', 0x04, [f('PVD0', 2, 1, { 0: 'VDD above', 1: 'VDD below' })]),
+    r32('AWUCSR', 0x08, [f('AWUEN', 1)]),
+    r32('AWUWR', 0x0c, [f('AWUWR', 0, 6)]),
+    r32('AWUPSC', 0x10, [f('AWUPSC', 0, 4)]),
+  ],
+};
+
+const TIM3_MAP: PeriphRegs = {
+  type: 'sltm', trm: 'RM CH32V00x 13 Streamlined timer',
+  regs: [
+    r16('CTLR', 0x00, [f('CEN', 0), f('UDIS', 1), f('DIR', 4), f('CMS', 5, 2, CMS), f('ARPE', 7), f('SMS', 8, 3, { 0: 'internal clock', 4: 'reset', 5: 'gated', 6: 'trigger', 7: 'external clock 1' })], 'the slave modes are not emulated'),
+    r16('DMAINTENR', 0x04, [f('OC1PE', 0), f('OC2PE', 1), f('OC3PE', 2), f('OC4PE', 3), f('CC3DE', 11), f('CC4DE', 12)]),
+    r16('CNT', 0x08, [f('CNT', 0, 16)]),
+    r16('ATRLR', 0x0c, [f('ATRLR', 0, 16)]),
+    r32('CH1CVR', 0x10, [f('CH1CVR', 0, 16)]),
+    r32('CH2CVR', 0x14, [f('CH2CVR', 0, 16)]),
+    r32('CH3CVR', 0x18, [f('CH3CVR', 0, 16)]),
+    r32('CH4CVR', 0x1c, [f('CH4CVR', 0, 16)]),
+  ],
+};
+
+const OPA_MAP: PeriphRegs = {
+  type: 'opa', trm: 'RM CH32V00x 17 OPA and CMP',
+  regs: [
+    r32('CFGR1', 0x00, [f('POLL_EN', 0), f('POLL1_NUM', 2, 2), f('RST_EN1', 4), f('SETUP_CFG', 5, 2), f('AUTO_ADC_CFG', 7), f('IE_OUT1', 8), f('NMI_EN', 10), f('POLL_CH1', 16, 2), f('POLL_CH2', 18, 2), f('POLL_CH3', 20, 2), f('POLL_SEL', 25, 3)], 'polling is not emulated: the bits are stored'),
+    r32('CTLR1', 0x04, [f('OPA_EN1', 0), f('MODE1', 1, 2, { 0: 'PD4', 1: 'PA5', 2: 'internal', 3: 'internal' }), f('PSEL1', 4, 2, { 0: 'PA2', 1: 'PD7', 2: 'PD3', 3: 'PD1' }), f('NSEL1', 8, 3, { 0: 'PA1', 1: 'PD0', 2: 'off', 3: 'PGA ×4', 4: 'PGA ×8', 5: 'PGA ×16', 6: 'PGA ×32', 7: 'off' }), f('FB_EN1', 11), f('PGADIF', 12), f('VBEN', 16), f('VBSEL', 17, 1, { 0: 'VDD/2', 1: 'VDD/4' }), f('VBCMPSEL', 18, 2), f('OPA_HS1', 20), f('OPA_LOCK', 31)]),
+    r32('CFGR2', 0x08, [f('POLL_EN1', 0), f('POLL1_NUM', 2, 2), f('RST_EN1', 4), f('RST_EN2', 5), f('IE_OUT1', 8), f('IE_CNT', 9), f('POLL_VLU', 16, 9)]),
+    r32('CTLR2', 0x0c, [f('CMP_EN1', 0), f('MODE1', 1, 2, { 0: 'PC0', 1: 'TIM1_CH4', 2: 'TIM2_CH4' }), f('NSEL1', 3, 2, { 0: 'PC2', 1: 'PD5', 2: 'PA6' }), f('PSEL1', 5, 2, { 0: 'PC5', 1: 'PB3', 2: 'PD2' }), f('HYEN1', 7), f('RMID1', 8), f('CMP_EN2', 16), f('FILT_EN', 24), f('FILT_SEL', 25), f('BKIN_CFG', 26, 2, { 0: 'IO', 1: 'CMP1', 2: 'CMP2', 3: 'OPA' }), f('CMP_LOCK', 31)]),
+  ],
+};
+
 /** What the panels can show, in the order of the list in the UI. */
-const REGS: readonly PeriphRegs[] = [TIM_ADVANCED, TIM_GENERAL, DMA_MAP, ADC_MAP, I2C_MAP, SPI_MAP, PWR_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, EXTI_MAP, AFIO_MAP];
+const REGS: readonly PeriphRegs[] = [TIM_ADVANCED, TIM_GENERAL, TIM3_MAP, DMA_MAP, ADC_MAP, ADC_V00X_MAP, I2C_MAP, SPI_MAP, PWR_MAP, PWR_V00X_MAP, IWDG_MAP, WWDG_MAP, FLASH_MAP, FLASH_V00X_MAP, EXTI_MAP, AFIO_MAP, AFIO_V00X_MAP, OPA_MAP];
 
 /** Register maps of the peripherals of `chip`: addresses and names from its description (ZADANI.md §5.13.1). */
 export function registerMaps(chip: ChipDesc): PeriphDef[] {

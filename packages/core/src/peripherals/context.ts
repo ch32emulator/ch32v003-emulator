@@ -112,4 +112,12 @@ export const EventKind = {
   SPI1_PLAN: 30,
   /** PWR: the auto-wakeup counter reaches the window (M14). */
   AWU_EVENT: 31,
+  /** USART2 (CH32V005 / 006 / 007, M22): the same five kinds as USART1, one set per instance. */
+  USART2_TX_BIT: 32,
+  USART2_TX_END: 33,
+  USART2_RX_PLAN: 34,
+  USART2_RX_DONE: 35,
+  USART2_RX_FLAG: 36,
+  /** TIM3, the streamlined timer (CH32V006 / 007, M22): the next compare or update event. */
+  TIM3_RUN: 37,
 } as const;

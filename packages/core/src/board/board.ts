@@ -9,6 +9,7 @@ import type { WarningRecord } from '../assumptions';
 import { createComponent } from '../components/parts';
 import { Button } from '../components/parts';
 import { AnalogSource } from '../components/analog';
+import { TouchPad } from '../components/touchpad';
 import type { Component, ComponentSpec, ComponentView } from '../components/component';
 import { buildClusters, isBehaviour } from '../components/cluster';
 import type { NetDriver } from '../nets/driver';
@@ -150,6 +151,8 @@ export type JournalEntry = {
   | { readonly kind: 'button'; readonly componentId: string; readonly pressed: boolean }
   /** The voltage of an analog source set in the UI (slider). */
   | { readonly kind: 'analog'; readonly componentId: string; readonly volts: number }
+  /** A touch pad touched or released in the UI (M22). */
+  | { readonly kind: 'touch'; readonly componentId: string; readonly touched: boolean }
   /** A value source of a generic device (I2C / SPI, M13) set in the UI. */
   | { readonly kind: 'deviceValue'; readonly componentId: string; readonly name: string; readonly value: number }
   /** VDD of a chip changed (a board input, M14: ADC reference, PVD) and the HSE oscillator of a chip fails (clock security system). */
@@ -854,6 +857,14 @@ export class Board {
     c.setVolts(this.time, volts);
   }
 
+  /** A touch pad touched or released from the UI (the touch key unit of the ADC measures it, M22): like every input it acts at the nearest batch boundary (§6.6, §7.1). */
+  setTouch(componentId: string, touched: boolean): void {
+    const c = this.component(componentId);
+    if (!(c instanceof TouchPad)) throw new Error(`component "${componentId}" is not a touch pad`);
+    this.record({ kind: 'touch', componentId, touched });
+    c.setTouched(this.time, touched);
+  }
+
   /** Change VDD of a chip (ADC reference, PVD): like every input from outside it acts at the nearest batch boundary (§6.6, §7.1). */
   setChipVdd(chipId: string, volts: number): void {
     if (!(volts >= 1.8 && volts <= 5.5)) throw new Error(`vdd must be a voltage between 1.8 and 5.5 (got ${volts})`);
@@ -1289,6 +1300,12 @@ export class Board {
         const c = this.component(e.componentId);
         if (!(c instanceof AnalogSource)) throw new Error(`component "${e.componentId}" is not an analog source`);
         c.setVolts(this.time, e.volts);
+        break;
+      }
+      case 'touch': {
+        const c = this.component(e.componentId);
+        if (!(c instanceof TouchPad)) throw new Error(`component "${e.componentId}" is not a touch pad`);
+        c.setTouched(this.time, e.touched);
         break;
       }
       case 'deviceValue': {

@@ -27,6 +27,8 @@ import { Afio } from './peripherals/afio';
 import { Esig } from './peripherals/esig';
 import { Exti } from './peripherals/exti';
 import { Exten } from './peripherals/exten';
+import { ExtenOpa, Opa } from './peripherals/opa';
+import { Sltm } from './peripherals/sltm';
 import { Gpio } from './peripherals/gpio';
 import type { Ports } from './peripherals/gpio';
 import { NetSet } from './nets/netset';
@@ -167,7 +169,7 @@ interface Receiver {
 }
 
 /** Order in which the RCC reset registers act on the peripherals. */
-const RESET_BY_RCC_ORDER = ['tim', 'adc', 'wwdg', 'i2c', 'spi', 'pwr'] as const;
+const RESET_BY_RCC_ORDER = ['tim', 'adc', 'wwdg', 'i2c', 'spi', 'pwr', 'usart', 'sltm'] as const;
 /** Register offset and bit that tell that a peripheral of a type runs (TIM CEN, USART UE, ADC ADON, I2C PE, SPI SPE). */
 const RUNNING_BIT: ReadonlyArray<readonly [type: string, offset: number, mask: number]> = [['tim', 0, 1], ['usart', 0x0c, 1 << 13], ['adc', 0x08, 1], ['i2c', 0, 1], ['spi', 0, 1 << 6]];
 
@@ -201,6 +203,10 @@ export class Machine {
   readonly spi: Spi;
   readonly tim1: Tim;
   readonly tim2: Tim;
+  /** TIM3, the streamlined timer (CH32V006 / 007), or null. */
+  readonly tim3: Sltm | null;
+  /** The operational amplifier and comparators (CH32V005 / 006 / 007) or the OPA of the EXTEN register (CH32V003), or null; ideal elements (A-057). */
+  readonly opa: Opa | ExtenOpa | null;
   readonly dma: Dma;
   readonly iwdg: Iwdg;
   readonly wwdg: Wwdg;
@@ -353,6 +359,7 @@ export class Machine {
     const tims = build('tim', (d) => new Tim(ctx, this.pfic, this.afio, d));
     this.tim1 = tims[0]!;
     this.tim2 = tims[1]!;
+    this.tim3 = chip.peripherals.some((d) => d.type === 'sltm') ? one('sltm', (d) => new Sltm(ctx, d)) : null;
     this.tim1.peer = this.tim2;
     this.tim2.peer = this.tim1;
     this.dma = one('dma', (d) => new Dma(ctx, this.pfic, d));
@@ -368,6 +375,12 @@ export class Machine {
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
     this.debugmod.onOutput = (cycle, bytes) => this.onDebugOutput?.(this.time.timeOf(cycle), bytes);
     this.exten = one('exten', (d) => new Exten(d));
+    // the OPA: a block of its own (CH32V005 / 006 / 007) or bits of EXTEN_CTR (CH32V003, `params.opa` of EXTEN in the description)
+    this.opa = chip.peripherals.some((d) => d.type === 'opa')
+      ? one('opa', (d) => new Opa(ctx, d, d.params['cmp1'] === 1))
+      : chip.peripherals.some((d) => d.type === 'exten' && d.params['opa'] === 1)
+        ? new ExtenOpa(ctx, this.exten)
+        : null;
     const idx = this.config.index;
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
     this.esig = one('esig', (d) => new Esig(d, chip.memory.flash.size / 1024, uid));
@@ -389,8 +402,12 @@ export class Machine {
         p.dma = this.dma;
         this.dma.levels[channel('TX')]!.push(() => p.dmaTxLevel());
         this.dma.levels[channel('RX')]!.push(() => p.dmaRxLevel());
+      } else if (p instanceof Sltm) {
+        p.onDmaRequest = (ch) => this.dma.request(channel(`CC${ch}`));
+        p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(def.params['unit']!, src, cycle);
       } else if (p instanceof Adc) {
         p.dma = this.dma;
+        p.opa = this.opa;
         p.dmaRequest = () => this.dma.request(channel('DATA'));
       } else if (p instanceof Tim) {
         const map = Object.keys(TimDma).map(channel); // by `TimDma` source
@@ -646,6 +663,7 @@ export class Machine {
     this.tim1.onRunStart();
     this.tim2.onRunStart();
     for (const u of this.moreReceivers) u.onRunStart();
+    if (this.opa instanceof Opa) this.opa.refresh(this.timeNs); // the comparators follow the analog inputs that change at batch boundaries
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {
@@ -695,7 +713,7 @@ export class Machine {
       // a sleeping chip changes nothing before an event of its own; the events that only LOOK at the histories (EXTI_PLAN, USART_RX_PLAN)
       // are not changes: what they would find is a recorded edge, which `unscannedNs` accounts for (a sleeping chip must not chase its
       // neighbour one cycle at a time)
-      c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN);
+      c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.USART2_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN);
     } else {
       const next = this.sched.nextCycle;
       if (next < c) c = next;
@@ -732,7 +750,7 @@ export class Machine {
    * driver, which is the horizon's business (§6.4 pravidlo 2). Infinity: none.
    */
   ownEventNs(): number {
-    const c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN);
+    const c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.USART2_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN);
     return c === Infinity ? Infinity : this.time.timeOf(c);
   }
 
