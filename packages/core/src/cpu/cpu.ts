@@ -183,6 +183,8 @@ export class Cpu {
 
   strict: boolean;
   xw: boolean;
+  /** The core multiplies (Zmmul of V2C): the decoder produces `mul*`, the hot loop of the core has their cases. */
+  readonly zmmul: boolean;
   private readonly core: ChipDesc['core'];
   haltOnEbreak: boolean;
   readonly chipId: string | undefined;
@@ -213,6 +215,7 @@ export class Cpu {
     this.strict = cfg.strict ?? false;
     this.core = cfg.core;
     this.xw = cfg.xw ?? cfg.core.extensions.includes('xw');
+    this.zmmul = cfg.core.extensions.includes('zmmul');
     this.haltOnEbreak = cfg.haltOnEbreak ?? false;
     this.chipId = cfg.chipId;
     this.takenPenalty = timing.takenPenalty;
@@ -690,7 +693,7 @@ export class Cpu {
       return false;
     }
     const d = this.dec;
-    decode(lo, hi, d, this.xw);
+    decode(lo, hi, d, this.xw, this.zmmul);
     const cache = bus.cache;
     // the entry that a write dropped is about to be used again: remember the write for the next snapshot (`DecodeCache.takeWritten`)
     if (cache.op[ci] === 0 && ci >= flashEntries) bus.ramPages.markRange((ci - flashEntries) << 1, 2);

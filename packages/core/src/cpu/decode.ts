@@ -42,15 +42,16 @@ function rdIdx(rd: number): number {
  * @param hi second parcel (bits 31:16); only used when `lo & 3 === 3`
  * @param xw decode the XW compressed load/store forms (always true on CH32V003;
  *           `false` only for tests: the encodings are then illegal)
+ * @param zmmul decode `mul`, `mulh`, `mulhsu`, `mulhu` (core V2C of CH32V00x, RM "RV32EmC"); without it they are illegal like the whole M
  */
-export function decode(lo: number, hi: number, out: Decoded, xw: boolean): void {
-  if ((lo & 3) === 3) decode32(((hi << 16) | lo) | 0, out);
+export function decode(lo: number, hi: number, out: Decoded, xw: boolean, zmmul = false): void {
+  if ((lo & 3) === 3) decode32(((hi << 16) | lo) | 0, out, zmmul);
   else decodeC(lo, out, xw);
 }
 
 // ---------------------------------------------------------------- 32-bit
 
-function decode32(i: number, out: Decoded): void {
+function decode32(i: number, out: Decoded, zmmul: boolean): void {
   out.len = 4;
   const opcode = i & 0x7f;
   const rd = (i >> 7) & 31;
@@ -169,10 +170,14 @@ function decode32(i: number, out: Decoded): void {
           return;
       }
     }
-    case 0x33: { // OP (funct7 = 1 would be the M extension: not present)
+    case 0x33: { // OP (funct7 = 1 is the M extension: only the multiplications of Zmmul on V2C, `div*` / `rem*` never)
       if (rd >= 16 || rs1 >= 16 || rs2 >= 16) return setIllegal(out, i, 4);
       let op: number;
-      if (f7 === 0) {
+      if (f7 === 1) {
+        // RISC-V unprivileged ISA, M extension: funct3 0 mul, 1 mulh, 2 mulhsu, 3 mulhu (4–7 divide and remainder: not in Zmmul)
+        if (!zmmul || f3 > 3) return setIllegal(out, i, 4);
+        op = f3 === 0 ? Op.MUL : f3 === 1 ? Op.MULH : f3 === 2 ? Op.MULHSU : Op.MULHU;
+      } else if (f7 === 0) {
         switch (f3) {
           case 0: op = Op.ADD; break;
           case 1: op = Op.SLL; break;

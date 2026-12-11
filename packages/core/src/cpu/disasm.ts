@@ -1,4 +1,4 @@
-// Disassembler for the UI (ZADANI.md §12): RV32E + C + XW, built on the same decoder as the CPU, so the
+// Disassembler for the UI (ZADANI.md §12): RV32E + C + XW (+ Zmmul of V2C), built on the same decoder as the CPU, so the
 // text always agrees with what the emulator executes. Compressed forms are shown as `c.<base mnemonic>`
 // (the decoder expands them); the XW forms get their LLVM names (`c.lbu`, `c.sbsp`, …; RISCVInstrInfoXwch.td).
 import { Decoded, decode } from './decode';
@@ -26,6 +26,7 @@ const NAMES: Record<number, string> = {
   [Op.SLLI]: 'slli', [Op.SRLI]: 'srli', [Op.SRAI]: 'srai',
   [Op.ADD]: 'add', [Op.SUB]: 'sub', [Op.SLL]: 'sll', [Op.SLT]: 'slt', [Op.SLTU]: 'sltu', [Op.XOR]: 'xor', [Op.SRL]: 'srl', [Op.SRA]: 'sra', [Op.OR]: 'or', [Op.AND]: 'and',
   [Op.CSRRW]: 'csrrw', [Op.CSRRS]: 'csrrs', [Op.CSRRC]: 'csrrc', [Op.CSRRWI]: 'csrrwi', [Op.CSRRSI]: 'csrrsi', [Op.CSRRCI]: 'csrrci',
+  [Op.MUL]: 'mul', [Op.MULH]: 'mulh', [Op.MULHSU]: 'mulhsu', [Op.MULHU]: 'mulhu',
   [Op.ECALL]: 'ecall', [Op.EBREAK]: 'ebreak', [Op.MRET]: 'mret', [Op.WFI]: 'wfi', [Op.FENCE]: 'fence',
 };
 
@@ -40,14 +41,14 @@ const dec = (v: number): string => String(v | 0);
 
 /**
  * Disassemble the instruction at `addr`. `read16(a)` returns the halfword at `a` (unsigned); `symbolize(a)`
- * may return a label such as `main+8` for branch targets.
+ * may return a label such as `main+8` for branch targets. `zmmul`: the core multiplies (V2C), `mul*` are instructions, not data.
  */
-export function disassemble(addr: number, read16: (a: number) => number, symbolize?: (a: number) => string | undefined): DisasmLine {
+export function disassemble(addr: number, read16: (a: number) => number, symbolize?: (a: number) => string | undefined, zmmul = false): DisasmLine {
   const lo = read16(addr);
   const wide = (lo & 3) === 3;
   const hi = wide ? read16(addr + 2) : 0;
   const d = new Decoded();
-  decode(lo, hi, d, true);
+  decode(lo, hi, d, true, zmmul);
   const len = d.len;
   const raw = wide ? ((hi << 16) | lo) >>> 0 : lo;
   const c = len === 2 ? 'c.' : '';
@@ -128,6 +129,7 @@ export function disassemble(addr: number, read16: (a: number) => number, symboli
       if (d.rs1 === 0) return line(`snez ${rd}, ${rs2}`);
       return line(`sltu ${rd}, ${rs1}, ${rs2}`);
     case Op.SLL: case Op.SLT: case Op.XOR: case Op.SRL: case Op.SRA: case Op.OR: case Op.AND:
+    case Op.MUL: case Op.MULH: case Op.MULHSU: case Op.MULHU:
       return line(`${c}${name} ${rd}, ${rs1}, ${rs2}`);
     case Op.CSRRW: case Op.CSRRS: case Op.CSRRC: {
       const skipRead = (d.rs2 & 1) !== 0;
@@ -150,11 +152,11 @@ export function disassemble(addr: number, read16: (a: number) => number, symboli
 }
 
 /** Disassemble `count` consecutive instructions from `addr`. */
-export function disassembleRange(addr: number, count: number, read16: (a: number) => number, symbolize?: (a: number) => string | undefined): DisasmLine[] {
+export function disassembleRange(addr: number, count: number, read16: (a: number) => number, symbolize?: (a: number) => string | undefined, zmmul = false): DisasmLine[] {
   const out: DisasmLine[] = [];
   let a = addr;
   for (let i = 0; i < count; i++) {
-    const l = disassemble(a, read16, symbolize);
+    const l = disassemble(a, read16, symbolize, zmmul);
     out.push(l);
     a = (a + l.len) >>> 0;
   }

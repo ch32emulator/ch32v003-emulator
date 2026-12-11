@@ -51,9 +51,10 @@ const lines = computed<DisasmLine[]>(() => {
     return o >= 0 && o + 1 < c.bytes.length ? c.bytes[o]! | (c.bytes[o + 1]! << 8) : 0;
   };
   const out: DisasmLine[] = [];
+  const zmmul = partOfInfo(view.value?.info).chip.core.extensions.includes('zmmul'); // mul* of the core V2C (M21)
   let a = c.base;
   while (a - c.base < c.bytes.length - 4 && out.length < 400) {
-    const l = disassemble(a, read16, symbolize.value);
+    const l = disassemble(a, read16, symbolize.value, zmmul);
     out.push(l);
     a += l.len;
   }

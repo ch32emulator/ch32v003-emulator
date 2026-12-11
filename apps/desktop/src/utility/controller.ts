@@ -209,7 +209,7 @@ export class BoardController {
       const b = dbg.readMemory(a, 2);
       return b[0]! | (b[1]! << 8);
     };
-    const l = disassemble(pc, read16);
+    const l = disassemble(pc, read16, undefined, this.board.chip(chipId).cpu.zmmul);
     return { text: l.text, len: l.len };
   }
 

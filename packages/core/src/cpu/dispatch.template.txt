@@ -17,6 +17,7 @@ import { FETCH_RING_MASK, FS } from './fetchslots'; //@cal
 import { Cause } from './csr';
 import { CpuState, HaltReason, StopReason } from './cpu';
 import type { Cpu } from './cpu';
+import { mulh, mulhsu, mulhu } from './mul'; //@isa:zmmul
 
 export function __RUN__(cpu: Cpu, _limit: number): number {
   const bus = cpu.bus;
@@ -652,6 +653,22 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         regs[rdA[ci]!] = regs[rs1A[ci]!]! & regs[rs2A[ci]!]!;
         break;
 
+      //@isa-begin:zmmul
+      // ------------------------------------------- Zmmul (core V2C only)
+      case 51: // MUL
+        regs[rdA[ci]!] = Math.imul(regs[rs1A[ci]!]!, regs[rs2A[ci]!]!);
+        break;
+      case 52: // MULH
+        regs[rdA[ci]!] = mulh(regs[rs1A[ci]!]!, regs[rs2A[ci]!]!);
+        break;
+      case 53: // MULHSU
+        regs[rdA[ci]!] = mulhsu(regs[rs1A[ci]!]!, regs[rs2A[ci]!]!);
+        break;
+      case 54: // MULHU
+        regs[rdA[ci]!] = mulhu(regs[rs1A[ci]!]!, regs[rs2A[ci]!]!);
+        break;
+
+      //@isa-end:zmmul
       // ------------------------------------------------------------ CSR
       case 38: // CSRRW
       case 39: // CSRRS

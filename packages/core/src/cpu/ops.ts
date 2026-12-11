@@ -61,11 +61,19 @@ export const Op = {
   NOP: 49,
   /** Illegal / reserved encoding; `imm` holds the raw instruction bits (mtval). */
   ILLEGAL: 50,
+  /** Zmmul (core V2C, CH32V00x; ZADANI.md §5.6): the decoder of a core without the extension never produces these. */
+  MUL: 51,
+  MULH: 52,
+  MULHSU: 53,
+  MULHU: 54,
 } as const;
 
 export type OpCode = (typeof Op)[keyof typeof Op];
 
-export const OP_COUNT = 51;
+export const OP_COUNT = 55;
+
+/** Operations that exist only with an extension of the instruction set: the hot loop of a core without it has no case for them. */
+export const OP_EXTENSION: Readonly<Record<string, string>> = { MUL: 'zmmul', MULH: 'zmmul', MULHSU: 'zmmul', MULHU: 'zmmul' };
 
 const names: string[] = [];
 for (const [name, code] of Object.entries(Op)) names[code] = name;
@@ -93,9 +101,11 @@ export const OpClass = {
   ECALL_EBREAK: 11,
   FENCE: 12,
   WFI: 13,
+  /** `mul*` of Zmmul: a multiplier of its own, so its own parameter (`exec.mul.c32`). */
+  MUL: 14,
 } as const;
 
-export const OPCLASS_COUNT = 14;
+export const OPCLASS_COUNT = 15;
 
 /** Timing class of every operation (BRANCH_* is resolved at run time). */
 export const OP_CLASS: Readonly<Uint8Array> = (() => {
@@ -115,5 +125,6 @@ export const OP_CLASS: Readonly<Uint8Array> = (() => {
     set(OpClass.ECALL_EBREAK, Op.ECALL, Op.EBREAK);
     set(OpClass.FENCE, Op.FENCE);
     set(OpClass.WFI, Op.WFI);
+    set(OpClass.MUL, Op.MUL, Op.MULH, Op.MULHSU, Op.MULHU);
     return t;
 })();
