@@ -34,6 +34,8 @@ export interface RunOutcome {
   /** What the variation mode drew (log of §6.8). */
   readonly drawn: readonly string[];
   readonly profile: string;
+  /** The part of every chip, `id=PART` (M23: boards of several parts, `--param part=…`). */
+  readonly parts: readonly string[];
 }
 
 const elfCache = new Map<string, Uint8Array>();
@@ -47,6 +49,11 @@ const now = (): number => Number(process.hrtime.bigint()) / 1e6;
 
 export function taskBoardData(task: RunTask): BoardSpec {
   return { ...task.spec, seed: task.seed, ...(task.profile !== undefined ? { profile: task.profile } : {}), ...(task.scheduler !== undefined ? { scheduler: task.scheduler } : {}) };
+}
+
+/** `id=PART` of every chip of the board. */
+function partsOf(board: Board): string[] {
+  return board.chips.map((c) => `${c.config.chipId}=${c.part.name}`);
 }
 
 export function formatDrawn(board: Board): string[] {
@@ -121,9 +128,9 @@ export function executeRun(task: RunTask): RunOutcome {
         case 'console-time': out[`console-time:${m.chip}:${m.text}`] = watch.consoleTimeOf(m.chip, m.text); break;
       }
     }
-    return { ...base, ok: failures.length === 0, failures, metrics: out, emuNs: board.timeNs, realMs: now() - t0, drawn: formatDrawn(board) };
+    return { ...base, ok: failures.length === 0, failures, metrics: out, emuNs: board.timeNs, realMs: now() - t0, drawn: formatDrawn(board), parts: partsOf(board) };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    return { ...base, ok: false, error: message, failures: [e instanceof RuleError ? `rule: ${message}` : `error: ${message}`], metrics: {}, emuNs: board?.timeNs ?? 0, realMs: now() - t0, drawn: board ? formatDrawn(board) : [] };
+    return { ...base, ok: false, error: message, failures: [e instanceof RuleError ? `rule: ${message}` : `error: ${message}`], metrics: {}, emuNs: board?.timeNs ?? 0, realMs: now() - t0, drawn: board ? formatDrawn(board) : [], parts: board ? partsOf(board) : [] };
   }
 }

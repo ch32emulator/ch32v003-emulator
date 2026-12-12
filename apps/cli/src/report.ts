@@ -19,6 +19,7 @@ export function reportRows(outcomes: readonly RunOutcome[]): Array<Record<string
     seed: o.seed,
     ...Object.fromEntries(Object.entries(o.params).map(([k, v]) => [`param.${k}`, v])),
     profile: o.profile,
+    parts: o.parts.join(' '),
     result: o.ok ? 'pass' : o.error !== undefined ? 'error' : 'fail',
     failures: o.failures.join(' | '),
     ...o.metrics,

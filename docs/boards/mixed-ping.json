@@ -1,0 +1,13 @@
+{
+  "formatVersion": 2,
+  "name": "a mixed board: a CH32V003 (A, USART1) and a CH32V006 (B, USART2) talk over a UART (firmware/multi/uart_ping)",
+  "profile": "standalone",
+  "chips": [
+    { "id": "A", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/uart_ping_a.elf" },
+    { "id": "B", "part": "CH32V006F8P7", "firmware": "../../firmware/prebuilt/uart_ping_v006_b.elf" }
+  ],
+  "nets": [
+    { "id": "AB", "pins": ["A.PD5", "B.PD3"] },
+    { "id": "BA", "pins": ["B.PD2", "A.PD6"] }
+  ]
+}

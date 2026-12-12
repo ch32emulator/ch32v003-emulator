@@ -23,7 +23,7 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 | `--expect <pravidlo>` | pravidlo úspěchu, opakovatelné (níže) |
 | `--measure <metrika>` | metrika pro report, opakovatelná |
 | `--jobs N` | počet paralelních běhů (výchozí počet jader); `1` = bez vláken |
-| `--report f.csv\|f.json` | jeden řádek (objekt) na běh: parametry (`param.*`), semínko, profil, výsledek `pass`/`fail`/`error`, důvody, metriky, `emu_ns`, `real_ms` |
+| `--report f.csv\|f.json` | jeden řádek (objekt) na běh: parametry (`param.*`), semínko, profil, díly čipů (`parts`, M23), výsledek `pass`/`fail`/`error`, důvody, metriky, `emu_ns`, `real_ms` |
 | `--fail-dir <adresář>` | artefakty selhání (výchozí `failures/` vedle reportu, jinak `emu-failures/`) |
 | `--stop-when-met` | běh skončí, jakmile jsou splněna všechna sledovatelná pravidla (`console`, `var`, `edges ≥`) |
 
@@ -50,7 +50,7 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 
 ## Generátor `gen.mjs`
 
-Node ESM, výchozí export `(params) => board`; vrací objekt ve formátu `board.json` (cesty k firmwaru relativně k souboru generátoru). Příklad: `docs/boards/uart-ring.gen.mjs` (kruh z `n` čipů, hlava a uzly, volitelný rozptyl HSI `hsiSpread`). Do `core` jde jen výsledná konfigurace jako data. Generátor lze použít i pro varianty zapojení, role čipů, firmware podle role a odchylky hodin.
+Node ESM, výchozí export `(params) => board`; vrací objekt ve formátu `board.json` (cesty k firmwaru relativně k souboru generátoru). Příklad: `docs/boards/uart-ring.gen.mjs` (kruh z `n` čipů, hlava a uzly, volitelný rozptyl HSI `hsiSpread`). **Díl jako parametr (M23):** `docs/boards/mixed-ping.gen.mjs` bere `--param part=CH32V003F4P6,CH32V006F8P7` (díl čipu B; CH32V00x mluví přes USART2), `vddA`, `vddB`; řada přes dva díly dá stejné výsledky při jakémkoli `--jobs`. Výpis a report (`parts`) uvádějí díl každého čipu, např. `A=CH32V003F4P6 B=CH32V006F8P7`. Do `core` jde jen výsledná konfigurace jako data. Generátor lze použít i pro varianty zapojení, role čipů, firmware podle role a odchylky hodin.
 
 ## Výstup a návratový kód
 

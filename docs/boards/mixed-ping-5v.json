@@ -1,0 +1,13 @@
+{
+  "formatVersion": 2,
+  "name": "the mixed board with the CH32V003 at 5 V: the warnings panel reports ERC-008 and ERC-005 (a 5 V output into a 3.3 V input)",
+  "profile": "dev",
+  "chips": [
+    { "id": "A", "part": "CH32V003F4P6", "vdd": 5, "firmware": "../../firmware/prebuilt/uart_ping_a.elf" },
+    { "id": "B", "part": "CH32V006F8P7", "vdd": 3.3, "firmware": "../../firmware/prebuilt/uart_ping_v006_b.elf" }
+  ],
+  "nets": [
+    { "id": "AB", "pins": ["A.PD5", "B.PD3"] },
+    { "id": "BA", "pins": ["B.PD2", "A.PD6"] }
+  ]
+}

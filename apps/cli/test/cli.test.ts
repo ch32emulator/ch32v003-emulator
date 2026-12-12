@@ -9,6 +9,7 @@ import { drawHsiHz } from '@ch32v003/core';
 import { UsageError, parseArgs, parseSeeds } from '../src/args';
 import { openBoardSource } from '../src/boardSource';
 import { formatDuration, parseDuration } from '../src/duration';
+import { reportRows } from '../src/report';
 import { executeRun } from '../src/run';
 import type { RunOutcome, RunTask } from '../src/run';
 import { RuleError, parseMetric, parseRule } from '../src/rules';
@@ -209,7 +210,7 @@ describe('race_demo: a failure that shows for some seeds', () => {
       expect(r.status).toBe(1);
       expect(r.stdout).toMatch(/20 runs: \d+ passed, \d+ failed/);
       const csv = readFileSync(path.join(dir, 'out.csv'), 'utf8').split('\n');
-      expect(csv[0]).toBe('run,seed,profile,result,failures,emu_ns,real_ms');
+      expect(csv[0]).toBe('run,seed,profile,parts,result,failures,emu_ns,real_ms');
       expect(csv.length).toBe(22);
       const m = /failure (\d+) \(seed (\d+)\): (.+)/.exec(r.stdout)!;
       const sub = m[3]!;
@@ -259,3 +260,32 @@ describe('exit codes', () => {
 });
 
 export type { RunTask };
+
+describe('parts of a board (M23, docs/boards/mixed-ping.gen.mjs)', () => {
+  it('--param part=… over two parts (CH32V003 and CH32V006): every run passes, the outcomes name the parts, --jobs 1 and --jobs 4 give identical outcomes', async () => {
+    const p = await plan('mixed-ping.gen.mjs', { params: [['part', ['CH32V003F4P6', 'CH32V006F8P7']]], seeds: [1, 2, 3], untilNs: 20_000_000, expect: ['var:A.g_ok==5', 'var:B.g_ok==5', 'noerc'], measure: ['edges:AB'] });
+    const { tasks, combos } = await buildTasks(p);
+    expect(combos).toBe(2);
+    expect(tasks).toHaveLength(6);
+    const one = await runSeries(tasks, 1, null);
+    const many = await runSeries(tasks, 4, worker);
+    expect(many.map(stable)).toEqual(one.map(stable));
+    expect(one.every((o) => o.ok), one.map((o) => o.failures.join()).join()).toBe(true);
+    expect(new Set(one.map((o) => o.parts.join(' ')))).toEqual(new Set(['A=CH32V003F4P6 B=CH32V003F4P6', 'A=CH32V003F4P6 B=CH32V006F8P7']));
+    // the traffic is the same bytes on both: the same number of edges on the wire A → B
+    const edges = (part: string): number[] => one.filter((o) => o.params['part'] === part).map((o) => o.metrics['edges:AB'] as number);
+    expect(edges('CH32V006F8P7')).toEqual(edges('CH32V003F4P6'));
+  }, 240_000);
+
+  it('the report has a column with the parts; a supply of 5 V on the CH32V003 against the CH32V006 fails noerc with ERC-008 and ERC-005', async () => {
+    const run = async (extra: Array<[string, string[]]>): ReturnType<typeof runSeries> => runSeries((await buildTasks(await plan('mixed-ping.gen.mjs', { params: [['part', ['CH32V006F8P7']], ...extra], untilNs: 20_000_000, expect: ['noerc'] }))).tasks, 1, null);
+    const ok = (await run([['vddA', ['3.3']], ['vddB', ['3.3']]]))[0]!;
+    expect(ok.ok, ok.failures.join()).toBe(true);
+    const bad = (await run([['vddA', ['5']], ['vddB', ['3.3']]]))[0]!;
+    expect(bad.ok).toBe(false);
+    expect(bad.failures.join()).toContain('ERC-008');
+    expect(bad.failures.join()).toContain('ERC-005');
+    const rows = reportRows([ok, bad]);
+    expect(rows[0]!['parts']).toBe('A=CH32V003F4P6 B=CH32V006F8P7');
+  }, 120_000);
+});

@@ -35,7 +35,9 @@ async function main(argv: string[]): Promise<number> {
   const t0 = Date.now();
   const workerFile = new URL('./worker.mjs', import.meta.url);
   const results = await runSeries(tasks, opts.jobs, workerFile);
-  const label = (o: (typeof results)[number]): string => `${Object.entries(o.params).map(([k, v]) => `${k}=${v}`).join(' ')}${Object.keys(o.params).length > 0 ? ' ' : ''}seed=${o.seed}`;
+  // a board of parts other than the default one names them (M23): `parts A=CH32V003F4P6 B=CH32V006F8P7`
+  const parts = (o: (typeof results)[number]): string => (o.parts.some((p) => !p.endsWith('=CH32V003F4P6')) ? ` parts ${o.parts.join(' ')}` : '');
+  const label = (o: (typeof results)[number]): string => `${Object.entries(o.params).map(([k, v]) => `${k}=${v}`).join(' ')}${Object.keys(o.params).length > 0 ? ' ' : ''}seed=${o.seed}${parts(o)}`;
   let failed = 0;
   for (const o of results) {
     if (!o.ok) failed++;
