@@ -8,8 +8,8 @@ import type { Harness } from './lessonHarness';
 const lessons = allLessons();
 
 describe('the lessons of the application', () => {
-  it('there are five lessons in the order they are taught', () => {
-    expect(lessons.map((l) => l.id)).toEqual(['01-blink-and-printf', '02-breakpoints-and-registers', '03-button-exti-analyzer', '04-two-chips', '05-going-back-in-time']);
+  it('there are six lessons in the order they are taught', () => {
+    expect(lessons.map((l) => l.id)).toEqual(['01-blink-and-printf', '02-breakpoints-and-registers', '03-button-exti-analyzer', '04-two-chips', '05-going-back-in-time', '06-mixed-board']);
   });
 
   for (const lesson of lessons) {

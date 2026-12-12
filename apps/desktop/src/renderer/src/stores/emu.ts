@@ -108,6 +108,7 @@ export const useEmuStore = defineStore('emu', () => {
         break;
       }
       case 'sessionFile':
+      case 'boardFile':
         saveTextFile(event.name, event.text);
         break;
       case 'error':
@@ -161,6 +162,10 @@ export const useEmuStore = defineStore('emu', () => {
   const clearWarnings = (): void => send({ type: 'clearWarnings' });
   const setButton = (componentId: string, pressed: boolean): void => send({ type: 'setButton', componentId, pressed });
   const setAnalog = (componentId: string, volts: number): void => send({ type: 'setAnalog', componentId, volts });
+  /** Another part for a chip (the board is built again with the same firmware, M23). */
+  const setPart = (chipId: string, part: string): void => send({ type: 'setPart', chipId, part });
+  /** Ask for the board as a `board.json` (a `boardFile` event follows). */
+  const saveBoard = (): void => send({ type: 'saveBoard' });
   const setTouch = (componentId: string, touched: boolean): void => send({ type: 'setTouch', componentId, touched });
   const setDeviceValue = (componentId: string, name: string, value: number): void => send({ type: 'setDeviceValue', componentId, name, value });
   const setPin = (chipId: string, pin: string, drive: 'z' | '0' | '1'): void => send({ type: 'setPin', chipId, pin, drive });
@@ -217,6 +222,6 @@ export const useEmuStore = defineStore('emu', () => {
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, boardGeneration, busy, waitingFor,
-    attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
+    attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

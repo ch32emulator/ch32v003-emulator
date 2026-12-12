@@ -6,7 +6,7 @@ import { parseLesson } from './format';
 import type { Lesson } from './format';
 
 /** The order lessons are taught in (the ids of `lessons/<id>/`); a lesson that is not listed goes after them, by id. */
-export const LESSON_ORDER: readonly string[] = ['01-blink-and-printf', '02-breakpoints-and-registers', '03-button-exti-analyzer', '04-two-chips', '05-going-back-in-time'];
+export const LESSON_ORDER: readonly string[] = ['01-blink-and-printf', '02-breakpoints-and-registers', '03-button-exti-analyzer', '04-two-chips', '05-going-back-in-time', '06-mixed-board'];
 
 const lessonFiles = import.meta.glob('../../lessons/*/lesson.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const boardFiles = import.meta.glob('../../../../docs/boards/*.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;

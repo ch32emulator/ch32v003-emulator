@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { partNames } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { chipControl } from '../lib/chipControl';
@@ -26,6 +27,9 @@ const atStart = computed(() => {
 });
 /** GDB servers and windows of their own exist only in the application. */
 const app = inApplication();
+/** The parts the emulator knows (every family); a chip can be given another one (the board is built again with the same firmware, M23). */
+const parts = partNames();
+const onPart = (part: string): void => emu.setPart(props.chipId, part);
 const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MHz' : '–'));
 </script>
 
@@ -46,6 +50,9 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
       </div>
       <div class="row info">
         <strong>{{ chipId }}</strong>
+        <select v-if="view?.info" class="part-select" data-testid="part-select" data-tour="part-select" :value="view.info.part" :disabled="!emu.connected" title="The part of this chip (chip and package). The board is built again with the same firmware, components and nets." @change="onPart(($event.target as HTMLSelectElement).value)">
+          <option v-for="p in parts" :key="p" :value="p">{{ p }}</option>
+        </select>
         <span class="badge" :class="st?.state" data-tour="chip-state" data-testid="chip-state">
           {{ st ? st.state + (st.haltReason ? ` (${st.haltReason})` : '') : '–' }}
         </span>

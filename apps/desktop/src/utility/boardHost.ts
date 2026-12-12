@@ -1,7 +1,7 @@
 // The board of a process (the utility process, the browser mock, a test) and the commands that REPLACE it: opening a board file, a board given
 // as data (`openBoard`, examples and lessons, M17) and a session file. Everything else goes to the controller of the current board.
 // Node-free; what differs between the hosts (reading a file from disk, starting GDB servers) comes in through the constructor.
-import { Board, parseSession } from '@ch32v003/core';
+import { Board, parseSession, specToBoardConfig } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { DriverEnv } from './boardDriver';
 import { loadBoardData } from './boardData';
@@ -30,6 +30,8 @@ export interface BoardHostOptions {
 
 export class BoardHost {
   controller: BoardController;
+  /** The board as it was opened: its data (for `setPart` and `saveBoard`). */
+  private loaded: LoadedBoard | null = null;
 
   constructor(
     initial: Board,
@@ -41,8 +43,29 @@ export class BoardHost {
     this.controller = new BoardController(initial, env, broadcast, sources);
   }
 
+  /**
+   * Another part for a chip (M23): the board is built again from its data with the new part, the firmware images of the chips are loaded again (an image built for another
+   * core warns when it is loaded, §5.13.2); the components, nets and the other chips stay. A board of a session file has no data to build from.
+   */
+  private setPart(chipId: string, part: string): LoadedBoard {
+    const cur = this.loaded;
+    if (cur === null || cur.spec.chips.length === 0) throw new Error('the part of a chip can be changed on a board that was opened from a board file, an example or a lesson');
+    if (!cur.spec.chips.some((c) => c.id === chipId)) throw new Error(`no chip "${chipId}"`);
+    const spec = { ...cur.spec, chips: cur.spec.chips.map((c) => (c.id === chipId ? { ...c, part } : c)) };
+    const board = new Board(specToBoardConfig(spec, { reverse: true }));
+    const firmware = new Map(cur.firmware);
+    for (const c of spec.chips) {
+      const image = cur.board.firmwareImage(c.id);
+      if (image === null) continue;
+      board.loadFirmware(c.id, image.bytes, image.name);
+      if (image.name !== '') firmware.set(c.id, image.name);
+    }
+    return { board, spec, firmware, gdbPorts: cur.gdbPorts };
+  }
+
   /** Replace the board by another one: every window gets the new state (the windows ask with `refresh`, or the host does it for them). */
   install(loaded: LoadedBoard): void {
+    this.loaded = loaded;
     this.controller.driver.dispose();
     this.controller = new BoardController(loaded.board, this.env, this.broadcast, this.sources);
     this.controller.setFirmwareNames(loaded.firmware);
@@ -64,6 +87,15 @@ export class BoardHost {
           this.sources.setOverlay(command.sources ?? []);
           this.install(loadBoardData(command.board, command.firmware));
           return;
+        case 'setPart':
+          this.install(this.setPart(command.chipId, command.part));
+          return;
+        case 'saveBoard': {
+          const cur = this.loaded;
+          if (cur === null) throw new Error('there is no board file to save');
+          reply({ type: 'boardFile', name: 'board.json', text: JSON.stringify(cur.spec, null, 2) + '\n' });
+          return;
+        }
         case 'importSession':
           this.sources.setOverlay([]);
           this.install(loadSessionText(command.text));

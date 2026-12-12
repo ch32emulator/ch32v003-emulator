@@ -44,13 +44,14 @@ pnpm dev
 
 ## Learn it by doing
 
-Press **? Lessons** at the top of the window. The five lessons teach the emulator on ready-made boards, and every step is checked by the emulator itself:
+Press **? Lessons** at the top of the window. The six lessons teach the emulator on ready-made boards, and every step is checked by the emulator itself:
 
 1. [Blink and printf](/lessons/01-blink-and-printf): run a board, read the console, watch an LED.
 2. [Breakpoints, stepping and registers](/lessons/02-breakpoints-and-registers): stop on a source line, step into and over functions.
 3. [A button, an interrupt and the logic analyzer](/lessons/03-button-exti-analyzer): press a button wired to a pin and watch the signals.
 4. [Two chips on one board](/lessons/04-two-chips): a breakpoint on one chip stops the whole board.
 5. [Going back in time](/lessons/05-going-back-in-time): step back, continue back, drag the time slider.
+6. [A mixed board](/lessons/06-mixed-board): a CH32V003 and a CH32V006 on one board, each with its own part and package.
 
 The same lessons are on this site, next to a live emulator: see [all lessons](/lessons/). The **Examples** tab of the Lessons panel opens ready-made boards (an OLED display, a button with a pull-up, two chips on a UART, …).
 

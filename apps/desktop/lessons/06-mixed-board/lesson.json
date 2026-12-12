@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "id": "06-mixed-board",
+  "title": "6. A mixed board: two different chips",
+  "summary": "A CH32V003 and a CH32V006 on one board. The same firmware source runs on both; the CH32V006 uses its second UART (USART2) and a different core with a multiplier.",
+  "speed": "max",
+  "sources": [
+    "multi/uart_ping.c",
+    "multi/multi.h"
+  ],
+  "board": {
+    "formatVersion": 2,
+    "name": "Lesson 6: a CH32V003 (A) and a CH32V006 (B) talk over a UART",
+    "profile": "dev",
+    "chips": [
+      {
+        "id": "A",
+        "part": "CH32V003F4P6",
+        "firmware": "uart_ping_a.elf"
+      },
+      {
+        "id": "B",
+        "part": "CH32V006F8P7",
+        "firmware": "uart_ping_v006_b.elf"
+      }
+    ],
+    "nets": [
+      {
+        "id": "AB",
+        "pins": [
+          "A.PD5",
+          "B.PD3"
+        ]
+      },
+      {
+        "id": "BA",
+        "pins": [
+          "B.PD2",
+          "A.PD6"
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "select-b",
+      "title": "Look at chip B",
+      "text": "Chip **A** is a **CH32V003** (the 16 KB, 2 KB RAM chip of the other lessons), chip **B** a **CH32V006** in the TSSOP20 package: the same family, but a core with a hardware multiplier (RV32EmC), 62 KB flash, 8 KB RAM, a 12 bit ADC and a second UART.\n\nEvery chip block names its **part** and its **package**. Click the block of chip **B**.",
+      "anchor": "chip-tab@B",
+      "done": { "kind": "chipSelected", "chip": "B" },
+      "solution": [{ "do": "selectChip", "chip": "B" }]
+    },
+    {
+      "id": "breakpoint",
+      "title": "Break in chip B",
+      "text": "The firmware is the **same source** (`uart_ping.c`) for both chips; only the build differs: chip B is built for the CH32V006 and talks on **USART2**, remapped so that its pins are PD2 (TX) and PD3 (RX), wired to the pins of USART1 of chip A.\n\nIn the **Source** panel of chip B click the margin left of line **114**, `uart_send( rx_buf[done & 63] );`. That is where B sends the echo of a byte.",
+      "anchor": "source-gutter@114",
+      "done": { "kind": "breakpoint", "chip": "B", "line": { "file": "uart_ping.c", "line": 114 } },
+      "solution": [{ "do": "breakAtLine", "chip": "B", "line": { "file": "uart_ping.c", "line": 114 } }]
+    },
+    {
+      "id": "run",
+      "title": "Run until B hits it",
+      "text": "Press **Run**. A (the CH32V003) sends its first byte; B (the CH32V006) receives it on USART2 and reaches line 114.\n\nThe two chips have different cores, memories and peripherals, but they share **one board time**: the breakpoint stops them both at the same instant.",
+      "anchor": "run",
+      "done": { "kind": "chipStopped", "chip": "B", "reason": "breakpoint", "line": { "file": "uart_ping.c", "line": 114 } },
+      "solution": [{ "do": "send", "command": { "type": "run" } }]
+    },
+    {
+      "id": "select-a",
+      "title": "Look at chip A",
+      "text": "Click the block of chip **A**: its panel shows the CH32V003 at the very instant B stopped (its registers have 16 entries like B's, but A has no multiplier: a `mul` would be an illegal instruction there). The **Peripherals** panel of each chip lists the registers of that part: B has USART2, TIM3, GPIOB and the OPA that A does not have.",
+      "anchor": "chip-tab@A",
+      "done": {
+        "kind": "all",
+        "of": [
+          { "kind": "chipSelected", "chip": "A" },
+          { "kind": "boardRunning", "running": false }
+        ]
+      },
+      "solution": [{ "do": "selectChip", "chip": "A" }]
+    },
+    {
+      "id": "continue",
+      "title": "Continue",
+      "text": "Press **Continue**: the board runs again until B hits the breakpoint for the next byte. After five rounds A reports `ok` in its console.\n\nThe pins also have to agree in **voltage**: both chips run at 3.3 V here. Give one of them another `vdd` in `board.json` and the warnings panel reports `ERC-008` (a net between chips with different supplies) and, when the chip at 5 V drives a high level into a pin that does not tolerate it, `ERC-005`.",
+      "anchor": "continue",
+      "done": {
+        "kind": "any",
+        "of": [
+          { "kind": "boardRunning", "running": true },
+          { "kind": "chipStopped", "chip": "B", "reason": "breakpoint", "line": { "file": "uart_ping.c", "line": 114 } }
+        ]
+      },
+      "solution": [{ "do": "send", "command": { "type": "run" } }]
+    }
+  ]
+}
