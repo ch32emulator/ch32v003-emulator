@@ -40,9 +40,9 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts the application. It opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** and press **Run**. The menu next to the name of the chip chooses another part.
+`pnpm dev` starts the application. It opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** in the panel of the chip and press **Run**. The menu next to the name of the chip chooses another part.
 
-Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)); the application has no editor for them. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**; before you open the saved file, correct the firmware paths in it, which are the ones of the example.
+Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)); the application has no editor for them. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
 
 ## Learn it by doing
 
@@ -65,7 +65,7 @@ Build your program with [ch32fun](https://github.com/cnlohr/ch32fun) or [Platfor
 make build        # in a ch32fun project: build the .elf, do not flash a chip
 ```
 
-In the application choose **Open ELF…**. For a source-level view the firmware needs debug information (`-g`); the emulator reads the DWARF line table and shows the current source line.
+In the application choose **Open ELF…** in the panel of the chip that is to run it (click a chip on the Board panel to show its panel). For a source-level view the firmware needs debug information (`-g`); the emulator reads the DWARF line table and shows the current source line.
 
 To debug from VS Code, connect to the GDB server the emulator starts for every chip: see [Debugging in VS Code](/guides/vscode).
 

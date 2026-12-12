@@ -4,7 +4,11 @@ The **?** button in the corner of a panel of the application opens its section o
 
 ## Top bar {#toolbar}
 
-The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RAM survives) and **Cold start** (a power cycle: RAM and registers get the start-up pattern), the speed menu (*real time* or *max speed*), **Open ELF…** (loads a firmware into the chip shown), **Open board…** (opens a [`board.json`](/reference/board-json)), the *profile* and *seed* of the board (see [Profiles and seeds](/concepts/profiles-and-seeds)), and the *scheduler* (see [Board time and cuts](/concepts/board-time-and-cuts)).
+The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RAM survives) and **Cold start** (a power cycle: RAM and registers get the start-up pattern), the speed menu (*real time* or *max speed*), **Open board…** (opens a [`board.json`](/reference/board-json)), **Save board…** (writes one, with the parts chosen and the firmware of the chips), the *profile* and *seed* of the board (see [Profiles and seeds](/concepts/profiles-and-seeds)), and the *scheduler* (see [Board time and cuts](/concepts/board-time-and-cuts)).
+
+**Save board…** in the application asks where to save and names the firmware by paths relative to the file you chose. Firmware that has no file of its own (an example, a lesson) is written into a folder `<name>.firmware` beside it. On this site the button downloads the board file only, with the file names of the firmware.
+
+**Open ELF…**, which loads your firmware, is not in this bar: every chip has its own in its panel, next to the name of the firmware it runs.
 
 The line below it belongs to the recording: **Continue back**, the **time slider** and the session file buttons (see [Going back in time](/concepts/checkpoints-and-reverse-debugging)).
 
@@ -54,7 +58,9 @@ The levels of the nets you choose over the board time, **for all the chips**, up
 
 What the emulator was not sure about: a firmware that does something the manual does not describe, a floating input, a short. The same warning is listed once with a count. Strict mode (the `standalone` profile) turns such situations into exceptions.
 
-Warnings that start with **ERC** come from the electrical rule check. They point at mistakes that ideal wires hide but a real board does not:
+What the emulator finds while it loads a firmware (`W-ELF`, for example a build for another core) is listed at once; the other warnings appear as the board runs.
+
+Warnings that start with **ERC** come from the electrical rule check. Their id is underlined: hold the pointer over it to read what the rule checks and where it comes from. They point at mistakes that ideal wires hide but a real board does not:
 
 | Id | What it found |
 |---|---|

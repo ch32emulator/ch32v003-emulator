@@ -36,12 +36,12 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Postup:**
   0. `pnpm dev`, na výchozí desce (bez otevřeného příkladu) vyber v panelu čipu jiný díl (např. `CH32V006F8P7`): deska se postaví znovu bez chyby; **Save board…** ji uloží.
   1. **? Lessons → Examples → `mixed-ping`**: čip A je CH32V003F4P6, B CH32V006F8P7 (`part` v bloku čipu). **Run**: konzole A vypíše `A: done ok=5 err=0`.
-  2. V panelu čipu B vyber v seznamu dílů jiné pouzdro (`CH32V006K8U7`, QFN32): deska se postaví znovu se stejným firmwarem a blok čipu ukáže nový díl a pouzdro. Vyber `CH32V006D8U7` (QFN12 nemá PD2 ani PD3): srozumitelná chyba, deska zůstane. Vyber `CH32V003F4P6` pro B: varování `W-ELF` (firmware pro jádro V2C) a deska nekomunikuje.
-  3. **Examples → `mixed-ping-5v`** (CH32V003 na 5 V, CH32V006 na 3,3 V): v panelu **Warnings** je `ERC-008` (síť mezi různými napájeními) a po prvním odeslaném bajtu `ERC-005` (5 V do vstupu s limitem 3,6 V); bublina ukáže název pravidla a zdroj.
+  2. V panelu čipu B vyber v seznamu dílů jiné pouzdro (`CH32V006K8U7`, QFN32): deska se postaví znovu se stejným firmwarem a blok čipu ukáže nový díl a pouzdro. Vyber `CH32V006D8U7` (QFN12 nemá PD2 ani PD3): srozumitelná chyba, deska zůstane. Vyber `CH32V003F4P6` pro B: v panelu **Warnings** (dole) je hned `W-ELF` (firmware pro jádro V2C, instrukce `zmmul`); po **Run** firmware B spadne (má jen 2 KB RAM) a deska nekomunikuje.
+  3. **Examples → `mixed-ping-5v`** (CH32V003 na 5 V, CH32V006 na 3,3 V): v panelu **Warnings** je `ERC-008` (síť mezi různými napájeními) a po prvním odeslaném bajtu `ERC-005` (5 V do vstupu s limitem 3,6 V); po najetí myší na podtržený kód pravidla bublina ukáže jeho popis a zdroj.
   4. **Lekce 6** projít sám i přes „Do it for me“.
-  5. **Save board…** uloží `board.json` s vybranými díly; **Open board…** ho načte.
+  5. **Save board…** (otevře dialog) uloží `board.json` s vybranými díly a firmwarem; **Open board…** ho načte odkudkoli. U desky z příkladu vznikne vedle souboru složka `<jméno>.firmware`; u desky otevřené přes **Open board…** se jen přepočítají cesty. Když v `board.json` přepíšeš `firmware` na neexistující soubor, deska se otevře bez něj a řekne, který chybí.
   6. Panel **Peripherals** čipu B nabízí USART2, TIM3, OPA, TIM1, TIM2 …; čip A jen periferie CH32V003.
-  7. Čip B: **Open ELF…** `firmware/prebuilt/calibration-v00x.elf`, panel **Disassembly** na `blk_mul_c32` ukazuje `mul a0, a0, a0`.
+  7. V panelu **Board** klikni na čip B a v jeho liště dej **Open ELF…** `firmware/prebuilt/calibration-v00x.elf`: jméno firmwaru u čipu B se změní, čip A zůstane.
   8. CLI: `pnpm emu sweep --board docs/boards/mixed-ping.gen.mjs --param part=CH32V003F4P6,CH32V006F8P7 --seeds 1..3 --until 20ms --expect var:A.g_ok==5 --expect noerc` projde, výpis ukazuje díl každého čipu.
   9. (Volitelně) `gdb-multiarch` k čipu B: `x/2i blk_mul_c32`, `stepi` provede `mul`.
 - **Možnosti:** (a) potvrdit; (b) nahlásit, co nefunguje nebo je nesrozumitelné.

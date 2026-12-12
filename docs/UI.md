@@ -1,6 +1,6 @@
 # Uživatelské rozhraní (stav M12)
 
-Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v hlavním okně. Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
+Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v liště čipu (vedle jména firmwaru; nahrává do toho čipu). Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
 
 ## Hlavní okno
 
@@ -129,7 +129,7 @@ Tlačítko **? Lessons** v liště desky otevře panel s lekcemi a galerií př�
 
 ## Díl, pouzdro a ERC (M20, M23)
 
-- **Blok čipu** (`BoardView.vue`) ukazuje díl a pouzdro (`CH32V003J4M6 · SOP8`). **Výběr dílu (M23):** v panelu čipu je vedle jeho jména seznam všech dílů (`part-select`, CH32V003, CH32V002 … V007); změna postaví desku znovu se stejným firmwarem, součástkami a sítěmi (čas desky začne od nuly, firmware se ověří proti jádru nového dílu, `W-ELF`). Pouzdro bez pinů, které deska používá, je srozumitelná chyba a deska zůstane. Tlačítko **Save board…** v liště desky uloží desku jako `board.json` s vybranými díly (`saveBoard` → událost `boardFile`). Funguje i na výchozí desce po spuštění (jeden CH32V003F4P6 bez součástek, `defaultBoard`); deska ze souboru relace popis nemá, díl na ní změnit ani ji uložit nejde. Díl lze zapsat i přímo do `board.json` ([BOARD-JSON.md](BOARD-JSON.md)).
+- **Blok čipu** (`BoardView.vue`) ukazuje díl a pouzdro (`CH32V003J4M6 · SOP8`). **Výběr dílu (M23):** v panelu čipu je vedle jeho jména seznam všech dílů (`part-select`, CH32V003, CH32V002 … V007); změna postaví desku znovu se stejným firmwarem, součástkami a sítěmi (čas desky začne od nuly, firmware se ověří proti jádru nového dílu, `W-ELF`). Pouzdro bez pinů, které deska používá, je srozumitelná chyba a deska zůstane. Tlačítko **Save board…** v liště desky uloží desku jako `board.json` s vybranými díly a firmwarem: aplikace se zeptá dialogem, kam (`saveBoard` s cestou → `saveBoard.ts` → událost `boardSaved`), cesty k firmwaru zapíše relativně k tomuto souboru a obrazy bez vlastního souboru (příklady, lekce) uloží do `<jméno>.firmware/`. V prohlížeči (web dokumentace) se jen stáhne text (`boardFile`) se jmény souborů. Varování z nahrání firmwaru (`W-ELF`, `W-TIMING`) jsou vidět hned, ostatní až s potvrzeným časem (§6.5). Kód pravidla ERC je podtržený a po najetí ukáže popis. Funguje i na výchozí desce po spuštění (jeden CH32V003F4P6 bez součástek, `defaultBoard`); deska ze souboru relace popis nemá, díl na ní změnit ani ji uložit nejde. Díl lze zapsat i přímo do `board.json` ([BOARD-JSON.md](BOARD-JSON.md)).
 - **Pins**: sloupec *no.* je číslo vývodu pouzdra, u sdruženého vývodu zvýrazněné složení (`8 = PD4 + PD1 + PD5`), u nevyvedeného GPIO „not brought out“ (nejde vynutit).
 - **Warnings**: nálezy `ERC-xxx` mají v bublině u ID název pravidla a zdroj ([CHIPS.md](CHIPS.md)).
 - Panely **Peripherals**, **Memory** a **Disassembly** berou adresy z popisu čipu (`lib/part.ts`, `registerMaps`).

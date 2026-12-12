@@ -46,6 +46,7 @@ Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompa
 - **ERC** `board/erc.ts`: `ERC-005` (přepětí, v přísném režimu zastaví budicí čip), `006` (open-drain bez pull-upu), `007` (EXTI / USART RX na plovoucí síti), `008` (síť mezi různými `vdd`). Háček `inputEnabled` (volá `usart.ts`), `"vdd"` součástky (`components/parts.ts`), `Board.setChipVdd` → `erc.vddChanged`.
 - **Smíšená deska:** `docs/boards/mixed-ping*.json` + generátor s `--param part=…`; testy `mixed-board`, `erc-voltage`, `gdb-v2c`, `cli.test.ts`.
 - **UI:** výběr dílu (`setPart`, `BoardHost.setPart` staví desku znovu z `BoardSpec`), **Save board…** (`saveBoard` → `boardFile`), lekce `06-mixed-board`, `Board.firmwareImage`.
+- **Po ručním ověření M23 (Q-021, 2026-12-12):** varování o tom, co se nahrálo (`WarningLog.warnLoad`, `atLoad`), jsou vidět bez spuštění desky; **Open ELF…** je v liště čipu; **Save board…** jde přes dialog a `utility/saveBoard.ts` (cesty k firmwaru relativně k novému místu, obrazy bez souboru do `<jméno>.firmware/`; odkud firmware je, drží `BoardController`); deska s chybějícím souborem firmwaru se otevře bez něj. Past: nový příkaz, který nahrává firmware, musí předat i cestu, jinak se při uložení obraz zkopíruje.
 - Ruční ověření zadavatelem **Q-021** blokuje tag `m23`.
 
 ## Pasti M23

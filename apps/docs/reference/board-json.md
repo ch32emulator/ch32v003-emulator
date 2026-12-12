@@ -44,6 +44,8 @@ A board file describes **chips, components and nets**. Open it with **Open board
 | `CH32V003A4M6` | SOP16 | PC5, PD0, PD2, PD3 | none |
 | `CH32V003J4M6` | SOP8 | PC0, PC3, PC5, PC6, PC7, PD0, PD2, PD3, PD7 | 1 = PD6 + PA1, 8 = PD1 (SWIO) + PD4 + PD5 |
 
+A firmware file that is missing does not keep the application from opening the board: the chip has no firmware, a warning names the file, and you can load another with **Open ELF…**. (`emu run` and `emu sweep` stop with an error instead.) **Save board…** writes the paths anew for the place the file is saved to.
+
 The **CH32V002, V004, V005, V006 and V007** are parts too (for example `CH32V002F4P6`, `CH32V006F8P7`, `CH32V006K8U7`, `CH32V007E8R6`); the parts menu of the chip panel lists all of them. Their core is a QingKe V2C: the firmware must be built for it (`-march=rv32ec_zmmul`). Chips of different parts can sit on one board; a supply other than 3.3 V is set with `vdd` per chip, and a component that drives a net from another supply says so with `"vdd"` (the [electrical rule check](/reference/panels#warnings) then finds inputs that do not take the voltage).
 
 A GPIO that the package does not bring out still works inside the chip, but it cannot be wired: a net that names it is an error. GPIO that share a pin are **one net**. Name any one of them and all are on it; two of them driven to different levels are a short inside the package.
