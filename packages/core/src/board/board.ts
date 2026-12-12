@@ -1029,10 +1029,10 @@ export class Board {
     return ready;
   }
 
-  /** Warnings of all chips (de-duplicated, with counts) whose first occurrence is confirmed (ZADANI.md §6.5, §11). */
+  /** Warnings of all chips (de-duplicated, with counts) whose first occurrence is confirmed (ZADANI.md §6.5, §11), and those about loading (`warnLoad`). */
   warnings(): WarningRecord[] {
     const out: WarningRecord[] = [];
-    for (const c of this.chips) for (const w of c.warnings.records) if (w.timeNs < this.confirmedTimeNs) out.push(w);
+    for (const c of this.chips) for (const w of c.warnings.records) if (w.atLoad || w.timeNs < this.confirmedTimeNs) out.push(w);
     for (const w of this.componentWarnings.records) if (w.timeNs < this.confirmedTimeNs) out.push(w);
     return out.sort((a, b) => a.timeNs - b.timeNs);
   }

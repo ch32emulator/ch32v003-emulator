@@ -276,7 +276,7 @@ export class Machine {
       this.timing = new CalibratedTimingModel(table, chip.memory);
       const { header } = table;
       this.timingInfo = { custom: t.table !== undefined, origin: header.origin, date: header.date, core: header.core, part: header.part ?? null, valid: header.valid !== false };
-      if (header.valid === false) this.warnings.warn('W-TIMING', `the timing table of this chip is marked as not valid (${header.origin}): its calibration did not fit the model, do not rely on the times (docs/CALIBRATION.md)`, config.chipId);
+      if (header.valid === false) this.warnings.warnLoad('W-TIMING', `the timing table of this chip is marked as not valid (${header.origin}): its calibration did not fit the model, do not rely on the times (docs/CALIBRATION.md)`, config.chipId);
     }
 
     this.cpu = new Cpu(this.bus, this.sched, this.timing, DISPATCH[chip.core.name]!, {
@@ -489,13 +489,13 @@ export class Machine {
   /** Parse an ELF image and write its segments into flash (by physical address, ZADANI.md §9). */
   loadElf(bytes: Uint8Array): LoadedElf {
     const elf = parseElf(bytes, this.part.chip.core);
-    for (const w of elf.warnings) this.warnings.warn('W-ELF', w, this.config.chipId);
+    for (const w of elf.warnings) this.warnings.warnLoad('W-ELF', w, this.config.chipId);
     for (const seg of elf.segments) {
       if (seg.data.length === 0) continue;
       const a = seg.paddr;
       const off = flashOffset(this.bus.mem, a);
       if (off < 0 || off + seg.data.length > this.bus.flash8.length) {
-        this.warnings.warn('W-ELF', `segment at 0x${a.toString(16)} (${seg.data.length} bytes) is not in flash: not loaded`, this.config.chipId);
+        this.warnings.warnLoad('W-ELF', `segment at 0x${a.toString(16)} (${seg.data.length} bytes) is not in flash: not loaded`, this.config.chipId);
         continue;
       }
       this.bus.writeFlashDirect(off, seg.data);
@@ -512,7 +512,7 @@ export class Machine {
       const a = seg.addr;
       const off = flashOffset(this.bus.mem, a);
       if (off < 0 || off + seg.data.length > this.bus.flash8.length) {
-        this.warnings.warn('W-ELF', `image segment at 0x${a.toString(16)} (${seg.data.length} bytes) is not in flash: not loaded`, this.config.chipId);
+        this.warnings.warnLoad('W-ELF', `image segment at 0x${a.toString(16)} (${seg.data.length} bytes) is not in flash: not loaded`, this.config.chipId);
         continue;
       }
       this.bus.writeFlashDirect(off, seg.data);

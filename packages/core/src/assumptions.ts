@@ -81,6 +81,8 @@ export interface WarningRecord {
   readonly message: string;
   /** Board time (ns) of the first occurrence, or −1 when the log has no clock. */
   readonly timeNs: number;
+  /** About what was loaded or configured, not about something the board did at a time: shown at once (`warnLoad`). */
+  readonly atLoad?: true;
   count: number;
 }
 
@@ -168,14 +170,23 @@ export class WarningLog {
     }
   }
 
+  /**
+   * A warning about what was loaded or configured (a firmware image, a timing table): it is true before the board has run, so the
+   * board shows it at once instead of waiting for the confirmed time to pass it (§6.5 holds back outputs of the run, this is none).
+   * Every distinct message is an entry of its own (a later image does not hide behind the message of an earlier one).
+   */
+  warnLoad(id: string, message: string, chipId?: string): void {
+    this.warnAbout(message, id, message, chipId, undefined, true);
+  }
+
   /** A warning about `subject`: de-duplicated by (id, chipId, subject), whatever instruction caused it; `pc` is the first one. */
-  warnAbout(subject: string, id: string, message: string, chipId?: string, pc?: number): void {
+  warnAbout(subject: string, id: string, message: string, chipId?: string, pc?: number, atLoad?: true): void {
     const existing = this.byKey.get(keyOf({ id, chipId, pc, subject }));
     if (existing) {
       existing.count++;
       return;
     }
-    const rec: WarningRecord = { id, chipId, pc, subject, message, timeNs: this.clock ? this.clock() : -1, count: 1 };
+    const rec: WarningRecord = { id, chipId, pc, subject, message, timeNs: this.clock ? this.clock() : -1, count: 1, ...(atLoad ? { atLoad } : {}) };
     this.byKey.set(keyOf(rec), rec);
     this.records.push(rec);
     this.shapeCache = null;
