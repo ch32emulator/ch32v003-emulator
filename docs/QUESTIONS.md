@@ -15,12 +15,20 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
-### Q-025: Co z vlivu programátoru a spánku přenést do emulátoru
+### Q-026: Přerušení přesně při usínání zasekne čip: přenést do emulátoru?
 - **Stav:** otevřená
+- **Kontext:** `docs/PROGRAMATOR.md`, „Pasti spánku“ bod 2. Žádost o přerušení v okně asi 5 taktů HCLK kolem `wfi` čip na skutečném hardwaru zasekne až do resetu. Není to vliv programátoru. Změřeno na jednom kusu (`firmware/wake_race`). Emulátor se v té situaci normálně probudí.
+- **Možnosti:** (a) emulátor čip zasekne stejně a ohlásí varování, proč; (b) jen varování, čip běží dál; (c) nechat jen v dokumentaci.
+- **Doporučení:** nejdřív změřit první desku, potom (a). Varování je nutné, jinak by nikdo nepoznal, proč firmware stojí. Přesná poloha okna vůči začátku `wfi` se musí doměřit (dnes známe jen šířku).
+- **Blokuje:** nic.
+
+### Q-025: Co z vlivu programátoru a spánku přenést do emulátoru
+- **Stav:** zodpovězená (2026-12-12, zadavatel: „Tyto nálezy samozřejmě přenes do emulátoru“, varianta (a)); implementováno, viz A-019, A-027, A-037, A-045
 - **Kontext:** `docs/PROGRAMATOR.md`. (1) Probuzení z `wfi` trvá na čipu 22–47 µs a jde po mřížce 603 taktů HSI; emulátor má 2 takty. (2) Bez programátoru nejdou `DMDATA0/1` zapsat a drží náhodnou hodnotu; emulátor v profilu `standalone` zápis přijme. (3) `RSTSCKR` po zapnutí: čip jen `SFTRSTF`, emulátor `PORRSTF | PINRSTF`.
 - **Možnosti:** (a) opravit všechny tři; (1) je rozšíření struktury modelu (§5.11.4): nové parametry „první okamžik“ a „krok mřížky“ v taktech HSI, `irq.wake` zůstane na režii; (b) jen (2) a (3), spánek nechat; (c) nic.
 - **Doporučení:** (a). Firmware, který na `wfi` spoléhá, se dnes v emulátoru tváří stokrát rychlejší než na čipu.
-- **Blokuje:** kalibraci `irq.wake`; rozhodnutí v Q-006.
+- **Blokuje:** nic.
+- **Při implementaci navíc:** s MIE = 0 `wfi` nic neprobudí (rozpor s původním §5.10, změřeno, opraveno v emulátoru i v našich ukázkách) a tovární `START_MODE` = 1 nesmí čip zastavit v bootloaderu.
 
 ### Q-024: Model se od čipu liší: co a v jakém pořadí upravit
 - **Stav:** otevřená pro časování (b, c); chování (a) zadavatel 2026-12-12 schválil a je opravené (`docs/MERENI-2026-12-12.md`, „Opravené chování“)
@@ -194,7 +202,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic.
 
 ### Q-006: `debugprintfdemo` v profilu `standalone` visí na `DebugPrintfBufferFree()`
-- **Stav:** otevřená; 2026-12-12 změřeno, že čip bez programátoru zápis do `DMDATA0` zahodí a hodnota je náhodná: zda smyčka uvízne, záleží na kusu (náš uvízne, bit 7 = 1). Řeší Q-025
+- **Stav:** zodpovězená měřením (2026-12-12, Q-025): čip bez programátoru zápis zahodí a hodnota je náhodná, smyčka uvízne u kusu s bitem 7 = 1. Emulátor dělá totéž, hodnotu určuje semínko desky (`debug-host.test.ts`)
 - **Kontext:** ZADANI.md §13 požaduje, aby `examples/debugprintfdemo` v profilu `standalone` (bez programátoru) nevisel, a §6.8 říká, že `printf` skončí timeoutem. Příklad ale čeká ve smyčce `while( !DebugPrintfBufferFree() );` (`debugprintfdemo.c`), kde `DebugPrintfBufferFree()` = `!(*DMDATA0 & 0x80)` (`ch32fun.h:1107`), a `SetupDebugPrintf` (z `SystemInit`) zapsal `0x80`. Bez hostitele nikdo bit 7 nevymaže, takže smyčka v emulátoru nikdy neskončí (test `debug-host.test.ts`, „without a host the firmware would wait for ever“). Timeout `_write` (`0xC0`) se uplatní jen u `printf` bez této smyčky (např. `firmware/printf_probe`).
 - **Možnosti:** (a) ponechat (model odpovídá popisu ch32fun; kritérium §13 upravit na „`printf_probe` v `standalone` nevisí“); (b) bez připojeného debuggeru ignorovat zápisy do `DMDATA0` (registr čte 0), pak `debugprintfdemo` neuvízne, ale `printf` by nikdy nevypršel (`_write` by nikdy nespatřilo bit 7).
 - **Doporučení:** (a), a po M16 podle `HWCHECK.SENTINEL` / `HWCHECK.DMDATA_RESET` zjistit, co skutečný čip bez programátoru dělá.

@@ -9,7 +9,7 @@ A real chip is not the same every time you power it up: the RAM holds random bit
 | `dev` (default) | developing | a debugger is attached (so `printf` works), unknown registers and unmapped addresses only produce a warning, the RAM starts with the same pattern every time, clocks and latencies are nominal |
 | `standalone` | testing "as without a programmer" | no debugger is attached, strict mode (an unknown register or unmapped address is an exception), the RAM starts with a pattern drawn from the board seed, and the oscillator, PLL start-up and interrupt latencies vary within the data-sheet range |
 
-The title bar shows the profile and the **seed** of the board. In `standalone` a `printf` that depends on the debug host has nobody to talk to: a firmware that does is exactly what this profile is meant to find.
+The title bar shows the profile and the **seed** of the board. In `standalone` a `printf` that depends on the debug host has nobody to talk to. As on the chip, the debug registers then hold a random word that the firmware cannot change, so the seed decides whether a `printf` waits for its timeout or returns at once. A firmware that relies on the host is exactly what this profile is meant to find.
 
 ## Seeds
 

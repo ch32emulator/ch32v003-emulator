@@ -1,6 +1,6 @@
 # WCH-LinkE jako mezičlánek: co na čipu mění a jak se tomu vyhnout
 
-Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454dbe73`), WCH-LinkE firmware 2.18, `minichlink` z ch32fun `6fb28a8`. Firmware: `firmware/wake_probe`, `firmware/wake_sweep`; výstupy `calibration/2026-12-12/wake_*.log`. U každého bodu je napsáno, jestli jsme ho **změřili**, nebo ho jen **uvádějí jiní**.
+Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454dbe73`), WCH-LinkE firmware 2.18, `minichlink` z ch32fun `6fb28a8`. Firmware: `firmware/wake_probe`, `wake_sweep`, `wake_edge`, `wake_race`; výstupy `calibration/2026-12-12/wake_*.log`. U každého bodu je napsáno, jestli jsme ho **změřili**, nebo ho jen **uvádějí jiní**.
 
 ## Krátce: pravidla
 
@@ -8,7 +8,7 @@ Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454d
 2. **Firmware, který se měří sám, ať si výsledek uloží do flash** a vypíše ho při dalším připojení (`firmware/wake_probe` je vzor). Každé připojení `minichlink` čip restartuje.
 3. **Terminál `-T` ukonči čistě**, nebo po něm pusť `minichlink -i`. Jinak se další příkaz (třeba vypnutí napájení) může tiše neprovést.
 4. **Firmware s `printf` přes ladicí drát hlídej `DidDebuggerAttach()`.** Bez programátoru se může zaseknout nebo hodně zpomalit.
-5. **Do firmwaru se spánkem standby dej na začátek prodlevu** (několik sekund), ať jde čip znovu naprogramovat.
+5. **Do firmwaru se spánkem nebo s krátkým watchdogem dej na začátek prodlevu** (několik sekund), ať jde čip znovu naprogramovat. Když se čip už neozývá: `minichlink -ktf`, počkat 4 s, `minichlink -k3` a hned nahrát jiný firmware (vyzkoušeno).
 
 ## Co programátor mění
 
@@ -16,7 +16,7 @@ Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454d
 |---|---|---|
 | Připojení nastaví `DBGMCU_CR` (CSR 0x7C0) na 0x300: watchdogy stojí, když debugger zastaví jádro. Bez programátoru je 0. | změřeno; význam bitů RM V1.9 kap. 18.2.1 (RM V1.3 má bity jinde) | watchdog zkoušet bez ladění |
 | Každé spuštění `minichlink` (i `-T`) čip restartuje. Čtení RAM ho umí restartovat také. | `-T` změřeno; čtení RAM [ch32fun #901](https://github.com/cnlohr/ch32fun/issues/901) | výsledky ukládat do flash; pro opakované čtení jeden dlouhý GDB server (`-G`) |
-| `DMDATA0/1` bez programátoru **nejdou zapsat** a čtou se jako náhodná, pro kus stálá hodnota (u nás 0x7B3595F3). Když má bit 7 = 1, `while(!DebugPrintfBufferFree())` nikdy neskončí a každý znak `printf` čeká na timeout. | změřeno: hodnota a nezapisovatelnost; důsledky [ch32fun #909](https://github.com/cnlohr/ch32fun/issues/909) | `if (DidDebuggerAttach())` před ladicím výpisem |
+| `DMDATA0/1` bez programátoru **nejdou zapsat** a čtou se jako náhodná, pro kus stálá hodnota (u nás 0x7B3595F3). Když má bit 7 = 1, `while(!DebugPrintfBufferFree())` nikdy neskončí; s bity 7:6 = 10 navíc každý `printf` čeká celý timeout. Emulátor v profilu `standalone` dělá totéž, hodnotu určuje semínko. | změřeno: hodnota a nezapisovatelnost; důsledky [ch32fun #909](https://github.com/cnlohr/ch32fun/issues/909) | `if (DidDebuggerAttach())` před ladicím výpisem |
 | Po odpojení bez vypnutí napájení zůstane v `DMDATA0` jiná hodnota (u nás 0xFFFFFF07) než po studeném startu. | změřeno | testovat po vypnutí napájení |
 | Vypnutí napájení (`-t`, `-f`) se tiše neprovede, když předchozí `minichlink` skončil násilně. Po čistém konci stačí 1 s. | změřeno 5 pokusy; příčina neznámá | nejdřív `minichlink -i`, pak `-t -f`; ověřit podle obsahu RAM |
 | `minichlink -3` se k čipu připojí dřív, než ho zapne. `-k3` ho zapne bez ladění. | zdroj `minichlink.c` (`skip_startup`), změřeno | na studený start `-k3` |
@@ -30,19 +30,43 @@ Standby s hodinami: v obou případech (po nahrání i po studeném startu) se S
 
 Po skutečném zapnutí napájení, kdy se ladicí modul vůbec neaktivoval (`dcsr` 0x40000003, náhodná RAM, první start), vyšlo probuzení stejně jako s programátorem. LinkE byl při tom fyzicky zapojený a napájel desku; úplně bez něj to ověřené není.
 
-**Je to vlastnost čipu:**
+**Je to vlastnost čipu** (přesné hodnoty `firmware/wake_edge`, `calibration/2026-12-12/wake_edge-db0dabcd.log`):
 
-- Čip se ze spánku (`wfi`, režim Sleep) probouzí jen v okamžicích na pevné mřížce počítané od usnutí: první asi po **65 µs**, další vždy po **603 taktech HSI (25,1 µs)**.
-- Od žádosti o přerušení k obsluze tak uplyne **22 až 47 µs**, u velmi krátkého spánku až 64 µs. Bez spánku (čekání ve smyčce) je to 8–10 taktů, tedy 0,2 µs.
-- Stejné pro HCLK 48, 24 i 8 MHz (v čase), pro obsluhu ve flash i v RAM, pro SysTick i TIM2, s vypnutým PLL, s `SRAMEN` = 0 i s `DBGMCU_CR` 0 nebo 1.
+- Čip se ze spánku (režim Sleep) probouzí jen v okamžicích na pevné mřížce počítané od usnutí: první **1050 taktů HSI** (43,8 µs) po usnutí, další vždy po **603 taktech HSI** (25,1 µs). Od okamžiku, který žádost našel, běží jádro znovu za **507 taktů HSI** (21,1 µs) a 14 taktů HCLK.
+- Od žádosti o přerušení k obsluze tak uplyne **22 až 47 µs**, u velmi krátkého spánku až 65 µs. Bez spánku (čekání ve smyčce) je to 8–10 taktů, tedy 0,2 µs.
+- Stejné pro `wfi`, WFE i SLEEPONEXIT, pro HCLK 48, 24, 8 i 3 MHz (v čase), pro obsluhu ve flash i v RAM, pro SysTick i TIM2, s vypnutým PLL. Mřížka se řídí HSI (posune ji i `HSITRIM`).
 - Datasheet (V1.1 i V1.8, tab. 3-13) uvádí typicky 30 µs, což do rozsahu sedí. Že jde o mřížku, jsme nikde popsané nenašli.
 
 **Pro firmware:** když na rychlosti reakce záleží, nečekej ve `wfi`, ale ve smyčce. Když reakce do ~50 µs stačí, `wfi` nevadí.
 
-**Pro emulátor:** současný parametr `irq.wake` (2 takty) tohle nevyjádří ani po změně čísla, je potřeba nová část modelu (Q-025).
+**V emulátoru:** od 2026-12-12 se spánek chová stejně (parametry `wake.first`, `wake.period`, `wake.start`, `irq.wake`; `docs/TIMING.md`). Proti čipu sedí na 15 taktů HCLK (`sleep-chip.test.ts`).
+
+## Pasti spánku na čipu
+
+### 1. S vypnutými přerušeními (MIE = 0) `wfi` nikdo neprobudí
+
+Manuál QingKe i ZADANI.md (původní §5.10) tvrdily opak. Častý zápis `__disable_irq(); if (!hotovo) __WFI(); __enable_irq();` na čipu **zamrzne**.
+
+| Spánek | MIE | Co čip probudí |
+|---|---|---|
+| `wfi` | 1 | povolené čekající přerušení |
+| `wfi` | 0 | nic (ani s SEVONPEND, ani když žádost čekala už před usnutím) |
+| WFE (`WFITOWFE`) | 1 | povolené čekající přerušení nebo událost |
+| WFE | 0 | jen událost; s `SEVONPEND` = 1 je jí každá nová žádost o přerušení, i ta, která přišla před usnutím |
+
+Tuto chybu měly i naše ukázky pro více čipů (`firmware/multi/multi.h`); teď používají WFE + SEVONPEND. Emulátor se chová podle tabulky.
+
+### 2. Přerušení přesně při usínání čip zasekne (v emulátoru zatím **není**, Q-026)
+
+`firmware/wake_race`, `calibration/2026-12-12/wake_race-db0dabcd.log`. Když žádost přijde v okně asi **5 taktů HCLK** (0,1 µs při 48 MHz) kolem provedení `wfi`, jádro se **už neprobudí**: přerušení zůstane čekat a nepomůže ani další přerušení z jiného zdroje. Vysvobodí ho reset (v měření watchdog).
+
+- Platí pro `wfi` i WFE, MIE 0 i 1, SysTick i TIM2, `wfi` ve flash i v RAM, jinak zarovnané, s `nop` nebo `fence` okolo, 48 i 24 MHz. Způsob, jak se tomu v kódu vyhnout, jsme nenašli.
+- **Programátor to nezpůsobuje:** stejný výsledek po studeném startu, kdy se ladicí modul neaktivoval.
+- Změřeno na jednom kusu. Popis jinde jsme zatím nehledali.
+- **Pro firmware:** kde přerušení může přijít kdykoli, zapni watchdog (IWDG), nebo čekej ve smyčce místo spánku.
 
 ## Vedlejší nálezy ze studeného startu
 
-- **`RSTSCKR` po zapnutí napájení ukazuje jen softwarový reset** (0x10000000), ne `PORRSTF`. Nejspíš proto, že čip po zapnutí projde továrním bootloaderem (`START_MODE` = 1 v option bytes), který ho resetuje do uživatelského programu. Firmware tedy zapnutí od softwarového resetu podle `RSTSCKR` nepozná. Emulátor po zapnutí dává 0x0C000000 (Q-025).
+- **`RSTSCKR` po zapnutí napájení ukazuje jen softwarový reset** (0x10000000), ne `PORRSTF`. Nejspíš proto, že čip po zapnutí projde továrním bootloaderem (`START_MODE` = 1 v option bytes), který ho resetuje do uživatelského programu. Firmware tedy zapnutí od softwarového resetu podle `RSTSCKR` nepozná. Emulátor od 2026-12-12 dává totéž, když je `START_MODE` = 1 (tovární `USER` = 0xF5); s `START_MODE` = 0 dává 0x0C000000 (na čipu neměřeno).
 - `RCC_CFGR0` = 0x20 (HCLK 8 MHz) i po zapnutí napájení (Q-004).
 - RAM po zapnutí je pro daný kus z velké části stejná, mezi starty se liší jednotlivé bity.

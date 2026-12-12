@@ -33,7 +33,8 @@ vstup do přerušení  =  irq.entry.base                      (každý způsob v
                      + irq.hpe.push                         (INTSYSCR.HWSTKEN)
                      + čekání na první slovo obsluhy        (model fetch: přesměrování → nový proud, jako u skoku)
 návrat (mret)       =  exec.mret + ctrl.flush + irq.hpe.pop (jen když byl vstup s HPE: MPOP)
-probuzení z wfi     =  irq.wake                             (od podmínky probuzení k první akci jádra)
+probuzení ze spánku =  první okamžik usnutí + wake.first + k · wake.period [HSI], který najde podmínku (žádost, událost)
+                     + wake.start [HSI] + irq.wake [HCLK]   (k první akci jádra; instrukční model: hned)
 hrana → příznak EXTI =  sync.exti                           (od taktu hrany, A-010)
 ```
 
@@ -49,7 +50,7 @@ Vstup je každý jednotlivý způsob v tabulce `mtvec`: **jednotný vstup** (MOD
 | `irq.entry.vtf` | `E(VTF.FLASH) − E(DIRECT.FLASH)` |
 | `irq.hpe.push` | `E(TABLE_ABS.FLASH.HPE) − E(TABLE_ABS.FLASH)` (kontrola: totéž pro `DIRECT.RAM`; rozdíl je nesoulad struktury) |
 | `irq.hpe.pop` | `R(TABLE_ABS.FLASH.HPE) − R(TABLE_ABS.FLASH)` (kontrola s `DIRECT.RAM`) |
-| `irq.wake` | `IRQ.TICK.WFI − min(IRQ.TICK.RUN)` |
+| `irq.wake`, `wake.first`, `wake.period`, `wake.start` | z `CAL` se neodvozují (jedna délka spánku nestačí, import to hlásí); změřeno `firmware/wake_edge`: poslední a první doba spánku kolem hran mřížky na 48, 24, 8 a 3 MHz. `IRQ.TICK.WFI` je kontrola (čip 2776, emulátor 2772) |
 | `sync.exti` | `exec.store + data.apb.store + (SYNC.NOPS.EXTI − SYNC.NOPS.SW)`, **jen když** je rozdíl kladný; jinak je zpoždění skryté za dobou zapisující instrukce a import hlásí „neurčeno“ |
 | `sync.gpio.indr` | `exec.store + data.apb.store + k`, kde `k` je první počet `nop` mezi zápisem do `BSHR` a čtením `INDR`, pro který `SYNC.GPIO.INDR.K<k>` vidí novou úroveň; `k = 0` znamená „neurčeno“ (viditelné hned za zápisem) |
 

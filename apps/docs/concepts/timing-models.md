@@ -28,3 +28,11 @@ The model is deliberately small. It grows only where a measurement on a real chi
 The CH32V002 … CH32V007 have their own table (`ch32v00x.timing.json`). If you have a chip and a WCH-LinkE you can [measure the table of your chip](/guides/calibration) and use it instead of the built-in one.
 
 Because the time of a run depends on the table, the **fingerprint of the table** is stored in a session file: a recording is replayed with the table it was recorded with.
+
+## Sleep is slow
+
+The real chip does not wake up from `wfi` at once. It looks for a reason to wake up only at fixed moments after it fell asleep (the first after about 44 µs, then every 25 µs) and then needs another 21 µs to start. An interrupt that arrives during the sleep is therefore served **22 to 47 µs** later, instead of a fraction of a microsecond in a busy loop. The calibrated model does the same; the `instruction` model wakes up at once.
+
+With interrupts disabled (`__disable_irq()`) **nothing wakes a `wfi`**, neither on the chip nor in the emulator. To check a flag and sleep without missing the interrupt in between, sleep with a WFE and `SEVONPEND`, as `wait_for` in `firmware/multi/multi.h` does.
+
+One trap of the chip the emulator does **not** reproduce yet: an interrupt that arrives within about 5 clock cycles of the moment the core falls asleep can hang it until the next reset (measured on one chip). Where an interrupt may come at any time, switch the watchdog on or wait in a loop.

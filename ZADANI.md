@@ -365,7 +365,8 @@ Jedna funkce `trap(cause, isInterrupt, tval)`:
 ### 5.10 CPU: spánek (WFI/WFE)
 
 - `wfi` → stav `SLEEP`. Čítač taktů čipu **přeskočí na nejbližší naplánovanou událost** čipu, nebo na čas, kdy může přijít vnější podnět (sekce 6.4).
-- Probuzení: čekající povolené přerušení (u WFI i při MIE = 0; pak se pokračuje za `wfi` bez skoku do obsluhy). `PFIC_SCTLR.SEVONPEND` = 1 probouzí i nepovolená přerušení.
+- Probuzení (změřeno 2026-12-12, Q-025, A-037): WFI probudí jen povolené čekající přerušení při MIE = 1; **s MIE = 0 ho neprobudí nic**. WFE navíc událost; s `PFIC_SCTLR.SEVONPEND` = 1 je událostí každá nová žádost o přerušení, i nepovolená.
+- Okamžik probuzení (kalibrovaný model): jádro se po podmínce dívá jen `wake.first + k·wake.period` taktů HSI po usnutí a běží o `wake.start` taktů HSI a `irq.wake` taktů HCLK později.
 - WFE: řídí se `PFIC_SCTLR` bity WFITOWFE(3), SEVONPEND(4), SETEVENT(5). ch32fun `__WFE` viz `ch32fun.h:574–582` (nastaví bity a provede 2× `wfi`).
 - `PFIC_SCTLR.SLEEPONEXIT(1)`: spánek po návratu z poslední úrovně přerušení (5.9). `PFIC_SCTLR.SLEEPDEEP(2)`: hluboký spánek / standby podle PWR (M14); do M14 se chová jako běžný spánek + varování.
 - Spánek nelze uplatnit, když je čip zastavený debuggerem (manuál); při `step` přes `wfi` viz 10.4.
@@ -388,7 +389,7 @@ Manuál uvádí jen dvoustupňovou pipeline a statickou predikci skoků, žádn�
 2. **Fetch:** šířka čtení instrukční sběrnice (předpoklad 32 bit), čekací takty podle oblasti (flash podle `FLASH->ACTLR`, SRAM) a hloubka předvýběrového bufferu, tedy jednoduchý model propustnosti fetch. Zveřejněná měření (5.11.2) naznačují, že rozdíl mezi 16bitovými a 32bitovými instrukcemi může být právě omezení propustností fetch; je to hypotéza, kterou rozhodne měření.
 3. **Skoky:** penalizace provedeného skoku (vyprázdnění pipeline) + nový fetch od cíle podle bodu 2 (zarovnání cíle).
 4. **Datové přístupy:** čekací takty podle oblasti (SRAM, flash, APB, AHB, PFIC/SysTick, debug modul).
-5. **Přerušení (M6):** latence od nastavení pending do první instrukce obsluhy podle způsobu vstupu (tabulka adres MODE1 = 1, tabulka instrukcí MODE1 = 0, přímý `mtvec`, VTF), takty uložení a obnovy HPE, takty `mret`, probuzení z `wfi`.
+5. **Přerušení (M6):** latence od nastavení pending do první instrukce obsluhy podle způsobu vstupu (tabulka adres MODE1 = 1, tabulka instrukcí MODE1 = 0, přímý `mtvec`, VTF), takty uložení a obnovy HPE, takty `mret`, probuzení z `wfi` (§5.10; čtyři parametry `wake.*` a `irq.wake`).
 6. **Vstupy (M4, M6):** synchronizační zpoždění GPIO → `INDR` a GPIO → EXTI (A-010).
 7. **DMA (M12):** takty přenosu a zdržení CPU při souběhu na sběrnici (A-026).
 
@@ -660,7 +661,7 @@ Cíl: **výsledek shodný s lockstepem** (6.7) bit po bitu, ale s rychlostí bl�
 
 | Nastavení | `dev` (výchozí) | `standalone` („jako bez programátoru“) |
 |---|---|---|
-| `debuggerAttached` (8.1) | ano | ne (printf skončí timeoutem jako na čipu bez minichlinku) |
+| `debuggerAttached` (8.1) | ano | ne (`DMDATA0/1` drží náhodné slovo a zápis se zahodí jako na čipu; zda `printf` čeká, rozhoduje semínko, A-019) |
 | Režim | tolerantní | přísný |
 | `ramInit` | `random` se semínkem 0 (stále stejný obsah, chyby z neinicializované paměti se ale projeví) | `random` se semínkem desky |
 | Variace | vypnuté | zapnuté |
@@ -784,7 +785,7 @@ Každá periferie musí mít:
   - Potvrzuje se tedy **i `0x80`** (výchozí stav po `SetupDebugPrintf`, `ch32fun.c:1821–1826`, voláno z `SystemInit`, `ch32fun.c:2251–2252`), **`0x84`** (`poll_input`, `ch32fun.c:1725`) i **`0xC0`/`0xCx`** (timeout). Bez potvrzení `0x80` by `examples/debugprintfdemo` navždy čekal ve `while( !DebugPrintfBufferFree() );`.
 - Vyzvednutí se plánuje s malým zpožděním (konfigurovatelné, výchozí ~ desítky taktů). Firmware na potvrzení aktivně čeká (`ch32fun.c:1761–1767`); při timeoutu (`FUNCONF_DEBUGPRINTF_TIMEOUT = 0x100000` iterací, `ch32fun.h:111`) zapíše `|= 0xC0` a další `printf` vrací hned (`ch32fun.c:1744`), dokud hostitel stav nepotvrdí. Timeout se měří v emulovaných taktech, takže rychlost emulace na něj nemá vliv; nastane jen bez hostitele.
 - Zpoždění hostitele je mnohem kratší než u skutečného programátoru (minichlink se dotazuje řádově po milisekundách) → A-018. Časování firmwaru s `printf` se proto liší od HW.
-- `DMSTATUS_SENTINEL` čte 0 = debugger připojen (`ch32fun.h:1104`, `ch32v003hw.h:4334`; v debug manuálu není) → A-019. Výchozí stav: připojen (konfigurovatelné per čip, `board.json` `debuggerAttached`). Odpojený hostitel nepotvrzuje nic.
+- `DMSTATUS_SENTINEL` čte 0 = debugger připojen (`ch32fun.h:1104`, `ch32v003hw.h:4334`; v debug manuálu není) → A-019. Výchozí stav: připojen (konfigurovatelné per čip, `board.json` `debuggerAttached`). Odpojený hostitel nepotvrzuje nic; registry `DMDATA0/1` pak nejdou zapsat a čtou náhodné nenulové slovo (změřeno, A-019).
 - **Vstup z UI do firmwaru** (`internal_handle_input`, `ch32fun.c:1708–1716`): text z UI jde přes deník vstupů (7.1) do fronty hostitele. Při dalším potvrzení hostitel zapíše do `DMDATA0` až 3 bajty (bajty 1–3), dolní bity = počet + 4, bit 7 = 0 (stejně jako minichlink, `minichlink.c:571–593`). Implementuj v M3.
 
 **GPIO** (M4): porty A, C, D (`0x40010800`, `0x40011000`, `0x40011400`), registry CFGLR, INDR, OUTDR, BSHR, BCR, LCKR (TRM, `GPIO_TypeDef` `ch32v003hw.h:343–352`; CFGHR na CH32V003 nemá piny). Reset `CFGLR = 0x44444444` (plovoucí vstupy). Piny jsou budiči a čtenáři sítí (6.3). Čtení `INDR` podléhá pravidlu 1 (6.4). Port A má jen PA1, PA2 (ověř v datasheetu podle pouzdra).

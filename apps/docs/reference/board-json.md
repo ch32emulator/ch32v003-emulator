@@ -25,7 +25,7 @@ A board file describes **chips, components and nets**. Open it with **Open board
       "clock": { "hsiHz": 24300000 },   // real frequency of the HSI / HSE in whole Hz and start-up times in ns
       "uid": [1, 2, 3],         // the unique id of the chip (default derived from the index)
       "vdd": 3.3,               // supply voltage (reference of the ADC, PVD)
-      "optionBytes": { "user": 31 }     // rdpr, user, data0, data1, wrpr
+      "optionBytes": { "user": 245 }     // rdpr, user, data0, data1, wrpr
     }
   ],
   "components": [ /* see below */ ],

@@ -9,7 +9,7 @@ Vytvoření: `Board.exportSession({ embedFirmware })` (UI: **Export session…**
 | Pole | Obsah |
 |---|---|
 | `format` | `"ch32v003-session"` |
-| `formatVersion` | `4`; jiná verze = srozumitelná chyba („session file format version 1 is not supported by this build (it reads version 4)“). Verze 1 (M15) měla stav čipu jako strom objektů, verze 2 (M19) neměla díl, verze 3 neměla skrytou kopii `mepc` a `mcause` (A-034). |
+| `formatVersion` | `5`; jiná verze = srozumitelná chyba („session file format version 1 is not supported by this build (it reads version 5)“). Verze 1 (M15) měla stav čipu jako strom objektů, verze 2 (M19) neměla díl, verze 3 neměla skrytou kopii `mepc` a `mcause` (A-034), verze 4 neměla stav probouzení ze spánku (A-037). |
 | `writtenBy` | informativní |
 | `config` | `BoardConfig` jako data (`encodeValue`): čipy (`chipId`, hodinová konfigurace, `uid`, `timing`, `ramInit`, `optionBytes`, …), sítě, součástky, **profil, semínko desky, variace**, plánovač, délka dávky, nastavení záznamu |
 | `chips[]` | na čip: `id`; **`part`** (díl, [CHIPS.md](CHIPS.md)); `firmware`: `name`, `size`, **`sha256`** souboru, `source` (`file`, nebo `flash` = otisk 16 KB obrazu flash, když firmware nešel přes API desky), volitelně `embedded` (soubor v Base64); `timing`: **`model`** (`instruction`/`calibrated`) a **`tableHash`** (otisk tabulky časování); **`stateLayout`**: otisk rozložení zabaleného stavu čipu (`Machine.stateLayout`) |

@@ -6,6 +6,8 @@ Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Ne
 
 Zadavatel nechal opravit chování, které skutečný CH32V003 vyvrátil (`docs/MERENI-2026-12-12.md`, Q-024). V §5.6, §5.8 a §11 se změnily hodnoty `mtval` (vždy 0), `fence.i` (projde), `INTSYSCR` (bity 2:0) a `mimpid` (0xDC688001).
 
+Týž den zadavatel schválil přenesení nálezů o spánku a programátoru (Q-025): §5.10 (s MIE = 0 `wfi` nic neprobudí; pomalé probuzení na mřížce HSI), §5.11.1 bod 5 (parametry `wake.*`), §6.8 a §8.1 (registry `DMDATA0/1` bez programátoru). Soubor relace má verzi 5, starší relace nejdou načíst.
+
 ## Verze 3.0 (2026-12-06): nápověda, rychlá časová osa, víc typů čipů
 
 ### Proč

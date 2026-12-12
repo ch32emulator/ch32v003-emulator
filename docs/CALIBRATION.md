@@ -104,7 +104,7 @@ Etapa 2 je **samostatný obraz** `firmware/prebuilt/calibration2.elf` (zdroje `f
 |---|---|
 | Vstup do přerušení (SW přerušení 14 spuštěné zápisem do `PFIC_IPSR`) a návrat | `IRQ.SW.<m>` a `IRQ.RET.<m>` pro `m` = `TABLE_ABS.FLASH`, `TABLE_ABS.FLASH.HPE`, `TABLE_INSN.FLASH`, `DIRECT.FLASH`, `DIRECT.RAM`, `DIRECT.FLASH.HPE`, `DIRECT.RAM.HPE`, `VTF.FLASH`, `VTF.RAM` (způsob vstupu · umístění obsluhy · HPE) |
 | Rozpracovaná instrukce | `IRQ.PHASE.ALU/LOAD/STORE/JUMP` (SysTick přeruší smyčku 16 instrukcí; fáze se posouvá po 1 taktu), `IRQ.TICK.RUN` |
-| Probuzení z `wfi` | `IRQ.TICK.WFI` (odečte se nejkratší `IRQ.TICK.RUN`) |
+| Probuzení z `wfi` | `IRQ.TICK.WFI` (jen kontrola modelu; parametry spánku měří `firmware/wake_edge`, `docs/TIMING.md`) |
 | Vstup z pinu | `SYNC.GPIO.INDR.K0…K6` (nastavení pinu, k × `nop`, čtení `INDR`; 1 = nová úroveň vidět), `SYNC.NOPS.SW` a `SYNC.NOPS.EXTI` (kolik `nop` proběhlo před vstupem do přerušení), `IRQ.EXTI.TABLE_ABS.FLASH` a `IRQ.EXTI.RET.…` (vlastní výstup PD0 → EXTI0 → obsluha) |
 | Ověření předpokladů | `HWCHECK.HPE_FRAME` (A-034), `HWCHECK.NEST` (A-035), `HWCHECK.EXTI`, `.EXTI_LEVEL` (A-036), `HWCHECK.SWIE`, `HWCHECK.WFE` (A-037) |
 

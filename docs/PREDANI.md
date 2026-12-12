@@ -2,6 +2,14 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## Spánek a registry ladění podle čipu (2026-12-12, po F10)
+
+- **Měření:** `docs/PROGRAMATOR.md`; firmwary `wake_probe`, `wake_sweep`, `wake_edge`, `wake_race`, výstupy `calibration/2026-12-12/`. Porovnání emulátoru s čipem: `packages/core/test/sleep-chip.test.ts`.
+- **CPU:** `cpu.wakeRequest()` = co jádro probudí, `cpu.wakeAt` = naplánovaný okamžik (`EventKind.CPU_WAKE`, `Machine.wakeTimeNs`). Změna HCLK za spánku okamžik přepočítá. Instrukční model (`timing.wakeGrid === null`) se probouzí hned.
+- **Pasti:** s MIE = 0 `wfi` nic neprobudí, uspání bez závodu je `wait_for` v `firmware/multi/multi.h`. Spící čip odpoví nejdřív za 22 µs: testy s krátkými časy mezi čipy na to musí myslet. Kontrola „made no progress“ plánovačů počítá i provedené události (`scheduler.executed`), protože událost může skončit ve stejném taktu.
+- **Profil `standalone`:** ladicí registry drží slovo ze semínka desky, `printf` proto v některých semínkách čeká na timeout a v jiných ne.
+- **Čeká na rozhodnutí:** Q-026 (zaseknutí čipu při přerušení v okamžiku usínání), Q-024 (časování).
+
 ## Windows (2026-12-12)
 
 Sdílení je místní složka zadavatelova počítače s Windows 10 (`E:\NET\a\vyvoj\ch32v003`); `pnpm install` a testy tam jdou spustit přímo v ní (na Linuxu přes SMB ne). `apps/cli` tam po opravě příkazu v `repeat.md` (zpětná lomítka) prošla celá (37/37). První `pnpm test` ve Windows skončil v `packages/core` (1348 prošlo): chyběla složka `calibration/` (git prázdnou neukládá, chyběla by v každém klonu) a lint test vypršel při prvním načtení ESLintu; obojí opraveno, stejně jako zapomenutý ladicí test v `gdb`. **Druhý `pnpm -r --no-bail --workspace-concurrency=1 test` (2026-12-12, `1f1dec1`) prošel celý:** `core` 1361 (4 přeskočené), `apps/cli` 37, `apps/docs` 12, `gdb` 52 (9 přeskočených: bez `gdb-multiarch`), `desktop` 211 (1 přeskočený: bez `firmware/.deps`). Spuštění samotné aplikace (`pnpm dev`, smoke test) ve Windows ověřené není a CI nikdy neběželo.
