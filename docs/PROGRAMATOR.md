@@ -1,6 +1,6 @@
 # WCH-LinkE jako mezičlánek: co na čipu mění a jak se tomu vyhnout
 
-Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454dbe73`), WCH-LinkE firmware 2.18, `minichlink` z ch32fun `6fb28a8`. Firmware: `firmware/wake_probe`, `wake_sweep`, `wake_edge`, `wake_race`; výstupy `calibration/2026-12-12/wake_*.log`. U každého bodu je napsáno, jestli jsme ho **změřili**, nebo ho jen **uvádějí jiní**.
+Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454dbe73`; spánek potvrzen i na prvním, UID `e8f1abcd-5331be73`), WCH-LinkE firmware 2.18, `minichlink` z ch32fun `6fb28a8`. Firmware: `firmware/wake_probe`, `wake_sweep`, `wake_edge`, `wake_race`, `wake_window`; výstupy `calibration/2026-12-12/wake_*.log`. U každého bodu je napsáno, jestli jsme ho **změřili**, nebo ho jen **uvádějí jiní**.
 
 ## Krátce: pravidla
 
@@ -30,7 +30,7 @@ Standby s hodinami: v obou případech (po nahrání i po studeném startu) se S
 
 Po skutečném zapnutí napájení, kdy se ladicí modul vůbec neaktivoval (`dcsr` 0x40000003, náhodná RAM, první start), vyšlo probuzení stejně jako s programátorem. LinkE byl při tom fyzicky zapojený a napájel desku; úplně bez něj to ověřené není.
 
-**Je to vlastnost čipu** (přesné hodnoty `firmware/wake_edge`, `calibration/2026-12-12/wake_edge-db0dabcd.log`):
+**Je to vlastnost čipu** (přesné hodnoty `firmware/wake_edge`, `calibration/2026-12-12/wake_edge-*.log`; obě desky se liší nejvýš o 4 takty):
 
 - Čip se ze spánku (režim Sleep) probouzí jen v okamžicích na pevné mřížce počítané od usnutí: první **1050 taktů HSI** (43,8 µs) po usnutí, další vždy po **603 taktech HSI** (25,1 µs). Od okamžiku, který žádost našel, běží jádro znovu za **507 taktů HSI** (21,1 µs) a 14 taktů HCLK.
 - Od žádosti o přerušení k obsluze tak uplyne **22 až 47 µs**, u velmi krátkého spánku až 65 µs. Bez spánku (čekání ve smyčce) je to 8–10 taktů, tedy 0,2 µs.
@@ -56,14 +56,37 @@ Manuál QingKe i ZADANI.md (původní §5.10) tvrdily opak. Častý zápis `__di
 
 Tuto chybu měly i naše ukázky pro více čipů (`firmware/multi/multi.h`); teď používají WFE + SEVONPEND. Emulátor se chová podle tabulky.
 
-### 2. Přerušení přesně při usínání čip zasekne (v emulátoru zatím **není**, Q-026)
+### 2. Přerušení přesně při usínání čip zasekne
 
-`firmware/wake_race`, `calibration/2026-12-12/wake_race-db0dabcd.log`. Když žádost přijde v okně asi **5 taktů HCLK** (0,1 µs při 48 MHz) kolem provedení `wfi`, jádro se **už neprobudí**: přerušení zůstane čekat a nepomůže ani další přerušení z jiného zdroje. Vysvobodí ho reset (v měření watchdog).
+Když žádost přijde v okně **5 taktů HCLK** (0,1 µs při 48 MHz) kolem provedení `wfi`, jádro se **už neprobudí**: přerušení zůstane čekat a nepomůže ani další přerušení z jiného zdroje. Vysvobodí ho jen reset (v měření watchdog).
 
-- Platí pro `wfi` i WFE, MIE 0 i 1, SysTick i TIM2, `wfi` ve flash i v RAM, jinak zarovnané, s `nop` nebo `fence` okolo, 48 i 24 MHz. Způsob, jak se tomu v kódu vyhnout, jsme nenašli.
+Změřeno na **obou deskách se stejným výsledkem** (`firmware/wake_race`, `calibration/2026-12-12/wake_race-*.log`); přesná poloha na první desce (`firmware/wake_window`, `wake_window-e8f1abcd.log`). Takty jsou počítané od začátku `wfi`:
+
+| Žádost přijde | Co se stane |
+|---|---|
+| dřív než 4 takty před | obslouží se před spánkem (kdo potom usne a čeká na ni, čeká marně: běžný závod „kontrola, `wfi`“) |
+| 4 až 3 takty před | obslouží se, čip neusne |
+| **2 takty před až 2 takty po** | **čip se zasekne** (WFE: 1 před až 2 po) |
+| do 11 taktů HSI po (0,45 µs) | spánek skončí hned, obsluha do 3 µs |
+| později | normální probuzení za 22–47 µs |
+
+- Platí pro `wfi` i WFE, MIE 0 i 1, SysTick i TIM2, `wfi` ve flash i v RAM, jinak zarovnané, s `nop` nebo `fence` okolo, 48, 24 i 8 MHz. Způsob, jak se tomu v kódu vyhnout, jsme nenašli.
+- WFE s MIE = 0 má navíc jedno místo (3 takty před), kde se událost ztratí, ale čip se nezasekne: probudí ho další přerušení. To emulátor nedělá.
+- Přerušení, které není povolené, čip ve `wfi` nezasekne.
 - **Programátor to nezpůsobuje:** stejný výsledek po studeném startu, kdy se ladicí modul neaktivoval.
-- Změřeno na jednom kusu. Popis jinde jsme zatím nehledali.
-- **Pro firmware:** kde přerušení může přijít kdykoli, zapni watchdog (IWDG), nebo čekej ve smyčce místo spánku.
+- Popis tohoto jevu jsme na internetu nenašli (hledáno 2026-12-12).
+
+### 3. `SLEEPONEXIT` zasekne čip, když během obsluhy přijde další přerušení
+
+Stejné zaseknutí, ale okno je **celá doba obsluhy** přerušení, po které má čip usnout: stačí, aby na konci (`mret`) jiné přerušení čekalo. Ani tady nepomůže další přerušení. `SLEEPONEXIT` proto na CH32V003 používej jen s jediným zdrojem přerušení.
+
+### Co s tím ve firmwaru
+
+- Kde přerušení může přijít kdykoli, **zapni watchdog** (IWDG), nebo čekej ve smyčce místo spánku.
+- Kde se ví, kdy přerušení přijde, stačí, aby to nebylo přesně při usínání (naše ukázky pro více čipů).
+- S MIE = 0 spi přes WFE + `SEVONPEND` (past 1). Totéž nastavuje i [ovladač přerušení WCH v Zephyru](https://codex.ac6.fr/Zephyr/xref/Zephyr-latest/drivers/interrupt_controller/intc_wch_pfic.c).
+
+**Emulátor** se od 2026-12-12 zasekne také a ohlásí `W-SLEEP-HANG` (kalibrovaný model; instrukční model spánek nečasuje). Okno je široké stejně, ale začíná o 3 takty později, protože model nezná zpoždění přerušení v pipeline (`sleep-chip.test.ts`).
 
 ## Vedlejší nálezy ze studeného startu
 

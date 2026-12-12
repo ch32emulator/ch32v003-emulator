@@ -8,6 +8,8 @@ Zadavatel nechal opravit chování, které skutečný CH32V003 vyvrátil (`docs/
 
 Týž den zadavatel schválil přenesení nálezů o spánku a programátoru (Q-025): §5.10 (s MIE = 0 `wfi` nic neprobudí; pomalé probuzení na mřížce HSI), §5.11.1 bod 5 (parametry `wake.*`), §6.8 a §8.1 (registry `DMDATA0/1` bez programátoru). Soubor relace má verzi 5, starší relace nejdou načíst.
 
+Po ověření na první desce přibylo zaseknutí čipu, když přerušení přijde přesně při usínání (§5.10, Q-026).
+
 ## Verze 3.0 (2026-12-06): nápověda, rychlá časová osa, víc typů čipů
 
 ### Proč

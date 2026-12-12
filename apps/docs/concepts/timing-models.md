@@ -35,4 +35,4 @@ The real chip does not wake up from `wfi` at once. It looks for a reason to wake
 
 With interrupts disabled (`__disable_irq()`) **nothing wakes a `wfi`**, neither on the chip nor in the emulator. To check a flag and sleep without missing the interrupt in between, sleep with a WFE and `SEVONPEND`, as `wait_for` in `firmware/multi/multi.h` does.
 
-One trap of the chip the emulator does **not** reproduce yet: an interrupt that arrives within about 5 clock cycles of the moment the core falls asleep can hang it until the next reset (measured on one chip). Where an interrupt may come at any time, switch the watchdog on or wait in a loop.
+An interrupt that arrives within 5 clock cycles of the moment the core falls asleep **hangs the chip until the next reset**; no other interrupt wakes it either (measured on two chips). With `SLEEPONEXIT` any interrupt that comes while the handler runs does the same. The calibrated model hangs as well and shows the warning `W-SLEEP-HANG`. Where an interrupt may come at any time, switch the watchdog on or wait in a loop.

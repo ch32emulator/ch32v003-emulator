@@ -16,10 +16,10 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-026: Přerušení přesně při usínání zasekne čip: přenést do emulátoru?
-- **Stav:** otevřená
-- **Kontext:** `docs/PROGRAMATOR.md`, „Pasti spánku“ bod 2. Žádost o přerušení v okně asi 5 taktů HCLK kolem `wfi` čip na skutečném hardwaru zasekne až do resetu. Není to vliv programátoru. Změřeno na jednom kusu (`firmware/wake_race`). Emulátor se v té situaci normálně probudí.
+- **Stav:** zodpovězená (2026-12-12; zadavatel připojil první desku a rozhodnutí nechal na agentovi): (a), implementováno, viz A-037
+- **Kontext:** `docs/PROGRAMATOR.md`, „Pasti spánku“ bod 2 a 3. Obě desky se zaseknou na stejných pozicích, není to vliv programátoru ani vada kusu.
 - **Možnosti:** (a) emulátor čip zasekne stejně a ohlásí varování, proč; (b) jen varování, čip běží dál; (c) nechat jen v dokumentaci.
-- **Doporučení:** nejdřív změřit první desku, potom (a). Varování je nutné, jinak by nikdo nepoznal, proč firmware stojí. Přesná poloha okna vůči začátku `wfi` se musí doměřit (dnes známe jen šířku).
+- **Zdůvodnění:** (b) by nechalo projít firmware, který na čipu zamrzne; samotné zaseknutí bez varování by nikdo nerozluštil.
 - **Blokuje:** nic.
 
 ### Q-025: Co z vlivu programátoru a spánku přenést do emulátoru

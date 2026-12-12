@@ -4,11 +4,12 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 
 ## Spánek a registry ladění podle čipu (2026-12-12, po F10)
 
-- **Měření:** `docs/PROGRAMATOR.md`; firmwary `wake_probe`, `wake_sweep`, `wake_edge`, `wake_race`, výstupy `calibration/2026-12-12/`. Porovnání emulátoru s čipem: `packages/core/test/sleep-chip.test.ts`.
+- **Měření:** `docs/PROGRAMATOR.md`; firmwary `wake_probe`, `wake_sweep`, `wake_edge`, `wake_race`, `wake_window`, výstupy `calibration/2026-12-12/`. Porovnání emulátoru s čipem: `packages/core/test/sleep-chip.test.ts`.
 - **CPU:** `cpu.wakeRequest()` = co jádro probudí, `cpu.wakeAt` = naplánovaný okamžik (`EventKind.CPU_WAKE`, `Machine.wakeTimeNs`). Změna HCLK za spánku okamžik přepočítá. Instrukční model (`timing.wakeGrid === null`) se probouzí hned.
 - **Pasti:** s MIE = 0 `wfi` nic neprobudí, uspání bez závodu je `wait_for` v `firmware/multi/multi.h`. Spící čip odpoví nejdřív za 22 µs: testy s krátkými časy mezi čipy na to musí myslet. Kontrola „made no progress“ plánovačů počítá i provedené události (`scheduler.executed`), protože událost může skončit ve stejném taktu.
 - **Profil `standalone`:** ladicí registry drží slovo ze semínka desky, `printf` proto v některých semínkách čeká na timeout a v jiných ne.
-- **Čeká na rozhodnutí:** Q-026 (zaseknutí čipu při přerušení v okamžiku usínání), Q-024 (časování).
+- **Zaseknutí (Q-026):** přerušení do `wake.hang` taktů po usnutí nebo čekající při `mret` se SLEEPONEXIT nastaví `cpu.hung` (ruší ho jen reset) a varování `W-SLEEP-HANG`. Když se firmware v emulátoru „sám zastaví“ ve `wfi`, hledej nejdřív toto varování.
+- **Čeká na rozhodnutí:** Q-024 (časování).
 
 ## Windows (2026-12-12)
 

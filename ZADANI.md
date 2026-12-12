@@ -367,6 +367,7 @@ Jedna funkce `trap(cause, isInterrupt, tval)`:
 - `wfi` → stav `SLEEP`. Čítač taktů čipu **přeskočí na nejbližší naplánovanou událost** čipu, nebo na čas, kdy může přijít vnější podnět (sekce 6.4).
 - Probuzení (změřeno 2026-12-12, Q-025, A-037): WFI probudí jen povolené čekající přerušení při MIE = 1; **s MIE = 0 ho neprobudí nic**. WFE navíc událost; s `PFIC_SCTLR.SEVONPEND` = 1 je událostí každá nová žádost o přerušení, i nepovolená.
 - Okamžik probuzení (kalibrovaný model): jádro se po podmínce dívá jen `wake.first + k·wake.period` taktů HSI po usnutí a běží o `wake.start` taktů HSI a `irq.wake` taktů HCLK později.
+- Zaseknutí (změřeno na dvou kusech, Q-026, A-037, kalibrovaný model): žádost do `wake.hang` taktů HCLK po usnutí, nebo přerušení čekající při `mret` se `SLEEPONEXIT`, jádro zastaví až do resetu; emulátor ohlásí `W-SLEEP-HANG`.
 - WFE: řídí se `PFIC_SCTLR` bity WFITOWFE(3), SEVONPEND(4), SETEVENT(5). ch32fun `__WFE` viz `ch32fun.h:574–582` (nastaví bity a provede 2× `wfi`).
 - `PFIC_SCTLR.SLEEPONEXIT(1)`: spánek po návratu z poslední úrovně přerušení (5.9). `PFIC_SCTLR.SLEEPDEEP(2)`: hluboký spánek / standby podle PWR (M14); do M14 se chová jako běžný spánek + varování.
 - Spánek nelze uplatnit, když je čip zastavený debuggerem (manuál); při `step` přes `wfi` viz 10.4.
@@ -389,7 +390,7 @@ Manuál uvádí jen dvoustupňovou pipeline a statickou predikci skoků, žádn�
 2. **Fetch:** šířka čtení instrukční sběrnice (předpoklad 32 bit), čekací takty podle oblasti (flash podle `FLASH->ACTLR`, SRAM) a hloubka předvýběrového bufferu, tedy jednoduchý model propustnosti fetch. Zveřejněná měření (5.11.2) naznačují, že rozdíl mezi 16bitovými a 32bitovými instrukcemi může být právě omezení propustností fetch; je to hypotéza, kterou rozhodne měření.
 3. **Skoky:** penalizace provedeného skoku (vyprázdnění pipeline) + nový fetch od cíle podle bodu 2 (zarovnání cíle).
 4. **Datové přístupy:** čekací takty podle oblasti (SRAM, flash, APB, AHB, PFIC/SysTick, debug modul).
-5. **Přerušení (M6):** latence od nastavení pending do první instrukce obsluhy podle způsobu vstupu (tabulka adres MODE1 = 1, tabulka instrukcí MODE1 = 0, přímý `mtvec`, VTF), takty uložení a obnovy HPE, takty `mret`, probuzení z `wfi` (§5.10; čtyři parametry `wake.*` a `irq.wake`).
+5. **Přerušení (M6):** latence od nastavení pending do první instrukce obsluhy podle způsobu vstupu (tabulka adres MODE1 = 1, tabulka instrukcí MODE1 = 0, přímý `mtvec`, VTF), takty uložení a obnovy HPE, takty `mret`, probuzení z `wfi` (§5.10; parametry `wake.*` a `irq.wake`).
 6. **Vstupy (M4, M6):** synchronizační zpoždění GPIO → `INDR` a GPIO → EXTI (A-010).
 7. **DMA (M12):** takty přenosu a zdržení CPU při souběhu na sběrnici (A-026).
 
