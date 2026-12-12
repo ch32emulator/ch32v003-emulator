@@ -1,0 +1,24 @@
+flags: start=10000000 clear+sw=10000000 sw=10000000 iwdg=30000000 iwdg=30000000 clear+wwdg=40000000 sw=50000000
+wake MIE=1 IRQ=1 WFE=0 SEVONPEND=0 sleep=5000: 1793
+wake MIE=1 IRQ=1 WFE=0 SEVONPEND=0 sleep=0: 1263
+wake MIE=0 IRQ=1 WFE=0 SEVONPEND=0 sleep=5000: never
+wake MIE=0 IRQ=1 WFE=0 SEVONPEND=0 sleep=0: never
+wake MIE=0 IRQ=1 WFE=0 SEVONPEND=1 sleep=5000: never
+wake MIE=0 IRQ=1 WFE=1 SEVONPEND=0 sleep=5000: never
+wake MIE=0 IRQ=1 WFE=1 SEVONPEND=1 sleep=5000: 1771
+wake MIE=0 IRQ=1 WFE=1 SEVONPEND=1 sleep=0: -19986
+wake MIE=0 IRQ=1 WFE=1 SEVONPEND=0 sleep=0: never
+wake MIE=1 IRQ=0 WFE=0 SEVONPEND=0 sleep=5000: never
+wake MIE=1 IRQ=0 WFE=0 SEVONPEND=1 sleep=5000: never
+wake MIE=1 IRQ=0 WFE=1 SEVONPEND=0 sleep=5000: never
+wake MIE=1 IRQ=0 WFE=1 SEVONPEND=1 sleep=5000: 1771
+wake MIE=0 IRQ=0 WFE=1 SEVONPEND=1 sleep=5000: 1769
+wake MIE=0 IRQ=0 WFE=0 SEVONPEND=1 sleep=5000: never
+edge wfi 48MHz: last=2121 latency=1037 next=1035 grid=1209; last=3327 latency=2239 next=1035 grid=1210; last=4533 latency=2239 next=1035 grid=1210;
+edge wfi 24MHz: last=1069 latency=528 next=1130 grid=603; last=1671 latency=530 next=528 grid=604; last=1672 latency=529 next=1130 grid=604;
+edge wfi 8MHz: last=370 latency=190 next=390 grid=201; last=571 latency=190 next=390 grid=201; last=772 latency=190 next=390 grid=201;
+edge wfi 3MHz: last=151 latency=84 next=159 grid=76; last=226 latency=84 next=159 grid=76; last=227 latency=159 next=158 grid=75;
+edge wfe 48MHz: last=200 latency=2953 next=2951 grid=3139; last=2118 latency=1035 next=1033 grid=1210; last=3324 latency=2237 next=1033 grid=1210;
+edge wfe 8MHz: last=369 latency=187 next=387 grid=201; last=570 latency=187 next=387 grid=201; last=771 latency=187 next=387 grid=201;
+edge sleeponexit 48MHz: last=2135 latency=1037 next=1035 grid=1209; last=3341 latency=2239 next=1035 grid=1210; last=4547 latency=2239 next=1035 grid=1210;
+edge done

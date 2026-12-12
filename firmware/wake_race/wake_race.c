@@ -1,6 +1,6 @@
 // wake_race: one interrupt comes at every position (1 HCLK cycle apart) around the moment when the core falls asleep. Every position is
 // tried 4 times; the IWDG (about 25 ms) rescues a core that never wakes up and the next boot goes on with the next position.
-// Output, one line per variant, one character per position:
+// The exact position against the wfi: ../wake_window. Output, one line per variant, one character per position:
 //   .  woken by the interrupt      L  woken only by a second interrupt (variant "backup": TIM2 every 5000 cycles)
 //   R  hung, the interrupt was served before the sleep (the usual race of `check; wfi`)      N  hung with the interrupt still pending
 // The results stay in the RAM over a reset: `minichlink -T` after a run without the programmer (power on, wait 15 s) only prints what was
