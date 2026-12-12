@@ -3,13 +3,13 @@
   "header": {
     "version": "0.3.0",
     "date": "2026-12-12",
-    "origin": "measured with emu calibrate on 1 piece, 2 logs (2026-12-12-merged-2); parameters without a measurement keep their previous source",
-    "chipUid": "e8f1abcd5331be73ffffffff",
+    "origin": "measured with emu calibrate on 2 pieces, 4 logs (2026-12-12-merged-4); parameters without a measurement keep their previous source",
+    "chipUid": null,
     "calibrationFirmware": "3.0.0",
     "core": "V2A",
     "part": "CH32V003F4P6",
-    "protocols": 2,
-    "pieces": 1,
+    "protocols": 4,
+    "pieces": 2,
     "valid": false
   },
   "params": [
@@ -17,13 +17,13 @@
       "id": "exec.alu.c16",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL ALU.C16 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL ALU.C16 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.alu.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL ALU.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2",
+      "ref": "median of 4 logs; CAL ALU.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-4",
       "note": "hypothesis, ZADANI.md 5.11.1 bod 2"
     },
     {
@@ -36,7 +36,7 @@
       "id": "exec.shift.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL SHIFT.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL SHIFT.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.upper.c16",
@@ -48,7 +48,7 @@
       "id": "exec.upper.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL UPPER.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL UPPER.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.branch.nt.c16",
@@ -60,19 +60,19 @@
       "id": "exec.branch.nt.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL BRANCH.NT.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL BRANCH.NT.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.branch.t.c16",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; assumed equal to exec.alu.c16; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; assumed equal to exec.alu.c16; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.branch.t.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; assumed equal to exec.branch.nt.c32; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; assumed equal to exec.branch.nt.c32; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.jal.c16",
@@ -84,7 +84,7 @@
       "id": "exec.jal.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; assumed equal to exec.alu.c32 (jal minus refill); protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; assumed equal to exec.alu.c32 (jal minus refill); protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.jalr.c16",
@@ -96,7 +96,7 @@
       "id": "exec.jalr.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL JALR.PAIR.C32 minus UPPER.C32 minus ctrl.flush; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL JALR.PAIR.C32 minus UPPER.C32 minus ctrl.flush; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.load.c16",
@@ -108,7 +108,7 @@
       "id": "exec.load.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; assumed equal to exec.alu.c32; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; assumed equal to exec.alu.c32; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.store.c16",
@@ -120,13 +120,13 @@
       "id": "exec.store.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; assumed equal to exec.alu.c32; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; assumed equal to exec.alu.c32; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.csr.c32",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL CSR.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL CSR.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.mret.c32",
@@ -150,7 +150,7 @@
       "id": "exec.fence.c32",
       "value": 3,
       "source": "measured",
-      "ref": "median of 2 logs; CAL FENCE.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL FENCE.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "exec.wfi.c32",
@@ -162,13 +162,13 @@
       "id": "fetch.flash.word.l0",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL ALU.C32 24M.ACTLR0.FLASH (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL ALU.C32 24M.ACTLR0.FLASH (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "fetch.flash.word.l1",
       "value": 2,
       "source": "measured",
-      "ref": "median of 2 logs; CAL ALU.C32 48M.ACTLR1.FLASH (T64-T8)/56; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL ALU.C32 48M.ACTLR1.FLASH (T64-T8)/56; protocol 2026-12-12-merged-4"
     },
     {
       "id": "fetch.sram.word",
@@ -186,37 +186,37 @@
       "id": "data.sram.load",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL LOAD.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL LOAD.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.sram.store",
       "value": 2,
       "source": "measured",
-      "ref": "median of 2 logs; CAL STORE.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL STORE.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.flash.load.l0",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL LOAD.FLASH.W32 24M.ACTLR0.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL LOAD.FLASH.W32 24M.ACTLR0.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.flash.load.l1",
       "value": 2,
       "source": "measured",
-      "ref": "median of 2 logs; CAL LOAD.FLASH.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL LOAD.FLASH.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.apb.load",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL LOAD.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL LOAD.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.apb.store",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL STORE.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL STORE.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.ahb.load",
@@ -234,13 +234,13 @@
       "id": "data.core.load",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL LOAD.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL LOAD.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.core.store",
       "value": 1,
       "source": "measured",
-      "ref": "median of 2 logs; CAL STORE.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL STORE.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-4"
     },
     {
       "id": "data.debug.load",
@@ -264,7 +264,7 @@
       "id": "ctrl.flush",
       "value": 2,
       "source": "measured",
-      "ref": "median of 2 logs; CAL BRANCH.T.C32 48M.ACTLR1.RAM minus BRANCH.NT.C32; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL BRANCH.T.C32 48M.ACTLR1.RAM minus BRANCH.NT.C32; protocol 2026-12-12-merged-4"
     },
     {
       "id": "sync.gpio.indr",
@@ -277,50 +277,50 @@
       "id": "irq.entry.base",
       "value": 5,
       "source": "measured",
-      "ref": "median of 2 logs; CAL IRQ.SW.DIRECT.RAM 48M.ACTLR1 minus the CNT read, the trigger store and fetch.sram.word; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL IRQ.SW.DIRECT.RAM 48M.ACTLR1 minus the CNT read, the trigger store and fetch.sram.word; protocol 2026-12-12-merged-4"
     },
     {
       "id": "irq.entry.vector.abs",
       "value": 4,
       "source": "measured",
-      "ref": "median of 2 logs; CAL IRQ.SW.TABLE_ABS.FLASH minus IRQ.SW.DIRECT.FLASH; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL IRQ.SW.TABLE_ABS.FLASH minus IRQ.SW.DIRECT.FLASH; protocol 2026-12-12-merged-4"
     },
     {
       "id": "irq.entry.flash",
       "value": 0,
       "source": "measured",
-      "ref": "median of 2 logs; CAL IRQ.SW.DIRECT.FLASH minus IRQ.SW.DIRECT.RAM minus the difference of the word times; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL IRQ.SW.DIRECT.FLASH minus IRQ.SW.DIRECT.RAM minus the difference of the word times; protocol 2026-12-12-merged-4"
     },
     {
       "id": "irq.entry.vtf",
       "value": 0,
       "source": "measured",
-      "ref": "median of 2 logs; CAL IRQ.SW.VTF.FLASH minus IRQ.SW.DIRECT.FLASH; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL IRQ.SW.VTF.FLASH minus IRQ.SW.DIRECT.FLASH; protocol 2026-12-12-merged-4"
     },
     {
       "id": "irq.hpe.push",
       "value": 4,
       "source": "measured",
-      "ref": "median of 2 logs; CAL IRQ.SW.TABLE_ABS.FLASH.HPE minus IRQ.SW.TABLE_ABS.FLASH; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL IRQ.SW.TABLE_ABS.FLASH.HPE minus IRQ.SW.TABLE_ABS.FLASH; protocol 2026-12-12-merged-4"
     },
     {
       "id": "irq.hpe.pop",
       "value": 8,
       "source": "measured",
-      "ref": "median of 2 logs; CAL IRQ.RET.TABLE_ABS.FLASH.HPE minus IRQ.RET.TABLE_ABS.FLASH; protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL IRQ.RET.TABLE_ABS.FLASH.HPE minus IRQ.RET.TABLE_ABS.FLASH; protocol 2026-12-12-merged-4"
     },
     {
       "id": "irq.wake",
       "value": 2764,
       "source": "measured",
-      "ref": "median of 2 logs; CAL IRQ.TICK.WFI minus the shortest IRQ.TICK.RUN; protocol 2026-12-12-merged-2",
+      "ref": "median of 4 logs; CAL IRQ.TICK.WFI minus the shortest IRQ.TICK.RUN; protocol 2026-12-12-merged-4",
       "tolerance": 11
     },
     {
       "id": "sync.exti",
       "value": 3,
       "source": "measured",
-      "ref": "median of 2 logs; CAL SYNC.NOPS.EXTI minus SYNC.NOPS.SW plus the duration of the trigger store (2); protocol 2026-12-12-merged-2"
+      "ref": "median of 4 logs; CAL SYNC.NOPS.EXTI minus SYNC.NOPS.SW plus the duration of the trigger store (2); protocol 2026-12-12-merged-4"
     },
     {
       "id": "dma.transfer",
