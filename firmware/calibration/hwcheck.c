@@ -216,9 +216,11 @@ static void print_capture(const char *tag) {
 	printf("HWCHECK.RESET_STATE %s rcc ctlr=%08x cfgr0=%08x rstsckr=%08x\n", tag, (unsigned)c[23], (unsigned)c[24], (unsigned)c[25]);
 }
 
-/* Called early in main(): if this boot follows our own SYSRESET, print its capture and stop. */
+/* Called early in main(): if this boot follows our own SYSRESET, print its capture and stop.
+ * SFTRSTF alone does not say that: a programmer (minichlink -b / -T) reboots the chip with a
+ * software reset too. Only our own SYSRESET finds the marker (startup.S consumes it). */
 uint32_t hwcheck_after_sysreset(void) {
-	if (!(RCC->RSTSCKR & RCC_SFTRSTF)) return 0;
+	if (!(RCC->RSTSCKR & RCC_SFTRSTF) || !CAPTURE_BASE[22]) return 0;
 	RCC->RSTSCKR |= RCC_RMVF;
 	printf("HWCHECK.RESET_STATE boot=after-SYSRESET\n");
 	print_capture("after-SYSRESET");
@@ -228,8 +230,10 @@ uint32_t hwcheck_after_sysreset(void) {
 
 /* Power-on capture was taken by startup.S; print it, plant the marker and reset. */
 void hwcheck_reset_state(void) {
-	printf("HWCHECK.RESET_STATE boot=power-on\n");
-	print_capture("power-on");
+	/* after a reboot by the programmer this capture is not the one of a power-on */
+	const char *tag = (CAPTURE_BASE[25] & RCC_SFTRSTF) ? "programmer-reset" : "power-on";
+	printf("HWCHECK.RESET_STATE boot=%s\n", tag);
+	print_capture(tag);
 	volatile uint32_t *c = CAPTURE_BASE;
 	c[20] = 0xC0FFEE11u;
 	c[21] = 0x0BADF00Du;

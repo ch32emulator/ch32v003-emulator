@@ -302,7 +302,8 @@ s2_h_frame:
 	mret
 
 # handler of IRQ 20 that does NOT acknowledge: counts its entries in s2_count; at the 5th it switches INTENR off so that
-# an interrupt that is requested again and again cannot starve the main program
+# an interrupt that is requested again and again cannot starve the main program. On the real CH32V003 that is not
+# enough to stop the requests, so at the 10th it clears INTFR too (the count then says which of the two it took).
 	.global s2_h_noack_exti
 s2_h_noack_exti:
 	la    t1, s2_count
@@ -314,6 +315,12 @@ s2_h_noack_exti:
 	lui   t1, 0x40010
 	addi  t1, t1, 0x400
 	sw    zero, 0(t1)               # EXTI->INTENR = 0
+	li    t1, 10
+	blt   t0, t1, 1f
+	lui   t1, 0x40010
+	addi  t1, t1, 0x400
+	li    t0, 0x3ff
+	sw    t0, 0x14(t1)              # EXTI->INTFR: acknowledge all lines
 1:	mret
 # handler of IRQ 14 that does NOT clear SWIE: counts its entries in s2_count; at the 5th it clears SWIE
 	.global s2_h_noack_sw

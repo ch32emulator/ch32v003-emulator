@@ -37,7 +37,7 @@ describe('firmware/calibration in the emulator', () => {
 
   it('prints a valid CAL v1 protocol: header, 6 configurations × 36 cases × 3 N (minus the unmeasured ones), HWCHECK lines, "CAL done"', () => {
     expect(proto.problems).toEqual([]);
-    expect(proto.header['fw']).toBe('1.0.1');
+    expect(proto.header['fw']).toBe('1.0.2');
     expect(proto.header['ch32fun']).toBe('6fb28a82eaa47915455ba239a20692c90d2bb26d');
     expect(proto.header['flash']).toBe('16');
     // JALR.PAIR does not fit into the SRAM buffer for N = 64 (printed as 0xffff, skipped by the parser): 3 RAM configurations

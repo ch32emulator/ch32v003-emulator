@@ -36,9 +36,9 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
   const cases = proto.cases as Case[];
   const med = (id: string): number => cases.find((c) => c.id === id)!.med;
 
-  it('prints a valid CAL v1 protocol: header (fw 2.0.0), interrupt, return, phase, wake, synchronizer cases, HWCHECK lines, "CAL done"', () => {
+  it('prints a valid CAL v1 protocol: header (fw 2.0.1), interrupt, return, phase, wake, synchronizer cases, HWCHECK lines, "CAL done"', () => {
     expect(proto.problems).toEqual([]);
-    expect(proto.header['fw']).toBe('2.0.0');
+    expect(proto.header['fw']).toBe('2.0.1');
     expect(proto.header['ch32fun']).toBe('6fb28a82eaa47915455ba239a20692c90d2bb26d');
     for (const id of ['IRQ.SW.TABLE_ABS.FLASH', 'IRQ.SW.TABLE_INSN.FLASH', 'IRQ.SW.DIRECT.RAM.HPE', 'IRQ.SW.VTF.FLASH', 'IRQ.RET.VTF.RAM', 'IRQ.PHASE.ALU', 'IRQ.PHASE.JUMP', 'IRQ.TICK.WFI', 'SYNC.GPIO.INDR.K0', 'SYNC.NOPS.EXTI', 'IRQ.EXTI.TABLE_ABS.FLASH']) {
       expect(cases.some((c) => c.id === id), id).toBe(true);

@@ -39,7 +39,7 @@ describe('firmware/calibration for the CH32V00x in the emulator', () => {
 
   it('prints a valid CAL v1 protocol of the target CH32V00x with the MUL.C32 case and the configurations of LATENCY 0, 1, 2', () => {
     expect(proto.problems).toEqual([]);
-    expect(proto.header['fw']).toBe('1.1.0');
+    expect(proto.header['fw']).toBe('1.1.1');
     expect(proto.header['target']).toBe('CH32V00x');
     expect(proto.header['flash']).toBe('62');
     expect([...new Set(cases.map((c) => c.config))].sort()).toEqual(['24M.ACTLR0.FLASH', '24M.ACTLR0.RAM', '24M.ACTLR1.FLASH', '24M.ACTLR1.RAM', '48M.ACTLR2.FLASH', '48M.ACTLR2.RAM']);

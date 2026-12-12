@@ -2,7 +2,7 @@
 #define CAL2_H
 #include <stdint.h>
 
-#define CAL2_FW_VERSION "2.0.0"
+#define CAL2_FW_VERSION "2.0.1"
 #define CAL2_FORMAT "CAL v1"
 
 /* Registers used by the measured sequences (stage2.S):
