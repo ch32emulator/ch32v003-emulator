@@ -8,7 +8,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
-!calibration/*.log
+!calibration/**/*.log
 !packages/core/test/vectors/*.log
 # local configuration
 .env
