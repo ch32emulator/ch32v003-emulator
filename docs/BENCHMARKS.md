@@ -215,6 +215,17 @@ Srovnání `m20` → M21 (`pnpm --filter @ch32v003/core bench`, 2026-12-11, tý�
 
 Rozdíly jsou v rozptylu měření (stejné číslo se mezi běhy liší o 5 %). Dekodér má jeden parametr navíc (`zmmul`), který se vyhodnotí jen v 32bitové větvi `funct7 = 1`.
 
+## M23: smíšená deska
+
+`pnpm emu sweep --board docs/boards/mixed-ping.gen.mjs --param part=CH32V003F4P6,CH32V006F8P7 --seeds 1 --until 2s` (2026-12-12, stroj z úvodu, `real_ms` z reportu, 3 běhy): čip A CH32V003 posílá bajty, čip B odpovídá ozvěnou.
+
+| deska | `real_ms` na 2 s času desky | poměr k reálnému času |
+|---|---|---|
+| CH32V003 + CH32V003 | 348 – 378 | ≈ 5,5× rychleji |
+| CH32V003 + CH32V006 | 404 – 523 | ≈ 4,8× rychleji |
+
+Jádro V2C má vlastní horkou smyčku, V2A se v M22 a M23 neměnilo. Kontrola přepětí (`ERC-005`) běží jen u výstupů, na jejichž síti je pin jiného čipu (zjišťuje se jednou na pin).
+
 ## M20: čip sestavený z popisu
 
 Srovnání `m19` → M20, střídavě na stejném stroji (2026-12-07). Velikosti flash a SRAM jsou nově hodnoty za běhu (dřív konstanty v kódu), báze pamětí vkládá generátor horké smyčky.

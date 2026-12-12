@@ -1,4 +1,4 @@
-# Předání práce (F10 rozpracovaná: M21 a M22 hotové, další M23)
+# Předání práce (F10 rozpracovaná: M21 a M22 hotové, M23 čeká na ověření zadavatelem, další M24)
 
 Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); z F10 na sdílení zatím nic není (přenos jen na pokyn).
 
@@ -40,6 +40,18 @@ Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 
 # Předání práce (po F9: M19 a M20 hotové; další je F10 / M21)
 
 Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompaktní kontrolní body) a **`m20`** (popis čipu, pouzdra, ERC). Ani jeden milník nemá v zadání ruční ověření; UI M20 je ověřené v prohlížeči (`?mock&demo=j4m6`) a testem v Electronu pod `xvfb`. Na sdílení zatím není nic z F9 (přenos jen na pokyn). Následuje **F10** (`faze/F10-ch32v00x.md`, M21 jádro V2C), zahájit až na pokyn zadavatele.
+
+## Co M23 přidal (kde to je)
+
+- **ERC** `board/erc.ts`: `ERC-005` (přepětí, v přísném režimu zastaví budicí čip), `006` (open-drain bez pull-upu), `007` (EXTI / USART RX na plovoucí síti), `008` (síť mezi různými `vdd`). Háček `inputEnabled` (volá `usart.ts`), `"vdd"` součástky (`components/parts.ts`), `Board.setChipVdd` → `erc.vddChanged`.
+- **Smíšená deska:** `docs/boards/mixed-ping*.json` + generátor s `--param part=…`; testy `mixed-board`, `erc-voltage`, `gdb-v2c`, `cli.test.ts`.
+- **UI:** výběr dílu (`setPart`, `BoardHost.setPart` staví desku znovu z `BoardSpec`), **Save board…** (`saveBoard` → `boardFile`), lekce `06-mixed-board`, `Board.firmwareImage`.
+- Ruční ověření zadavatelem **Q-021** blokuje tag `m23`.
+
+## Pasti M23
+
+- `ERC-005` se volá při každé hraně výstupu: levné jen proto, že `ChipErc.hasReaders` si pro pin pamatuje, zda je na jeho síti jiný čip.
+- `ERC-007` nevaruje u pinu, který sám budí (EXTI na vlastním výstupu, `vector_free_table_irq`). `examples_x00x/dual_usart` bez zapojených RX dává dvě `ERC-007` správně.
 
 ## Co F9 přidala (kde to je)
 

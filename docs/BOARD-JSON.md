@@ -67,6 +67,8 @@ Pořadí událostí ve stejné nanosekundě určuje klíč `(čas, index, pořad
 
 ## Vstupy z UI a deník
 
+Součástka, která budí síť (`generator`, `button` k VDD, `pullup`, `gate`), může mít `"vdd": 5` (napájení v V): zdroj pravidla `ERC-005` (přepětí na vstupu, [CHIPS.md](CHIPS.md)); čip má `vdd` v položce `chips[]` (výchozí 3,3 V). **Díl** čipu je `part` (CH32V003F4P6 výchozí, CH32V002F4P6, CH32V004F6P1, CH32V005F6P6, CH32V006F8P7, CH32V007E8R6 a další, seznam v [CHIPS.md](CHIPS.md) a [V00X.md](V00X.md)); firmware musí být přeložený pro jádro dílu.
+
 VDD čipu (`setChipVdd(čip, V)`: reference ADC a PVD, M14) a selhání krystalu HSE (`failHse(čip)`: clock security system) se zapisují do deníku jako `{ kind: 'vdd', chipId, volts }` a `{ kind: 'hseFail', chipId }` a platí od nejbližší hranice dávky.
 
 Hodnota obecného zařízení (`setDeviceValue(componentId, name, value)`, M13) jde do deníku jako `{ kind: 'deviceValue', componentId, name, value }`; zařízení ji dostane jako svou událost na nejbližší hranici dávky.

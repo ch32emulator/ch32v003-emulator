@@ -15,6 +15,23 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-021: Ruční ověření M23: díl v UI, smíšená deska, ERC v logu
+- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m23`)
+- **Kontext:** Automaticky ověřeno: smíšená deska CH32V003 + CH32V006 (`mixed-board.test.ts`: `uart_ping` oběma směry, I2C master / slave oběma směry, kauzální = lockstep, zastavení v řezu, krok zpět, soubor relace), pravidla `ERC-005`…`ERC-008` (`erc-voltage.test.ts`, každé má test, který ho vyvolá, i test, který ne), `part-select.test.ts` (výběr dílu v okně a `board.json`), lekce 6 (`lessons.test.ts`), CLI přes dva díly nezávisle na `--jobs` (`cli.test.ts`), GDB k jádru V2C (`gdb-v2c.test.ts`: `mul` v disassembly i při `stepi`). Neověřeno: vzhled a srozumitelnost v Electronu, chování ovládacích prvků v okně.
+- **Postup:**
+  1. `pnpm dev`, **? Lessons → Examples → `mixed-ping`**: čip A je CH32V003F4P6, B CH32V006F8P7 (`part` v bloku čipu). **Run**: konzole A vypíše `A: done ok=5 err=0`.
+  2. V panelu čipu B vyber v seznamu dílů jiné pouzdro (`CH32V006K8U7`, QFN32): deska se postaví znovu se stejným firmwarem a blok čipu ukáže nový díl a pouzdro. Vyber `CH32V006D8U7` (QFN12 nemá PD2 ani PD3): srozumitelná chyba, deska zůstane. Vyber `CH32V003F4P6` pro B: varování `W-ELF` (firmware pro jádro V2C) a deska nekomunikuje.
+  3. **Examples → `mixed-ping-5v`** (CH32V003 na 5 V, CH32V006 na 3,3 V): v panelu **Warnings** je `ERC-008` (síť mezi různými napájeními) a po prvním odeslaném bajtu `ERC-005` (5 V do vstupu s limitem 3,6 V); bublina ukáže název pravidla a zdroj.
+  4. **Lekce 6** projít sám i přes „Do it for me“.
+  5. **Save board…** uloží `board.json` s vybranými díly; **Open board…** ho načte.
+  6. Panel **Peripherals** čipu B nabízí USART2, TIM3, OPA, TIM1, TIM2 …; čip A jen periferie CH32V003.
+  7. Čip B: **Open ELF…** `firmware/prebuilt/calibration-v00x.elf`, panel **Disassembly** na `blk_mul_c32` ukazuje `mul a0, a0, a0`.
+  8. CLI: `pnpm emu sweep --board docs/boards/mixed-ping.gen.mjs --param part=CH32V003F4P6,CH32V006F8P7 --seeds 1..3 --until 20ms --expect var:A.g_ok==5 --expect noerc` projde, výpis ukazuje díl každého čipu.
+  9. (Volitelně) `gdb-multiarch` k čipu B: `x/2i blk_mul_c32`, `stepi` provede `mul`.
+- **Možnosti:** (a) potvrdit; (b) nahlásit, co nefunguje nebo je nesrozumitelné.
+- **Doporučení:** (a) po projití bodů 1–8, asi 20 minut.
+- **Blokuje:** tag `m23`.
+
 ### Q-020: `adc_polled` na CH32V00x: start převodu zápisem do `CTLR2`
 - **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3)
 - **Kontext:** `examples_x00x/adc_polled` startuje převod příkazem `ADC1->CTLR2 |= ADC_FLAG_STRT` (`ADC_FLAG_STRT` = 0x10) a nastaví `EXTSEL` = 000 (ne SWSTART). V RM CH32V00x je bit 4 `CTLR2` `TGREGU` (volba spouště z OPA), nikoli start; `SWSTART` je bit 22. RM (9.3.3, `ADON`) říká: „When this bit is 1, writing a 1 will start a conversion, if any other bits are changed, a new conversion will not be started.“ Příklad tedy podle písmene RM nemá převod odstartovat (zápis mění `TGREGU`), v ch32fun ho ale autor spouští a čeká na `EOC`. Model ADC V003 (A-024) startuje při každém zápisu `ADON` = 1 do zapnutého ADC bez vnějšího spouštěče.

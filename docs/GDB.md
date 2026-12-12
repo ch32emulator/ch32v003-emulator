@@ -176,6 +176,10 @@ cp .pio/build/emulator/firmware.elf ../prebuilt/pio_blink.elf
 
 **`firmware/prebuilt/pio_blink_gcc.elf`** je náhradní ELF bez překladače WCH: stejný zdroj přeložený GCC, kde je XW instrukce v `xw_sum` zapsaná jako surový půlslovo `0x2114` (`c.lbu a3, 0(a0)`, kódování z `llvm-mc` 21: `qk.c.lbu`; `firmware/pio_blink/substitute/xw_sum.S`); vyrobí ho `firmware/build.sh pio_blink`. Testy (`packages/gdb/test/pio-blink.test.ts`) běží nad oběma ELF (běh a součet 136, XW `c.lbu` v `xw_sum` bez výjimky, krokování přes GDB); registry XW instrukce nejsou v testu pevně dané, závisí na překladači.
 
+## Čipy CH32V00x (jádro V2C, M23)
+
+Popis cíle (target description, RV32E) je stejný jako u CH32V003: stejné registry `x0`–`x15` a `pc`, stejné CSR. Instrukce `mul`, `mulh`, `mulhsu`, `mulhu` (Zmmul) upstream `gdb-multiarch` disassembluje i krokuje (`packages/gdb/test/gdb-v2c.test.ts`: registry CH32V006, `x/i` a `stepi` přes `mul`). Firmware pro V00x se překládá `-march=rv32ec_zmmul`; u instrukcí XW platí totéž, co výše.
+
 ## Ruční ověření zadavatelem (Q-007, potvrzeno 2026-11-28)
 
 Postup pro `firmware/debug_target` (symboly `main`, `outer`, `compute`, `g_counter`, `g_point`):

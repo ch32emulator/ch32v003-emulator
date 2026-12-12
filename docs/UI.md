@@ -127,9 +127,9 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 
 Tlačítko **? Lessons** v liště desky otevře panel s lekcemi a galerií příkladů; zvýraznění „Show me“ kreslí `TourOverlay.vue` kolem prvku s kotvou `data-tour`. Formát lekcí, druhy podmínek a seznam kotev jsou v `docs/LESSONS.md`. Deska se z dat (příklad, lekce) otevírá příkazem `openBoard`; okna po něm dostanou událost `boardReplaced` a zapomenou starou desku (`chips.ts` `resetBoard`, `emu.ts`). V prohlížeči (`?mock`) funguje totéž (`mockHost.ts` používá `BoardHost` jako proces utility).
 
-## Díl, pouzdro a ERC (M20)
+## Díl, pouzdro a ERC (M20, M23)
 
-- **Blok čipu** (`BoardView.vue`) ukazuje díl a pouzdro (`CH32V003J4M6 · SOP8`); díl se volí v `board.json` ([BOARD-JSON.md](BOARD-JSON.md)), výběr v UI přijde s M23.
+- **Blok čipu** (`BoardView.vue`) ukazuje díl a pouzdro (`CH32V003J4M6 · SOP8`). **Výběr dílu (M23):** v panelu čipu je vedle jeho jména seznam všech dílů (`part-select`, CH32V003, CH32V002 … V007); změna postaví desku znovu se stejným firmwarem, součástkami a sítěmi (čas desky začne od nuly, firmware se ověří proti jádru nového dílu, `W-ELF`). Pouzdro bez pinů, které deska používá, je srozumitelná chyba a deska zůstane. Tlačítko **Save board…** v liště desky uloží desku jako `board.json` s vybranými díly (`saveBoard` → událost `boardFile`). Díl lze zapsat i přímo do `board.json` ([BOARD-JSON.md](BOARD-JSON.md)).
 - **Pins**: sloupec *no.* je číslo vývodu pouzdra, u sdruženého vývodu zvýrazněné složení (`8 = PD4 + PD1 + PD5`), u nevyvedeného GPIO „not brought out“ (nejde vynutit).
 - **Warnings**: nálezy `ERC-xxx` mají v bublině u ID název pravidla a zdroj ([CHIPS.md](CHIPS.md)).
 - Panely **Peripherals**, **Memory** a **Disassembly** berou adresy z popisu čipu (`lib/part.ts`, `registerMaps`).
