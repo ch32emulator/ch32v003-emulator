@@ -15,11 +15,18 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-025: Co z vlivu programátoru a spánku přenést do emulátoru
+- **Stav:** otevřená
+- **Kontext:** `docs/PROGRAMATOR.md`. (1) Probuzení z `wfi` trvá na čipu 22–47 µs a jde po mřížce 603 taktů HSI; emulátor má 2 takty. (2) Bez programátoru nejdou `DMDATA0/1` zapsat a drží náhodnou hodnotu; emulátor v profilu `standalone` zápis přijme. (3) `RSTSCKR` po zapnutí: čip jen `SFTRSTF`, emulátor `PORRSTF | PINRSTF`.
+- **Možnosti:** (a) opravit všechny tři; (1) je rozšíření struktury modelu (§5.11.4): nové parametry „první okamžik“ a „krok mřížky“ v taktech HSI, `irq.wake` zůstane na režii; (b) jen (2) a (3), spánek nechat; (c) nic.
+- **Doporučení:** (a). Firmware, který na `wfi` spoléhá, se dnes v emulátoru tváří stokrát rychlejší než na čipu.
+- **Blokuje:** kalibraci `irq.wake`; rozhodnutí v Q-006.
+
 ### Q-024: Model se od čipu liší: co a v jakém pořadí upravit
 - **Stav:** otevřená pro časování (b, c); chování (a) zadavatel 2026-12-12 schválil a je opravené (`docs/MERENI-2026-12-12.md`, „Opravené chování“)
 - **Kontext:** První měření (`docs/MERENI-2026-12-12.md`). Základní instrukce sedí; liší se skoky, souběh na sběrnici, DMA, přerušení s HPE a několik chování jádra. Tabulka ani model se nezměnily (ZADANI.md §5.11.4).
 - **Možnosti:** (a) nejdřív chování (`mtval`, `fence.i`, `INTSYSCR`, `mtvec`, `mimpid`, úroveň požadavku EXTI, rámec HPE): jasné a nezávislé na časování; (b) nejdřív časování, které jde opravit jen daty (`fence`, čtení GPIO, DMA na přenos); (c) rozšíření struktury modelu (skok do flash, souběh na sběrnici, HPE, DMA).
-- **Doporučení:** (a) hned, (b) a (c) společně až po ověření probuzení z `wfi`. Druhý kus změřen 2026-12-12 se stejnými čísly.
+- **Doporučení:** (a) hned, (b) a (c) společně. Probuzení z `wfi` je prověřené (Q-025). Druhý kus změřen 2026-12-12 se stejnými čísly.
 - **Blokuje:** M16; přesun protokolů do `calibration/`.
 
 ### Q-023: Test `emu calibrate` ve Windows (kritérium M24)
@@ -173,7 +180,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic.
 
 ### Q-004: Reset hodnota `RCC_CFGR0` a HCLK po resetu (rozpor zadání × TRM)
-- **Stav:** otevřená (neblokuje; implementováno podle zadání)
+- **Stav:** zodpovězená měřením 2026-12-12: `RCC_CFGR0` = 0x20 (8 MHz) po resetu i po zapnutí napájení, platí zadání (možnost a)
 - **Kontext:** ZADANI.md říká, že po resetu je `RCC_CFGR0 = 0x00000020` (HPRE = /3, HCLK = 8 MHz) „podle TRM“. TRM V1.3 (zrcadlo `wuxx/nanoCH32V003`, `CH32V003RM_EN.PDF`, tab. 3-1 a kap. 3.4.2: HPRE reset 0000 = „prescaler off“) a datasheet (kap. 3.3.3: „After the clock is not configured or reset, the internal 24MHz RC oscillator is used as the default CPU clock“) uvádějí **0x00000000, tedy 24 MHz**. Můžete mít novější verzi TRM, nebo se skutečný křemík liší od dokumentace (v ch32fun se `SysTick->CTLR = 1` zapisuje před `SystemInit`, takže to na běh firmwaru vliv nemá).
 - **Možnosti:** (a) ponechat 8 MHz (zadání, nyní); (b) přepnout na 24 MHz (TRM V1.3 + datasheet); (c) ověřit na čipu: `calibration.elf` nyní vypíše `HWCHECK.RESET_STATE … rcc ctlr=… cfgr0=… rstsckr=…` zachycené na první instrukci po resetu.
 - **Doporučení:** (c), pak podle výsledku přepsat jedinou konstantu `RCC_CFGR0_RESET` v `packages/core/src/peripherals/rcc.ts` a upravit testy „8 MHz po resetu“.
@@ -187,7 +194,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic.
 
 ### Q-006: `debugprintfdemo` v profilu `standalone` visí na `DebugPrintfBufferFree()`
-- **Stav:** otevřená (neblokuje M3–M5; týká se M8)
+- **Stav:** otevřená; 2026-12-12 změřeno, že čip bez programátoru zápis do `DMDATA0` zahodí a hodnota je náhodná: zda smyčka uvízne, záleží na kusu (náš uvízne, bit 7 = 1). Řeší Q-025
 - **Kontext:** ZADANI.md §13 požaduje, aby `examples/debugprintfdemo` v profilu `standalone` (bez programátoru) nevisel, a §6.8 říká, že `printf` skončí timeoutem. Příklad ale čeká ve smyčce `while( !DebugPrintfBufferFree() );` (`debugprintfdemo.c`), kde `DebugPrintfBufferFree()` = `!(*DMDATA0 & 0x80)` (`ch32fun.h:1107`), a `SetupDebugPrintf` (z `SystemInit`) zapsal `0x80`. Bez hostitele nikdo bit 7 nevymaže, takže smyčka v emulátoru nikdy neskončí (test `debug-host.test.ts`, „without a host the firmware would wait for ever“). Timeout `_write` (`0xC0`) se uplatní jen u `printf` bez této smyčky (např. `firmware/printf_probe`).
 - **Možnosti:** (a) ponechat (model odpovídá popisu ch32fun; kritérium §13 upravit na „`printf_probe` v `standalone` nevisí“); (b) bez připojeného debuggeru ignorovat zápisy do `DMDATA0` (registr čte 0), pak `debugprintfdemo` neuvízne, ale `printf` by nikdy nevypršel (`_write` by nikdy nespatřilo bit 7).
 - **Doporučení:** (a), a po M16 podle `HWCHECK.SENTINEL` / `HWCHECK.DMDATA_RESET` zjistit, co skutečný čip bez programátoru dělá.

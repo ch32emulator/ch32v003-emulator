@@ -154,7 +154,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Platí hodnota ze zadání (`RCC_CFGR0_RESET = 0x20` v `rcc.ts`) a testy HCLK 8 MHz po resetu. Změna je jedna konstanta.
 - **Zdroj nejistoty:** rozpor zadání × TRM/datasheet (zrcadlo TRM V1.3: github.com/wuxx/nanoCH32V003/doc/CH32V003RM_EN.PDF).
 - **Ověření na HW:** `HWCHECK.RESET_STATE` (kalibrační firmware zachytí `RCC_CTLR`, `RCC_CFGR0`, `RCC_RSTSCKR` na první instrukci po resetu).
-- **Výsledek ověření:** potvrzeno `RCC_CFGR0` = 0x20 po softwarovém resetu (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`); po zapnutí napájení zatím nezměřeno.
+- **Výsledek ověření:** potvrzeno `RCC_CFGR0` = 0x20 po softwarovém resetu (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`); i po zapnutí napájení (jeden kus, `docs/PROGRAMATOR.md`).
 
 ### A-032: Sémantika SysTick
 - **Popis:** TRM (kap. 6.5.4) popisuje registry `CTLR`, `SR`, `CNT`, `CMP`, nepopisuje přesně periodu při `STRE`, fázi děličky /8 ani okamžik nastavení `CNTIF`.
@@ -176,7 +176,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** 0 = debugger připojen, 1 = nepřipojen (`debuggerAttached`, výchozí připojen; profil `standalone` ho vypíná). Bez připojeného debuggeru hostitel nepotvrzuje nic (printf skončí timeoutem `0xC0`, `ch32fun.c:1761–1767`) a `ebreak` vyvolá výjimku 3 místo zastavení.
 - **Zdroj nejistoty:** ch32fun.
 - **Ověření na HW:** `HWCHECK.SENTINEL` (čtení bez a s připojeným programátorem).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** částečně (2026-12-12, jeden kus, `docs/PROGRAMATOR.md`): s programátorem 0, bez něj nenulová náhodná hodnota (stejná jako `DMDATA0`), takže `DidDebuggerAttach()` funguje. **Jinak než emulátor:** bez programátoru nejdou `DMDATA0/1` zapsat, proto `printf` nedostane svůj příznak timeoutu 0xC0 a při bitu 7 = 1 čeká u každého znaku znovu. Neopraveno, Q-025.
 - **Poznámka k `examples/debugprintfdemo`:** smyčka `while( !DebugPrintfBufferFree() )` (`!(*DMDATA0 & 0x80)`) bez hostitele nikdy neskončí (`SetupDebugPrintf` zapíše `0x80`, nikdo ho nepotvrdí). Kritérium ZADANI.md §13 „`debugprintfdemo` v `standalone` nevisí“ proto platí jen, pokud skutečný čip bez programátoru `DMDATA0` zápis zahodí; viz Q-006.
 
 ### A-020: Registry debug modulu přežijí reset čipu
@@ -191,7 +191,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Po zapnutí a „studeném startu“ se SRAM a x1–x15 naplní podle `ramInit` (`zero`, `fill`, `random` = bezstavové losování `draw(ramSeed, čip, ram, adresa)`; profil `dev` používá `random` se semínkem 0, `standalone` se semínkem desky). Reset čipu (SYSRESET, watchdog) a reset desky bez studeného startu SRAM zachová; registry x1–x15 po resetu zachovají také (jádro je při resetu nenuluje, nebylo ověřeno).
 - **Zdroj nejistoty:** vlastní rozhodnutí; kalibrační firmware zachytí x1–x15 na první instrukci po resetu a otisk SRAM po zapnutí a po SYSRESET.
 - **Ověření na HW:** `HWCHECK.RESET_STATE`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** částečně (2026-12-12, jeden kus, `docs/PROGRAMATOR.md`): po zapnutí je RAM náhodná, ale pro daný kus z velké části stejná; reset ji zachová. `RSTSCKR` po zapnutí ukazuje v uživatelském programu jen `SFTRSTF`, emulátor `PORRSTF | PINRSTF` (Q-025).
 
 ### A-033: Sémantika ladění: `ebreak`, spánek a krok
 - **Popis:** Chování ladicího rozhraní reálného čipu při pokračování po `ebreak`, při zastavení spícího jádra a při kroku přes `wfi` je dáno programátorem a debug modulem, ne manuálem.
@@ -262,7 +262,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Rozhodnutí zadavatele:** 2026-11-28 potvrzeno, že se má implementovat podle manuálu, ne podle formulace v ZADANI.md §5.10.
 - **Zdroj nejistoty:** QingKe manuál kap. 5, 3.1; ch32fun.h:574–582; TRM 6.4.2.
 - **Ověření na HW:** `HWCHECK.WFE` (`firmware/calibration2`).
-- **Výsledek ověření:** nevyřešeno (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): první `wfi` se vrátí hned (souhlasí), probuzení z druhého trvá asi 2776 taktů. Není jasné, zda to dělá čip, nebo připojený programátor.
+- **Výsledek ověření:** probuzení **vyvráceno, zatím neopraveno** (2026-12-12, jeden kus, `docs/PROGRAMATOR.md`): čip se probouzí na mřížce 603 taktů HSI od usnutí, první okamžik asi po 65 µs; obsluha začne 22–47 µs po žádosti (emulátor 2 takty). Není to vliv programátoru. Q-025.
 
 ### A-038: Časování vstupu do přerušení a návratu (M6)
 - **Popis:** Manuál latenci přerušení neuvádí; zveřejněné je jen měření pin–pin v `examples/exti_pin_change_isr/README.md` (15–29 taktů při 48 MHz podle HPE, umístění obsluhy a prologu).
