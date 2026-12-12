@@ -147,12 +147,16 @@ export class Cpu {
   wakeAt = -1;
   /** That cycle has come (the event CPU_WAKE ran). */
   wakeNow = false;
+  /** An interrupt came while the core was falling asleep: nothing wakes it any more, only a reset (measured, A-037). */
+  hung = false;
   /**
    * The chip does not wake at once: it looks for a wake-up condition only at fixed moments after falling asleep and needs some time to
    * start (A-037). Set by the machine when the timing model knows them: returns the cycle at which the core continues and schedules
-   * an event for it. null: the core wakes at once.
+   * an event for it, or −1 when the request hangs the core. null: the core wakes at once.
    */
   planWake: (() => number) | null = null;
+  /** The core hung (a warning of the machine). */
+  hangHook: (() => void) | null = null;
   /**
    * The PWR peripheral calls this when the core goes to sleep (`wfi`, sleep on exit): SLEEPDEEP with PDDS is standby (M14, TRM 2.3.3).
    * It sets `standby` when the core really enters it.
@@ -254,6 +258,7 @@ export class Cpu {
     this.irqPending = false;
     this.wakeAt = -1;
     this.wakeNow = false;
+    this.hung = false;
     this.trapStack = [];
     this.eventLatch = false;
     this.sleepWfe = false;
@@ -317,7 +322,10 @@ export class Cpu {
       }
       if (this.state === CpuState.SLEEP) {
         // the standby has a wake-up of its own (`standbyWake`), it does not follow the moments of the sleep
-        if (this.planWake !== null && this.wakeAt < 0 && !this.standby && this.wakeRequest()) this.wakeAt = this.planWake();
+        if (this.planWake !== null && this.wakeAt < 0 && !this.standby && this.wakeRequest()) {
+          this.wakeAt = this.planWake();
+          if (this.wakeAt < 0) this.hang();
+        }
         if (this.wakeCondition()) {
           // wake-up: the event register is consumed by the sleep that it ended (manual chapter 5.2)
           if (this.sleepWfe) this.eventLatch = false;
@@ -355,7 +363,13 @@ export class Cpu {
    * register. SEVONPEND turns a new pending interrupt into an event, so it helps a WFE only.
    */
   private wakeRequest(): boolean {
+    if (this.hung) return false;
     return (this.irqPending && this.mie !== 0) || (this.eventLatch && this.sleepWfe);
+  }
+
+  private hang(): void {
+    this.hung = true;
+    this.hangHook?.();
   }
 
   /** Does the sleeping core continue now? (`planWake`: a request alone is not enough, its moment must have come.) */
@@ -537,12 +551,15 @@ export class Cpu {
     this.mpie = 1; // A-029: standard RISC-V (the manual only says MIE is restored)
     this.mpop = this.mppop;
     this.mppop = 0;
-    if (this.mretHook?.(ended) === true && !(this.irqPending && this.mie !== 0)) {
-      // (a pending interrupt is taken first: its `mret` goes to sleep)
+    if (this.mretHook?.(ended) === true) {
+      const pending = this.irqPending && this.mie !== 0;
+      // a pending interrupt: the instruction model takes it first and its `mret` goes to sleep; the chip falls asleep and hangs (A-037)
+      if (pending && this.planWake === null) return;
       this.sleepWfe = false;
       this.state = CpuState.SLEEP;
       this.sleepSince = this.cycles;
       this.sleepHook?.();
+      if (pending && !this.standby) this.hang();
     }
   }
 
@@ -812,6 +829,7 @@ export class Cpu {
     this.irqPending = a.bool('irqPending', this.irqPending);
     this.wakeAt = a.num('wakeAt', this.wakeAt);
     this.wakeNow = a.bool('wakeNow', this.wakeNow);
+    this.hung = a.bool('hung', this.hung);
     this.resumeSleep = a.bool('resumeSleep', this.resumeSleep);
     this.eventLatch = a.bool('eventLatch', this.eventLatch);
     this.sleepWfe = a.bool('sleepWfe', this.sleepWfe);

@@ -14,8 +14,13 @@ export type TimingKind = 'instruction' | 'calibrated';
 /** Readable state of a timing model (tests, debugging). */
 export type TimingModelState = StateObject;
 
-/** Parameters `wake.*`: HSI cycles counted from falling asleep. */
+/** Parameters `wake.*`: HSI cycles counted from falling asleep (`hang`: HCLK cycles). */
 export interface WakeGrid {
+  /** A wake-up condition that comes within so many HCLK cycles hangs the core. */
+  readonly hang: number;
+  /** One that comes later but within `near` cycles ends the sleep at `nearStart`: the clocks have not stopped yet. */
+  readonly near: number;
+  readonly nearStart: number;
   readonly first: number;
   readonly period: number;
   readonly start: number;
@@ -241,7 +246,7 @@ export class CalibratedTimingModel implements TimingModel {
     this.hpePushCycles = v.value('irq.hpe.push');
     this.hpePopCycles = v.value('irq.hpe.pop');
     this.irqWakeCycles = v.value('irq.wake');
-    this.wakeGrid = { first: v.value('wake.first'), period: v.value('wake.period'), start: v.value('wake.start') };
+    this.wakeGrid = { hang: v.value('wake.hang'), near: v.value('wake.near'), nearStart: v.value('wake.near.start'), first: v.value('wake.first'), period: v.value('wake.period'), start: v.value('wake.start') };
     if (this.wakeGrid.period < 1) throw new Error('wake.period must be at least 1');
     this.extiSyncCycles = v.value('sync.exti');
     this.dmaTransferCycles = v.value('dma.transfer');

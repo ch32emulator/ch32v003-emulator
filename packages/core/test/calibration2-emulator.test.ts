@@ -106,7 +106,7 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     expect(derived.notes.some((n) => n.startsWith('sync.exti: not determined'))).toBe(true);
     expect(derived.notes.some((n) => n.startsWith('sync.gpio.indr: not determined'))).toBe(true);
     expect(derived.params['irq.wake']).toBeUndefined();
-    expect(derived.notes.some((n) => n.startsWith('irq.wake, wake.first'))).toBe(true);
+    expect(derived.notes.some((n) => n.startsWith('irq.wake, wake.*'))).toBe(true);
   });
 
   it('scripts/calibration-import.mjs reads a stage-2 protocol and reports the same interrupt parameters', () => {
@@ -120,6 +120,6 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     const proposed = JSON.parse(readFileSync(path.join(out, 'stage2.timing.json'), 'utf8')) as { params: Array<{ id: string; value: number; source: string }> };
     const base = defaultTimingTable();
     for (const p of proposed.params) expect([p.id, p.value]).toEqual([p.id, base.params.find((q) => q.id === p.id)!.value]);
-    expect(proposed.params.filter((p) => p.source === 'measured').length).toBe(10); // 6 from the log, 4 of the sleep measured before (wake.*, irq.wake)
+    expect(proposed.params.filter((p) => p.source === 'measured').length).toBe(13); // 6 from the log, 7 of the sleep measured before (wake.*, irq.wake)
   }, 60_000);
 });

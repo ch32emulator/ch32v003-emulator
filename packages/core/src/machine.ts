@@ -481,7 +481,9 @@ export class Machine {
     }
     this.cpu.vtfLookup = (n) => this.pfic.vtfTarget(n);
     const grid = this.timing.wakeGrid;
-    if (grid !== null) this.cpu.planWake = () => this.scheduleWake(this.wakeTimeNs(grid));
+    if (grid !== null) this.cpu.planWake = () => (this.cpu.cycles - this.cpu.sleepSince < grid.hang ? -1 : this.scheduleWake(this.wakeTimeNs(grid)));
+    this.cpu.hangHook = () =>
+      this.ctx.warn('W-SLEEP-HANG', 'the interrupt came exactly while the core was falling asleep: the chip hangs and only a reset (a watchdog) helps; see docs/PROGRAMATOR.md');
     this.sched.setHandler(EventKind.CPU_WAKE, () => { this.cpu.wakeNow = true; });
     this.cpu.recomputeHook = () => this.pfic.recompute();
 
@@ -496,12 +498,13 @@ export class Machine {
   /**
    * Board time at which the core, asleep since `cpu.sleepSince`, continues when a wake-up condition is there now (A-037, measured,
    * docs/PROGRAMATOR.md): it looks for one only `first`, `first + period`, … HSI cycles after falling asleep, and runs again `start`
-   * HSI cycles after the moment that found it. The moments follow the HSI whatever HCLK is (48, 24, 8, 3 MHz, PLL off, HSITRIM).
+   * HSI cycles after the moment that found it. A condition that comes right behind falling asleep (`near`) ends the sleep early. The moments follow the HSI whatever HCLK is (48, 24, 8, 3 MHz, PLL off, HSITRIM).
    */
   private wakeTimeNs(grid: WakeGrid): number {
     const hsi = this.rcc.hsiFreq();
     const asleep = this.time.timeOf(this.cpu.sleepSince);
     const now = this.timeNs - asleep;
+    if (now <= scaleCyclesToNs(grid.near, hsi)) return asleep + scaleCyclesToNs(grid.nearStart, hsi);
     // an estimate, then exact (like `TimeBase.firstCycleAtOrAfter`)
     let k = Math.max(0, Math.ceil(((now * hsi) / 1e9 - grid.first) / grid.period));
     const moment = (i: number): number => scaleCyclesToNs(grid.first + i * grid.period, hsi);

@@ -49,6 +49,41 @@ describe('firmware/wake_edge: the emulator against the chip', () => {
   });
 });
 
+describe('firmware/wake_window: an interrupt at every cycle around the moment of falling asleep', () => {
+  const rows = (lines: string[]): Array<[string, string]> => lines.filter((l) => l.includes(' wfi=')).map((l) => [l.slice(0, 24).trim(), l.trim().split(' ').at(-1)!]);
+
+  it('hangs the core in the same few cycles as on the chip, for good; a request right behind ends the sleep early', () => {
+    const chip = rows(chipLog('wake_window-e8f1abcd.log'));
+    const f = firmwareBoard(['wake_window.elf']);
+    f.board.runUntilTime(8_500 * 1_000_000);
+    const emu = rows(f.text().split('\n')).slice(0, chip.length);
+    expect(emu.map((r) => r[0])).toEqual(chip.map((r) => r[0]));
+    expect(chip.length).toBe(11);
+    chip.forEach(([name, c], i) => {
+      const e = emu[i]![1];
+      const exit = name.startsWith('sleeponexit');
+      // the window itself (on the chip the WFE has one hole in it; the mret of the sleep on exit comes a few cycles later in the model, Q-024)
+      expect(e.includes('N'), name).toBe(c.includes('N'));
+      if (c.includes('N')) {
+        expect(Math.abs(e.indexOf('N') - c.indexOf('N')), name).toBeLessThanOrEqual(4);
+        if (!exit) {
+          expect(Math.abs(e.lastIndexOf('N') - c.lastIndexOf('N')), name).toBeLessThanOrEqual(4);
+          expect(e.split('N').length - 1, name).toBe(5);
+        }
+      }
+      // from where on the core really sleeps
+      if (c.includes('.')) expect(Math.abs(e.indexOf('.') - c.indexOf('.')), name).toBeLessThanOrEqual(5);
+      // before the window: served (the race of `check; wfi`), woken by the second interrupt, or an event
+      expect(e.slice(0, 18), name).toBe(c.slice(0, 18));
+    });
+    expect(f.board.warnings().some((w) => w.id === 'W-SLEEP-HANG')).toBe(true);
+  }, 120_000);
+
+  it('both boards gave the same positions in wake_race', () => {
+    expect(chipLog('wake_race-e8f1abcd.log').slice(0, 7)).toEqual(chipLog('wake_race-db0dabcd.log').slice(0, 7));
+  });
+});
+
 describe('firmware/wake_sweep: the latency against the length of the sleep', () => {
   it('follows the chip within a few cycles: 48, 24 and 8 MHz, SysTick and TIM2, PLL off, HSITRIM', () => {
     const rows = (lines: string[]): Array<[string, number[]]> => lines.filter((l) => /: \d/.test(l)).map((l) => [l.split(': ')[0]!, l.split(': ')[1]!.trim().split(' ').map(Number)]);

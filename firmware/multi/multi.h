@@ -56,7 +56,7 @@ static inline void uart_send(uint8_t c)
 
 // Sleep until `*p >= until`. `__disable_irq(); check; __WFI(); __enable_irq();` hangs on the chip: with MIE = 0 nothing wakes a WFI. A WFE
 // with SEVONPEND works, an interrupt between the check and the sleep is an event and the WFE returns at once. Not covered (no sleep of the
-// chip is): an interrupt within the 5 cycles of falling asleep hangs the core until a reset (Q-026). Measured, docs/PROGRAMATOR.md.
+// chip is): an interrupt within the 5 cycles of falling asleep hangs the core until a reset (A-037). Measured, docs/PROGRAMATOR.md.
 static inline void wait_for(volatile uint32_t *p, uint32_t until)
 {
 	NVIC->SCTLR |= (1 << 4) | (1 << 3); // SEVONPEND, WFITOWFE

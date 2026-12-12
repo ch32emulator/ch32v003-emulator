@@ -347,6 +347,36 @@ describe('sleep: SLEEPONEXIT, WFI, WFE (manual chapter 5; ZADANI.md §5.10)', ()
     expect(m.cpu.state).toBe(CpuState.SLEEP);
   });
 
+  it('a request while the core falls asleep hangs the chip until a reset (A-037); a little later it ends the sleep early; the instruction model knows neither', () => {
+    const run = (model: 'calibrated' | 'instruction', after: number): Machine => {
+      const m = chip(model);
+      put(m, 0, [...li(10, 0x400), csrrw(0, MTVEC, 10), ...li(10, IENR), ...li(11, 1 << 14), sw(11, 10, 0), csrrsi(0, MSTATUS, 8), wfi(), addi(9, 0, 7), 0x0000006f]);
+      put(m, 0x400, [addi(8, 8, 1), mret()]);
+      expect(m.runUntil(Infinity).reason).toBe('sleepingForever');
+      m.cpu.cycles = m.cpu.sleepSince + after;
+      w32(m, IPSR, 1 << 14);
+      m.runUntil(m.cpu.cycles + 20_000);
+      return m;
+    };
+    const hung = run('calibrated', 2);
+    expect([hung.cpu.state, hung.cpu.hung, hung.cpu.regs[8], hung.pfic.isPending(14)]).toEqual([CpuState.SLEEP, true, 0, true]);
+    expect(hung.warnings.records.some((w) => w.id === 'W-SLEEP-HANG')).toBe(true);
+    hung.resetChip('software');
+    expect([hung.cpu.state, hung.cpu.hung]).toEqual([CpuState.RUNNING, false]);
+    for (const m of [run('calibrated', 5), run('instruction', 2)]) expect([m.cpu.hung, m.cpu.regs[8], m.cpu.regs[9]]).toEqual([false, 1, 7]);
+  });
+
+  it('SLEEPONEXIT with an interrupt already pending at the mret hangs the chip (A-037); the instruction model serves it first', () => {
+    for (const model of ['calibrated', 'instruction'] as const) {
+      const m = chip(model);
+      put(m, 0, [...li(10, 0x400), csrrw(0, MTVEC, 10), ...li(10, SCTLR), ...li(11, 2), sw(11, 10, 0), ...li(10, IENR), ...li(11, 1 << 14), sw(11, 10, 0), ...li(12, IPSR), csrrsi(0, MSTATUS, 8), sw(11, 12, 0), 0x0000006f]);
+      // the first run of the handler requests the interrupt again
+      put(m, 0x400, [addi(8, 8, 1), addi(13, 0, 2), 0x00d45463 /* bge x8, x13, +8 */, sw(11, 12, 0), mret()]);
+      m.runUntil(20_000);
+      expect([model, m.cpu.state, m.cpu.hung, m.cpu.regs[8]]).toEqual([model, CpuState.SLEEP, model === 'calibrated', model === 'calibrated' ? 1 : 2]);
+    }
+  });
+
   it('nothing wakes a wfi with MIE = 0 (measured, A-037): `__disable_irq(); __WFI();` is a trap; a WFE with SEVONPEND wakes and goes on behind it', () => {
     const m = chip();
     put(m, 0, [...li(10, IENR), ...li(11, 1 << 14), sw(11, 10, 0), wfi(), addi(9, 0, 7), ebreak()]);

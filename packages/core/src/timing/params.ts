@@ -70,6 +70,9 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('irq.hpe.pop', 'extra cycles of the hardware epilogue (HPE restore of 10 registers) in mret'),
   p('irq.wake', 'cycles from the end of the wake-up (`wake.start`) to the first action of the core after wfi'),
   // Sleep (A-037, measured 2026-12-12, docs/PROGRAMATOR.md): the core looks for a wake-up condition only at fixed moments. In cycles of the HSI, not of HCLK.
+  p('wake.hang', 'HCLK cycles after falling asleep in which a wake-up condition hangs the core (until a reset)'),
+  p('wake.near', 'HSI cycles after falling asleep in which a wake-up condition still ends the sleep early'),
+  p('wake.near.start', 'HSI cycles from falling asleep until the core runs again after such an early end'),
   p('wake.first', 'HSI cycles from falling asleep to the first moment at which the core looks for a wake-up condition'),
   p('wake.period', 'HSI cycles between two such moments'),
   p('wake.start', 'HSI cycles from the moment that found a wake-up condition until the core runs again'),

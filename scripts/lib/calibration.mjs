@@ -217,7 +217,7 @@ function deriveStage2(idx, params, notes, mismatches, baseTable) {
   const pop2 = R('DIRECT.RAM.HPE') - R('DIRECT.RAM');
   if (pop2 !== pop) mismatches.push(`irq.hpe.pop differs between handler in flash (${pop}) and in SRAM (${pop2})`);
   // IRQ.TICK.WFI is one length of sleep: it checks the model (the validation test) but cannot tell irq.wake and the three wake.* parameters apart
-  if (med('IRQ.TICK.WFI') !== undefined) notes.push('irq.wake, wake.first, wake.period, wake.start: not determined (one length of sleep is not enough, see firmware/wake_edge); the table values are kept');
+  if (med('IRQ.TICK.WFI') !== undefined) notes.push('irq.wake, wake.*: not determined (one length of sleep is not enough, see firmware/wake_edge); the table values are kept');
   // sync.exti: visible only when the flag needs longer than the trigger store (SYNC.NOPS: nops that ran before the entry)
   if (med('SYNC.NOPS.EXTI') !== undefined && med('SYNC.NOPS.SW') !== undefined) {
     const extra = med('SYNC.NOPS.EXTI') - med('SYNC.NOPS.SW');

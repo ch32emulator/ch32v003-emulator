@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "header": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "date": "2026-12-12",
     "origin": "CH32V00x (core V2C): all values are the values of the V2A table (CH32V003) taken over as estimates until a measurement on a CH32V00x chip exists (docs/TIMING.md, A-051); new: exec.mul.c32 and the latency-2 parameters (estimates)",
     "chipUid": null,
@@ -310,6 +310,24 @@
       "value": 14,
       "source": "estimate",
       "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: HCLK cycles between the end of the wake-up (wake.start) and the first action of the core: the part of the shortest latency that follows HCLK, WFE without a handler; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log"
+    },
+    {
+      "id": "wake.hang",
+      "value": 5,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: positions N of a wfi, the same 5 HCLK cycles at 48, 24 and 8 MHz (a WFE: 4); counted here from the end of the wfi, on the chip from 2 cycles before its start, because the model takes a pending interrupt without the delay of the pipeline; firmware/wake_window on a CH32V003F4P6, calibration/2026-12-12/wake_window-e8f1abcd.log (docs/PROGRAMATOR.md, A-037)"
+    },
+    {
+      "id": "wake.near",
+      "value": 11,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: the last request served early: 20 to 22 cycles behind the start of the wfi at 48 MHz, 11 to 12 at 24, 4 at 8; firmware/wake_window on a CH32V003F4P6, calibration/2026-12-12/wake_window-e8f1abcd.log (docs/PROGRAMATOR.md, A-037)"
+    },
+    {
+      "id": "wake.near.start",
+      "value": 29,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: such a sleep takes the same time whenever the request comes: 168 cycles at 48 MHz, 135 at 24 from the same start, the part that does not follow HCLK; firmware/wake_window on a CH32V003F4P6, calibration/2026-12-12/wake_window-e8f1abcd.log (docs/PROGRAMATOR.md, A-037)"
     },
     {
       "id": "wake.first",
