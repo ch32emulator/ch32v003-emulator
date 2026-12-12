@@ -9,7 +9,7 @@ import { drawHsiHz } from '@ch32v003/core';
 import { UsageError, parseArgs, parseSeeds } from '../src/args';
 import { openBoardSource } from '../src/boardSource';
 import { formatDuration, parseDuration } from '../src/duration';
-import { reportRows } from '../src/report';
+import { pathArg, reportRows, shellArg } from '../src/report';
 import { executeRun } from '../src/run';
 import type { RunOutcome, RunTask } from '../src/run';
 import { RuleError, parseMetric, parseRule } from '../src/rules';
@@ -203,6 +203,14 @@ describe('race_demo: a failure that shows for some seeds', () => {
     expect(executeRun(tasks[good.index]!).ok).toBe(true);
   });
 
+  it('the arguments of the repeat command are quoted for bash, PowerShell and cmd.exe', () => {
+    expect(shellArg('var:chip0.g_lost==0')).toBe('var:chip0.g_lost==0');
+    expect(shellArg('edges:LED>=2')).toBe('"edges:LED>=2"');
+    expect(shellArg('console:ok, done')).toBe('"console:ok, done"');
+    expect(shellArg('console:5 $')).toBe("'console:5 $'");
+    expect(pathArg(path.join('My Documents', 'board.json'))).toBe('"My Documents/board.json"');
+  });
+
   it('the CLI writes the report and, for every failure, board.json and repeat.md; the repeat command fails the same way', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'emu-fail-'));
     try {
@@ -218,8 +226,10 @@ describe('race_demo: a failure that shows for some seeds', () => {
       const repeat = readFileSync(path.join(sub, 'repeat.md'), 'utf8');
       expect(repeat).toContain('## Repeat in the CLI');
       expect(repeat).toContain('Open board');
-      const cmd = /```bash\n(node .+)\n```/.exec(repeat)![1]!.replace(/^node \S*bin\/emu\.mjs/, "");
-      const again = spawnSync('node', [emuBin, ...cmd.split(' ').filter((x) => x !== '').map((x) => x.replace(/^'|'$/g, ''))], { encoding: 'utf8', cwd: process.cwd() });
+      // the command as it stands in the file, run by the shell of the system (sh, on Windows cmd.exe)
+      const cmd = /```bash\n(node .+)\n```/.exec(repeat)![1]!;
+      expect(cmd).not.toContain('\\');
+      const again = spawnSync(cmd, { shell: true, encoding: 'utf8' });
       expect(again.status, again.stderr + again.stdout).toBe(1);
       expect(again.stdout).toMatch(/chip0\.g_lost = \d+, expected == 0/);
     } finally {

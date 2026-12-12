@@ -66,7 +66,7 @@ async function main(argv: string[]): Promise<number> {
   if (failed > 0) {
     const dir = opts.failDir ?? (opts.report !== undefined ? path.join(path.dirname(opts.report), 'failures') : 'emu-failures');
     const here = fileURLToPath(import.meta.url);
-    const emu = `node ${path.relative(process.cwd(), path.join(path.dirname(here), '..', 'bin', 'emu.mjs'))}`;
+    const emu = path.relative(process.cwd(), path.join(path.dirname(here), '..', 'bin', 'emu.mjs'));
     for (const o of results) {
       if (o.ok) continue;
       const sub = writeFailure(dir, tasks[o.index]!, o, emu);

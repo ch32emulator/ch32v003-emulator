@@ -59,7 +59,7 @@ Node ESM, výchozí export `(params) => board`; vrací objekt ve formátu `board
 
 ## Výstup a návratový kód
 
-Souhrn (`PASS` / `FAIL` / `ERROR` na běh, počty), report, a **pro každé selhání** adresář `run<N>-seed<S>/` s `board.json` (semínko, profil a variace jsou v něm; cesty k firmwaru relativní) a `repeat.md` s přesným příkazem k zopakování v CLI a postupem pro UI a GDB. Návratový kód: `0` všechny běhy prošly, `1` aspoň jedno selhání, `2` chyba příkazové řádky, pravidla nebo desky.
+Souhrn (`PASS` / `FAIL` / `ERROR` na běh, počty), report, a **pro každé selhání** adresář `run<N>-seed<S>/` s `board.json` (semínko, profil a variace jsou v něm; cesty k firmwaru relativní) a `repeat.md` s přesným příkazem k zopakování v CLI a postupem pro UI a GDB (příkaz má cesty s `/` a argumenty v dvojitých uvozovkách, aby šel spustit v bash, PowerShellu i cmd). Návratový kód: `0` všechny běhy prošly, `1` aspoň jedno selhání, `2` chyba příkazové řádky, pravidla nebo desky.
 
 Výsledek série **nezávisí na `--jobs` ani na pořadí dokončení**: běh je čistá funkce svého zadání (deska, semínko, pravidla), výsledky se řadí podle čísla zadání (test `apps/cli/test/cli.test.ts`).
 

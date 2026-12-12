@@ -42,19 +42,34 @@ export function writeReport(file: string, outcomes: readonly RunOutcome[]): void
   writeFileSync(file, lines.join('\n') + '\n');
 }
 
-function shellQuote(s: string): string {
-  return /^[A-Za-z0-9_./:@=,+-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
+/** One argument of a command the user pastes into a shell. Double quotes are read the same by bash, PowerShell and cmd.exe; a text they would change there (`$`, `` ` ``,
+ *  `\`, `!`, `"`) takes the single quotes of a POSIX shell. A comma is quoted, PowerShell makes a list of it. */
+export function shellArg(s: string): string {
+  if (/^[A-Za-z0-9_./:@=+-]+$/.test(s)) return s;
+  return /["$`\\!]/.test(s) ? `'${s.replace(/'/g, `'\\''`)}'` : `"${s}"`;
+}
+
+/** A path in such a command: with `/`, which Node takes on Windows too (`\` is an escape in bash). */
+export function pathArg(p: string): string {
+  return shellArg(p.split(path.sep).join('/'));
 }
 
 /** The files of one failure: `<dir>/run<N>-seed<S>/board.json` and `repeat.md`. Returns the directory. */
-export function writeFailure(dir: string, task: RunTask, outcome: RunOutcome, emuCommand: string): string {
+export function writeFailure(dir: string, task: RunTask, outcome: RunOutcome, emuScript: string): string {
   const sub = path.join(dir, `run${String(task.index).padStart(3, '0')}-seed${task.seed}`);
   mkdirSync(sub, { recursive: true });
   const data: BoardSpec = relativizeBoard(taskBoardData(task), sub);
   writeFileSync(path.join(sub, 'board.json'), JSON.stringify(data, null, 2) + '\n');
-  const rules = task.expect.map((e) => `--expect ${shellQuote(e)}`).join(' ');
-  const measures = task.measure.map((e) => `--measure ${shellQuote(e)}`).join(' ');
-  const cli = `${emuCommand} run --board ${shellQuote(path.join(sub, 'board.json'))} --seeds ${task.seed} --until ${formatDuration(task.untilNs)}${task.profile ? ` --profile ${task.profile}` : ''}${task.scheduler ? ` --scheduler ${task.scheduler}` : ''} ${rules} ${measures}`.replace(/\s+/g, ' ').trim();
+  const rules = task.expect.map((e) => `--expect ${shellArg(e)}`);
+  const measures = task.measure.map((e) => `--measure ${shellArg(e)}`);
+  // joined argument by argument: the spaces inside a quoted argument stay as they are
+  const cli = [
+    `node ${pathArg(emuScript)} run --board ${pathArg(path.join(sub, 'board.json'))} --seeds ${task.seed} --until ${formatDuration(task.untilNs)}`,
+    ...(task.profile ? [`--profile ${task.profile}`] : []),
+    ...(task.scheduler ? [`--scheduler ${task.scheduler}`] : []),
+    ...rules,
+    ...measures,
+  ].join(' ');
   const lines = [
     `# Failed run ${task.index}, seed ${task.seed}`,
     '',
