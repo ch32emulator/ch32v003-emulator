@@ -67,6 +67,10 @@ export type EmuCommand =
   | { readonly type: 'setDeviceValue'; readonly componentId: string; readonly name: string; readonly value: number }
   /** Force a pin from the UI: strong 0 / 1, or `z` to let go. */
   | { readonly type: 'setPin'; readonly chipId: ChipId; readonly pin: string; readonly drive: 'z' | '0' | '1' }
+  /** Another part for a chip (M23): the board is built again with the same firmware, components and nets; the chips keep their ids. */
+  | { readonly type: 'setPart'; readonly chipId: ChipId; readonly part: string }
+  /** The board as a `board.json` (with the parts chosen so far); answered by a `boardFile` event. */
+  | { readonly type: 'saveBoard' }
   /** Open a board file (`board.json`); the utility process reads it and the firmware images named in it. */
   | { readonly type: 'loadBoard'; readonly path: string }
   /**
@@ -249,6 +253,8 @@ export type EmuEvent =
   | ({ readonly type: 'source'; readonly reqId: number; readonly path: string; readonly text: string | null; readonly resolved: string | null; readonly message: string | null } & ChipScoped)
   /** The source root mappings in force. */
   | { readonly type: 'sourceRoots'; readonly roots: readonly SourceRoot[] }
+  /** The board file asked for by `saveBoard` (text of the file, a name to save it under). */
+  | { readonly type: 'boardFile'; readonly name: string; readonly text: string }
   /** The session file asked for by `exportSession` (text of the file, a name to save it under). */
   | { readonly type: 'sessionFile'; readonly name: string; readonly text: string }
   /** A time jump (`stepBack`, `reverseContinue`, `seek`) is finished: the board stands where it was asked to (the replay can take seconds, the UI waits for this). */

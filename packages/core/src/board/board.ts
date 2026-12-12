@@ -224,6 +224,8 @@ export class Board {
   readonly clusters: Cluster[];
   /** Warnings of the components with behaviour (the chip id of a record is the component id). */
   private readonly componentWarnings = new WarningLog();
+  /** The electrical rule check of the board (§6.10); the supplies of the chips are looked at again when one changes. */
+  private erc!: BoardErc;
   private readonly stimuli = new Map<string, BoundaryDriver>();
   private readonly historyMax: number;
   private readonly terminalNets = new Map<string, Net>();
@@ -249,6 +251,11 @@ export class Board {
   private hwCut: Cut = { timeNs: 0, index: -1 };
   /** Console output before this time was delivered once already: a replay does not deliver it again (§6.5). */
   private deliveredNs = 0;
+  /** The firmware file loaded into a chip through the board (name and bytes), or null: what a change of the part loads again (M23). */
+  firmwareImage(chipId: string): { readonly name: string; readonly bytes: Uint8Array } | null {
+    return this.firmware[this.chips.findIndex((c) => c.config.chipId === chipId)] ?? null;
+  }
+
   /** The firmware files loaded through the board (kept for the session file, §7.4). */
   private firmware: ReadonlyArray<FirmwareSource | null>;
   /** The configuration the board was built from (the session file keeps it, §7.4). */
@@ -357,7 +364,7 @@ export class Board {
       (d) => this.inputCoveredNs(d),
     );
     // electrical rules (§6.10): the wiring now, the pins while the firmware runs
-    const erc = new BoardErc({ chips: this.chips, nets: this.nets, components: this.components, netOf: (c, t) => this.terminalNets.get(`${c.id}.${t}`)!, warn: (subject, id, message) => this.componentWarnings.warnAbout(subject, id, message) });
+    const erc = (this.erc = new BoardErc({ chips: this.chips, nets: this.nets, components: this.components, netOf: (c, t) => this.terminalNets.get(`${c.id}.${t}`)!, warn: (subject, id, message) => this.componentWarnings.warnAbout(subject, id, message) }));
     erc.checkBoard();
     erc.attach();
     for (const chip of this.chips) {
@@ -871,6 +878,7 @@ export class Board {
     const chip = this.chip(chipId);
     this.record({ kind: 'vdd', chipId, volts });
     chip.setVdd(volts);
+    this.erc.vddChanged(chip);
   }
 
   /** The HSE oscillator of a chip fails (the clock security system reacts, TRM 3.3.6); acts at the nearest batch boundary. */
@@ -1317,6 +1325,7 @@ export class Board {
       }
       case 'vdd':
         this.chip(e.chipId).setVdd(e.volts);
+        this.erc.vddChanged(this.chip(e.chipId));
         break;
       case 'hseFail':
         this.chip(e.chipId).failHse();

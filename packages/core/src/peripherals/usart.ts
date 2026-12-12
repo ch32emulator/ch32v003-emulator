@@ -656,6 +656,10 @@ export class Usart extends Peripheral32 implements SensitiveSource {
           this.statr = (this.statr & ~(RXNE | ERR_FLAGS)) | STATR_RESET;
         }
         if ((this.ctlr1 & (RE | UE)) !== (old & (RE | UE))) this.rearm();
+        if ((this.ctlr1 & (RE | UE)) === (RE | UE) && (old & (RE | UE)) !== (RE | UE)) {
+          const [port, pin] = this.def.pins['RX']![this.remap]!;
+          this.ctx.erc?.inputEnabled(port, pin, `${this.name} RX`); // ERC-007: a receiver on a net nothing drives
+        }
         if ((this.ctlr1 & SBK) !== 0 && (old & SBK) === 0 && this.enabled() && (this.ctlr1 & TE) !== 0 && this.brr !== 0 && !this.txBusy) {
           // send break: a frame of zeros without a data write (TRM 12.10.4 SBK)
           this.tdr = 0;

@@ -213,8 +213,8 @@ describe('electrical rules', () => {
     const e = r.erc();
     expect(e.map((w) => w.id)).toEqual(['ERC-004']);
     expect(e[0]!.message).toContain('SCL (PC2, net "SCL") has no pull-up');
-    r.pin(0, 'PC3', OD); // an open-drain output that is no I2C line: the rule of M23
-    expect(r.erc()).toHaveLength(1);
+    r.pin(0, 'PC3', OD); // an open-drain output that is no I2C line: the rule of M23 (ERC-006), not this one
+    expect(r.erc().map((w) => w.id)).toEqual(['ERC-004', 'ERC-006']);
   });
 
   it('ERC-004: an I2C device on a net without a pull-up is found from the board file alone, once per net', () => {

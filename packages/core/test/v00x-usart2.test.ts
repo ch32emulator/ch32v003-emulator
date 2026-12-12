@@ -32,7 +32,8 @@ describe('examples_x00x/dual_usart on the CH32V006 (USART1 PD5, USART2 PD2 with 
     expect(two.startsWith('\r\nCH32V00x dual_usart example\r\nUSART2 ready\r\ntick 0 via USART2\r\n')).toBe(true);
     expect(one).toContain('tick 2 via USART1');
     expect(two).toContain('tick 2 via USART2');
-    expect(b.warnings().filter((w) => w.id !== 'A-016').map((w) => w.id)).toEqual([]);
+    // the example enables both receivers and nothing is wired to PD6 and PD3: the rule check says so (M23), and nothing else
+    expect(b.warnings().filter((w) => w.id !== 'A-016').map((w) => [w.id, w.message.split(' listens')[0]])).toEqual([['ERC-007', 'USART1 RX'], ['ERC-007', 'USART2 RX']]);
   }, 240_000);
 });
 

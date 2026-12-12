@@ -225,6 +225,17 @@ export class Gate implements Behaviour {
 
 /** Create a component from its `board.json` entry. */
 export function createComponent(spec: ComponentSpec, env: ComponentEnv): Component {
+  const c = createByType(spec, env);
+  // the supply the component works at (`"vdd": 5`): a source of the electrical rule check (ERC-005, §6.10)
+  const vdd = spec['vdd'];
+  if (vdd !== undefined) {
+    if (typeof vdd !== 'number' || !Number.isFinite(vdd) || vdd <= 0) throw new Error(`component "${spec.id}": "vdd" must be a positive number of volts`);
+    (c as { vdd?: number }).vdd = vdd;
+  }
+  return c;
+}
+
+function createByType(spec: ComponentSpec, env: ComponentEnv): Component {
   switch (spec.type) {
     case 'pullup':
     case 'pulldown':

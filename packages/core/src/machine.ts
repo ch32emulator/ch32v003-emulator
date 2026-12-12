@@ -641,6 +641,11 @@ export class Machine {
     this.ctx.erc = erc;
   }
 
+  /** VDD of the chip (config `vdd`, changed by `setVdd`; ZADANI.md §6.10 compares it with the limits of the inputs it drives). */
+  get vdd(): number {
+    return this.ctx.vdd;
+  }
+
   /** Change VDD of the chip (a board input at a batch boundary): ADC conversions and the PVD follow (M14). */
   setVdd(volts: number): void {
     this.ctx.vdd = volts;
