@@ -15,6 +15,13 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-024: Model se od čipu liší: co a v jakém pořadí upravit
+- **Stav:** otevřená
+- **Kontext:** První měření (`docs/MERENI-2026-12-12.md`). Základní instrukce sedí; liší se skoky, souběh na sběrnici, DMA, přerušení s HPE a několik chování jádra. Tabulka ani model se nezměnily (ZADANI.md §5.11.4).
+- **Možnosti:** (a) nejdřív chování (`mtval`, `fence.i`, `INTSYSCR`, `mtvec`, `mimpid`, úroveň požadavku EXTI, rámec HPE): jasné a nezávislé na časování; (b) nejdřív časování, které jde opravit jen daty (`fence`, čtení GPIO, DMA na přenos); (c) rozšíření struktury modelu (skok do flash, souběh na sběrnici, HPE, DMA).
+- **Doporučení:** (a) hned, (b) a (c) společně až po ověření probuzení z `wfi` a po změření druhého kusu.
+- **Blokuje:** M16; přesun protokolů do `calibration/`.
+
 ### Q-023: Test `emu calibrate` ve Windows (kritérium M24)
 - **Stav:** zodpovězená 2026-12-12: zadavatel pustil `pnpm --filter @ch32v003/cli test` na Windows 10 nad `573396f`; `calibrate.test.ts` prošel celý (18/18), tag `m24` je na tomto commitu. Jeden test mimo M24 spadl (`cli.test.ts`, zopakování neúspěšného běhu z `repeat.md`): příkaz měl zpětná lomítka. Opraveno v následujícím commitu a ve Windows potvrzeno (`apps/cli` 37/37).
 - **Kontext:** Kritérium M24 (`faze/F10`) chce test celého postupu s náhradním `minichlink` zelený na Linuxu **i ve Windows**. Na Linuxu je zelený (`apps/cli/test/calibrate.test.ts`, 2026-12-12). Windows tady k dispozici není a CI (`.github/workflows/ci.yml`, matice Ubuntu + Windows) běží až po pushnutí na GitHub.
@@ -129,7 +136,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tagy `m11`, `m12` (agent je proto nenastavil).
 
 ### Q-012: Měření kalibrační etapy 3 (DMA) na čipu zadavatele
-- **Stav:** čeká na měření zadavatelem (etapa 3)
+- **Stav:** změřeno 2026-12-12 na jednom kuse, dva běhy (etapa 3); výsledky v `docs/MERENI-2026-12-12.md`, rozhodnutí v Q-024
 - **Kontext:** `firmware/prebuilt/calibration3.elf` (verze 3.0.0) měří dobu mem→mem přenosu (N = 8, 32, 64; bajt, půlslovo, slovo) a zpomalení smyčky CPU při běžícím přenosu (`docs/CALIBRATION.md`, „Etapa 3“). Do doby měření jsou `dma.transfer` (2) a `dma.cpu.stall` (1) odhady v tabulce časování (`docs/TIMING.md`, A-026).
 - **Možnosti:** změřit (do 10 minut), nebo později (M16).
 - **Doporučení:** změřit; z rozdílu `DMA.M2M.*.N64` a `.N8` vychází čas jednoho přenosu (včetně zdržení čekací smyčky CPU).
@@ -152,7 +159,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (firmware z ch32fun `mimpid` nečte).
 
 ### Q-002: Měření kalibrační etapy 1 na čipu zadavatele
-- **Stav:** čeká na měření zadavatelem (etapa 1)
+- **Stav:** změřeno 2026-12-12 na jednom kuse, dva běhy (etapa 1); výsledky v `docs/MERENI-2026-12-12.md`, rozhodnutí v Q-024
 - **Kontext:** `firmware/prebuilt/calibration.elf` (verze 1.0.0) a postup v `docs/CALIBRATION.md` jsou připravené. Do doby měření používá kalibrovaný model zveřejněné hodnoty a odhady (`packages/core/src/timing/tables/ch32v003.timing.json`).
 - **Možnosti:** změřit před M2 (ideálně, tabulka pak vznikne z `measured`) nebo později (M2 poběží na odhadech).
 - **Doporučení:** změřit před M2; trvá do 15 minut.
@@ -197,7 +204,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (tag `m5` odblokován).
 
 ### Q-008: Měření kalibrační etapy 2 na čipu zadavatele
-- **Stav:** čeká na měření zadavatelem (etapa 2); 2026-11-28 zadavatel: hardware teď není k dispozici, měření odloženo
+- **Stav:** změřeno 2026-12-12 na jednom kuse, dva běhy (etapa 2); výsledky v `docs/MERENI-2026-12-12.md`, rozhodnutí v Q-024
 - **Kontext:** `firmware/prebuilt/calibration2.elf` (verze 2.0.0) a postup v `docs/CALIBRATION.md` (část „Etapa 2“) jsou připravené. Do doby měření používá kalibrovaný model hodnoty `irq.*` a `sync.exti` dofitované na zveřejněné měření latence EXTI (`docs/TIMING.md`, A-038). Protokol po importu (`scripts/calibration-import.mjs`) navrhne novou tabulku; odchylky, které struktura nevysvětlí (rozptyl podle rozpracované instrukce, rozdíl obsluhy ve flash a ve SRAM u běžných skoků), se hlásí jako nesoulad struktury (§5.11.4).
 - **Možnosti:** změřit (do 10 minut) před M8, nebo později.
 - **Doporučení:** změřit; hlavně `IRQ.PHASE.*` (rozptyl latence) a `HWCHECK.NEST`, `.HPE_FRAME`, `.WFE`, `.EXTI` (chování, které manuál neurčuje).

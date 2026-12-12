@@ -1,0 +1,338 @@
+{
+  "formatVersion": 1,
+  "header": {
+    "version": "0.3.0",
+    "date": "2026-12-12",
+    "origin": "measured with emu calibrate on 1 piece, 2 logs (2026-12-12-merged-2); parameters without a measurement keep their previous source",
+    "chipUid": "e8f1abcd5331be73ffffffff",
+    "calibrationFirmware": "3.0.0",
+    "core": "V2A",
+    "part": "CH32V003F4P6",
+    "protocols": 2,
+    "pieces": 1,
+    "valid": false
+  },
+  "params": [
+    {
+      "id": "exec.alu.c16",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL ALU.C16 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.alu.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL ALU.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2",
+      "note": "hypothesis, ZADANI.md 5.11.1 bod 2"
+    },
+    {
+      "id": "exec.shift.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Assumed equal to ALU (single-cycle shifter assumed); CAL.SHIFT.C16"
+    },
+    {
+      "id": "exec.shift.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL SHIFT.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.upper.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "c.lui executes like an ALU operation; CAL.UPPER.C16"
+    },
+    {
+      "id": "exec.upper.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL UPPER.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.branch.nt.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Static prediction: not-taken branch continues the sequential fetch without a bubble; CAL.BRANCH.NT.C16"
+    },
+    {
+      "id": "exec.branch.nt.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL BRANCH.NT.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.branch.t.c16",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; assumed equal to exec.alu.c16; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.branch.t.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; assumed equal to exec.branch.nt.c32; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.jal.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C16"
+    },
+    {
+      "id": "exec.jal.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; assumed equal to exec.alu.c32 (jal minus refill); protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.jalr.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JALR.C16"
+    },
+    {
+      "id": "exec.jalr.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL JALR.PAIR.C32 minus UPPER.C32 minus ctrl.flush; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.load.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Issue cycle only; wait states of the data access are added by the data-access model (M2); CAL.LOAD.*"
+    },
+    {
+      "id": "exec.load.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; assumed equal to exec.alu.c32; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.store.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Issue cycle only; ch32fun function_in_ram.c:47 reports about 2 cycles for a c.sw to GPIO BSHR in total (issue 1 + APB wait 1); CAL.STORE.*"
+    },
+    {
+      "id": "exec.store.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; assumed equal to exec.alu.c32; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.csr.c32",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL CSR.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.mret.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "mret itself; refill in ctrl.flush (HPE restore cycles join in M6); CAL.MRET (stage 2)"
+    },
+    {
+      "id": "exec.ecall.c16",
+      "value": 1,
+      "source": "estimate",
+      "ref": "No published value; not measured (exception entry cost belongs to the interrupt model, M6)"
+    },
+    {
+      "id": "exec.ecall.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As above"
+    },
+    {
+      "id": "exec.fence.c32",
+      "value": 3,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL FENCE.C32 48M.ACTLR1.RAM (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "exec.wfi.c32",
+      "value": 1,
+      "source": "estimate",
+      "ref": "wfi itself; wake-up latency belongs to the interrupt model (M6)"
+    },
+    {
+      "id": "fetch.flash.word.l0",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL ALU.C32 24M.ACTLR0.FLASH (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "fetch.flash.word.l1",
+      "value": 2,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL ALU.C32 48M.ACTLR1.FLASH (T64-T8)/56; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "fetch.sram.word",
+      "value": 1,
+      "source": "estimate",
+      "ref": "SRAM assumed to deliver a word per cycle; CAL.ALU.C32 in 48M.ACTLR1.RAM"
+    },
+    {
+      "id": "fetch.depth",
+      "value": 2,
+      "source": "published",
+      "ref": "CaiB: after a slow prefix the first two uncompressed instructions of a series take 1 cycle each (8 cycles for 5, 7 for the aligned first series): two words buffered. Hypothesis, CAL.ALU.C32.COLD"
+    },
+    {
+      "id": "data.sram.load",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL LOAD.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.sram.store",
+      "value": 2,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL STORE.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.flash.load.l0",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL LOAD.FLASH.W32 24M.ACTLR0.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.flash.load.l1",
+      "value": 2,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL LOAD.FLASH.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.apb.load",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL LOAD.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.apb.store",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL STORE.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.ahb.load",
+      "value": 2,
+      "source": "estimate",
+      "ref": "As APB; CAL (RCC/FLASH reads are not in stage 1)"
+    },
+    {
+      "id": "data.ahb.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "As APB"
+    },
+    {
+      "id": "data.core.load",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL LOAD.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.core.store",
+      "value": 1,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL STORE.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "data.debug.load",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Debug module registers; not measured"
+    },
+    {
+      "id": "data.debug.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Debug module registers; not measured"
+    },
+    {
+      "id": "ctrl.trap",
+      "value": 1,
+      "source": "estimate",
+      "ref": "Placeholder charged for entering a synchronous exception so that time always advances; the real entry latency is measured in calibration stage 2 (M6)"
+    },
+    {
+      "id": "ctrl.flush",
+      "value": 2,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL BRANCH.T.C32 48M.ACTLR1.RAM minus BRANCH.NT.C32; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "sync.gpio.indr",
+      "value": 2,
+      "source": "estimate",
+      "ref": "Two-flip-flop input synchronizer on HCLK (usual for GPIO input paths; the TRM figure 7-2 shows only the Schmitt trigger and the data register). The pin-to-pin latency of examples/exti_pin_change_isr/README.md (15–29 cycles) includes it. To be measured in calibration stage 2 (M6), A-010",
+      "tolerance": 1
+    },
+    {
+      "id": "irq.entry.base",
+      "value": 5,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL IRQ.SW.DIRECT.RAM 48M.ACTLR1 minus the CNT read, the trigger store and fetch.sram.word; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "irq.entry.vector.abs",
+      "value": 4,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL IRQ.SW.TABLE_ABS.FLASH minus IRQ.SW.DIRECT.FLASH; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "irq.entry.flash",
+      "value": 0,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL IRQ.SW.DIRECT.FLASH minus IRQ.SW.DIRECT.RAM minus the difference of the word times; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "irq.entry.vtf",
+      "value": 0,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL IRQ.SW.VTF.FLASH minus IRQ.SW.DIRECT.FLASH; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "irq.hpe.push",
+      "value": 4,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL IRQ.SW.TABLE_ABS.FLASH.HPE minus IRQ.SW.TABLE_ABS.FLASH; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "irq.hpe.pop",
+      "value": 8,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL IRQ.RET.TABLE_ABS.FLASH.HPE minus IRQ.RET.TABLE_ABS.FLASH; protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "irq.wake",
+      "value": 2764,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL IRQ.TICK.WFI minus the shortest IRQ.TICK.RUN; protocol 2026-12-12-merged-2",
+      "tolerance": 11
+    },
+    {
+      "id": "sync.exti",
+      "value": 3,
+      "source": "measured",
+      "ref": "median of 2 logs; CAL SYNC.NOPS.EXTI minus SYNC.NOPS.SW plus the duration of the trigger store (2); protocol 2026-12-12-merged-2"
+    },
+    {
+      "id": "dma.transfer",
+      "value": 2,
+      "source": "estimate",
+      "ref": "A transfer of one data unit reads the source and writes the destination, one AHB cycle each (TRM chapter 8: one transfer per request, the arbitration between channels per transfer); CAL.DMA.M2M (stage 3), A-026"
+    },
+    {
+      "id": "dma.cpu.stall",
+      "value": 1,
+      "source": "estimate",
+      "ref": "The CPU and the DMA controller share the bus matrix (TRM figure 1-1): a transfer to SRAM / peripherals delays a simultaneous CPU access by about one cycle; CAL.DMA.STALL (stage 3), A-026"
+    }
+  ]
+}
