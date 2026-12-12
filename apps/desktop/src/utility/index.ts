@@ -10,7 +10,8 @@ import { BoardHost } from './boardHost';
 import type { BoardController } from './controller';
 import { GdbServers } from './gdbServers';
 import { FileSources } from './sourceFiles';
-import { LayeredSources } from './layeredSources';
+import { FallbackSources, LayeredSources } from './layeredSources';
+import { BUNDLED_SOURCES } from './bundledSources';
 import { loadBoardFile } from './loadBoard';
 import { saveBoardFile } from './saveBoard';
 
@@ -21,8 +22,9 @@ function broadcast(event: EmuEvent): void {
   for (const port of ports) port.postMessage(event);
 }
 
-/** The source roots outlive the board: they describe this machine, not the firmware. The overlay holds the sources of an example or a lesson (M17). */
-const sources = new LayeredSources(new FileSources());
+/** The source roots outlive the board: they describe this machine, not the firmware. The overlay holds the sources of an example or a lesson (M17).
+ *  A file that is not on this computer is taken from the copies built into the application (the firmware of the repository). */
+const sources = new LayeredSources(new FallbackSources(new FileSources(), BUNDLED_SOURCES));
 
 const gdb = new GdbServers();
 

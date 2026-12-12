@@ -6,6 +6,8 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 
 Sdílení je místní složka zadavatelova počítače s Windows 10 (`E:\NET\a\vyvoj\ch32v003`); `pnpm install` a testy tam jdou spustit přímo v ní (na Linuxu přes SMB ne). `apps/cli` tam po opravě příkazu v `repeat.md` (zpětná lomítka) prošla celá (37/37). První `pnpm test` ve Windows skončil v `packages/core` (1348 prošlo): chyběla složka `calibration/` (git prázdnou neukládá, chyběla by v každém klonu) a lint test vypršel při prvním načtení ESLintu; obojí opraveno, stejně jako zapomenutý ladicí test v `gdb`. **Druhý `pnpm -r --no-bail --workspace-concurrency=1 test` (2026-12-12, `1f1dec1`) prošel celý:** `core` 1361 (4 přeskočené), `apps/cli` 37, `apps/docs` 12, `gdb` 52 (9 přeskočených: bez `gdb-multiarch`), `desktop` 211 (1 přeskočený: bez `firmware/.deps`). Spuštění samotné aplikace (`pnpm dev`, smoke test) ve Windows ověřené není a CI nikdy neběželo.
 
+**Zdroje firmwaru na jiném počítači (nalezeno ve Windows 2026-12-12):** tabulka řádků ELF jmenuje cesty stroje, který firmware přeložil; na Linuxu to fungovalo jen proto, že repozitář leží přesně tam. Aplikace teď má zdroje `firmware/*/` a `firmware/vendor/ch32fun` přibalené (`utility/bundledSources.ts`) a použije je, když soubor na disku není. Deska v galerii s další ukázkou ch32fun potřebuje její zdroj ve `vendor/ch32fun` (hlídá `bundled-sources.test.ts`). Jiné předpřeložené ukázky ch32fun otevřené přes **Open ELF…** zdroj mimo Linux nemají.
+
 ## Hardware je k dispozici (2026-12-12)
 
 Zadavatel dostal **dvě vývojářské desky s CH32V003 a dva programátory**. Testy na skutečném čipu povede v **novém vláknu**. Kde začít:

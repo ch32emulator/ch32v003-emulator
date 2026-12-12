@@ -21,9 +21,13 @@ const toolchain = (p: string): boolean => /\/libgcc\/|\.\.\/gcc\/|^<|\/div\.S$/.
 describe('sources of the library (firmware/vendor/ch32fun)', () => {
   const deps = path.join(repoRoot, 'firmware/.deps/ch32fun/ch32fun');
   it.skipIf(!existsSync(deps))('are the files of the commit the firmware is built with', () => {
-    for (const l of LIBRARY_SOURCES) {
-      const vendored = readFileSync(path.join(repoRoot, 'firmware', l.file), 'utf8');
-      expect(vendored, l.file).toBe(readFileSync(path.join(deps, path.basename(l.file)), 'utf8'));
+    const vendor = path.join(repoRoot, 'firmware/vendor/ch32fun');
+    const files = readdirSync(vendor, { recursive: true, encoding: 'utf8' }).filter((f) => /\.[ch]$/.test(f));
+    expect(files.length).toBeGreaterThan(LIBRARY_SOURCES.length);
+    for (const f of files) {
+      // ch32fun.c and ch32fun.h lie in the folder `ch32fun` of their repository, the examples and the libraries next to it
+      const original = f.includes(path.sep) ? path.join(deps, '..', f) : path.join(deps, f);
+      expect(readFileSync(path.join(vendor, f), 'utf8'), f).toBe(readFileSync(original, 'utf8'));
     }
   });
 

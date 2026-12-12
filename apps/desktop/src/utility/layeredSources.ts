@@ -34,3 +34,33 @@ export class LayeredSources implements SourceProvider {
     this.base?.setRoot(from, to);
   }
 }
+
+/** The provider below, and for a file it does not find the copies of `files`, matched like the overlay. A file that exists on this computer wins. */
+export class FallbackSources implements SourceProvider {
+  private readonly copies = new LayeredSources(null);
+
+  constructor(
+    private readonly base: SourceProvider,
+    files: ReadonlyArray<{ readonly name: string; readonly text: string }>,
+  ) {
+    this.copies.setOverlay(files);
+  }
+
+  read(path: string): SourceResult | Promise<SourceResult> {
+    const orCopy = (found: SourceResult): SourceResult | Promise<SourceResult> => {
+      if (found.resolved !== null) return found;
+      const copy = this.copies.read(path) as SourceResult;
+      return copy.text !== null ? copy : found;
+    };
+    const found = this.base.read(path);
+    return found instanceof Promise ? found.then(orCopy) : orCopy(found);
+  }
+
+  roots(): readonly SourceRoot[] {
+    return this.base.roots();
+  }
+
+  setRoot(from: string, to: string): void {
+    this.base.setRoot(from, to);
+  }
+}
