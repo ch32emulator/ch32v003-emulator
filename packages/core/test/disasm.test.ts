@@ -1,5 +1,6 @@
 // The UI disassembler (ZADANI.md §12) is checked against llvm-objdump on the real firmware images:
 // operand-for-operand agreement on the mnemonics that the decoder knows (no pseudo-instruction differences).
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -52,7 +53,7 @@ describe('disassembler', () => {
     let compared = 0;
     const mismatches: string[] = [];
     for (const name of ['blink.elf', 'debugprintfdemo.elf', 'self_modify_code.elf', 'calibration.elf']) {
-      const path = new URL(`../../../firmware/prebuilt/${name}`, import.meta.url).pathname;
+      const path = fileURLToPath(new URL(`../../../firmware/prebuilt/${name}`, import.meta.url));
       const out = execFileSync(OBJDUMP, ['-d', '--no-show-raw-insn', '--mattr=+xwchc', path], { encoding: 'utf8', maxBuffer: 1 << 26 });
       const m = new Machine({ timing: { model: 'instruction' } });
       m.loadElf(firmware(name));
