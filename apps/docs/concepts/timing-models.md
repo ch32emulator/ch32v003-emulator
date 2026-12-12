@@ -25,4 +25,6 @@ The structure of the model is in the code and all the **numbers are in a table**
 
 The model is deliberately small. It grows only where a measurement on a real chip shows it must.
 
+The CH32V002 … CH32V007 have their own table (`ch32v00x.timing.json`). If you have a chip and a WCH-LinkE you can [measure the table of your chip](/guides/calibration) and use it instead of the built-in one.
+
 Because the time of a run depends on the table, the **fingerprint of the table** is stored in a session file: a recording is replayed with the table it was recorded with.

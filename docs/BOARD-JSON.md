@@ -17,7 +17,7 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
       "part": "CH32V003F4P6",     // díl = čip a pouzdro (od verze 2; výchozí CH32V003F4P6), seznam v CHIPS.md
       "firmware": "blink.elf",    // cesta k ELF, relativně k souboru desky
       "gdbPort": 3333,            // port GDB serveru (M5), výchozí 3333 + index čipu
-      "timing": "calibrated",     // calibrated (výchozí) | instruction
+      "timing": "calibrated",     // calibrated (výchozí) | instruction | { "model", "table": id / soubor / tabulka } (M24, TIMING.md)
       "debuggerAttached": true,   // přepisuje profil (A-019)
       "strict": false,            // přepisuje profil (tolerantní / přísný režim, §11)
       "ramInit": { "mode": "random" },   // zero | fill (+ "byte") | random, přepisuje profil

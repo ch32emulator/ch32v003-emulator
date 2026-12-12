@@ -12,7 +12,9 @@ The line below it belongs to the recording: **Continue back**, the **time slider
 
 ## Board {#board}
 
-The **Board** panel shows the chips as blocks with their [part and package](/reference/board-json#parts-and-packages) (click one to show its panels), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
+The **Board** panel shows the chips as blocks with their [part and package](/reference/board-json#parts-and-packages) (click one to show its panels; the menu next to the name of the chip in its panel changes the part, the board is built again with the same firmware, and **Save board…** in the bar saves it as a `board.json`), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
+
+The badge next to the firmware name says which [timing table](/guides/calibration) the chip counts with: the built-in one, your own, or one that is marked as not valid; its tooltip gives the origin and the fingerprint.
 
 ## Console {#console}
 
@@ -62,3 +64,5 @@ Warnings that start with **ERC** come from the electrical rule check. They point
 | `ERC-004` | an I2C line has no pull-up |
 
 Open the example **j4m6-conflict** to see them. They never stop the board; on the command line `--expect noerc` makes them fail a run.
+
+The electrical rule check also looks at voltages and floating inputs: `ERC-005` an input gets more than it takes, `ERC-006` an open-drain output without a pull-up, `ERC-007` an interrupt line or a serial receiver on a net that nothing drives, `ERC-008` a net between chips with different supplies.

@@ -14,7 +14,7 @@ hero:
       link: /lessons/
 features:
   - title: Real firmware, unchanged
-    details: Load the ELF your toolchain built (ch32fun, PlatformIO). The emulator runs the QingKe V2A core with its XW instructions and the digital peripherals of the CH32V003.
+    details: Load the ELF your toolchain built (ch32fun, PlatformIO). The emulator runs the QingKe V2A core of the CH32V003 and the V2C core of the CH32V002 … CH32V007, with the XW instructions and their peripherals.
   - title: A board, not just a chip
     details: Chips, buttons, LEDs, pull-ups, I2C and SPI devices and the wires between them. Several chips share one board time; a breakpoint on any of them stops the whole board.
   - title: Go back in time

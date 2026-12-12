@@ -26,6 +26,11 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 | `--report f.csv\|f.json` | jeden řádek (objekt) na běh: parametry (`param.*`), semínko, profil, díly čipů (`parts`, M23), výsledek `pass`/`fail`/`error`, důvody, metriky, `emu_ns`, `real_ms` |
 | `--fail-dir <adresář>` | artefakty selhání (výchozí `failures/` vedle reportu, jinak `emu-failures/`) |
 | `--stop-when-met` | běh skončí, jakmile jsou splněna všechna sledovatelná pravidla (`console`, `var`, `edges ≥`) |
+| `--timing-table [čip=]<soubor\|id>` | jiná [tabulka časování](TIMING.md) pro všechny čipy téhož jádra, nebo pro jeden čip; lze opakovat (M24) |
+
+## `emu calibrate` (M24, §5.11.6)
+
+`emu calibrate --part <díl> [--minichlink <cesta>] [--runs N] [--stages 1,2,3] [--anonymize-uid] [--out <dir>] [--json]` změří tabulku časování skutečného čipu; `emu calibrate --merge <log…>` spojí protokoly více kusů. Návratový kód 0 platná tabulka, 1 neplatná, 2 chyba příkazu, 3 měření selhalo. Postup: [CALIBRATION.md](CALIBRATION.md).
 
 ## Pravidla (`--expect`)
 

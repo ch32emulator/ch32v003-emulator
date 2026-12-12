@@ -100,6 +100,12 @@ Kalibrační firmware se překládá i pro CH32V00x (`firmware/build.sh calibrat
 
 Každé rozšíření struktury (§5.11.4) se zapíše sem: jev, měření, nové parametry, a do A-005.
 
+## Kalibrace uživatelem a výběr tabulky (M24, §5.11.6)
+
+- **Výběr:** popis čipu jmenuje výchozí tabulku; `board.json` ji mění v `chips[].timing.table` (id `ch32v003` / `ch32v00x`, cesta relativní k souboru desky, nebo tabulka jako data), `emu run|sweep` volbou `--timing-table [čip=]<soubor|id>`. `core` soubory nečte: cesty čte hostitel (`resolveTimingTables`) a deska je dál soběstačná (Save board, soubor relace obsahuje tabulku i otisk). Tabulka musí být pro jádro dílu.
+- **Hlavička** (nepovinné, starší tabulky se načtou): `part`, `protocols`, `pieces`, `valid`. Tabulka s `"valid": false` dává varování `W-TIMING`.
+- **`emu calibrate`** (`apps/cli/src/calibrate.ts`): odvození stejnými vzorci jako import (`scripts/lib/calibration.mjs`), z více protokolů medián parametrů a `tolerance` = rozptyl mezi protokoly (nebo větší rozptyl uvnitř jednoho). Validační test: emulátor s novou tabulkou pustí tytéž obrazy, medián každého případu musí padnout do naměřeného `max − min` (deterministické přesně). Neshoda struktury nebo validace → `valid: false`; model se nerozšiřuje.
+
 ## Začátek fetch skokového cíle a události (M9)
 
 Fetch cíle skoku (redirect) začíná v taktu, ve kterém skok skončil. Dřív ho posunula každá událost fronty čipu, která zdržené instrukci „skočila do cesty“ (`cycles = čas události`, instrukce čekala na fetch): časování pak záviselo na tom, které události ve frontě jsou. Události, které se jen dívají do historie sítí (`EXTI_PLAN`, `USART_RX_PLAN`), ale mají v lockstepu a v kauzálním plánovači různé časy, takže výsledek závisel na plánovači (§13: nezávislost na plánování). Nyní si čip pamatuje takt konce skoku (`Cpu.stallPc` / `stallBase`, součást snapshotu) a fetch cíle od něj počítá, ať je mezitím vykonána jakákoli událost. Důsledek: rozptyl latence EXTI → obsluha podle fáze hrany vůči smyčce hlavního programu je až ~2 takty (dřív pod 1 takt); **střední hodnoty publikovaných latencí zůstaly v toleranci 2 taktů** (test `interrupts-firmware`). Struktura modelu ani tabulka se nezměnily; změna je oprava závislosti časování na nepozorovatelných událostech (§5.11.4: zapsat do A-005).

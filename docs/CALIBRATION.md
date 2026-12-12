@@ -27,29 +27,31 @@ sudo make -C minichlink install_udev_rules                  # pravidlo pro WCH-L
 
 ## 3. Měření
 
-Z kořene tohoto repozitáře (cesta k `minichlink` podle místa, kde jste ho přeložili):
+Od M24 stačí jeden příkaz z kořene tohoto repozitáře (cesta k `minichlink` podle místa, kde jste ho přeložili; je-li v `PATH`, volbu vynechte):
 
 ```bash
-MINICHLINK=~/ch32fun/minichlink/minichlink
-mkdir -p calibration
-LOG="calibration/$(date +%Y-%m-%d)-uid-pending.log"
-$MINICHLINK -w firmware/prebuilt/calibration.elf flash -b -T | tee "$LOG"
+pnpm emu calibrate --part CH32V003F4P6 --minichlink ~/ch32fun/minichlink/minichlink --runs 2
 ```
 
-- `-w … flash` nahraje firmware, `-b` čip restartuje, `-T` (musí být poslední) vypisuje terminál (printf přes debug modul).
-- Firmware vypíše hlavičku `CAL v1 uid=<UID z ESIG> …`, bloky `HWCHECK …`, řádky `CAL …` pro tři konfigurace hodin (48 MHz `ACTLR` = 1, 24 MHz `ACTLR` = 0 a 1) a kód z flash i z SRAM, a nakonec `HWCHECK.RESET_STATE` (po výpisu čip provede SYSRESET a vypíše stav znovu; objeví se řádek `boot=after-SYSRESET` a `HWCHECK done`).
-- Celé měření trvá desítky sekund (řádků je několik set). Počkejte na řádek `HWCHECK done`, pak `Ctrl-C`.
-- Měření spusťte **dvakrát** (druhé po úplném odpojení napájení na pár sekund): log o `HWCHECK.RESET_STATE boot=power-on` se pak dá porovnat se začátkem druhého běhu (obsah SRAM po zapnutí).
+Příkaz nahraje postupně všechny tři kalibrační obrazy (etapy 1 až 3), zachytí jejich výstup, každý běh uloží do `calibration/<datum>-<UID>-run<n>.log`, spočítá tabulku časování (`calibration/<datum>-merged-2.timing.json`), ověří ji v emulátoru a vypíše zprávu. Celé to trvá jednotky minut. Volby: `--stages 1` (jen jedna etapa), `--anonymize-uid`, `--json`, `--timeout 5m`; všechny vypíše `pnpm emu calibrate --help`.
 
-## 4. Uložení
-
-Přejmenujte log podle UID z hlavičky (`CAL v1 uid=<UID> …`):
+**Pozor (oprava M24):** `minichlink` **neumí nahrát soubor ELF** (vypíše jen varování a zapíše soubor jako surová data). Dřívější postup v tomto dokumentu (`-w firmware/prebuilt/calibration.elf flash`) byl chybný; `emu calibrate` si z ELF vyrobí binární obraz sám. Kdo chce `minichlink` volat ručně, vyrobí si ho takto a pak pustí `$MINICHLINK -w calibration.bin flash -b -T | tee <log>`:
 
 ```bash
-mv "$LOG" "calibration/2026-11-21-<UID>.log"   # datum dnešní, UID z první řádky logu
+riscv64-unknown-elf-objcopy -O binary firmware/prebuilt/calibration.elf calibration.bin
 ```
 
-Log vložte do repozitáře (`calibration/*.log` je verzovaný) nebo ho pošlete. Nic dalšího dělat nemusíte; import (`node scripts/calibration-import.mjs calibration/<soubor>.log`) provede agent v M2 a navrhne novou tabulku časování.
+Měření spusťte **dvakrát** (`--runs 2`, nebo podruhé po úplném odpojení napájení na pár sekund a logy spojte): řádek `HWCHECK.RESET_STATE boot=power-on` se pak dá porovnat se začátkem druhého běhu (obsah SRAM po zapnutí).
+
+## 4. Uložení a import
+
+Logy a tabulku z adresáře `calibration/` vložte do repozitáře (`calibration/*.log` je verzovaný) nebo je pošlete. Spojení logů z více kusů a běhů (medián a `tolerance`):
+
+```bash
+pnpm emu calibrate --merge calibration/prvni.log calibration/druhy.log calibration/treti.log
+```
+
+`node scripts/calibration-import.mjs calibration/<soubor>.log` (jeden log, etapy 1 a 2) zůstává pro práci s parametry ručně. Tabulku, kterou emulátor dodává, mění jen agent po vašem souhlasu (§5.11.4).
 
 ## 5. Formát protokolu (verze 1)
 
@@ -78,7 +80,8 @@ HWCHECK.<id> <položka> exc=<0|n> value=<hex> | mcause=… mepc=… mtval=…
 ## 7. Při potížích
 
 - `minichlink` nenajde programátor: ověřte udev pravidlo (`lsusb | grep 1a86`), jiný USB port/kabel.
-- Terminál je prázdný: spusťte znovu `$MINICHLINK -T`; po nahrání čip restartujte `-b`.
+- Terminál je prázdný: `emu calibrate` počká do `--timeout` a řekne, co přišlo naposledy; ručně `$MINICHLINK -T`, po nahrání čip restartujte `-b`.
+- Zpráva „the chip does not answer“ / „no programmer was found“: zkontrolujte tři dráty, napájení, udev pravidla a že LinkE nedrží jiný program.
 - Chybí řádky: firmware je stejný jako při měření, `printf` přes debug modul má timeout, když host nečte; nechte terminál otevřený po celou dobu.
 - Firmware znovu přeložit (Linux/WSL): `firmware/build.sh calibration` (vyžaduje `gcc-riscv64-unknown-elf`, `libnewlib-dev`, `make`); předpřeložené `.elf` je ale v repozitáři.
 
@@ -91,15 +94,7 @@ HWCHECK.<id> <položka> exc=<0|n> value=<hex> | mcause=… mepc=… mtval=…
 
 # Etapa 2: přerušení a vstupy (M6)
 
-Etapa 2 je **samostatný obraz** `firmware/prebuilt/calibration2.elf` (zdroje `firmware/calibration2/`, verze `fw=2.0.0`, protokol `CAL v1`). Etapa 1 zaplňuje 16 KB flash téměř celou (15,8 KB), proto se etapa 2 nevešla do téhož ELF (odchylka od znění ZADANI.md §5.11.3 „nová verze calibration.elf“, Q-009). Zapojení, příprava a postup jsou stejné jako u etapy 1 (odd. 1–4), jen se nahrává jiný soubor:
-
-```bash
-MINICHLINK=~/ch32fun/minichlink/minichlink
-LOG="calibration/$(date +%Y-%m-%d)-uid-pending.log"
-$MINICHLINK -w firmware/prebuilt/calibration2.elf flash -b -T | tee "$LOG"
-```
-
-Počkejte na řádek `CAL done` (měření trvá několik sekund), pak `Ctrl-C`; log přejmenujte podle UID (`calibration/<datum>-<UID>-stage2.log`). Odhad: do 10 minut. Měření jde opakovat (výsledky v čipu jsou deterministické, rozptyl je údaj).
+Etapa 2 je **samostatný obraz** `firmware/prebuilt/calibration2.elf` (zdroje `firmware/calibration2/`, verze `fw=2.0.0`, protokol `CAL v1`). Etapa 1 zaplňuje 16 KB flash téměř celou (15,8 KB), proto se etapa 2 nevešla do téhož ELF (odchylka od znění ZADANI.md §5.11.3 „nová verze calibration.elf“, Q-009). Zapojení, příprava a postup jsou stejné jako u etapy 1 (odd. 1–4); `emu calibrate` ji spouští sám (`--stages 2` jen ji), import: viz odd. 4.
 
 ## Co se měří
 
@@ -124,4 +119,8 @@ Samostatný obraz (jako etapa 2; `firmware/calibration3`, `firmware/build.sh cal
 | `DMA.M2M.{B,H,W}.N{8,32,64}` | takty HCLK od povolení mem→mem kanálu (SRAM → SRAM, `PINC`, `MINC`) do pozorování `TCIF` čekací smyčkou; velikost jednotky bajt / půlslovo / slovo |
 | `DMA.STALL.OFF` / `ON` | takty smyčky 200 instrukcí `addi` bez DMA / vedle kruhového mem→mem přenosu, který neskončí |
 
-Postup stejný jako u etap 1 a 2 (`minichlink`, výstup do `calibration/<datum>-<uid>.log`). Odvození parametrů (`docs/TIMING.md`): `dma.transfer + (zdržení čekací smyčky)` = (`N64` − `N8`) / 56; `dma.cpu.stall` ≈ (`STALL.ON` − `STALL.OFF`) / (počet přenosů za dobu smyčky). Import (`scripts/calibration-import.mjs`) etapu 3 zatím neodvozuje (M16); v emulátoru běží jako regresní test `calibration3-emulator.test.ts` proti předpovědi tabulky.
+Postup stejný jako u etap 1 a 2 (`emu calibrate`, sám pustí všechny etapy). Odvození parametrů (`docs/TIMING.md`): `dma.transfer + (zdržení čekací smyčky)` = (`N64` − `N8`) / 56; `dma.cpu.stall` ≈ (`STALL.ON` − `STALL.OFF`) / (počet přenosů za dobu smyčky). Import (`scripts/calibration-import.mjs`) etapu 3 zatím neodvozuje (M16); v emulátoru běží jako regresní test `calibration3-emulator.test.ts` proti předpovědi tabulky.
+
+## Uživatelé a jiné díly (M24)
+
+Stejný příkaz je pro uživatele emulátoru popsán anglicky na webu (`apps/docs/guides/calibration.md`): díly CH32V00x mají jeden obraz (`calibration-v00x.elf`, etapa 1), tabulka se v desce vybírá `timing.table` v `board.json` nebo `--timing-table` v CLI. Ověření `emu calibrate` na skutečném čipu (Linux, případně Windows) proběhne s M16 (Q-022).

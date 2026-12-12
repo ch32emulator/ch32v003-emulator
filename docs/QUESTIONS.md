@@ -15,6 +15,21 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-023: Test `emu calibrate` ve Windows (kritérium M24)
+- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m24`)
+- **Kontext:** Kritérium M24 (`faze/F10`) chce test celého postupu s náhradním `minichlink` zelený na Linuxu **i ve Windows**. Na Linuxu je zelený (`apps/cli/test/calibrate.test.ts`, 2026-12-12). Windows tady k dispozici není a CI (`.github/workflows/ci.yml`, matice Ubuntu + Windows) běží až po pushnutí na GitHub.
+- **Možnosti:** (a) pustit ve Windows `pnpm install` a `pnpm --filter @ch32v003/cli test` (nebo pushnout na GitHub a podívat se na CI); (b) otagovat `m24` bez běhu ve Windows.
+- **Doporučení:** (a).
+- **Blokuje:** tag `m24`.
+
+### Q-022: `emu calibrate` na skutečném čipu
+- **Stav:** čeká na měření zadavatelem (neblokuje tag `m24`, §5.11.3)
+- **Kontext:** Celý postup `emu calibrate` je ověřený jen s náhradním `minichlink` (emulátor místo čipu, `apps/cli/test/calibrate.test.ts`). Testy běžely jen na Linuxu (ve Windows je potřeba je pustit). Se skutečným WCH-LinkE neověřeno: výstup `minichlink -T` (texty chyb jsou převzaté ze zdrojů ch32fun), nahrání binárního obrazu, běh na Windows, a zda validační test projde na naměřených číslech (kde model neodpovídá, tabulka vyjde `"valid": false` a zpráva vyjmenuje neshody).
+- **Postup:** `pnpm emu calibrate --part CH32V003F4P6 --minichlink <cesta> --runs 2` (`docs/CALIBRATION.md`), pošlete soubory z `calibration/`. Pro CH32V00x totéž s `--part` vašeho dílu. Spojí se s M16.
+- **Oprava dřívějšího postupu:** `docs/CALIBRATION.md` do M23 říkal nahrát `calibration.elf` přes `minichlink -w`; `minichlink` ELF neumí (zapíše ho jako surová data). `emu calibrate` si binární obraz vyrábí sám.
+- **Blokuje:** nic (M16).
+
+
 ### Q-021: Ruční ověření M23: díl v UI, smíšená deska, ERC v logu
 - **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m23`)
 - **Kontext:** Automaticky ověřeno: smíšená deska CH32V003 + CH32V006 (`mixed-board.test.ts`: `uart_ping` oběma směry, I2C master / slave oběma směry, kauzální = lockstep, zastavení v řezu, krok zpět, soubor relace), pravidla `ERC-005`…`ERC-008` (`erc-voltage.test.ts`, každé má test, který ho vyvolá, i test, který ne), `part-select.test.ts` (výběr dílu v okně a `board.json`), lekce 6 (`lessons.test.ts`), CLI přes dva díly nezávisle na `--jobs` (`cli.test.ts`), GDB k jádru V2C (`gdb-v2c.test.ts`: `mul` v disassembly i při `stepi`). Neověřeno: vzhled a srozumitelnost v Electronu, chování ovládacích prvků v okně.

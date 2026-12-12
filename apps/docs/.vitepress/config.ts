@@ -43,6 +43,7 @@ export default defineConfig({
           { text: 'Debugging in VS Code', link: '/guides/vscode' },
           { text: 'PlatformIO', link: '/guides/platformio' },
           { text: 'Series of runs: emu run and emu sweep', link: '/guides/emu-run-and-sweep' },
+          { text: 'Calibrating the timing with your chip', link: '/guides/calibration' },
         ],
       },
       {

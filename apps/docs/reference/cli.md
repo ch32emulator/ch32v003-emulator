@@ -25,6 +25,7 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 | `--fail-dir <dir>` | where the artifacts of failures go |
 | `--scheduler causal\|lockstep` | the scheduler of the board |
 | `--stop-when-met` | a run ends as soon as every rule that can be watched is met |
+| `--timing-table [chip=]<file\|id>` | a [timing table](/guides/calibration) for every chip of the same core, or for one chip; repeatable |
 
 ## Rules (`--expect`)
 
@@ -54,3 +55,7 @@ A generator is a Node ES module whose default export is `(params) => board`; it 
 ## Exit code
 
 `0` all runs passed · `1` at least one failed · `2` an error in the command line, the rules or the board. For every failure there is a directory `run<N>-seed<S>/` with a `board.json` and a `repeat.md`.
+
+## `emu calibrate`
+
+`pnpm emu calibrate --part <part>` measures the timing table of a real chip with a WCH-LinkE and `minichlink`; `--merge <log…>` combines the logs of several chips. All its options and the procedure are in [Calibrating the timing with your own chip](/guides/calibration).

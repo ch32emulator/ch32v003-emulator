@@ -1,4 +1,4 @@
-# Předání práce (F10 rozpracovaná: M21 a M22 hotové, M23 čeká na ověření zadavatelem, další M24)
+# Předání práce (F10 naprogramovaná: M21 a M22 uzavřené; tag M23 čeká na ověření zadavatelem (Q-021), tag M24 na běh ve Windows (Q-023))
 
 Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); z F10 na sdílení zatím nic není (přenos jen na pokyn).
 
@@ -52,6 +52,20 @@ Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompa
 
 - `ERC-005` se volá při každé hraně výstupu: levné jen proto, že `ChipErc.hasReaders` si pro pin pamatuje, zda je na jeho síti jiný čip.
 - `ERC-007` nevaruje u pinu, který sám budí (EXTI na vlastním výstupu, `vector_free_table_irq`). `examples_x00x/dual_usart` bez zapojených RX dává dvě `ERC-007` správně.
+
+
+## Co M24 přidal (kde to je)
+
+- **`emu calibrate`** `apps/cli/src/calibrate.ts` (obrazy podle jádra, `flashImage` z ELF, `captureLog`, `mergeLogs`, `buildTable` s validačním testem), náhradní `minichlink` `apps/cli/test/helpers/standinMinichlink.ts`, testy `calibrate.test.ts`.
+- **Výběr tabulky:** `timing.table` v `board.json` (`boardConfig.ts`: `TimingSpec`, `resolveTimingTables`), `--timing-table` (`apps/cli/src/timingTables.ts`), `Machine.timingInfo`, `chipInfo.timing`, štítek `timing-table` v panelu čipu.
+- **Hlavička tabulky:** `part`, `protocols`, `pieces`, `valid` (`timing/table.ts`); `W-TIMING`.
+- Návod: `apps/docs/guides/calibration.md`, `docs/CALIBRATION.md`. Q-022 (měření na čipu) neblokuje, Q-023 (Windows) blokuje tag `m24`. Po F10 zbývá M16 (čeká na hardware); před další prací předložit zadavateli návrh pořadí a rozsahu (ZADANI.md §1.1, §14).
+
+## Pasti M24
+
+- `minichlink` neumí ELF: vždy binární obraz.
+- Etapy 1 až 3 končí různými řádky (`HWCHECK done`, `CAL done`, `CAL.END stage3`); etapa 1 píše `CAL done` ještě před resetem, proto se čeká na `HWCHECK done`.
+- `apps/cli` importuje `scripts/lib/calibration.mjs` (JS bez typů); `bin/emu.mjs` proto hlídá i `scripts/lib`.
 
 ## Co F9 přidala (kde to je)
 
