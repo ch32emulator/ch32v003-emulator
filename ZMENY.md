@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Upřesnění podle měření na čipu (2026-12-12, verze zadání zůstává 3.0)
+
+Zadavatel nechal opravit chování, které skutečný CH32V003 vyvrátil (`docs/MERENI-2026-12-12.md`, Q-024). V §5.6, §5.8 a §11 se změnily hodnoty `mtval` (vždy 0), `fence.i` (projde), `INTSYSCR` (bity 2:0) a `mimpid` (0xDC688001).
+
 ## Verze 3.0 (2026-12-06): nápověda, rychlá časová osa, víc typů čipů
 
 ### Proč

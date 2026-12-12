@@ -77,7 +77,7 @@ HWCHECK.<id> <položka> exc=<0|n> value=<hex> | mcause=… mepc=… mtval=…
 | GPIO, SysTick | `LOAD.GPIO.W32`, `STORE.GPIO.W32`, `STORE.GPIO.W32.C16`, `STORE.GPIO.W8`, `LOAD.SYSTICK.W8/W16/W32`, `STORE.SYSTICK.W32` |
 | Ověření předpokladů | `HWCHECK.MISALIGNED`, `.UNMAPPED`, `.MTVAL`, `.ILLEGAL`, `.IDREGS`, `.INTSYSCR`, `.DEBUGCSR`, `.MTVEC`, `.MRET`, `.MSTATUS`, `.XW`, `.CSRDUMP` (A-001 … A-007, A-021 … A-023, A-029), `.RESET_STATE` (A-027) |
 
-**Stav 2026-12-12:** postup poprvé proběhl na skutečném čipu (Linux, Hyper-V, USB/IP), výsledky `docs/MERENI-2026-12-12.md`. Firmware je od té doby ve verzích 1.0.2 (etapa 1), 2.0.1 (etapa 2) a 3.0.0 (etapa 3); starší 1.0.1 a 2.0.0 na čipu nedoběhly. Pravidlo z `make install_udev_rules` končí skupinou `dialout`; kdo v ní není, potřebuje vlastní pravidlo pro `plugdev` (neověřeno jinak než na tomto stroji).
+**Stav 2026-12-12:** postup poprvé proběhl na skutečném čipu (Linux, Hyper-V, USB/IP), výsledky `docs/MERENI-2026-12-12.md`. Firmware je od té doby ve verzích 1.0.2 (etapa 1), 2.1.0 (etapa 2; 2.0.1 při prvním měření) a 3.0.0 (etapa 3); starší 1.0.1 a 2.0.0 na čipu nedoběhly. Pravidlo z `make install_udev_rules` končí skupinou `dialout`; kdo v ní není, potřebuje vlastní pravidlo pro `plugdev` (neověřeno jinak než na tomto stroji).
 
 ## 7. Při potížích
 

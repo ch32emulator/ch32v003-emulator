@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-024: Model se od čipu liší: co a v jakém pořadí upravit
-- **Stav:** otevřená
+- **Stav:** otevřená pro časování (b, c); chování (a) zadavatel 2026-12-12 schválil a je opravené (`docs/MERENI-2026-12-12.md`, „Opravené chování“)
 - **Kontext:** První měření (`docs/MERENI-2026-12-12.md`). Základní instrukce sedí; liší se skoky, souběh na sběrnici, DMA, přerušení s HPE a několik chování jádra. Tabulka ani model se nezměnily (ZADANI.md §5.11.4).
 - **Možnosti:** (a) nejdřív chování (`mtval`, `fence.i`, `INTSYSCR`, `mtvec`, `mimpid`, úroveň požadavku EXTI, rámec HPE): jasné a nezávislé na časování; (b) nejdřív časování, které jde opravit jen daty (`fence`, čtení GPIO, DMA na přenos); (c) rozšíření struktury modelu (skok do flash, souběh na sběrnici, HPE, DMA).
 - **Doporučení:** (a) hned, (b) a (c) společně až po ověření probuzení z `wfi`. Druhý kus změřen 2026-12-12 se stejnými čísly.
@@ -152,7 +152,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 
 ### Q-001: Hodnota `mimpid`
-- **Stav:** otevřená (neblokuje)
+- **Stav:** zodpovězená měřením 2026-12-12: 0xDC688001 na obou kusech, emulátor opraven (možnost b)
 - **Kontext:** ZADANI.md §5.8 říká, že manuál u `mimpid` dává jen rozložení polí, ne hodnotu, a předepisuje čtení 0 (A-007). Tabulka 7-4 manuálu QingKe V2 (kap. 7.2) ale uvádí u polí *reset hodnoty*: bit 31 = 1, Vender0 = 0x17 („W“), Vender1 = 0x03 („C“), Vender2 = 0x08 („H“), bit 15 = 1, bity 14:1 = 0, bit 0 = 1. Složením vychází `0xDC688001`. Podobně u `marchid` tabulka 7-2 uvádí „Serial = 4“, kdežto příklad hodnoty `0xDC68D841` odpovídá Serial = 2; použita je hodnota z manuálu (`0xDC68D841`, shodná se zadáním).
 - **Možnosti:** (a) `mimpid` = 0 (zadání, nyní implementováno); (b) `mimpid` = `0xDC688001` (z reset hodnot polí).
 - **Doporučení:** nechat (a), dokud to neověří `HWCHECK.IDREGS` (výpis `mimpid` na čipu). Přepnutí je změna jediné konstanty (`MIMPID_VALUE` v `packages/core/src/cpu/csr.ts`).

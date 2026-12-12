@@ -293,7 +293,7 @@ Celý stav musí jít serializovat (5.2.7).
 - **Komprimované instrukce se při dekódování rozbalí** na 32bitový ekvivalent (RVC spec), takže vykonávací část zná jen základní operace.
 - **Rozšíření XW** (QingKe, v LLVM pojmenované `Xwchc`): 8 komprimovaných forem existujících load/store operací (bajtové a půlslovní `lbu`/`lhu`/`sb`/`sh` relativně k registru i k `sp`). Kódování ber z LLVM (`RISCVInstrInfoXwch.td`, 2.1), ověř proti `CaiB/…/NewInstructionNotes.md` (2.2) a zapiš A-023. Rozbalují se na standardní `lbu`/`lhu`/`sb`/`sh`. Kódy XW leží v prostoru, který v RV32EC (bez F/D a bez Zcb) nemá standardní význam (sloty `c.fld`/`c.fsd`/`c.fldsp`/`c.fsdsp` a rezervovaný funct3 = 100 v kvadrantu 0; přesně podle LLVM); **dekodér CH32V003 je proto vždy dekóduje jako XW** (přepínač „XW vypnuto → illegal“ jen pro testy).
 - **Zmmul (jen jádro V2C, rodina CH32V00x, M21):** RM CH32V00x (Overview): „RV32EmC … The "m" extension … implements the multiplication subset of the M extension“, tj. `mul`, `mulh`, `mulhsu`, `mulhu` (bez dělení; `div*`/`rem*` → výjimka 2). ch32fun překládá V00x s `-march=rv32ec_zmmul` (`ch32fun.mk:76–81`). `mul` = `Math.imul`, horní polovina přesně rozkladem na 16bitové části (bez `BigInt`, 5.7). Na jádru V2A (CH32V003) zůstávají všechny instrukce M nelegální. Která rozšíření jádro má, určuje popis čipu (5.13), dekodér a horká smyčka se generují pro každou variantu instrukční sady zvlášť, aby CH32V003 nic nezpomalilo.
-- **Nelegální instrukce → výjimka 2**, mimo jiné: registr ≥ 16 (RV32E, včetně 5bitových polí v RVC), M rozšíření na V2A (jádro ho nemá: `ch32fun.mk:76–77` překládá `-march=rv32ec`), rezervovaná RVC kódování (např. `c.addi4spn` s nulovým imm, `c.lui`/`c.addi16sp` s nulou, `c.lwsp` s `rd = 0`, `c.jr` s `rs1 = 0`, instrukce ze samých nul), F/D/A rozšíření, `fence.i` (Zifencei jádro nemá; ověř, zapiš do A-003). **RVC HINT kódování** (např. `c.nop` s nenulovým imm, `c.addi` s `rd ≠ 0` a imm = 0, `c.li`/`c.lui`/`c.mv`/`c.add`/`c.slli` s `rd = 0`) jsou **legální a chovají se jako NOP**; neplést s rezervovanými kódy. `c.slli`/`c.srli`/`c.srai` se `shamt[5] = 1` jsou na RV32 vyhrazené (RVC spec) → výjimka 2 (A-003, ověří `hwcheck`).
+- **Nelegální instrukce → výjimka 2**, mimo jiné: registr ≥ 16 (RV32E, včetně 5bitových polí v RVC), M rozšíření na V2A (jádro ho nemá: `ch32fun.mk:76–77` překládá `-march=rv32ec`), rezervovaná RVC kódování (např. `c.addi4spn` s nulovým imm, `c.lui`/`c.addi16sp` s nulou, `c.lwsp` s `rd = 0`, `c.jr` s `rs1 = 0`, instrukce ze samých nul), F/D/A rozšíření, ostatní `funct3` skupiny MISC-MEM (`fence.i` sama na čipu projde jako prázdná instrukce: změřeno 2026-12-12, A-003). **RVC HINT kódování** (např. `c.nop` s nenulovým imm, `c.addi` s `rd ≠ 0` a imm = 0, `c.li`/`c.lui`/`c.mv`/`c.add`/`c.slli` s `rd = 0`) jsou **legální a chovají se jako NOP**; neplést s rezervovanými kódy. `c.slli`/`c.srli`/`c.srai` se `shamt[5] = 1` jsou na RV32 vyhrazené (RVC spec) → výjimka 2 (A-003, ověří `hwcheck`).
 - **Cache dekódovaných instrukcí:** pole indexované `(adresa − base) >> 1` zvlášť pro flash (8192 položek, alias 0x0 i 0x0800_0000 sdílí jednu cache) a SRAM (1024 položek). Záznam obsahuje druh operace, rd, rs1, rs2, imm, délku (2/4), základní takty a příznak breakpointu. Cache patří instanci `Machine`.
 - **Zneplatnění:** zápis šířky `w` na adresu `A` zneplatní všechny položky, jejichž instrukce může zápis překrýt, tj. položky s adresou v intervalu `[A − 2, A + w)` zarovnané na 2 (32bitová instrukce začínající na `A − 2` zasahuje do `A`). Programování flash přes FLASH periferii (M14) a zápis do flash z debuggeru (10.1) zneplatní dotčený rozsah. Obnova snímku smaže RAM cache vždy a flash cache, pokud se flash od snímku změnila (čítač generací flash). Zápis do SRAM se tedy projeví hned u další instrukce, nezávisle na `fence` (reálné jádro může mít předvýběr; `examples/self_modify_code` proto používá `fence`, `self_modify_code.c`) → A-005.
 - Integrační testy samomodifikujícího kódu: `examples/function_in_ram` (M4, potřebuje GPIO) a `examples/self_modify_code` (M3, potřebuje printf). V M1 testuj zneplatnění jednotkovými testy nad sběrnicí s RAM.
@@ -319,12 +319,12 @@ Implementuj (adresy dle manuálu QingKe V2, kap. 7):
 | `mscratch` | 0x340 | |
 | `mepc` | 0x341 | bit 0 vždy 0 |
 | `mcause` | 0x342 | |
-| `mtval` | 0x343 | **manuál nepopisuje** → standardní sémantika RISC-V (adresa u misaligned/access fault, instrukční bity u illegal) → `ASSUMPTIONS.md` (A-002). Používá ho crash handler ch32fun: `ch32fun.c:843` |
+| `mtval` | 0x343 | manuál nepopisuje; na čipu se čte vždy 0 a zápis nemá účinek (změřeno 2026-12-12, A-002). Používá ho crash handler ch32fun: `ch32fun.c:843` |
 | `dcsr`, `dpc`, `dscratch0/1` | 0x7B0–0x7B3 | manuál: DRW (jen debug režim). Z M-módu: tolerantně úložiště + varování, přísně výjimka 2 → A-022. |
 | `DBGMCU_CR` | 0x7C0 | ch32fun ho čte i zapisuje (`ch32fun.h:819–827`); zatím jen úložiště (viz A-011) |
-| `intsyscr` | 0x804 | bit 0 HWSTKEN (HPE), bit 1 INESTEN (vnořování), bit 2 EABIEN; bity 31:3 manuál označuje jako rezervované. ch32fun při `FUNCONF_ENABLE_HPE` zapisuje `0x0b` (`ch32fun.c:1149–1150`), tedy i rezervovaný bit 3 → A-004 (ukládá se, bez účinku). |
+| `intsyscr` | 0x804 | bit 0 HWSTKEN (HPE), bit 1 INESTEN (vnořování), bit 2 EABIEN; bity 31:3 manuál označuje jako rezervované. ch32fun při `FUNCONF_ENABLE_HPE` zapisuje `0x0b` (`ch32fun.c:1149–1150`), tedy i rezervovaný bit 3 → A-004 (čte se 0: změřeno 2026-12-12). |
 | `marchid` | 0xF12 | jen čtení: `0xDC68D841` (manuál) |
-| `mimpid` | 0xF13 | jen čtení; manuál dává jen rozložení polí, ne hodnotu → 0 + A-007 |
+| `mimpid` | 0xF13 | jen čtení; 0xDC688001 (tab. 7-4 manuálu, změřeno 2026-12-12, A-007) |
 | `mvendorid`, `mhartid` | 0xF11, 0xF14 | jen čtení; nezdokumentované → 0 + A-007 |
 
 **Pravidla přístupu (RISC-V Privileged spec, Zicsr):**
@@ -931,7 +931,7 @@ Zdroje: **CH32V00X Reference Manual** (V1.6, https://ch32-riscv-ug.github.io/CH3
 - Počáteční seznam předpokladů:
   1. A-001 nezarovnaný load/store → výjimka 4/6,
   2. A-002 obsah `mtval`,
-  3. A-003 neznámé CSR → čtení 0 / výjimka 2; `fence.i` a `c.slli`/`c.srli`/`c.srai` se `shamt[5] = 1` → illegal,
+  3. A-003 neznámé CSR → čtení 0 / výjimka 2; `fence.i` → nic (změřeno); `c.slli`/`c.srli`/`c.srai` se `shamt[5] = 1` → illegal,
   4. A-004 INTSYSCR bit 3 (rezervovaný, ch32fun ho zapisuje),
   5. A-005 struktura a hodnoty modelu časování (5.11), okamžitá viditelnost zápisu do RAM pro fetch,
   6. A-006 access fault přesný místo nepřesného,
