@@ -31,16 +31,18 @@ export interface BoardHostOptions {
 export class BoardHost {
   controller: BoardController;
   /** The board as it was opened: its data (for `setPart` and `saveBoard`). */
-  private loaded: LoadedBoard | null = null;
+  private loaded: LoadedBoard;
 
   constructor(
-    initial: Board,
+    initial: LoadedBoard,
     private readonly env: DriverEnv,
     private readonly broadcast: (event: EmuEvent) => void,
     readonly sources: LayeredSources,
     private readonly options: BoardHostOptions = {},
   ) {
-    this.controller = new BoardController(initial, env, broadcast, sources);
+    this.loaded = initial;
+    this.controller = new BoardController(initial.board, env, broadcast, sources);
+    this.controller.setFirmwareNames(initial.firmware);
   }
 
   /**
@@ -49,7 +51,7 @@ export class BoardHost {
    */
   private setPart(chipId: string, part: string): LoadedBoard {
     const cur = this.loaded;
-    if (cur === null || cur.spec.chips.length === 0) throw new Error('the part of a chip can be changed on a board that was opened from a board file, an example or a lesson');
+    if (cur.spec.chips.length === 0) throw new Error('the part of a chip cannot be changed on a board of a session file');
     if (!cur.spec.chips.some((c) => c.id === chipId)) throw new Error(`no chip "${chipId}"`);
     const spec = { ...cur.spec, chips: cur.spec.chips.map((c) => (c.id === chipId ? { ...c, part } : c)) };
     const board = new Board(specToBoardConfig(spec, { reverse: true }));
@@ -91,9 +93,8 @@ export class BoardHost {
           this.install(this.setPart(command.chipId, command.part));
           return;
         case 'saveBoard': {
-          const cur = this.loaded;
-          if (cur === null) throw new Error('there is no board file to save');
-          reply({ type: 'boardFile', name: 'board.json', text: JSON.stringify(cur.spec, null, 2) + '\n' });
+          if (this.loaded.spec.chips.length === 0) throw new Error('a board of a session file cannot be saved as a board.json');
+          reply({ type: 'boardFile', name: 'board.json', text: JSON.stringify(this.loaded.spec, null, 2) + '\n' });
           return;
         }
         case 'importSession':

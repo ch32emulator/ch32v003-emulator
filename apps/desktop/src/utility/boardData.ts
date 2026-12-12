@@ -1,6 +1,6 @@
 // A board given as data (the text of a `board.json` and the firmware images by chip id), without a file system: what `openBoard` carries
 // (M17). Used by the utility process, the browser mock and the tests; `loadBoardFile` is the same thing for a file on disk.
-import { Board, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
+import { Board, DEFAULT_PART, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
 import type { BoardSpec } from '@ch32v003/core';
 
 export interface LoadedBoard {
@@ -24,4 +24,12 @@ export function loadBoardData(boardText: string, firmware: ReadonlyArray<{ reado
   const gdbPorts = new Map<string, number>();
   for (const c of spec.chips) if (c.gdbPort !== undefined) gdbPorts.set(c.id, c.gdbPort);
   return { board, spec, firmware: names, gdbPorts };
+}
+
+/**
+ * The board a host starts with (the application, the web documentation, the in-page mock): one chip of the default part, no components,
+ * profile `dev` with board seed 0 (§6.8). It is a board with data like any other, so its part can be chosen and it can be saved (M23).
+ */
+export function defaultBoard(): LoadedBoard {
+  return loadBoardData(JSON.stringify({ formatVersion: 2, seed: 0, profile: 'dev', chips: [{ id: 'chip0', part: DEFAULT_PART }], components: [], nets: [] }), []);
 }

@@ -1,9 +1,14 @@
 // M23: another part for a chip from the window (ZADANI.md §12, faze/F10): the board is built again with the same firmware, the other chips and the nets stay; the board can be saved as a
 // board.json with the parts chosen.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { EmuEvent } from '@ch32v003/core';
+import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import { allExamples } from '../src/lessons/registry';
 import { createHarness } from './lessonHarness';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 describe('the part of a chip', () => {
   it('a chip gets another part: the part and the package change, the firmware and the other chip stay, the board runs', async () => {
@@ -36,11 +41,44 @@ describe('the part of a chip', () => {
     expect(h.chips.views.find((v) => v.chipId === 'B')?.info?.part).toBe('CH32V006F8P7');
   });
 
-  it('a board of a session file has no data to build from: setPart is refused', async () => {
+  it('on the board the application starts with: the part changes and the firmware opened before stays', async () => {
+    const h = createHarness();
+    const elf = new Uint8Array(readFileSync(path.join(repoRoot, 'firmware/prebuilt/blink.elf')));
+    h.emu.loadElf('chip0', elf.buffer, 'blink.elf');
+    await h.run(50);
+    h.emu.setPart('chip0', 'CH32V003F4U6');
+    await h.run(50);
+    expect(h.emu.lastError).toBeNull();
+    const c = h.chips.views.find((v) => v.chipId === 'chip0');
+    expect(c?.info?.part).toBe('CH32V003F4U6');
+    expect(c?.info?.firmware).toBe('blink.elf');
+  });
+
+  it('the board the application starts with can be saved, and the file opens again', async () => {
     const h = createHarness();
     const replies: EmuEvent[] = [];
-    h.host.handle({ type: 'setPart', chipId: 'A', part: 'CH32V003F4U6' }, (e) => replies.push(e));
-    expect(replies.some((e) => e.type === 'error')).toBe(true);
+    h.host.handle({ type: 'saveBoard' }, (e) => replies.push(e));
+    const file = replies.find((e) => e.type === 'boardFile') as Extract<EmuEvent, { type: 'boardFile' }>;
+    expect((JSON.parse(file.text) as { chips: unknown[] }).chips).toEqual([{ id: 'chip0', part: 'CH32V003F4P6' }]);
+    h.host.handle({ type: 'openBoard', board: file.text, firmware: [] }, (e) => replies.push(e));
+    expect(replies.filter((e) => e.type === 'error')).toEqual([]);
+  });
+
+  it('a board of a session file has no data to build from: setPart and saveBoard are refused', async () => {
+    const h = createHarness();
+    const replies: EmuEvent[] = [];
+    const send = (command: EmuCommand): void => h.host.handle(command, (e) => replies.push(e));
+    h.emu.run(); // there is nothing to export before the board has run
+    await h.run(50);
+    h.emu.pause();
+    send({ type: 'exportSession' });
+    const session = replies.find((e) => e.type === 'sessionFile') as Extract<EmuEvent, { type: 'sessionFile' }>;
+    send({ type: 'importSession', text: session.text });
+    expect(replies.filter((e) => e.type === 'error')).toEqual([]);
+    send({ type: 'setPart', chipId: 'chip0', part: 'CH32V003F4U6' });
+    send({ type: 'saveBoard' });
+    expect(replies.filter((e) => e.type === 'error')).toHaveLength(2);
+    expect(replies.some((e) => e.type === 'boardFile')).toBe(false);
   });
 
   it('saveBoard answers with the board.json: the parts chosen are in it and it opens again', async () => {

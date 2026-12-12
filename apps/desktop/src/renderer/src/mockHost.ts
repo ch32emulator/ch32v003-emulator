@@ -1,8 +1,8 @@
 // Browser-only demo host (`?mock&elf=blink.elf`): the board runs inside the page instead of the
 // utility process. Used to look at and test the UI in a plain browser (no Electron); the Electron app
 // never loads this module. The controller is the very same code as in the utility process.
-import { Board, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import { defaultBoard, loadBoardData } from '../../utility/boardData';
 import { BoardHost } from '../../utility/boardHost';
 import type { BoardController } from '../../utility/controller';
 import { LayeredSources } from '../../utility/layeredSources';
@@ -176,9 +176,8 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
   };
   const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
   const d = demo ? DEMOS[demo] : undefined;
-  const board = new Board(d ? specToBoardConfig(parseBoardJson(d.board), { reverse: true }) : { chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev', reverse: true });
   // the host replaces the board on `openBoard` (examples, lessons) like the utility process does
-  const host = new BoardHost(board, browserEnv, deliver, new LayeredSources(new FetchSources()));
+  const host = new BoardHost(d ? loadBoardData(JSON.stringify(d.board), []) : defaultBoard(), browserEnv, deliver, new LayeredSources(new FetchSources()));
   const controller = host.controller;
   if (d) {
     for (const [chipId, file] of Object.entries(d.firmware)) {

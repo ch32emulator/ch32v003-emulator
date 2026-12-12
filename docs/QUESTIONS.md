@@ -34,7 +34,8 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m23`)
 - **Kontext:** Automaticky ověřeno: smíšená deska CH32V003 + CH32V006 (`mixed-board.test.ts`: `uart_ping` oběma směry, I2C master / slave oběma směry, kauzální = lockstep, zastavení v řezu, krok zpět, soubor relace), pravidla `ERC-005`…`ERC-008` (`erc-voltage.test.ts`, každé má test, který ho vyvolá, i test, který ne), `part-select.test.ts` (výběr dílu v okně a `board.json`), lekce 6 (`lessons.test.ts`), CLI přes dva díly nezávisle na `--jobs` (`cli.test.ts`), GDB k jádru V2C (`gdb-v2c.test.ts`: `mul` v disassembly i při `stepi`). Neověřeno: vzhled a srozumitelnost v Electronu, chování ovládacích prvků v okně.
 - **Postup:**
-  1. `pnpm dev`, **? Lessons → Examples → `mixed-ping`**: čip A je CH32V003F4P6, B CH32V006F8P7 (`part` v bloku čipu). **Run**: konzole A vypíše `A: done ok=5 err=0`.
+  0. `pnpm dev`, na výchozí desce (bez otevřeného příkladu) vyber v panelu čipu jiný díl (např. `CH32V006F8P7`): deska se postaví znovu bez chyby; **Save board…** ji uloží.
+  1. **? Lessons → Examples → `mixed-ping`**: čip A je CH32V003F4P6, B CH32V006F8P7 (`part` v bloku čipu). **Run**: konzole A vypíše `A: done ok=5 err=0`.
   2. V panelu čipu B vyber v seznamu dílů jiné pouzdro (`CH32V006K8U7`, QFN32): deska se postaví znovu se stejným firmwarem a blok čipu ukáže nový díl a pouzdro. Vyber `CH32V006D8U7` (QFN12 nemá PD2 ani PD3): srozumitelná chyba, deska zůstane. Vyber `CH32V003F4P6` pro B: varování `W-ELF` (firmware pro jádro V2C) a deska nekomunikuje.
   3. **Examples → `mixed-ping-5v`** (CH32V003 na 5 V, CH32V006 na 3,3 V): v panelu **Warnings** je `ERC-008` (síť mezi různými napájeními) a po prvním odeslaném bajtu `ERC-005` (5 V do vstupu s limitem 3,6 V); bublina ukáže název pravidla a zdroj.
   4. **Lekce 6** projít sám i přes „Do it for me“.

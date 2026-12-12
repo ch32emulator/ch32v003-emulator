@@ -2,10 +2,10 @@
 // arrive over its own MessagePort; board state is broadcast to all of them.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { Board } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { UtilityControl } from '../shared/ipc';
 import { nodeEnv } from './nodeEnv';
+import { defaultBoard } from './boardData';
 import { BoardHost } from './boardHost';
 import type { BoardController } from './controller';
 import { GdbServers } from './gdbServers';
@@ -25,9 +25,9 @@ const sources = new LayeredSources(new FileSources());
 
 const gdb = new GdbServers();
 
-// The default board: one chip, profile `dev` (ZADANI.md §6.8): tolerant mode, calibrated timing,
-// SRAM filled from the draw with seed 0, debugger attached.
-const boardHost = new BoardHost(new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev', reverse: true }), nodeEnv, broadcast, sources, {
+// The default board (`defaultBoard`): profile `dev` (ZADANI.md §6.8) is tolerant mode, calibrated timing, SRAM filled from the draw with seed 0,
+// debugger attached.
+const boardHost = new BoardHost(defaultBoard(), nodeEnv, broadcast, sources, {
   loadBoardFile,
   // a new board (a board file, an example, a session): its GDB servers, and every window gets the new state
   onInstall: (c, loaded) => void startGdb(c, loaded.gdbPorts),

@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPinia, setActivePinia } from 'pinia';
-import { Board } from '@ch32v003/core';
-import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import type { Board, EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { DriverEnv } from '../src/utility/boardDriver';
+import { defaultBoard } from '../src/utility/boardData';
 import { BoardHost } from '../src/utility/boardHost';
 import { LayeredSources } from '../src/utility/layeredSources';
 import { LIBRARY_SOURCES } from '../src/lessons/assets';
@@ -104,8 +104,8 @@ export function createHarness(): Harness {
     close() {},
   };
   const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
-  const initial = new Board({ chips: [{ chipId: 'chip0' }], seed: 0, profile: 'dev', reverse: true });
-  clock.wrap(initial);
+  const initial = defaultBoard();
+  clock.wrap(initial.board);
   const host = new BoardHost(initial, clock.env, deliver, sources, { onInstall: (c) => clock.wrap(c.board) });
   const emu = useEmuStore();
   const chips = useChipsStore();

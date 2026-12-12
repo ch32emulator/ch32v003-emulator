@@ -40,7 +40,9 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts the application. It opens with an empty board; load a firmware with **Open ELF…** or open a whole board with **Open board…**.
+`pnpm dev` starts the application. It opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** and press **Run**. The menu next to the name of the chip chooses another part.
+
+Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)); the application has no editor for them. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**; before you open the saved file, correct the firmware paths in it, which are the ones of the example.
 
 ## Learn it by doing
 
