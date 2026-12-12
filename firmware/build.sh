@@ -164,6 +164,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = debug_target_dwarf4 ]; then build_dwarf4; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = hpe_test ]; then build_own hpe_test hpe_test; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = wake_probe ]; then build_own wake_probe wake_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = wake_sweep ]; then build_own wake_sweep wake_sweep; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = wake_edge ]; then build_own wake_edge wake_edge; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = wake_race ]; then build_own wake_race wake_race; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = race_demo ]; then build_own race_demo race_demo; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = multi ]; then
   build_multi uart_ping uart_ping_a "-DROLE=0 -DUSE_IDLE=0"
