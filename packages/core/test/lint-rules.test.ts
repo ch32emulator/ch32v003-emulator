@@ -3,7 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const eslint = new ESLint({ cwd: repoRoot });
@@ -14,6 +14,11 @@ async function lintCore(code: string, rel = 'packages/core/src/__virtual__.ts') 
 }
 
 describe('core lint hard rules', () => {
+  // the first lint loads ESLint and its plugins: several seconds (on Windows more than the 5 s of a test)
+  beforeAll(async () => {
+    await lintCore('export const a = 1;\n');
+  }, 60_000);
+
   it('accepts clean core code', async () => {
     expect(await lintCore('export const a = 1;\nexport function f(x: number) { return x + a; }\n')).toEqual([]);
   });
