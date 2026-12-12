@@ -7,6 +7,8 @@ import type { BoardSource, ParamValue, Params } from './boardSource';
 import { parseParamValue } from './boardSource';
 import { executeRun } from './run';
 import type { RunOutcome, RunTask } from './run';
+import { applyTimingTables } from './timingTables';
+import type { TimingTableOption } from './timingTables';
 
 /** Cartesian product of the parameter lists, in the order of the options (the first varies slowest). */
 export function combinations(params: ReadonlyArray<readonly [string, readonly string[]]>): Params[] {
@@ -42,6 +44,7 @@ export interface SeriesPlan {
   readonly sampleSeed: number;
   readonly profile?: 'dev' | 'standalone';
   readonly scheduler?: 'causal' | 'lockstep';
+  readonly timingTables?: readonly TimingTableOption[];
   readonly untilNs: number;
   readonly expect: readonly string[];
   readonly measure: readonly string[];
@@ -54,7 +57,7 @@ export async function buildTasks(plan: SeriesPlan): Promise<{ tasks: RunTask[]; 
   if (plan.sample !== undefined) combos = sampleIndices(total, plan.sample, plan.sampleSeed).map((i) => combos[i]!);
   const tasks: RunTask[] = [];
   for (const params of combos) {
-    const spec = await plan.source.instantiate(params);
+    const spec = applyTimingTables(await plan.source.instantiate(params), plan.timingTables ?? []);
     for (const seed of plan.seeds) {
       tasks.push({
         index: tasks.length,

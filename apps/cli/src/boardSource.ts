@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { parseBoardJson } from '@ch32v003/core';
+import { parseBoardJson, resolveTimingTables } from '@ch32v003/core';
 import type { BoardSpec } from '@ch32v003/core';
 
 export type ParamValue = string | number;
@@ -23,8 +23,10 @@ export function parseParamValue(text: string): ParamValue {
   return text;
 }
 
+/** Firmware paths absolute; the `timing.table` files of the board (relative to it) read into the data. */
 function absolutize(spec: BoardSpec, baseDir: string): BoardSpec {
-  return { ...spec, chips: spec.chips.map((c) => (c.firmware !== undefined ? { ...c, firmware: path.resolve(baseDir, c.firmware) } : c)) };
+  const withTables = resolveTimingTables(spec, (table) => readFileSync(path.resolve(baseDir, table), 'utf8'));
+  return { ...withTables, chips: withTables.chips.map((c) => (c.firmware !== undefined ? { ...c, firmware: path.resolve(baseDir, c.firmware) } : c)) };
 }
 
 export async function openBoardSource(file: string): Promise<BoardSource> {

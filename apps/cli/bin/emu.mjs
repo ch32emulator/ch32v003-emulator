@@ -16,7 +16,7 @@ function newest(dir) {
   return t;
 }
 
-const sources = Math.max(newest(path.join(root, 'src')), newest(path.join(root, '..', '..', 'packages', 'core', 'src')));
+const sources = Math.max(newest(path.join(root, 'src')), newest(path.join(root, '..', '..', 'packages', 'core', 'src')), newest(path.join(root, '..', '..', 'scripts', 'lib')));
 if (!existsSync(dist) || statSync(dist).mtimeMs < sources) {
   const { buildCli } = await import(pathToFileURL(path.join(root, 'scripts', 'build.mjs')).href);
   await buildCli();

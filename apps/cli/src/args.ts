@@ -14,6 +14,8 @@ export interface CliOptions {
   readonly expect: readonly string[];
   readonly measure: readonly string[];
   readonly jobs: number;
+  /** `--timing-table [chip=]<file|id>` (§5.11.6). */
+  readonly timingTables?: readonly string[];
   readonly report?: string;
   /** Directory for the artifacts of failed runs (default: next to the report, or `emu-failures`). */
   readonly failDir?: string;
@@ -42,7 +44,10 @@ export const USAGE = `emu run|sweep --board <board.json|gen.mjs> [options]   (ZA
   --fail-dir <dir>        board.json and the repeat command of every failed run (default: next to the report)
   --sample K [--sample-seed S]   sweep: K combinations chosen deterministically by the seed
   --stop-when-met         end a run as soon as all rules are met
+  --timing-table [chip=]<file|id>   another timing table (§5.11.6): for every chip of its core, or for one chip (repeat)
   --quiet                 summary only
+
+emu calibrate --part <part>   measure the timing table of your chip (emu calibrate --help)
 `;
 
 function takeList(v: string): string[] {
@@ -71,10 +76,10 @@ export function parseArgs(argv: readonly string[], cores: number): CliOptions {
   if (command === undefined || command === '--help' || command === '-h' || command === 'help') {
     return { command: 'run', board: '', params: [], seeds: [1], untilNs: 0, expect: [], measure: [], jobs: 1, sampleSeed: 0, stopWhenMet: false, quiet: false, help: true };
   }
-  if (command !== 'run' && command !== 'sweep') throw new UsageError(`unknown command "${command}" (run, sweep)`);
+  if (command !== 'run' && command !== 'sweep') throw new UsageError(`unknown command "${command}" (run, sweep, calibrate)`);
   const o = { board: '', params: [] as Array<[string, string[]]>, seeds: [1], untilNs: 100_000_000, expect: [] as string[], measure: [] as string[], jobs: Math.max(1, cores), sampleSeed: 0, stopWhenMet: false, quiet: false } as {
     board: string; params: Array<[string, string[]]>; profile?: 'dev' | 'standalone'; scheduler?: 'causal' | 'lockstep'; seeds: number[]; untilNs: number; expect: string[]; measure: string[]; jobs: number;
-    report?: string; failDir?: string; sample?: number; sampleSeed: number; stopWhenMet: boolean; quiet: boolean;
+    report?: string; failDir?: string; sample?: number; sampleSeed: number; stopWhenMet: boolean; quiet: boolean; timingTables?: string[];
   };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!;
@@ -116,6 +121,7 @@ export function parseArgs(argv: readonly string[], cores: number): CliOptions {
         o.jobs = n;
         break;
       }
+      case '--timing-table': (o.timingTables ??= []).push(value()); break;
       case '--report': o.report = value(); break;
       case '--fail-dir': o.failDir = value(); break;
       case '--sample': {

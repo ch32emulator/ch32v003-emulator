@@ -3,13 +3,28 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { USAGE, UsageError, parseArgs } from './args';
+import { CALIBRATE_USAGE, parseCalibrateArgs, runCalibrate } from './calibrate';
 import { openBoardSource } from './boardSource';
 import { formatDuration } from './duration';
 import { writeFailure, writeReport } from './report';
 import { RuleError } from './rules';
 import { buildTasks, runSeries } from './series';
+import { loadTimingTables } from './timingTables';
+
+const out = (s: string): void => void process.stdout.write(s + '\n');
+
+async function calibrate(argv: string[]): Promise<number> {
+  const opts = parseCalibrateArgs(argv);
+  if (opts.help) {
+    out(CALIBRATE_USAGE);
+    return 0;
+  }
+  // the prebuilt firmware of the repository, seen from the bundle (apps/cli/dist/emu.mjs)
+  return runCalibrate(opts, { out }, path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../firmware/prebuilt'));
+}
 
 async function main(argv: string[]): Promise<number> {
+  if (argv[0] === 'calibrate') return calibrate(argv.slice(1));
   const opts = parseArgs(argv, availableParallelism());
   if (opts.help) {
     process.stdout.write(USAGE);
@@ -24,13 +39,13 @@ async function main(argv: string[]): Promise<number> {
     sampleSeed: opts.sampleSeed,
     ...(opts.profile !== undefined ? { profile: opts.profile } : {}),
     ...(opts.scheduler !== undefined ? { scheduler: opts.scheduler } : {}),
+    ...(opts.timingTables !== undefined ? { timingTables: loadTimingTables(opts.timingTables) } : {}),
     untilNs: opts.untilNs,
     expect: opts.expect,
     measure: opts.measure,
     stopWhenMet: opts.stopWhenMet,
   };
   const { tasks, combos } = await buildTasks(plan);
-  const out = (s: string): void => void process.stdout.write(s + '\n');
   if (!opts.quiet) out(`emu ${opts.command}: ${tasks.length} runs (${combos} combination${combos === 1 ? '' : 's'} × ${opts.seeds.length} seed${opts.seeds.length === 1 ? '' : 's'}), until ${formatDuration(opts.untilNs)}, jobs ${Math.min(opts.jobs, tasks.length)}`);
   const t0 = Date.now();
   const workerFile = new URL('./worker.mjs', import.meta.url);
@@ -70,7 +85,7 @@ main(process.argv.slice(2)).then(
   (e: unknown) => {
     const message = e instanceof Error ? e.message : String(e);
     process.stderr.write(`emu: ${message}\n`);
-    if (e instanceof UsageError || e instanceof RuleError) process.stderr.write('\n' + USAGE);
+    if (e instanceof UsageError || e instanceof RuleError) process.stderr.write('\n' + (process.argv[2] === 'calibrate' ? CALIBRATE_USAGE : USAGE));
     process.exitCode = 2;
   },
 );
