@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
-import { useChipsStore } from '../stores/chips';
 import { useGuideStore } from '../stores/guide';
 import { inApplication } from '../lib/host';
 import { barText as T } from '../lib/strings';
@@ -10,10 +9,8 @@ import { parseTheme, THEMES } from '../../../shared/theme';
 import PanelToggle from './PanelToggle.vue';
 
 const emu = useEmuStore();
-const chips = useChipsStore();
 const guide = useGuideStore();
 const settings = useSettingsStore();
-const fileInput = ref<HTMLInputElement | null>(null);
 const boardInput = ref<HTMLInputElement | null>(null);
 
 const sessionInput = ref<HTMLInputElement | null>(null);
@@ -61,15 +58,6 @@ function onBoardFile(e: Event): void {
   emu.loadBoard(window.emuHost.pathForFile(file));
   input.value = '';
 }
-
-async function onFile(e: Event): Promise<void> {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  const chip = chips.current;
-  if (!file || !chip) return;
-  emu.loadElf(chip.chipId, await file.arrayBuffer(), file.name);
-  input.value = '';
-}
 </script>
 
 <template>
@@ -111,8 +99,6 @@ async function onFile(e: Event): Promise<void> {
         <option value="realtime">real time</option>
         <option value="max">max speed</option>
       </select>
-      <button type="button" class="secondary" :disabled="!emu.connected || !chips.current" @click="fileInput?.click()">Open ELF…</button>
-      <input ref="fileInput" type="file" accept=".elf,application/x-elf" hidden data-testid="elf-input" @change="onFile" />
       <button v-if="windowHasHost" type="button" class="secondary" :disabled="!emu.connected || !boardInput" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
       <button type="button" class="secondary" :disabled="!emu.connected" data-testid="save-board" :title="T.saveBoardTitle" @click="emu.saveBoard()">{{ T.saveBoard }}</button>
@@ -147,7 +133,10 @@ async function onFile(e: Event): Promise<void> {
       <span class="muted">emulated / real</span>
       <span data-testid="ratio">{{ emu.board ? emu.board.ratio.toFixed(2) + '×' : '–' }}</span>
     </div>
-    <div class="row errline" style="color: var(--bad)" data-testid="last-error">{{ emu.lastError ?? "" }}</div>
+    <div class="row errline">
+      <span style="color: var(--bad)" data-testid="last-error">{{ emu.lastError ?? '' }}</span>
+      <span v-if="!emu.lastError && emu.notice" class="muted" data-testid="notice">{{ emu.notice }}</span>
+    </div>
   </header>
 </template>
 

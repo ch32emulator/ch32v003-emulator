@@ -4,6 +4,8 @@ interface EmuHostApi {
   readonly smoke: boolean;
   reportSmoke(result: { ok: boolean; detail: string }): void;
   pathForFile(file: File): string;
+  /** Where to save the board (`Save board…`); null when the user cancels. */
+  saveBoardDialog(title: string): Promise<string | null>;
   /** Open (or focus) the window of a chip's panel; the main process tells every window which panels are detached. */
   detachChip(chipId: string): void;
   /** The set of detached chip panels changed. */

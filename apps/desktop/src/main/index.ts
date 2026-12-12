@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu, MessageChannelMain, nativeTheme, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, nativeTheme, shell, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
-import { DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
 import { parseTheme } from '../shared/theme';
 import { openDocs, registerDocsScheme, smokeDocs } from './docs';
@@ -220,6 +220,12 @@ void app.whenReady().then(() => {
     saveSettings();
   });
   ipcMain.on(DOCS_OPEN_CHANNEL, (_event, page: unknown) => openDocs(page));
+  ipcMain.handle(BOARD_SAVE_DIALOG_CHANNEL, async (event, title: unknown) => {
+    const options = { title: typeof title === 'string' ? title : undefined, defaultPath: 'board.json', filters: [{ name: 'board.json', extensions: ['json'] }] };
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const r = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options);
+    return r.canceled || !r.filePath ? null : r.filePath;
+  });
   Menu.setApplicationMenu(buildMenu());
   ipcMain.on(DETACH_CHIP_CHANNEL, (_event, chipId: unknown) => {
     if (typeof chipId === 'string' && chipId.length > 0 && mainWindow) openPanelWindow(chipId);

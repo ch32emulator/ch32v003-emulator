@@ -12,6 +12,7 @@ import { GdbServers } from './gdbServers';
 import { FileSources } from './sourceFiles';
 import { LayeredSources } from './layeredSources';
 import { loadBoardFile } from './loadBoard';
+import { saveBoardFile } from './saveBoard';
 
 const host = `utility:${process.pid}`;
 const ports = new Set<Electron.MessagePortMain>();
@@ -29,6 +30,7 @@ const gdb = new GdbServers();
 // debugger attached.
 const boardHost = new BoardHost(defaultBoard(), nodeEnv, broadcast, sources, {
   loadBoardFile,
+  saveBoardFile,
   // a new board (a board file, an example, a session): its GDB servers, and every window gets the new state
   onInstall: (c, loaded) => void startGdb(c, loaded.gdbPorts),
 });
@@ -44,7 +46,7 @@ async function startGdb(c: BoardController = current(), ports: ReadonlyMap<strin
 
 // Development aids: EMU_ELF=<firmware .elf> for the default board, EMU_BOARD=<board.json>
 const elfPath = process.env['EMU_ELF'];
-if (elfPath) current().loadElf('chip0', new Uint8Array(readFileSync(elfPath)), path.basename(elfPath));
+if (elfPath) current().loadElf('chip0', new Uint8Array(readFileSync(elfPath)), path.basename(elfPath), path.resolve(elfPath));
 const boardPath = process.env['EMU_BOARD'];
 if (boardPath) {
   // a board file that cannot be read must not kill the utility process: the windows would wait for a board for ever

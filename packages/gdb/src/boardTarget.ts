@@ -18,7 +18,7 @@ export interface RunControl {
    * `monitor elf`: load a firmware file into a chip the way the owner of the board does it for Open ELF… (the utility process also tells
    * the UI about the new symbols). Without it the target loads into the board itself.
    */
-  loadFirmware?(chipId: string, bytes: Uint8Array, name: string): void;
+  loadFirmware?(chipId: string, bytes: Uint8Array, name: string, file?: string): void;
 }
 
 export function stopInfoOf(haltReason: number): StopInfo {
@@ -199,7 +199,7 @@ export class BoardTarget implements GdbTarget {
     }
     const name = path.basename(file);
     // a load is a cold start of the chip (like Open ELF…, ZADANI.md §6.8) and drops its holds; the session keeps the chip: halted before the first instruction (like `monitor reset halt`)
-    if (this.run.loadFirmware) this.run.loadFirmware(this.chipId, bytes, name);
+    if (this.run.loadFirmware) this.run.loadFirmware(this.chipId, bytes, name, file);
     else this.board.loadFirmware(this.chipId, bytes, name);
     this.waiting = false;
     this.board.resetChip(this.chipId, { halt: true });

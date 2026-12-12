@@ -27,7 +27,7 @@ export type EmuCommand =
   /** `factor` is the speed multiple in real-time mode (1 = real time). */
   | { readonly type: 'setSpeed'; readonly mode: SpeedMode; readonly factor?: number }
   // --- chip: load a firmware image
-  | { readonly type: 'loadElf'; readonly chipId: ChipId; readonly bytes: ArrayBuffer; readonly name?: string }
+  | { readonly type: 'loadElf'; readonly chipId: ChipId; readonly bytes: ArrayBuffer; readonly name?: string; readonly path?: string }
   // --- debugging (ZADANI.md §10.2): chip commands carry chipId, board commands do not
   /** Execute one instruction of the chip and hold it. */
   | { readonly type: 'step'; readonly chipId: ChipId }
@@ -69,8 +69,11 @@ export type EmuCommand =
   | { readonly type: 'setPin'; readonly chipId: ChipId; readonly pin: string; readonly drive: 'z' | '0' | '1' }
   /** Another part for a chip (M23): the board is built again with the same firmware, components and nets; the chips keep their ids. */
   | { readonly type: 'setPart'; readonly chipId: ChipId; readonly part: string }
-  /** The board as a `board.json` (with the parts chosen so far); answered by a `boardFile` event. */
-  | { readonly type: 'saveBoard' }
+  /**
+   * Save the board as a `board.json` (with the parts chosen and the firmware of the chips). With a `path` the host writes the files there
+   * and answers `boardSaved`; without one (a page in a browser has no file system) it answers `boardFile` with the text.
+   */
+  | { readonly type: 'saveBoard'; readonly path?: string }
   /** Open a board file (`board.json`); the utility process reads it and the firmware images named in it. */
   | { readonly type: 'loadBoard'; readonly path: string }
   /**
@@ -257,6 +260,8 @@ export type EmuEvent =
   | { readonly type: 'sourceRoots'; readonly roots: readonly SourceRoot[] }
   /** The board file asked for by `saveBoard` (text of the file, a name to save it under). */
   | { readonly type: 'boardFile'; readonly name: string; readonly text: string }
+  /** `saveBoard` with a path is done: the board file and the firmware images copied beside it (paths relative to the board file). */
+  | { readonly type: 'boardSaved'; readonly path: string; readonly copied: readonly string[] }
   /** The session file asked for by `exportSession` (text of the file, a name to save it under). */
   | { readonly type: 'sessionFile'; readonly name: string; readonly text: string }
   /** A time jump (`stepBack`, `reverseContinue`, `seek`) is finished: the board stands where it was asked to (the replay can take seconds, the UI waits for this). */

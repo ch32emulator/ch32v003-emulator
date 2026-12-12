@@ -5,6 +5,7 @@ import { HaltReason, disassemble, haltReasonName, sessionToText } from '@ch32v00
 import type { Board, BoardEvent, BoardStateEvent, ReverseOutcome, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo, WaveformInfo } from '@ch32v003/core';
 import { BoardDriver } from './boardDriver';
 import type { DriverEnv, DriverState } from './boardDriver';
+import type { FirmwareFile } from './boardData';
 
 /** Result of reading a source file (ZADANI.md §12): its text, or why it could not be read. */
 export interface SourceResult {
@@ -29,6 +30,8 @@ export class BoardController {
   private lastPublish = -Infinity;
   private lastWarnSignature = '';
   private readonly firmwareNames = new Map<string, string>();
+  /** The files of this computer the firmware came from (`saveBoard` refers to them). */
+  private readonly firmwareFiles = new Map<string, FirmwareFile>();
   /** GDB ports per chip once the servers listen (shown by the UI). */
   readonly gdbPorts = new Map<string, number>();
   private lastRunning = false;
@@ -78,7 +81,7 @@ export class BoardController {
         this.driver.setSpeed(c.mode, c.factor ?? 1);
         break;
       case 'loadElf':
-        this.loadElf(c.chipId, new Uint8Array(c.bytes), c.name);
+        this.loadElf(c.chipId, new Uint8Array(c.bytes), c.name, c.path);
         break;
       case 'step':
         this.step(c.chipId);
@@ -300,15 +303,23 @@ export class BoardController {
     reply({ type: 'reverseDone', ok: r.kind !== 'unavailable' });
   }
 
-  /** Names of the firmware files per chip (the UI shows them); set when a board file is opened. */
-  setFirmwareNames(names: ReadonlyMap<string, string>): void {
+  /** Names of the firmware files per chip (the UI shows them) and the files they came from; set when a board is opened. */
+  setFirmware(names: ReadonlyMap<string, string>, files: ReadonlyMap<string, FirmwareFile> = new Map()): void {
     for (const [k, v] of names) this.firmwareNames.set(k, v);
+    for (const [k, v] of files) this.firmwareFiles.set(k, v);
   }
 
-  loadElf(chipId: string, bytes: Uint8Array, name?: string): void {
+  firmware(): { readonly names: ReadonlyMap<string, string>; readonly files: ReadonlyMap<string, FirmwareFile> } {
+    return { names: this.firmwareNames, files: this.firmwareFiles };
+  }
+
+  /** Load an image into a chip; `file` is the file of this computer it was read from, when there is one. */
+  loadElf(chipId: string, bytes: Uint8Array, name?: string, file?: string): void {
     this.driver.pause();
     this.board.loadFirmware(chipId, bytes, name ?? '');
     if (name !== undefined) this.firmwareNames.set(chipId, name);
+    if (file !== undefined) this.firmwareFiles.set(chipId, { path: file, bytes: bytes.slice() });
+    else this.firmwareFiles.delete(chipId);
     this.broadcast(this.chipInfo(chipId));
     this.publish();
   }
@@ -345,7 +356,7 @@ export class BoardController {
     requestRun: (): void => this.driver.run(),
     requestPause: (): void => this.pause(),
     // `monitor elf <path>` from a GDB session: the same as Open ELF… (the UI gets the new symbols and source lines)
-    loadFirmware: (chipId: string, bytes: Uint8Array, name: string): void => this.loadElf(chipId, bytes, name),
+    loadFirmware: (chipId: string, bytes: Uint8Array, name: string, file?: string): void => this.loadElf(chipId, bytes, name, file),
   };
 
   private onSlice(nowMs: number): void {

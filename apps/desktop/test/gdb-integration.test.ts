@@ -167,6 +167,7 @@ describe('GDB servers of the utility process', () => {
     expect(reply).toBe('OK');
     const info = s.events.slice(before).reverse().find((e) => e.type === 'chipInfo') as Extract<EmuEvent, { type: 'chipInfo' }> | undefined;
     expect(info?.firmware).toBe('debug_target.elf');
+    expect(s.c.firmware().files.get('chip0')?.path).toBe(file); // `Save board…` refers to the build that was loaded
     expect(info?.symbols.some((x) => x.name === 'outer')).toBe(true);
     expect(info?.lines).not.toBeNull();
     expect(s.c.chipInfo('chip0').flashModified).toBe(false);

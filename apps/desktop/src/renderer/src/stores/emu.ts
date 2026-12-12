@@ -3,6 +3,8 @@ import { defineStore } from 'pinia';
 import type { BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
 import { saveTextFile } from '../lib/download';
+import { inApplication } from '../lib/host';
+import { barText } from '../lib/strings';
 import type { EmuLink, PortLike } from '../emuLink';
 import { useChipsStore } from './chips';
 
@@ -38,6 +40,8 @@ export const useEmuStore = defineStore('emu', () => {
   const link = shallowRef<EmuLink | null>(null);
   const board = ref<BoardStateEvent | null>(null);
   const lastError = ref<string | null>(null);
+  /** The last thing done that the user should know about (the board saved to a file). */
+  const notice = ref<string | null>(null);
   /** Counts the boards the host has opened (`boardReplaced`): a page that opens a board waits for it before it shows the panels. */
   const boardGeneration = ref(0);
   /** A time jump the utility process is still working on (the window shows a modal dialog); null when there is none. */
@@ -75,6 +79,7 @@ export const useEmuStore = defineStore('emu', () => {
         board.value = null;
         busy.value = null;
         lastError.value = null;
+        notice.value = null;
         sourceRoots.value = [];
         useChipsStore().onEvent(event);
         boardGeneration.value++;
@@ -110,6 +115,10 @@ export const useEmuStore = defineStore('emu', () => {
       case 'sessionFile':
       case 'boardFile':
         saveTextFile(event.name, event.text);
+        break;
+      case 'boardSaved':
+        lastError.value = null;
+        notice.value = barText.boardSaved(event.path, event.copied.length);
         break;
       case 'error':
         lastError.value = event.message;
@@ -158,14 +167,22 @@ export const useEmuStore = defineStore('emu', () => {
   const resetChip = (chipId: string, halt = false): void => send({ type: 'resetChip', chipId, halt });
   const consoleInput = (chipId: string, text: string): void => send({ type: 'consoleInput', chipId, text });
   const setBreakpoint = (chipId: string, addr: number, enabled: boolean): void => send({ type: 'setBreakpoint', chipId, addr, enabled });
-  const loadElf = (chipId: string, bytes: ArrayBuffer, name: string): void => send({ type: 'loadElf', chipId, bytes, name });
+  /** `path`: the file on this computer, when the window knows it (`saveBoard` then refers to it). */
+  const loadElf = (chipId: string, bytes: ArrayBuffer, name: string, path?: string): void => send({ type: 'loadElf', chipId, bytes, name, ...(path ? { path } : {}) });
   const clearWarnings = (): void => send({ type: 'clearWarnings' });
   const setButton = (componentId: string, pressed: boolean): void => send({ type: 'setButton', componentId, pressed });
   const setAnalog = (componentId: string, volts: number): void => send({ type: 'setAnalog', componentId, volts });
   /** Another part for a chip (the board is built again with the same firmware, M23). */
   const setPart = (chipId: string, part: string): void => send({ type: 'setPart', chipId, part });
-  /** Ask for the board as a `board.json` (a `boardFile` event follows). */
-  const saveBoard = (): void => send({ type: 'saveBoard' });
+  /**
+   * Save the board as a `board.json`: the application asks where and the host writes it there with the firmware (`boardSaved`);
+   * a page in a browser downloads the text (`boardFile`).
+   */
+  const saveBoard = async (): Promise<void> => {
+    if (!inApplication()) return send({ type: 'saveBoard' });
+    const path = await window.emuHost!.saveBoardDialog(barText.saveBoard);
+    if (path !== null) send({ type: 'saveBoard', path });
+  };
   const setTouch = (componentId: string, touched: boolean): void => send({ type: 'setTouch', componentId, touched });
   const setDeviceValue = (componentId: string, name: string, value: number): void => send({ type: 'setDeviceValue', componentId, name, value });
   const setPin = (chipId: string, pin: string, drive: 'z' | '0' | '1'): void => send({ type: 'setPin', chipId, pin, drive });
@@ -221,7 +238,7 @@ export const useEmuStore = defineStore('emu', () => {
 
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
-    connected, pingsSent, pongCount, lastPong, status, board, lastError, boardGeneration, busy, waitingFor,
+    connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, busy, waitingFor,
     attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

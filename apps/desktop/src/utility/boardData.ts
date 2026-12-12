@@ -3,6 +3,19 @@
 import { Board, DEFAULT_PART, parseBoardJson, specToBoardConfig } from '@ch32v003/core';
 import type { BoardSpec } from '@ch32v003/core';
 
+/** A file of this computer the firmware of a chip came from: `bytes` is what was read from it, null when it could not be read. */
+export interface FirmwareFile {
+  readonly path: string;
+  readonly bytes: Uint8Array | null;
+}
+
+/** A board to be written as a `board.json`: each chip with firmware either has a file to refer to, or an image to be written beside the board file. */
+export interface BoardToSave {
+  /** The description of the board, without the firmware of the chips. */
+  readonly spec: BoardSpec;
+  readonly firmware: ReadonlyArray<{ readonly chipId: string } & ({ readonly file: string } | { readonly name: string; readonly bytes: Uint8Array })>;
+}
+
 export interface LoadedBoard {
   readonly board: Board;
   readonly spec: BoardSpec;
@@ -10,6 +23,10 @@ export interface LoadedBoard {
   readonly firmware: ReadonlyMap<string, string>;
   /** TCP ports of the GDB servers given by the file (the others get the default 3333 + index). */
   readonly gdbPorts: ReadonlyMap<string, number>;
+  /** The files the firmware came from, per chip id (none for a board given as data). */
+  readonly files?: ReadonlyMap<string, FirmwareFile>;
+  /** What could not be done when the board was opened (a firmware file that is missing); the board is open nevertheless. */
+  readonly problems?: readonly string[];
 }
 
 /** Build the board of `boardText` and load `firmware` into the chips; the application records the run for reverse debugging unless the file says otherwise (§7.4). */

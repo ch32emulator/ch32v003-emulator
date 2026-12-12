@@ -12,6 +12,8 @@ export interface SmokeResult {
   readonly ok: boolean;
   readonly detail: string;
 }
+/** renderer → main (invoke): ask the user where to save the board; the answer is the path, or null when cancelled. */
+export const BOARD_SAVE_DIALOG_CHANNEL = 'emu-board-save-dialog';
 /** renderer → main: open or focus the window of the panel of a chip. */
 export const DETACH_CHIP_CHANNEL = 'emu-detach-chip';
 /** main → renderer: the chips whose panel lives in a window of its own. */

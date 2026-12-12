@@ -50,7 +50,14 @@ export const barText = {
   themeTitle: 'Colours of the application: as the system has them, or always light or dark',
   themes: { system: 'system', light: 'light', dark: 'dark' },
   saveBoard: 'Save board…',
-  saveBoardTitle: 'Save the board as a board.json, with the parts chosen',
+  saveBoardTitle: 'Save the board as a board.json, with the parts chosen and the firmware of the chips',
+  boardSaved: (path: string, copied: number): string => `Board saved to ${path}${copied > 0 ? ` (${copied} firmware file${copied > 1 ? 's' : ''} written beside it)` : ''}`,
+} as const;
+
+/** Texts of the bar of a chip. */
+export const chipBarText = {
+  openElf: 'Open ELF…',
+  openElfTitle: (chipId: string): string => `Load a firmware (.elf) into chip ${chipId}`,
 } as const;
 
 /** Texts about the package of a chip and the electrical rule check (M20). */

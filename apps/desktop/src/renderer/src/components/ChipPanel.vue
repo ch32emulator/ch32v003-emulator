@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { partNames } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { chipControl } from '../lib/chipControl';
 import { inApplication } from '../lib/host';
-import { partText, timingText } from '../lib/strings';
+import { chipBarText, partText, timingText } from '../lib/strings';
 import ConsolePanel from './ConsolePanel.vue';
 import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
@@ -31,6 +31,17 @@ const app = inApplication();
 /** The parts the emulator knows (every family); a chip can be given another one (the board is built again with the same firmware, M23). */
 const parts = partNames();
 const onPart = (part: string): void => emu.setPart(props.chipId, part);
+/** Open ELF…: the button is in the bar of the chip that gets the firmware. */
+const elfInput = ref<HTMLInputElement | null>(null);
+async function onElf(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  // where the file is (the application only): `Save board…` then refers to it
+  const path = app ? window.emuHost!.pathForFile(file) : '';
+  emu.loadElf(props.chipId, await file.arrayBuffer(), file.name, path);
+  input.value = '';
+}
 /** Which timing table the chip counts with and where it comes from (§5.11.6). */
 const table = computed(() => {
   const t = view.value?.info?.timing;
@@ -65,7 +76,9 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
           {{ st ? st.state + (st.haltReason ? ` (${st.haltReason})` : '') : '–' }}
         </span>
         <span v-if="st?.heldBy" class="badge">held by {{ st.heldBy === 'gdb' ? 'GDB session' : 'UI' }}</span>
-        <span class="muted">{{ view?.info?.firmware ?? 'no firmware' }}</span>
+        <span class="muted" data-testid="firmware-name">{{ view?.info?.firmware ?? 'no firmware' }}</span>
+        <button type="button" class="secondary" :disabled="!emu.connected" data-testid="open-elf" :title="chipBarText.openElfTitle(chipId)" @click="elfInput?.click()">{{ chipBarText.openElf }}</button>
+        <input ref="elfInput" type="file" accept=".elf,application/x-elf" hidden data-testid="elf-input" @change="onElf" />
         <span v-if="view?.info" class="badge" :class="{ halted: table.warn }" :title="table.title" data-tour="timing-table" data-testid="timing-table">{{ table.label }}</span>
         <span v-if="view?.info?.flashModified" class="badge halted" title="The flash no longer holds the loaded ELF (a load from GDB, a debugger write): symbols and line information may not match the code">flash differs from ELF</span>
         <span v-if="app" class="badge" :title="view?.info?.gdbPort ? 'GDB server of this chip (target extended-remote)' : 'The GDB server is not listening (port taken?)'" data-testid="gdb-port">

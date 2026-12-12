@@ -37,7 +37,7 @@ const open = usePanelOpen('warnings');
     <table v-show="open" class="mono" data-testid="warnings">
       <tbody>
         <tr v-for="(w, i) in shown" :key="i" :data-warning="w.id">
-          <td v-if="isErc(w.id)" class="id" :title="ruleText(w.id)" data-tour="erc-warning" :data-tour-id="w.id">{{ w.id }}</td>
+          <td v-if="isErc(w.id)" class="id rule" :title="ruleText(w.id)" data-tour="erc-warning" :data-tour-id="w.id">{{ w.id }}</td>
           <td v-else class="id">{{ w.id }}</td>
           <td>{{ w.chipId ?? '' }}</td>
           <td>{{ w.pc !== undefined ? (w.pc >>> 0).toString(16).padStart(8, '0') : '' }}</td>
@@ -54,7 +54,9 @@ const open = usePanelOpen('warnings');
 .head { padding: 6px 10px; border-bottom: 1px solid var(--border); }
 table { width: 100%; border-collapse: collapse; }
 td { padding: 1px 8px; vertical-align: top; }
-.id { color: var(--warn); }
+.id { color: var(--warn); white-space: nowrap; }
+/* the id of an electrical rule has a description under the pointer: it has to look like it */
+.id.rule { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .count { color: var(--muted); text-align: right; }
 .pad { padding: 6px 10px; }
 .warn { max-height: 220px; overflow: auto; }

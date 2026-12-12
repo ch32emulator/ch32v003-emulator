@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Board, parseBoardJson, resolveTimingTables, specToBoardConfig } from '@ch32v003/core';
-import type { LoadedBoard } from './boardData';
+import type { FirmwareFile, LoadedBoard } from './boardData';
 
 export type { LoadedBoard } from './boardData';
 
@@ -14,13 +14,28 @@ export function loadBoardFile(file: string): LoadedBoard {
   // the application records the run for reverse debugging and the session file (§7.4) unless the file says otherwise
   const board = new Board(specToBoardConfig(spec, { reverse: true }));
   const firmware = new Map<string, string>();
+  const files = new Map<string, FirmwareFile>();
+  const problems: string[] = [];
   for (const chip of spec.chips) {
     if (chip.firmware === undefined) continue;
     const elf = path.resolve(dir, chip.firmware);
-    board.loadElf(chip.id, new Uint8Array(readFileSync(elf)));
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(readFileSync(elf));
+    } catch (e) {
+      // the board opens without it: its components and wiring are there, and the firmware can be chosen in the window
+      const why = (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'was not found' : `cannot be read (${e instanceof Error ? e.message : String(e)})`;
+      // the warning is part of the state of the board (and of a session file): it names the file as the board file does, not by its full path
+      board.chip(chip.id).warnings.warnLoad('W-ELF', `firmware "${chip.firmware}" of the board file ${why} (a path in board.json is relative to the board file): the chip has no firmware, load one with "Open ELF…" in its panel`, chip.id);
+      problems.push(`chip ${chip.id}: firmware ${elf} ${why}; the board is open without it`);
+      files.set(chip.id, { path: elf, bytes: null });
+      continue;
+    }
+    board.loadElf(chip.id, bytes);
     firmware.set(chip.id, path.basename(elf));
+    files.set(chip.id, { path: elf, bytes });
   }
   const gdbPorts = new Map<string, number>();
   for (const c of spec.chips) if (c.gdbPort !== undefined) gdbPorts.set(c.id, c.gdbPort);
-  return { board, spec, firmware, gdbPorts };
+  return { board, spec, firmware, gdbPorts, files, problems };
 }
