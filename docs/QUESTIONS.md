@@ -19,6 +19,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m24`)
 - **Kontext:** Kritérium M24 (`faze/F10`) chce test celého postupu s náhradním `minichlink` zelený na Linuxu **i ve Windows**. Na Linuxu je zelený (`apps/cli/test/calibrate.test.ts`, 2026-12-12). Windows tady k dispozici není a CI (`.github/workflows/ci.yml`, matice Ubuntu + Windows) běží až po pushnutí na GitHub.
 - **Možnosti:** (a) pustit ve Windows `pnpm install` a `pnpm --filter @ch32v003/cli test` (nebo pushnout na GitHub a podívat se na CI); (b) otagovat `m24` bez běhu ve Windows.
+- **Prověřeno čtením kódu (2026-12-12):** cesty přes `node:path` a `tmpdir()`, spouštění náhradního `minichlink` přes `process.execPath`, hledání `minichlink.exe`, `Path` i `PATH`, konce řádků (`.gitattributes` `eol=lf`, `\r` se z logu odstraňuje). Problém se nenašel; běh ve Windows to nenahrazuje. Kód pro test ve Windows je potřeba nejdřív přenést (na sdílení je jen `f9`).
 - **Doporučení:** (a).
 - **Blokuje:** tag `m24`.
 
@@ -31,7 +32,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 
 ### Q-021: Ruční ověření M23: díl v UI, smíšená deska, ERC v logu
-- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m23`)
+- **Stav:** zodpovězená 2026-12-12: zadavatel prošel body a v prvním kole nahlásil, že varování `W-ELF` se neukáže, uložená deska nenajde firmware, popis pravidla ERC se nedá najít a **Open ELF…** nepatří jasně k čipu. Opraveno (`acc9748`, `8315fbd`, `c7dacf8`, `50aa242`), po přezkoušení potvrdil, že je vše v pořádku; tag `m23` nastaven.
 - **Kontext:** Automaticky ověřeno: smíšená deska CH32V003 + CH32V006 (`mixed-board.test.ts`: `uart_ping` oběma směry, I2C master / slave oběma směry, kauzální = lockstep, zastavení v řezu, krok zpět, soubor relace), pravidla `ERC-005`…`ERC-008` (`erc-voltage.test.ts`, každé má test, který ho vyvolá, i test, který ne), `part-select.test.ts` (výběr dílu v okně a `board.json`), lekce 6 (`lessons.test.ts`), CLI přes dva díly nezávisle na `--jobs` (`cli.test.ts`), GDB k jádru V2C (`gdb-v2c.test.ts`: `mul` v disassembly i při `stepi`). Neověřeno: vzhled a srozumitelnost v Electronu, chování ovládacích prvků v okně.
 - **Postup:**
   0. `pnpm dev`, na výchozí desce (bez otevřeného příkladu) vyber v panelu čipu jiný díl (např. `CH32V006F8P7`): deska se postaví znovu bez chyby; **Save board…** ji uloží.

@@ -1,4 +1,6 @@
-# Předání práce (F10 naprogramovaná: M21 a M22 uzavřené; tag M23 čeká na ověření zadavatelem (Q-021), tag M24 na běh ve Windows (Q-023))
+# Předání práce (F10 naprogramovaná: M21, M22 a M23 uzavřené; tag M24 čeká na běh ve Windows (Q-023))
+
+Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
 Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); z F10 na sdílení zatím nic není (přenos jen na pokyn).
 
@@ -47,7 +49,7 @@ Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompa
 - **Smíšená deska:** `docs/boards/mixed-ping*.json` + generátor s `--param part=…`; testy `mixed-board`, `erc-voltage`, `gdb-v2c`, `cli.test.ts`.
 - **UI:** výběr dílu (`setPart`, `BoardHost.setPart` staví desku znovu z `BoardSpec`), **Save board…** (`saveBoard` → `boardFile`), lekce `06-mixed-board`, `Board.firmwareImage`.
 - **Po ručním ověření M23 (Q-021, 2026-12-12):** varování o tom, co se nahrálo (`WarningLog.warnLoad`, `atLoad`), jsou vidět bez spuštění desky; **Open ELF…** je v liště čipu; **Save board…** jde přes dialog a `utility/saveBoard.ts` (cesty k firmwaru relativně k novému místu, obrazy bez souboru do `<jméno>.firmware/`; odkud firmware je, drží `BoardController`); deska s chybějícím souborem firmwaru se otevře bez něj. Past: nový příkaz, který nahrává firmware, musí předat i cestu, jinak se při uložení obraz zkopíruje.
-- Ruční ověření zadavatelem **Q-021** blokuje tag `m23`.
+- Ruční ověření zadavatelem **Q-021** potvrzené 2026-12-12, tag `m23` nastaven.
 
 ## Pasti M23
 
