@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-023: Test `emu calibrate` ve Windows (kritérium M24)
-- **Stav:** čeká na ruční ověření zadavatelem (blokuje tag `m24`)
+- **Stav:** zodpovězená 2026-12-12: zadavatel pustil `pnpm --filter @ch32v003/cli test` na Windows 10 nad `573396f`; `calibrate.test.ts` prošel celý (18/18), tag `m24` je na tomto commitu. Jeden test mimo M24 spadl (`cli.test.ts`, zopakování neúspěšného běhu z `repeat.md`): příkaz měl zpětná lomítka. Opraveno v následujícím commitu, opravu je potřeba ve Windows ještě potvrdit.
 - **Kontext:** Kritérium M24 (`faze/F10`) chce test celého postupu s náhradním `minichlink` zelený na Linuxu **i ve Windows**. Na Linuxu je zelený (`apps/cli/test/calibrate.test.ts`, 2026-12-12). Windows tady k dispozici není a CI (`.github/workflows/ci.yml`, matice Ubuntu + Windows) běží až po pushnutí na GitHub.
 - **Možnosti:** (a) pustit ve Windows `pnpm install` a `pnpm --filter @ch32v003/cli test` (nebo pushnout na GitHub a podívat se na CI); (b) otagovat `m24` bez běhu ve Windows.
 - **Prověřeno čtením kódu (2026-12-12):** cesty přes `node:path` a `tmpdir()`, spouštění náhradního `minichlink` přes `process.execPath`, hledání `minichlink.exe`, `Path` i `PATH`, konce řádků (`.gitattributes` `eol=lf`, `\r` se z logu odstraňuje). Problém se nenašel; běh ve Windows to nenahrazuje. Zadavatel 2026-12-12: otestuje na Windows 10; `f10` je přenesená na sdílení, čeká se na výsledek.

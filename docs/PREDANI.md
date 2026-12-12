@@ -1,6 +1,10 @@
-# Předání práce (F10 naprogramovaná: M21, M22 a M23 uzavřené; tag M24 čeká na běh ve Windows (Q-023))
+# Předání práce (F10 uzavřená: tagy `m21`–`m24`; další práce čeká na souhlas zadavatele)
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
+
+## Windows (2026-12-12)
+
+Sdílení je místní složka zadavatelova počítače s Windows 10 (`E:\NET\a\vyvoj\ch32v003`); `pnpm install` a testy tam jdou spustit přímo v ní (na Linuxu přes SMB ne). První běh testů `apps/cli` ve Windows našel v `repeat.md` příkaz se zpětnými lomítky, opraveno. Ostatní balíčky ve Windows neběžely a CI nikdy neběželo.
 
 ## Hardware je k dispozici (2026-12-12)
 
@@ -8,7 +12,7 @@ Zadavatel dostal **dvě vývojářské desky s CH32V003 a dva programátory**. T
 
 - [CALIBRATION.md](CALIBRATION.md) (postup, `emu calibrate`), [QUESTIONS.md](QUESTIONS.md) položky „čeká na měření zadavatelem“ (hlavně Q-002, Q-008, Q-022), `faze/F7-kalibrace.md` (**M16**; po dodání protokolů se zařadí podle ZADANI.md §14, rozpracovaný milník se nejdřív dokončí). Čip CH32V00x zadavatel nemá, Q-020 dál čeká.
 - Model ani dodávanou tabulku časování neměnit bez souhlasu zadavatele (§5.11.4).
-- **Souběh:** tag `m24` čeká na výsledek testu ve Windows (Q-023), který patří do původního vlákna. Obě vlákna sdílejí klon `~/ch32v003`; než v něm začnete měnit soubory, zkontrolujte `git status` a větev.
+- **Souběh:** obě vlákna sdílejí klon `~/ch32v003`; než v něm začnete měnit soubory, zkontrolujte `git status` a větev.
 
 Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); F10 je od 2026-12-12 také na sdílení (větev `f10`, tagy `m21`–`m23`; na sdílení je rozevřená `f10`), pracuje se dál v lokálním klonu, další přenosy jen na pokyn.
 
