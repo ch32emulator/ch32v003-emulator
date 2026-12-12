@@ -32,7 +32,7 @@ if (args.includes('--facts')) {
   const skeleton = {
     formatVersion: 1,
     family,
-    core: { name: todo, isa: { base: base.slice(0, 5), extensions: [...base.slice(5), ...exts] }, misa: todo, marchid: todo, ref: 'ch32fun.mk -march' },
+    core: { name: todo, isa: { base: base.slice(0, 5), extensions: [...base.slice(5), ...exts] }, misa: todo, marchid: todo, mimpid: todo, ref: 'ch32fun.mk -march' },
     memory: {
       flash: { base: hex(facts.bases.FLASH), alias: hex(facts.memory.flash.origin), size: facts.memory.flash.size, pageSize: todo, sectorSize: todo, ref: 'ch32fun.ld' },
       sram: { base: hex(facts.memory.ram.origin), size: facts.memory.ram.size, ref: 'ch32fun.ld' },

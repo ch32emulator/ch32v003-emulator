@@ -13,7 +13,8 @@
     },
     "misa": "0x40801014",
     "marchid": "0xdc68d843",
-    "ref": "RM CH32V00x overview (RV32EmC, the \"m\" is the multiplication subset); ch32fun.mk:70-81 (-march=rv32ec_zmmul); QingKe V2 manual chapter 7 (marchid: version code C = 3, misa bit 12 = M); XW as on the V2A: A-023; misa / marchid derived: A-050"
+    "mimpid": "0xdc688001",
+    "ref": "RM CH32V00x overview (RV32EmC, the \"m\" is the multiplication subset); ch32fun.mk:70-81 (-march=rv32ec_zmmul); QingKe V2 manual chapter 7 (marchid: version code C = 3, misa bit 12 = M); XW as on the V2A: A-023; misa / marchid derived, mimpid as on the V2A: A-050"
   },
   "memory": {
     "flash": {

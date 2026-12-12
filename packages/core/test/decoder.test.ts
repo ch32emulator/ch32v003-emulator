@@ -83,7 +83,7 @@ describe('decoder: illegal and reserved encodings (ZADANI.md §5.6)', () => {
     expect(d.len).toBe(2);
   });
 
-  it('keeps the raw bits in imm (mtval)', () => {
+  it('keeps the raw bits in imm (faultValue)', () => {
     const d = illegal32(0xffffffff);
     expect(d.op).toBe(Op.ILLEGAL);
     expect(d.imm >>> 0).toBe(0xffffffff);
@@ -123,8 +123,10 @@ describe('decoder: illegal and reserved encodings (ZADANI.md §5.6)', () => {
     expect(illegal32(0x0000007f).op).toBe(Op.ILLEGAL); // 64-bit+ encoding space
   });
 
-  it('fence.i is illegal (no Zifencei, A-003)', () => {
-    expect(illegal32(0x0000100f).op).toBe(Op.ILLEGAL);
+  it('fence.i does nothing, whatever its reserved fields hold; the other funct3 of MISC-MEM are illegal (A-003, HWCHECK.MISCMEM)', () => {
+    expect(illegal32(0x0000100f).op).toBe(Op.FENCE);
+    expect(illegal32(0x0015950f)).toMatchObject({ op: Op.FENCE, rd: 0, rs1: 0 });
+    for (let f3 = 2; f3 < 8; f3++) expect(illegal32(0x0f | (f3 << 12)).op).toBe(Op.ILLEGAL);
   });
 
   it('shifts with shamt[5] = 1 are illegal on RV32 (A-003)', () => {

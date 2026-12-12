@@ -302,10 +302,13 @@ s2_h_frame:
 	mret
 
 # handler of IRQ 20 that does NOT acknowledge: counts its entries in s2_count; at the 5th it switches INTENR off so that
-# an interrupt that is requested again and again cannot starve the main program. On the real CH32V003 that is not
-# enough to stop the requests, so at the 10th it clears INTFR too (the count then says which of the two it took).
+# an interrupt that is requested again and again cannot starve the main program, at the 10th it clears INTFR too (the count
+# says which of the two stopped the requests). Both handlers run without HPE, so they save what they use.
 	.global s2_h_noack_exti
 s2_h_noack_exti:
+	addi  sp, sp, -16
+	sw    t0, 0(sp)
+	sw    t1, 4(sp)
 	la    t1, s2_count
 	lw    t0, 0(t1)
 	addi  t0, t0, 1
@@ -321,10 +324,16 @@ s2_h_noack_exti:
 	addi  t1, t1, 0x400
 	li    t0, 0x3ff
 	sw    t0, 0x14(t1)              # EXTI->INTFR: acknowledge all lines
-1:	mret
+1:	lw    t0, 0(sp)
+	lw    t1, 4(sp)
+	addi  sp, sp, 16
+	mret
 # handler of IRQ 14 that does NOT clear SWIE: counts its entries in s2_count; at the 5th it clears SWIE
 	.global s2_h_noack_sw
 s2_h_noack_sw:
+	addi  sp, sp, -16
+	sw    t0, 0(sp)
+	sw    t1, 4(sp)
 	la    t1, s2_count
 	lw    t0, 0(t1)
 	addi  t0, t0, 1
@@ -333,7 +342,163 @@ s2_h_noack_sw:
 	blt   t0, t1, 1f
 	lui   t1, 0xE000F
 	sw    zero, 0(t1)               # SysTick->CTLR = 0
-1:	mret
+1:	lw    t0, 0(sp)
+	lw    t1, 4(sp)
+	addi  sp, sp, 16
+	mret
+
+# ---- HWCHECK.NEST_MEPC: what happens to mepc / mcause / mstatus of an interrupt when something nests inside it.
+# s2_nf: [0] mepc [1] mcause [2] mstatus of the outer handler on entry, [3..5] the same after the nested one returned,
+#        [6] sp on entry of the nested handler [7] word at sp+0 [8] word at sp+4 [9] mepc [10] mcause [11] mstatus there,
+#        [12] sp of the outer handler when the nested one was triggered, [13] 0: nest IRQ 12, 1: nest an `ecall`, 2: IRQ 12 and an `ecall` in it,
+#        [14] mepc [15] mcause of IRQ 12 before that `ecall`, [16], [17] after it
+# The handlers save every register they use and the outer one restores mepc itself, so they return in every mode.
+	.global s2_h_nf_outer
+s2_h_nf_outer:
+	addi  sp, sp, -16
+	sw    t0, 0(sp)
+	sw    t1, 4(sp)
+	sw    t2, 8(sp)
+	lui   t0, 0xE000F
+	sw    zero, 0(t0)               # SWIE off
+	la    t2, s2_nf
+	csrr  t1, mepc
+	sw    t1, 0(t2)
+	csrr  t1, mcause
+	sw    t1, 4(t2)
+	csrr  t1, mstatus
+	sw    t1, 8(t2)
+	sw    sp, 48(t2)
+	li    t1, 0x5a5a5a5a            # mark the two words of the frame the manual does not describe
+	sw    t1, -44(sp)
+	sw    t1, -48(sp)
+	lw    t1, 52(t2)
+	addi  t1, t1, -1
+	beqz  t1, 2f
+	lui   t0, 0xE000E
+	addi  t0, t0, 0x200
+	li    t1, 0x1000
+	sw    t1, 0(t0)                 # PFIC->IPSR: IRQ 12
+	j     3f
+2:	ecall
+3:	nop
+	nop
+	nop
+	nop
+	csrr  t1, mepc
+	sw    t1, 12(t2)
+	csrr  t1, mcause
+	sw    t1, 16(t2)
+	csrr  t1, mstatus
+	sw    t1, 20(t2)
+	lw    t1, 0(t2)
+	csrw  mepc, t1
+	lw    t0, 0(sp)
+	lw    t1, 4(sp)
+	lw    t2, 8(sp)
+	addi  sp, sp, 16
+	mret
+
+# the nested handler: IRQ 12 through VTF, and the exceptions `ecall` (11) and illegal instruction (2), which are skipped
+	.global HardFault_Handler
+	.global s2_h_nf_inner
+HardFault_Handler:
+s2_h_nf_inner:
+	addi  sp, sp, -16
+	sw    t1, 0(sp)
+	sw    t2, 4(sp)
+	la    t2, s2_nf
+	addi  t1, sp, 16
+	sw    t1, 24(t2)
+	lw    t1, 16(sp)
+	sw    t1, 28(t2)
+	lw    t1, 20(sp)
+	sw    t1, 32(t2)
+	csrr  t1, mstatus
+	sw    t1, 44(t2)
+	csrr  t1, mepc
+	sw    t1, 36(t2)
+	csrr  t1, mcause
+	sw    t1, 40(t2)
+	bltz  t1, 1f                    # an interrupt
+	addi  t1, t1, -11
+	beqz  t1, 2f
+	addi  t1, t1, 9
+9:	bnez  t1, 9b                    # any other exception: stop here
+2:	csrr  t1, mepc
+	addi  t1, t1, 4
+	csrw  mepc, t1
+	j     4f
+1:	lw    t1, 52(t2)                # mode 2: an `ecall` nests in the nested interrupt (third level)
+	addi  t1, t1, -2
+	bnez  t1, 4f
+	csrr  t1, mepc
+	sw    t1, 56(t2)
+	csrr  t1, mcause
+	sw    t1, 60(t2)
+	ecall
+	csrr  t1, mepc
+	sw    t1, 64(t2)
+	csrr  t1, mcause
+	sw    t1, 68(t2)
+	lw    t1, 56(t2)
+	csrw  mepc, t1
+4:	lw    t1, 0(sp)
+	lw    t2, 4(sp)
+	addi  sp, sp, 16
+	mret
+
+# uint32_t s2_ecall_top(void): an `ecall` outside of any handler; returns sp at that point
+	.global s2_ecall_top
+s2_ecall_top:
+	li    a0, 0x5a5a5a5a
+	sw    a0, -44(sp)
+	sw    a0, -48(sp)
+	li    a0, 0x1230                # what do mepc and mcause read after the return to the main program?
+	csrw  mepc, a0
+	li    a0, 7
+	csrw  mcause, a0
+	ecall
+	la    a1, s2_nf
+	csrr  a0, mepc
+	sw    a0, 12(a1)
+	csrr  a0, mcause
+	sw    a0, 16(a1)
+	mv    a0, sp
+	ret
+# uint32_t s2_mtval(uint32_t write): write mtval, return what it reads
+	.global s2_mtval
+s2_mtval:
+	csrw  0x343, a0
+	csrr  a0, 0x343
+	ret
+# uint32_t s2_mtvec(uint32_t write): write mtvec, return what it reads, restore it
+	.global s2_mtvec
+s2_mtvec:
+	csrr  a1, mtvec
+	csrw  mtvec, a0
+	csrr  a0, mtvec
+	csrw  mtvec, a1
+	ret
+# MISC-MEM encodings: fence.i, fence.i with its reserved fields set, funct3 2 … 7
+	.global s2_miscmem
+s2_miscmem:
+	.word 0x0000100f
+	ret
+	.word 0x0015950f
+	ret
+	.word 0x0000200f
+	ret
+	.word 0x0000300f
+	ret
+	.word 0x0000400f
+	ret
+	.word 0x0000500f
+	ret
+	.word 0x0000600f
+	ret
+	.word 0x0000700f
+	ret
 
 # uint32_t s2_frame_test(uint32_t *frame): known register values, software interrupt (IRQ 14 through VTF channel 0)
 	.global s2_frame_test

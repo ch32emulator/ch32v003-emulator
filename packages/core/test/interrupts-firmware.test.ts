@@ -55,7 +55,7 @@ describe('firmware/hpe_test: HPE and nesting (ZADANI.md §5.9)', () => {
     const fb = firmwareBoard(['hpe_test.elf']);
     fb.board.runUntilTime(60 * MS);
     const text = fb.text();
-    expect(text).toContain('hpe_test intsyscr=b\n'); // ch32fun with FUNCONF_ENABLE_HPE: HWSTKEN | INESTEN | bit 3 (A-004)
+    expect(text).toContain('hpe_test intsyscr=3\n'); // ch32fun with FUNCONF_ENABLE_HPE writes 0x0b; bit 3 does not exist (A-004)
     expect(text).toContain('regs bad=0\n'); // x1, x5–x7, x10–x15 restored through two nested levels
     expect(text).toContain('A: 1 2 3\n'); // SysTick (prio 0) preempts SW (0x80): inner runs between start and end of the outer
     expect(text).toContain('B: 1 3 2\n'); // same preemption bit: no preemption

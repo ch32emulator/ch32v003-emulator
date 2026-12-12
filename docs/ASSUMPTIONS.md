@@ -20,28 +20,28 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Každý load/store s adresou nezarovnanou na šířku přístupu vyvolá výjimku 4 / 6, `mtval` = adresa, `mepc` = PC instrukce, bez zápisu do `rd` a bez zápisu do paměti.
 - **Zdroj nejistoty:** Manuál (výjimky), RISC-V Privileged spec; chování HW nezdokumentováno.
 - **Ověření na HW:** `HWCHECK.MISALIGNED` (lw/lh/sw/sh na adrese +1).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** potvrzeno: výjimka 4 / 6, `mepc` = PC instrukce (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`); `mtval` viz A-002.
 
 ### A-002: Obsah `mtval`
 - **Popis:** Manuál `mtval` (0x343) vůbec nepopisuje, ale ch32fun ho čte v crash handleru (`ch32fun.c:843`).
-- **Zvolené chování:** Standardní RISC-V sémantika: u nezarovnaného přístupu a access fault adresa přístupu, u illegal instruction bity instrukce (16bitová zero-extended), u ecall/ebreak 0, u instruction access fault adresa nedostupné části instrukce.
+- **Zvolené chování:** `mtval` se čte vždy 0 a zápis se ignoruje. Adresu přístupu nebo bity instrukce si emulátor pamatuje jen pro ladicí API (`Cpu.faultValue`), firmware je nevidí. Crash handler ch32fun proto v emulátoru i na čipu vypíše `mtval` 0.
 - **Zdroj nejistoty:** RISC-V Privileged spec; ch32fun.
 - **Ověření na HW:** `HWCHECK.MTVAL`, `HWCHECK.MISALIGNED`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** **vyvráceno a opraveno** (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): původně standardní sémantika RISC-V; na čipu 0 po všech výjimkách i po zápisu (`HWCHECK.MTVAL_WRITE`, jeden kus).
 
 ### A-003: Neznámé CSR, `fence.i`, posuny s `shamt[5]=1`
 - **Popis:** Manuál nepopisuje chování nedefinovaných CSR; jádro nemá Zifencei; RVC spec označuje `c.slli/c.srli/c.srai` a `slli/srli/srai` se `shamt[5]=1` na RV32 za vyhrazené.
-- **Zvolené chování:** Neznámé CSR: tolerantně čtení 0, zápis ignorován (varování A-003), přísně výjimka 2. Zápis do read-only CSR (`marchid`, …): tolerantně ignorován s varováním, přísně výjimka 2. `fence.i` a posuny se `shamt[5]=1`: výjimka 2.
+- **Zvolené chování:** Neznámé CSR: tolerantně čtení 0, zápis ignorován (varování A-003), přísně výjimka 2. Zápis do read-only CSR (`marchid`, …): tolerantně ignorován s varováním, přísně výjimka 2. `fence.i` nedělá nic (rezervovaná pole se ignorují), ostatní `funct3` MISC-MEM a posuny se `shamt[5]=1`: výjimka 2.
 - **Zdroj nejistoty:** RISC-V Unprivileged + Privileged spec (Zicsr pravidla), QingKe manuál.
 - **Ověření na HW:** `HWCHECK.ILLEGAL` (csr 0x123, fence.i, c.slli/srli/srai, mul, addi x16), `HWCHECK.CSRDUMP`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** **`fence.i` vyvráceno a opraveno** (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): na čipu projde jako prázdná instrukce. Potvrzeno: neznámé CSR se čtou 0 bez výjimky (4096 z 4096 čitelných), posuny a `mul` jsou nelegální, `funct3` 2–7 také (`HWCHECK.MISCMEM`, jeden kus). CSR 0x7C0 (`DBGMCU_CR`) má na čipu po startu 0x300, emulátor 0; může to nastavovat programátor, neměněno.
 
 ### A-004: INTSYSCR bit 3
 - **Popis:** Manuál (kap. 3.2) označuje bity 31:3 za rezervované (MRO), ale ch32fun při `FUNCONF_ENABLE_HPE` zapisuje `0x0b` (`ch32fun.c:1149–1150`), tj. i bit 3.
-- **Zvolené chování:** Bity 3:0 se ukládají a čtou zpět, bit 3 nemá účinek; bity 31:4 se čtou jako 0.
+- **Zvolené chování:** Existují jen bity 2:0; bit 3 a vyšší se čtou 0 a nemají účinek (ch32fun zapisuje 0x0B, přečte se 0x03).
 - **Zdroj nejistoty:** QingKe manuál kap. 3.2; ch32fun.
 - **Ověření na HW:** `HWCHECK.INTSYSCR`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** **vyvráceno a opraveno** (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): původně se ukládal i bit 3.
 
 ### A-005: Struktura a hodnoty modelu časování; viditelnost zápisu do RAM pro fetch
 - **Popis:** Manuál uvádí jen dvoustupňovou pipeline a statickou predikci skoků, žádné počty taktů. Model je řízený tabulkou `ch32v003.timing.json`, struktura v kódu (ZADANI.md §5.11); každá hodnota má `source` (`measured`/`published`/`estimate`) a `ref`. Zápis do SRAM je pro fetch viditelný hned u další instrukce (reálné jádro může mít předvýběr; `examples/self_modify_code` proto používá `fence`).
@@ -56,42 +56,42 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Emulátor je dělá přesné: `mepc` = PC load/store instrukce, instrukce se nedokončí (žádný zápis do `rd`).
 - **Zdroj nejistoty:** QingKe manuál kap. 2.1.
 - **Ověření na HW:** `HWCHECK.UNMAPPED` (mepc, zda se `a0` změnilo).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** částečně (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): `lw` a `sw` na 0x50000000 výjimku na čipu nevyvolaly (čte se 0), takže přesnost access faultu nešlo ověřit; tolerantní režim (A-008) se chová stejně jako čip.
 
 ### A-007: `mimpid`, `mvendorid`, `mhartid`
 - **Popis:** Manuál uvádí u `mimpid` jen rozložení polí (tab. 7-4); `mvendorid` a `mhartid` nezmiňuje. Pozor: reset hodnoty polí z tab. 7-4 by daly `0xDC688001` (viz Q-001).
-- **Zvolené chování:** Všechny tři se čtou jako 0 (zadání §5.8). Zápis je ignorován (tolerantně) nebo výjimka 2 (přísně).
+- **Zvolené chování:** `mimpid` = 0xDC688001 (reset hodnoty polí z tab. 7-4, hodnota je v popisu čipu `core.mimpid`), `mvendorid` a `mhartid` = 0. Zápis je ignorován (tolerantně) nebo výjimka 2 (přísně).
 - **Zdroj nejistoty:** QingKe manuál kap. 7.2.
 - **Ověření na HW:** `HWCHECK.IDREGS`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** **`mimpid` vyvráceno a opraveno** (dřív 0, Q-001), ostatní potvrzeno (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`).
 
 ### A-021: `mtvec`: nezarovnaná báze, výklad MODE1 a vztah k VTF
 - **Popis:** Manuál požaduje zarovnání báze na 1 KB, v kap. 2.2 a 3.2 popisuje MODE0/MODE1 nekonzistentně. `examples/vector_free_table_irq` zarovnává obsluhu na 1 KB jen u přímého zápisu `mtvec`, ne u VTF („Alignment only needed on direct MTVEC writing, not VFT“).
-- **Zvolené chování:** Platí výklad ze ZADANI.md §5.9 bod 6 (odpovídá ch32fun, `mtvec = InterruptVector | 3`): MODE0 = 0 jednotný vstup na základně; MODE0 = 1 položka `báze + 4n`, MODE1 = 1 absolutní adresa (bit 0 se ignoruje), MODE1 = 0 instrukce (skočí se na ni). Báze s nenulovými bity 9:2 se použije tak, jak je, a vznikne varování A-021. **VTF (M6) je nezávislé na `mtvec`**: kanál se zapnutým bitem 0 a odpovídajícím číslem v `VTFIDR` skáče přímo na svou adresu (i při `mtvec = 0` jako ve variantě `vector_free_table_irq_vtf`); synchronní výjimky VTF nepoužívají. Na skutečném čipu může jádro spodní bity báze maskovat; emulátor ne.
+- **Zvolené chování:** Platí výklad ze ZADANI.md §5.9 bod 6 (odpovídá ch32fun, `mtvec = InterruptVector | 3`): MODE0 = 0 jednotný vstup na základně; MODE0 = 1 položka `báze + 4n`, MODE1 = 1 absolutní adresa (bit 0 se ignoruje), MODE1 = 0 instrukce (skočí se na ni). Bity 9:2 báze se při zápisu zahodí a vznikne varování A-021. **VTF (M6) je nezávislé na `mtvec`**: kanál se zapnutým bitem 0 a odpovídajícím číslem v `VTFIDR` skáče přímo na svou adresu (i při `mtvec = 0` jako ve variantě `vector_free_table_irq_vtf`); synchronní výjimky VTF nepoužívají.
 - **Zdroj nejistoty:** QingKe manuál kap. 2.2, 3.2, 3.5; ch32fun.c:1157–1158; `examples/vector_free_table_irq`.
 - **Ověření na HW:** `HWCHECK.MTVEC` (stage 1), `CAL IRQ.SW.{TABLE_ABS,TABLE_INSN,DIRECT,VTF}.*` (stage 2: všechny způsoby vstupu na čipu).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** **nezarovnaná báze vyvrácena a opravena** (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): bity 9:2 na čipu neexistují (zápis 0x103 se přečte 0x003, 0xFFFFFFFF jako 0xFFFFFC03; `HWCHECK.MTVEC_MASK`, jeden kus). Všechny čtyři způsoby vstupu (`IRQ.SW.*`) na čipu fungují podle výkladu ze zadání.
 
 ### A-022: Debug CSR (`dcsr`, `dpc`, `dscratch0/1`) z M-módu
 - **Popis:** Manuál je označuje DRW (jen debug režim).
 - **Zvolené chování:** Tolerantně úložiště + varování A-022, přísně výjimka 2.
 - **Zdroj nejistoty:** QingKe manuál tab. 7-1.
 - **Ověření na HW:** `HWCHECK.DEBUGCSR`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** částečně (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): `dcsr` 0x400000C3, zápis z M-módu nemá účinek; `dpc`, `dscratch0/1` se uloží (`dpc` bez bitu 0). Emulátor ukládá i `dcsr`. Obsah je ovlivněný připojeným programátorem, proto neměněno.
 
 ### A-023: Kódování a sémantika XW
 - **Popis:** 8 komprimovaných load/store instrukcí rozšíření XW (`Xwchc`) není v manuálu WCH, kódování pochází z LLVM (`RISCVInstrInfoXwch.td`, commit `3c5f929ad093`) a potvrzují ho měření CaiB (`NewInstructionNotes.md`). Dekodér je dekóduje vždy (sloty `c.fld/c.fsd/c.fldsp/c.fsdsp` a rezervovaný funct3 = 100 v kvadrantu 0 s bity 12:11 = 00).
 - **Zvolené chování:** Rozbalení na standardní `lbu`/`lhu`/`sb`/`sh` (relativně k registru nebo `sp`); ostatní kódování ve slotu stack-skupiny jsou rezervovaná (výjimka 2).
 - **Zdroj nejistoty:** LLVM, CaiB; ověřeno proti `llvm-mc` (24 vektorů v `packages/core/test/vectors/decoder.json`).
 - **Ověření na HW:** `HWCHECK.XW` (8 instrukcí na čipu).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** potvrzeno: všech 8 instrukcí (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`).
 
 ### A-029: `mret` nastaví MPIE = 1
 - **Popis:** Manuál říká jen, že se po `mret` obnoví MIE z MPIE a MPOP z MPPOP.
 - **Zvolené chování:** Standardní RISC-V chování: MPIE ← 1 (po `mret` čte `mstatus` s MPIE = 1).
 - **Zdroj nejistoty:** RISC-V Privileged spec.
 - **Ověření na HW:** `HWCHECK.MRET`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** potvrzeno: 0x1888 po `mret` s 0x1880 (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`).
 
 ### A-030: Fetch z nespustitelné adresy
 - **Popis:** Manuál (tab. 2-1) uvádí výjimku 1 (fetch command access error), nepopisuje podmínky.
@@ -112,7 +112,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Tolerantně čtení vrátí 0, zápis se ignoruje a vznikne varování `A-008` (deduplikované). Přísně nastane přesný access fault 5 / 7 s adresou v `mtval` (A-006). Zápis CPU do flash bez řadiče FLASH se chová stejně (varování `W-FLASHWRITE`).
 - **Zdroj nejistoty:** QingKe manuál kap. 2.1 (tab. 2-1).
 - **Ověření na HW:** `HWCHECK.UNMAPPED` (`lw` / `sw` na `0x50000000`).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** potvrzeno pro 0x50000000: čtení 0, zápis bez účinku, bez výjimky (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`).
 
 ### A-013: Rozlišení času desky, zaokrouhlení, pořadí událostí (návrh)
 - **Popis:** Čas desky je celé číslo v nanosekundách (`number`, rozsah 2⁵³ ns ≈ 104 dní). Převod taktů na čas je po částech lineární (úsek na každou frekvenci HCLK), `timeOf(c) = startTimeNs + floor((c − startCycle) × 10⁹ / freqHz)` počítané přesně bez `BigInt` (zbytek + dělení po třech číslicích základu 1000). `firstCycleAtOrAfter(t)` je definovaná výhradně přes `timeOf`.
@@ -154,7 +154,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Platí hodnota ze zadání (`RCC_CFGR0_RESET = 0x20` v `rcc.ts`) a testy HCLK 8 MHz po resetu. Změna je jedna konstanta.
 - **Zdroj nejistoty:** rozpor zadání × TRM/datasheet (zrcadlo TRM V1.3: github.com/wuxx/nanoCH32V003/doc/CH32V003RM_EN.PDF).
 - **Ověření na HW:** `HWCHECK.RESET_STATE` (kalibrační firmware zachytí `RCC_CTLR`, `RCC_CFGR0`, `RCC_RSTSCKR` na první instrukci po resetu).
-- **Výsledek ověření:** neověřeno (do M16, ale lze dříve z měření etapy 1)
+- **Výsledek ověření:** potvrzeno `RCC_CFGR0` = 0x20 po softwarovém resetu (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`); po zapnutí napájení zatím nezměřeno.
 
 ### A-032: Sémantika SysTick
 - **Popis:** TRM (kap. 6.5.4) popisuje registry `CTLR`, `SR`, `CNT`, `CMP`, nepopisuje přesně periodu při `STRE`, fázi děličky /8 ani okamžik nastavení `CNTIF`.
@@ -237,24 +237,24 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 
 ### A-034: Rámec HPE (hardwarový prologue/epilogue) a zachování `mepc`
 - **Popis:** Manuál (kap. 3.4, tab. 3-3) uvádí uložení x1, x5, x6, x7, x10–x15 na `N−4 … N−40` a `SP = N−48`, ne obsah slov `N−44` a `N−48` ani to, co chrání `mepc` při vnoření (obsluhy s „WCH-Interrupt-fast“ nesou jen `mret`, vnoření ale funguje).
-- **Zvolené chování:** HPE (INTSYSCR.HWSTKEN) se uplatní u **přerušení**, ne u synchronních výjimek. Při vstupu se do `N−44` uloží předchozí `mepc` (adresa návratu přerušené obsluhy), `N−48` zůstane nedotčeno; `mret` registry obnoví, přečte `mepc` z rámce **až po** skoku na (starý) `mepc` a přičte 48 k SP. Bez HPE (jen INESTEN) hardware `mepc` při vnoření **nechrání**: software ho musí uložit (jako u GCC `interrupt`). Příznak vyhození rámce je MPOP (`mstatus` bit 23), MPPOP (bit 24) ho při vnoření drží.
+- **Zvolené chování:** HPE (`INTSYSCR.HWSTKEN`) se uplatní u **přerušení i u synchronních výjimek**; slova `N−44` a `N−48` zůstanou nedotčená. Příznak vyhození rámce je MPOP (`mstatus` bit 23), MPPOP (bit 24) ho při vnoření drží. **`mepc` a `mcause` při vnoření chrání jádro samo, s HPE i bez něj:** má jednu skrytou kopii. Vstup uvnitř obsluhy do ní uloží hodnoty přerušené obsluhy, `mret` zpět do obsluhy je vrátí. Třetí úroveň kopii přepíše, takže první obsluha přijde o svou návratovou adresu. Po návratu do hlavního programu zůstávají v CSR hodnoty poslední výjimky nebo přerušení.
 - **Zdroj nejistoty:** QingKe manuál kap. 3.4, 2.2; ch32fun issue #90 (HPE nezachovává s0/s1); `firmware/hpe_test`.
-- **Ověření na HW:** `HWCHECK.HPE_FRAME` (`firmware/calibration2`: 12 slov od SP po vstupu), `HWCHECK.NEST`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Ověření na HW:** `HWCHECK.HPE_FRAME` (`firmware/calibration2`: 12 slov od SP po vstupu), `HWCHECK.NEST`, `HWCHECK.NEST_MEPC`, `HWCHECK.ECALL_HPE`.
+- **Výsledek ověření:** **vyvráceno a opraveno** (2026-12-12, jeden kus CH32V003, etapa 2 verze 2.1.0, `docs/MERENI-2026-12-12.md`): dřív emulátor ukládal `mepc` do `N−44`, bez HPE ho nechránil a výjimky do zásobníku neukládal. `HWCHECK.NEST_MEPC`, `.ECALL_HPE`, `.HPE_FRAME` (rámec na obou kusech). Tři úrovně s HPE čip shodí (MPOP / MPPOP drží jen dvě).
 
 ### A-035: Priority, práh a vnořování přerušení
 - **Popis:** Manuál (kap. 3.1 IPRIOR/ITHRESDR, 3.3) říká: bity 7:6 priorita (menší = naléhavější), při vnořování je bit 7 bit preempce, maximálně 2 úrovně, MIE se nemaže před poslední úrovní; práh blokuje priority ≥ ITHRESDR (0 = bez prahu). Nepopisuje chování bez INESTEN při softwarově povoleném MIE, výjimky jako úrovně a pořadí NMI/EXC.
 - **Zvolené chování:** Z čekajících povolených přerušení se vybírá nejmenší `(priorita[7:6], číslo)`; NMI (2) a EXC (3) mají pevné priority −2 a −1, jsou nad všemi a práh se jich netýká. Vnořování jen při INESTEN = 1, nejvýš 2 úrovně (synchronní výjimka v obsluze se počítá jako úroveň) a jen přerušení s **menším bitem 7** než vnitřní obsluha (se stejným bitem 7, i s menší hodnotou bitu 6, se čeká na `mret`). Bez INESTEN nepřeruší nic, ani při softwarově povoleném MIE. MIE se při vstupu nemaže na 1. úrovni (INESTEN), na 2. úrovni (poslední) ano. Řetězení („tail-chaining“) a pozdní příchod (manuál 3.6) se nemodelují (jen stav je shodný, ne takty a hodnoty nezálohovaných registrů).
 - **Zdroj nejistoty:** QingKe manuál kap. 3.1, 3.3, 3.6.
 - **Ověření na HW:** `HWCHECK.NEST` (varianty A, B, C v `firmware/calibration2`).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** potvrzeno ve variantách A, B, C (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`) a všechny čtyři případy `firmware/hpe_test` (jeden kus). ITHRESDR jen v jednom případu `hpe_test`.
 
 ### A-036: EXTI: příznaky, události a úroveň požadavku
 - **Popis:** TRM kap. 6.4 popisuje blokové schéma a kroky použití; neříká, zda hrana nastaví `INTFR` i při zakázaném přerušení, co dělá `EVENR` s příznakem, jak se chová `SWIEVR` po vymazání příznaku a zda je požadavek do PFIC úrovňový.
-- **Zvolené chování:** Hrana (vybraná `RTENR`/`FTENR`) nastaví `INTFR[x]` jen při `INTENR[x] = 1`; s `EVENR[x] = 1` vyvolá událost pro WFE (bez příznaku). `SWIEVR` 0 → 1 se chová jako hrana (příznak jen s `INTENR`); zápis 1 do `INTFR` maže příznak i odpovídající bit `SWIEVR`. Požadavek na PFIC (IRQ 20, linky 8 a 9: IRQ 17 a 21) je úrovňový: `INTFR ∧ INTENR`; nevymazaný příznak ho po `mret` vyvolá znovu. Zapnutí linky nevyvolá falešnou hranu (základem je úroveň sítě před zápisem). Linky 8 a 9 (PVD, AWU) mají zdroje až v M14. Zápis `SWIE` v SysTick CTLR je také úroveň (manuál 4.2): obsluha musí `SWIE` vymazat, jinak se opakuje.
+- **Zvolené chování:** Hrana (vybraná `RTENR`/`FTENR`) nastaví `INTFR[x]` jen při `INTENR[x] = 1`; s `EVENR[x] = 1` vyvolá událost pro WFE (bez příznaku). `SWIEVR` 0 → 1 se chová jako hrana (příznak jen s `INTENR`); zápis 1 do `INTFR` maže příznak i odpovídající bit `SWIEVR`. Požadavek na PFIC (IRQ 20, linky 8 a 9: IRQ 17 a 21) je úroveň **samotného `INTFR`**: `INTENR` rozhoduje jen o tom, jestli se příznak nastaví. Nevymazaný příznak ho vyvolá znovu po `mret` i po smazání čekajícího bitu v PFIC (`IPRR`), a to i když se `INTENR` mezitím vynuluje. Zapnutí linky nevyvolá falešnou hranu (základem je úroveň sítě před zápisem). Linky 8 a 9 (PVD, AWU) mají zdroje až v M14. Zápis `SWIE` v SysTick CTLR je také úroveň (manuál 4.2): obsluha musí `SWIE` vymazat, jinak se opakuje.
 - **Zdroj nejistoty:** TRM kap. 6.4, 6.5.1; manuál QingKe kap. 4.2.
 - **Ověření na HW:** `HWCHECK.EXTI`, `HWCHECK.EXTI_LEVEL`, `HWCHECK.SWIE` (`firmware/calibration2`).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** příznaky a `SWIE` potvrzeny (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`); **požadavek vyvrácen a opraven** (dřív `INTFR ∧ INTENR`): `HWCHECK.EXTI_LEVEL` na obou kusech, `HWCHECK.EXTI_REQUEST` na jednom. Čáry 8 a 9 mají v emulátoru totéž chování, neměřeno.
 
 ### A-037: Spánek, událostní registr a WFE
 - **Popis:** Manuál (kap. 5, PFIC_SCTLR) popisuje WFITOWFE, SEVONPEND, SETEVENT, SLEEPONEXIT, SLEEPDEEP, ne to, zda je událost latch a kdy se spotřebuje. ZADANI.md §5.10 říká, že SEVONPEND probouzí i nepovolená přerušení; manuál to uvádí u WFE.
@@ -262,7 +262,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Rozhodnutí zadavatele:** 2026-11-28 potvrzeno, že se má implementovat podle manuálu, ne podle formulace v ZADANI.md §5.10.
 - **Zdroj nejistoty:** QingKe manuál kap. 5, 3.1; ch32fun.h:574–582; TRM 6.4.2.
 - **Ověření na HW:** `HWCHECK.WFE` (`firmware/calibration2`).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** nevyřešeno (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): první `wfi` se vrátí hned (souhlasí), probuzení z druhého trvá asi 2776 taktů. Není jasné, zda to dělá čip, nebo připojený programátor.
 
 ### A-038: Časování vstupu do přerušení a návratu (M6)
 - **Popis:** Manuál latenci přerušení neuvádí; zveřejněné je jen měření pin–pin v `examples/exti_pin_change_isr/README.md` (15–29 taktů při 48 MHz podle HPE, umístění obsluhy a prologu).
@@ -384,7 +384,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** `marchid` = 0xDC68D843 (QingKe V2 manual 7.2: kód verze C = 3 místo A = 1 u V2A), `misa` = 0x40801014 (`E`, `C`, **`M`** = bit 12, MXL = 1; 0x40800014 u V2A). **XW se dekóduje i na V2C** (ZADANI.md 5.6: jádro V2C = V2A + násobení). `mul`, `mulh`, `mulhsu`, `mulhu` jsou legální, **`div`, `divu`, `rem`, `remu` jsou nelegální** (výjimka 2, `mtval` = bity instrukce); `mul*` na V2A nelegální. ELF s `zmmul` na V2A: varování při načtení a výjimka 2 při vykonání (`loader/elf.ts`).
 - **Zdroj nejistoty:** `misa`, `marchid`: odvozeno ze vzoru V2A, žádný zdroj je neuvádí; XW na V2C: není v RM; `div*`: RM říká „multiplication subset“, `ch32fun` překládá s `zmmul`.
 - **Ověření na HW:** `HWCHECK.V2C` (čip CH32V00x): čtení `misa`, `marchid`; jedna instrukce XW (`c.lbu`); `div` s ověřením výjimky 2.
-- **Výsledek ověření:** neověřeno (zadavatel nemá CH32V00x)
+- **Výsledek ověření:** neověřeno (zadavatel nemá CH32V00x). Chování změřené na V2A 2026-12-12 (`mtval` 0, `fence.i`, `INTSYSCR`, maska `mtvec`, kopie `mepc`, `mimpid`) platí v emulátoru i pro V2C jako předpoklad.
 
 ### A-051: Časování jádra V2C (M21)
 - **Popis:** Nikdo nezměřil cykly instrukcí jádra V2C ani flash s latencí 2. Zdroje (CaiB) měřily jen CH32V003.

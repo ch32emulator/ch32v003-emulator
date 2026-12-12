@@ -46,6 +46,8 @@ export class Pfic implements Peripheral {
   private vtfidr = 0;
   private vtfaddr = new Uint32Array(2);
   private sctlr = 0;
+  /** Software cleared the pending bit of interrupt `n` (IPRR): a source whose request is a level raises it again (EXTI, A-036). */
+  onPendingCleared: ((n: number) => void) | null = null;
   /** Interrupts being served, innermost last (at most 2 with nesting). */
   private levels: number[] = [];
 
@@ -280,6 +282,7 @@ export class Pfic implements Peripheral {
     } else if (off >= 0x280 && off < 0x2a0) {
       const w = (off - 0x280) >> 2;
       this.pending[w] = (this.pending[w]! & ~value) >>> 0;
+      for (let b = 0; b < 32; b++) if ((value >>> b) & 1) this.onPendingCleared?.((w << 5) | b);
       this.recompute();
     } else if (off >= 0x400 && off < 0x500) {
       const i = off - 0x400;

@@ -8,7 +8,7 @@ export const CSR = {
   MSCRATCH: 0x340,
   MEPC: 0x341,
   MCAUSE: 0x342,
-  /** Not in the manual: standard RISC-V semantics, used by ch32fun's crash handler (A-002). */
+  /** Not in the manual, read by ch32fun's crash handler: hard-wired to 0 on the chip (A-002). */
   MTVAL: 0x343,
   DCSR: 0x7b0,
   DPC: 0x7b1,
@@ -23,12 +23,7 @@ export const CSR = {
   MHARTID: 0xf14,
 } as const;
 
-/**
- * mimpid / mvendorid / mhartid: values not given in the manual → 0 (A-007).
- * Note: the field reset values of Table 7-4 (mimpid) would compose to 0xDC688001;
- * see docs/QUESTIONS.md Q-001.
- */
-export const MIMPID_VALUE = 0;
+/** mvendorid / mhartid: not in the manual, 0 on the chip (A-007). mimpid comes from the description of the chip. */
 export const MVENDORID_VALUE = 0;
 export const MHARTID_VALUE = 0;
 
@@ -44,8 +39,10 @@ export const MSTATUS_MPPOP = 1 << 24;
 export const INTSYSCR_HWSTKEN = 1;
 export const INTSYSCR_INESTEN = 2;
 export const INTSYSCR_EABIEN = 4;
-/** Bit 3 is reserved in the manual but written by ch32fun (ch32fun.c:1149-1150): stored, no effect (A-004). */
-export const INTSYSCR_STORED_MASK = 0xf;
+/** Only these bits exist: bit 3, which ch32fun writes too (ch32fun.c:1149-1150), reads back as 0 (A-004, HWCHECK.INTSYSCR). */
+export const INTSYSCR_STORED_MASK = 0x7;
+/** mtvec keeps the base in [31:10] and the mode in [1:0]; bits 9:2 read as 0 (A-021, HWCHECK.MTVEC_MASK). */
+export const MTVEC_MASK = 0xfffffc03;
 
 /** Exception codes (manual Table 2-1). */
 export const Cause = {

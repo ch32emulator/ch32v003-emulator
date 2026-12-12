@@ -8,7 +8,7 @@
 //
 // Sources: RISC-V Unprivileged ISA (RV32I, C, RVE: registers x16–x31 do not
 // exist), RVC HINT table, LLVM RISCVInstrInfoXwch.td @ 3c5f929ad093 (XW),
-// QingKe V2 manual (no M/A/F/D, no Zifencei: A-003).
+// QingKe V2 manual (no M/A/F/D; fence.i does nothing: A-003).
 import { Op, SINK } from './ops';
 
 /** Decoder output; the instance belongs to one Cpu (no module-level state). */
@@ -201,8 +201,9 @@ function decode32(i: number, out: Decoded, zmmul: boolean): void {
       return;
     }
     case 0x0f: // MISC-MEM
-      if (f3 === 0) {
-        // fence: reserved fields are ignored, the core has no cache/reordering.
+      if (f3 <= 1) {
+        // fence, fence.i: reserved fields are ignored, the core has no cache/reordering. The core has no Zifencei in its
+        // documentation, the chip executes fence.i as a no-op all the same (A-003, HWCHECK.MISCMEM).
         out.op = Op.FENCE;
         out.rd = 0;
         out.rs1 = 0;
@@ -210,7 +211,7 @@ function decode32(i: number, out: Decoded, zmmul: boolean): void {
         out.imm = 0;
         return;
       }
-      return setIllegal(out, i, 4); // fence.i: Zifencei absent (A-003)
+      return setIllegal(out, i, 4);
     case 0x73: { // SYSTEM
       if (f3 === 0) {
         out.rd = 0;

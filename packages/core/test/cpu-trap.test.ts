@@ -10,13 +10,13 @@ const MTVEC_ABS = (base: number, mode: number) => base | mode;
 describe('exceptions', () => {
   it('ecall: mcause 11, mepc = pc of the ecall, MPIE ← MIE, MIE cleared, jump to mtvec base (MODE0 = 0)', () => {
     const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [addi(10, 0, 0x100), csrrw(0, CSR.MTVEC, 10), addi(11, 0, 8), csrrw(0, CSR.MSTATUS, 11), nop(), ecall()]);
-    loadWords(rig.bus, 0x100, [csrrs(1, CSR.MSTATUS, 0), csrrs(2, CSR.MCAUSE, 0), csrrs(3, CSR.MEPC, 0), ebreak()]);
+    loadWords(rig.bus, 0, [addi(10, 0, 0x400), csrrw(0, CSR.MTVEC, 10), addi(11, 0, 8), csrrw(0, CSR.MSTATUS, 11), nop(), ecall()]);
+    loadWords(rig.bus, 0x400, [csrrs(1, CSR.MSTATUS, 0), csrrs(2, CSR.MCAUSE, 0), csrrs(3, CSR.MEPC, 0), ebreak()]);
     rig.cpu.runUntil(1000);
     expect(reg(rig, 2)).toBe(Cause.ECALL_M);
     expect(reg(rig, 3)).toBe(20);
     expect(reg(rig, 1) >>> 0).toBe(0x1800 | 0x80); // MPIE = 1, MIE = 0
-    expect(rig.cpu.mtval).toBe(0);
+    expect(rig.cpu.faultValue).toBe(0);
   });
 
   it('ebreak: halts when a debugger is attached, raises exception 3 otherwise (ZADANI.md §5.9)', () => {
@@ -27,29 +27,31 @@ describe('exceptions', () => {
     expect(halted.cpu.pc).toBe(4);
 
     const trapped = makeRig({ haltOnEbreak: false });
-    loadWords(trapped.bus, 0, [addi(10, 0, 0x100), csrrw(0, CSR.MTVEC, 10), ebreak()]);
-    loadWords(trapped.bus, 0x100, [ecall()]);
+    loadWords(trapped.bus, 0, [addi(10, 0, 0x400), csrrw(0, CSR.MTVEC, 10), ebreak()]);
+    loadWords(trapped.bus, 0x400, [ecall()]);
     trapped.cpu.runUntil(20);
     expect(trapped.cpu.state).toBe(CpuState.RUNNING);
     expect(trapped.cpu.mcause === Cause.BREAKPOINT || trapped.cpu.mcause === Cause.ECALL_M).toBe(true);
   });
 
-  it('illegal instruction: mtval holds the instruction bits (A-002), 16-bit and 32-bit', () => {
+  it('illegal instruction: the debug API keeps the instruction bits (faultValue), the CSR mtval reads 0 (A-002), 16-bit and 32-bit', () => {
     const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [addi(10, 0, 0x100), csrrw(0, CSR.MTVEC, 10), 0x02b50533 /* mul */]);
-    loadWords(rig.bus, 0x100, [ebreak()]);
+    loadWords(rig.bus, 0, [addi(10, 0, 0x400), csrrw(0, CSR.MTVEC, 10), 0x02b50533 /* mul */]);
+    loadWords(rig.bus, 0x400, [csrrs(1, CSR.MTVAL, 0), ebreak()]);
+    rig.cpu.regs[1] = 1;
     rig.cpu.runUntil(100);
+    expect(reg(rig, 1)).toBe(0);
     expect(rig.cpu.mcause).toBe(Cause.ILLEGAL);
-    expect(rig.cpu.mtval).toBe(0x02b50533);
+    expect(rig.cpu.faultValue).toBe(0x02b50533);
     expect(rig.cpu.mepc).toBe(8);
 
     const rig2 = makeRig({ haltOnEbreak: true });
-    loadWords(rig2.bus, 0, [addi(10, 0, 0x100), csrrw(0, CSR.MTVEC, 10)]);
+    loadWords(rig2.bus, 0, [addi(10, 0, 0x400), csrrw(0, CSR.MTVEC, 10)]);
     loadBytes(rig2.bus, 8, Uint8Array.of(0x00, 0x00)); // the all-zero halfword
-    loadWords(rig2.bus, 0x100, [ebreak()]);
+    loadWords(rig2.bus, 0x400, [ebreak()]);
     rig2.cpu.runUntil(100);
     expect(rig2.cpu.mcause).toBe(Cause.ILLEGAL);
-    expect(rig2.cpu.mtval).toBe(0);
+    expect(rig2.cpu.faultValue).toBe(0);
     expect(rig2.cpu.mepc).toBe(8);
   });
 
@@ -95,8 +97,8 @@ describe('mtvec modes (ZADANI.md §5.9 bod 6, A-021)', () => {
 describe('mret', () => {
   it('PC ← mepc, MIE ← MPIE; ecall + handler that advances mepc returns after the ecall', () => {
     const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [addi(10, 0, 0x100), csrrw(0, CSR.MTVEC, 10), addi(11, 0, 8), csrrw(0, CSR.MSTATUS, 11), ecall(), addi(12, 0, 5), ebreak()]);
-    loadWords(rig.bus, 0x100, [csrrs(5, CSR.MEPC, 0), addi(5, 5, 4), csrrw(0, CSR.MEPC, 5), mret()]);
+    loadWords(rig.bus, 0, [addi(10, 0, 0x400), csrrw(0, CSR.MTVEC, 10), addi(11, 0, 8), csrrw(0, CSR.MSTATUS, 11), ecall(), addi(12, 0, 5), ebreak()]);
+    loadWords(rig.bus, 0x400, [csrrs(5, CSR.MEPC, 0), addi(5, 5, 4), csrrw(0, CSR.MEPC, 5), mret()]);
     rig.cpu.runUntil(1000);
     expect(reg(rig, 12)).toBe(5);
     expect(rig.cpu.mie).toBe(1); // restored from MPIE
@@ -188,8 +190,8 @@ describe('wfi / sleep (ZADANI.md §5.10)', () => {
 
   it('wake-up by an enabled interrupt enters the handler; mepc points after the wfi', () => {
     const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [addi(10, 0, 0x100), csrrw(0, CSR.MTVEC, 10), csrrwi(0, CSR.MSTATUS, 8), wfi(), addi(11, 0, 1), ebreak()]);
-    loadWords(rig.bus, 0x100, [ebreak()]);
+    loadWords(rig.bus, 0, [addi(10, 0, 0x400), csrrw(0, CSR.MTVEC, 10), csrrwi(0, CSR.MSTATUS, 8), wfi(), addi(11, 0, 1), ebreak()]);
+    loadWords(rig.bus, 0x400, [ebreak()]);
     rig.cpu.interruptAck = () => {};
     rig.sched.setHandler(1, () => {
       rig.cpu.irqPending = true;

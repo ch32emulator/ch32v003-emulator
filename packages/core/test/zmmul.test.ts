@@ -28,7 +28,7 @@ function rig(chip: typeof V2C, calibrated = false) {
 function run(chip: typeof V2C, words: readonly number[], calibrated = false, handler: readonly number[] = []) {
   const r = rig(chip, calibrated);
   r.bus.writeFlashDirect(0, wordsToBytes(words));
-  if (handler.length > 0) r.bus.writeFlashDirect(0x100, wordsToBytes(handler));
+  if (handler.length > 0) r.bus.writeFlashDirect(0x400, wordsToBytes(handler));
   r.cpu.reset();
   r.cpu.runUntil(10000);
   return r;
@@ -76,23 +76,23 @@ describe('Zmmul on the V2C core (reference: BigInt)', () => {
 
   it('div, divu, rem, remu are illegal (exception 2) on V2C', () => {
     for (const f3 of [4, 5, 6, 7]) {
-      const r = run(V2C, [addi(10, 0, 0x100), csrrw(0, 0x305, 10), ...li(11, 6), encodeR(0x33, 12, f3, 11, 11, 1), ebreak()], false, [ebreak()]);
+      const r = run(V2C, [addi(10, 0, 0x400), csrrw(0, 0x305, 10), ...li(11, 6), encodeR(0x33, 12, f3, 11, 11, 1), ebreak()], false, [ebreak()]);
       expect(r.cpu.mcause).toBe(Cause.ILLEGAL);
     }
   });
 });
 
 describe('the CH32V003 (core V2A) has no multiplication', () => {
-  it('mul, mulh, mulhsu, mulhu are illegal (exception 2) and the instruction bits are in mtval', () => {
+  it('mul, mulh, mulhsu, mulhu are illegal (exception 2) and the instruction bits are in faultValue', () => {
     for (const f3 of [0, 1, 2, 3, 4, 5, 6, 7]) {
       const word = encodeR(0x33, 12, f3, 10, 11, 1);
       const r = rig(V2A);
-      r.bus.writeFlashDirect(0, wordsToBytes([addi(10, 0, 0x100), csrrw(0, 0x305, 10), word]));
-      r.bus.writeFlashDirect(0x100, wordsToBytes([ebreak()]));
+      r.bus.writeFlashDirect(0, wordsToBytes([addi(10, 0, 0x400), csrrw(0, 0x305, 10), word]));
+      r.bus.writeFlashDirect(0x400, wordsToBytes([ebreak()]));
       r.cpu.reset();
       expect(r.cpu.runUntil(1000)).toBe(StopReason.HALTED);
       expect(r.cpu.mcause).toBe(Cause.ILLEGAL);
-      expect(r.cpu.mtval >>> 0).toBe(word >>> 0);
+      expect(r.cpu.faultValue >>> 0).toBe(word >>> 0);
     }
   });
 

@@ -24,7 +24,8 @@ describe('CSR access (ZADANI.md §5.8)', () => {
     expect(reg(rig, 2) >>> 0).toBe(MARCHID_VALUE);
     expect(reg(rig, 2) >>> 0).toBe(0xdc68d841);
     expect(reg(rig, 3) >>> 0).toBe(0x1800); // MPP is fixed to 0b11
-    expect([reg(rig, 4), reg(rig, 5), reg(rig, 6)]).toEqual([0, 0, 0]);
+    expect(reg(rig, 4) >>> 0).toBe(0xdc688001); // mimpid, manual table 7-4 and HWCHECK.IDREGS (A-007)
+    expect([reg(rig, 5), reg(rig, 6)]).toEqual([0, 0]);
   });
 
   it('mstatus: only MIE, MPIE, MPOP, MPPOP are writable; MPP stays 0b11', () => {
@@ -61,7 +62,7 @@ describe('CSR access (ZADANI.md §5.8)', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8].map((r) => reg(rig, r))).toEqual([0, 0xf0f0, 0xf0ff, 0xf000, 0xf000, 21, 31, 26]);
   });
 
-  it('mepc: bit 0 is always 0; mcause, mtval are plain registers', () => {
+  it('mepc: bit 0 is always 0; mcause is a plain register; mtval is hard-wired to 0 (A-002, HWCHECK.MTVAL_WRITE)', () => {
     const rig = runProgram([
       addi(10, 0, 0x7),
       csrrw(0, CSR.MEPC, 10),
@@ -72,13 +73,13 @@ describe('CSR access (ZADANI.md §5.8)', () => {
       csrrs(3, CSR.MTVAL, 0),
       ebreak(),
     ]);
-    expect([reg(rig, 1), reg(rig, 2), reg(rig, 3)]).toEqual([6, 7, 7]);
+    expect([reg(rig, 1), reg(rig, 2), reg(rig, 3)]).toEqual([6, 7, 0]);
   });
 
-  it('intsyscr stores bits 3:0 (bit 3 reserved but written by ch32fun: A-004)', () => {
+  it('intsyscr holds bits 2:0; bit 3, which ch32fun writes, reads 0 (A-004, HWCHECK.INTSYSCR)', () => {
     const rig = runProgram([addi(10, 0, 0x0b), csrrw(0, CSR.INTSYSCR, 10), csrrs(1, CSR.INTSYSCR, 0), addi(10, 0, -1), csrrw(0, CSR.INTSYSCR, 10), csrrs(2, CSR.INTSYSCR, 0), ebreak()]);
-    expect(reg(rig, 1)).toBe(0x0b);
-    expect(reg(rig, 2)).toBe(0x0f);
+    expect(reg(rig, 1)).toBe(0x03);
+    expect(reg(rig, 2)).toBe(0x07);
   });
 
   it('DBGMCU_CR is plain storage (ch32fun reads and writes it)', () => {
@@ -86,9 +87,13 @@ describe('CSR access (ZADANI.md §5.8)', () => {
     expect(reg(rig, 1)).toBe(0x7f);
   });
 
-  it('mtvec: stored as written; an unaligned base warns (A-021)', () => {
+  it('mtvec: bits 9:2 of the base do not exist; an unaligned base warns (A-021, HWCHECK.MTVEC_MASK)', () => {
     const rig = runProgram([...li(10, 0x103), csrrw(0, CSR.MTVEC, 10), csrrs(1, CSR.MTVEC, 0), ebreak()]);
-    expect(reg(rig, 1)).toBe(0x103);
+    expect(reg(rig, 1)).toBe(0x003);
+    for (const [write, read] of [[0xffffffff, 0xfffffc03], [0x200007ff, 0x20000403], [0x3fc, 0]] as const) {
+      const r = runProgram([...li(10, write | 0), csrrw(0, CSR.MTVEC, 10), csrrs(1, CSR.MTVEC, 0), ebreak()]);
+      expect(reg(r, 1) >>> 0).toBe(read);
+    }
     expect(rig.warnings.records.some((w) => w.id === 'A-021')).toBe(true);
     const aligned = runProgram([...li(10, 0x403), csrrw(0, CSR.MTVEC, 10), ebreak()]);
     expect(aligned.warnings.records.some((w) => w.id === 'A-021')).toBe(false);
@@ -142,13 +147,13 @@ describe('CSR access (ZADANI.md §5.8)', () => {
       expect([reg(rig, 1), reg(rig, 2)]).toEqual([0, 0]);
       expect(rig.warnings.records.filter((w) => w.id === 'A-003').length).toBeGreaterThan(0);
     });
-    it('strict: illegal-instruction exception with the instruction bits in mtval', () => {
+    it('strict: illegal-instruction exception; the debug API keeps the instruction bits (faultValue)', () => {
       const insn = csrrs(1, 0x123, 0);
       const rig = makeRig({ strict: true, haltOnEbreak: true });
       loadWords(rig.bus, 0, [insn, ebreak()]);
       rig.cpu.runUntil(100);
       expect(rig.cpu.mcause).toBe(Cause.ILLEGAL);
-      expect(rig.cpu.mtval).toBe(insn);
+      expect(rig.cpu.faultValue).toBe(insn);
       expect(rig.cpu.mepc).toBe(0);
     });
   });

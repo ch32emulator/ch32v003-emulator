@@ -16,8 +16,9 @@
 //
 // Semantics (A-036; the TRM gives the block diagram only): an edge sets INTFR[x] only when INTENR[x] is set (interrupt
 // request); with EVENR[x] it produces an event for WFE (no flag). INTFR is cleared by writing 1. SWIEVR 0→1 acts like an
-// edge. The request to the PFIC is level-sensitive: flag ∧ enable keeps interrupt 20 requested (it is asserted again
-// after `mret` when the handler did not clear the flag).
+// edge. The request to the PFIC is the level of INTFR ALONE: INTENR gates the setting of the flag, not the request. A flag
+// that is not cleared requests the interrupt again after `mret` and after its pending bit is cleared in the PFIC, also when
+// INTENR has been cleared meanwhile (measured: HWCHECK.EXTI_LEVEL, HWCHECK.EXTI_REQUEST; docs/MERENI-2026-12-12.md).
 import { Peripheral32 } from '../bus/peripheral';
 import { BusStatus } from '../bus/bus';
 import type { Net } from '../nets/netset';
@@ -255,9 +256,9 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     if (((this.rtenr | this.ftenr) & bit) !== 0) this.onFlag(line);
   }
 
-  /** Request of interrupt `group` = flag ∧ enable (level), forwarded to the PFIC when it rises. */
+  /** Request of interrupt `group` = a flag of its lines is set (level), forwarded to the PFIC when it rises. */
   private updateIrq(): void {
-    const pend = this.intfr & this.intenr;
+    const pend = this.intfr;
     const lines = [pend & 0xff, pend & 0x100, pend & 0x200];
     for (let g = 0; g < 3; g++) {
       const h = lines[g]! !== 0 ? 1 : 0;
@@ -266,7 +267,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     }
   }
 
-  /** `mret` left interrupt `irq`: a flag that is still set requests it again (level-sensitive request). */
+  /** `mret` left interrupt `irq`, or its pending bit was cleared: a flag that is still set requests it again (level). */
   onInterruptReturn(irq: number): void {
     const g = this.irqOfGroup.indexOf(irq as (typeof this.irqOfGroup)[number]);
     if (g < 0) return;
@@ -325,7 +326,6 @@ export class Exti extends Peripheral32 implements SensitiveSource {
         else if (r === 0x08) this.rtenr = v;
         else this.ftenr = v;
         this.reconfigure();
-        if (r === 0x00) this.updateIrq();
         break;
       }
       case 0x10: {

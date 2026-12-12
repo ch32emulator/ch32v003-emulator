@@ -108,6 +108,23 @@ describe('AFIO and EXTI registers (TRM 7.3.2, 6.5.1)', () => {
     expect(m.bus.peek(EXTI + 0x14, 4)).toBe(0); // peek has no side effects
   });
 
+  it('INTFR alone requests the interrupt: clearing INTENR or the pending bit does not withdraw it (A-036, HWCHECK.EXTI_REQUEST)', () => {
+    const IPRR = 0xe000e280;
+    const m = new Machine({ timing: { model: 'instruction' } });
+    w32(m, RCC_APB2PCENR, 1);
+    w32(m, EXTI, 1 << 2);
+    w32(m, EXTI + 0x10, 1 << 2);
+    w32(m, IPRR, 1 << 20);
+    expect(m.pfic.isPending(20)).toBe(true); // the flag is still set: pending again at once
+    w32(m, EXTI, 0);
+    w32(m, IPRR, 1 << 20);
+    expect(r32(m, EXTI + 0x14)).toBe(1 << 2);
+    expect(m.pfic.isPending(20)).toBe(true);
+    w32(m, EXTI + 0x14, 1 << 2);
+    w32(m, IPRR, 1 << 20);
+    expect(m.pfic.isPending(20)).toBe(false);
+  });
+
   it('lines 8 and 9 (PVD, AWU) request their own interrupts 17 and 21', () => {
     const m = new Machine({ timing: { model: 'instruction' } });
     w32(m, RCC_APB2PCENR, 1);

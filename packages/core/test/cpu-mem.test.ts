@@ -73,8 +73,8 @@ describe('loads and stores to SRAM', () => {
 describe('misaligned accesses raise exceptions 4 / 6 (A-001)', () => {
   const trapRig = (insns: number[]) => {
     const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [...li(14, 0x100), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, RAM_BASE + 2), ...insns, ebreak()]);
-    loadWords(rig.bus, 0x100, [ebreak()]); // handler
+    loadWords(rig.bus, 0, [...li(14, 0x400), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, RAM_BASE + 2), ...insns, ebreak()]);
+    loadWords(rig.bus, 0x400, [ebreak()]); // handler
     rig.cpu.runUntil(1000);
     return rig;
   };
@@ -89,8 +89,8 @@ describe('misaligned accesses raise exceptions 4 / 6 (A-001)', () => {
     const faultPc = 4 * 4; // li (1 word) + csrrw + li (lui + addi)
     expect(rig.cpu.mcause).toBe(cause);
     expect(rig.cpu.mepc).toBe(faultPc);
-    expect(rig.cpu.mtval).toBe(RAM_BASE + (_n === 'lh' || _n === 'lhu' || _n === 'sh' ? 3 : 2));
-    expect(rig.cpu.pc).toBe(0x100); // MODE0 = 0: unified entry
+    expect(rig.cpu.faultValue).toBe(RAM_BASE + (_n === 'lh' || _n === 'lhu' || _n === 'sh' ? 3 : 2));
+    expect(rig.cpu.pc).toBe(0x400); // MODE0 = 0: unified entry
     expect(rig.cpu.haltReason).toBe(HaltReason.EBREAK);
   });
   it('byte accesses are never misaligned', () => {
@@ -164,29 +164,29 @@ describe('unmapped addresses (A-008)', () => {
     expect(recs[0]!.count).toBe(10);
   });
 
-  it('strict mode: access fault 5 / 7 with the address in mtval', () => {
+  it('strict mode: access fault 5 / 7 with the address in faultValue', () => {
     const rig = makeRig({ strict: true, haltOnEbreak: true });
-    loadWords(rig.bus, 0, [...li(14, 0x100), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, 0x5000_0000), lw(1, 15, 8), ebreak()]);
-    loadWords(rig.bus, 0x100, [ebreak()]);
+    loadWords(rig.bus, 0, [...li(14, 0x400), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, 0x5000_0000), lw(1, 15, 8), ebreak()]);
+    loadWords(rig.bus, 0x400, [ebreak()]);
     rig.cpu.runUntil(1000);
     expect(rig.cpu.mcause).toBe(Cause.LOAD_ACCESS);
-    expect(rig.cpu.mtval >>> 0).toBe(0x5000_0008);
+    expect(rig.cpu.faultValue >>> 0).toBe(0x5000_0008);
     rig.cpu.resume();
     // store variant
     const rig2 = makeRig({ strict: true, haltOnEbreak: true });
-    loadWords(rig2.bus, 0, [...li(14, 0x100), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, 0x5000_0000), sw(1, 15, 8), ebreak()]);
-    loadWords(rig2.bus, 0x100, [ebreak()]);
+    loadWords(rig2.bus, 0, [...li(14, 0x400), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, 0x5000_0000), sw(1, 15, 8), ebreak()]);
+    loadWords(rig2.bus, 0x400, [ebreak()]);
     rig2.cpu.runUntil(1000);
     expect(rig2.cpu.mcause).toBe(Cause.STORE_ACCESS);
   });
 
   it('fetch from a non-executable address raises instruction access fault (A-030)', () => {
     const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [...li(14, 0x100), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, 0x5000_0000), encode(Op.JALR, 0, 15, 0, 0)]);
-    loadWords(rig.bus, 0x100, [ebreak()]);
+    loadWords(rig.bus, 0, [...li(14, 0x400), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, 0x5000_0000), encode(Op.JALR, 0, 15, 0, 0)]);
+    loadWords(rig.bus, 0x400, [ebreak()]);
     rig.cpu.runUntil(1000);
     expect(rig.cpu.mcause).toBe(Cause.INSN_ACCESS);
-    expect(rig.cpu.mtval).toBe(0x5000_0000);
+    expect(rig.cpu.faultValue).toBe(0x5000_0000);
     expect(rig.cpu.mepc).toBe(0x5000_0000);
   });
 });

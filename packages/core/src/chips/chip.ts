@@ -91,7 +91,7 @@ export interface PackageDesc {
 
 export interface ChipDesc {
   readonly family: string;
-  readonly core: { readonly name: string; readonly extensions: readonly string[]; readonly registers: number; readonly misa: number; readonly marchid: number };
+  readonly core: { readonly name: string; readonly extensions: readonly string[]; readonly registers: number; readonly misa: number; readonly marchid: number; readonly mimpid: number };
   readonly memory: MemoryMap;
   readonly irq: Readonly<Record<string, number>>;
   /** Existing pins by port, in the order of the description. */
@@ -232,7 +232,7 @@ export function validateChip(data: unknown): ChipDesc {
   if (d['formatVersion'] !== 1) throw new ChipDescError(`unsupported formatVersion ${String(d['formatVersion'])} (expected 1)`);
   const family = str(d['family'], 'family');
 
-  const core = obj(d['core'], 'core', 'name isa misa marchid ref');
+  const core = obj(d['core'], 'core', 'name isa misa marchid mimpid ref');
   str(core['ref'], 'core.ref');
   const isa = obj(core['isa'], 'core.isa', 'base extensions');
   if (isa['base'] !== 'rv32e' && isa['base'] !== 'rv32i') throw new ChipDescError('core.isa.base must be rv32e or rv32i');
@@ -346,7 +346,7 @@ export function validateChip(data: unknown): ChipDesc {
 
   return {
     family,
-    core: { name: str(core['name'], 'core.name'), extensions: (isa['extensions'] as unknown[]).map((x) => str(x, 'core.isa.extensions')), registers: isa['base'] === 'rv32e' ? 16 : 32, misa: hex(core['misa'], 'core.misa'), marchid: hex(core['marchid'], 'core.marchid') },
+    core: { name: str(core['name'], 'core.name'), extensions: (isa['extensions'] as unknown[]).map((x) => str(x, 'core.isa.extensions')), registers: isa['base'] === 'rv32e' ? 16 : 32, misa: hex(core['misa'], 'core.misa'), marchid: hex(core['marchid'], 'core.marchid'), mimpid: hex(core['mimpid'], 'core.mimpid') },
     memory: {
       flash: { base: hex(fl['base'], 'memory.flash.base'), alias: hex(fl['alias'], 'memory.flash.alias'), size: fl['size'] as number, pageSize: num(fl['pageSize'], 'memory.flash.pageSize'), sectorSize: num(fl['sectorSize'], 'memory.flash.sectorSize') },
       sram: { base: hex(ram['base'], 'memory.sram.base'), size: ram['size'] as number },

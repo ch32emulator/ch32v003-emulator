@@ -36,9 +36,9 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
   const cases = proto.cases as Case[];
   const med = (id: string): number => cases.find((c) => c.id === id)!.med;
 
-  it('prints a valid CAL v1 protocol: header (fw 2.0.1), interrupt, return, phase, wake, synchronizer cases, HWCHECK lines, "CAL done"', () => {
+  it('prints a valid CAL v1 protocol: header (fw 2.1.0), interrupt, return, phase, wake, synchronizer cases, HWCHECK lines, "CAL done"', () => {
     expect(proto.problems).toEqual([]);
-    expect(proto.header['fw']).toBe('2.0.1');
+    expect(proto.header['fw']).toBe('2.1.0');
     expect(proto.header['ch32fun']).toBe('6fb28a82eaa47915455ba239a20692c90d2bb26d');
     for (const id of ['IRQ.SW.TABLE_ABS.FLASH', 'IRQ.SW.TABLE_INSN.FLASH', 'IRQ.SW.DIRECT.RAM.HPE', 'IRQ.SW.VTF.FLASH', 'IRQ.RET.VTF.RAM', 'IRQ.PHASE.ALU', 'IRQ.PHASE.JUMP', 'IRQ.TICK.WFI', 'SYNC.GPIO.INDR.K0', 'SYNC.NOPS.EXTI', 'IRQ.EXTI.TABLE_ABS.FLASH']) {
       expect(cases.some((c) => c.id === id), id).toBe(true);
@@ -64,8 +64,8 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     expect(med('IRQ.TICK.WFI')).toBeGreaterThan(cases.find((c) => c.id === 'IRQ.TICK.RUN')!.min);
   });
 
-  it('HWCHECK lines: the assumptions A-034 … A-037 produce the values of the emulator model (to be compared with the chip)', () => {
-    // A-034: the frame holds x1, x5–x7, x10–x15 from N−4 downwards, the word at N−44 (SP+4) the interrupted mepc
+  it('HWCHECK lines: the assumptions A-034 … A-037 give what the chip gave (A-037: not yet)', () => {
+    // A-034: the frame holds x1, x5–x7, x10–x15 from N−4 downwards, the words at N−44 and N−48 are not written
     const frame = [...text.matchAll(/HWCHECK HWCHECK\.HPE_FRAME sp\+(\d+)=([0-9a-f]{8})/g)].map((m) => [Number(m[1]), parseInt(m[2]!, 16)] as const);
     expect(frame.slice(2).map(([, v]) => v)).toEqual([0x3333000f, 0x3333000e, 0x3333000d, 0x3333000c, 0x3333000b, 0x3333000a, 0x22220007, 0x22220006, 0x22220005, 0x11110001]);
     // A-035: nesting by the preemption bit; the same bit does not preempt; without INESTEN nothing preempts
@@ -79,7 +79,8 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     expect(text).toContain('HWCHECK HWCHECK.EXTI swievr-INTENR0 intfr=000 swievr=001\n');
     expect(text).toContain('HWCHECK HWCHECK.EXTI swievr-INTENR1 intfr=001 swievr=001\n');
     expect(text).toContain('HWCHECK HWCHECK.EXTI after-clear intfr=000 swievr=000\n');
-    expect(text).toContain('HWCHECK HWCHECK.EXTI_LEVEL no-ack entries=5 (capped at 5)\n');
+    // … of INTFR alone: the handler clears INTENR at the 5th entry and INTFR at the 10th
+    expect(text).toContain('HWCHECK HWCHECK.EXTI_LEVEL no-ack entries=10 (capped at 5)\n');
     expect(text).toContain('HWCHECK HWCHECK.SWIE no-clear entries=5 (capped at 5)\n');
     // A-037: ch32fun __WFE returns at once the first time (the event set by SETEVENT) and sleeps the second time
     expect(text).toContain('HWCHECK HWCHECK.WFE first-wfi-cycles=<50 second-wfi-cycles=2000±\n');

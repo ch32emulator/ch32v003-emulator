@@ -59,7 +59,7 @@ export const Op = {
   FENCE: 48,
   /** RVC HINT encodings and c.nop: legal, no effect. */
   NOP: 49,
-  /** Illegal / reserved encoding; `imm` holds the raw instruction bits (mtval). */
+  /** Illegal / reserved encoding; `imm` holds the raw instruction bits (`faultValue`). */
   ILLEGAL: 50,
   /** Zmmul (core V2C, CH32V00x; ZADANI.md §5.6): the decoder of a core without the extension never produces these. */
   MUL: 51,

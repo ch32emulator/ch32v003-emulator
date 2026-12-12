@@ -17,8 +17,8 @@ import {
   INTSYSCR_HWSTKEN,
   INTSYSCR_INESTEN,
   INTSYSCR_STORED_MASK,
+  MTVEC_MASK,
   MHARTID_VALUE,
-  MIMPID_VALUE,
   MSTATUS_MIE,
   MSTATUS_MPIE,
   MSTATUS_MPOP,
@@ -97,7 +97,17 @@ export class Cpu {
   mscratch = 0;
   mepc = 0;
   mcause = 0;
-  mtval = 0;
+  /**
+   * What a standard RISC-V `mtval` would hold after the last trap (faulting address, instruction bits). The CSR of the chip
+   * reads 0 (A-002), so the firmware never sees this; it is for the debug API and the tests.
+   */
+  faultValue = 0;
+  /**
+   * The one hidden copy of mepc and mcause: written when a trap nests in a handler, read back by the `mret` that returns
+   * to a handler (A-034). A third level therefore loses the values of the first.
+   */
+  private mepcShadow = 0;
+  private mcauseShadow = 0;
   intsyscr = 0;
   dbgmcuCr = 0;
   dcsr = 0;
@@ -232,7 +242,8 @@ export class Cpu {
     this.standbyWake = false;
     this.haltReason = HaltReason.NONE;
     this.mie = this.mpie = this.mpop = this.mppop = 0;
-    this.mtvec = this.mscratch = this.mepc = this.mcause = this.mtval = 0;
+    this.mtvec = this.mscratch = this.mepc = this.mcause = this.faultValue = 0;
+    this.mepcShadow = this.mcauseShadow = 0;
     this.intsyscr = 0;
     this.irqPending = false;
     this.wakePending = false;
@@ -371,16 +382,19 @@ export class Cpu {
    * For exceptions `pc` is the faulting instruction; for interrupts the caller
    * has already advanced `pc` to the next unexecuted instruction.
    *
-   * Interrupts additionally: MIE stays set while the nesting level is below the last one (INESTEN, manual 2.2 bod 3,
-   * levels counted over exceptions and interrupts), HPE stacks 10 registers (HWSTKEN, manual 3.4) and the
-   * entry costs `irq.entry.*` cycles (§5.11.1 bod 5).
+   * MIE stays set while the nesting level is below the last one (INESTEN, manual 2.2 bod 3, levels counted over exceptions
+   * and interrupts), HPE stacks 10 registers (HWSTKEN, manual 3.4), a trap inside a handler saves mepc and mcause in the
+   * hidden copy (A-034); an interrupt entry costs `irq.entry.*` cycles (§5.11.1 bod 5).
    */
   trap(cause: number, isInterrupt: boolean, tval: number): void {
     if (!isInterrupt) this.exceptions++;
-    const outerMepc = this.mepc; // the return address of the interrupted handler (HPE keeps it in the frame)
+    if (this.trapStack.length > 0) {
+      this.mepcShadow = this.mepc;
+      this.mcauseShadow = this.mcause;
+    }
     this.mepc = this.pc & ~1;
     this.mcause = isInterrupt ? (0x8000_0000 | cause) >>> 0 : cause;
-    this.mtval = tval >>> 0;
+    this.faultValue = tval >>> 0;
     this.mpie = this.mie;
     // Without nesting MIE is cleared; with INESTEN it stays set until the last of two levels is entered.
     const levelAfter = this.trapStack.length + 1;
@@ -389,16 +403,17 @@ export class Cpu {
     this.mppop = this.mpop;
     this.mpop = 0;
     if (this.state === CpuState.SLEEP) this.state = CpuState.RUNNING;
+    const t = this.timing;
     let extra = 0;
+    if ((this.intsyscr & INTSYSCR_HWSTKEN) !== 0) {
+      // interrupts and synchronous exceptions alike (A-034, HWCHECK.ECALL_HPE)
+      this.hpePush();
+      this.mpop = 1; // the entered context must be unstacked by mret
+      extra += t.hpePushCycles;
+    }
     if (isInterrupt) {
-      const t = this.timing;
-      extra = t.irqEntryBase;
+      extra += t.irqEntryBase;
       if (this.irqJitter !== null) extra += this.irqJitter(this.cycles);
-      if ((this.intsyscr & INTSYSCR_HWSTKEN) !== 0) {
-        this.hpePush(outerMepc);
-        this.mpop = 1; // the entered interrupt must be unstacked by mret
-        extra += t.hpePushCycles;
-      }
       const vtf = this.vtfLookup === null ? -1 : this.vtfLookup(cause);
       if (vtf >= 0) {
         this.pc = vtf >>> 0; // VTF: the handler address comes from the PFIC, whatever mtvec says (§5.9 bod 6)
@@ -434,15 +449,13 @@ export class Cpu {
 
   /**
    * HPE prologue (manual 3.4, table 3-3): x1, x5, x6, x7, x10–x15 go to N−4 … N−40 of the user stack and SP becomes N−48.
-   * The word at N−44 receives the `mepc` of the interrupted context (the previous value of the CSR) so that a nested
-   * interrupt does not destroy the return address of the outer one (A-034); N−48 is left untouched.
+   * The words at N−44 and N−48 are left untouched (A-034, HWCHECK.HPE_FRAME).
    */
-  private hpePush(outerMepc: number): void {
+  private hpePush(): void {
     const regs = this.regs;
     const n = regs[2]! >>> 0;
     const bus = this.bus;
     for (let k = 0; k < HPE_REGS.length; k++) bus.write((n - 4 - 4 * k) >>> 0, 4, regs[HPE_REGS[k]!]!);
-    bus.write((n - 44) >>> 0, 4, outerMepc);
     regs[2] = (n - 48) | 0;
   }
 
@@ -453,7 +466,6 @@ export class Cpu {
     const sp = regs[2]! >>> 0;
     const n = (sp + 48) >>> 0;
     for (let k = 0; k < HPE_REGS.length; k++) regs[HPE_REGS[k]!] = bus.read((n - 4 - 4 * k) >>> 0, 4) | 0;
-    this.mepc = bus.read((n - 44) >>> 0, 4) & ~1;
     regs[2] = n | 0;
   }
 
@@ -491,7 +503,7 @@ export class Cpu {
 
   /**
    * `mret`: PC ← mepc, MIE ← MPIE, MPOP ← MPPOP (ZADANI.md §5.9). The innermost context ends: HPE restores the
-   * registers when the interrupt was stacked (MPOP), the interrupt controller ends the service routine and
+   * registers when the context was stacked (MPOP), the interrupt controller ends the service routine and
    * `SLEEPONEXIT` puts the core to sleep after the last level (§5.10). Adds `irq.hpe.pop` cycles to `cycles`.
    */
   mret(): void {
@@ -500,6 +512,11 @@ export class Cpu {
     if (this.mpop !== 0) {
       this.hpePop();
       this.cycles += this.timing.hpePopCycles;
+    }
+    if (this.trapStack.length > 0) {
+      // back in an interrupted handler: its mepc and mcause return; in the main program they keep the last values (A-034)
+      this.mepc = this.mepcShadow;
+      this.mcause = this.mcauseShadow;
     }
     this.mie = this.mpie;
     this.mpie = 1; // A-029: standard RISC-V (the manual only says MIE is restored)
@@ -543,11 +560,11 @@ export class Cpu {
       case CSR.MSCRATCH: return this.mscratch >>> 0;
       case CSR.MEPC: return this.mepc >>> 0;
       case CSR.MCAUSE: return this.mcause >>> 0;
-      case CSR.MTVAL: return this.mtval >>> 0;
+      case CSR.MTVAL: return 0; // hard-wired (A-002)
       case CSR.INTSYSCR: return this.intsyscr >>> 0;
       case CSR.DBGMCU_CR: return this.dbgmcuCr >>> 0;
       case CSR.MARCHID: return this.core.marchid;
-      case CSR.MIMPID: return MIMPID_VALUE;
+      case CSR.MIMPID: return this.core.mimpid;
       case CSR.MVENDORID: return MVENDORID_VALUE;
       case CSR.MHARTID: return MHARTID_VALUE;
       case CSR.DCSR:
@@ -579,10 +596,10 @@ export class Cpu {
       case CSR.MISA:
         return true; // legal, WARL: write ignored, no warning (ZADANI.md §5.8)
       case CSR.MTVEC:
-        this.mtvec = v >>> 0;
+        this.mtvec = (v & MTVEC_MASK) >>> 0;
         if ((v & 0x3fc) !== 0) {
-          // manual chapter 3.2: the vector table base must be 1 KB aligned (A-021)
-          this.csrWarn('A-021', `mtvec base 0x${((v & ~3) >>> 0).toString(16)} is not 1 KB aligned; used as written`);
+          // manual chapter 3.2: the vector table base must be 1 KB aligned; the chip drops bits 9:2 (A-021)
+          this.csrWarn('A-021', `mtvec base 0x${((v & ~3) >>> 0).toString(16)} is not 1 KB aligned; the core uses 0x${((v & 0xfffffc00) >>> 0).toString(16)}`);
         }
         return true;
       case CSR.MSCRATCH:
@@ -595,10 +612,9 @@ export class Cpu {
         this.mcause = v >>> 0;
         return true;
       case CSR.MTVAL:
-        this.mtval = v >>> 0;
-        return true;
+        return true; // the write has no effect (A-002, HWCHECK.MTVAL_WRITE)
       case CSR.INTSYSCR:
-        // bits 3:0 stored (bit 3 is reserved but written by ch32fun, A-004); bits 31:4 read as 0.
+        // bits 2:0 exist, the rest reads as 0 (A-004)
         this.intsyscr = v & INTSYSCR_STORED_MASK;
         this.recomputeHook?.(); // the nesting rules of the interrupt controller depend on INESTEN
         return true;
@@ -653,7 +669,7 @@ export class Cpu {
     return true;
   }
 
-  /** Reconstruct the 32-bit encoding of a CSR instruction (for mtval of an illegal-instruction exception). */
+  /** Reconstruct the 32-bit encoding of a CSR instruction (for `faultValue` of an illegal-instruction exception). */
   csrInsnBits(ci: number): number {
     const c = this.bus.cache;
     const op = c.op[ci]! & 0x7f;
@@ -789,7 +805,9 @@ export class Cpu {
     this.bpSkipPc = a.num('bpSkipPc', this.bpSkipPc);
     this.mepc = a.num('mepc', this.mepc);
     this.mcause = a.num('mcause', this.mcause);
-    this.mtval = a.num('mtval', this.mtval);
+    this.mepcShadow = a.num('mepcShadow', this.mepcShadow);
+    this.mcauseShadow = a.num('mcauseShadow', this.mcauseShadow);
+    this.faultValue = a.num('faultValue', this.faultValue);
     this.exceptions = a.num('exceptions', this.exceptions);
     this.mtvec = a.num('mtvec', this.mtvec);
     this.mscratch = a.num('mscratch', this.mscratch);

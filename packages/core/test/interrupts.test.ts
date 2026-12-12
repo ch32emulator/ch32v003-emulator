@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CpuState } from '../src/cpu/cpu';
 import { Machine } from '../src/machine';
 import { defaultTimingTable } from '../src/timing';
-import { addi, csrrs, csrrsi, csrrw, ebreak, jal, li, lw, mret, nop, sw, wfi, wordsToBytes } from './helpers/asm';
+import { addi, csrrs, csrrsi, csrrw, ebreak, ecall, jal, li, lw, mret, nop, sw, wfi, wordsToBytes } from './helpers/asm';
 import { firmware, r32, w32 } from './helpers/machine';
 
 const PFIC = 0xe000e000;
@@ -140,8 +140,8 @@ describe('MIE, MPIE and nesting (manual 2.2 bod 3, 3.3)', () => {
       ...li(10, IENR), ...li(11, (1 << 12) | (1 << 14)), sw(11, 10, 0), csrrsi(0, MSTATUS, 8), ...pendSw, nop(), nop(), nop(), ebreak()]);
     put(m, 0x800 + 4 * 14, [0x1000]);
     put(m, 0x800 + 4 * 12, [0x1100]);
-    // Without HPE the hardware does not keep mepc across a nested entry: the outer handler saves it in x8 (A-034)
-    put(m, 0x1000, [csrrs(8, 0x341, 0), ...stamp(1), ...(enableMieInOuter ? [csrrsi(0, MSTATUS, 8)] : []), ...li(10, IPSR), ...li(11, 1 << 12), sw(11, 10, 0), nop(), ...stamp(3), csrrw(0, 0x341, 8), mret()]);
+    // no handler saves mepc: the core keeps it across a nested entry, with HPE or without (A-034)
+    put(m, 0x1000, [...stamp(1), ...(enableMieInOuter ? [csrrsi(0, MSTATUS, 8)] : []), ...li(10, IPSR), ...li(11, 1 << 12), sw(11, 10, 0), nop(), ...stamp(3), mret()]);
     put(m, 0x1100, [...stamp(2), mret()]);
     return m;
   }
@@ -228,6 +228,63 @@ describe('MIE, MPIE and nesting (manual 2.2 bod 3, 3.3)', () => {
   });
 });
 
+describe('mepc and mcause across nested traps: one hidden copy in the core (A-034, HWCHECK.NEST_MEPC)', () => {
+  const MEPC = 0x341;
+  const MCAUSE = 0x342;
+  /** [...] mem[LOG + 4 * slot] = csr (clobbers t0, t1). */
+  const keep = (slot: number, csr: number): number[] => [...li(5, LOG + 4 * slot), csrrs(6, csr, 0), sw(6, 5, 0)];
+  const skipEcall = [csrrs(6, MEPC, 0), addi(6, 6, 4), csrrw(0, MEPC, 6), mret()];
+  const start = (m: Machine, intsyscr: number): void => {
+    put(m, 0, [...li(2, 0x200007f0), ...li(10, 0x800 | 3), csrrw(0, MTVEC, 10), ...li(11, intsyscr), csrrw(0, INTSYSCR, 11), ...li(10, PFIC + 0x400 + 14), ...li(11, 0x80), 0x00b50023 /* sb a1, 0(a0) */,
+      ...li(10, IENR), ...li(11, (1 << 12) | (1 << 14)), sw(11, 10, 0), csrrsi(0, MSTATUS, 8), ...pendSw, nop(), nop(), ebreak()]);
+    put(m, 0x800 + 4 * 3, [0x1300]);
+    put(m, 0x800 + 4 * 12, [0x1100]);
+    put(m, 0x800 + 4 * 14, [0x1000]);
+    put(m, 0x1300, skipEcall);
+  };
+
+  it.each([['HPE and INESTEN', 3], ['INESTEN only', 2]])('%s: a nested interrupt leaves them as they were', (_name, intsyscr) => {
+    const m = chip();
+    start(m, intsyscr);
+    put(m, 0x1000, [...keep(0, MEPC), ...keep(1, MCAUSE), ...li(10, IPSR), ...li(11, 1 << 12), sw(11, 10, 0), nop(), ...keep(2, MEPC), ...keep(3, MCAUSE), mret()]);
+    put(m, 0x1100, [...keep(4, MCAUSE), mret()]);
+    expect(m.runUntil(2000).reason).toBe('halted');
+    expect(word(m, 4)).toBe(0x8000000c);
+    expect(word(m, 2)).toBe(word(m, 0));
+    expect([word(m, 1), word(m, 3)]).toEqual([0x8000000e, 0x8000000e]);
+  });
+
+  it.each([0, 1, 3])('INTSYSCR = %i: an ecall inside a handler leaves them as they were', (intsyscr) => {
+    const m = chip();
+    start(m, intsyscr);
+    put(m, 0x1000, [...keep(0, MEPC), ecall(), ...keep(2, MEPC), ...keep(3, MCAUSE), mret()]);
+    expect(m.runUntil(2000).reason).toBe('halted');
+    expect(word(m, 2)).toBe(word(m, 0));
+    expect(word(m, 3)).toBe(0x8000000e);
+  });
+
+  it('the third level overwrites the copy: the second level keeps its values, the first gets those of the second', () => {
+    const m = chip();
+    start(m, 2);
+    put(m, 0x1000, [csrrs(8, MEPC, 0), ...li(10, IPSR), ...li(11, 1 << 12), sw(11, 10, 0), nop(), ...keep(2, MEPC), ...keep(3, MCAUSE), csrrw(0, MEPC, 8), mret()]);
+    put(m, 0x1100, [...keep(4, MEPC), ecall(), ...keep(5, MEPC), ...keep(6, MCAUSE), mret()]);
+    expect(m.runUntil(2000).reason).toBe('halted');
+    expect(word(m, 5)).toBe(word(m, 4));
+    expect(word(m, 6)).toBe(0x8000000c);
+    expect(word(m, 2)).toBe(word(m, 4));
+    expect(word(m, 3)).toBe(0x8000000c);
+  });
+
+  it('after the return to the main program they keep the values of the last trap', () => {
+    const m = chip();
+    put(m, 0, [...li(10, 0x400), csrrw(0, MTVEC, 10), ...li(10, 0x1230), csrrw(0, MEPC, 10), addi(10, 0, 7), csrrw(0, MCAUSE, 10), ecall(), csrrs(8, MEPC, 0), csrrs(9, MCAUSE, 0), ebreak()]);
+    put(m, 0x400, skipEcall);
+    expect(m.runUntil(500).reason).toBe('halted');
+    expect(m.cpu.regs[8]).toBe(m.cpu.pc - 8);
+    expect(m.cpu.regs[9]).toBe(11);
+  });
+});
+
 describe('HPE (manual 3.4, table 3-3)', () => {
   it('stacks x1, x5–x7, x10–x15 at N−4 … N−40 and SP becomes N−48; mret restores them and SP', () => {
     const m = chip();
@@ -249,6 +306,18 @@ describe('HPE (manual 3.4, table 3-3)', () => {
     expect(m.cpu.regs[2]! >>> 0).toBe(sp0);
     [1, 5, 6, 7, 10, 11, 12, 13, 14, 15].forEach((r, k) => expect(m.cpu.regs[r], `x${r}`).toBe(frame[k]));
     expect(word(m, 0)).toBe(sp0 - 48); // the handler saw SP − 48
+  });
+
+  it('a synchronous exception is stacked like an interrupt; the words at N−44 and N−48 are not written (A-034, HWCHECK.ECALL_HPE)', () => {
+    const m = chip();
+    const sp0 = 0x200007f0;
+    put(m, 0, [...li(2, sp0), ...li(8, 0x5a5a), sw(8, 2, -44), sw(8, 2, -48), ...li(8, 0x400), csrrw(0, MTVEC, 8), ...li(8, 1), csrrw(0, INTSYSCR, 8), ...li(5, 0x555), ecall(), ebreak()]);
+    put(m, 0x400, [addi(8, 2, 0), lw(9, 2, 0), lw(10, 2, 4), ...li(5, LOG), sw(9, 5, 0), sw(10, 5, 4), csrrs(7, 0x341, 0), addi(7, 7, 4), csrrw(0, 0x341, 7), mret()]);
+    expect(m.runUntil(1000).reason).toBe('halted');
+    expect(m.cpu.regs[8]! >>> 0).toBe(sp0 - 48);
+    expect([word(m, 0), word(m, 1)]).toEqual([0x5a5a, 0x5a5a]);
+    expect(m.cpu.regs[2]! >>> 0).toBe(sp0);
+    expect(m.cpu.regs[5]).toBe(0x555);
   });
 
   it('without HWSTKEN nothing is stacked and SP is untouched', () => {

@@ -462,6 +462,7 @@ export class Machine {
       this.pfic.onInterruptTaken(n);
       if (n === this.systick.swIrq) this.systick.onSwiTaken();
     };
+    this.pfic.onPendingCleared = (n) => this.exti.onInterruptReturn(n);
     this.cpu.mretHook = (n) => {
       const sleep = this.pfic.onMret(n);
       if (n >= 0) for (const u of onReturn) u.onInterruptReturn(n);

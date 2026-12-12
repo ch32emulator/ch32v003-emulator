@@ -1,6 +1,6 @@
-CAL v1 uid=1b83f87cbb09dbea61fb99be flash=16 fw=2.0.1 ch32fun=6fb28a82eaa47915455ba239a20692c90d2bb26d
+CAL v1 uid=1b83f87cbb09dbea61fb99be flash=16 fw=2.1.0 ch32fun=6fb28a82eaa47915455ba239a20692c90d2bb26d
 HWCHECK HWCHECK.HPE_FRAME sp+0=62663631
-HWCHECK HWCHECK.HPE_FRAME sp+4=00000e2c
+HWCHECK HWCHECK.HPE_FRAME sp+4=65623939
 HWCHECK HWCHECK.HPE_FRAME sp+8=3333000f
 HWCHECK HWCHECK.HPE_FRAME sp+12=3333000e
 HWCHECK HWCHECK.HPE_FRAME sp+16=3333000d
@@ -11,7 +11,7 @@ HWCHECK HWCHECK.HPE_FRAME sp+32=22220007
 HWCHECK HWCHECK.HPE_FRAME sp+36=22220006
 HWCHECK HWCHECK.HPE_FRAME sp+40=22220005
 HWCHECK HWCHECK.HPE_FRAME sp+44=11110001
-HWCHECK HWCHECK.HPE_FRAME sp_in_handler=20000780
+HWCHECK HWCHECK.HPE_FRAME sp_in_handler=20000774
 HWCHECK HWCHECK.NEST A-preempt intsyscr=3: 1 2 3
 HWCHECK HWCHECK.NEST B-samebit intsyscr=3: 1 3 2
 HWCHECK HWCHECK.NEST C-noINESTEN intsyscr=0: 1 3 2
@@ -21,8 +21,30 @@ HWCHECK HWCHECK.EXTI rising-EVENR1-only intfr=000
 HWCHECK HWCHECK.EXTI swievr-INTENR0 intfr=000 swievr=001
 HWCHECK HWCHECK.EXTI swievr-INTENR1 intfr=001 swievr=001
 HWCHECK HWCHECK.EXTI after-clear intfr=000 swievr=000
-HWCHECK HWCHECK.EXTI_LEVEL no-ack entries=5 (capped at 5)
+HWCHECK HWCHECK.EXTI_LEVEL no-ack entries=10 (capped at 5)
 HWCHECK HWCHECK.SWIE no-clear entries=5 (capped at 5)
+HWCHECK HWCHECK.EXTI_REQUEST pending: edge=1 cleared-in-PFIC=1 INTENR0=1 (intfr=001) cleared-again=1 entries-with-INTENR0=10 after-INTFR-cleared=0
+HWCHECK HWCHECK.NEST_MEPC irq-HPE intsyscr=3 nested: mcause=8000000c stacked=48 sp+0=untouched sp+4=untouched; after: mepc=kept mcause=8000000e mstatus 00801888 01801880 00801888
+HWCHECK HWCHECK.NEST_MEPC irq-noHPE intsyscr=2 nested: mcause=8000000c stacked=0 sp+0=other sp+4=other; after: mepc=kept mcause=8000000e mstatus 00001888 00001880 00001888
+HWCHECK HWCHECK.NEST_MEPC ecall-HPE intsyscr=3 nested: mcause=0000000b stacked=48 sp+0=untouched sp+4=untouched; after: mepc=kept mcause=8000000e mstatus 00801888 01801880 00801888
+HWCHECK HWCHECK.NEST_MEPC ecall-HPE-noINESTEN intsyscr=1 nested: mcause=0000000b stacked=48 sp+0=untouched sp+4=untouched; after: mepc=kept mcause=8000000e mstatus 00801880 01801800 00801880
+HWCHECK HWCHECK.NEST_MEPC ecall-noHPE intsyscr=0 nested: mcause=0000000b stacked=0 sp+0=other sp+4=other; after: mepc=kept mcause=8000000e mstatus 00001880 00001800 00001880
+HWCHECK HWCHECK.ECALL_HPE intsyscr=3 stacked=48 sp+0=untouched sp+4=untouched mstatus=00801888; after (were 1230, 7): mepc=return-address mcause=b
+HWCHECK HWCHECK.ECALL_HPE intsyscr=0 stacked=0 sp+0=other sp+4=other mstatus=00001880; after (were 1230, 7): mepc=return-address mcause=b
+HWCHECK HWCHECK.NEST_MEPC three-levels-noHPE intsyscr=2 nested: mcause=0000000b stacked=16 sp+0=other sp+4=other; after: mepc=other mcause=8000000c mstatus 00001888 00001800 00001888
+HWCHECK HWCHECK.NEST_MEPC three-levels-noHPE second level after the third: mepc=kept mcause 8000000c 8000000c
+HWCHECK HWCHECK.MTVAL_WRITE write=12345678 read=00000000 after-ecall=00000000
+HWCHECK HWCHECK.MTVEC_MASK write=ffffffff read=fffffc03
+HWCHECK HWCHECK.MTVEC_MASK write=200007ff read=20000403
+HWCHECK HWCHECK.MTVEC_MASK write=000003fc read=00000000
+HWCHECK HWCHECK.MISCMEM 0 mcause=0 a0=0000dead
+HWCHECK HWCHECK.MISCMEM 1 mcause=0 a0=0000dead
+HWCHECK HWCHECK.MISCMEM 2 mcause=2 a0=0000dead
+HWCHECK HWCHECK.MISCMEM 3 mcause=2 a0=0000dead
+HWCHECK HWCHECK.MISCMEM 4 mcause=2 a0=0000dead
+HWCHECK HWCHECK.MISCMEM 5 mcause=2 a0=0000dead
+HWCHECK HWCHECK.MISCMEM 6 mcause=2 a0=0000dead
+HWCHECK HWCHECK.MISCMEM 7 mcause=2 a0=0000dead
 HWCHECK HWCHECK.WFE first-wfi-cycles=<50 second-wfi-cycles=2000±
 HWCHECK done2
 CAL IRQ.SW.TABLE_ABS.FLASH 48M.ACTLR1 n=1 min=20 med=20 max=20

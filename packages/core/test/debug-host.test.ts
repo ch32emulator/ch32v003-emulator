@@ -96,10 +96,11 @@ describe('examples/self_modify_code (ZADANI.md §5.6, §5.8)', () => {
     const f = firmwareBoard(['self_modify_code.elf']);
     f.board.runUntilTime(100 * MS);
     // mstatus 0x1888 (MPP = 3, MPIE = 1 after the mret into main, MIE = 1: A-029), misa 0x40800014 (§5.8),
-    // mepc = main (the last `csrw mepc` of handle_reset, ch32fun.c:1202), marchid 0xdc68d841 (§5.8)
+    // mepc = main (the last `csrw mepc` of handle_reset, ch32fun.c:1202), marchid 0xdc68d841 (§5.8),
+    // mimpid 0xdc688001 (A-007)
     const main = f.board.chips[0]!.symbolAddress('main')!;
     expect(f.text()).toBe(
-      ['Print all non-zero CSRs:', '300 = 00001888', '301 = 40800014', `341 = ${main.toString(16).padStart(8, '0')}`, 'f12 = dc68d841', 'Done', ''].join('\n'),
+      ['Print all non-zero CSRs:', '300 = 00001888', '301 = 40800014', `341 = ${main.toString(16).padStart(8, '0')}`, 'f12 = dc68d841', 'f13 = dc688001', 'Done', ''].join('\n'),
     );
     const ws = f.board.chips[0]!.warnings.records;
     expect(ws.length).toBeLessThan(10); // not thousands of lines

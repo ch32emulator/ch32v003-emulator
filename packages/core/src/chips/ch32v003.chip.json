@@ -6,7 +6,8 @@
     "isa": {"base": "rv32e", "extensions": ["c", "xw"]},
     "misa": "0x40800014",
     "marchid": "0xdc68d841",
-    "ref": "datasheet 1.4.1; ch32fun.mk:76-77 (-march=rv32ec); QingKe V2 manual chapter 7 (misa, marchid); XW: LLVM RISCVInstrInfoXwch.td, A-023"
+    "mimpid": "0xdc688001",
+    "ref": "datasheet 1.4.1; ch32fun.mk:76-77 (-march=rv32ec); QingKe V2 manual chapter 7 (misa, marchid, mimpid: reset values of table 7-4, confirmed by HWCHECK.IDREGS); XW: LLVM RISCVInstrInfoXwch.td, A-023"
   },
   "memory": {
     "flash": {

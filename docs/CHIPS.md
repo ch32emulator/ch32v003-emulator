@@ -22,7 +22,7 @@ Schéma a kontrola jsou v `chips/chip.ts` (`validateChip`): **chybějící i nez
 | Sekce | Obsah |
 |---|---|
 | `family` | jméno rodiny |
-| `core` | `name` (`V2A`, `V2C`), `isa` (`base` `rv32e`/`rv32i`, `extensions`), `misa`, `marchid`. Jméno jádra vybírá vygenerovanou horkou smyčku |
+| `core` | `name` (`V2A`, `V2C`), `isa` (`base` `rv32e`/`rv32i`, `extensions`), `misa`, `marchid`, `mimpid`. Jméno jádra vybírá vygenerovanou horkou smyčku |
 | `memory` | `flash` (`base`, `alias`, `size`, `pageSize` rychlého a `sectorSize` standardního mazání), `sram` |
 | `regions` | rozsahy sběrnic, které rozlišuje model časování |
 | `interrupts.numbers` | jméno (jako v hlavičce bez `_IRQn`) → číslo |
