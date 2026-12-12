@@ -2,7 +2,15 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); z F10 na sdílení zatím nic není (přenos jen na pokyn).
+## Hardware je k dispozici (2026-12-12)
+
+Zadavatel dostal **dvě vývojářské desky s CH32V003 a dva programátory**. Testy na skutečném čipu povede v **novém vláknu**. Kde začít:
+
+- [CALIBRATION.md](CALIBRATION.md) (postup, `emu calibrate`), [QUESTIONS.md](QUESTIONS.md) položky „čeká na měření zadavatelem“ (hlavně Q-002, Q-008, Q-022), `faze/F7-kalibrace.md` (**M16**; po dodání protokolů se zařadí podle ZADANI.md §14, rozpracovaný milník se nejdřív dokončí). Čip CH32V00x zadavatel nemá, Q-020 dál čeká.
+- Model ani dodávanou tabulku časování neměnit bez souhlasu zadavatele (§5.11.4).
+- **Souběh:** tag `m24` čeká na výsledek testu ve Windows (Q-023), který patří do původního vlákna. Obě vlákna sdílejí klon `~/ch32v003`; než v něm začnete měnit soubory, zkontrolujte `git status` a větev.
+
+Větev `f10` lokálního klonu `~/ch32v003` (z `f9`/`m20`). F9 je od 2026-12-07 i na sdílení (větev `f9`, tagy `m19`, `m20`); F10 je od 2026-12-12 také na sdílení (větev `f10`, tagy `m21`–`m23`; na sdílení je rozevřená `f10`), pracuje se dál v lokálním klonu, další přenosy jen na pokyn.
 
 ## Co M21 přidal (kde to je)
 
