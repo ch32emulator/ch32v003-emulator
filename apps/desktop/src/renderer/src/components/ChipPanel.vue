@@ -5,6 +5,7 @@ import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { chipControl } from '../lib/chipControl';
 import { inApplication } from '../lib/host';
+import { partText, timingText } from '../lib/strings';
 import ConsolePanel from './ConsolePanel.vue';
 import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
@@ -30,6 +31,13 @@ const app = inApplication();
 /** The parts the emulator knows (every family); a chip can be given another one (the board is built again with the same firmware, M23). */
 const parts = partNames();
 const onPart = (part: string): void => emu.setPart(props.chipId, part);
+/** Which timing table the chip counts with and where it comes from (§5.11.6). */
+const table = computed(() => {
+  const t = view.value?.info?.timing;
+  if (!t) return { label: timingText.none, title: timingText.noneTitle, warn: false };
+  const label = !t.valid ? timingText.invalid : t.custom ? timingText.own : timingText.builtIn;
+  return { label, title: timingText.title(t.origin, t.date, t.part, t.tableHash.slice(0, 12)), warn: !t.valid };
+});
 const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MHz' : '–'));
 </script>
 
@@ -50,7 +58,7 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
       </div>
       <div class="row info">
         <strong>{{ chipId }}</strong>
-        <select v-if="view?.info" class="part-select" data-testid="part-select" data-tour="part-select" :value="view.info.part" :disabled="!emu.connected" title="The part of this chip (chip and package). The board is built again with the same firmware, components and nets." @change="onPart(($event.target as HTMLSelectElement).value)">
+        <select v-if="view?.info" class="part-select" data-testid="part-select" data-tour="part-select" :value="view.info.part" :disabled="!emu.connected" :title="partText.selectTitle" @change="onPart(($event.target as HTMLSelectElement).value)">
           <option v-for="p in parts" :key="p" :value="p">{{ p }}</option>
         </select>
         <span class="badge" :class="st?.state" data-tour="chip-state" data-testid="chip-state">
@@ -58,6 +66,7 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
         </span>
         <span v-if="st?.heldBy" class="badge">held by {{ st.heldBy === 'gdb' ? 'GDB session' : 'UI' }}</span>
         <span class="muted">{{ view?.info?.firmware ?? 'no firmware' }}</span>
+        <span v-if="view?.info" class="badge" :class="{ halted: table.warn }" :title="table.title" data-tour="timing-table" data-testid="timing-table">{{ table.label }}</span>
         <span v-if="view?.info?.flashModified" class="badge halted" title="The flash no longer holds the loaded ELF (a load from GDB, a debugger write): symbols and line information may not match the code">flash differs from ELF</span>
         <span v-if="app" class="badge" :title="view?.info?.gdbPort ? 'GDB server of this chip (target extended-remote)' : 'The GDB server is not listening (port taken?)'" data-testid="gdb-port">
           GDB {{ view?.info?.gdbPort ? '127.0.0.1:' + view.info.gdbPort : 'off' }}

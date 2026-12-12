@@ -483,6 +483,7 @@ export class BoardController {
       symbols,
       part: chip.part.name,
       package: chip.part.package.name,
+      timing: chip.timingInfo === null ? null : { tableHash: chip.timing.tableHash, origin: chip.timingInfo.origin, date: chip.timingInfo.date, custom: chip.timingInfo.custom, valid: chip.timingInfo.valid, part: chip.timingInfo.part },
       flashBase: chip.bus.mem.flash.base,
       flashSize: chip.bus.mem.flash.size,
       ramBase: chip.bus.mem.sram.base,

@@ -49,6 +49,8 @@ export const barText = {
   theme: 'theme:',
   themeTitle: 'Colours of the application: as the system has them, or always light or dark',
   themes: { system: 'system', light: 'light', dark: 'dark' },
+  saveBoard: 'Save board…',
+  saveBoardTitle: 'Save the board as a board.json, with the parts chosen',
 } as const;
 
 /** Texts about the package of a chip and the electrical rule check (M20). */
@@ -60,4 +62,15 @@ export const partText = {
   notOut: 'not brought out',
   notOutTitle: 'This GPIO exists on the chip, but the package has no pin for it',
   erc: (title: string, ref: string): string => `Electrical rule check: ${title} (${ref})`,
+  selectTitle: 'The part of this chip (chip and package). The board is built again with the same firmware, components and nets.',
+} as const;
+
+/** Texts about the timing table of a chip (M24). */
+export const timingText = {
+  none: 'no timing table',
+  noneTitle: 'The instruction model: one cycle per instruction, no table.',
+  builtIn: 'built-in timing table',
+  own: 'own timing table',
+  invalid: 'timing table not valid',
+  title: (origin: string, date: string, part: string | null, fingerprint: string): string => `${origin} (${date}${part ? `, measured on ${part}` : ''}; fingerprint ${fingerprint})`,
 } as const;

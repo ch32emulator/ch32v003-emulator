@@ -115,7 +115,7 @@ async function onFile(e: Event): Promise<void> {
       <input ref="fileInput" type="file" accept=".elf,application/x-elf" hidden data-testid="elf-input" @change="onFile" />
       <button v-if="windowHasHost" type="button" class="secondary" :disabled="!emu.connected || !boardInput" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
-      <button type="button" class="secondary" :disabled="!emu.connected" data-testid="save-board" title="Save the board as a board.json (with the parts chosen)" @click="emu.saveBoard()">Save board…</button>
+      <button type="button" class="secondary" :disabled="!emu.connected" data-testid="save-board" :title="T.saveBoardTitle" @click="emu.saveBoard()">{{ T.saveBoard }}</button>
     </div>
     <div class="row" data-testid="timeline-row">
       <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-tour="reverse-continue" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀︎◀︎ Continue back</button>
