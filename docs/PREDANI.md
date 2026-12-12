@@ -74,7 +74,7 @@ Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompa
 - **`emu calibrate`** `apps/cli/src/calibrate.ts` (obrazy podle jádra, `flashImage` z ELF, `captureLog`, `mergeLogs`, `buildTable` s validačním testem), náhradní `minichlink` `apps/cli/test/helpers/standinMinichlink.ts`, testy `calibrate.test.ts`.
 - **Výběr tabulky:** `timing.table` v `board.json` (`boardConfig.ts`: `TimingSpec`, `resolveTimingTables`), `--timing-table` (`apps/cli/src/timingTables.ts`), `Machine.timingInfo`, `chipInfo.timing`, štítek `timing-table` v panelu čipu.
 - **Hlavička tabulky:** `part`, `protocols`, `pieces`, `valid` (`timing/table.ts`); `W-TIMING`.
-- Návod: `apps/docs/guides/calibration.md`, `docs/CALIBRATION.md`. Q-022 (měření na čipu) neblokuje, Q-023 (Windows) blokuje tag `m24`. Po F10 zbývá M16 (čeká na hardware); před další prací předložit zadavateli návrh pořadí a rozsahu (ZADANI.md §1.1, §14).
+- Návod: `apps/docs/guides/calibration.md`, `docs/CALIBRATION.md`. Q-022 (měření na čipu) neblokuje, Q-023 (Windows) zodpovězená, tag `m24` nastaven. Po F10 zbývá M16 (čeká na hardware); před další prací předložit zadavateli návrh pořadí a rozsahu (ZADANI.md §1.1, §14).
 
 ## Pasti M24
 
