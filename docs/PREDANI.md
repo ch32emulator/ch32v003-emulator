@@ -4,7 +4,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 
 ## Windows (2026-12-12)
 
-Sdílení je místní složka zadavatelova počítače s Windows 10 (`E:\NET\a\vyvoj\ch32v003`); `pnpm install` a testy tam jdou spustit přímo v ní (na Linuxu přes SMB ne). První běh testů `apps/cli` ve Windows našel v `repeat.md` příkaz se zpětnými lomítky, opraveno. Ostatní balíčky ve Windows neběžely a CI nikdy neběželo.
+Sdílení je místní složka zadavatelova počítače s Windows 10 (`E:\NET\a\vyvoj\ch32v003`); `pnpm install` a testy tam jdou spustit přímo v ní (na Linuxu přes SMB ne). `apps/cli` tam po opravě příkazu v `repeat.md` (zpětná lomítka) prošla celá (37/37). První `pnpm test` ve Windows skončil v `packages/core` (1348 prošlo): chyběla složka `calibration/` (git prázdnou neukládá, chyběla by v každém klonu) a lint test vypršel při prvním načtení ESLintu; obojí opraveno, stejně jako zapomenutý ladicí test v `gdb`. `docs`, `gdb` a `desktop` ve Windows ještě neběžely (`pnpm -r --no-bail --workspace-concurrency=1 test` pustí všechny i po chybě) a CI nikdy neběželo.
 
 ## Hardware je k dispozici (2026-12-12)
 

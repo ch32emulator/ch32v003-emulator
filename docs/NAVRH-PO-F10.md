@@ -6,7 +6,7 @@ Zadání po M24 chce před další prací návrh pořadí a rozsahu (`faze/F10` 
 
 | Co | Na co čeká |
 |---|---|
-| Ostatní testy ve Windows | tam zatím běžely jen testy `apps/cli` (Q-023) |
+| Ostatní testy ve Windows | `docs`, `gdb` a `desktop` tam ještě neběžely (Q-023) |
 | **M16** (F7), Q-002, Q-008, Q-020, Q-022 | měření na skutečném čipu (WCH-LinkE); zařadí se, jakmile bude hardware |
 | **Balení aplikace** (ZADANI.md §3.1, „CI a balení“) | nic; **žádný milník ho neobsahuje a není nastavené**. Zadání chce `electron-builder` (AppImage, instalátor pro Windows), každou platformu balenou na vlastním runneru |
 | CI na Ubuntu + Windows (§3.1) | workflow je v repu (`.github/workflows/ci.yml`), ale repozitář nemá vzdálený repozitář na GitHubu, takže nikdy neběželo |
