@@ -26,6 +26,9 @@ export class Scheduler {
    */
   runningCycle = Infinity;
 
+  /** Events executed so far: did a slice that moved no clock do anything? (a check of the board scheduler, not part of the state) */
+  executed = 0;
+
   private n = 0;
   private cap = 64;
   private cycleA = new Float64Array(this.cap);
@@ -123,6 +126,7 @@ export class Scheduler {
       const h = this.handlers[kind];
       if (!h) throw new Error(`no handler registered for event kind ${kind}`);
       this.runningCycle = cycle;
+      this.executed++;
       try {
         h(cycle, target, payload); // may schedule further events
       } finally {

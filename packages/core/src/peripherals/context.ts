@@ -120,4 +120,6 @@ export const EventKind = {
   USART2_RX_FLAG: 36,
   /** TIM3, the streamlined timer (CH32V006 / 007, M22): the next compare or update event. */
   TIM3_RUN: 37,
+  /** CPU: the sleeping core continues (`Cpu.planWake`, A-037). */
+  CPU_WAKE: 38,
 } as const;

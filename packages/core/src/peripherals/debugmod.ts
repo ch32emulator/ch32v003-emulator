@@ -15,8 +15,13 @@
 //
 // The host is part of the chip model and runs on the chip's scheduler: the acknowledgement comes a fixed
 // number of cycles after the firmware's write (A-018: much faster than a real programmer that polls with
-// millisecond granularity). Without a debugger (`debuggerAttached = false`) there is no host at all and
-// DMSTATUS_SENTINEL reads 1 (A-019, ch32fun.h:1104). The data registers survive a chip reset (A-020).
+// millisecond granularity). The data registers survive a chip reset (A-020).
+//
+// Without a debugger (`debuggerAttached = false`: the chip runs since its power-on without a programmer) the debug module is not
+// active: DMDATA0, DMDATA1 and DMSTATUS_SENTINEL all read one random word of the chip and writes are lost (measured, docs/PROGRAMATOR.md,
+// A-019). `DidDebuggerAttach()` (ch32fun.h:1104, sentinel = 0) is false. The low byte of that word, so the piece and the seed, decides what
+// the firmware does: with bit 7 `while( !DebugPrintfBufferFree() )` never ends; with bits 7:6 = 10 every `printf` waits for its whole
+// timeout, with the other values it returns at once (ch32fun.c:1744–1790).
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
@@ -34,6 +39,8 @@ export class DebugModule extends Peripheral32 {
   readonly size: number;
   dmdata0 = 0;
   dmdata1 = 0;
+  /** What the registers read without a debugger: never 0, drawn at the power-on (A-019). */
+  private floating = 1;
   /** DMSTATUS_SENTINEL reads 0 when a debugger is attached (ch32fun.h:1104, A-019). */
   debuggerAttached = true;
   /** Cycles between the firmware's write and the host's acknowledgement (A-018). */
@@ -56,15 +63,16 @@ export class DebugModule extends Peripheral32 {
   }
 
   peek32(off: number): number {
+    if (!this.debuggerAttached) return off === 0x4 || off === 0x8 || off === 0xc ? this.floating >>> 0 : 0;
     if (off === 0x4) return this.dmdata0 >>> 0;
     if (off === 0x8) return this.dmdata1 >>> 0;
-    if (off === 0xc) return this.debuggerAttached ? 0 : 1;
-    return 0;
+    return 0; // DMSTATUS_SENTINEL: a debugger is attached
   }
   read32(off: number): number {
     return this.peek32(off);
   }
   write32(off: number, value: number): void {
+    if (!this.debuggerAttached) return; // the write is lost (A-019)
     if (off === 0x4) {
       this.dmdata0 = value | 0;
       this.armHost();
@@ -126,8 +134,9 @@ export class DebugModule extends Peripheral32 {
     // data waiting in the registers is acknowledged again right away
     this.armHost();
   }
-  /** Power-on clears them (and the console input queue). */
-  powerOn(): void {
+  /** Power-on clears them (and the console input queue); `floating`: the random word the chip shows without a debugger. */
+  powerOn(floating: number): void {
+    this.floating = floating | 0 || 1;
     this.dmdata0 = 0;
     this.dmdata1 = 0;
     this.ackPending = false;
@@ -136,6 +145,7 @@ export class DebugModule extends Peripheral32 {
   visitState(a: StateArchive): void {
     this.dmdata0 = a.num('dmdata0', this.dmdata0);
     this.dmdata1 = a.num('dmdata1', this.dmdata1);
+    this.floating = a.num('floating', this.floating);
     this.ackPending = a.bool('ackPending', this.ackPending);
     this.input = a.byteList('input', this.input);
   }

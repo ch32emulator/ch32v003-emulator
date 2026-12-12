@@ -154,8 +154,11 @@ describe('wfi / sleep (ZADANI.md §5.10)', () => {
     const rig = makeRig({ haltOnEbreak: true });
     loadWords(rig.bus, 0, [nop(), wfi(), nop(), ebreak()]);
     rig.sched.setHandler(1, () => {
-      rig.cpu.wakePending = true;
+      rig.cpu.irqPending = true;
+      rig.cpu.irqNumber = 12;
     });
+    rig.cpu.mtvec = 8; // the handler: the nop and the ebreak behind the wfi
+    rig.cpu.mie = 1;
     rig.sched.schedule(1000, 1);
     expect(rig.cpu.runUntil(500)).toBe(StopReason.LIMIT);
     expect(rig.cpu.state).toBe(CpuState.SLEEP);
@@ -166,26 +169,22 @@ describe('wfi / sleep (ZADANI.md §5.10)', () => {
     expect(rig.cpu.cycles).toBeLessThan(1010);
   });
 
-  it('wake-up with MIE = 0 continues after the wfi without entering the handler', () => {
-    const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [wfi(), addi(10, 0, 1), ebreak()]);
-    rig.sched.setHandler(1, () => {
-      rig.cpu.wakePending = true;
-      rig.cpu.irqPending = true; // pending but masked by MIE = 0 → not taken
-      rig.cpu.irqNumber = 12;
-    });
-    rig.sched.schedule(100, 1);
-    rig.cpu.runUntil(10_000);
-    expect(reg(rig, 10)).toBe(1);
-    expect(rig.cpu.mcause).toBe(0);
-  });
-
-  it('wfi does not sleep when a wake-up condition is already pending', () => {
-    const rig = makeRig({ haltOnEbreak: true });
-    rig.cpu.wakePending = true;
-    loadWords(rig.bus, 0, [wfi(), addi(10, 0, 1), ebreak()]);
-    rig.cpu.runUntil(100);
-    expect(reg(rig, 10)).toBe(1);
+  it('with MIE = 0 a pending enabled interrupt does not wake a wfi, whether it comes during the sleep or before it (measured, A-037)', () => {
+    for (const before of [false, true]) {
+      const rig = makeRig({ haltOnEbreak: true });
+      loadWords(rig.bus, 0, [wfi(), addi(10, 0, 1), ebreak()]);
+      const pend = (): void => {
+        rig.cpu.irqPending = true;
+        rig.cpu.irqNumber = 12;
+      };
+      rig.sched.setHandler(1, pend);
+      if (before) pend();
+      else rig.sched.schedule(100, 1);
+      rig.cpu.runUntil(10_000);
+      expect(rig.cpu.state).toBe(CpuState.SLEEP);
+      expect(reg(rig, 10)).not.toBe(1);
+      expect(rig.cpu.mcause).toBe(0);
+    }
   });
 
   it('wake-up by an enabled interrupt enters the handler; mepc points after the wfi', () => {

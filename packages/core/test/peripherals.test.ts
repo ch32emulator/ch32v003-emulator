@@ -14,13 +14,15 @@ const STK = 0xe000f000;
 const mk = (cfg = {}) => new Machine({ timing: { model: 'instruction' }, ...cfg });
 
 describe('RCC (ZADANI.md §8.1, TRM chapter 3)', () => {
-  it('reset values: CTLR 0x0000xx83, CFGR0, AHBPCENR 0x14, RSTSCKR 0x0C000000', () => {
+  it('reset values: CTLR 0x0000xx83, CFGR0, AHBPCENR 0x14, RSTSCKR 0x10000000 (the boot loader ran first)', () => {
     const m = mk();
     expect(r32(m, RCC) & 0xff).toBe(0x83);
     expect(r32(m, RCC) >>> 16).toBe(0);
     expect(r32(m, RCC + 0x04)).toBe(0x20);
     expect(r32(m, RCC + 0x14)).toBe(0x14);
-    expect(r32(m, RCC + 0x24) >>> 0).toBe(0x0c000000);
+    expect(r32(m, RCC + 0x24) >>> 0).toBe(0x10000000);
+    const direct = new Machine({ optionBytes: { user: 0xd5 } }); // START_MODE = 0: straight into the user flash
+    expect(r32(direct, RCC + 0x24) >>> 0).toBe(0x0c000000);
     expect(m.rcc.hclkHz()).toBe(8_000_000);
   });
 
@@ -142,8 +144,8 @@ describe('FLASH registers', () => {
     w32(m, FLASH, 3);
     expect(m.warnings.records.some((w) => w.id === 'W-FLASH-LATENCY')).toBe(true);
     expect(r32(m, FLASH + 0x10)).toBe(0x8080);
-    // the factory option bytes (A-045): not read protected, USER = 0x1F (START_MODE 0), data bytes 0xFF → OBR = 0x03FFFF7C
-    expect(r32(m, FLASH + 0x1c) >>> 0).toBe(0x03ffff7c);
+    // the factory option bytes (A-045): not read protected, USER = 0xF5 (START_MODE 1), data bytes 0xFF → OBR = 0x03FFFFD4 as on the chip
+    expect(r32(m, FLASH + 0x1c) >>> 0).toBe(0x03ffffd4);
   });
 });
 
@@ -171,7 +173,6 @@ describe('PFIC (QingKe V2 manual chapter 3)', () => {
     w32(m, PFIC + 0x200, 1 << Irq.SYSTICK);
     expect(r32(m, PFIC + 0x20)).toBe(1 << Irq.SYSTICK);
     expect(m.cpu.irqPending).toBe(false); // not enabled
-    expect(m.cpu.wakePending).toBe(false);
     w32(m, PFIC + 0x100, 1 << Irq.SYSTICK);
     expect(m.cpu.irqPending).toBe(true);
     expect(m.cpu.irqNumber).toBe(Irq.SYSTICK);
@@ -184,9 +185,7 @@ describe('PFIC (QingKe V2 manual chapter 3)', () => {
     w32(m, PFIC + 0xd10, 1 << 4);
     w32(m, PFIC + 0x200, 1 << 14);
     expect(m.cpu.eventLatch).toBe(true);
-    expect(m.cpu.sevOnPend).toBe(true);
-    expect(m.cpu.wakePending).toBe(false); // not enabled
-    expect(m.cpu.irqPending).toBe(false);
+    expect(m.cpu.irqPending).toBe(false); // not enabled
   });
 
   it('priority: the smaller value wins; ITHRESDR masks interrupts with priority ≥ threshold; IPRIOR is a byte array', () => {
@@ -366,13 +365,17 @@ describe('ESIG and debug module', () => {
     expect(c.bus.read(0x1ffff7e8, 4)).toBe(1);
   });
 
-  it('DMDATA0/1 store values; DMSTATUS_SENTINEL reads 0 with a debugger attached', () => {
+  it('DMDATA0/1 store values; DMSTATUS_SENTINEL reads 0 with a debugger attached, else all three read one random word and ignore writes', () => {
     const m = new Machine({ debuggerAttached: true });
     m.bus.write(0xe00000f4, 4, 0x80);
     m.bus.write(0xe00000f8, 4, 0x1234);
     expect(m.bus.read(0xe00000f4, 4)).toBe(0x80);
     expect(m.bus.read(0xe00000f8, 4)).toBe(0x1234);
     expect(m.bus.read(0xe00000fc, 4)).toBe(0);
-    expect(new Machine({ debuggerAttached: false }).bus.read(0xe00000fc, 4)).toBe(1);
+    const d = new Machine({ debuggerAttached: false });
+    const word = d.bus.read(0xe00000fc, 4);
+    expect(word).not.toBe(0);
+    d.bus.write(0xe00000f4, 4, 0x42);
+    expect([d.bus.read(0xe00000f4, 4), d.bus.read(0xe00000f8, 4)]).toEqual([word, word]);
   });
 });

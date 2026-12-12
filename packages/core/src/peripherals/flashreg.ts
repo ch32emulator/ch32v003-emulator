@@ -10,8 +10,8 @@
 // a setting (low byte; the controller writes the inverse code itself); the settings take effect at the next system reset (`reset` loads FLASH_OBR and FLASH_WPR). Write protection:
 // sectors of 1 KB (WRPR bit = 0: protected; a read protected flash protects its first 2 KB as well): programming or erasing there sets STATR.WRPRTERR and changes nothing; the mass erase
 // is always possible. Writing the unprotect code 0xA5 into RDPR of a read protected chip erases the whole main flash first (TRM 16.5.2). The read protection itself (blocking the debugger)
-// is not emulated. Boot mode: BOOT_MODEKEYR KEY1, KEY2 clears STATR.LOCK, then STATR.MODE = 1 selects the boot loader at the next SOFTWARE reset; OB USER.START_MODE = 1 selects it after
-// every reset (`bootSelected`); the boot loader is not emulated (`Machine` holds the chip, A-045).
+// is not emulated. Boot mode: BOOT_MODEKEYR KEY1, KEY2 clears STATR.LOCK, then STATR.MODE = 1 selects the boot loader at the next SOFTWARE reset; the boot loader is not
+// emulated (`bootSelected`: `Machine` holds the chip, A-045). OB USER.START_MODE = 1: the boot loader runs after a power-on and goes on to the user program (`powerOnViaBootLoader`).
 import type { Peripheral } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
@@ -116,9 +116,14 @@ export class FlashRegs implements Peripheral {
     return (this.loaded.user & 4) === 0;
   }
 
-  /** After a reset of kind `source`: does the chip start in the boot loader (OB START_MODE, or STATR.MODE after a software reset)? */
+  /** Does the chip stay in the boot loader after a reset of kind `source` (STATR.MODE before a software reset)? */
   bootSelected(source: string): boolean {
-    return (this.loaded.user & 0x20) !== 0 || (this.bootLatch && source === 'software');
+    return this.bootLatch && source === 'software';
+  }
+
+  /** OB START_MODE ("power-on startup mode", RM V1.9 16.5): after a power-on the boot loader runs and then starts the user program (A-045). */
+  get powerOnViaBootLoader(): boolean {
+    return (this.loaded.user & 0x20) !== 0;
   }
 
   /** Is the unit (1 KB, CH32V00x: 2 KB) of flash offset `off` write protected (WRPR, or the first 2 KB of a read protected chip)? */

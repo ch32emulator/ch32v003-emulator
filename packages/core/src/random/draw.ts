@@ -26,6 +26,8 @@ export const Purpose = {
   inputSync: 8,
   debugHost: 9,
   uid: 10,
+  /** What the debug registers read without a programmer (A-019). */
+  debugRegs: 11,
 } as const;
 export type PurposeId = (typeof Purpose)[keyof typeof Purpose];
 

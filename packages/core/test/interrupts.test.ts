@@ -207,7 +207,6 @@ describe('MIE, MPIE and nesting (manual 2.2 bod 3, 3.3)', () => {
     expect(m.cpu.irqPending).toBe(true);
     w32(m, PFIC + 0x40, 0x80); // priority 2 ≥ threshold 2
     expect(m.cpu.irqPending).toBe(false);
-    expect(m.cpu.wakePending).toBe(true); // still a wake-up condition
     w32(m, PFIC + 0x40, 0xc0); // threshold 3 > priority 2
     expect(m.cpu.irqPending).toBe(true);
     w32(m, PFIC + 0x40, 0);
@@ -348,15 +347,21 @@ describe('sleep: SLEEPONEXIT, WFI, WFE (manual chapter 5; ZADANI.md §5.10)', ()
     expect(m.cpu.state).toBe(CpuState.SLEEP);
   });
 
-  it('wfi with MIE = 0 wakes on an enabled pending interrupt and continues behind the wfi', () => {
+  it('nothing wakes a wfi with MIE = 0 (measured, A-037): `__disable_irq(); __WFI();` is a trap; a WFE with SEVONPEND wakes and goes on behind it', () => {
     const m = chip();
     put(m, 0, [...li(10, IENR), ...li(11, 1 << 14), sw(11, 10, 0), wfi(), addi(9, 0, 7), ebreak()]);
     expect(m.runUntil(Infinity).reason).toBe('sleepingForever');
     expect(m.cpu.state).toBe(CpuState.SLEEP);
     w32(m, IPSR, 1 << 14);
-    expect(m.runUntil(200).reason).toBe('halted');
-    expect(m.cpu.regs[9]).toBe(7); // the interrupt was not taken (MIE = 0)
-    expect(m.pfic.isPending(14)).toBe(true);
+    expect(m.runUntil(Infinity).reason).toBe('sleepingForever');
+    expect(m.cpu.regs[9]).not.toBe(7);
+    const w = chip();
+    put(w, 0, [...li(10, IENR), ...li(11, 1 << 14), sw(11, 10, 0), ...li(10, SCTLR), ...li(11, (1 << 4) | (1 << 3)), sw(11, 10, 0), wfi(), addi(9, 0, 7), ebreak()]);
+    expect(w.runUntil(Infinity).reason).toBe('sleepingForever');
+    w32(w, IPSR, 1 << 14);
+    expect(w.runUntil(Infinity).reason).toBe('halted');
+    expect(w.cpu.regs[9]).toBe(7); // the interrupt was not taken (MIE = 0)
+    expect(w.pfic.isPending(14)).toBe(true);
   });
 
   it('a disabled interrupt does not wake a wfi (SEVONPEND = 0)', () => {

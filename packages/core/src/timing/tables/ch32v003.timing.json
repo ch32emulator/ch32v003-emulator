@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "header": {
-    "version": "0.3.0",
-    "date": "2026-11-28",
-    "origin": "published values (CaiB) and justified estimates; no measurement on the requester's chip yet (calibration stage 1 pending, Q-002)",
+    "version": "0.4.0",
+    "date": "2026-12-12",
+    "origin": "published values (CaiB) and justified estimates; measured: the wake-up from sleep (wake.*, irq.wake). The measurement of the other values (2026-12-12) is not taken over yet (Q-024)",
     "chipUid": null,
     "calibrationFirmware": null
   },
@@ -314,10 +314,31 @@
     },
     {
       "id": "irq.wake",
-      "value": 2,
-      "source": "estimate",
-      "ref": "Cycles from the wake-up condition to the first action of the core after wfi (clock restart, no deep sleep); CAL.IRQ.WAKE",
+      "value": 14,
+      "source": "measured",
+      "ref": "HCLK cycles between the end of the wake-up (wake.start) and the first action of the core: the part of the shortest latency that follows HCLK, WFE without a handler; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log",
       "tolerance": 1
+    },
+    {
+      "id": "wake.first",
+      "value": 1050,
+      "source": "measured",
+      "ref": "the longest sleep still served by the first moment, the same in time at 48, 24, 8 and 3 MHz; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log (docs/PROGRAMATOR.md, A-037)",
+      "tolerance": 2
+    },
+    {
+      "id": "wake.period",
+      "value": 603,
+      "source": "measured",
+      "ref": "steps of that length: 1206 cycles at 48 MHz, 603 at 24, 201 at 8, 75 at 3; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log (docs/PROGRAMATOR.md, A-037)",
+      "tolerance": 2
+    },
+    {
+      "id": "wake.start",
+      "value": 507,
+      "source": "measured",
+      "ref": "shortest latency (the request just in time) at 48, 24, 8 and 3 MHz, the part that does not follow HCLK; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log (docs/PROGRAMATOR.md, A-037)",
+      "tolerance": 2
     },
     {
       "id": "sync.exti",

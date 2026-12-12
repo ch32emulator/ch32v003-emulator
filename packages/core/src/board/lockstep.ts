@@ -160,6 +160,7 @@ export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, o
         return { kind: 'stepped', chip: m, result };
       }
       const before = chip.cpu.cycles;
+      const events = chip.sched.executed;
       const r = chip.runUntilNs(limit, { cutEvents: true });
       onSlice?.(m);
       switch (r.reason) {
@@ -179,7 +180,7 @@ export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, o
       const key = keyOf(m);
       // (a key may drop to a look the chip owes at an edge a cluster of components produced meanwhile, Q-013)
       if (key < mt && chip.unscannedNs() > key) throw new Error(`lockstep: the key of chip ${m} went back from ${mt} to ${key} ns (bug)`);
-      if (key === mt && chip.cpu.cycles === before && chip.cpu.state !== CpuState.SLEEP && key < limit) {
+      if (key === mt && chip.cpu.cycles === before && chip.sched.executed === events && chip.cpu.state !== CpuState.SLEEP && key < limit) {
         // no instruction, no event and no time passed although the limit is ahead: would loop for ever
         throw new Error(`lockstep: chip ${m} made no progress at ${mt} ns (limit ${limit} ns, bug)`);
       }

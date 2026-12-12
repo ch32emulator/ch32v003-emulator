@@ -61,10 +61,11 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     // a handler in SRAM is faster than in flash, an instruction table is slower than the absolute one by the table jump
     expect(med('IRQ.SW.DIRECT.RAM')).toBeLessThan(med('IRQ.SW.DIRECT.FLASH'));
     expect(med('IRQ.SW.TABLE_INSN.FLASH')).toBeGreaterThan(med('IRQ.SW.TABLE_ABS.FLASH'));
-    expect(med('IRQ.TICK.WFI')).toBeGreaterThan(cases.find((c) => c.id === 'IRQ.TICK.RUN')!.min);
+    // the chip measured 2776 (calibration/2026-12-12): the wake-up comes only at the fixed moments of A-037
+    expect(Math.abs(med('IRQ.TICK.WFI') - 2776)).toBeLessThanOrEqual(15);
   });
 
-  it('HWCHECK lines: the assumptions A-034 … A-037 give what the chip gave (A-037: not yet)', () => {
+  it('HWCHECK lines: the assumptions A-034 … A-037 give what the chip gave', () => {
     // A-034: the frame holds x1, x5–x7, x10–x15 from N−4 downwards, the words at N−44 and N−48 are not written
     const frame = [...text.matchAll(/HWCHECK HWCHECK\.HPE_FRAME sp\+(\d+)=([0-9a-f]{8})/g)].map((m) => [Number(m[1]), parseInt(m[2]!, 16)] as const);
     expect(frame.slice(2).map(([, v]) => v)).toEqual([0x3333000f, 0x3333000e, 0x3333000d, 0x3333000c, 0x3333000b, 0x3333000a, 0x22220007, 0x22220006, 0x22220005, 0x11110001]);
@@ -82,8 +83,8 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     // … of INTFR alone: the handler clears INTENR at the 5th entry and INTFR at the 10th
     expect(text).toContain('HWCHECK HWCHECK.EXTI_LEVEL no-ack entries=10 (capped at 5)\n');
     expect(text).toContain('HWCHECK HWCHECK.SWIE no-clear entries=5 (capped at 5)\n');
-    // A-037: ch32fun __WFE returns at once the first time (the event set by SETEVENT) and sleeps the second time
-    expect(text).toContain('HWCHECK HWCHECK.WFE first-wfi-cycles=<50 second-wfi-cycles=2000±\n');
+    // A-037: ch32fun __WFE returns at once the first time (the event set by SETEVENT) and sleeps the second time (longer than the 2000 cycles of the timer: the wake-up of the chip)
+    expect(text).toContain('HWCHECK HWCHECK.WFE first-wfi-cycles=<50 second-wfi-cycles=other\n');
   });
 
   const measured = readdirSync(path.join(here, '../../../calibration')).filter((f) => f.endsWith('.log'));
@@ -97,13 +98,15 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     const derived = deriveParameters(proto.cases, base) as { params: Record<string, { value: number }>; mismatches: string[]; notes: string[] };
     expect(derived.mismatches).toEqual([]);
     const baseValue = new Map(base.params.map((p) => [p.id, p.value]));
-    for (const id of ['irq.entry.base', 'irq.entry.flash', 'irq.entry.vector.abs', 'irq.entry.vtf', 'irq.hpe.push', 'irq.hpe.pop', 'irq.wake']) {
+    for (const id of ['irq.entry.base', 'irq.entry.flash', 'irq.entry.vector.abs', 'irq.entry.vtf', 'irq.hpe.push', 'irq.hpe.pop']) {
       expect([id, derived.params[id]?.value]).toEqual([id, baseValue.get(id)]);
     }
     // sync.exti = 2 hides behind the two cycles of the trigger store: the importer says so instead of guessing
     expect(derived.params['sync.exti']).toBeUndefined();
     expect(derived.notes.some((n) => n.startsWith('sync.exti: not determined'))).toBe(true);
     expect(derived.notes.some((n) => n.startsWith('sync.gpio.indr: not determined'))).toBe(true);
+    expect(derived.params['irq.wake']).toBeUndefined();
+    expect(derived.notes.some((n) => n.startsWith('irq.wake, wake.first'))).toBe(true);
   });
 
   it('scripts/calibration-import.mjs reads a stage-2 protocol and reports the same interrupt parameters', () => {
@@ -117,6 +120,6 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
     const proposed = JSON.parse(readFileSync(path.join(out, 'stage2.timing.json'), 'utf8')) as { params: Array<{ id: string; value: number; source: string }> };
     const base = defaultTimingTable();
     for (const p of proposed.params) expect([p.id, p.value]).toEqual([p.id, base.params.find((q) => q.id === p.id)!.value]);
-    expect(proposed.params.filter((p) => p.source === 'measured').length).toBe(7);
+    expect(proposed.params.filter((p) => p.source === 'measured').length).toBe(10); // 6 from the log, 4 of the sleep measured before (wake.*, irq.wake)
   }, 60_000);
 });

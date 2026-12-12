@@ -120,10 +120,14 @@ export class Rcc extends Peripheral32 {
     this.powerOn();
   }
 
-  /** Power-on reset: all registers, reset flags PINRSTF | PORRSTF. */
-  powerOn(): void {
+  /**
+   * Power-on reset. With the option byte START_MODE = 1 (the factory state) the boot loader runs first and starts the user program with
+   * a software reset: the program finds SFTRSTF alone and cannot tell a power-on from a software reset (measured, docs/PROGRAMATOR.md,
+   * A-045). Without the boot loader: PINRSTF | PORRSTF (TRM 3.4.9).
+   */
+  powerOn(viaBootLoader = false): void {
     this.resetRegs();
-    this.rstsckr = 0x0c000000;
+    this.rstsckr = viaBootLoader ? 0x10000000 : 0x0c000000;
     this.applyHclk();
   }
 
@@ -231,7 +235,8 @@ export class Rcc extends Peripheral32 {
 
   // --------------------------------------------------------------- clocks
 
-  private hsiFreq(): number {
+  /** HSI frequency in Hz with the trim applied (it also paces the wake-up from sleep, A-037). */
+  hsiFreq(): number {
     const trim = (this.ctlr >>> 3) & 0x1f;
     return this.clock.hsiHz + (trim - HSITRIM_DEFAULT) * HSITRIM_STEP_HZ;
   }

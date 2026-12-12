@@ -45,15 +45,15 @@ describe('gpio_exti_handshake (two sleeping chips wait for each other)', () => {
     expect(mb.word('A', 'g_rounds')).toBe(5);
     expect(mb.word('B', 'g_rounds')).toBe(5);
     expect(mb.text('A')).toContain('A: done after 5 handshakes');
-    // the wires carry 5 pulses each; ACK follows REQ within a few microseconds (the EXTI synchronizer, the entry into the handler)
+    // the wires carry 5 pulses each; ACK follows REQ when the sleeping peer has woken up: 22 to 65 µs, not the fraction of a microsecond of a busy loop (A-037)
     const edges = (net: string): number[] => mb.board.nets.waveform(mb.board.nets.net(net)!, 0, 10 * MS).filter((e) => e.code >> 1 === 0).slice(1).map((e) => e.timeNs);
     const req = edges('REQ');
     const ack = edges('ACK');
     expect(req.length).toBe(10);
     expect(ack.length).toBe(10);
     for (let k = 0; k < 10; k++) {
-      expect(ack[k]! - req[k]!).toBeGreaterThan(0);
-      expect(ack[k]! - req[k]!).toBeLessThan(5_000);
+      expect(ack[k]! - req[k]!).toBeGreaterThan(20_000);
+      expect(ack[k]! - req[k]!).toBeLessThan(70_000);
     }
   }, 120_000);
 });

@@ -64,7 +64,7 @@ describe('examples/optionbytes and optiondata', () => {
   it('optionbytes: erases the option bytes, writes RDPR and USER (boot loader, NRST on PD7): the registers and the memory show it', () => {
     const b = one('optionbytes.elf');
     b.board.runUntilTime(500 * MS);
-    expect(b.text('A')).toBe('Option bytes started as:e01f\nAfter Clear:ffff\nAfter Write:10ef\n');
+    expect(b.text('A')).toBe('Option bytes started as:0af5\nAfter Clear:ffff\nAfter Write:10ef\n');
     const m = b.board.chip('A');
     expect([m.optionBytes.byte(0), m.optionBytes.byte(1), m.optionBytes.byte(2), m.optionBytes.byte(3)]).toEqual([0xa5, 0x5a, 0xef, 0x10]);
   }, 120_000);

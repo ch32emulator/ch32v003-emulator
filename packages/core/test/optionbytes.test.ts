@@ -64,12 +64,12 @@ const settle = (c: C): void => {
 };
 
 describe('the option bytes in the memory map and in FLASH_OBR / FLASH_WPR (TRM 16.5, 16.3.7, 16.3.8)', () => {
-  it('the factory state: not read protected, USER = 0x1F, data 0xFF, no write protection; every byte next to its inverse code', () => {
+  it('the factory state: not read protected, USER = 0xF5 (as read from the chip), data 0xFF, no write protection; every byte next to its inverse code', () => {
     const c = chip();
-    expect(c.pk(OB) >>> 0).toBe(0xe01f5aa5); // RDPR, nRDPR, USER, nUSER
+    expect(c.pk(OB) >>> 0).toBe(0x0af55aa5); // RDPR, nRDPR, USER, nUSER
     expect(c.pk(OB + 4)).toBe(0x00ff00ff); // Data0, nData0, Data1, nData1: 0xFF with the inverse 0x00
     expect(c.pk(OB + 8)).toBe(0x00ff00ff); // WRPR0, WRPR1
-    expect(c.pk(OBR)).toBe(0x03ffff7c); // OBERR 0, RDPRT 0, USER[5:0] at 7:2, bits 9:8 = 11, DATA0, DATA1 = 0xFF
+    expect(c.pk(OBR)).toBe(0x03ffffd4); // OBERR 0, RDPRT 0, USER[5:0] at 7:2, bits 9:8 = 11, DATA0, DATA1 = 0xFF
     expect(c.pk(WPR)).toBe(0xffffffff);
   });
 
@@ -104,7 +104,7 @@ describe('erasing and programming the option bytes (TRM 16.5.1–16.5.3)', () =>
     c.w(CTLR, OBER | STRT);
     c.run(12 * MS);
     expect(c.pk(OB + 4)).toBe(0x00ff00ff);
-    expect(c.pk(OB) >>> 0).toBe(0xe01f5aa5);
+    expect(c.pk(OB) >>> 0).toBe(0x0af55aa5);
     expect(c.board.warnings().filter((x) => x.id === 'W-FLASH').length).toBeGreaterThan(0);
     unlockOb(c);
     expect(c.pk(CTLR) & OBWRE).toBe(OBWRE);
@@ -261,17 +261,18 @@ describe('the settings of USER: IWDG_SW, START_MODE', () => {
     expect(d.m.resetCounts['watchdog']).toBe(0);
   });
 
-  it('START_MODE = 1: the boot loader is selected after every reset; it is not emulated, the chip waits in it (warning)', () => {
-    const c = chip({ user: 0x3f });
-    expect(c.m.cpu.state).toBe(CpuState.SLEEP);
-    c.run(MS);
-    expect(c.board.warnings().some((x) => x.id === 'W-BOOT')).toBe(true);
+  it('START_MODE = 1 (factory): a power-on goes through the boot loader, the user program finds SFTRSTF alone; other resets do not (measured, A-045)', () => {
+    const c = chip();
     expect((c.pk(OBR) >>> 2) & 0x20).toBe(0x20); // OBR bit 7 = START_MODE
+    expect(c.pk(RCC + 0x24) >>> 24).toBe(0x10);
+    c.run(MS);
+    expect(c.m.cpu.state).toBe(CpuState.RUNNING);
+    expect(c.board.warnings().some((x) => x.id === 'W-BOOT')).toBe(false);
     c.m.resetChip('watchdog');
-    expect(c.m.cpu.state).toBe(CpuState.SLEEP);
-    const d = chip();
-    d.run(MS);
-    expect(d.m.cpu.state).toBe(CpuState.RUNNING);
+    expect(c.pk(RCC + 0x24) >>> 24).toBe(0x30); // the flags add up
+    expect(c.m.cpu.state).toBe(CpuState.RUNNING);
+    const d = chip({ user: 0xd5 }); // START_MODE = 0
+    expect(d.pk(RCC + 0x24) >>> 24).toBe(0x0c);
   });
 
   it('FLASH_STATR.MODE chooses the boot loader for the next SOFTWARE reset once BOOT_MODEKEYR unlocked the zone; a power-on clears it', () => {

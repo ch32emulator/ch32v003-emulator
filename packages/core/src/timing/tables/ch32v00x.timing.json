@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "header": {
-    "version": "0.1.0",
-    "date": "2026-12-11",
+    "version": "0.2.0",
+    "date": "2026-12-12",
     "origin": "CH32V00x (core V2C): all values are the values of the V2A table (CH32V003) taken over as estimates until a measurement on a CH32V00x chip exists (docs/TIMING.md, A-051); new: exec.mul.c32 and the latency-2 parameters (estimates)",
     "chipUid": null,
     "calibrationFirmware": null,
@@ -307,9 +307,27 @@
     },
     {
       "id": "irq.wake",
-      "value": 2,
+      "value": 14,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Cycles from the wake-up condition to the first action of the core after wfi (clock restart, no deep sleep); CAL.IRQ.WAKE"
+      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: HCLK cycles between the end of the wake-up (wake.start) and the first action of the core: the part of the shortest latency that follows HCLK, WFE without a handler; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log"
+    },
+    {
+      "id": "wake.first",
+      "value": 1050,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: the longest sleep still served by the first moment, the same in time at 48, 24, 8 and 3 MHz; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log"
+    },
+    {
+      "id": "wake.period",
+      "value": 603,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: steps of that length: 1206 cycles at 48 MHz, 603 at 24, 201 at 8, 75 at 3; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log"
+    },
+    {
+      "id": "wake.start",
+      "value": 507,
+      "source": "estimate",
+      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: shortest latency (the request just in time) at 48, 24, 8 and 3 MHz, the part that does not follow HCLK; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log"
     },
     {
       "id": "sync.exti",

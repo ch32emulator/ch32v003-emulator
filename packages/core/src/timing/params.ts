@@ -68,7 +68,11 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('irq.entry.vtf', 'extra cycles of an interrupt entered through a VTF channel'),
   p('irq.hpe.push', 'extra cycles of the hardware prologue (HPE stacking of 10 registers)'),
   p('irq.hpe.pop', 'extra cycles of the hardware epilogue (HPE restore of 10 registers) in mret'),
-  p('irq.wake', 'cycles from a wake-up condition to the first action of the core after wfi'),
+  p('irq.wake', 'cycles from the end of the wake-up (`wake.start`) to the first action of the core after wfi'),
+  // Sleep (A-037, measured 2026-12-12, docs/PROGRAMATOR.md): the core looks for a wake-up condition only at fixed moments. In cycles of the HSI, not of HCLK.
+  p('wake.first', 'HSI cycles from falling asleep to the first moment at which the core looks for a wake-up condition'),
+  p('wake.period', 'HSI cycles between two such moments'),
+  p('wake.start', 'HSI cycles from the moment that found a wake-up condition until the core runs again'),
   // §5.11.1 bod 6: inputs (M6)
   p('sync.exti', 'cycles between a change of the level on a pin and the setting of the EXTI flag'),
   // §5.11.1 bod 7: DMA (M12, A-026)

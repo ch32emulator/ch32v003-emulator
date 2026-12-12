@@ -9,6 +9,16 @@ import { firmware } from './helpers/machine';
 
 const MS = 1_000_000;
 
+/** A chip without a programmer whose debug registers read a word with the wanted property (the seed decides, like the piece does). */
+function pieceWith(wanted: (word: number) => boolean, elf: string): Machine {
+  for (let seed = 1; ; seed++) {
+    const m = new Machine({ timing: { model: 'instruction' }, debuggerAttached: false, seed });
+    if (!wanted(m.bus.peek(0xe00000f4, 4))) continue;
+    m.loadElf(firmware(elf));
+    return m;
+  }
+}
+
 describe('examples/debugprintfdemo prints through the emulated host', () => {
   it.each(['calibrated', 'instruction'] as const)('alternates +N and -N[c] (%s model)', (model) => {
     const f = firmwareBoard(['debugprintfdemo.elf'], { chip: { timing: { model } } });
@@ -57,12 +67,14 @@ describe('examples/debugprintfdemo prints through the emulated host', () => {
     expect(m.debugmod.dmdata0 & 0x80).toBe(0);
   });
 
-  it('without a host the firmware would wait for ever in that loop (the acknowledgement is what releases it)', () => {
-    const m = new Machine({ timing: { model: 'instruction' }, debuggerAttached: false });
-    m.loadElf(firmware('debugprintfdemo.elf'));
-    m.runUntil(m.cpu.cycles + 3_000_000);
-    expect(m.debugmod.dmdata0).toBe(0x80);
-    expect(m.bus.peek(0xe00000fc, 4)).toBe(1); // DMSTATUS_SENTINEL: no debugger (A-019)
+  it('without a programmer the registers read one random word and ignore writes: bit 7 decides whether that loop ever ends (A-019)', () => {
+    for (const bit of [0, 0x80]) {
+      const m = pieceWith((w) => (w & 0x80) === bit, 'debugprintfdemo.elf');
+      const word = m.bus.peek(0xe00000f4, 4);
+      m.runUntil(m.cpu.cycles + 1_000_000);
+      for (const a of [0xe00000f4, 0xe00000f8, 0xe00000fc]) expect(m.bus.peek(a, 4)).toBe(word); // SetupDebugPrintf wrote 0x80
+      expect((m.bus.peek(0x40021018, 4) & 0x20) !== 0).toBe(bit === 0); // behind the loop main turns the clock of GPIOD on
+    }
   });
 });
 
@@ -72,15 +84,18 @@ describe('without a debugger (debuggerAttached = false)', () => {
     return chip.bus.peek(chip.symbolAddress('progress')!, 4);
   };
 
-  it('printf times out (0xC0), the firmware keeps running and prints nothing', () => {
-    const f = firmwareBoard(['printf_probe.elf'], { chip: { debuggerAttached: false } });
-    f.board.runUntilTime(2 * MS);
-    expect(progress(f)).toBe(0); // inside the first printf, waiting for an acknowledgement that never comes
-    f.board.runUntilTime(400 * MS); // FUNCONF_DEBUGPRINTF_TIMEOUT = 0x100000 iterations (ch32fun.h:111)
-    const chip = f.board.chips[0]!;
-    expect(f.text()).toBe('');
-    expect(chip.debugmod.dmdata0 & 0xc0).toBe(0xc0);
-    expect(progress(f)).toBeGreaterThan(2); // past both printfs, counting
+  it('printf prints nothing; whether it waits depends on the random word: bits 7:6 = 10 wait for the whole timeout at every printf (ch32fun.c:1744–1767)', () => {
+    const steps = (m: Machine): number => m.bus.peek(m.symbolAddress('progress')!, 4);
+    for (const bits of [0x00, 0x40, 0xc0]) {
+      const m = pieceWith((w) => (w & 0xc0) === bits, 'printf_probe.elf');
+      m.runUntilNs(2 * MS);
+      expect(steps(m), `bits ${bits}`).toBeGreaterThan(2); // past both printfs, counting
+    }
+    const slow = pieceWith((w) => (w & 0xc0) === 0x80, 'printf_probe.elf');
+    slow.runUntilNs(50 * MS);
+    expect(steps(slow)).toBe(0); // inside the first printf (FUNCONF_DEBUGPRINTF_TIMEOUT = 0x100000 iterations, ch32fun.h:111)
+    slow.runUntilNs(1_500 * MS);
+    expect(steps(slow)).toBeGreaterThan(2);
   }, 60_000);
 
   it('attached: the same firmware prints both lines without any wait', () => {

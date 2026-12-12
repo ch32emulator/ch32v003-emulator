@@ -14,6 +14,13 @@ export type TimingKind = 'instruction' | 'calibrated';
 /** Readable state of a timing model (tests, debugging). */
 export type TimingModelState = StateObject;
 
+/** Parameters `wake.*`: HSI cycles counted from falling asleep. */
+export interface WakeGrid {
+  readonly first: number;
+  readonly period: number;
+  readonly start: number;
+}
+
 export interface TimingModel extends Stateful {
   readonly kind: TimingKind;
   /** Fingerprint of the timing table; empty for the instruction model. */
@@ -36,6 +43,8 @@ export interface TimingModel extends Stateful {
   readonly hpePushCycles: number;
   readonly hpePopCycles: number;
   readonly irqWakeCycles: number;
+  /** The moments at which a sleeping core looks for a wake-up condition, in HSI cycles (A-037); null: it wakes at once. */
+  readonly wakeGrid: WakeGrid | null;
   /** Cycles between a pin change and the EXTI flag (§5.11.1 bod 6, A-010). */
   readonly extiSyncCycles: number;
   /** DMA (§5.11.1 bod 7, A-026): cycles of one transfer and the delay of the CPU per transfer. */
@@ -97,6 +106,7 @@ export class InstructionTimingModel implements TimingModel {
   readonly hpePushCycles = 0;
   readonly hpePopCycles = 0;
   readonly irqWakeCycles = 0;
+  readonly wakeGrid = null; // the instruction model: the core wakes at once
   readonly extiSyncCycles = 0;
   readonly dmaTransferCycles = 1;
   readonly dmaCpuStallCycles = 0; // the instruction model: a transfer does not delay the CPU (A-026)
@@ -186,6 +196,7 @@ export class CalibratedTimingModel implements TimingModel {
   readonly hpePushCycles: number;
   readonly hpePopCycles: number;
   readonly irqWakeCycles: number;
+  readonly wakeGrid: WakeGrid;
   readonly extiSyncCycles: number;
   readonly dmaTransferCycles: number;
   readonly dmaCpuStallCycles: number;
@@ -230,6 +241,8 @@ export class CalibratedTimingModel implements TimingModel {
     this.hpePushCycles = v.value('irq.hpe.push');
     this.hpePopCycles = v.value('irq.hpe.pop');
     this.irqWakeCycles = v.value('irq.wake');
+    this.wakeGrid = { first: v.value('wake.first'), period: v.value('wake.period'), start: v.value('wake.start') };
+    if (this.wakeGrid.period < 1) throw new Error('wake.period must be at least 1');
     this.extiSyncCycles = v.value('sync.exti');
     this.dmaTransferCycles = v.value('dma.transfer');
     this.dmaCpuStallCycles = v.value('dma.cpu.stall');

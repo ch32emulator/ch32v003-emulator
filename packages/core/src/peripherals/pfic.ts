@@ -12,7 +12,7 @@
 //    when its preemption bit is smaller; at most two levels (exceptions count as levels). Without INESTEN nothing
 //    preempts (the core clears MIE on entry anyway).
 //
-// The CPU only tests the flags this class maintains in `Cpu` (`irqPending`, `irqNumber`, `wakePending`), ZADANI.md §5.9.
+// The CPU only tests the flags this class maintains in `Cpu` (`irqPending`, `irqNumber`), ZADANI.md §5.9.
 import type { Peripheral } from '../bus/peripheral';
 import { INTSYSCR_INESTEN } from '../cpu/csr';
 import type { ChipContext } from './context';
@@ -172,13 +172,11 @@ export class Pfic implements Peripheral {
     }
     let best = -1;
     let bestKey = 0x100;
-    let wake = false;
     for (let w = 0; w < WORDS; w++) {
       const pend = this.pending[w]!;
       if (pend === 0) continue;
       const en = (pend & this.enabled[w]!) >>> 0;
       if (en === 0) continue;
-      wake = true;
       for (let b = 0; b < 32; b++) {
         if (((en >>> b) & 1) === 0) continue;
         const n = (w << 5) | b;
@@ -200,7 +198,6 @@ export class Pfic implements Peripheral {
     }
     cpu.irqPending = best >= 0;
     cpu.irqNumber = best >= 0 ? best : 0;
-    cpu.wakePending = wake;
   }
 
   /** Preemption level of an interrupt: bit 7 with nesting (manual IPRIOR), else the whole 2-bit priority. */
@@ -212,7 +209,6 @@ export class Pfic implements Peripheral {
   private applySctlr(): void {
     const cpu = this.ctx.cpu;
     cpu.wfiToWfe = (this.sctlr & SCTLR_WFITOWFE) !== 0;
-    cpu.sevOnPend = (this.sctlr & SCTLR_SEVONPEND) !== 0;
   }
 
   // ----------------------------------------------------------- bus interface

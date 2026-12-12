@@ -58,10 +58,11 @@ import { ChipVariations } from './board/variations';
 import { Purpose, draw } from './random/draw';
 import { Scheduler } from './scheduler/scheduler';
 import type { SchedulerState } from './scheduler/scheduler';
-import { TimeBase, TimeRangeError } from './time/timebase';
+import { TimeBase, TimeRangeError, scaleCyclesToNs } from './time/timebase';
 import type { TimeSegment } from './time/timebase';
 import { CalibratedTimingModel, InstructionTimingModel, defaultTimingTable, validateTimingTable } from './timing';
 import type { TimingModel, TimingModelState } from './timing';
+import type { WakeGrid } from './timing/model';
 
 export type RamInit = { readonly mode: 'zero' } | { readonly mode: 'fill'; readonly byte: number } | { readonly mode: 'random' };
 
@@ -318,7 +319,9 @@ export class Machine {
       warnings: this.warnings,
       strict: config.strict ?? false,
       setHclk: (hz) => {
+        const wakeNs = this.cpu.wakeAt >= 0 ? this.time.timeOf(this.cpu.wakeAt) : -1; // paced by the HSI, not by HCLK
         this.time.setFrequency(this.cpu.cycles, hz);
+        if (wakeNs >= 0) this.cpu.wakeAt = this.scheduleWake(wakeNs);
         for (const u of this.onClock) u.onClockChange(); // looks planned with the old time base must be moved
         // a run that is limited by board time must end at the same instant under the new frequency
         if (this.timeLimitNs !== null) {
@@ -477,12 +480,42 @@ export class Machine {
       };
     }
     this.cpu.vtfLookup = (n) => this.pfic.vtfTarget(n);
+    const grid = this.timing.wakeGrid;
+    if (grid !== null) this.cpu.planWake = () => this.scheduleWake(this.wakeTimeNs(grid));
+    this.sched.setHandler(EventKind.CPU_WAKE, () => { this.cpu.wakeNow = true; });
     this.cpu.recomputeHook = () => this.pfic.recompute();
 
     // the time base starts at the reset HCLK
     this.time.setFrequency(0, this.rcc.hclkHz());
     this.warnings.clock = () => this.timeNs;
     this.powerOn();
+  }
+
+  // --------------------------------------------------------------- sleep
+
+  /**
+   * Board time at which the core, asleep since `cpu.sleepSince`, continues when a wake-up condition is there now (A-037, measured,
+   * docs/PROGRAMATOR.md): it looks for one only `first`, `first + period`, … HSI cycles after falling asleep, and runs again `start`
+   * HSI cycles after the moment that found it. The moments follow the HSI whatever HCLK is (48, 24, 8, 3 MHz, PLL off, HSITRIM).
+   */
+  private wakeTimeNs(grid: WakeGrid): number {
+    const hsi = this.rcc.hsiFreq();
+    const asleep = this.time.timeOf(this.cpu.sleepSince);
+    const now = this.timeNs - asleep;
+    // an estimate, then exact (like `TimeBase.firstCycleAtOrAfter`)
+    let k = Math.max(0, Math.ceil(((now * hsi) / 1e9 - grid.first) / grid.period));
+    const moment = (i: number): number => scaleCyclesToNs(grid.first + i * grid.period, hsi);
+    while (moment(k) < now) k++;
+    while (k > 0 && moment(k - 1) >= now) k--;
+    return asleep + scaleCyclesToNs(grid.first + k * grid.period + grid.start, hsi);
+  }
+
+  /** The (one) event that ends the sleep; returns its cycle. */
+  private scheduleWake(atNs: number): number {
+    const cycle = Math.max(this.time.firstCycleAtOrAfter(atNs), this.cpu.cycles);
+    this.sched.cancel(EventKind.CPU_WAKE);
+    this.sched.schedule(cycle, EventKind.CPU_WAKE);
+    return cycle;
   }
 
   // ------------------------------------------------------------- loading
@@ -611,13 +644,13 @@ export class Machine {
       if (mode.mode === 'fill') regs[r] = (mode.byte & 0xff) * 0x01010101;
       else if (mode.mode === 'random') regs[r] = draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.reg, r);
     }
-    this.debugmod.powerOn();
+    this.debugmod.powerOn(draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.debugRegs, 0));
     this.sched.reset();
     this.cpu.reset();
     this.pfic.reset();
     this.systick.reset();
     this.flashRegs.powerOn();
-    this.resetPeripherals(() => this.rcc.powerOn());
+    this.resetPeripherals(() => this.rcc.powerOn(this.flashRegs.powerOnViaBootLoader));
     this.afterReset('power');
   }
 
@@ -636,9 +669,10 @@ export class Machine {
   private afterReset(source: string): void {
     if (this.flashRegs.bootSelected(source)) {
       // the boot loader is selected: it is not emulated, the chip waits in it like the real one waits for a programmer (A-045)
-      this.warnings.warn('W-BOOT', 'the boot loader area is selected (option byte START_MODE, or FLASH_STATR.MODE before a software reset): the boot loader is not emulated, the chip waits in it', this.config.chipId, 0);
+      this.warnings.warn('W-BOOT', 'the boot loader area is selected (FLASH_STATR.MODE before a software reset): the boot loader is not emulated, the chip waits in it', this.config.chipId, 0);
       this.cpu.sleepWfe = false;
       this.cpu.state = CpuState.SLEEP;
+      this.cpu.sleepSince = this.cpu.cycles;
     }
   }
 

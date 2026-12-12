@@ -54,15 +54,17 @@ static inline void uart_send(uint8_t c)
 	UART->DATAR = c;
 }
 
-// Sleep until `*p >= until` without losing a wake-up: WFI wakes on a pending enabled interrupt also with MIE = 0
-// (manual QingKe V2, chapter 5; ZADANI.md §5.10), the interrupt is then taken by `__enable_irq`.
+// Sleep until `*p >= until`. `__disable_irq(); check; __WFI(); __enable_irq();` hangs on the chip: with MIE = 0 nothing wakes a WFI. A WFE
+// with SEVONPEND works, an interrupt between the check and the sleep is an event and the WFE returns at once. Not covered (no sleep of the
+// chip is): an interrupt within the 5 cycles of falling asleep hangs the core until a reset (Q-026). Measured, docs/PROGRAMATOR.md.
 static inline void wait_for(volatile uint32_t *p, uint32_t until)
 {
+	NVIC->SCTLR |= (1 << 4) | (1 << 3); // SEVONPEND, WFITOWFE
 	for (;;)
 	{
 		__disable_irq();
 		if (*p >= until) { __enable_irq(); return; }
-		__WFI();
+		__ASM volatile ("wfi");
 		__enable_irq();
 	}
 }

@@ -197,6 +197,7 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
         continue;
       }
       const before = chip.cpu.cycles;
+      const events = chip.sched.executed;
       opts.beforeRun?.(m, limit);
       const r = chip.runUntilNs(limit, { cutEvents: true });
       onSlice?.(m);
@@ -225,7 +226,7 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
       }
       const key = keyOf(m);
       // (the key of a sleeping chip may drop below the old one: onRunStart plans a look at an edge recorded meanwhile)
-      const moved = key !== mt || chip.cpu.cycles !== before;
+      const moved = key !== mt || chip.cpu.cycles !== before || chip.sched.executed !== events;
       keys[m] = key;
       if (!moved) {
         // the chip could not do anything (its horizon is the key of a chip that stands still): the others go first

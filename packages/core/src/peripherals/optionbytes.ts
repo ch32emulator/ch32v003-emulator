@@ -5,7 +5,7 @@
 // 0x80C: WRPR2, nWRPR2, WRPR3, nWRPR3. The flash controller programs a halfword: it keeps the low byte and writes its inverse into the high byte (TRM 16.5.2). Erased
 // (0xFF, 0xFF) a pair does not match, which makes the loaded copy invalid (OBERR). The controller loads the bytes into its registers (FLASH_OBR, FLASH_WPR) at every
 // system reset (`load`): what the firmware writes takes effect at the next reset. USER (ch32v003hw.h:3226–3249): bit 0 IWDG_SW (0: the IWDG starts by itself), bit 1 STOP_RST,
-// bit 2 STANDBY_RST (the ch32fun naming `OB_STDBY_NoRST = 0x0004`: 1 = no reset, A-045), bits 4:3 RST_MODE (PD7 as reset: 11 = off), bit 5 START_MODE (1 = boot loader).
+// bit 2 STANDBY_RST (the ch32fun naming `OB_STDBY_NoRST = 0x0004`: 1 = no reset, A-045), bits 4:3 RST_MODE (PD7 as reset: 11 = off), bit 5 START_MODE (1 = power-on through the boot loader).
 // The block is non-volatile: it survives resets and power cycles and is part of the snapshot of the chip.
 import type { Peripheral } from '../bus/peripheral';
 import type { ChipContext } from './context';
@@ -36,7 +36,8 @@ export interface LoadedOptions {
   readonly error: boolean;
 }
 
-export const OPTION_DEFAULTS = { rdpr: 0xa5, user: 0x1f, data0: 0xff, data1: 0xff, wrpr: 0xffff_ffff } as const;
+/** The factory state: USER = 0xF5 as read from a CH32V003F4P6 (FLASH_OBR = 0x03FFFFD4, docs/PROGRAMATOR.md; CH32V00x: not measured). */
+export const OPTION_DEFAULTS = { rdpr: 0xa5, user: 0xf5, data0: 0xff, data1: 0xff, wrpr: 0xffff_ffff } as const;
 
 export class OptionBytes implements Peripheral {
   readonly name: string;
