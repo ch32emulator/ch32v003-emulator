@@ -65,6 +65,18 @@ import type { TimingModel, TimingModelState } from './timing';
 
 export type RamInit = { readonly mode: 'zero' } | { readonly mode: 'fill'; readonly byte: number } | { readonly mode: 'random' };
 
+/** The timing table of a chip as the windows show it (§5.11.6). */
+export interface TimingInfo {
+  /** A table of the board file (`timing.table`), not the one the description of the chip names. */
+  readonly custom: boolean;
+  readonly origin: string;
+  readonly date: string;
+  readonly core: string;
+  readonly part: string | null;
+  /** `false`: its calibration did not fit the model. */
+  readonly valid: boolean;
+}
+
 export interface MachineConfig {
   chipId?: string;
   /** The part (chip and package, ZADANI.md §5.13.2); default `CH32V003F4P6`. */
@@ -184,6 +196,8 @@ export class Machine {
   readonly time: TimeBase;
   readonly cpu: Cpu;
   readonly timing: TimingModel;
+  /** Where the timing table of the chip comes from (for the windows, §5.11.6); null with the instruction model. */
+  readonly timingInfo: TimingInfo | null;
   readonly rcc: Rcc;
   readonly flashRegs: FlashRegs;
   readonly systick: SysTick;
@@ -253,7 +267,17 @@ export class Machine {
     this.bus = new Bus(chip.memory, this.warnings);
 
     const t = config.timing ?? { model: 'calibrated' };
-    this.timing = t.model === 'instruction' ? new InstructionTimingModel() : new CalibratedTimingModel(t.table === undefined ? defaultTimingTable(chip.timingTable) : validateTimingTable(t.table), chip.memory);
+    if (t.model === 'instruction') {
+      this.timing = new InstructionTimingModel();
+      this.timingInfo = null;
+    } else {
+      const table = t.table === undefined ? defaultTimingTable(chip.timingTable) : validateTimingTable(t.table);
+      if (table.header.core !== chip.core.name) throw new Error(`the timing table is for the core ${table.header.core}, the part ${this.part.name} has the core ${chip.core.name}`);
+      this.timing = new CalibratedTimingModel(table, chip.memory);
+      const { header } = table;
+      this.timingInfo = { custom: t.table !== undefined, origin: header.origin, date: header.date, core: header.core, part: header.part ?? null, valid: header.valid !== false };
+      if (header.valid === false) this.warnings.warn('W-TIMING', `the timing table of this chip is marked as not valid (${header.origin}): its calibration did not fit the model, do not rely on the times (docs/CALIBRATION.md)`, config.chipId);
+    }
 
     this.cpu = new Cpu(this.bus, this.sched, this.timing, DISPATCH[chip.core.name]!, {
       core: chip.core,

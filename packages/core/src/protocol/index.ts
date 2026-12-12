@@ -210,6 +210,8 @@ export interface ChipInfoEvent extends ChipScoped {
   /** Part and package of the chip (M20). */
   readonly part: string;
   readonly package: string;
+  /** The timing table the chip uses and where it comes from (M24, §5.11.6); null with the instruction model. */
+  readonly timing: { readonly tableHash: string; readonly origin: string; readonly date: string; readonly custom: boolean; readonly valid: boolean; readonly part: string | null } | null;
   readonly firmware: string | null;
   readonly symbols: readonly SymbolInfo[];
   readonly flashBase: number;

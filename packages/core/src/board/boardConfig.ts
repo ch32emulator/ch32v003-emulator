@@ -10,8 +10,16 @@ import type { ProfileName } from './profiles';
 import { VARIATION_ITEMS } from './variations';
 import type { VariationsSpec } from './variations';
 import { partNames, partOf } from '../chips';
+import { TIMING_TABLE_IDS, defaultTimingTable, validateTimingTable } from '../timing';
+import type { TimingTable } from '../timing';
 
 export const BOARD_FORMAT_VERSION = 2;
+
+/** `timing` of a chip in its long form: a model and another table (a shipped id, a file the program reads, or the table as data). */
+export interface TimingSpec {
+  readonly model?: 'instruction' | 'calibrated';
+  readonly table?: string | TimingTable;
+}
 
 export interface ChipSpec {
   readonly id: string;
@@ -23,7 +31,8 @@ export interface ChipSpec {
   readonly clock?: Partial<ClockConfig>;
   readonly uid?: readonly [number, number, number];
   readonly gdbPort?: number;
-  readonly timing?: 'instruction' | 'calibrated';
+  /** The timing model, or the model with another table (§5.11.6). */
+  readonly timing?: 'instruction' | 'calibrated' | TimingSpec;
   readonly debuggerAttached?: boolean;
   readonly strict?: boolean;
   /** Supply voltage in volts (ADC reference, A-024), default 3.3. */
@@ -71,6 +80,23 @@ export class BoardConfigError extends Error {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
+/** `timing` of a chip: a model name, or `{ model?, table? }` where the table is a shipped id, a file, or the table itself. */
+function checkTiming(id: string, timing: unknown): void {
+  const models = ['instruction', 'calibrated'];
+  if (typeof timing === 'string' && models.includes(timing)) return;
+  if (!isObj(timing)) throw new BoardConfigError(`chip "${id}": timing must be "instruction", "calibrated" or { "model", "table" }`);
+  for (const k of Object.keys(timing)) if (k !== 'model' && k !== 'table') throw new BoardConfigError(`chip "${id}": unknown timing setting "${k}"`);
+  const { model, table } = timing;
+  if (model !== undefined && !models.includes(model as string)) throw new BoardConfigError(`chip "${id}": timing.model must be "instruction" or "calibrated"`);
+  if (table === undefined || (typeof table === 'string' && table !== '')) return;
+  if (!isObj(table)) throw new BoardConfigError(`chip "${id}": timing.table must be an id, a path of a file or the table`);
+  try {
+    validateTimingTable(table);
+  } catch (e) {
+    throw new BoardConfigError(`chip "${id}": timing.table: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 /** Validate untrusted data and return the typed specification; any problem is an error with a precise message. */
 export function parseBoardJson(data: unknown): BoardSpec {
   const raw: unknown = typeof data === 'string' ? JSON.parse(data) : data;
@@ -95,7 +121,7 @@ export function parseBoardJson(data: unknown): BoardSpec {
       if (typeof part !== 'string' || !partNames().includes(part)) throw new BoardConfigError(`chip "${id}": unknown part "${String(part)}" (known: ${partNames().join(', ')})`);
     }
     const timing = c['timing'];
-    if (timing !== undefined && timing !== 'instruction' && timing !== 'calibrated') throw new BoardConfigError(`chip "${id}": timing must be "instruction" or "calibrated"`);
+    if (timing !== undefined) checkTiming(id, timing);
     const port = c['gdbPort'];
     if (port !== undefined && !(Number.isInteger(port) && (port as number) > 0 && (port as number) < 65536)) throw new BoardConfigError(`chip "${id}": gdbPort must be a port number`);
     const uid = c['uid'];
@@ -241,6 +267,34 @@ function parseVariations(v: unknown): VariationsSpec | undefined {
   return v as VariationsSpec;
 }
 
+/** A file named by `timing.table` is read by the program that opens the board (`core` has no file system); the ids of the shipped tables are looked up here. */
+function machineTiming(id: string, t: NonNullable<ChipSpec['timing']>): NonNullable<MachineConfig['timing']> {
+  if (typeof t === 'string') return { model: t };
+  const model = t.model ?? 'calibrated';
+  if (t.table === undefined) return { model };
+  if (typeof t.table !== 'string') return { model, table: t.table };
+  if (!TIMING_TABLE_IDS.includes(t.table)) throw new BoardConfigError(`chip "${id}": timing.table "${t.table}" is a file, and this program has not read it (known ids: ${TIMING_TABLE_IDS.join(', ')})`);
+  return { model, table: defaultTimingTable(t.table) };
+}
+
+/** The board data with the tables of `timing.table` files put in as data: `read` returns the text of the file at the path the board names. */
+export function resolveTimingTables(spec: BoardSpec, read: (file: string) => string): BoardSpec {
+  return {
+    ...spec,
+    chips: spec.chips.map((c) => {
+      const t = c.timing;
+      if (typeof t !== 'object' || typeof t.table !== 'string' || TIMING_TABLE_IDS.includes(t.table)) return c;
+      let table: TimingTable;
+      try {
+        table = validateTimingTable(JSON.parse(read(t.table)));
+      } catch (e) {
+        throw new BoardConfigError(`chip "${c.id}": timing.table "${t.table}": ${e instanceof Error ? e.message : String(e)}`);
+      }
+      return { ...c, timing: { ...t, table } };
+    }),
+  };
+}
+
 /** The chip part of a specification as machine configuration (everything except `firmware`, `name`, `gdbPort`). */
 export function chipSpecToMachineConfig(c: ChipSpec): MachineConfig {
   return {
@@ -248,7 +302,7 @@ export function chipSpecToMachineConfig(c: ChipSpec): MachineConfig {
     ...(c.part !== undefined ? { part: c.part } : {}),
     ...(c.clock !== undefined ? { clock: c.clock } : {}),
     ...(c.uid !== undefined ? { uid: c.uid } : {}),
-    ...(c.timing !== undefined ? { timing: { model: c.timing } } : {}),
+    ...(c.timing !== undefined ? { timing: machineTiming(c.id, c.timing) } : {}),
     ...(c.debuggerAttached !== undefined ? { debuggerAttached: c.debuggerAttached } : {}),
     ...(c.strict !== undefined ? { strict: c.strict } : {}),
     ...(c.vdd !== undefined ? { vdd: c.vdd } : {}),

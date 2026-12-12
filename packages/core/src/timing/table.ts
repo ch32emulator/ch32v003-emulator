@@ -26,6 +26,13 @@ export interface TimingTableHeader {
   readonly calibrationFirmware: string | null;
   /** Core the table is for (`V2A` when the table does not say, as in all tables before M21): it decides which parameters it has. */
   readonly core: string;
+  /** Part the table was measured on (M24, §5.11.6); tables before M24 and the shipped ones do not say. */
+  readonly part?: string;
+  /** How many calibration logs and how many pieces (chips) the measured numbers come from. */
+  readonly protocols?: number;
+  readonly pieces?: number;
+  /** `false`: the calibration found that the model does not explain the measurement, or the validation test failed (§5.11.3); a board that uses the table warns. */
+  readonly valid?: boolean;
 }
 
 export interface TimingTable {
@@ -57,6 +64,16 @@ function nullableStr(v: unknown, what: string): string | null {
   return str(v, what);
 }
 
+function count(v: unknown, what: string): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new TimingTableError(`${what} must be a positive whole number`);
+  return v;
+}
+
+function flag(v: unknown, what: string): boolean {
+  if (typeof v !== 'boolean') throw new TimingTableError(`${what} must be true or false`);
+  return v;
+}
+
 /** Validate untrusted data and return a typed table; any problem is an error. */
 export function validateTimingTable(data: unknown): TimingTable {
   if (!isObj(data)) throw new TimingTableError('root must be an object');
@@ -72,6 +89,10 @@ export function validateTimingTable(data: unknown): TimingTable {
     chipUid: nullableStr(h['chipUid'], 'header.chipUid'),
     calibrationFirmware: nullableStr(h['calibrationFirmware'], 'header.calibrationFirmware'),
     core: h['core'] === undefined ? 'V2A' : str(h['core'], 'header.core'),
+    ...(h['part'] !== undefined ? { part: str(h['part'], 'header.part') } : {}),
+    ...(h['protocols'] !== undefined ? { protocols: count(h['protocols'], 'header.protocols') } : {}),
+    ...(h['pieces'] !== undefined ? { pieces: count(h['pieces'], 'header.pieces') } : {}),
+    ...(h['valid'] !== undefined ? { valid: flag(h['valid'], 'header.valid') } : {}),
   };
   const known = paramsOfCore(header.core);
   if (header.core !== 'V2A' && known.size === paramsOfCore('V2A').size) throw new TimingTableError(`header.core "${header.core}" is not a core with parameters of its own (V2A, V2C)`);

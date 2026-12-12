@@ -254,6 +254,9 @@ export function proposeTable(baseTable, derived, header, logName, today) {
     core: baseTable.header.core ?? 'V2A',
     chipUid: header.uid ?? null,
     calibrationFirmware: header.fw ?? null,
+    // one log of one chip (M24; `emu calibrate --merge` writes its own header)
+    protocols: 1,
+    pieces: 1,
   };
   return t;
 }

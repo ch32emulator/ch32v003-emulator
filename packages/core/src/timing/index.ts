@@ -11,6 +11,9 @@ export * from './table';
 /** The tables shipped with the emulator by the name the chip descriptions use (ZADANI.md §5.11.6). */
 const TABLES: Readonly<Record<string, unknown>> = { ch32v003: raw, ch32v00x: rawV00x };
 
+/** The ids of the shipped tables: what `timing.table` of a board may name instead of a file. */
+export const TIMING_TABLE_IDS: readonly string[] = Object.keys(TABLES);
+
 /** A shipped table, validated. */
 export function defaultTimingTable(name: string = partOf().chip.timingTable): TimingTable {
   const t = TABLES[name];
