@@ -23,7 +23,7 @@ Názvy pinů podle potisku desky. Výchozí mapování bez remapování: USART1 
 | 7 | PC6 | PC6 | SPI MOSI |
 | 8 | PC7 | PC7 | SPI MISO |
 
-**Pull-up pro I2C:** dva rezistory 4,7 kΩ (2,2–10 kΩ) z PC1 a PC2 na V jedné desky. Pokud je zadavatel nemá, použij vnitřní pull-up volných pinů: propojka **PC0–PC1** a **PC3–PC2** na desce B, piny PC0 a PC3 jako vstup s pull-up (≈ 35–50 kΩ podle datasheetu, ověř). Pomalá náběžná hrana pak prodlužuje periodu SCL (master čeká na vysokou úroveň), takže měření časování I2C je s vnitřními pull-up jen orientační; v nálezech to uveď. Jak je deska zapojená, potvrdí zadavatel; zeptej se, pokud to v zadání chybí.
+**Pull-up pro I2C:** zadavatel má rezistory 5,1 kΩ (2026-12-13): jeden z **PC1 na V** a jeden z **PC2 na V**, obojí na desce A (V je 3,3 V z LinkE). Druhá deska je s nimi spojená dráty 4 a 5. Zda jsou zapojené, potvrdí zadavatel; zeptej se, pokud to v zadání chybí.
 
 **Bezpečnost propojení:** na každé síti smí budit nejvýš jeden čip (TX jen vysílač, MISO jen slave, I2C open-drain). Dokud se čipy nedohodnou, kdo je kdo, drží oba vyhrazené piny jako vstupy. Firmware etap 1–5 je nebudí (README).
 

@@ -5,7 +5,9 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 ## M16 rozběhnutá (2026-12-13)
 
 - Zadavatel souhlasil s pořadím: analýza Q-024 → firmware s chybějícími případy → import a data → rozšíření modelu → uzavření M16. Nový hardware nebude (Q-027).
-- **Analýza:** [ANALYZA-Q024.md](ANALYZA-Q024.md) (jevy J1–J5, čeká na souhlas zadavatele). Model ani tabulka se do souhlasu nemění.
+- **Model J1–J5 hotový** (souhlas zadavatele 2026-12-13): [ANALYZA-Q024.md](ANALYZA-Q024.md), popis a vzorce v [TIMING.md](TIMING.md) „Rozšíření modelu“. Kód: šablona horké smyčky (`cpu/dispatch.template.txt`, po úpravě `node scripts/gen-dispatch.mjs`), `Cpu.trap` (vstup do přerušení, `stallPc`/`stallBase` pro fetch obsluhy), `Pfic.delayed` + událost `PFIC_VISIBLE` (zpoždění žádosti), `Dma.run` (zdržení jen CPU v SRAM); tabulky formátu 2 (`ch32v003` 1.0.0, `ch32v00x` 0.4.0), relace formátu 6; import (`scripts/lib/calibration.mjs`) odvozuje i etapu 3 a nové parametry.
+- **Srovnání s čipem:** `packages/core/test/calibration-chip.test.ts` spustí etapy 1–3 a porovná je se všemi protokoly v `calibration/2026-12-12/`; zbytkové odchylky jsou vyjmenované přesně (při změně modelu test ukáže, která se pohnula). Protokoly zůstávají v podsložce, dokud odchylky nevysvětlí etapa 4 (U2A).
+- **Skrytá chyba plánovače (Q-028):** test I2C s natahováním hodin je do opravy `it.fails`.
 - **Úkoly pro další agenty:** [ukoly/README.md](ukoly/README.md) (U1 import a nástroje → U2A etapa 4 na desce A ∥ U2B etapa 5 na desce B → U3 dvě desky a závěrečné měření). Každý úkol běží ve vlastním pracovním stromu a větvi `m16-u*`; hlavní vlákno je slučuje do `f10`.
 - Obě desky jsou připojené (deska A: LinkE `7DBE8F06035B`, deska B: `69618F06EEFE`); VM po restartu (jádro 7.0.0-48) připojila LinkE sama.
 

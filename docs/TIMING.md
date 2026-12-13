@@ -1,15 +1,15 @@
 # Model časování (TIMING)
 
-Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou v tabulce `packages/core/src/timing/tables/ch32v003.timing.json` (ZADANI.md §5.11). Tento dokument popisuje strukturu, význam parametrů a **vzorce odvození parametrů z měření** kalibračním firmwarem (`docs/CALIBRATION.md`). Stav: M6 (vykonání, skoky, fetch, datové přístupy, přerušení a vstupy EXTI). DMA přibude v M12.
+Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou v tabulce `packages/core/src/timing/tables/ch32v003.timing.json` (ZADANI.md §5.11). Tento dokument popisuje strukturu, význam parametrů a **vzorce odvození parametrů z měření** kalibračním firmwarem (`docs/CALIBRATION.md`). Stav: model po měření na čipu (2026-12-13, rozšíření J1–J5 podle [ANALYZA-Q024.md](ANALYZA-Q024.md), oddíl „Rozšíření modelu“ níže).
 
 ## Struktura (M1)
 
 1. **Vykonání:** instrukce má základní takty podle třídy operace (`ALU`, `SHIFT`, `UPPER`, `BRANCH_NT`, `BRANCH_T`, `JAL`, `JALR`, `LOAD`, `STORE`, `CSR`, `MRET`, `ECALL_EBREAK`, `FENCE`, `WFI`) a podle formy (16 bit / 32 bit; třída existuje jen ve formách, které instrukční sada má). HINT a `c.nop` počítají jako `ALU`. Hodnoty se při dekódování uloží do záznamu cache (`cyc`), takže horká smyčka jen přičítá.
-2. **Provedený skok:** každý provedený podmíněný skok, `jal`, `jalr` a `mret` přičte `ctrl.flush` (znovunaplnění pipeline); podmíněný skok má navíc `exec.branch.t.*` (provedený) místo `exec.branch.nt.*` (neprovedený).
+2. **Provedený skok:** každý provedený podmíněný skok, `jal`, `jalr`, `mret` a `fence` přičte `ctrl.flush` (znovunaplnění pipeline) a **vždy** začne nový proud fetch, i když cíl leží hned za ním (J1); podmíněný skok má navíc `exec.branch.t.*` (provedený) místo `exec.branch.nt.*` (neprovedený). `jalr` z kódu ve flash na cíl v SRAM stojí navíc `fetch.sram.enter`.
 3. **Vstup do výjimky:** `ctrl.trap` taktů za každou synchronní výjimku (neplatná instrukce, chyba přístupu, `ecall`, `ebreak` bez debuggeru). Latence přerušení je samostatná věc (M6).
 
 4. **Fetch (M2):** instrukční sběrnice dodává 32bitová slova; předvýběr běží před vykonáváním nejvýš o `fetch.depth` slov. Čas jednoho slova je `fetch.flash.word.l0` / `.l1` (podle `FLASH->ACTLR.LATENCY`) pro flash a `fetch.sram.word` pro SRAM. **Každý provedený skok** (jakékoli PC, které nenavazuje na předchozí instrukci: provedený skok, `jal`, `jalr`, `mret`, vstup do výjimky) začne nový proud: první slovo cíle dorazí o jeden čas slova po přesměrování. Instrukce začne, až dorazila **všechna** slova, která zabírá (32bitová instrukce na adrese 4k + 2 zabírá dvě slova), a slovo se uvolní pro předvýběr, když instrukce za ním začala (issue). V ustáleném stavu proto 32bitové instrukce z flash při 48 MHz trvají `fetch.flash.word.l1` = 2 takty a komprimované 1 takt (dvě na slovo); první `fetch.depth` slov po pomalém úseku je už v bufferu („první dvě nekomprimované instrukce za 1 takt“, CaiB). Stav předvýběru (`fs`, kruhy příchodů a spotřeby) je součást stavu čipu a snímku.
-5. **Datové přístupy (M2):** čekací takty navíc k instrukci podle oblasti: SRAM (`data.sram.load/store`), flash (`data.flash.load.l0/l1`, zápis CPU do flash se ignoruje), APB1/APB2 (`data.apb.*`), AHB (`data.ahb.*`: RCC, FLASH, EXTEN, později DMA), PFIC a SysTick (`data.core.*`), registry debug modulu (`data.debug.*`). Oblasti definuje `regionOf` v `bus/memmap.ts`.
+5. **Datové přístupy (M2):** čekací takty navíc k instrukci podle oblasti: SRAM (`data.sram.load/store`), flash (`data.flash.load.l0/l1`, zápis CPU do flash se ignoruje), APB1/APB2 (`data.apb.*`), AHB (`data.ahb.*`: RCC, FLASH, EXTEN, později DMA), PFIC a SysTick (`data.core.*`), registry debug modulu (`data.debug.*`). Oblasti definuje `regionOf` v `bus/memmap.ts`. **Souběh s fetch (J2):** přístup do SRAM nebo flash, ze které zároveň běží kód, stojí navíc `data.<oblast>.<druh>.same` za každé slovo kódu, které instrukce začíná (32bitová instrukce jedno, komprimované každá druhá).
 
 **Zdržená instrukce a hranice dávky.** Instrukce se spustí v okamžiku, kdy dorazila všechna její slova; ten okamžik je její čas pro sběrnici a pro hranice dávek (ZADANI.md §6.2). Jestliže by se spustila až na nebo za limitem `runUntil` (nebo před ní má proběhnout událost plánovače), nespustí se: stav předvýběru zůstane beze změny, `runUntil` skončí a `Cpu.stallStart` říká, kdy instrukce začne. Výsledek proto nezávisí na délce dávek (test `fetch-model.test.ts`: kroky po 1–9 taktech dávají přesně stav jednoho dlouhého běhu).
 
@@ -17,7 +17,7 @@ Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou
 
 7. **Přerušení (M6):** viz sekce „Přerušení“ níže (`irq.*`, `sync.exti`).
 
-**Není modelováno** (kandidáti na rozšíření podle měření, §5.11.4): souběh datových přístupů a fetch na stejné sběrnici (načtení z flash při běhu z flash, přístup do SRAM při běhu ze SRAM), závislost na zarovnání v rámci řádku flash, rozdíl „první série v běhu“ (7 vs. 8 taktů v CaiB), vliv předchozí instrukce na latenci.
+**Není modelováno** (kandidáti na rozšíření podle měření, §5.11.4): závislost na zarovnání v rámci řádku flash, rozdíl „první série v běhu“ (7 vs. 8 taktů v CaiB), vliv předchozí instrukce na latenci; zbytkové odchylky o 1 takt v oddílu „Rozšíření modelu“.
 
 Instrukční model (`instruction`) počítá 1 takt na instrukci a výjimku též 1 takt. Kalibrovaný model (`calibrated`) čte všechny hodnoty z tabulky; chybějící nebo neznámý parametr je chyba (`TimingTableError`).
 
@@ -26,12 +26,12 @@ Instrukční model (`instruction`) počítá 1 takt na instrukci a výjimku té�
 **Struktura** (čísla jen v tabulce, kód v `cpu/cpu.ts` `trap`, `mret`, `service`):
 
 ```
-vstup do přerušení  =  irq.entry.base                      (každý způsob vstupu: uložení CSR, vyprázdnění pipeline)
-                     + irq.entry.vector.abs                 (mtvec MODE0 = 1, MODE1 = 1: čtení absolutní adresy z tabulky)
+žádost → přijetí     =  irq.pend.delay                      (žádost periferie nebo zápis do PFIC se stane přijatelnou až po tomto zpoždění, J4)
+vstup do přerušení  =  irq.entry.base                      (každý způsob vstupu)
                      + irq.entry.vtf                        (VTF: místo tabulky registr PFIC; výchozí 0)
-                     + irq.entry.flash                      (první instrukce obsluhy ve flash, ne ve SRAM)
-                     + irq.hpe.push                         (INTSYSCR.HWSTKEN)
-                     + čekání na první slovo obsluhy        (model fetch: přesměrování → nový proud, jako u skoku)
+                     + max(irq.entry.vector.abs,            (mtvec MODE0 = 1, MODE1 = 1: čtení absolutní adresy z tabulky)
+                           irq.hpe.push)                    (INTSYSCR.HWSTKEN; ukládání běží souběžně se čtením tabulky, J3)
+                       fetch obsluhy běží souběžně se vstupem (žádá se v okamžiku přijetí); obsluha v SRAM s HPE čeká na konec ukládání
 návrat (mret)       =  exec.mret + ctrl.flush + irq.hpe.pop (jen když byl vstup s HPE: MPOP)
 probuzení ze spánku =  první okamžik usnutí + wake.first + k · wake.period [HSI], který najde podmínku (žádost, událost)
                      + wake.start [HSI] + irq.wake [HCLK]   (k první akci jádra; instrukční model: hned)
@@ -45,14 +45,14 @@ Vstup je každý jednotlivý způsob v tabulce `mtvec`: **jednotný vstup** (MOD
 
 | Parametr | Vzorec |
 |---|---|
-| `irq.entry.base` | `E(DIRECT.RAM) − pre − fetch.sram.word` |
-| `irq.entry.flash` | `E(DIRECT.FLASH) − E(DIRECT.RAM) − (fetch.flash.word.l1 − fetch.sram.word)` |
+| `irq.entry.base` | `E(DIRECT.FLASH) − pre − SYNC.NOPS.SW` (instrukce `nop`, které proběhnou, než je žádost přijatelná, stojí po 1 taktu; kontrola: `E(DIRECT.RAM)` = `E(DIRECT.FLASH)`) |
 | `irq.entry.vector.abs` | `E(TABLE_ABS.FLASH) − E(DIRECT.FLASH)` |
 | `irq.entry.vtf` | `E(VTF.FLASH) − E(DIRECT.FLASH)` |
-| `irq.hpe.push` | `E(TABLE_ABS.FLASH.HPE) − E(TABLE_ABS.FLASH)` (kontrola: totéž pro `DIRECT.RAM`; rozdíl je nesoulad struktury) |
+| `irq.hpe.push` | `E(DIRECT.FLASH.HPE) − E(DIRECT.FLASH)` (kontroly: `E(TABLE_ABS.FLASH.HPE) = E(DIRECT.FLASH) + max(vector.abs, push)`, `E(DIRECT.RAM.HPE) = E(DIRECT.FLASH.HPE) + fetch.sram.word`) |
+| `irq.pend.delay` | neodvozuje se (`SYNC.NOPS.SW` = 1 říká jen, že je to 3 nebo 4 takty); 3 posune okno `W-SLEEP-HANG` na naměřené |
 | `irq.hpe.pop` | `R(TABLE_ABS.FLASH.HPE) − R(TABLE_ABS.FLASH)` (kontrola s `DIRECT.RAM`) |
 | `irq.wake`, `wake.*` | z `CAL` se neodvozují (jedna délka spánku nestačí, import to hlásí); změřeno `firmware/wake_edge`: poslední a první doba spánku kolem hran mřížky na 48, 24, 8 a 3 MHz. `IRQ.TICK.WFI` je kontrola (čip 2776, emulátor 2772). `wake.hang`, `wake.near`, `wake.near.start`: `firmware/wake_window`, žádost posouvaná po 1 taktu kolem `wfi` na 48, 24 a 8 MHz |
-| `sync.exti` | `exec.store + data.apb.store + (SYNC.NOPS.EXTI − SYNC.NOPS.SW)`, **jen když** je rozdíl kladný; jinak je zpoždění skryté za dobou zapisující instrukce a import hlásí „neurčeno“ |
+| `sync.exti` | `E(IRQ.EXTI.TABLE_ABS.FLASH) − E(TABLE_ABS.FLASH)` (obě žádosti čekají `irq.pend.delay`, rozdíl je synchronizátor; `SYNC.NOPS.EXTI` je kontrola) |
 | `sync.gpio.indr` | `exec.store + data.apb.store + k`, kde `k` je první počet `nop` mezi zápisem do `BSHR` a čtením `INDR`, pro který `SYNC.GPIO.INDR.K<k>` vidí novou úroveň; `k = 0` znamená „neurčeno“ (viditelné hned za zápisem) |
 
 `IRQ.PHASE.{ALU,LOAD,STORE,JUMP}` (přerušení SysTick přichází při smyčce 16 instrukcí téhož druhu, fáze se posouvá po 1 taktu) a `IRQ.TICK.RUN` ukazují rozptyl latence podle rozpracované instrukce. V emulátoru je 0–1 takt (jemnost převodu na čas). **Pokud na čipu vyjde víc (jako 27–30 u zveřejněné obsluhy), jde o jev, který struktura nevyjadřuje (závislost na rozpracované instrukci, §5.11.4): zastavit a předložit zadavateli.**
@@ -80,15 +80,20 @@ Označení: `T(případ, N)` = medián (`med`) z řádku `CAL <případ> <konfig
 | `exec.alu.c32` | `u(ALU.C32)` | ve flash vychází přes 1 díky fetch (hypotéza propustnosti, §5.11.1 bod 2) |
 | `exec.shift.c32`, `exec.upper.c32`, `exec.csr.c32`, `exec.fence.c32` | `u(SHIFT.C32)`, `u(UPPER.C32)`, … | |
 | `exec.branch.nt.c32` | `u(BRANCH.NT.C32)` | |
-| `exec.branch.t.c32`, `ctrl.flush` | `u(BRANCH.T.C32) = exec.branch.t.c32 + ctrl.flush`; předpoklad `exec.branch.t.c32 = exec.branch.nt.c32` ⇒ `ctrl.flush = u(BRANCH.T.C32) − u(BRANCH.NT.C32)` | kontrola: `JAL.C32`, `JAL.C16`, `BRANCH.T.C16` musí dát stejné `ctrl.flush` |
+| `exec.branch.t.c32`, `ctrl.flush` | `u(BRANCH.T.C32) = exec.branch.t.c32 + ctrl.flush + fetch.sram.word` (skok na následující instrukci začíná nový proud, J1); předpoklad `exec.branch.t.c32 = exec.branch.nt.c32` | kontrola: `JAL.C32`, `JAL.C16`, `BRANCH.T.C16` musí dát stejné `ctrl.flush` |
+| `exec.fence.c32` | `u(FENCE.C32) − ctrl.flush − fetch.sram.word` | `fence` začíná nový proud jako skok |
+| `fetch.sram.enter` | `T(EMPTY, 24M.ACTLR0.RAM) − T(EMPTY, 24M.ACTLR0.FLASH) + fetch.flash.word.l0 − fetch.sram.word` | volání bloku v SRAM z flash |
 | `exec.jal.c32` / `c16` | `u(JAL.C32) − ctrl.flush` / `u(JAL.C16) − ctrl.flush` | |
-| `exec.jalr.c32` | `u(JALR.PAIR.C32) − u(UPPER.C32) − ctrl.flush` | pár `auipc` + `jalr` |
+| `exec.jalr.c32` | `u(JALR.PAIR.C32) − u(UPPER.C32) − ctrl.flush − fetch.sram.word` | pár `auipc` + `jalr` |
 | `exec.load.c32` | `u(LOAD.SRAM.W32) − (data čekací takty SRAM, M2)` | do M2 se klade rovno `u(LOAD.SRAM.W32)` |
 | `exec.store.c32` | totéž pro `STORE.SRAM.W32` | `examples/function_in_ram` ≈ 2 takty `c.sw` do GPIO |
 | `fetch.flash.word.l1` / `.l0` | `u(ALU.C32)` v konfiguraci `48M.ACTLR1.FLASH` / `24M.ACTLR0.FLASH` (v ustáleném stavu je instrukce omezená fetchí: takty na instrukci = takty na slovo) | `scripts/calibration-import.mjs` |
 | `fetch.sram.word` | `u(ALU.C32)` v RAM, jen když je větší než `exec.alu.c32` | |
 | `fetch.depth` | z chování první série (`ALU.C32.COLD`, počet instrukcí s 1 taktem na začátku) | ručně, import ho nevyvozuje |
-| `data.<oblast>.load/store` | `u(LOAD/STORE.<oblast>.W32) − exec.load/store.c32` v RAM | souběh fetch a data na sběrnici SRAM se projeví v `u` (viz §5.11.4); `exec.load/store.c32` se klade rovno `exec.alu.c32` |
+| `data.<oblast>.load/store` | `u(LOAD/STORE.<oblast>.W32) − exec.load/store.c32` v RAM; pro SRAM z konfigurace `24M.ACTLR0.FLASH` (kód v jiné paměti než data, fetch nebrzdí) | `exec.load/store.c32` se klade rovno `exec.alu.c32` |
+| `data.sram.load.same`, `data.sram.store.same` | `u(…SRAM.W32, 48M.ACTLR1.RAM) − u(…SRAM.W32, 24M.ACTLR0.FLASH)` | J2 |
+| `data.flash.load.same.l1` / `.l0` | `u(LOAD.FLASH.W32, …FLASH) − u(LOAD.FLASH.W32, …RAM)` při `ACTLR` 1 / 0 | J2 |
+| `dma.transfer` | `(T(DMA.M2M.W.N64) − T(DMA.M2M.W.N8)) / 56` (kontrola: bajt a půlslovo totéž) | etapa 3; `dma.cpu.stall` se neodvozuje (J5) |
 
 Zdroje publikovaných hodnot: CaiB/CH32V003-Architecture-Exploration `Analysis/InstructionTimingProcess.md` (komprimované ALU 1 takt/instrukci, nekomprimované 5 → 8 a 9 → 16 taktů v sérii, první série odchylka), `examples/function_in_ram/function_in_ram.c:47` (zápis do GPIO ≈ 2 takty), `examples/exti_pin_change_isr/README.md` (latence EXTI 15–29 taktů; použije se v M6).
 
@@ -101,6 +106,27 @@ Kalibrační firmware se překládá i pro CH32V00x (`firmware/build.sh calibrat
 ## Rozšíření modelu
 
 Každé rozšíření struktury (§5.11.4) se zapíše sem: jev, měření, nové parametry, a do A-005.
+
+### 2026-12-13: model po měření na čipu (J1–J5, souhlas zadavatele 2026-12-13)
+
+Podklad: [ANALYZA-Q024.md](ANALYZA-Q024.md), protokoly `calibration/2026-12-12/` (dva kusy, shodné). Verze formátu tabulky 2 (tabulka formátu 1 se odmítne srozumitelnou chybou).
+
+| Jev | Změna struktury | Parametry |
+|---|---|---|
+| J1 | provedený skok, `jal`, `jalr`, `mret`, vstup do přerušení a `fence` vždy začínají nový proud fetch (`fs[SEQ_OFF] = −1`); `fence` stojí `ctrl.flush`; `jalr` z flash do SRAM navíc `fetch.sram.enter` | `fetch.sram.enter` (nový, 2) |
+| J2 | přístup k datům v paměti, ze které běží kód: + `same` × počet slov kódu, která instrukce začíná | `data.sram.load.same` 0, `data.sram.store.same` 1, `data.flash.load.same.l0` 0, `.l1` 1 (V2C `.l2`) |
+| J3 | vstup = `irq.entry.base` + `irq.entry.vtf` + max(`vector.abs`, `hpe.push`); fetch obsluhy se žádá v okamžiku přijetí (`Cpu.stallBase`), obsluha v SRAM s HPE až po vstupu | `irq.entry.flash` zaniká |
+| J4 | každá žádost o přerušení je pro jádro přijatelná až `irq.pend.delay` taktů po příchodu (PFIC `visibleAt`, událost `PFIC_VISIBLE`); bit v registrech je vidět hned | `irq.pend.delay` (nový, 3) |
+| J5 | `dma.cpu.stall` zdrží CPU jen tehdy, když běží z SRAM a přenos používá SRAM | význam `dma.cpu.stall` (hodnota zatím odhad) |
+
+**Výsledek proti protokolům 2026-12-12:** sklon (takty na instrukci) sedí ve všech případech etap 1–3. **Zbývají odchylky o 1 takt, konstantní pro celý případ** (nezávislé na N), které struktura nevysvětluje a které jsou v testu `calibration-chip.test.ts` vyjmenované:
+- konfigurace `*.RAM`: `LOAD.FLASH.*`, `LOAD.SYSTICK.*`, `STORE.SYSTICK.W32`, `STORE.SRAM.*` a `ALU.C16`(`.COLD`) pro N = 8 a 64: čip o takt rychlejší (souvisí s přechodem z SRAM zpět do flash podle posledních instrukcí bloku),
+- `ALU.C32.MISALIGNED` ve flash s `LATENCY` 1: čip o takt pomalejší (cíl skoku je 32bitová instrukce na 4k + 2),
+- `LOAD.FLASH.W32.C16` ve flash s `LATENCY` 1 pro N = 8 a 64: čip o takt pomalejší,
+- `IRQ.PHASE.ALU` (čip 13–14, emulátor 12), `IRQ.RET.DIRECT.RAM.HPE` (čip 18, emulátor 19),
+- `DMA.M2M.*`: čip o 14 taktů pomalejší při stejném sklonu (doba od povolení kanálu k prvnímu přenosu).
+
+Doměření je v etapě 4 (`docs/ukoly/U2A-etapa4-casovani.md`); dokud není, platí tento seznam a protokoly zůstávají v `calibration/2026-12-12/`.
 
 ## Kalibrace uživatelem a výběr tabulky (M24, §5.11.6)
 

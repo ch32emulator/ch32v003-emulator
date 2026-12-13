@@ -265,3 +265,16 @@ Měřeno 2026-12-06 na vývojovém stroji (Ubuntu; Chromium v panelu aplikace pr
 - Web si stáhne jen firmware a zdroje použité lekcemi (`scripts/gen-assets.mjs` vypíše explicitní importy: 5 z 90 předpřeložených obrazů), ne celý `firmware/prebuilt` (5,9 MB).
 - Doba načtení se měří přímo ve widgetu (`window.__emuLoadMs`); `apps/desktop/src/main/docs.ts` `smokeDocs` ji vypíše při `pnpm --filter @ch32v003/desktop smoke`.
 - Test `apps/docs/test/worker.test.ts` porovnává Worker s `core` v Node (konzole a všechny hrany sítí lekcí 1 a 4 jsou shodné).
+
+## M16: model časování po měření na čipu (J1–J5, 2026-12-13)
+
+Měřeno 2026-12-13 na vývojovém stroji (Ubuntu 26.04 v Hyper-V, Node 22), `pnpm --filter @ch32v003/core bench` (smyčka `addi`, `add`, `bne`, `lw`, `sw`, 280 M instrukcí, nejlepší ze 3), střídavě původní kód (9967d0e, samostatný pracovní strom) a nový:
+
+| model | před (dva běhy) | po (dva běhy) |
+|---|---|---|
+| instrukční 32 bit | 43–51 MIPS | 49–51 MIPS |
+| instrukční 16 bit | 50–52 MIPS | 48–53 MIPS |
+| kalibrovaný 32 bit | 16–19 MIPS | 16–20 MIPS |
+| kalibrovaný 16 bit | 21–22 MIPS | 21–23 MIPS |
+
+Rozdíl je pod rozptylem stroje (běhy téhož kódu se liší až o 15 %). Nová práce v horké smyčce: zápis `fs[SEQ_OFF] = −1` u provedeného skoku (J1), počet slov kódu, která instrukce začíná, a násobení u přístupu do SRAM a flash (J2), porovnání oblasti u `jalr`; zpoždění žádostí (J4) a vstup do přerušení (J3) jsou mimo horkou smyčku.

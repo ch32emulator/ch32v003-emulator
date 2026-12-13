@@ -15,6 +15,13 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-028: Plánovač desky se zastaví u zařízení I2C s natahováním hodin (skrytá chyba, nalezeno 2026-12-13)
+- **Stav:** otevřená (navrženo jako samostatný úkol)
+- **Kontext:** Test `i2c.test.ts` „clock stretching of the device“ (`firmware/i2c_sensor_read`, zařízení `stretchNs: 7000`) po rozšíření modelu J1–J5 končí výjimkou `causal: every chip that has something to do waits for another one (… bug)`; s jinými hodnotami tabulky i v lockstepu `lockstep: chip 0 needs net 1 at … although it has the smallest key (bug)`. **Není to chyba nového modelu:** původní kód (9967d0e) selže stejně, když se `data.apb.load` změní z 2 na 4. Kontrola synchronizace události I2C1 (`I2c.linesInvalid` → `NetSet.firstInvalid` → `ClusterDriver.validAt`) vidí pokrytí vlastního čipu (`PinDriver.coveredUntilNs` = `keyTimeNs`) o instrukci za časem události, takže shluk se zařízením nemůže postoupit k času, který událost potřebuje, a plánovač nemá kam pokračovat.
+- **Možnosti:** (a) opravit v kontrole synchronizace / v pokrytí čipu (pokrytí čipu pro jeho vlastní událost alespoň do času události); (b) jiná oprava podle analýzy.
+- **Doporučení:** (a) jako samostatný úkol s reprodukcí výše; test je do opravy označený `it.fails`.
+- **Blokuje:** nic z M16 (kalibrace), ale deska se zařízením I2C s natahováním hodin může v aplikaci skončit chybou.
+
 ### Q-027: Rozsah M16 bez nového hardwaru
 - **Stav:** zodpovězená 2026-12-13 (zadavatel: „Další nový HW mít dlouho nebudu, takže jakoukoliv práci ohledně nového hardwaru nedělej.“)
 - **Kontext:** M16 chce výsledek ověření všech předpokladů s případem `hwcheck`. Část jich potřebuje hardware, který zadavatel nemá: CH32V00x (Q-020, A-050–A-057), CH32V003J4M6 (A-049), skutečný 24C02 a SSD1306 (A-043), krystal pro CSS (A-047), zdroj napětí pro OPA (A-057).
@@ -37,12 +44,12 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Při implementaci navíc:** s MIE = 0 `wfi` nic neprobudí (rozpor s původním §5.10, změřeno, opraveno v emulátoru i v našich ukázkách) a tovární `START_MODE` = 1 nesmí čip zastavit v bootloaderu.
 
 ### Q-024: Model se od čipu liší: co a v jakém pořadí upravit
-- **Stav:** otevřená pro časování (b, c); chování (a) zadavatel 2026-12-12 schválil a je opravené (`docs/MERENI-2026-12-12.md`, „Opravené chování“)
+- **Stav:** zodpovězená: chování (a) zadavatel 2026-12-12 schválil a je opravené (`docs/MERENI-2026-12-12.md`, „Opravené chování“); časování (b, c) zadavatel 2026-12-13 schválil („Schvaluji J1-J5, proveď.“) a je implementované (`docs/TIMING.md`, „Rozšíření modelu“). Zbytkové odchylky o 1 takt doměří etapa 4.
 - **Kontext:** První měření (`docs/MERENI-2026-12-12.md`). Základní instrukce sedí; liší se skoky, souběh na sběrnici, DMA, přerušení s HPE a několik chování jádra. Tabulka ani model se nezměnily (ZADANI.md §5.11.4).
 - **Možnosti:** (a) nejdřív chování (`mtval`, `fence.i`, `INTSYSCR`, `mtvec`, `mimpid`, úroveň požadavku EXTI, rámec HPE): jasné a nezávislé na časování; (b) nejdřív časování, které jde opravit jen daty (`fence`, čtení GPIO, DMA na přenos); (c) rozšíření struktury modelu (skok do flash, souběh na sběrnici, HPE, DMA).
 - **Doporučení:** (a) hned, (b) a (c) společně. Probuzení z `wfi` je prověřené (Q-025). Druhý kus změřen 2026-12-12 se stejnými čísly.
-- **Analýza (2026-12-13):** [ANALYZA-Q024.md](ANALYZA-Q024.md): rozdíly vysvětluje pět jevů (J1 skok a `fence` vždy začínají nový proud fetch, J2 souběh dat a fetch na stejné sběrnici, J3 vstup do přerušení a HPE souběžně, J4 přerušení vyvolané zápisem o instrukci později, J5 DMA zdržuje jen na společné sběrnici). Doporučení: schválit J1–J5 jako jedno rozšíření, podrobnosti předem doměřit v etapě 4 (`docs/ukoly/U2A-etapa4-casovani.md`). **Čeká na souhlas zadavatele.**
-- **Blokuje:** M16; přesun protokolů do `calibration/`.
+- **Analýza (2026-12-13):** [ANALYZA-Q024.md](ANALYZA-Q024.md): rozdíly vysvětluje pět jevů (J1 skok a `fence` vždy začínají nový proud fetch, J2 souběh dat a fetch na stejné sběrnici, J3 vstup do přerušení a HPE souběžně, J4 přerušení vyvolané zápisem o instrukci později, J5 DMA zdržuje jen na společné sběrnici). Doporučení: schválit J1–J5 jako jedno rozšíření, podrobnosti předem doměřit v etapě 4 (`docs/ukoly/U2A-etapa4-casovani.md`). Zadavatel schválil 2026-12-13.
+- **Blokuje:** přesun protokolů do `calibration/` (až zmizí zbytkové odchylky, nebo je zadavatel přijme jako toleranci).
 
 ### Q-023: Test `emu calibrate` ve Windows (kritérium M24)
 - **Stav:** zodpovězená 2026-12-12: zadavatel pustil `pnpm --filter @ch32v003/cli test` na Windows 10 nad `573396f`; `calibrate.test.ts` prošel celý (18/18), tag `m24` je na tomto commitu. Jeden test mimo M24 spadl (`cli.test.ts`, zopakování neúspěšného běhu z `repeat.md`): příkaz měl zpětná lomítka. Opraveno v následujícím commitu a ve Windows potvrzeno (`apps/cli` 37/37).
