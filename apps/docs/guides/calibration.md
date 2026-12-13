@@ -22,6 +22,24 @@ make -C minichlink
 sudo make -C minichlink install_udev_rules   # then unplug the WCH-LinkE and plug it in again
 ```
 
+**If you are not in the group `dialout`** (`id -nG` lists your groups), these rules do not help you: they name the group `plugdev` first and `dialout` after it, and the last one counts. `minichlink` then cannot open the programmer. Do one of the two, then unplug the WCH-LinkE and plug it in again:
+
+- join the group (it takes effect when you log in again):
+
+  ```bash
+  sudo usermod -aG dialout "$USER"
+  ```
+
+- or, if you are in `plugdev`, add a rule of your own, in a file that sorts after `99-minichlink.rules`:
+
+  ```bash
+  echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="8010|8012", GROUP="plugdev", MODE="0660"' | sudo tee /etc/udev/rules.d/99-wch-linke-plugdev.rules
+  ```
+
+  ```bash
+  sudo udevadm control --reload
+  ```
+
 On Windows use `minichlink.exe` from a ch32fun release (or build it), and give the programmer the WinUSB driver.
 
 ## Measure
@@ -37,11 +55,28 @@ pnpm emu calibrate --part CH32V006F8P7 --minichlink ~/ch32fun/minichlink/minichl
 3. runs the **validation test**: the emulator with the new table runs the same firmware and must give the numbers your chip gave,
 4. writes the **table** (`calibration/<name>.timing.json`) and prints a report: the parameters that differ from the default table, what did not fit, and the hardware checks where your chip answered differently from the emulator.
 
+### Two programmers connected
+
+Without a choice `minichlink` takes the first WCH-LinkE it finds, which may be wired to another board. On Linux this lists the serial numbers:
+
+```bash
+lsusb -v -d 1a86:8010 | grep iSerial
+```
+
+Then name the one to use:
+
+```bash
+pnpm emu calibrate --part CH32V003F4P6 --programmer <serial number>
+```
+
+The number is passed to `minichlink` as `-l`, shown in the report and written into the headers of the log.
+
 | Option | Meaning |
 |---|---|
+| `--programmer <serial>` | which WCH-LinkE to use |
 | `--runs N` | measure `N` times and merge the runs |
 | `--stages 1,2,3` | the CH32V003 has three firmware images (instructions and memory, interrupts, DMA); the CH32V00x has the first |
-| `--anonymize-uid` | the serial number (UID) of your chip is replaced by a hash in every file |
+| `--anonymize-uid` | the serial number (UID) of your chip, and that of the programmer given with `--programmer`, are replaced by hashes in every file |
 | `--out <dir>` | where the files go (default `calibration`) |
 | `--timeout 3m` | how long one image may take |
 | `--json` | the report as JSON |
@@ -84,4 +119,4 @@ The chip panel of the application shows which table a chip uses and where it com
 
 ## Share it
 
-A table and its log are plain text files. They hold the timing numbers, the version of the firmware and the UID of the chip (or its hash with `--anonymize-uid`), nothing about your computer. Nothing is sent anywhere by the command: send the files yourself if you want others to have them.
+A table and its log are plain text files. They hold the timing numbers, the version of the firmware, the UID of the chip and, with `--programmer`, the serial number of the programmer in the log (hashes of both with `--anonymize-uid`), nothing about your computer. Nothing is sent anywhere by the command: send the files yourself if you want others to have them.

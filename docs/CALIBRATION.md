@@ -25,6 +25,20 @@ make -C minichlink
 sudo make -C minichlink install_udev_rules                  # pravidlo pro WCH-LinkE, pak odpojit a znovu připojit LinkE
 ```
 
+**Pokud nejste ve skupině `dialout`:** nainstalované pravidlo `99-minichlink.rules` má na každý programátor dva řádky (`plugdev`, potom `dialout`) a platí ten druhý. Zjistíte to příkazem `id -nG`; bez skupiny skončí `minichlink` chybou přístupu k zařízení. Vyberte jednu z možností, potom LinkE odpojte a znovu připojte:
+
+- přidat se do skupiny (platí po novém přihlášení):
+  ```bash
+  sudo usermod -aG dialout "$USER"
+  ```
+- nebo, jste-li ve skupině `plugdev`, přidat vlastní pravidlo, jehož jméno se řadí za `99-minichlink.rules`:
+  ```bash
+  echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="8010|8012", GROUP="plugdev", MODE="0660"' | sudo tee /etc/udev/rules.d/99-wch-linke-plugdev.rules
+  ```
+  ```bash
+  sudo udevadm control --reload
+  ```
+
 ## 3. Měření
 
 Od M24 stačí jeden příkaz z kořene tohoto repozitáře (cesta k `minichlink` podle místa, kde jste ho přeložili; je-li v `PATH`, volbu vynechte):
@@ -33,7 +47,17 @@ Od M24 stačí jeden příkaz z kořene tohoto repozitáře (cesta k `minichlink
 pnpm emu calibrate --part CH32V003F4P6 --minichlink ~/ch32fun/minichlink/minichlink --runs 2
 ```
 
-Příkaz nahraje postupně všechny tři kalibrační obrazy (etapy 1 až 3), zachytí jejich výstup, každý běh uloží do `calibration/<datum>-<UID>-run<n>.log`, spočítá tabulku časování (`calibration/<datum>-merged-2.timing.json`), ověří ji v emulátoru a vypíše zprávu. Celé to trvá jednotky minut. Volby: `--stages 1` (jen jedna etapa), `--anonymize-uid`, `--json`, `--timeout 5m`; všechny vypíše `pnpm emu calibrate --help`.
+Příkaz nahraje postupně všechny kalibrační obrazy, které pro díl existují (dnes etapy 1 až 3), zachytí jejich výstup, každý běh uloží do `calibration/<datum>-<UID>-run<n>.log`, spočítá tabulku časování (`calibration/<datum>-merged-2.timing.json`), ověří ji v emulátoru a vypíše zprávu. Celé to trvá jednotky minut. Volby: `--stages 1` (jen jedna etapa), `--programmer <sériové číslo>`, `--anonymize-uid`, `--json`, `--timeout 5m`; všechny vypíše `pnpm emu calibrate --help`.
+
+**Dva připojené programátory:** bez volby si `minichlink` vezme první, který najde, a to může být cizí deska. Sériová čísla vypíše `lsusb -v -d 1a86:8010 | grep iSerial`; vybraný programátor zadejte takto:
+
+```bash
+pnpm emu calibrate --part CH32V003F4P6 --programmer <sériové číslo> --runs 2
+```
+
+`emu calibrate` předá číslo `minichlink` volbou `-l` (má přednost před proměnnou `MINICHLINK_LINKE_SERIAL`, která při ručním volání `minichlink` funguje také), vypíše ho ve zprávě a zapíše do hlavičky každého protokolu (`programmer=…`; s `--anonymize-uid` jako otisk). Verze `minichlink` bez volby `-l` skončí chybou.
+
+**Etapy:** etapa N je obraz `calibrationN.elf` (první `calibration.elf`), v hlavičce má `fw=N.x.y` a končí řádkem `CAL.END stageN` (etapy 1 a 2 svými starými řádky `HWCHECK done` a `CAL done`). `emu calibrate` zná etapy 1 až 6; obraz, který ve `firmware/prebuilt` zatím není, při výchozím výběru přeskočí a `--stages` s ním skončí chybou. Etapy 4 (časování), 5 (chování) a 6 (dvě desky) se teprve píšou (`docs/ukoly/`).
 
 **Pozor (oprava M24):** `minichlink` **neumí nahrát soubor ELF** (vypíše jen varování a zapíše soubor jako surová data). Dřívější postup v tomto dokumentu (`-w firmware/prebuilt/calibration.elf flash`) byl chybný; `emu calibrate` si z ELF vyrobí binární obraz sám. Kdo chce `minichlink` volat ručně, vyrobí si ho takto a pak pustí `$MINICHLINK -w calibration.bin flash -b -T | tee <log>`:
 
@@ -56,7 +80,7 @@ pnpm emu calibrate --merge calibration/prvni.log calibration/druhy.log calibrati
 ## 5. Formát protokolu (verze 1)
 
 ```
-CAL v1 uid=<ESIG UID> flash=<velikost> fw=<verze> ch32fun=<commit>
+CAL v1 uid=<ESIG UID> flash=<velikost> fw=<verze> ch32fun=<commit> [programmer=<sériové číslo>]
 CAL <idPřípadu> <konfigurace> n=<N> min=<takty> med=<takty> max=<takty>
 HWCHECK.<id> <položka> exc=<0|n> value=<hex> | mcause=… mepc=… mtval=…
 ```
@@ -77,13 +101,13 @@ HWCHECK.<id> <položka> exc=<0|n> value=<hex> | mcause=… mepc=… mtval=…
 | GPIO, SysTick | `LOAD.GPIO.W32`, `STORE.GPIO.W32`, `STORE.GPIO.W32.C16`, `STORE.GPIO.W8`, `LOAD.SYSTICK.W8/W16/W32`, `STORE.SYSTICK.W32` |
 | Ověření předpokladů | `HWCHECK.MISALIGNED`, `.UNMAPPED`, `.MTVAL`, `.ILLEGAL`, `.IDREGS`, `.INTSYSCR`, `.DEBUGCSR`, `.MTVEC`, `.MRET`, `.MSTATUS`, `.XW`, `.CSRDUMP` (A-001 … A-007, A-021 … A-023, A-029), `.RESET_STATE` (A-027) |
 
-**Stav 2026-12-12:** postup poprvé proběhl na skutečném čipu (Linux, Hyper-V, USB/IP), výsledky `docs/MERENI-2026-12-12.md`. Firmware je od té doby ve verzích 1.0.2 (etapa 1), 2.1.0 (etapa 2; 2.0.1 při prvním měření) a 3.0.0 (etapa 3); starší 1.0.1 a 2.0.0 na čipu nedoběhly. Pravidlo z `make install_udev_rules` končí skupinou `dialout`; kdo v ní není, potřebuje vlastní pravidlo pro `plugdev` (neověřeno jinak než na tomto stroji).
+**Stav 2026-12-12:** postup poprvé proběhl na skutečném čipu (Linux, Hyper-V, USB/IP), výsledky `docs/MERENI-2026-12-12.md`. Firmware je od té doby ve verzích 1.0.2 (etapa 1), 2.1.0 (etapa 2; 2.0.1 při prvním měření) a 3.0.0 (etapa 3); starší 1.0.1 a 2.0.0 na čipu nedoběhly. Pravidlo z `make install_udev_rules` končí skupinou `dialout`; řešení pro ostatní je v odd. 2 (ověřeno jen vlastní pravidlo pro `plugdev` na tomto stroji).
 
 ## 7. Při potížích
 
 - `minichlink` nenajde programátor: ověřte udev pravidlo (`lsusb | grep 1a86`), jiný USB port/kabel.
 - Terminál je prázdný: `emu calibrate` počká do `--timeout` a řekne, co přišlo naposledy; ručně `$MINICHLINK -T`, po nahrání čip restartujte `-b`.
-- Zpráva „the chip does not answer“ / „no programmer was found“: zkontrolujte tři dráty, napájení, udev pravidla a že LinkE nedrží jiný program.
+- Zpráva „the chip does not answer“ / „no programmer was found“: zkontrolujte tři dráty, napájení, udev pravidla (odd. 2) a že LinkE nedrží jiný program. „no WCH-LinkE with the serial number …“: číslo v `--programmer` neodpovídá žádnému připojenému programátoru, zpráva vyjmenuje ta, která `minichlink` vidí.
 - Chybí řádky: firmware je stejný jako při měření, `printf` přes debug modul má timeout, když host nečte; nechte terminál otevřený po celou dobu.
 - Firmware znovu přeložit (Linux/WSL): `firmware/build.sh calibration` (vyžaduje `gcc-riscv64-unknown-elf`, `libnewlib-dev`, `make`); předpřeložené `.elf` je ale v repozitáři.
 
@@ -121,7 +145,7 @@ Samostatný obraz (jako etapa 2; `firmware/calibration3`, `firmware/build.sh cal
 | `DMA.M2M.{B,H,W}.N{8,32,64}` | takty HCLK od povolení mem→mem kanálu (SRAM → SRAM, `PINC`, `MINC`) do pozorování `TCIF` čekací smyčkou; velikost jednotky bajt / půlslovo / slovo |
 | `DMA.STALL.OFF` / `ON` | takty smyčky 200 instrukcí `addi` bez DMA / vedle kruhového mem→mem přenosu, který neskončí |
 
-Postup stejný jako u etap 1 a 2 (`emu calibrate`, sám pustí všechny etapy). Odvození parametrů (`docs/TIMING.md`): `dma.transfer + (zdržení čekací smyčky)` = (`N64` − `N8`) / 56; `dma.cpu.stall` ≈ (`STALL.ON` − `STALL.OFF`) / (počet přenosů za dobu smyčky). Import (`scripts/calibration-import.mjs`) etapu 3 zatím neodvozuje (M16); v emulátoru běží jako regresní test `calibration3-emulator.test.ts` proti předpovědi tabulky.
+Postup stejný jako u etap 1 a 2 (`emu calibrate`, sám pustí všechny etapy). Import (`scripts/calibration-import.mjs`, stejně `emu calibrate`) z etapy 3 odvozuje `dma.transfer` = (`N64` − `N8`) / 56; `dma.cpu.stall` se neodvozuje (J5, `docs/TIMING.md`). V emulátoru běží jako regresní test `calibration3-emulator.test.ts` proti předpovědi tabulky.
 
 ## Uživatelé a jiné díly (M24)
 

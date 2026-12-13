@@ -30,7 +30,7 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 
 ## `emu calibrate` (M24, §5.11.6)
 
-`emu calibrate --part <díl> [--minichlink <cesta>] [--runs N] [--stages 1,2,3] [--anonymize-uid] [--out <dir>] [--json]` změří tabulku časování skutečného čipu; `emu calibrate --merge <log…>` spojí protokoly více kusů. Návratový kód 0 platná tabulka, 1 neplatná, 2 chyba příkazu, 3 měření selhalo. Postup: [CALIBRATION.md](CALIBRATION.md).
+`emu calibrate --part <díl> [--minichlink <cesta>] [--programmer <sériové číslo>] [--runs N] [--stages 1,…,6] [--anonymize-uid] [--out <dir>] [--json]` změří tabulku časování skutečného čipu; `emu calibrate --merge <log…>` spojí protokoly více kusů. Návratový kód 0 platná tabulka, 1 neplatná, 2 chyba příkazu, 3 měření selhalo. Postup: [CALIBRATION.md](CALIBRATION.md).
 
 ## Pravidla (`--expect`)
 
