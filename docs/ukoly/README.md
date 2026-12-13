@@ -1,0 +1,47 @@
+# Úkoly pro uzavření M16 (2026-12-13)
+
+Zadavatel 2026-12-13 souhlasil s pořadím: analýza Q-024 → rozšíření firmwaru o chybějící případy → import a data → rozšíření struktury modelu → uzavření M16. **Nový hardware nebude** (žádný CH32V00x, CH32V003J4M6, 24C02, SSD1306, krystal ani zdroj napětí): co ho potřebuje, se do M16 nedělá a v `ASSUMPTIONS.md` dostane výsledek „neověřitelné bez HW“ (Q-027).
+
+Každý soubor `U*.md` je samostatné zadání pro jednoho agenta. Úkoly U1–U3 nemění model časování ani chování emulátoru (`packages/core/src`): připravují firmware, nástroje a měření. Model upravuje hlavní vlákno až po souhlasu zadavatele s `docs/ANALYZA-Q024.md`.
+
+## Pořadí
+
+| Úkol | Obsah | Desky | Závisí na | Velikost |
+|---|---|---|---|---|
+| [U1](U1-import-a-nastroje.md) | import etapy 3, registr etap 4–6 v `emu calibrate`, volba programátoru, oprava návodu | žádné (jen `minichlink -i` na konci) | – | S |
+| [U2A](U2A-etapa4-casovani.md) | etapa 4: chybějící případy časování a doměření k analýze Q-024; etapa 3 rozšířená o DMA a CPU | **jen deska A** | U1 | M |
+| [U2B](U2B-etapa5-chovani.md) | etapa 5: chybějící kontroly chování na jedné desce (jádro, hodiny, flash, option bytes, standby, ADC, TIM, studený start) | **jen deska B** | U1 | M |
+| [U3](U3-dve-desky.md) | etapa 6: USART, I2C a SPI mezi dvěma deskami; závěrečné měření všech etap na obou deskách | obě, propojené | U2A, U2B | M |
+
+U2A a U2B mohou běžet **současně**: každý má svou desku a svůj pracovní strom. U1 musí být hotový dřív, U3 až po obou.
+
+## Desky (stejné pro všechny úkoly)
+
+| Deska | WCH-LinkE (sériové číslo) | UID čipu |
+|---|---|---|
+| **A** | `7DBE8F06035B` | `e8f1abcd-5331be73` |
+| **B** | `69618F06EEFE` | `db0dabcd-454dbe73` |
+
+- Programátor se vybírá proměnnou `MINICHLINK_LINKE_SERIAL=<sériové číslo>` (od U1 i volbou `emu calibrate --programmer`). **Nikdy nepracuj s deskou, která ti není přidělená.** Bez výběru by `minichlink` vzal první programátor, a to může být cizí deska.
+- `minichlink` je v `PATH` (`~/.local/bin`), `sudo` není potřeba. LinkE se do VM připojují samy (`wch-link-attach.service`).
+- **Než začneš, přečti `docs/PROGRAMATOR.md`** (pasti: každé připuštění `minichlink` čip restartuje, `-T` ukončovat čistě, studený start `minichlink -ktf`, 4 s, `minichlink -k3`, záchrana zaseknutého čipu, prodleva na začátku firmwaru se spánkem). Vypnutí a zapnutí napájení přes LinkE funguje i agentovi, zadavatel u desek být nemusí.
+- Před prvním zápisem do flash si pamatuj, že tovární obsah je zálohovaný v `~/ch32v003-backup/`. Option bytes měň jen tam, kde to zadání úkolu výslovně dovoluje, a vždy je vrať na tovární hodnoty (`USER` 0xF5, `RDPR` 0xA5). **`RDPR` a `WRPR` nikdy neměň** (zapnutí ochrany čtení smaže flash a komplikuje další práci).
+
+### Vyhrazené piny (propojení desek pro U3)
+
+U3 propojí desky dráty na pinech **PC1, PC2, PC5, PC6, PC7, PD5, PD6** (a G). Firmware etap 1–5 tyto piny **nesmí budit** (nechá je ve stavu po resetu, tj. plovoucí vstup), aby po propojení nevznikl zkrat dvou výstupů. Dál nepoužívej **PD1** (SWIO, ladicí drát) a **PD7** (NRST: tovární `USER` 0xF5 ho drží jako reset).
+
+## Jak pracovat (pro všechny úkoly)
+
+1. Přečti `CLAUDE.md` a soubory, které zadání úkolu jmenuje. Celé `ZADANI.md` stačí proletět; podstatné jsou §0, §5.11, §6.8, §11 a `faze/F7-kalibrace.md`.
+2. Pracuj ve vlastním pracovním stromu a větvi, ne v `~/ch32v003` přímo:
+   ```bash
+   cd ~/ch32v003 && git worktree add ../ch32v003-<úkol> -b m16-<úkol> f10
+   cd ../ch32v003-<úkol> && cp -r ~/ch32v003/firmware/.deps firmware/ && pnpm install
+   ```
+   (`<úkol>` = `u1`, `u2a`, `u2b`, `u3`). Do větve `f10` nic nezapisuj. Hlavní vlákno větve sloučí.
+3. Commity malé, anglicky (Conventional Commits), jen se zelenými `pnpm test`, `pnpm lint` a `pnpm typecheck`. Žádný `push`, žádný tag, žádné přepisování historie.
+4. Naměřené protokoly ukládej do `calibration/2026-12-13/` (podsložka, ne `calibration/` samotné: protokoly na nejvyšší úrovni porovnává validační test s emulátorem a ten by dnes selhal).
+5. Co čip udělá jinak než emulátor, **neopravuj v emulátoru**. Zapiš to do svého protokolu nálezů (zadání úkolu říká kam) s odkazem na řádky protokolu. Do `docs/ASSUMPTIONS.md` piš jen ID ověřovacího případu (řádek „Ověření na HW“); výsledky zapíše hlavní vlákno.
+6. Nejasnost nebo rozpor se zdrojem: zastav dotčenou část, zapiš otázku do svého protokolu nálezů (kontext, možnosti, doporučení) a pokračuj na ostatním. Nehádej.
+7. Na konci napiš krátkou zprávu: co je hotové, co ne a proč, větev a poslední commit, kde jsou protokoly a nálezy.

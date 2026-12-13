@@ -15,6 +15,12 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-027: Rozsah M16 bez nového hardwaru
+- **Stav:** zodpovězená 2026-12-13 (zadavatel: „Další nový HW mít dlouho nebudu, takže jakoukoliv práci ohledně nového hardwaru nedělej.“)
+- **Kontext:** M16 chce výsledek ověření všech předpokladů s případem `hwcheck`. Část jich potřebuje hardware, který zadavatel nemá: CH32V00x (Q-020, A-050–A-057), CH32V003J4M6 (A-049), skutečný 24C02 a SSD1306 (A-043), krystal pro CSS (A-047), zdroj napětí pro OPA (A-057).
+- **Rozhodnutí:** tyto případy se do M16 nepíšou ani neměří; v `ASSUMPTIONS.md` dostanou výsledek „neověřitelné bez HW (Q-027)“ a M16 se kvůli nim neblokuje. Ostatní se ověří na dvou deskách CH32V003 (`docs/ukoly/`).
+- **Blokuje:** nic.
+
 ### Q-026: Přerušení přesně při usínání zasekne čip: přenést do emulátoru?
 - **Stav:** zodpovězená (2026-12-12; zadavatel připojil první desku a rozhodnutí nechal na agentovi): (a), implementováno, viz A-037
 - **Kontext:** `docs/PROGRAMATOR.md`, „Pasti spánku“ bod 2 a 3. Obě desky se zaseknou na stejných pozicích, není to vliv programátoru ani vada kusu.
@@ -35,6 +41,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Kontext:** První měření (`docs/MERENI-2026-12-12.md`). Základní instrukce sedí; liší se skoky, souběh na sběrnici, DMA, přerušení s HPE a několik chování jádra. Tabulka ani model se nezměnily (ZADANI.md §5.11.4).
 - **Možnosti:** (a) nejdřív chování (`mtval`, `fence.i`, `INTSYSCR`, `mtvec`, `mimpid`, úroveň požadavku EXTI, rámec HPE): jasné a nezávislé na časování; (b) nejdřív časování, které jde opravit jen daty (`fence`, čtení GPIO, DMA na přenos); (c) rozšíření struktury modelu (skok do flash, souběh na sběrnici, HPE, DMA).
 - **Doporučení:** (a) hned, (b) a (c) společně. Probuzení z `wfi` je prověřené (Q-025). Druhý kus změřen 2026-12-12 se stejnými čísly.
+- **Analýza (2026-12-13):** [ANALYZA-Q024.md](ANALYZA-Q024.md): rozdíly vysvětluje pět jevů (J1 skok a `fence` vždy začínají nový proud fetch, J2 souběh dat a fetch na stejné sběrnici, J3 vstup do přerušení a HPE souběžně, J4 přerušení vyvolané zápisem o instrukci později, J5 DMA zdržuje jen na společné sběrnici). Doporučení: schválit J1–J5 jako jedno rozšíření, podrobnosti předem doměřit v etapě 4 (`docs/ukoly/U2A-etapa4-casovani.md`). **Čeká na souhlas zadavatele.**
 - **Blokuje:** M16; přesun protokolů do `calibration/`.
 
 ### Q-023: Test `emu calibrate` ve Windows (kritérium M24)

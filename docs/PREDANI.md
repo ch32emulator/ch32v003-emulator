@@ -2,6 +2,13 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M16 rozběhnutá (2026-12-13)
+
+- Zadavatel souhlasil s pořadím: analýza Q-024 → firmware s chybějícími případy → import a data → rozšíření modelu → uzavření M16. Nový hardware nebude (Q-027).
+- **Analýza:** [ANALYZA-Q024.md](ANALYZA-Q024.md) (jevy J1–J5, čeká na souhlas zadavatele). Model ani tabulka se do souhlasu nemění.
+- **Úkoly pro další agenty:** [ukoly/README.md](ukoly/README.md) (U1 import a nástroje → U2A etapa 4 na desce A ∥ U2B etapa 5 na desce B → U3 dvě desky a závěrečné měření). Každý úkol běží ve vlastním pracovním stromu a větvi `m16-u*`; hlavní vlákno je slučuje do `f10`.
+- Obě desky jsou připojené (deska A: LinkE `7DBE8F06035B`, deska B: `69618F06EEFE`); VM po restartu (jádro 7.0.0-48) připojila LinkE sama.
+
 ## Spánek a registry ladění podle čipu (2026-12-12, po F10)
 
 - **Měření:** `docs/PROGRAMATOR.md`; firmwary `wake_probe`, `wake_sweep`, `wake_edge`, `wake_race`, `wake_window`, výstupy `calibration/2026-12-12/`. Porovnání emulátoru s čipem: `packages/core/test/sleep-chip.test.ts`.
