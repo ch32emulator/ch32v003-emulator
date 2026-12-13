@@ -211,6 +211,10 @@ export class Scheduler {
       this.copy(this.n, 0);
       this.siftDown(0);
     }
+    // `nextCycle` stays exact between the events of one `runDue`: the sync check of the next event asks for the progress of the chip
+    // (`Machine.progressNs`), and a stale cycle of an event that already ran would claim less than the chip has done. A cluster of
+    // components whose input is this chip could then never reach the time of the event, and the board would wait forever (Q-028).
+    this.nextCycle = this.n > 0 ? this.cycleA[0]! : Infinity;
   }
 
   private siftDown(i: number): void {

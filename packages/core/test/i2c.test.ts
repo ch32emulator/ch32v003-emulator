@@ -4,6 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, BoardConfig } from '../src/board/board';
 import type { Eeprom24c02, I2cMaster, Ssd1306I2c } from '../src/components/i2cdev';
+import type { MachineConfig } from '../src/machine';
+import { defaultTimingTable } from '../src/timing';
+import type { TimingTable } from '../src/timing';
 import { diffBoards } from './helpers/compare';
 import { multiBoard } from './helpers/multi';
 import type { MultiBoard } from './helpers/multi';
@@ -14,9 +17,10 @@ const PULLUPS = [
   { id: 'pu_scl', type: 'pullup', ohms: 4700 },
 ];
 /** One chip on the default I2C pins (SCL PC2, SDA PC1) with a device `dev`. */
-function oneChip(elf: string, device: Record<string, unknown> | null, cfg: Partial<BoardConfig> = {}): MultiBoard {
+function oneChip(elf: string, device: Record<string, unknown> | null, cfg: Partial<BoardConfig> = {}, timingTable?: TimingTable): MultiBoard {
   const pins = (k: 'sda' | 'scl') => [`A.${k === 'sda' ? 'PC1' : 'PC2'}`, ...(device ? [`dev.${k}`] : []), `pu_${k}.a`];
-  return multiBoard([{ id: 'A', elf }], [{ id: 'SDA', pins: pins('sda') }, { id: 'SCL', pins: pins('scl') }, ...(cfg.nets ?? [])], {
+  const chip = timingTable === undefined ? {} : { cfg: { chipId: 'A', timing: { model: 'calibrated' as const, table: timingTable } } as MachineConfig };
+  return multiBoard([{ id: 'A', elf, ...chip }], [{ id: 'SDA', pins: pins('sda') }, { id: 'SCL', pins: pins('scl') }, ...(cfg.nets ?? [])], {
     ...cfg,
     components: [...(device ? [{ id: 'dev', ...device } as never] : []), ...PULLUPS],
   });
@@ -128,11 +132,7 @@ describe('firmware/i2c_sensor_read: a generic I2C device', () => {
     expect(warnings(b.board)).toEqual([]);
   }, 60_000);
 
-  // KNOWN BUG (Q-028): at some instruction timings the board schedulers stop with "… waits for another one (bug)" / "needs net … although it
-  // has the smallest key (bug)": the sync check of an I2C1 event sees the coverage of its own chip one instruction behind the event. The
-  // unchanged model of 2026-12-12 fails the same way with data.apb.load = 4; the measured timing (2026-12-13) hits it here. Remove `.fails`
-  // with the fix.
-  it.fails('clock stretching of the device: SCL stays low for the stretch after every byte, the data is still right; causal = lockstep', () => {
+  it('clock stretching of the device: SCL stays low for the stretch after every byte, the data is still right; causal = lockstep', () => {
     const stretched = { ...device, stretchNs: 7_000 };
     const c = oneChip('i2c_sensor_read.elf', stretched);
     const l = oneChip('i2c_sensor_read.elf', stretched, { scheduler: 'lockstep' });
@@ -141,6 +141,27 @@ describe('firmware/i2c_sensor_read: a generic I2C device', () => {
     expect(c.word('A', 'g_value')).toBe(1234);
     const lows = lowPulses(c.board, 'SCL', 0, 5 * MS);
     expect(Math.max(...lows)).toBeGreaterThan(7_000);
+    expect(diffBoards(l.board, c.board)).toBeNull();
+  }, 60_000);
+
+  // Q-028: the sync check of an I2C1 event that comes right after another event of the chip saw the cycle of that earlier event as the
+  // progress of the chip: the device, whose input is the chip, could not reach the time of the event, and the board stopped with "… waits
+  // for another one (bug)" (causal) or "needs net … although it has the smallest key (bug)" (lockstep). Which timing hits it depends on
+  // where the events fall; each of these tables hit it before the fix.
+  it.each([
+    ['data.apb.load', 3],
+    ['data.apb.load', 6],
+    ['data.apb.store', 1],
+    ['irq.entry.base', 4],
+  ] as const)('clock stretching with %s = %i: neither scheduler stops, causal = lockstep (Q-028)', (id, value) => {
+    const base = defaultTimingTable('ch32v003');
+    const table: TimingTable = { ...base, params: base.params.map((p) => (p.id === id ? { ...p, value } : p)) };
+    const stretched = { ...device, stretchNs: 7_000 };
+    const c = oneChip('i2c_sensor_read.elf', stretched, {}, table);
+    const l = oneChip('i2c_sensor_read.elf', stretched, { scheduler: 'lockstep' }, table);
+    c.board.runUntilTime(5 * MS);
+    l.board.runUntilTime(5 * MS);
+    expect(c.word('A', 'g_value')).toBe(1234);
     expect(diffBoards(l.board, c.board)).toBeNull();
   }, 60_000);
 

@@ -95,4 +95,22 @@ describe('Scheduler', () => {
     s.schedule(1, 9);
     expect(() => s.runDue(1)).toThrow(/no handler/);
   });
+
+  it('nextCycle is the next event that has not run while one runDue goes through several events (Q-028)', () => {
+    const s = new Scheduler();
+    const seen: Array<[number, number]> = [];
+    s.setHandler(1, () => {});
+    s.setHandler(2, () => {});
+    // the sync check runs before the handler of its event and asks for the progress of the chip, which uses `nextCycle`
+    s.setSyncCheck(2, (c) => {
+      seen.push([c, s.nextCycle]);
+      return false;
+    });
+    s.schedule(4, 1);
+    s.schedule(5, 2);
+    s.schedule(9, 1);
+    s.runDue(10);
+    expect(seen).toEqual([[5, 5]]);
+    expect(s.nextCycle).toBe(Infinity);
+  });
 });
