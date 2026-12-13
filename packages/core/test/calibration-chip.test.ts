@@ -58,7 +58,9 @@ describe('the calibrated model against the chip (calibration/2026-12-12)', () =>
   const emu = new Map<string, Case[]>();
   for (const [elf, done, ms] of [['calibration.elf', 'HWCHECK done', 1000], ['calibration2.elf', 'CAL done', 1000], ['calibration3.elf', 'CAL.END stage3', 200]] as const) {
     const p = parseProtocol(emulate(elf, done, ms));
-    emu.set(p.header['fw'] as string, p.cases as Case[]);
+    // stage 3 3.1.0 only ADDS cases to 3.0.0 (the code of the old ones is unchanged): the logs of 3.0.0 are compared with it
+    const fw = p.header['fw'] === '3.1.0' ? '3.0.0' : (p.header['fw'] as string);
+    emu.set(fw, p.cases as Case[]);
   }
   const logs = readdirSync(logDir).filter((f) => /^2026-12-12-[0-9a-f]{24}-.*\.log$/.test(f));
 

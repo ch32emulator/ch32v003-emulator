@@ -3,6 +3,8 @@
 //   DMA.M2M.<B|H|W>.N<n>   time in HCLK cycles from the enabling of a mem-to-mem channel (SRAM → SRAM, PINC, MINC) to the observation of TCIF
 //                          (the polling loop adds a fixed overhead: the per-transfer time is the slope between the N values, docs/TIMING.md)
 //   DMA.STALL.OFF / ON     cycles of a CPU loop of LOOP ALU instructions without / with a circular mem-to-mem transfer running in the background
+//   DMA.STALL.SRAM.* and DMA.STALL.APB.LOAD (3.1.0) are in j5.c, called instead of the print of the last line: the code of the
+//   cases above stays the same as in 3.0.0 (instructions and alignment), their results stay comparable.
 #include "ch32fun.h"
 #include <stdio.h>
 
@@ -16,6 +18,8 @@
 
 static uint8_t src[256] __attribute__((aligned(4)));
 static uint8_t dst[256] __attribute__((aligned(4)));
+
+extern void j5_end(void); /* j5.c: the cases added in 3.1.0, then "CAL.END stage3" */
 
 typedef struct { const char *name; uint16_t v[REPS]; } series_t;
 static series_t series[16];
@@ -62,6 +66,8 @@ static uint32_t cpu_loop(void) {
 	return now() - t0;
 }
 
+/* main at a multiple of 4 as in 3.0.0: the measured loops inside it keep their place within the flash words */
+int main(void) __attribute__((aligned(4)));
 int main() {
 	SystemInit();
 	SysTick->CTLR = 5; // STE | STCLK (HCLK)
@@ -91,8 +97,8 @@ int main() {
 	on->name = "DMA.STALL.ON";
 	for (int r = 0; r < REPS; r++) on->v[r] = cpu_loop();
 	DMA1_Channel1->CFGR = 0;
-	printf("CAL v1 uid=%08lx%08lx%08lx flash=%d fw=3.0.0 ch32fun=" CH32FUN_COMMIT "\n", ESIG->UNIID1, ESIG->UNIID2, ESIG->UNIID3, (int)ESIG->FLACAP);
+	printf("CAL v1 uid=%08lx%08lx%08lx flash=%d fw=3.1.0 ch32fun=" CH32FUN_COMMIT "\n", ESIG->UNIID1, ESIG->UNIID2, ESIG->UNIID3, (int)ESIG->FLACAP);
 	flush_series();
-	printf("CAL.END stage3\n");
+	j5_end();
 	while (1) {}
 }
