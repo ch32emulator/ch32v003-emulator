@@ -1,10 +1,11 @@
-// The stand-in for `minichlink` of the tests of `emu calibrate` (ZADANI.md §5.11.6, M24): it takes the same arguments (`-w <image.bin> flash -b -T`), "flashes" the raw image
+// The stand-in for `minichlink` of the tests of `emu calibrate` (ZADANI.md §5.11.6, M24): it takes the same arguments (`[-l <serial>] -w <image.bin> flash -b -T`), "flashes" the raw image
 // into an emulated chip instead of a real one, and prints its terminal. So the whole procedure is tested without hardware. The environment says which chip it is and what
 // goes wrong:
 //   STANDIN_PART     the part of the emulated chip (default CH32V003F4P6)
 //   STANDIN_FAIL     noprogrammer | nochip | silent (the messages of the real program, or nothing at all)
 //   STANDIN_REPLACE  "regex=>replacement" applied to every output line (a chip that measures something else)
 //   STANDIN_UID      the UID the chip reports (24 hex digits)
+//   STANDIN_SERIAL   the serial number of the only WCH-LinkE connected: `-l` must name it, on every call
 import { readFileSync } from 'node:fs';
 import { Board } from '@ch32v003/core';
 
@@ -19,6 +20,12 @@ if (fail === 'noprogrammer') {
 }
 if (fail === 'nochip') {
   process.stderr.write('link error, nothing connected to linker (4 = [82 0d 01 00]).  Trying to put processor in hold and retrying.\n');
+  process.exit(1);
+}
+const serial = process.env['STANDIN_SERIAL'];
+const asked = args.includes('-l') ? args[args.indexOf('-l') + 1] : undefined;
+if (serial !== undefined && asked !== serial) {
+  process.stderr.write(`No matching WCH-LinkE (serial '${asked ?? ''}') found. (available RISC-V: '${serial}')\nError: Could not initialize any supported programmers\n`);
   process.exit(1);
 }
 if (args[args.indexOf('-w') + 2] !== 'flash' || !args.includes('-T') || !image.endsWith('.bin')) {
@@ -46,7 +53,7 @@ if (fail !== 'silent') {
     const lines = pending.split('\n');
     pending = lines.pop()!;
     for (const line of lines) process.stdout.write(edit(line) + '\n');
-    if (lines.some((l) => /^(HWCHECK done|CAL\.END stage3)$/.test(l)) || (image.includes('calibration2') && lines.includes('CAL done'))) break;
+    if (lines.some((l) => /^(HWCHECK done|CAL\.END stage[3-6])$/.test(l)) || (image.includes('calibration2') && lines.includes('CAL done'))) break;
   }
 }
 // like `minichlink -T`, stay in the terminal until the caller stops it

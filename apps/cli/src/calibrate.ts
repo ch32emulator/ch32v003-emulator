@@ -21,8 +21,9 @@ emu calibrate --merge <log> <log> … [options]  combine the logs of several pie
 
   --part <part>           the part you have, e.g. CH32V003F4P6, CH32V006F8P7 (decides the calibration firmware and the table)
   --minichlink <path>     the programmer program (default: minichlink from PATH)
+  --programmer <serial>   which WCH-LinkE, by its USB serial number, when more than one is connected (passed to minichlink as -l)
   --runs N                how many times the whole measurement runs (default 1; the logs are merged)
-  --stages 1,2,3          which calibration images run (default: all that exist for the part)
+  --stages 1,2,…          which calibration images run, 1 to 6 (default: all of the part whose firmware exists)
   --timeout 3m            how long one image may take (default 3m)
   --anonymize-uid         write a hash of the UID of the chip instead of the UID into the logs and the table
   --out <dir>             where the logs and the tables go (default: calibration)
@@ -36,6 +37,8 @@ export interface CalibrateOptions {
   readonly minichlink: string | null;
   /** A script that stands in for `minichlink` (tests: it runs the emulator instead of a chip), started with `node`. */
   readonly minichlinkScript: string | null;
+  /** USB serial number of the WCH-LinkE to use; null: minichlink chooses (the first one, or the one its environment variables name). */
+  readonly programmer: string | null;
   readonly runs: number;
   /** The stages to measure; null: all of the family. */
   readonly stages: readonly number[] | null;
@@ -51,7 +54,7 @@ export interface CalibrateOptions {
 }
 
 export function parseCalibrateArgs(argv: readonly string[]): CalibrateOptions {
-  const o = { part: null as string | null, minichlink: null as string | null, minichlinkScript: null as string | null, runs: 1, stages: null as number[] | null, timeoutMs: 180_000, anonymizeUid: false, out: 'calibration', firmwareDir: null as string | null, json: false, merge: [] as string[], help: false, date: null as string | null };
+  const o = { part: null as string | null, minichlink: null as string | null, minichlinkScript: null as string | null, programmer: null as string | null, runs: 1, stages: null as number[] | null, timeoutMs: 180_000, anonymizeUid: false, out: 'calibration', firmwareDir: null as string | null, json: false, merge: [] as string[], help: false, date: null as string | null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     const value = (): string => {
@@ -63,6 +66,13 @@ export function parseCalibrateArgs(argv: readonly string[]): CalibrateOptions {
       case '--part': o.part = value(); break;
       case '--minichlink': o.minichlink = value(); break;
       case '--minichlink-script': o.minichlinkScript = value(); break;
+      case '--programmer': {
+        const serial = value();
+        // no spaces: it becomes a field of the header of the log
+        if (!/^[^\s-]\S*$/.test(serial)) throw new UsageError('--programmer takes the USB serial number of a WCH-LinkE, e.g. --programmer 0123456789AB');
+        o.programmer = serial;
+        break;
+      }
       case '--runs': {
         const n = Number(value());
         if (!Number.isInteger(n) || n < 1 || n > 100) throw new UsageError('--runs must be a number from 1 to 100');
@@ -71,7 +81,7 @@ export function parseCalibrateArgs(argv: readonly string[]): CalibrateOptions {
       }
       case '--stages': {
         const list = value().split(',').map(Number);
-        if (list.some((n) => ![1, 2, 3].includes(n))) throw new UsageError('--stages takes 1, 2 and 3, e.g. --stages 1 or --stages 1,2');
+        if (list.some((n) => ![1, 2, 3, 4, 5, 6].includes(n))) throw new UsageError('--stages takes numbers from 1 to 6, e.g. --stages 1 or --stages 1,2');
         o.stages = [...new Set(list)].sort((x, y) => x - y);
         break;
       }
@@ -108,7 +118,11 @@ interface Stage {
   readonly done: string;
 }
 
-/** The calibration images of the core of a part (firmware/calibration*, docs/CALIBRATION.md): the CH32V003 (V2A) has three stages, the CH32V00x (V2C) stage 1. */
+/**
+ * The calibration images of the core of a part (firmware/calibration*, docs/CALIBRATION.md): the CH32V003 (V2A) has stages 1 to 6, the CH32V00x (V2C) stage 1. Stage N prints the
+ * version `fw=N.x.y` in its header (stagesInLog). An image need not be built yet: a measurement skips it unless --stages asks for it. Stage 6 talks between two boards
+ * (docs/ukoly/U3-dve-desky.md); driving the second programmer is not done here yet.
+ */
 export function stagesOf(part: string): ReadonlyMap<number, Stage> {
   const core = partOf(part).chip.core.name;
   if (core === 'V2C') return new Map([[1, { elf: 'calibration-v00x.elf', done: 'HWCHECK done\n' }]]);
@@ -117,6 +131,9 @@ export function stagesOf(part: string): ReadonlyMap<number, Stage> {
       [1, { elf: 'calibration.elf', done: 'HWCHECK done\n' }],
       [2, { elf: 'calibration2.elf', done: 'CAL done\n' }],
       [3, { elf: 'calibration3.elf', done: 'CAL.END stage3\n' }],
+      [4, { elf: 'calibration4.elf', done: 'CAL.END stage4\n' }],
+      [5, { elf: 'calibration5.elf', done: 'CAL.END stage5\n' }],
+      [6, { elf: 'calibration6.elf', done: 'CAL.END stage6\n' }],
     ]);
   }
   throw new UsageError(`there is no calibration firmware for the core ${core}`);
@@ -154,6 +171,9 @@ export function findMinichlink(given: string | null, env: NodeJS.ProcessEnv = pr
 
 /** What the output of minichlink tells about a failure (the texts of ch32fun/minichlink/minichlink.c and pgm-wch-linke.c). */
 export function explainProgrammerOutput(text: string): string | null {
+  const serial = /No matching WCH-LinkE \(serial '([^']*)'\) found\.(.*)/.exec(text);
+  if (serial !== null) return `no WCH-LinkE with the serial number ${serial[1]!} is connected: check --programmer${serial[2]!.trim() === '' ? '' : `; minichlink sees${serial[2]!}`}`;
+  if (/Unknown command l\b/.test(text)) return 'this minichlink does not know -l, which --programmer needs: build the ch32fun commit named in docs/CALIBRATION.md';
   if (/Could not initialize any supported programmers|Could not find|no programmer/i.test(text)) return 'no programmer was found: connect the WCH-LinkE (on Linux install the udev rules, on Windows the WinUSB driver, docs/CALIBRATION.md)';
   if (/couldn't open wch link device|LIBUSB_ERROR_ACCESS|Access denied|Permission denied|could not claim|Couldn't claim/i.test(text)) return 'the programmer cannot be opened: on Linux install the udev rules of minichlink and reconnect it; close other programs that use it (docs/CALIBRATION.md)';
   if (/link error, nothing connected|Failed to get chip ID|could not get part status|Error sending WCH command/i.test(text)) return 'the chip does not answer: check the three wires (SWIO, GND, 3V3), the power of the chip and that the part is the one given with --part';
@@ -226,12 +246,19 @@ export function uidOf(text: string): string | null {
   return /^CAL v\d+ .*?\buid=([0-9a-fA-F]+|h-[0-9a-f]+)/m.exec(text)?.[1] ?? null;
 }
 
-/** The UID replaced by a hash (12 characters of its SHA-256) in every header of the log. */
+/** The UID of the chip and the serial number of the programmer replaced by hashes (12 characters of their SHA-256) in every header of the log. */
 export function anonymizeLog(text: string): string {
-  return text.replace(/^(CAL v\d+ .*?\buid=)([0-9a-fA-F]+)\b/gm, (_m, head: string, uid: string) => `${head}${hashedUid(uid)}`);
+  return text
+    .replace(/^(CAL v\d+ .*?\buid=)([0-9a-fA-F]+)\b/gm, (_m, head: string, uid: string) => `${head}${hashedUid(uid)}`)
+    .replace(/^(CAL v\d+ .*?\bprogrammer=)(\S+)/gm, (_m, head: string, serial: string) => `${head}${hashedUid(serial)}`);
 }
 
-/** Which stages a log holds (the major version of `fw=` of its headers). */
+/** The programmer of --programmer added to every header of the log (`programmer=`); the derivation does not read it. */
+export function markProgrammer(text: string, serial: string): string {
+  return text.replace(/^CAL v\d+ .*$/gm, (header) => `${header} programmer=${serial}`);
+}
+
+/** Which stages a log holds (the major version of `fw=` of its headers: stage N is `fw=N.x.y`). */
 export function stagesInLog(text: string): number[] {
   return [...new Set([...text.matchAll(/^CAL v\d+ .*?\bfw=(\d+)\./gm)].map((m) => Number(m[1])))].sort((a, b) => a - b);
 }
@@ -412,9 +439,10 @@ export function buildTable(r: TableRequest): Outcome {
 }
 
 /** Text of the report. */
-export function formatReport(part: string, merged: Merged, o: Outcome, files: readonly string[]): string {
+export function formatReport(part: string, merged: Merged, o: Outcome, files: readonly string[], programmer: string | null = null): string {
   const lines: string[] = [];
   lines.push(`emu calibrate: ${part}, ${merged.logs} log${merged.logs === 1 ? '' : 's'} of ${merged.pieces.size} piece${merged.pieces.size === 1 ? '' : 's'}, ${merged.cases.length} measurements`);
+  if (programmer !== null) lines.push(`programmer: WCH-LinkE ${programmer}`);
   lines.push(`table of core ${o.table.header.core}, fingerprint ${timingTableHash(o.table).slice(0, 12)}: ${o.derived} parameters from the measurement, ${o.differences.length} differ from the default table`);
   for (const d of o.differences) lines.push(`  ${d.id}: ${d.was} -> ${d.now}${d.tolerance > 0 ? ` (±${d.tolerance})` : ''}`);
   for (const n of merged.notes) lines.push(`note: ${n}`);
@@ -442,33 +470,49 @@ export interface CalibrateIo {
   readonly out: (s: string) => void;
 }
 
+/** The images a measurement runs, in the order of the stages: those of --stages, or all of the part whose firmware exists. */
+function stagesToMeasure(opts: CalibrateOptions, firmwareDir: string): Array<Stage & { readonly stage: number; readonly file: string }> {
+  const part = opts.part!;
+  const registry = stagesOf(part);
+  for (const s of opts.stages ?? []) if (!registry.has(s)) throw new UsageError(`stage ${s} of the calibration does not exist for the ${part} (it has: ${[...registry.keys()].join(', ')})`);
+  const images = (opts.stages ?? [...registry.keys()]).map((s) => ({ stage: s, file: path.join(firmwareDir, registry.get(s)!.elf), ...registry.get(s)! }));
+  if (opts.stages !== null) {
+    const missing = images.find((i) => !existsSync(i.file));
+    if (missing !== undefined) throw new CalibrateError(`there is no firmware for stage ${missing.stage} of the calibration: ${missing.file} does not exist. Not every stage may be part of this version (firmware/build.sh builds the images; --firmware-dir says where they are)`);
+    return images;
+  }
+  const existing = images.filter((i) => existsSync(i.file));
+  if (existing.length === 0) throw new CalibrateError(`there is no calibration firmware for the ${part} in ${firmwareDir} (it is in the repository; firmware/build.sh builds it, --firmware-dir says where it is)`);
+  return existing;
+}
+
 /** Measure `runs` times; returns the logs (one per run, the stages in it one after another) and writes them. */
 async function measure(opts: CalibrateOptions, io: CalibrateIo, firmwareDir: string, date: string, files: string[]): Promise<string[]> {
   const part = opts.part!;
-  const available = stagesOf(part);
-  const wanted = opts.stages ?? [...available.keys()];
-  for (const s of wanted) if (!available.has(s)) throw new UsageError(`stage ${s} of the calibration does not exist for the ${part} (it has: ${[...available.keys()].join(', ')})`);
+  const wanted = stagesToMeasure(opts, firmwareDir);
   const program = opts.minichlinkScript !== null ? process.execPath : findMinichlink(opts.minichlink);
+  // `-l` (minichlink.c: read with the other hints before the programmer is opened, so it holds for -w, -b and -T alike) rather than the variable
+  // MINICHLINK_LINKE_SERIAL: it wins over the variables, and a minichlink that does not know it fails instead of silently taking the first programmer
+  const select = opts.programmer === null ? [] : ['-l', opts.programmer];
+  const using = opts.programmer === null ? '' : `, programmer ${opts.programmer}`;
   const tmp = mkdtempSync(path.join(tmpdir(), 'emu-calibrate-'));
   try {
-    const images = wanted.map((s) => {
-      const stage = available.get(s)!;
-      const elf = path.join(firmwareDir, stage.elf);
-      if (!existsSync(elf)) throw new CalibrateError(`the calibration firmware ${elf} does not exist (it is in the repository; firmware/build.sh builds it)`);
-      const bin = path.join(tmp, stage.elf.replace(/\.elf$/, '.bin'));
-      writeFileSync(bin, flashImage(part, new Uint8Array(readFileSync(elf))));
-      return { stage: s, bin, done: stage.done };
+    const images = wanted.map(({ stage, file, elf, done }) => {
+      const bin = path.join(tmp, elf.replace(/\.elf$/, '.bin'));
+      writeFileSync(bin, flashImage(part, new Uint8Array(readFileSync(file))));
+      return { stage, bin, done };
     });
     const texts: string[] = [];
     for (let run = 0; run < opts.runs; run++) {
       let text = '';
       for (const image of images) {
-        io.out(`run ${run + 1} of ${opts.runs}, stage ${image.stage}: measuring …`);
-        const args = [...(opts.minichlinkScript !== null ? [opts.minichlinkScript] : []), '-w', image.bin, 'flash', '-b', '-T'];
+        io.out(`run ${run + 1} of ${opts.runs}, stage ${image.stage}${using}: measuring …`);
+        const args = [...(opts.minichlinkScript !== null ? [opts.minichlinkScript] : []), ...select, '-w', image.bin, 'flash', '-b', '-T'];
         const got = await captureLog(program, args, opts.timeoutMs, image.done);
         if (!/^CAL v\d/m.test(got)) throw new CalibrateError(`the output has no "CAL v1" header: the firmware did not start (check the wires and the part). ${explainProgrammerOutput(got) ?? `Output: ${JSON.stringify(got.slice(-300))}`}`);
         text += cleanLog(got);
       }
+      if (opts.programmer !== null) text = markProgrammer(text, opts.programmer);
       if (opts.anonymizeUid) text = anonymizeLog(text);
       const file = path.join(opts.out, `${date}-${uidOf(text) ?? 'unknown'}${opts.runs > 1 ? `-run${run + 1}` : ''}.log`);
       writeFileSync(file, text);
@@ -516,9 +560,10 @@ export async function runCalibrate(opts: CalibrateOptions, io: CalibrateIo, repo
     const tableFile = path.join(opts.out, `${name}.timing.json`);
     writeFileSync(tableFile, JSON.stringify(outcome.table, null, 2) + '\n');
     files.push(tableFile);
+    const programmer = opts.merge.length > 0 ? null : opts.programmer; // --merge measures nothing
     if (opts.json) {
-      io.out(JSON.stringify({ part, logs: merged.logs, pieces: merged.pieces.size, measurements: merged.cases.length, valid: outcome.valid, derived: outcome.derived, differences: outcome.differences, notes: merged.notes, structure: merged.structure, validation: outcome.validation, hwcheckDiffers: outcome.hwcheckDiffers, files }, null, 2));
-    } else io.out(formatReport(part, merged, outcome, files));
+      io.out(JSON.stringify({ part, programmer, logs: merged.logs, pieces: merged.pieces.size, measurements: merged.cases.length, valid: outcome.valid, derived: outcome.derived, differences: outcome.differences, notes: merged.notes, structure: merged.structure, validation: outcome.validation, hwcheckDiffers: outcome.hwcheckDiffers, files }, null, 2));
+    } else io.out(formatReport(part, merged, outcome, files, programmer));
     return outcome.valid ? 0 : 1;
   } catch (e) {
     if (!(e instanceof CalibrateError)) throw e;

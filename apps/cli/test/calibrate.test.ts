@@ -2,7 +2,7 @@
 // and prints its protocol, so the whole way is tested: the firmware of the part, the raw image for the programmer, the capture, the derivation, the validation test, the report,
 // `--merge`, the anonymised UID and the messages for the things that go wrong.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ import { openBoardSource } from '../src/boardSource';
 import { executeRun } from '../src/run';
 import { buildTasks } from '../src/series';
 import { applyTimingTables, loadTimingTables } from '../src/timingTables';
-import { CalibrateError, anonymizeLog, findMinichlink, flashImage, mergeLogs, parseCalibrateArgs, runCalibrate, stagesOf } from '../src/calibrate';
+import { CalibrateError, anonymizeLog, findMinichlink, flashImage, mergeLogs, parseCalibrateArgs, runCalibrate, stagesInLog, stagesOf } from '../src/calibrate';
 import { buildCli } from '../scripts/build.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -45,15 +45,26 @@ interface Table {
   header: { core: string; part: string; protocols: number; pieces: number; chipUid: string | null; valid: boolean; origin: string };
   params: Array<{ id: string; value: number; source: string; tolerance?: number }>;
 }
+const logIn = (dir: string): string => readFileSync(path.join(dir, readdirSync(dir).find((f) => f.endsWith('.log'))!), 'utf8');
+const stagesIn = (dir: string): number[] => [...logIn(dir).matchAll(/^CAL v1 .*?\bfw=(\d+)\./gm)].map((m) => Number(m[1]));
+/** A folder of firmware with the given images: copies of prebuilt ones under the given names. */
+function firmwareWith(images: Record<string, string>): string {
+  const dir = mkdtempSync(path.join(tmp, 'firmware-'));
+  for (const [name, source] of Object.entries(images)) copyFileSync(path.join(firmwareDir, source), path.join(dir, name));
+  return dir;
+}
 const tableIn = (dir: string): Table => JSON.parse(readFileSync(path.join(dir, readdirSync(dir).find((f) => f.endsWith('.timing.json'))!), 'utf8')) as Table;
 
 describe('emu calibrate with the stand-in for minichlink', () => {
-  it('CH32V003: the three images, a log with three protocols, a valid table with the measured parameters', async () => {
+  it('CH32V003: all the images there are, a log with a protocol of each, a valid table with the measured parameters', async () => {
     const r = await calibrate(['--part', 'CH32V003F4P6']);
     expect(r.text).toContain('result: the table is VALID');
     expect(r.code).toBe(0);
-    const log = readFileSync(path.join(r.dir, readdirSync(r.dir).find((f) => f.endsWith('.log'))!), 'utf8');
-    expect([...log.matchAll(/^CAL v1 uid=[0-9a-f]{24} flash=16 fw=(\d)/gm)].map((m) => m[1])).toEqual(['1', '2', '3']);
+    const log = logIn(r.dir);
+    const built = [...stagesOf('CH32V003F4P6')].filter(([, s]) => existsSync(path.join(firmwareDir, s.elf))).map(([n]) => n);
+    expect(built.slice(0, 3)).toEqual([1, 2, 3]);
+    expect([...log.matchAll(/^CAL v1 uid=[0-9a-f]{24} flash=16 fw=(\d)/gm)].map((m) => Number(m[1]))).toEqual(built);
+    expect(log).not.toContain('programmer=');
     const t = tableIn(r.dir);
     expect(t.header).toMatchObject({ core: 'V2A', part: 'CH32V003F4P6', protocols: 1, pieces: 1, valid: true });
     expect(t.header.chipUid).toMatch(/^[0-9a-f]{24}$/);
@@ -89,6 +100,51 @@ describe('emu calibrate with the stand-in for minichlink', () => {
     for (const f of readdirSync(r.dir)) expect(readFileSync(path.join(r.dir, f), 'utf8') + f, f).not.toContain(uid);
     expect(tableIn(r.dir).header.chipUid).toMatch(/^h-[0-9a-f]{12}$/);
   }, 240_000);
+
+  it('--programmer: the serial number goes to every call of minichlink, into the headers of the log and into the report', async () => {
+    const dir = firmwareWith({ 'calibration.elf': 'calibration.elf', 'calibration2.elf': 'calibration2.elf' });
+    const r = await calibrate(['--part', 'CH32V003F4P6', '--programmer', '0123456789AB', '--firmware-dir', dir], { STANDIN_SERIAL: '0123456789AB' });
+    expect(r.code).toBe(0);
+    expect(r.text).toContain('stage 2, programmer 0123456789AB: measuring');
+    expect(r.text).toContain('programmer: WCH-LinkE 0123456789AB');
+    expect(logIn(r.dir).match(/^CAL v1 uid=.* programmer=0123456789AB$/gm)).toHaveLength(2);
+    expect(tableIn(r.dir).header.valid).toBe(true);
+  }, 240_000);
+
+  it('--programmer of a WCH-LinkE that is not connected: said so, with the ones that are', async () => {
+    const r = await calibrate(['--part', 'CH32V003F4P6', '--stages', '1', '--programmer', 'FFFFFFFFFFFF'], { STANDIN_SERIAL: '0123456789AB' });
+    expect(r.code).toBe(3);
+    expect(r.text).toContain('no WCH-LinkE with the serial number FFFFFFFFFFFF is connected');
+    expect(r.text).toContain("available RISC-V: '0123456789AB'");
+    expect(readdirSync(r.dir)).toEqual([]);
+  }, 60_000);
+
+  it('stages 4 to 6: an image that is not there is skipped by default, one that is there runs', async () => {
+    const without = await calibrate(['--part', 'CH32V003F4P6', '--firmware-dir', firmwareWith({ 'calibration.elf': 'calibration.elf' })]);
+    expect(without.code).toBe(0);
+    expect(stagesIn(without.dir)).toEqual([1]);
+    // the image of stage 3 stands in for stage 4: the stand-in prints it with the version and the last line of stage 4
+    const dir = firmwareWith({ 'calibration4.elf': 'calibration3.elf' });
+    const fourth = await calibrate(['--part', 'CH32V003F4P6', '--firmware-dir', dir], { STANDIN_REPLACE: '(fw=|CAL\\.END stage)3=>$14' });
+    expect(stagesIn(fourth.dir)).toEqual([4]);
+    expect(logIn(fourth.dir)).toContain('CAL.END stage4');
+    expect(fourth.text).toMatch(/reproduces (\d+) of \1 measurements/);
+  }, 240_000);
+
+  it.each([4, 5, 6])('--stages %i without its firmware: a message that names the file, exit code 3', async (stage) => {
+    const dir = firmwareWith({ 'calibration.elf': 'calibration.elf' });
+    const r = await calibrate(['--part', 'CH32V003F4P6', '--stages', `1,${stage}`, '--firmware-dir', dir]);
+    expect(r.code).toBe(3);
+    expect(r.text).toContain(`there is no firmware for stage ${stage} of the calibration: ${path.join(dir, `calibration${stage}.elf`)} does not exist`);
+    expect(readdirSync(r.dir)).toEqual([]);
+  }, 60_000);
+
+  it('a folder without any calibration firmware is an error, not an empty measurement', async () => {
+    const r = await calibrate(['--part', 'CH32V003F4P6', '--firmware-dir', firmwareWith({})]);
+    expect(r.code).toBe(3);
+    expect(r.text).toContain('there is no calibration firmware for the CH32V003F4P6');
+    expect(readdirSync(r.dir)).toEqual([]);
+  }, 60_000);
 
   it.each([
     ['noprogrammer', 'no programmer was found'],
@@ -160,12 +216,18 @@ describe('--merge', () => {
 
 describe('parts of emu calibrate', () => {
   it('the images of a part; the raw image of an ELF starts at the reset address and holds every segment of the flash', () => {
-    expect([...stagesOf('CH32V003J4M6').keys()]).toEqual([1, 2, 3]);
+    expect([...stagesOf('CH32V003J4M6').keys()]).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(stagesOf('CH32V003J4M6').get(5)).toEqual({ elf: 'calibration5.elf', done: 'CAL.END stage5\n' });
     expect(stagesOf('CH32V006F8P7').get(1)!.elf).toBe('calibration-v00x.elf');
     const elf = new Uint8Array(readFileSync(path.join(firmwareDir, 'calibration.elf')));
     const image = flashImage('CH32V003F4P6', elf);
     expect(image.length).toBeLessThanOrEqual(16 * 1024);
     for (const s of parseElf(elf).segments) if (s.data.length > 0) expect(image.subarray(s.paddr & 0xffffff, (s.paddr & 0xffffff) + s.data.length)).toEqual(s.data);
+  });
+
+  it('the stages of a log are the major versions of fw= of its headers', () => {
+    const header = (fw: string): string => `CAL v1 uid=00ff00ff flash=16 fw=${fw} ch32fun=abc\n`;
+    expect(stagesInLog(['6.0.0', '1.0.2', '4.0.0', '5.1.3', '3.1.0', '2.1.0', '4.0.1'].map(header).join('CAL ALU.C16 48M.ACTLR1.RAM n=1 min=1 med=1 max=1\n'))).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it('the UID of every header is replaced by a hash', () => {
@@ -174,6 +236,11 @@ describe('parts of emu calibrate', () => {
     expect(out).not.toContain('00ff00ff');
     expect(out.match(/uid=h-[0-9a-f]{12}/g)).toHaveLength(2);
     expect(anonymizeLog(out)).toBe(out);
+    // the serial number of the programmer (--programmer) identifies hardware too
+    const marked = anonymizeLog('CAL v1 uid=00ff00ff flash=16 fw=1.0.1 programmer=0123456789AB\n');
+    expect(marked).not.toContain('0123456789AB');
+    expect(marked).toMatch(/programmer=h-[0-9a-f]{12}$/m);
+    expect(anonymizeLog(marked)).toBe(marked);
   });
 
   it('minichlink that is not there is said so', () => {
@@ -184,7 +251,10 @@ describe('parts of emu calibrate', () => {
   it('mistakes of the command line', () => {
     expect(() => parseCalibrateArgs([])).toThrow(UsageError);
     expect(() => parseCalibrateArgs(['--part', 'CH32V999'])).toThrow(UsageError);
-    expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--stages', '4'])).toThrow(UsageError);
+    expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--stages', '7'])).toThrow(UsageError);
+    expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--stages', '0'])).toThrow(UsageError);
+    for (const bad of [[], [''], ['-w'], ['a b']]) expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--programmer', ...bad]), JSON.stringify(bad)).toThrow(UsageError);
+    expect(parseCalibrateArgs(['--part', 'CH32V003F4P6', '--programmer', '0123456789AB']).programmer).toBe('0123456789AB');
     expect(parseCalibrateArgs(['--merge', 'a.log', 'b.log', '--json']).merge).toEqual(['a.log', 'b.log']);
   });
 
