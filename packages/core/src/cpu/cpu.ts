@@ -27,6 +27,7 @@ import {
   MVENDORID_VALUE,
 } from './csr';
 import { Decoded, decode } from './decode';
+import { FS } from './fetchslots';
 import { Op, OP_CLASS, OpClass, SINK } from './ops';
 
 /** Registers stacked by HPE, in stack order from N−4 downwards (manual table 3-3): x1, x5, x6, x7, x10–x15. */
@@ -433,47 +434,54 @@ export class Cpu {
     this.mpop = 0;
     if (this.state === CpuState.SLEEP) this.state = CpuState.RUNNING;
     const t = this.timing;
-    let extra = 0;
-    if ((this.intsyscr & INTSYSCR_HWSTKEN) !== 0) {
+    const hpe = (this.intsyscr & INTSYSCR_HWSTKEN) !== 0;
+    if (hpe) {
       // interrupts and synchronous exceptions alike (A-034, HWCHECK.ECALL_HPE)
       this.hpePush();
       this.mpop = 1; // the entered context must be unstacked by mret
-      extra += t.hpePushCycles;
     }
-    if (isInterrupt) {
-      extra += t.irqEntryBase;
-      if (this.irqJitter !== null) extra += this.irqJitter(this.cycles);
-      const vtf = this.vtfLookup === null ? -1 : this.vtfLookup(cause);
-      if (vtf >= 0) {
-        this.pc = vtf >>> 0; // VTF: the handler address comes from the PFIC, whatever mtvec says (§5.9 bod 6)
-        extra += t.irqEntryVtf + this.entryFlashCycles();
-        this.cycles += extra;
-        return;
-      }
-    }
-    const mtvec = this.mtvec;
-    const base = mtvec & ~3;
-    if ((mtvec & 1) === 0) {
-      this.pc = base >>> 0; // MODE0 = 0: unified entry
+    // where the handler starts: VTF (interrupts only, whatever mtvec says, §5.9 bod 6), else mtvec
+    let vectorRead = false;
+    const vtf = isInterrupt && this.vtfLookup !== null ? this.vtfLookup(cause) : -1;
+    if (vtf >= 0) {
+      this.pc = vtf >>> 0;
     } else {
-      // MODE0 = 1: base + 4 × n; synchronous exceptions use entry 3 (EXC), §5.9 bod 6.
-      const n = isInterrupt ? cause : EXC_VECTOR;
-      const entry = (base + 4 * n) >>> 0;
-      if ((mtvec & 2) === 0) {
-        this.pc = entry; // MODE1 = 0: the entry holds an instruction
+      const mtvec = this.mtvec;
+      const base = mtvec & ~3;
+      if ((mtvec & 1) === 0) {
+        this.pc = base >>> 0; // MODE0 = 0: unified entry
       } else {
-        // MODE1 = 1: the entry holds the absolute address of the handler.
-        this.pc = (this.bus.read(entry, 4) & ~1) >>> 0;
-        if (isInterrupt) extra += this.timing.irqEntryVectorAbs;
+        // MODE0 = 1: base + 4 × n; synchronous exceptions use entry 3 (EXC), §5.9 bod 6.
+        const n = isInterrupt ? cause : EXC_VECTOR;
+        const entry = (base + 4 * n) >>> 0;
+        if ((mtvec & 2) === 0) {
+          this.pc = entry; // MODE1 = 0: the entry holds an instruction
+        } else {
+          // MODE1 = 1: the entry holds the absolute address of the handler.
+          this.pc = (this.bus.read(entry, 4) & ~1) >>> 0;
+          vectorRead = true;
+        }
       }
     }
-    if (isInterrupt) extra += this.entryFlashCycles();
-    this.cycles += extra;
-  }
-
-  /** `irq.entry.flash` when the handler starts in flash (alias 0x0 or 0x0800_0000), else 0. */
-  private entryFlashCycles(): number {
-    return flashOffset(this.bus.mem, this.pc) >= 0 ? this.timing.irqEntryFlash : 0;
+    if (!isInterrupt) {
+      if (hpe) this.cycles += t.hpePushCycles;
+      return;
+    }
+    // Interrupt entry (measured 2026-12-12, docs/ANALYZA-Q024.md J3): the HPE stacking overlaps the read of the vector table, and the
+    // fetch of the handler runs during the entry; only a handler in SRAM waits for the end of the stacking (the stack occupies the SRAM).
+    const take = this.cycles;
+    let entry = t.irqEntryBase;
+    if (this.irqJitter !== null) entry += this.irqJitter(take);
+    if (vtf >= 0) entry += t.irqEntryVtf;
+    const vec = vectorRead ? t.irqEntryVectorAbs : 0;
+    const push = hpe ? t.hpePushCycles : 0;
+    entry += vec > push ? vec : push;
+    if (t.fetchEnabled) {
+      t.fs[FS.SEQ_OFF] = -1; // a new fetch stream (J1)
+      this.stallPc = this.pc;
+      this.stallBase = hpe && ramOffset(this.bus.mem, this.pc) >= 0 ? take + entry : take;
+    }
+    this.cycles = take + entry;
   }
 
   /**
@@ -755,7 +763,8 @@ export class Cpu {
       cyc2 = this.timing.execCycles(OpClass.BRANCH_T, len) + this.takenPenalty;
     } else {
       cyc = this.timing.execCycles(cls, len);
-      if (cls === OpClass.JAL || cls === OpClass.JALR || cls === OpClass.MRET) cyc += this.takenPenalty;
+      // a fence refills the pipeline like a taken jump (measured 2026-12-12, docs/ANALYZA-Q024.md J1)
+      if (cls === OpClass.JAL || cls === OpClass.JALR || cls === OpClass.MRET || cls === OpClass.FENCE) cyc += this.takenPenalty;
       cyc2 = cyc;
     }
     cache.rd[ci] = d.rd;

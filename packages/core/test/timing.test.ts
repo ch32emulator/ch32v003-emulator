@@ -16,7 +16,7 @@ describe('timing table schema (ZADANI.md §5.11.2)', () => {
     const t = defaultTimingTable();
     expect(new Set(t.params.map((p) => p.id))).toEqual(new Set(paramsOfCore('V2A')));
     expect(t.header.core).toBe('V2A');
-    expect(t.formatVersion).toBe(1);
+    expect(t.formatVersion).toBe(2);
   });
 
   it('the table of the CH32V00x (core V2C, M21) has the parameters of its core, all of them estimates', () => {
@@ -58,7 +58,8 @@ describe('timing table schema (ZADANI.md §5.11.2)', () => {
 
   it.each([
     ['duplicate parameter', (t: any) => t.params.push({ ...t.params[0] }), /duplicate/],
-    ['bad formatVersion', (t: any) => (t.formatVersion = 2), /formatVersion/],
+    ['bad formatVersion', (t: any) => (t.formatVersion = 3), /formatVersion/],
+    ['formatVersion 1 (the model before 2026-12-13)', (t: any) => (t.formatVersion = 1), /measure it again/],
     ['negative value', (t: any) => (t.params[0].value = -1), /non-negative integer/],
     ['fractional value', (t: any) => (t.params[0].value = 1.5), /non-negative integer/],
     ['bad source', (t: any) => (t.params[0].source = 'guess'), /source/],

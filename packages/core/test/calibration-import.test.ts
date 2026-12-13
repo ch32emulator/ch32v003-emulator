@@ -29,9 +29,9 @@ describe('calibration protocol import', () => {
     expect(v('exec.alu.c32')).toBe(1);
     expect(v('exec.csr.c32')).toBe(2);
     expect(v('exec.branch.nt.c32')).toBe(1);
-    expect(v('ctrl.flush')).toBe(2); // BRANCH.T 3 − BRANCH.NT 1
+    expect(v('ctrl.flush')).toBe(1); // BRANCH.T 3 − BRANCH.NT 1 − the first word of the target (every taken jump restarts the fetch, J1)
     expect(v('exec.jal.c32')).toBe(1);
-    expect(v('exec.jalr.c32')).toBe(1); // 4 − 1 (upper) − 2 (flush)
+    expect(v('exec.jalr.c32')).toBe(1); // 4 − 1 (upper) − 1 (flush) − 1 (first word of the target)
     expect(v('data.sram.load')).toBe(1);
     expect(v('data.sram.store')).toBe(0);
     expect(v('data.flash.load.l1')).toBe(2);

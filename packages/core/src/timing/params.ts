@@ -43,9 +43,15 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('fetch.flash.word.l1', 'cycles per 32-bit word delivered from flash, FLASH_ACTLR.LATENCY = 1'),
   p('fetch.sram.word', 'cycles per 32-bit word delivered from SRAM'),
   p('fetch.depth', 'prefetch buffer depth in 32-bit words (1..4)'),
+  p('fetch.sram.enter', 'extra cycles of a jump from code in flash to a target in SRAM (jalr; measured 2026-12-12, ANALYZA-Q024 J1)'),
   // §5.11.1 bod 4: data accesses, extra cycles beyond the instruction itself
   p('data.sram.load', 'extra cycles of a load from SRAM'),
   p('data.sram.store', 'extra cycles of a store to SRAM'),
+  // ANALYZA-Q024 J2: a data access to the memory the code runs from costs this much more per code word the instruction starts
+  p('data.sram.load.same', 'extra cycles of a load from SRAM by code in SRAM, per code word the instruction starts'),
+  p('data.sram.store.same', 'extra cycles of a store to SRAM by code in SRAM, per code word the instruction starts'),
+  p('data.flash.load.same.l0', 'extra cycles of a load from flash by code in flash, LATENCY = 0, per code word the instruction starts'),
+  p('data.flash.load.same.l1', 'extra cycles of a load from flash by code in flash, LATENCY = 1, per code word the instruction starts'),
   p('data.flash.load.l0', 'extra cycles of a load from flash, LATENCY = 0'),
   p('data.flash.load.l1', 'extra cycles of a load from flash, LATENCY = 1'),
   p('data.apb.load', 'extra cycles of a load from APB1/APB2 peripherals'),
@@ -62,12 +68,12 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('sync.gpio.indr', 'cycles between a change of the level on a pin and its visibility in GPIOx_INDR (input synchronizer)'),
   p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill)'),
   // §5.11.1 bod 5: interrupts (M6)
-  p('irq.entry.base', 'cycles from taking an interrupt to the redirect of the fetch stream (every entry mode), without vector read and handler fetch'),
+  p('irq.entry.base', 'cycles from taking an interrupt to the first instruction of the handler (every entry mode), without vector read and HPE; the fetch of the handler runs meanwhile (ANALYZA-Q024 J3)'),
   p('irq.entry.vector.abs', 'extra cycles when the vector table holds absolute addresses (mtvec MODE1 = 1): the table read'),
-  p('irq.entry.flash', 'extra cycles when the first instruction of the handler is fetched from flash (not from SRAM): random access to the flash after the redirect'),
   p('irq.entry.vtf', 'extra cycles of an interrupt entered through a VTF channel'),
-  p('irq.hpe.push', 'extra cycles of the hardware prologue (HPE stacking of 10 registers)'),
+  p('irq.hpe.push', 'cycles of the hardware prologue (HPE stacking of 10 registers); it overlaps the vector read (ANALYZA-Q024 J3)'),
   p('irq.hpe.pop', 'extra cycles of the hardware epilogue (HPE restore of 10 registers) in mret'),
+  p('irq.pend.delay', 'cycles from an interrupt request (a flag of a peripheral, a write to PFIC) until the core can take it (ANALYZA-Q024 J4)'),
   p('irq.wake', 'cycles from the end of the wake-up (`wake.start`) to the first action of the core after wfi'),
   // Sleep (A-037, measured 2026-12-12, docs/PROGRAMATOR.md): the core looks for a wake-up condition only at fixed moments. In cycles of the HSI, not of HCLK.
   p('wake.hang', 'HCLK cycles after falling asleep in which a wake-up condition hangs the core (until a reset)'),
@@ -80,11 +86,12 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('sync.exti', 'cycles between a change of the level on a pin and the setting of the EXTI flag'),
   // §5.11.1 bod 7: DMA (M12, A-026)
   p('dma.transfer', 'HCLK cycles of one DMA transfer of a data unit (read of the source and write of the destination on the bus)'),
-  p('dma.cpu.stall', 'cycles by which the CPU is delayed while the DMA controller occupies the bus, per DMA transfer'),
+  p('dma.cpu.stall', 'cycles by which an access of the CPU to SRAM (data, or code fetched from SRAM) is delayed per DMA transfer; other accesses are not delayed (ANALYZA-Q024 J5)'),
   // Core V2C of CH32V00x (M21): Zmmul and the third flash latency (RM CH32V00x 18.3.1: LATENCY = 10 for SYSCLK above 24 MHz)
   v2c('exec.mul.c32', 'mul / mulh / mulhsu / mulhu (Zmmul), 32-bit form: cycles of the instruction itself'),
   v2c('fetch.flash.word.l2', 'cycles per 32-bit word delivered from flash, FLASH_ACTLR.LATENCY = 2'),
   v2c('data.flash.load.l2', 'extra cycles of a load from flash, LATENCY = 2'),
+  v2c('data.flash.load.same.l2', 'extra cycles of a load from flash by code in flash, LATENCY = 2, per code word the instruction starts'),
 ];
 
 export const TIMING_PARAM_IDS: ReadonlySet<string> = new Set(TIMING_PARAMS.map((x) => x.id));

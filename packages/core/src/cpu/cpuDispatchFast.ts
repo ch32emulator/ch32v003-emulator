@@ -122,6 +122,7 @@ export function runFast(cpu: Cpu, _limit: number): number {
         const t = ((regs[rs1A[ci]!]! + immA[ci]!) & ~1) >>> 0;
         regs[rdA[ci]!] = next | 0;
         next = t;
+        // a jump from flash into SRAM costs more (calibrated model, ANALYZA-Q024 J1)
         break;
       }
       case 5: // BEQ
@@ -586,7 +587,8 @@ export function runFast(cpu: Cpu, _limit: number): number {
         cpu.wfi(); // sleeps unless a wake-up condition exists (WFE: event register)
         stopAt = -1; // visit service(): it handles sleep and pending interrupts
         continue;
-      case 48: // FENCE
+      case 48: // FENCE: the next instruction is fetched again (measured 2026-12-12, docs/ANALYZA-Q024.md J1)
+        break;
       case 49: // NOP (HINT)
         break;
       case 50: // ILLEGAL

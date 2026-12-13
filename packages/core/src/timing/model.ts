@@ -44,10 +44,13 @@ export interface TimingModel extends Stateful {
   readonly irqEntryBase: number;
   readonly irqEntryVectorAbs: number;
   readonly irqEntryVtf: number;
-  readonly irqEntryFlash: number;
   readonly hpePushCycles: number;
   readonly hpePopCycles: number;
   readonly irqWakeCycles: number;
+  /** Cycles from an interrupt request until the core can take it (ANALYZA-Q024 J4). */
+  readonly irqPendDelay: number;
+  /** Extra cycles of a jump from code in flash to a target in SRAM (ANALYZA-Q024 J1). */
+  readonly sramEnterCycles: number;
   /** The moments at which a sleeping core looks for a wake-up condition, in HSI cycles (A-037); null: it wakes at once. */
   readonly wakeGrid: WakeGrid | null;
   /** Cycles between a pin change and the EXTI flag (§5.11.1 bod 6, A-010). */
@@ -80,6 +83,10 @@ export interface TimingModel extends Stateful {
   readonly dataSramLoad: number;
   readonly dataSramStore: number;
   readonly dataFlashLoad: number;
+  /** ANALYZA-Q024 J2: extra cycles per code word the instruction starts, when the data are in the memory the code runs from (flash depends on ACTLR). */
+  readonly dataSramLoadSame: number;
+  readonly dataSramStoreSame: number;
+  readonly dataFlashLoadSame: number;
   /** Extra cycles of a data access to `addr` (slow path: peripherals and everything else). */
   dataCycles(addr: number, isStore: boolean): number;
   /** FLASH_ACTLR.LATENCY changed (0 or 1). */
@@ -107,10 +114,11 @@ export class InstructionTimingModel implements TimingModel {
   readonly irqEntryBase = 1;
   readonly irqEntryVectorAbs = 0;
   readonly irqEntryVtf = 0;
-  readonly irqEntryFlash = 0;
   readonly hpePushCycles = 0;
   readonly hpePopCycles = 0;
   readonly irqWakeCycles = 0;
+  readonly irqPendDelay = 0;
+  readonly sramEnterCycles = 0;
   readonly wakeGrid = null; // the instruction model: the core wakes at once
   readonly extiSyncCycles = 0;
   readonly dmaTransferCycles = 1;
@@ -121,6 +129,9 @@ export class InstructionTimingModel implements TimingModel {
   readonly dataSramLoad = 0;
   readonly dataSramStore = 0;
   readonly dataFlashLoad = 0;
+  readonly dataSramLoadSame = 0;
+  readonly dataSramStoreSame = 0;
+  readonly dataFlashLoadSame = 0;
   private latency = 0;
   execCycles(_cls: number, _len: number): number {
     return 1;
@@ -181,11 +192,11 @@ const NEVER = -1;
  * Calibrated model: structure in code, all numbers in the table (ZADANI.md §5.11.1, §5.11.2).
  *
  * Fetch (bod 2): a prefetcher delivers one 32-bit word per `wordCycles` of the region and runs
- * ahead of execution by at most `depth` words. A taken control transfer (any PC that is not the
- * address following the previous instruction) restarts the stream: the target word arrives one
+ * ahead of execution by at most `depth` words. A taken control transfer (a taken jump, `mret`, a trap, a `fence`, and any PC
+ * that is not the address following the previous instruction; ANALYZA-Q024 J1) restarts the stream: the target word arrives one
  * word time after the redirect. An instruction starts when all words it spans have arrived.
- * Instructions in SRAM are fetched like flash with the SRAM word time. Contention between data
- * accesses and fetch is not modelled (candidate extension, docs/TIMING.md).
+ * Instructions in SRAM are fetched like flash with the SRAM word time. A data access to the memory the code runs from costs
+ * `data.*.same` per code word the instruction starts (contention of data and fetch, ANALYZA-Q024 J2).
  */
 export class CalibratedTimingModel implements TimingModel {
   readonly kind = 'calibrated' as const;
@@ -197,10 +208,11 @@ export class CalibratedTimingModel implements TimingModel {
   readonly irqEntryBase: number;
   readonly irqEntryVectorAbs: number;
   readonly irqEntryVtf: number;
-  readonly irqEntryFlash: number;
   readonly hpePushCycles: number;
   readonly hpePopCycles: number;
   readonly irqWakeCycles: number;
+  readonly irqPendDelay: number;
+  readonly sramEnterCycles: number;
   readonly wakeGrid: WakeGrid;
   readonly extiSyncCycles: number;
   readonly dmaTransferCycles: number;
@@ -211,6 +223,9 @@ export class CalibratedTimingModel implements TimingModel {
   dataSramLoad: number;
   dataSramStore: number;
   dataFlashLoad: number;
+  readonly dataSramLoadSame: number;
+  readonly dataSramStoreSame: number;
+  dataFlashLoadSame: number;
   readonly fs = new Float64Array(FS.COUNT);
   readonly arriveRing = new Float64Array(FETCH_RING);
   readonly consumeRing = new Float64Array(FETCH_RING);
@@ -220,6 +235,7 @@ export class CalibratedTimingModel implements TimingModel {
   private readonly values: TimingValues;
   private readonly flashWord: number[];
   private readonly flashLoad: number[];
+  private readonly flashLoadSame: number[];
   private readonly apbL: number;
   private readonly apbS: number;
   private readonly ahbL: number;
@@ -242,10 +258,11 @@ export class CalibratedTimingModel implements TimingModel {
     this.irqEntryBase = v.value('irq.entry.base');
     this.irqEntryVectorAbs = v.value('irq.entry.vector.abs');
     this.irqEntryVtf = v.value('irq.entry.vtf');
-    this.irqEntryFlash = v.value('irq.entry.flash');
     this.hpePushCycles = v.value('irq.hpe.push');
     this.hpePopCycles = v.value('irq.hpe.pop');
     this.irqWakeCycles = v.value('irq.wake');
+    this.irqPendDelay = v.value('irq.pend.delay');
+    this.sramEnterCycles = v.value('fetch.sram.enter');
     this.wakeGrid = { hang: v.value('wake.hang'), near: v.value('wake.near'), nearStart: v.value('wake.near.start'), first: v.value('wake.first'), period: v.value('wake.period'), start: v.value('wake.start') };
     if (this.wakeGrid.period < 1) throw new Error('wake.period must be at least 1');
     this.extiSyncCycles = v.value('sync.exti');
@@ -265,6 +282,10 @@ export class CalibratedTimingModel implements TimingModel {
     this.dataSramLoad = v.value('data.sram.load');
     this.dataSramStore = v.value('data.sram.store');
     this.dataFlashLoad = this.flashLoad[0];
+    this.flashLoadSame = [v.value('data.flash.load.same.l0'), v.value('data.flash.load.same.l1'), ...(l2 ? [v.value('data.flash.load.same.l2')] : [])];
+    this.dataFlashLoadSame = this.flashLoadSame[0];
+    this.dataSramLoadSame = v.value('data.sram.load.same');
+    this.dataSramStoreSame = v.value('data.sram.store.same');
     this.apbL = v.value('data.apb.load');
     this.apbS = v.value('data.apb.store');
     this.ahbL = v.value('data.ahb.load');
@@ -289,6 +310,7 @@ export class CalibratedTimingModel implements TimingModel {
   setFlashLatency(latency: number): void {
     this.latency = Math.min(latency, this.flashLoad.length - 1);
     this.dataFlashLoad = this.flashLoad[this.latency]!;
+    this.dataFlashLoadSame = this.flashLoadSame[this.latency]!;
     this.flashWordCycles = this.flashWord[this.latency]!;
   }
 

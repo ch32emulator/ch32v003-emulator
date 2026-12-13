@@ -358,12 +358,13 @@ describe('sleep: SLEEPONEXIT, WFI, WFE (manual chapter 5; ZADANI.md §5.10)', ()
       m.runUntil(m.cpu.cycles + 20_000);
       return m;
     };
-    const hung = run('calibrated', 2);
+    // the request becomes takeable irq.pend.delay (3) cycles after it arrives (docs/ANALYZA-Q024.md J4): one at +1 hangs the core, one at +2 no longer
+    const hung = run('calibrated', 1);
     expect([hung.cpu.state, hung.cpu.hung, hung.cpu.regs[8], hung.pfic.isPending(14)]).toEqual([CpuState.SLEEP, true, 0, true]);
     expect(hung.warnings.records.some((w) => w.id === 'W-SLEEP-HANG')).toBe(true);
     hung.resetChip('software');
     expect([hung.cpu.state, hung.cpu.hung]).toEqual([CpuState.RUNNING, false]);
-    for (const m of [run('calibrated', 5), run('instruction', 2)]) expect([m.cpu.hung, m.cpu.regs[8], m.cpu.regs[9]]).toEqual([false, 1, 7]);
+    for (const m of [run('calibrated', 2), run('calibrated', 5), run('instruction', 1)]) expect([m.cpu.hung, m.cpu.regs[8], m.cpu.regs[9]]).toEqual([false, 1, 7]);
   });
 
   it('SLEEPONEXIT with an interrupt already pending at the mret hangs the chip (A-037); the instruction model serves it first', () => {

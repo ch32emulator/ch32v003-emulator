@@ -36,7 +36,7 @@ export interface TimingTableHeader {
 }
 
 export interface TimingTable {
-  readonly formatVersion: 1;
+  readonly formatVersion: 2;
   readonly header: TimingTableHeader;
   readonly params: readonly TimingParam[];
 }
@@ -77,8 +77,10 @@ function flag(v: unknown, what: string): boolean {
 /** Validate untrusted data and return a typed table; any problem is an error. */
 export function validateTimingTable(data: unknown): TimingTable {
   if (!isObj(data)) throw new TimingTableError('root must be an object');
-  if (data['formatVersion'] !== 1) {
-    throw new TimingTableError(`unsupported formatVersion ${String(data['formatVersion'])} (expected 1)`);
+  if (data['formatVersion'] !== 2) {
+    // 2 (2026-12-13): the model after the measurement on the chip (docs/ANALYZA-Q024.md); a table of format 1 has other parameters
+    const hint = data['formatVersion'] === 1 ? ': a table of format 1 belongs to the timing model before 2026-12-13, measure it again with emu calibrate' : '';
+    throw new TimingTableError(`unsupported formatVersion ${String(data['formatVersion'])} (expected 2)${hint}`);
   }
   const h = data['header'];
   if (!isObj(h)) throw new TimingTableError('header must be an object');
@@ -135,7 +137,7 @@ export function validateTimingTable(data: unknown): TimingTable {
   for (const id of known) {
     if (!seen.has(id)) throw new TimingTableError(`missing parameter "${id}"`);
   }
-  return { formatVersion: 1, header, params };
+  return { formatVersion: 2, header, params };
 }
 
 /** Fingerprint of everything that influences emulated timing (ids, values, tolerances). */

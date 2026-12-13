@@ -14,6 +14,7 @@
 // Limitation (A-026): a DMA read of a peripheral register whose value depends on the history of a net that another chip has not yet written (GPIOx_INDR)
 // cannot wait for that chip: the value of the history that is there is used (the CPU would wait with `needSync`).
 import { BusStatus } from '../bus/bus';
+import { ramOffset } from '../bus/memmap';
 import { CpuState } from '../cpu/cpu';
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
@@ -130,14 +131,19 @@ export class Dma extends Peripheral32 {
       if (pl > bestPl) { best = ch; bestPl = pl; }
     }
     if (best < 0) return;
-    this.transfer(best, cycle);
+    const usedSram = this.transfer(best, cycle);
     const tm = this.ctx.cpu.getTimingModel();
     this.busyUntil = cycle + Math.max(1, tm.dmaTransferCycles);
-    if (tm.dmaCpuStallCycles > 0 && this.ctx.cpu.state === CpuState.RUNNING) this.ctx.cpu.cycles += tm.dmaCpuStallCycles;
+    // the CPU waits only when it runs from SRAM while the transfer uses the SRAM (measured 2026-12-12: an ALU loop in flash beside a
+    // SRAM-to-SRAM transfer is not delayed, docs/ANALYZA-Q024.md J5; data accesses of the CPU to SRAM are not modelled yet)
+    if (tm.dmaCpuStallCycles > 0 && this.ctx.cpu.state === CpuState.RUNNING && usedSram && ramOffset(this.ctx.bus.mem, this.ctx.cpu.pc) >= 0) {
+      this.ctx.cpu.cycles += tm.dmaCpuStallCycles;
+    }
     this.arm();
   }
 
-  private transfer(ch: number, cycle: number): void {
+  /** One transfer of channel `ch`; true when it read or wrote the SRAM. */
+  private transfer(ch: number, cycle: number): boolean {
     const ctx = this.ctx;
     const c = this.cfgr[ch]!;
     const psize = 1 << ((c >>> 8) & 3);
@@ -167,8 +173,10 @@ export class Dma extends Peripheral32 {
       this.intfr |= (TEIF | GIF) << (4 * ch);
       this.cfgr[ch] = c & ~EN; // a transfer error disables the channel (TRM 8.3.1 TEIF)
       this.updateIrq();
-      return;
+      return false;
     }
+    const mem = bus.mem;
+    const usedSram = ramOffset(mem, srcAddr) >= 0 || ramOffset(mem, dstAddr) >= 0;
     // addresses advance by the size of the unit (PINC / MINC)
     if ((c & PINC) !== 0) this.curP[ch] = (this.curP[ch]! + psize) >>> 0;
     if ((c & MINC) !== 0) this.curM[ch] = (this.curM[ch]! + msize) >>> 0;
@@ -191,6 +199,7 @@ export class Dma extends Peripheral32 {
       this.intfr |= (flags | GIF) << (4 * ch);
       this.updateIrq();
     }
+    return usedSram;
   }
 
   // ------------------------------------------------------------ interrupts

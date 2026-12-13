@@ -83,8 +83,11 @@ describe('reverse-stepi and stepi are inverse', () => {
     const back = b.currentCut;
     expect(back.index).toBe(1);
     expect(back.timeNs).toBeLessThan(cut.timeNs + 1);
-    // the chip A stands in the same cut: it has not executed what starts at or after it
-    expect(b.chip('A').timeNs).toBeGreaterThanOrEqual(back.timeNs);
+    // the chip A stands in the same cut: it has not executed what starts at or after it. A chip whose next instruction waits for its fetch
+    // keeps the time of the previous one (`Cpu.stallStart`): then that instruction starts at or after the cut.
+    const cpuA = b.chips[0]!.cpu;
+    if (b.chip('A').timeNs < back.timeNs) expect(cpuA.stallStart).toBeGreaterThan(cpuA.cycles);
+    else expect(b.chip('A').timeNs).toBeGreaterThanOrEqual(back.timeNs);
     expect(b.chip('A').timeNs).toBeLessThan(back.timeNs + 2000);
     // and a step of B goes forward over exactly the step it undid
     b.step('B');
@@ -116,7 +119,10 @@ describe('reverse-stepi and stepi are inverse', () => {
       states.push(describeBoard(b));
       pcs.push(b.chips[0]!.cpu.pc);
     }
-    expect(pcs).toContain(handler); // the steps went through the entry (the first handler instruction is part of the step that took it)
+    // the steps went through the entry: the first handler instruction is part of the step that took it, so no step stops at the handler itself
+    const firstLen = (b.chips[0]!.debug.readMemory(handler, 2)[0]! & 3) === 3 ? 4 : 2;
+    expect(pcs).toContain(handler + firstLen);
+    expect(pcs).not.toContain(handler);
     for (let k = 118; k >= 0; k--) {
       expect(b.reverseStep('chip0').kind).toBe('stopped');
       expect(same(describeBoard(b), states[k]!), `state after reverse step ${118 - k}`).toBeNull();

@@ -1,6 +1,7 @@
 // M12: the DMA and ADC examples of ch32fun on the emulated chip (ZADANI.md §8.4, faze/F5): adc_polled, adc_injection, adc_fixed_fs, adc_dma_opamp (without the
 // op-amp), dma_gpio, dma_gpio_mem2mem, uart_tx_dma, usart_dma_rx_circular, tim1_capture_dma.
 import { describe, expect, it } from 'vitest';
+import { defaultTimingTable } from '../src/timing';
 import type { Board } from '../src/board/board';
 import { decodeUart } from './helpers/uart';
 import { MS, fw, uartFrames } from './helpers/fw';
@@ -87,9 +88,9 @@ describe('examples/dma_gpio_mem2mem and dma_gpio', () => {
     const hclk = board.chips[0]!.time.freqHz;
     const e = edges(board, 0, 'PC0', 255 * MS, board.timeNs).slice(1);
     expect(e.length).toBeGreaterThan(200);
-    // inside a burst the edges are one transfer apart: dma.transfer = 2 cycles
+    // inside a burst the edges are one transfer apart: dma.transfer cycles of the table (6, measured 2026-12-12)
     const gaps = e.slice(1).map((x, i) => x.t - e[i]!.t);
-    const oneTransfer = (2 * 1e9) / hclk;
+    const oneTransfer = (defaultTimingTable().params.find((p) => p.id === 'dma.transfer')!.value * 1e9) / hclk;
     expect(gaps.filter((g) => Math.abs(g - oneTransfer) <= 1.5).length).toBeGreaterThan(gaps.length / 2);
   }, 240_000);
 

@@ -53,6 +53,11 @@ export function runCal(cpu: Cpu, _limit: number): number {
   const dSramLoad = model.dataSramLoad;
   const dSramStore = model.dataSramStore;
   let dFlashLoad = model.dataFlashLoad;
+  // ANALYZA-Q024 J2: a data access to the memory the code runs from costs more per code word the instruction starts
+  const dSramLoadSame = model.dataSramLoadSame;
+  const dSramStoreSame = model.dataSramStoreSame;
+  let dFlashLoadSame = model.dataFlashLoadSame;
+  const sramEnter = model.sramEnterCycles;
 
   let pc = cpu.pc;
   let cycles = cpu.cycles;
@@ -115,6 +120,8 @@ export function runCal(cpu: Cpu, _limit: number): number {
       }
     }
 
+    let codeSram = 0;
+    let codeFlash = 0;
     {
       // The instruction starts when its words have arrived from the prefetcher (ZADANI.md §5.11.1 bod 2).
       // Inline copy of CalibratedTimingModel.fetchStart (kept in sync by test/fetch-model.test.ts):
@@ -129,6 +136,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
       let lastArrive = fs[FS.LAST_ARRIVE]!;
       let consumed = fs[FS.CONSUMED]!;
       let redirect = false;
+      // a new stream: the previous instruction was not followed sequentially, or it was a taken jump / mret / fence (SEQ_OFF = −1, ANALYZA-Q024 J1)
       if (off !== fs[FS.SEQ_OFF]) {
         redirect = true;
         lastWord = w0 - 1;
@@ -188,6 +196,9 @@ export function runCal(cpu: Cpu, _limit: number): number {
       if (wn > consumed) {
         for (let k = consumed; k < wn; k++) consumeRing[k & FETCH_RING_MASK] = s0;
         fs[FS.CONSUMED] = wn;
+        // the code words this instruction starts, by memory (J2)
+        if (off >= flashSize) codeSram = wn - consumed;
+        else codeFlash = wn - consumed;
       } else if (redirect) fs[FS.CONSUMED] = consumed;
       fs[FS.SEQ_OFF] = off + len;
       if (fetched) {
@@ -213,47 +224,57 @@ export function runCal(cpu: Cpu, _limit: number): number {
       case 3: // JAL
         regs[rdA[ci]!] = next | 0;
         next = (pc + immA[ci]!) >>> 0;
+        fs[FS.SEQ_OFF] = -1;
         break;
       case 4: { // JALR (target computed before rd is written: rd may equal rs1)
         const t = ((regs[rs1A[ci]!]! + immA[ci]!) & ~1) >>> 0;
         regs[rdA[ci]!] = next | 0;
         next = t;
+        fs[FS.SEQ_OFF] = -1;
+        // a jump from flash into SRAM costs more (calibrated model, ANALYZA-Q024 J1)
+        if (((t - 0x20000000) >>> 0) < ram8.length && (ci << 1) < flashSize) cyc += sramEnter;
         break;
       }
       case 5: // BEQ
         if (regs[rs1A[ci]!]! === regs[rs2A[ci]!]!) {
           next = (pc + immA[ci]!) >>> 0;
           cyc = cyc2A[ci]!;
+          fs[FS.SEQ_OFF] = -1;
         }
         break;
       case 6: // BNE
         if (regs[rs1A[ci]!]! !== regs[rs2A[ci]!]!) {
           next = (pc + immA[ci]!) >>> 0;
           cyc = cyc2A[ci]!;
+          fs[FS.SEQ_OFF] = -1;
         }
         break;
       case 7: // BLT
         if (regs[rs1A[ci]!]! < regs[rs2A[ci]!]!) {
           next = (pc + immA[ci]!) >>> 0;
           cyc = cyc2A[ci]!;
+          fs[FS.SEQ_OFF] = -1;
         }
         break;
       case 8: // BGE
         if (regs[rs1A[ci]!]! >= regs[rs2A[ci]!]!) {
           next = (pc + immA[ci]!) >>> 0;
           cyc = cyc2A[ci]!;
+          fs[FS.SEQ_OFF] = -1;
         }
         break;
       case 9: // BLTU
         if ((regs[rs1A[ci]!]! >>> 0) < (regs[rs2A[ci]!]! >>> 0)) {
           next = (pc + immA[ci]!) >>> 0;
           cyc = cyc2A[ci]!;
+          fs[FS.SEQ_OFF] = -1;
         }
         break;
       case 10: // BGEU
         if ((regs[rs1A[ci]!]! >>> 0) >= (regs[rs2A[ci]!]! >>> 0)) {
           next = (pc + immA[ci]!) >>> 0;
           cyc = cyc2A[ci]!;
+          fs[FS.SEQ_OFF] = -1;
         }
         break;
 
@@ -264,15 +285,15 @@ export function runCal(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = (ram8[ro]! << 24) >> 24;
-          cyc += dSramLoad;
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSize) {
           v = (fl8[a]! << 24) >> 24;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSize) {
           v = (fl8[(a - 0x08000000) | 0]! << 24) >> 24;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -313,15 +334,15 @@ export function runCal(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = (ram16[ro >> 1]! << 16) >> 16;
-          cyc += dSramLoad;
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSize) {
           v = (fl16[a >> 1]! << 16) >> 16;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSize) {
           v = (fl16[((a - 0x08000000) | 0) >> 1]! << 16) >> 16;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -362,15 +383,15 @@ export function runCal(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram32[ro >> 2]! | 0;
-          cyc += dSramLoad;
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSize) {
           v = fl32[a >> 2]! | 0;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSize) {
           v = fl32[((a - 0x08000000) | 0) >> 2]! | 0;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -402,15 +423,15 @@ export function runCal(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram8[ro]!;
-          cyc += dSramLoad;
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSize) {
           v = fl8[a]!;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSize) {
           v = fl8[(a - 0x08000000) | 0]!;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -450,15 +471,15 @@ export function runCal(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram16[ro >> 1]!;
-          cyc += dSramLoad;
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSize) {
           v = fl16[a >> 1]!;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSize) {
           v = fl16[((a - 0x08000000) | 0) >> 1]!;
-          cyc += dFlashLoad;
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -492,7 +513,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
         const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram8[ro] = regs[rs2A[ci]!]!;
-          cyc += dSramStore;
+          cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (ro > 0) opA[e - 1] = 0;
@@ -510,6 +531,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           cyc += model.dataCycles(a >>> 0, true);
           dFlashLoad = model.dataFlashLoad;
+          dFlashLoadSame = model.dataFlashLoadSame;
           fetchFlashWord = model.flashWordCycles;
         }
         break;
@@ -528,7 +550,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
         const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram16[ro >> 1] = regs[rs2A[ci]!]!;
-          cyc += dSramStore;
+          cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (ro > 0) opA[e - 1] = 0;
@@ -546,6 +568,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           cyc += model.dataCycles(a >>> 0, true);
           dFlashLoad = model.dataFlashLoad;
+          dFlashLoadSame = model.dataFlashLoadSame;
           fetchFlashWord = model.flashWordCycles;
         }
         break;
@@ -564,7 +587,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
         const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram32[ro >> 2] = regs[rs2A[ci]!]!;
-          cyc += dSramStore;
+          cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           opA[e + 1] = 0;
@@ -583,6 +606,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
           stopAt = cpu.calcStop();
           cyc += model.dataCycles(a >>> 0, true);
           dFlashLoad = model.dataFlashLoad;
+          dFlashLoadSame = model.dataFlashLoadSame;
           fetchFlashWord = model.flashWordCycles;
         }
         break;
@@ -709,6 +733,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
         cpu.mret(); // may add the HPE epilogue cycles and put the core to sleep (SLEEPONEXIT)
         cycles = cpu.cycles;
         next = cpu.pc;
+        fs[FS.SEQ_OFF] = -1;
         stopAt = cpu.calcStop();
         break;
       case 47: // WFI: completes at once when a wake-up condition already exists
@@ -719,7 +744,9 @@ export function runCal(cpu: Cpu, _limit: number): number {
         cpu.wfi(); // sleeps unless a wake-up condition exists (WFE: event register)
         stopAt = -1; // visit service(): it handles sleep and pending interrupts
         continue;
-      case 48: // FENCE
+      case 48: // FENCE: the next instruction is fetched again (measured 2026-12-12, docs/ANALYZA-Q024.md J1)
+        fs[FS.SEQ_OFF] = -1;
+        break;
       case 49: // NOP (HINT)
         break;
       case 50: // ILLEGAL

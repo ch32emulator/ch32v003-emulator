@@ -1,9 +1,9 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "header": {
-    "version": "0.3.0",
-    "date": "2026-12-12",
-    "origin": "CH32V00x (core V2C): all values are the values of the V2A table (CH32V003) taken over as estimates until a measurement on a CH32V00x chip exists (docs/TIMING.md, A-051); new: exec.mul.c32 and the latency-2 parameters (estimates)",
+    "version": "0.4.0",
+    "date": "2026-12-13",
+    "origin": "CH32V00x (core V2C): all values are the values of the V2A table (CH32V003, measured 2026-12-12, model J1-J5 of 2026-12-13) taken over as estimates until a measurement on a CH32V00x chip exists (docs/TIMING.md, A-051); new: exec.mul.c32 and the latency-2 parameters (estimates)",
     "chipUid": null,
     "calibrationFirmware": null,
     "core": "V2C"
@@ -147,7 +147,7 @@
       "id": "exec.fence.c32",
       "value": 1,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: No published value; CAL.FENCE"
+      "ref": "taken over from the CH32V003 (core V2A): FENCE.C32: 3 / 4 / 3 cycles in RAM / flash LATENCY 1 / LATENCY 0 = exec + ctrl.flush + first word of the next instruction (a fence restarts the fetch, J1); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "exec.wfi.c32",
@@ -180,34 +180,64 @@
       "ref": "V2A value of ch32v003.timing.json (published), taken over for the V2C core without a measurement: CaiB: after a slow prefix the first two uncompressed instructions of a series take 1 cycle each (8 cycles for 5, 7 for the aligned first series): two words buffered. Hypothesis, CAL.ALU.C32.COLD"
     },
     {
+      "id": "fetch.sram.enter",
+      "value": 2,
+      "source": "estimate",
+      "ref": "taken over from the CH32V003 (core V2A): EMPTY and every case of the *.RAM configurations: the call from flash into SRAM (jalr) and back costs 2 cycles more on the chip than the redirect explains, at every latency (J1); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+    },
+    {
       "id": "data.sram.load",
       "value": 1,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Two-stage pipeline: load data returns one cycle after the access; CAL.LOAD.SRAM.W32 minus CAL.ALU.C32 (RAM execution)"
+      "ref": "taken over from the CH32V003 (core V2A): LOAD.SRAM.*: 2 cycles everywhere = exec.load + data.sram.load; calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "data.sram.store",
+      "value": 1,
+      "source": "estimate",
+      "ref": "taken over from the CH32V003 (core V2A): STORE.SRAM.*: 2 cycles from flash = exec.store + data.sram.store; from SRAM 3 (c.sw 2.5): data.sram.store.same (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+    },
+    {
+      "id": "data.sram.load.same",
       "value": 0,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Stores are assumed to be posted; CAL.STORE.SRAM.W32 minus CAL.ALU.C32"
+      "ref": "taken over from the CH32V003 (core V2A): LOAD.SRAM.* 2 cycles from SRAM as from flash (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+    },
+    {
+      "id": "data.sram.store.same",
+      "value": 1,
+      "source": "estimate",
+      "ref": "taken over from the CH32V003 (core V2A): STORE.SRAM.W32 3 cycles from SRAM vs 2 from flash, c.sw 2.5: +1 per code word the instruction starts (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+    },
+    {
+      "id": "data.flash.load.same.l0",
+      "value": 0,
+      "source": "estimate",
+      "ref": "taken over from the CH32V003 (core V2A): LOAD.FLASH.* 24M.ACTLR0.FLASH 2 cycles as from RAM (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+    },
+    {
+      "id": "data.flash.load.same.l1",
+      "value": 1,
+      "source": "estimate",
+      "ref": "taken over from the CH32V003 (core V2A): LOAD.FLASH.W32 ACTLR1.FLASH 4 vs 3 from RAM, c.lw 3.5: +1 per code word the instruction starts (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "data.flash.load.l0",
       "value": 1,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Flash data read, no latency: one extra cycle; CAL.LOAD.FLASH.W32 (24M.ACTLR0.RAM)"
+      "ref": "taken over from the CH32V003 (core V2A): LOAD.FLASH.* 24M.ACTLR0: 2 cycles from RAM and flash; calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "data.flash.load.l1",
       "value": 2,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Flash data read with one wait state; CAL.LOAD.FLASH.W32 (48M.ACTLR1.RAM)"
+      "ref": "taken over from the CH32V003 (core V2A): LOAD.FLASH.* ACTLR1.RAM: 3 cycles = exec.load + 2; from flash 4 (c.lw 3.5): data.flash.load.same.l1 (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "data.apb.load",
-      "value": 2,
+      "value": 1,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: APB access through the bridge: two extra cycles; CAL.LOAD.GPIO.W32"
+      "ref": "taken over from the CH32V003 (core V2A): LOAD.GPIO.W32: 2 cycles in every configuration = exec.load + 1; calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "data.apb.store",
@@ -261,7 +291,7 @@
       "id": "ctrl.flush",
       "value": 1,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Two-stage pipeline (QingKe V2 manual, chapter 1): a taken control transfer discards one fetched instruction; the refetch wait of the target is added by the fetch model (M2). CAL.BRANCH.T.*, CAL.JAL.*, CAL.JALR.*"
+      "ref": "taken over from the CH32V003 (core V2A): BRANCH.T.*, JAL.*: 3 / 4 / 3 cycles in RAM / flash L1 / flash L0 = exec (1) + ctrl.flush + first word of the target; every taken jump restarts the fetch, also to the next address (J1); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "sync.gpio.indr",
@@ -271,45 +301,46 @@
     },
     {
       "id": "irq.entry.base",
-      "value": 7,
+      "value": 5,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Fitted (docs/TIMING.md, M6) so that the pin-to-pin latency of the four naked-handler variants of examples/exti_pin_change_isr/README.md is reproduced within 1.5 cycles: flash 21 / 23 (HPE off / on), SRAM 16 / 15 at 48 MHz. Together with irq.entry.vector.abs (2) and sync.exti (2) it covers: wait for the running instruction, CSR update, pipeline flush, first fetch. CAL.IRQ.* (stage 2) will separate the parts"
+      "ref": "taken over from the CH32V003 (core V2A): IRQ.SW.DIRECT.FLASH (10) = the CNT read and the trigger store (4) + one nop that runs before the request is takeable (1, J4) + irq.entry.base; DIRECT.RAM, VTF.* give the same 10 because the fetch of the handler runs during the entry (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
+      "tolerance": 1
     },
     {
       "id": "irq.entry.vector.abs",
-      "value": 2,
+      "value": 4,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: The vector word is read from flash like a data read at 48 MHz (data.flash.load.l1 = 2); the sum with irq.entry.base is what the published latencies determine. CAL.IRQ.TABLE_ABS"
-    },
-    {
-      "id": "irq.entry.flash",
-      "value": 5,
-      "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Fitted with irq.entry.base to the published difference of the handler in flash and in SRAM (naked, HPE off: 21 vs 16 cycles; README of examples/exti_pin_change_isr). Hypothesis: random access to the flash after a redirect costs more than the sequential word time (fetch.flash.word.l1); the generic redirect is NOT changed for ordinary jumps (§5.11.4: needs the measurement CAL.JAL.* / CAL.IRQ.* and the requester's consent)"
+      "ref": "taken over from the CH32V003 (core V2A): IRQ.SW.TABLE_ABS.FLASH (14) - IRQ.SW.DIRECT.FLASH (10); IRQ.SW.TABLE_INSN.FLASH = 10 + the jump j handler in flash (4) agrees (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "irq.entry.vtf",
       "value": 0,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: A VTF entry has no vector table read; its saving against irq.entry.vector.abs is the only difference. No published value; CAL.IRQ.VTF"
+      "ref": "taken over from the CH32V003 (core V2A): IRQ.SW.VTF.FLASH = IRQ.SW.DIRECT.FLASH, VTF.RAM = DIRECT.RAM (10); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "irq.hpe.push",
-      "value": 1,
+      "value": 8,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Fitted: the published cost of HPE at the entry is +2 cycles in flash (23 vs 21) and −1 in SRAM (15 vs 16); the stacking is assumed to overlap the vector fetch, only the remainder counts. CAL.IRQ.HPE"
+      "ref": "taken over from the CH32V003 (core V2A): IRQ.SW.DIRECT.FLASH.HPE (18) - IRQ.SW.DIRECT.FLASH (10); with the vector table the stacking overlaps the table read: TABLE_ABS.FLASH.HPE = 18 as well (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "irq.hpe.pop",
-      "value": 1,
+      "value": 8,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Assumed equal to irq.hpe.push (no published value; the epilogue overlaps the refetch after mret). CAL.IRQ.HPE"
+      "ref": "taken over from the CH32V003 (core V2A): IRQ.RET.*.HPE (18) - IRQ.RET.* (10), the same for the handler in flash and in SRAM (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "irq.wake",
-      "value": 14,
+      "value": 23,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json, taken over for the V2C core without a measurement: HCLK cycles between the end of the wake-up (wake.start) and the first action of the core: the part of the shortest latency that follows HCLK, WFE without a handler; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log"
+      "ref": "taken over from the CH32V003 (core V2A): HCLK cycles between the end of the wake-up (wake.start) and the first action of the core; refitted 2026-12-13 with the interrupt entry of J3 (docs/ANALYZA-Q024.md): IRQ.TICK.WFI 2775 (chip 2771-2783) and the 280 points of firmware/wake_sweep within 3 cycles (calibration/2026-12-12/wake_sweep-db0dabcd.log, wake_edge-db0dabcd.log)"
+    },
+    {
+      "id": "irq.pend.delay",
+      "value": 3,
+      "source": "estimate",
+      "ref": "taken over from the CH32V003 (core V2A): SYNC.NOPS.SW = 1: one 2-cycle nop after the triggering store to PFIC_IPSR runs before the entry, so the request becomes takeable 3 or 4 cycles after the store (J4); 3 also moves the window of W-SLEEP-HANG onto the measured one (docs/PROGRAMATOR.md); cycles vs instructions: docs/ukoly/U2A"
     },
     {
       "id": "wake.hang",
@@ -351,19 +382,19 @@
       "id": "sync.exti",
       "value": 2,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: Cycles between a change of the level on a pin and the setting of the EXTI flag (edge detector behind the input synchronizer, TRM figure 6-1; same flip-flops as sync.gpio.indr); CAL.SYNC.EXTI (stage 2), A-010"
+      "ref": "taken over from the CH32V003 (core V2A): IRQ.EXTI.TABLE_ABS.FLASH (16) - IRQ.SW.TABLE_ABS.FLASH (14): both requests wait irq.pend.delay, the difference is the synchronizer (SYNC.NOPS.EXTI = 2 agrees); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "dma.transfer",
-      "value": 2,
+      "value": 6,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: A transfer of one data unit reads the source and writes the destination, one AHB cycle each (TRM chapter 8: one transfer per request, the arbitration between channels per transfer); CAL.DMA.M2M (stage 3), A-026"
+      "ref": "taken over from the CH32V003 (core V2A): DMA.M2M.{B,H,W}.N8/N32/N64 = 63 / 207 / 399 cycles: (399 - 63) / 56 = 6 per transfer for every data size (calibration3 3.0.0); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
     },
     {
       "id": "dma.cpu.stall",
       "value": 1,
       "source": "estimate",
-      "ref": "V2A value of ch32v003.timing.json (estimate), taken over for the V2C core without a measurement: The CPU and the DMA controller share the bus matrix (TRM figure 1-1): a transfer to SRAM / peripherals delays a simultaneous CPU access by about one cycle; CAL.DMA.STALL (stage 3), A-026"
+      "ref": "taken over from the CH32V003 (core V2A): DMA.STALL.ON = DMA.STALL.OFF (an ALU loop in flash beside a SRAM-to-SRAM transfer is not delayed at all), so the delay only applies to accesses of the CPU to SRAM (J5); its size is not measured yet (stage 3 extension, docs/ukoly/U2A)"
     },
     {
       "id": "exec.mul.c32",
@@ -383,6 +414,12 @@
       "value": 3,
       "source": "estimate",
       "ref": "As fetch.flash.word.l2: by the pattern l0 = 1, l1 = 2 one cycle more (A-051); CAL.LOAD.FLASH.L2"
+    },
+    {
+      "id": "data.flash.load.same.l2",
+      "value": 1,
+      "source": "estimate",
+      "ref": "as data.flash.load.same.l1 of the CH32V003 (A-051)"
     }
   ]
 }

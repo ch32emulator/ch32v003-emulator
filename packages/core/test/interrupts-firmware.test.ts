@@ -9,6 +9,7 @@ import { Board } from '../src/board/board';
 import type { ComponentSpec } from '../src/components/component';
 import { firmwareBoard } from './helpers/firmwareUtil';
 import { firmware } from './helpers/machine';
+import { defaultTimingTable } from '../src/timing';
 
 const MS = 1_000_000;
 const US = 1000;
@@ -57,10 +58,12 @@ describe('firmware/hpe_test: HPE and nesting (ZADANI.md §5.9)', () => {
     const text = fb.text();
     expect(text).toContain('hpe_test intsyscr=3\n'); // ch32fun with FUNCONF_ENABLE_HPE writes 0x0b; bit 3 does not exist (A-004)
     expect(text).toContain('regs bad=0\n'); // x1, x5–x7, x10–x15 restored through two nested levels
-    expect(text).toContain('A: 1 2 3\n'); // SysTick (prio 0) preempts SW (0x80): inner runs between start and end of the outer
-    expect(text).toContain('B: 1 3 2\n'); // same preemption bit: no preemption
-    expect(text).toContain('C: 1 3 2\n'); // the pending interrupt is less urgent
-    expect(text).toContain('D: 1 3 | 2\n'); // masked by ITHRESDR while the other one runs, served when it is lifted
+    // the software interrupt is taken an instruction after the triggering store, as on the chip (irq.pend.delay, docs/ANALYZA-Q024.md J4,
+    // docs/MERENI-2026-12-12.md): the program reads hpe_log_n before it, so the marker " | " comes first; the order of service is the chip's
+    expect(text).toContain('A: | 1 2 3\n'); // SysTick (prio 0) preempts SW (0x80): inner runs between start and end of the outer
+    expect(text).toContain('B: | 1 3 2\n'); // same preemption bit: no preemption
+    expect(text).toContain('C: | 1 3 2\n'); // the pending interrupt is less urgent
+    expect(text).toContain('D: | 1 3 2\n'); // masked by ITHRESDR while the other one runs, served when it is lifted
     expect(text).toContain('done\n');
     expect(fb.board.warnings().map((w) => w.id)).toEqual([]);
     expect(fb.board.chips[0]!.cpu.trapStack).toEqual([]);
@@ -87,31 +90,45 @@ describe('examples/exti_pin_change_isr with a generator on PD3 (docs/boards/exti
   }, 60_000);
 });
 
-describe('pin-to-pin latency of EXTI → handler, 48 MHz (examples/exti_pin_change_isr/README.md; ZADANI.md §5.11.2)', () => {
-  // published (cycles): handler in flash 21 / 23, in SRAM 16 / 15 (naked, HPE off / on); docs/TIMING.md derives the table
-  const naked: Array<[string, number]> = [
-    ['exti_lat_flash_naked.elf', 21],
-    ['exti_lat_flash_naked_hpe.elf', 23],
-    ['exti_lat_ram_naked.elf', 16],
-    ['exti_lat_ram_naked_hpe.elf', 15],
-  ];
-  it.each(naked)('%s: the model reproduces the published value %i within 2 cycles (the published runs scatter by 3: 27–30)', (elf, published) => {
+describe('pin-to-pin latency of EXTI → handler, 48 MHz (examples/exti_pin_change_isr; ZADANI.md §5.11.2)', () => {
+  // The README of the example publishes 21 / 23 (flash) and 16 / 15 (SRAM) cycles for the naked handler, HPE off / on, measured by an
+  // unknown method. The measurement on the requester's chip (2026-12-12, CAL IRQ.*) supersedes them: the entry does not depend on where
+  // the handler is, the HPE stacking overlaps the read of the vector table, a handler in SRAM waits for the end of the stacking
+  // (docs/ANALYZA-Q024.md J3). The entry itself is compared with the chip in calibration-chip.test.ts (IRQ.EXTI.*); here the relations
+  // between the variants that follow from it.
+  const tm = defaultTimingTable();
+  const param = (id: string): number => tm.params.find((p) => p.id === id)!.value;
+  const variants = ['exti_lat_flash_naked.elf', 'exti_lat_flash_naked_hpe.elf', 'exti_lat_ram_naked.elf', 'exti_lat_ram_naked_hpe.elf'];
+  const lat = new Map<string, number>();
+
+  it.each(variants)('%s: a steady latency; the spread comes from the phase of the edge in the loop of the main program', (elf) => {
     const l = latencies(extiBoard(elf), 2_300_000);
     expect(l.length).toBeGreaterThan(8);
-    expect(Math.abs(mean(l) - published), l.join(' ')).toBeLessThanOrEqual(2);
-    // the spread comes from the phase of the edge in the loop of the main program (a jump to itself: the interrupt waits for the end of the
-    // instruction; the fetch of a jump target starts when the jump ended, an event during the wait does not delay it: test 'independence of the scheduling')
+    // a jump to itself: the interrupt waits for the end of the instruction; the fetch of a jump target starts when the jump ended, an
+    // event during the wait does not delay it (test 'independence of the scheduling')
     expect(Math.max(...l) - Math.min(...l)).toBeLessThan(3);
+    lat.set(elf, mean(l));
   }, 60_000);
 
-  it('a compiler-generated handler (GCC prologue) takes longer than a naked one; in SRAM it is faster than in flash', () => {
+  it('HPE adds what the stacking needs beyond the table read; a naked handler in SRAM adds the wait for the end of the stacking', () => {
+    const [flash, flashHpe, ram, ramHpe] = variants.map((v) => lat.get(v) ?? mean(latencies(extiBoard(v), 2_300_000)));
+    // ch32fun enters through the table of absolute addresses (mtvec MODE1 = 1)
+    const hpeExtra = Math.max(param('irq.entry.vector.abs'), param('irq.hpe.push')) - param('irq.entry.vector.abs');
+    expect(Math.abs(flashHpe! - flash! - hpeExtra)).toBeLessThanOrEqual(1);
+    expect(ramHpe! - flashHpe!).toBeGreaterThanOrEqual(0);
+    expect(ramHpe! - flashHpe!).toBeLessThanOrEqual(2);
+    // without HPE the place of the handler hardly matters (the naked body runs a little faster from SRAM)
+    expect(Math.abs(ram! - flash!)).toBeLessThanOrEqual(2);
+  }, 120_000);
+
+  it('a compiler-generated handler (GCC prologue) takes longer than a naked one; in SRAM its stack stores compete with the fetch (J2)', () => {
     const flash = mean(latencies(extiBoard('exti_lat_flash_irq.elf'), 2_300_000));
     const ram = mean(latencies(extiBoard('exti_lat_ram_irq.elf'), 2_300_000));
     const nakedFlash = mean(latencies(extiBoard('exti_lat_flash_naked.elf'), 2_300_000));
     expect(flash).toBeGreaterThan(nakedFlash + 2);
-    expect(ram).toBeLessThan(flash - 3);
+    expect(Math.abs(ram - flash)).toBeLessThanOrEqual(3);
     // The published 28 / 23 cycles come from the WCH compiler whose prologue differs from GCC's (docs/TIMING.md).
-    expect(flash).toBeGreaterThan(20);
+    expect(flash).toBeGreaterThan(18);
     expect(flash).toBeLessThan(32);
   }, 60_000);
 

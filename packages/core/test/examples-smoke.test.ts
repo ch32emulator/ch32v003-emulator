@@ -22,7 +22,7 @@ const SMOKE: Record<string, { text: RegExp | null; exceptions?: number; ms?: num
   random_numbers: { text: /Random Number 0: 3443170572/, exceptions: 1 },
   bldc_gimbal: { text: /^100000,0,0/, ms: 300 },
   cap_touch_adc: { text: /Capacitive Touch ADC example/ },
-  cap_touch_exti: { text: /^30 /m },
+  cap_touch_exti: { text: /^\d+ -?\d+ /m }, // counts of a loop timed by the CPU: they follow the timing table (§5.11.5)
   gpio_and_adc: { text: null },
   tim1_capture_dma_pwm_in: { text: /^\.+/ },
   dma_gpio_ws2812: { text: /Setup OK/ },

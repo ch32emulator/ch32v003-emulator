@@ -2,6 +2,7 @@
 // prediction of the timing table: the per-transfer time (the slope between N = 8 and N = 64) and the delay of the CPU loop beside a running transfer.
 import { describe, expect, it } from 'vitest';
 import { fw, MS } from './helpers/fw';
+import { defaultTimingTable } from '../src/timing';
 
 function run(model: 'instruction' | 'calibrated'): Map<string, number> {
   const { board, text } = fw('calibration3.elf', { chip: { timing: { model } } });
@@ -21,13 +22,12 @@ describe('calibration3.elf (DMA)', () => {
     expect(r.get('DMA.STALL.ON')).toBe(r.get('DMA.STALL.OFF'));
   });
 
-  it('calibrated model: dma.transfer cycles per transfer (+ what the polling CPU loses to the stall); the CPU loop is slower beside a running transfer', () => {
+  it('calibrated model: dma.transfer cycles per transfer (measured 6 on the chip); a CPU loop in flash is not delayed beside a SRAM-to-SRAM transfer (J5)', () => {
     const r = run('calibrated');
-    const slope = (r.get('DMA.M2M.W.N64')! - r.get('DMA.M2M.W.N8')!) / 56;
-    expect(slope).toBeGreaterThanOrEqual(2);
-    expect(slope).toBeLessThanOrEqual(3);
-    expect(r.get('DMA.STALL.ON')! / r.get('DMA.STALL.OFF')!).toBeGreaterThan(1.4);
-    // the size of the unit does not matter in the model
+    const tm = new Map(defaultTimingTable().params.map((p) => [p.id, p.value]));
+    for (const u of ['B', 'H', 'W']) expect((r.get(`DMA.M2M.${u}.N64`)! - r.get(`DMA.M2M.${u}.N8`)!) / 56).toBe(tm.get('dma.transfer'));
     expect(r.get('DMA.M2M.B.N32')).toBe(r.get('DMA.M2M.W.N32'));
+    // the chip: DMA.STALL.ON 1201, OFF 1202 (calibration/2026-12-12); the delay only applies to a CPU that runs from SRAM
+    expect(Math.abs(r.get('DMA.STALL.ON')! - r.get('DMA.STALL.OFF')!)).toBeLessThanOrEqual(1);
   });
 });

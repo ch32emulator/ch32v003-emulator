@@ -122,4 +122,6 @@ export const EventKind = {
   TIM3_RUN: 37,
   /** CPU: the sleeping core continues (`Cpu.planWake`, A-037). */
   CPU_WAKE: 38,
+  /** PFIC: a pending interrupt becomes takeable for the core (`irq.pend.delay` after the request, ANALYZA-Q024 J4). */
+  PFIC_VISIBLE: 39,
 } as const;

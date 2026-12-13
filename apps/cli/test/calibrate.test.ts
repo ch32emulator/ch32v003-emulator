@@ -109,20 +109,20 @@ describe('emu calibrate with the stand-in for minichlink', () => {
 
 describe('--merge', () => {
   const protocol = readFileSync(path.join(vectors, 'emulator-protocol.log'), 'utf8');
-  /** A piece that needs `k` cycles more for every load from SRAM, with another UID. */
+  /** A piece that needs `k` cycles more for every load from SRAM by code in SRAM (data.sram.load.same, J2), with another UID. */
   const piece = (k: number, uid: string): string =>
     protocol
       .replace(/uid=[0-9a-f]+/, `uid=${uid}`)
       .replace(/^(CAL LOAD\.SRAM\.W32 48M\.ACTLR1\.RAM n=(\d+)) min=(\d+) med=(\d+) max=(\d+)$/gm, (_m, head: string, n: string, a: string, b: string, c: string) => `${head} min=${+a + k * +n} med=${+b + k * +n} max=${+c + k * +n}`);
   const logs = [piece(0, 'a'.repeat(24)), piece(1, 'b'.repeat(24)), piece(3, 'c'.repeat(24))];
   const base = defaultTimingTable('ch32v003');
-  const was = base.params.find((p) => p.id === 'data.sram.load')!.value;
+  const was = base.params.find((p) => p.id === 'data.sram.load.same')!.value;
 
   it('gives the median and the spread of the pieces', () => {
     const m = mergeLogs(logs, base);
     expect(m.logs).toBe(3);
     expect(m.pieces.size).toBe(3);
-    expect(m.params['data.sram.load']).toMatchObject({ value: was + 1, tolerance: 3 });
+    expect(m.params['data.sram.load.same']).toMatchObject({ value: was + 1, tolerance: 3 });
     expect(m.params['data.sram.store']).toMatchObject({ tolerance: 0 });
     expect(m.structure).toEqual([]);
     expect([...m.spread.keys()].every((k) => k.startsWith('LOAD.SRAM.W32|48M.ACTLR1.RAM|'))).toBe(true);
@@ -139,7 +139,7 @@ describe('--merge', () => {
     expect(r.text).toContain('variation between the logs');
     const t = tableIn(r.dir);
     expect(t.header).toMatchObject({ protocols: 3, pieces: 3, chipUid: null, part: 'CH32V003F4P6' });
-    expect(t.params.find((p) => p.id === 'data.sram.load')).toMatchObject({ value: was + 1, tolerance: 3, source: 'measured' });
+    expect(t.params.find((p) => p.id === 'data.sram.load.same')).toMatchObject({ value: was + 1, tolerance: 3, source: 'measured' });
   }, 120_000);
 
   it('logs of different families or a file that is no protocol are refused', async () => {

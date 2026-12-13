@@ -15,6 +15,7 @@
 // The CPU only tests the flags this class maintains in `Cpu` (`irqPending`, `irqNumber`), ZADANI.md §5.9.
 import type { Peripheral } from '../bus/peripheral';
 import { INTSYSCR_INESTEN } from '../cpu/csr';
+import { EventKind } from './context';
 import type { ChipContext } from './context';
 import { applyState, describeState } from '../snapshot/state';
 import type { StateArchive, StateObject } from '../snapshot/state';
@@ -41,6 +42,14 @@ export class Pfic implements Peripheral {
   private pending = new Uint32Array(WORDS);
   private active = new Uint32Array(WORDS);
   private prior = new Uint8Array(IRQS);
+  /**
+   * Requests that the core cannot take yet, as pairs [interrupt, cycle from which it can]: a request becomes takeable `irq.pend.delay`
+   * cycles after it arrives (measured 2026-12-12, docs/ANALYZA-Q024.md J4). The pending bit itself is visible in the registers at once.
+   * A short list instead of a time per interrupt keeps the state small (ZADANI.md §1.2 bod 3).
+   */
+  private delayed: number[] = [];
+  /** Cycle of the scheduled `PFIC_VISIBLE` event (Infinity: none). */
+  private visibleEvent = Infinity;
   private ithresdr = 0;
   private cfgr = 0;
   private vtfidr = 0;
@@ -58,6 +67,10 @@ export class Pfic implements Peripheral {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
+    ctx.sched.setHandler(EventKind.PFIC_VISIBLE, () => {
+      this.visibleEvent = Infinity;
+      this.recompute();
+    });
     this.reset();
   }
 
@@ -65,6 +78,9 @@ export class Pfic implements Peripheral {
     this.enabled.fill(0);
     this.enabled[0] = 0xc; // NMI and EXC are enabled by default (manual note under table 3-2)
     this.pending.fill(0);
+    this.delayed = [];
+    this.visibleEvent = Infinity;
+    this.ctx.sched.cancel(EventKind.PFIC_VISIBLE);
     this.active.fill(0);
     this.prior.fill(0);
     this.ithresdr = 0;
@@ -84,6 +100,13 @@ export class Pfic implements Peripheral {
     const bit = 1 << (n & 31);
     const was = (this.pending[n >> 5]! & bit) !== 0;
     this.pending[n >> 5] = (this.pending[n >> 5]! | bit) >>> 0;
+    if (!was) {
+      // the time of the request: the event that raises it, or the bus access of the instruction that writes it (J4)
+      const sched = this.ctx.sched;
+      const now = sched.runningCycle !== Infinity ? sched.runningCycle : this.ctx.cpu.cycles;
+      const delay = this.ctx.cpu.getTimingModel().irqPendDelay;
+      if (delay > 0) this.delayed.push(n, now + delay);
+    }
     // SEVONPEND: a NEW pending signal is an event, also of a disabled interrupt (manual 5.2, WFE wake-up (3))
     if (!was && (this.sctlr & SCTLR_SEVONPEND) !== 0) this.ctx.cpu.eventLatch = true;
     this.recompute();
@@ -172,6 +195,22 @@ export class Pfic implements Peripheral {
     }
     let best = -1;
     let bestKey = 0x100;
+    const now = cpu.cycles;
+    let nextVisible = Infinity;
+    const delayed = this.delayed;
+    if (delayed.length > 0) {
+      // forget the requests that became takeable or are no longer pending
+      let k = 0;
+      for (let i = 0; i < delayed.length; i += 2) {
+        const n = delayed[i]!;
+        const t = delayed[i + 1]!;
+        if (t > now && ((this.pending[n >> 5]! >>> (n & 31)) & 1) !== 0) {
+          delayed[k++] = n;
+          delayed[k++] = t;
+        }
+      }
+      delayed.length = k;
+    }
     for (let w = 0; w < WORDS; w++) {
       const pend = this.pending[w]!;
       if (pend === 0) continue;
@@ -180,6 +219,14 @@ export class Pfic implements Peripheral {
       for (let b = 0; b < 32; b++) {
         if (((en >>> b) & 1) === 0) continue;
         const n = (w << 5) | b;
+        if (delayed.length > 0) {
+          const vis = this.visibleFrom(n);
+          if (vis > now) {
+            // requested, but not yet takeable (J4)
+            if (vis < nextVisible) nextVisible = vis;
+            continue;
+          }
+        }
         const fixed = n === 2 || n === 3; // NMI and EXC: above everything, no threshold (manual table 3-1)
         const prio = this.prior[n]! & 0xc0;
         if (!fixed && this.ithresdr !== 0 && prio >= this.ithresdr) continue; // priority value ≥ threshold: not served
@@ -198,6 +245,18 @@ export class Pfic implements Peripheral {
     }
     cpu.irqPending = best >= 0;
     cpu.irqNumber = best >= 0 ? best : 0;
+    if (nextVisible !== this.visibleEvent && nextVisible < this.visibleEvent) {
+      this.ctx.sched.cancel(EventKind.PFIC_VISIBLE);
+      this.visibleEvent = nextVisible;
+      this.ctx.sched.schedule(nextVisible, EventKind.PFIC_VISIBLE);
+    }
+  }
+
+  /** The cycle from which the core can take the pending interrupt `n` (0: at once). */
+  private visibleFrom(n: number): number {
+    const d = this.delayed;
+    for (let i = 0; i < d.length; i += 2) if (d[i] === n) return d[i + 1]!;
+    return 0;
   }
 
   /** Preemption level of an interrupt: bit 7 with nesting (manual IPRIOR), else the whole 2-bit priority. */
@@ -335,6 +394,9 @@ export class Pfic implements Peripheral {
     a.u32s('pending', this.pending);
     a.u32s('active', this.active);
     a.u8s('prior', this.prior);
+    this.delayed = a.list('delayed', this.delayed);
+    const ve = a.num('visibleEvent', this.visibleEvent === Infinity ? -1 : this.visibleEvent);
+    if (a.loading) this.visibleEvent = ve < 0 ? Infinity : ve;
     this.ithresdr = a.num('ithresdr', this.ithresdr);
     this.cfgr = a.num('cfgr', this.cfgr);
     this.vtfidr = a.num('vtfidr', this.vtfidr);

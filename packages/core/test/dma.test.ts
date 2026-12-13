@@ -1,6 +1,7 @@
 // M12: DMA1 (TRM chapter 8; ZADANI.md §8.4, A-026): memory to memory, peripheral requests, circular mode, flags and interrupts, priorities,
 // the timing of the transfers (instruction model: 1 cycle, calibrated: the table) and snapshots.
 import { describe, expect, it } from 'vitest';
+import { defaultTimingTable } from '../src/timing';
 import { Machine } from '../src/machine';
 import { RCC, makeRig } from './helpers/rig';
 
@@ -154,7 +155,9 @@ describe('memory to memory', () => {
 
 describe('timing and the CPU', () => {
   it('a transfer takes dma.transfer cycles: the instruction model 1, the calibrated one the table value', () => {
-    for (const [model, perTransfer] of [['instruction', 1], ['calibrated', 2]] as const) {
+    const tm = defaultTimingTable();
+    const calTransfer = tm.params.find((p) => p.id === 'dma.transfer')!.value;
+    for (const [model, perTransfer] of [['instruction', 1], ['calibrated', calTransfer]] as const) {
       const m = new Machine({ timing: { model } });
       m.bus.writeFlashDirect(0, Uint8Array.of(0x6f, 0, 0, 0));
       m.bus.write(RCC + 0x14, 4, 5);
@@ -164,12 +167,14 @@ describe('timing and the CPU', () => {
       m.bus.write(ch(1, CFGR), 4, MEM2MEM | PINC | MINC | EN);
       const t0 = m.cpu.cycles;
       let done = -1;
-      for (let i = 0; i < 600 && done < 0; i++) {
+      for (let i = 0; i < 2000 && done < 0; i++) {
         m.step();
         if ((m.bus.peek(ch(1, CFGR), 4) & EN) === 0) done = m.cpu.cycles - t0;
       }
-      expect(done).toBeGreaterThanOrEqual(100 * perTransfer - 1);
-      expect(done).toBeLessThanOrEqual(100 * (perTransfer + 1) + 3); // the calibrated model delays the CPU by dma.cpu.stall per transfer
+      // the channel is disabled when the last transfer happens: 99 transfer times after the first one
+      expect(done).toBeGreaterThanOrEqual(99 * perTransfer - 1);
+      // the CPU loop runs from flash: a SRAM-to-SRAM transfer does not delay it (dma.cpu.stall only for a CPU in SRAM, ANALYZA-Q024 J5)
+      expect(done).toBeLessThanOrEqual(100 * perTransfer + 3);
     }
   });
 });
