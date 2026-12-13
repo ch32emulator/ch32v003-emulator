@@ -16,11 +16,12 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-028: Plánovač desky se zastaví u zařízení I2C s natahováním hodin (skrytá chyba, nalezeno 2026-12-13)
-- **Stav:** otevřená (navrženo jako samostatný úkol)
+- **Stav:** opravená 2026-12-13 (zadavatel: „Q-028 oprav tady a teď.“), varianta (a)
 - **Kontext:** Test `i2c.test.ts` „clock stretching of the device“ (`firmware/i2c_sensor_read`, zařízení `stretchNs: 7000`) po rozšíření modelu J1–J5 končí výjimkou `causal: every chip that has something to do waits for another one (… bug)`; s jinými hodnotami tabulky i v lockstepu `lockstep: chip 0 needs net 1 at … although it has the smallest key (bug)`. **Není to chyba nového modelu:** původní kód (9967d0e) selže stejně, když se `data.apb.load` změní z 2 na 4. Kontrola synchronizace události I2C1 (`I2c.linesInvalid` → `NetSet.firstInvalid` → `ClusterDriver.validAt`) vidí pokrytí vlastního čipu (`PinDriver.coveredUntilNs` = `keyTimeNs`) o instrukci za časem události, takže shluk se zařízením nemůže postoupit k času, který událost potřebuje, a plánovač nemá kam pokračovat.
 - **Možnosti:** (a) opravit v kontrole synchronizace / v pokrytí čipu (pokrytí čipu pro jeho vlastní událost alespoň do času události); (b) jiná oprava podle analýzy.
 - **Doporučení:** (a) jako samostatný úkol s reprodukcí výše; test je do opravy označený `it.fails`.
-- **Blokuje:** nic z M16 (kalibrace), ale deska se zařízením I2C s natahováním hodin může v aplikaci skončit chybou.
+- **Blokuje:** nic.
+- **Příčina a oprava:** `Scheduler.runDue` provádí víc událostí za sebou, ale `nextCycle` obnovoval až na konci. Kontrola synchronizace další události (spouští se před její obsluhou) se ptá na postup čipu (`Machine.progressNs`), který bere `nextCycle`: dostala cyklus už provedené události (např. 55004 při události 55005). Pokrytí vývodu čipu tak bylo o událost kratší, shluk se zařízením (jeho vstupem je čip) nemohl dojet k času události a plánovač desky čip zablokoval, protože na nikoho jiného čekat neměl. Oprava: `popTop` obnoví `nextCycle` po každé vyjmuté události (`packages/core/src/scheduler/scheduler.ts`). Bez opravy padalo 13 ze 17 zkoušených variant tabulky (`data.apb.load`, `data.apb.store`, `irq.entry.base`, `fetch.sram.enter`) v kauzálním plánovači nebo v lockstepu, s opravou žádná a oba plánovače dávají shodný výsledek. Regresní testy: `i2c.test.ts` (natahování hodin, čtyři varianty tabulky) a `scheduler.test.ts`.
 
 ### Q-027: Rozsah M16 bez nového hardwaru
 - **Stav:** zodpovězená 2026-12-13 (zadavatel: „Další nový HW mít dlouho nebudu, takže jakoukoliv práci ohledně nového hardwaru nedělej.“)
