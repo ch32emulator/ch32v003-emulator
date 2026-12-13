@@ -16,6 +16,7 @@
 //   exception entry (48M.ACTLR1): E(x) = stamp in the handler − CNT before, x = ecall or an illegal instruction:
 //     E(x) = pre + [exec of x] + ctrl.trap + (words of the handler), pre = the CNT read (the same in every case)
 //     exec.ecall.c32 = E(ECALL) − E(ILLEGAL)            ctrl.trap = E(ILLEGAL) − pre − words
+//   (the model fetches the handler after ctrl.trap; on the chip the first word hides in the entry: docs/ukoly/U2A-nalezy.md)
 #include "ch32fun.h"
 #include <stdio.h>
 

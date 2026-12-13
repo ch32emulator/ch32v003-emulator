@@ -57,7 +57,7 @@ pnpm emu calibrate --part CH32V003F4P6 --programmer <sériové číslo> --runs 2
 
 `emu calibrate` předá číslo `minichlink` volbou `-l` (má přednost před proměnnou `MINICHLINK_LINKE_SERIAL`, která při ručním volání `minichlink` funguje také), vypíše ho ve zprávě a zapíše do hlavičky každého protokolu (`programmer=…`; s `--anonymize-uid` jako otisk). Verze `minichlink` bez volby `-l` skončí chybou.
 
-**Etapy:** etapa N je obraz `calibrationN.elf` (první `calibration.elf`), v hlavičce má `fw=N.x.y` a končí řádkem `CAL.END stageN` (etapy 1 a 2 svými starými řádky `HWCHECK done` a `CAL done`). `emu calibrate` zná etapy 1 až 6; obraz, který ve `firmware/prebuilt` zatím není, při výchozím výběru přeskočí a `--stages` s ním skončí chybou. Etapy 4 (časování), 5 (chování) a 6 (dvě desky) se teprve píšou (`docs/ukoly/`).
+**Etapy:** etapa N je obraz `calibrationN.elf` (první `calibration.elf`), v hlavičce má `fw=N.x.y` a končí řádkem `CAL.END stageN` (etapy 1 a 2 svými starými řádky `HWCHECK done` a `CAL done`). `emu calibrate` zná etapy 1 až 6; obraz, který ve `firmware/prebuilt` zatím není, při výchozím výběru přeskočí a `--stages` s ním skončí chybou. Etapa 4 (doměření časování, níže) je hotová, etapy 5 (chování) a 6 (dvě desky) se teprve píšou (`docs/ukoly/`).
 
 **Pozor (oprava M24):** `minichlink` **neumí nahrát soubor ELF** (vypíše jen varování a zapíše soubor jako surová data). Dřívější postup v tomto dokumentu (`-w firmware/prebuilt/calibration.elf flash`) byl chybný; `emu calibrate` si z ELF vyrobí binární obraz sám. Kdo chce `minichlink` volat ručně, vyrobí si ho takto a pak pustí `$MINICHLINK -w calibration.bin flash -b -T | tee <log>`:
 
@@ -138,14 +138,44 @@ Etapa 2 je **samostatný obraz** `firmware/prebuilt/calibration2.elf` (zdroje `f
 
 ## Etapa 3 (DMA, M12): `firmware/prebuilt/calibration3.elf`
 
-Samostatný obraz (jako etapa 2; `firmware/calibration3`, `firmware/build.sh calibration3`), verze 3.0.0, HCLK 48 MHz, `ACTLR` = 1, výstup protokolem `CAL v1` ve stejném formátu jako etapy 1 a 2 (po dokončení všech měření, `CAL.END stage3`).
+Samostatný obraz (jako etapa 2; `firmware/calibration3`, `firmware/build.sh calibration3`), verze 3.1.0, HCLK 48 MHz, `ACTLR` = 1, výstup protokolem `CAL v1` ve stejném formátu jako etapy 1 a 2 (po dokončení všech měření, `CAL.END stage3`).
 
 | Případ | Co se měří |
 |---|---|
 | `DMA.M2M.{B,H,W}.N{8,32,64}` | takty HCLK od povolení mem→mem kanálu (SRAM → SRAM, `PINC`, `MINC`) do pozorování `TCIF` čekací smyčkou; velikost jednotky bajt / půlslovo / slovo |
 | `DMA.STALL.OFF` / `ON` | takty smyčky 200 instrukcí `addi` bez DMA / vedle kruhového mem→mem přenosu, který neskončí |
+| `DMA.STALL.SRAM.ALU.OFF` / `.ON` (3.1.0) | táž dvojice pro smyčku ALU, která běží ze SRAM |
+| `DMA.STALL.SRAM.LOAD.*`, `.SRAM.STORE.*` (3.1.0) | smyčka ve flash se čtením / zápisem do SRAM |
+| `DMA.STALL.APB.LOAD.*` (3.1.0) | smyčka ve flash se čtením `GPIOD->INDR` |
+
+Smyčky 3.1.0 (`firmware/calibration3/j5.S`, `j5.c`) mají 200 iterací `{ operace ; addi ; bnez }`. Kód případů 3.0.0 se nezměnil (instrukce ani zarovnání), jejich protokoly jsou dál srovnatelné. J5 na čipu: `docs/ukoly/U2A-nalezy.md`.
 
 Postup stejný jako u etap 1 a 2 (`emu calibrate`, sám pustí všechny etapy). Import (`scripts/calibration-import.mjs`, stejně `emu calibrate`) z etapy 3 odvozuje `dma.transfer` = (`N64` − `N8`) / 56; `dma.cpu.stall` se neodvozuje (J5, `docs/TIMING.md`). V emulátoru běží jako regresní test `calibration3-emulator.test.ts` proti předpovědi tabulky.
+
+## Etapa 4 (časování, M16): `firmware/prebuilt/calibration4.elf`
+
+Samostatný obraz (`firmware/calibration4`, `firmware/build.sh calibration4`), verze 4.0.0, protokol `CAL v1`, konec `CAL.END stage4`. Měří parametry, které dosud neměly měření, a případy, které rozhodují o struktuře modelu (`docs/ANALYZA-Q024.md`, J1–J5 a zbytkové odchylky). Na čipu trvá asi 2 minuty. Žádný pin nebudí. Výsledky z desky A: `calibration/2026-12-13/`, rozbor `docs/ukoly/U2A-nalezy.md`.
+
+Konfigurace: bloky, smyčky a úryvky v šesti konfiguracích jako etapa 1 (`48M.ACTLR1`, `24M.ACTLR0`, `24M.ACTLR1`; `.FLASH` / `.RAM`), přerušení, výjimky a DMA jen `48M.ACTLR1` s N = 1. Tři tvary měřeného kódu (`blocks.S`): **blok** jako v etapě 1 (N jednotek), **smyčka** (N iterací těla zakončeného `addi` + `bnez`; u `J2.*` je v těle 8 přístupů) a **úryvek**, který si sám přečte `CNT`, takže cesta dovnitř (`.IN`) a zpět (`.OUT`) jsou zvlášť.
+
+| Skupina | Případy | Co `n` a hodnota znamenají |
+|---|---|---|
+| Parametry bez měření | `S4.EMPTY`, `SHIFT.C16`, `UPPER.C16`, `BRANCH.NT.C16`, `JALR.CJR.C16`, `JALR.CJALR.C16`, `LOAD.AHB.W32` (RCC), `LOAD.AHB.FLASHIF.W32` (`FLASH->ACTLR`), `STORE.AHB.W32` (zápis téže hodnoty do `RCC->APB2PCENR`), `LOAD.DEBUG.W32` (`DMDATA1`) | N jednotek, takty |
+| Předvýběr | `FETCH.AFTERJUMP` (k instrukcí hned za skokem), `FETCH.AFTERSLOW` (za 8 × `c.lw` ze SRAM) | n = k (0 … 8), celkové takty |
+| `mret` | `MRET.LOOP`, `MRET.REF` (`nop` místo `mret`) | N iterací po 4 jednotkách |
+| J1 | `J1.LOOP.K0/K1/K2/K4`, `J1.LOOP.C16.K0…K3`, `J1.JAL.MIS`, `J1.FENCE.MIS`, `J1.JUMP.ALN` / `.MIS` | `JUMP`: N = 1, 8, 32 |
+| J2 | `J2.SW/LW/LWF.K0…K3`, `.C16.K2/K4`, `J2.JUMP.ALU/SW/LW/LWF` | N iterací |
+| Zbytek C1, C2 | `C1.<X>.IN/.OUT` (X = poslední instrukce před návratem; n = kolikrát), `C1.C16X8.ALN/.MIS`, `C2.CALL.*.IN/.OUT` | takty |
+| Zbytek C3 | `C3.CLW.FLASH`, `C3.CLW.SRAM` | N = 1, 2, 3, 4, 8, 16 |
+| Výjimky | `EXC.ECALL/ILLEGAL.TABLE.FLASH/DIRECT.RAM.E/.R` | `.E` vstup (`CNT` v obsluze − před), `.R` návrat |
+| J3 | `J3.VTF.*`, `J3.TABLE.*` (`.E`/`.R`, `.HPE.E`/`.R`) | jako etapa 2 |
+| Zbytek C4 | `C4.RT.<obsluha>.FLASH/RAM.T`, `.HPE.T` | takty od před spuštěním po návrat |
+| J4 | `J4.PFIC.*`, `J4.EXTI.*` (`.CNT`, `.T`) | `.CNT` počet instrukcí za spouštěcím zápisem, `.T` vstup |
+| Zbytek C5 | `C5.M2M.FIRST/LAST/TC.K` | hodnota = první počet 1taktových `c.nop` po `EN`, po kterém je vidět data / `TCIF`; n = délka přenosu |
+| | `C5.TS.M2M.*`, `C5.TS.P2M.*` | zdrojem přenosu je `TIM2->CNT`: cíl obsahuje čas každého přenosu |
+| Chování | `HWCHECK.DMA_DONE` (`CFGR`, `CNTR` po dokončení), `HWCHECK.DMA_TIMREQ` (žádost z doby před `UDE`) | |
+
+Import (`scripts/calibration-import.mjs`, `emu calibrate`) z etapy 4 zatím žádný parametr neodvozuje; vzorce jsou v `docs/TIMING.md`. V emulátoru běží jako regresní test `calibration4-emulator.test.ts` proti `vectors/emulator-protocol4.log` (přegenerování: `UPDATE_EMULATOR_PROTOCOL=1 pnpm --filter @ch32v003/core exec vitest run test/calibration4-emulator.test.ts`).
 
 ## Uživatelé a jiné díly (M24)
 

@@ -95,6 +95,29 @@ Označení: `T(případ, N)` = medián (`med`) z řádku `CAL <případ> <konfig
 | `data.flash.load.same.l1` / `.l0` | `u(LOAD.FLASH.W32, …FLASH) − u(LOAD.FLASH.W32, …RAM)` při `ACTLR` 1 / 0 | J2 |
 | `dma.transfer` | `(T(DMA.M2M.W.N64) − T(DMA.M2M.W.N8)) / 56` (kontrola: bajt a půlslovo totéž) | etapa 3; `dma.cpu.stall` se neodvozuje (J5) |
 
+### Parametry z etapy 4 (dříve bez měření)
+
+`u` je z konfigurace `48M.ACTLR1.RAM` (u smyček na iteraci), `f` = `ctrl.flush`, `w` = `fetch.sram.word`. Import je neodvozuje; hodnoty z čipu jsou v [ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md) (deska A, 2026-12-13), tabulka se jimi neměnila.
+
+| Parametr | ID měření | Vzorec |
+|---|---|---|
+| `exec.shift.c16` | `SHIFT.C16` | `u` |
+| `exec.upper.c16` | `UPPER.C16` | `u` |
+| `exec.branch.nt.c16` | `BRANCH.NT.C16` | `u` |
+| `exec.jalr.c16` | `JALR.CJR.C16` (kontrola `JALR.CJALR.C16`) | `u − exec.alu.c16 − f − w` |
+| `data.ahb.load` | `LOAD.AHB.W32`, `LOAD.AHB.FLASHIF.W32` | `u − exec.load.c32` |
+| `data.ahb.store` | `STORE.AHB.W32` | `u − exec.store.c32` |
+| `data.debug.load` | `LOAD.DEBUG.W32` | `u − exec.load.c32` |
+| `data.debug.store` | – | neměří se (zápis do `DMDATA` patří terminálu) |
+| `exec.mret.c32` | `MRET.LOOP`, `MRET.REF` | `(u(LOOP) − u(REF)) / 4 + exec.alu.c32 − f − w` |
+| `ctrl.trap` | `EXC.ILLEGAL.DIRECT.RAM.E` (`48M.ACTLR1`) | model: `E − (exec.load.c32 + data.core.load) − w`; na čipu se první slovo obsluhy schová ve vstupu (bez `− w`) |
+| čtení tabulky u výjimky (v modelu není) | `EXC.ILLEGAL.TABLE.FLASH.E`, `…DIRECT.RAM.E` | rozdíl |
+| `exec.ecall.c32` | `EXC.ECALL.*.E`, `EXC.ILLEGAL.*.E` | `E(ECALL) − E(ILLEGAL)`; model parametr neúčtuje |
+| `exec.ecall.c16` | – | jen `c.ebreak`, který bez debuggeru zastaví jádro |
+| `fetch.depth` | `FETCH.AFTERSLOW` (`48M.ACTLR1.FLASH`), kontrola `FETCH.AFTERJUMP` | počet `k`, pro které `T(k) − T(k−1)` = `exec.alu.c32`; na čipu nepravidelné, nerozhodnuto |
+| `exec.wfi.c32` | – | `wfi` bez usnutí se bezpečně neměří |
+| `dma.cpu.stall` | `DMA.STALL.SRAM.ALU.ON/OFF` (etapa 3) | rozdíl dělený počtem přenosů za dobu smyčky (na čipu 0) |
+
 Zdroje publikovaných hodnot: CaiB/CH32V003-Architecture-Exploration `Analysis/InstructionTimingProcess.md` (komprimované ALU 1 takt/instrukci, nekomprimované 5 → 8 a 9 → 16 taktů v sérii, první série odchylka), `examples/function_in_ram/function_in_ram.c:47` (zápis do GPIO ≈ 2 takty), `examples/exti_pin_change_isr/README.md` (latence EXTI 15–29 taktů; použije se v M6).
 
 ## Jádro V2C a tabulka `ch32v00x` (M21)
@@ -126,7 +149,7 @@ Podklad: [ANALYZA-Q024.md](ANALYZA-Q024.md), protokoly `calibration/2026-12-12/`
 - `IRQ.PHASE.ALU` (čip 13–14, emulátor 12), `IRQ.RET.DIRECT.RAM.HPE` (čip 18, emulátor 19),
 - `DMA.M2M.*`: čip o 14 taktů pomalejší při stejném sklonu (doba od povolení kanálu k prvnímu přenosu).
 
-Doměření je v etapě 4 (`docs/ukoly/U2A-etapa4-casovani.md`); dokud není, platí tento seznam a protokoly zůstávají v `calibration/2026-12-12/`.
+Doměřeno v etapě 4 (2026-12-13, `calibration/2026-12-13/`, rozbor a navržené úpravy [ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md)). Model se zatím neměnil, platí tento seznam a protokoly zůstávají v `calibration/2026-12-12/`.
 
 ## Kalibrace uživatelem a výběr tabulky (M24, §5.11.6)
 
