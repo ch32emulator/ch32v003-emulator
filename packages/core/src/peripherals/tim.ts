@@ -89,6 +89,8 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   peer: Tim | null = null;
   /** DMA request of the timer (source of `TimDma`); wired by the DMA controller (M12). */
   onDmaRequest: ((source: number) => void) | null = null;
+  /** The timer was reset: a DMA request of it that nobody served is gone (measured, A-026). */
+  onDmaDrop: (() => void) | null = null;
   /** The timer produced a compare match / TRGO event that the ADC can use as a trigger (source: 1…4 = CCx, 0 = TRGO); wired by the ADC (M12). */
   onTrigger: ((source: number, cycle: number) => void) | null = null;
 
@@ -1113,6 +1115,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
 
   /** Peripheral reset (RCC_APBxPRSTR) and chip reset: all registers to their reset values, the pins released. */
   reset(): void {
+    this.onDmaDrop?.();
     this.releaseDriven();
     this.ctx.sched.cancel(this.runKind);
     this.ctx.sched.cancel(this.planKind);

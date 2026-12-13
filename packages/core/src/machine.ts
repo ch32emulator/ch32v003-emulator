@@ -47,7 +47,7 @@ import { OptionBytes, SystemFlash } from './peripherals/optionbytes';
 import type { OptionBytesConfig } from './peripherals/optionbytes';
 import { Spi } from './peripherals/spi';
 import { Tim, TimDma } from './peripherals/tim';
-import { Dma } from './peripherals/dma';
+import { Dma, DMA_SOURCE_ADC, dmaSourceTimer } from './peripherals/dma';
 import { Iwdg, Wwdg } from './peripherals/watchdog';
 import { binSegment, parseIntelHex } from './loader/image';
 import { utf8Decode } from './util/utf8';
@@ -142,8 +142,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part. */
-export const MACHINE_STATE_VERSION = 3;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour. */
+export const MACHINE_STATE_VERSION = 4;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -430,16 +430,21 @@ export class Machine {
         this.dma.levels[channel('TX')]!.push(() => p.dmaTxLevel());
         this.dma.levels[channel('RX')]!.push(() => p.dmaRxLevel());
       } else if (p instanceof Sltm) {
-        p.onDmaRequest = (ch) => this.dma.request(channel(`CC${ch}`));
+        const source = dmaSourceTimer(def.params['unit']!);
+        p.onDmaRequest = (ch) => this.dma.request(channel(`CC${ch}`), source);
+        p.onDmaDrop = () => this.dma.dropRequests(source); // as measured for TIM1, TIM2 and the ADC of the CH32V003 (A-026)
         p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(def.params['unit']!, src, cycle);
       } else if (p instanceof Adc) {
         p.dma = this.dma;
         p.opa = this.opa;
-        p.dmaRequest = () => this.dma.request(channel('DATA'));
+        p.dmaRequest = () => this.dma.request(channel('DATA'), DMA_SOURCE_ADC);
+        p.dmaDrop = () => this.dma.dropRequests(DMA_SOURCE_ADC);
       } else if (p instanceof Tim) {
         const map = Object.keys(TimDma).map(channel); // by `TimDma` source
-        p.onDmaRequest = (src) => { const c = map[src]!; if (c >= 0) this.dma.request(c); };
         const unit = def.params['unit']!;
+        const source = dmaSourceTimer(unit);
+        p.onDmaRequest = (src) => { const c = map[src]!; if (c >= 0) this.dma.request(c, source); };
+        p.onDmaDrop = () => this.dma.dropRequests(source);
         p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(unit, src, cycle);
       }
     }

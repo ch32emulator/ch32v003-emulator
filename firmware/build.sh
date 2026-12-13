@@ -147,6 +147,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration-v00x ]; then build_calibration_v
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration2 ]; then build_own calibration2 calibration2; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 calibration3; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration4 ]; then build_own calibration4 calibration4; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = dma_probe ]; then build_own dma_probe dma_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 # j4m6_pins: one source, with and without a conflict on the shared pin 8 of the CH32V003J4M6 (M20)

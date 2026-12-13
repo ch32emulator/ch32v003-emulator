@@ -20,15 +20,15 @@ function dma(): ReturnType<typeof makeRig> {
 }
 
 describe('registers (TRM 8.3)', () => {
-  it('reset values 0; CNTR / PADDR / MADDR can be written only while the channel is disabled; the clock gate warns', () => {
+  it('reset values 0; CNTR / PADDR / MADDR take a write also while the channel is enabled (measured, A-026); the clock gate warns', () => {
     const r = dma();
     for (let n = 1; n <= 7; n++) for (const o of [CFGR, CNTR, PADDR, MADDR]) expect(r.pk(ch(n, o))).toBe(0);
     r.w(ch(1, CNTR), 5);
     r.w(ch(1, MADDR), SRAM);
     expect(r.pk(ch(1, CNTR))).toBe(5);
     r.w(ch(1, CFGR), MEM2MEM | EN);
-    r.w(ch(1, CNTR), 99); // ignored while EN with data pending
-    expect(r.pk(ch(1, CNTR))).toBe(5);
+    r.w(ch(1, CNTR), 99); // TRM 8.2.2 says read only, the chip takes it
+    expect(r.pk(ch(1, CNTR))).toBe(99);
     const m = new Machine({ timing: { model: 'instruction' } });
     m.bus.read(DMA, 4);
     expect(m.warnings.records.some((x) => x.id === 'W-CLK')).toBe(true);
@@ -36,7 +36,7 @@ describe('registers (TRM 8.3)', () => {
 });
 
 describe('memory to memory', () => {
-  it('copies bytes from PADDR to MADDR with PINC / MINC; TCIF at the end, the channel disables itself; one transfer per dma.transfer cycles', () => {
+  it('copies bytes from PADDR to MADDR with PINC / MINC; TCIF at the end, the channel stays enabled with CNTR = 0; one transfer per dma.transfer cycles', () => {
     const r = dma();
     r.m.bus.writeRamDirect(0x100, Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]));
     r.w(ch(2, PADDR), SRAM + 0x100);
@@ -50,8 +50,8 @@ describe('memory to memory', () => {
     r.run(30);
     expect(Array.from(r.m.bus.peekBytes(SRAM + 0x200, 8))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(r.pk(DMA + INTFR) & 0xf0).toBe(0x70); // GIF2 | TCIF2 | HTIF2 (bits 4..7: GIF, TCIF, HTIF, TEIF)
-    expect(r.pk(ch(2, CFGR)) & EN).toBe(0);
-    expect(r.pk(ch(2, CNTR))).toBe(8); // the value written stays in CNTR once the channel is off
+    expect(r.pk(ch(2, CFGR)) & EN).toBe(EN); // only a transfer error clears EN (TRM 8.2.1, measured)
+    expect(r.pk(ch(2, CNTR))).toBe(0);
     r.w(DMA + INTFCR, 1 << 4); // CGIF2 clears all flags of the channel
     expect(r.pk(DMA + INTFR)).toBe(0);
   });
@@ -76,11 +76,11 @@ describe('memory to memory', () => {
     r.w(ch(4, CFGR), DIR | MINC | PINC | MSIZE16 | PSIZE16 | EN);
     r.run(20);
     expect(Array.from(r.m.bus.peekBytes(SRAM + 0x200, 4))).toEqual([0, 0, 0, 0]); // no peripheral requests channel 4
-    r.m.dma.request(3);
+    r.m.dma.request(3, 1);
     r.run(5);
     expect(r.m.bus.peek(SRAM + 0x200, 2)).toBe(0x1234);
     expect(r.m.bus.peek(SRAM + 0x202, 2)).toBe(0); // one request, one unit
-    r.m.dma.request(3);
+    r.m.dma.request(3, 1);
     r.run(5);
     expect(r.m.bus.peek(SRAM + 0x202, 2)).toBe(0x5678);
     expect(r.pk(DMA + INTFR) & (2 << 12)).toBe(2 << 12); // TCIF4
@@ -169,9 +169,9 @@ describe('timing and the CPU', () => {
       let done = -1;
       for (let i = 0; i < 2000 && done < 0; i++) {
         m.step();
-        if ((m.bus.peek(ch(1, CFGR), 4) & EN) === 0) done = m.cpu.cycles - t0;
+        if (m.bus.peek(ch(1, CNTR), 4) === 0) done = m.cpu.cycles - t0;
       }
-      // the channel is disabled when the last transfer happens: 99 transfer times after the first one
+      // CNTR reaches 0 when the last transfer happens: 99 transfer times after the first one
       expect(done).toBeGreaterThanOrEqual(99 * perTransfer - 1);
       // the CPU loop runs from flash: a SRAM-to-SRAM transfer does not delay it (dma.cpu.stall only for a CPU in SRAM, ANALYZA-Q024 J5)
       expect(done).toBeLessThanOrEqual(100 * perTransfer + 3);

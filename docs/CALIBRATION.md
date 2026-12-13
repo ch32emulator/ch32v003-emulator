@@ -175,7 +175,7 @@ Konfigurace: bloky, smyčky a úryvky v šesti konfiguracích jako etapa 1 (`48M
 | | `C5.TS.M2M.*`, `C5.TS.P2M.*` | zdrojem přenosu je `TIM2->CNT`: cíl obsahuje čas každého přenosu |
 | Chování | `HWCHECK.DMA_DONE` (`CFGR`, `CNTR` po dokončení), `HWCHECK.DMA_TIMREQ` (žádost z doby před `UDE`) | |
 
-Import (`scripts/calibration-import.mjs`, `emu calibrate`) z etapy 4 zatím žádný parametr neodvozuje; vzorce jsou v `docs/TIMING.md`. V emulátoru běží jako regresní test `calibration4-emulator.test.ts` proti `vectors/emulator-protocol4.log` (přegenerování: `UPDATE_EMULATOR_PROTOCOL=1 pnpm --filter @ch32v003/core exec vitest run test/calibration4-emulator.test.ts`).
+Import (`scripts/calibration-import.mjs`, `emu calibrate`) z etapy 4 zatím žádný parametr neodvozuje; vzorce jsou v `docs/TIMING.md`. Chování registrů a žádostí DMA se neměří etapou, ale zvlášť sondou `firmware/dma_probe` (řádky `DMAPROBE`, záznam `calibration/2026-12-13/dma-probe-….log`, test `dma-chip.test.ts`). V emulátoru běží jako regresní test `calibration4-emulator.test.ts` proti `vectors/emulator-protocol4.log` (přegenerování: `UPDATE_EMULATOR_PROTOCOL=1 pnpm --filter @ch32v003/core exec vitest run test/calibration4-emulator.test.ts`).
 
 ## Uživatelé a jiné díly (M24)
 

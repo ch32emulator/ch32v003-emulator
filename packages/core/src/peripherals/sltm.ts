@@ -42,6 +42,8 @@ export class Sltm extends Peripheral32 {
 
   /** DMA request of the compare channel `3` or `4`; wired by the machine. */
   onDmaRequest: ((channel: number, cycle: number) => void) | null = null;
+  /** The timer was reset: a DMA request of it that nobody served is gone. */
+  onDmaDrop: (() => void) | null = null;
   /** Compare event of channel `1` or `2` at `cycle` (the trigger of the ADC); wired by the machine. */
   onTrigger: ((channel: number, cycle: number) => void) | null = null;
 
@@ -240,6 +242,7 @@ export class Sltm extends Peripheral32 {
   }
 
   reset(): void {
+    this.onDmaDrop?.();
     this.ctx.sched.cancel(EventKind.TIM3_RUN);
     this.ctlr = 0;
     this.dmainter = 0;

@@ -11,6 +11,14 @@
 // Flags: HTIF when CNTR passes half of the count, TCIF at the end; circular mode reloads CNTR and the addresses; a bus error sets TEIF and disables the channel (strict faults).
 // The interrupt of channel n (IRQ 22 + n − 1) is a level (flag ∧ enable), requested again after `mret`.
 //
+// REGISTERS AND REQUESTS as measured on the chip (`firmware/dma_probe`, calibration/2026-12-13/dma-probe-e8f1abcd5331be73.log; A-026):
+// - The end of a transfer in normal mode leaves EN = 1; CNTR reads 0 (TRM 8.2.1: only a transfer error clears EN).
+// - CNTR reads the transfers outstanding, enabled or not. Enabling takes the addresses from PADDR / MADDR and keeps the count.
+// - CNTR, PADDR and MADDR accept a write while EN = 1 (TRM 8.2.2 says they cannot): a count is also the reload value and keeps the current
+//   addresses, an address replaces the current one. The end of a count (both modes) takes the addresses from the registers again.
+// - A pulse request (timer, ADC) waits until a transfer serves it, one per channel, also when the channel is off; the peripheral reset of the
+//   peripheral that made it drops it (`dropRequests`).
+//
 // Limitation (A-026): a DMA read of a peripheral register whose value depends on the history of a net that another chip has not yet written (GPIOx_INDR)
 // cannot wait for that chip: the value of the history that is there is used (the CPU would wait with `needSync`).
 import { BusStatus } from '../bus/bus';
@@ -37,6 +45,9 @@ const GIF = 1;
 const TCIF = 2;
 const HTIF = 4;
 const TEIF = 8;
+/** Who made a pulse request (a bit of `pending`): the ADC, or a timer by its unit number (TIM1 = 1, TIM2 = 2, TIM3 = 3). */
+export const DMA_SOURCE_ADC = 1;
+export const dmaSourceTimer = (unit: number): number => 1 << unit;
 
 export class Dma extends Peripheral32 {
   readonly name: string;
@@ -48,11 +59,11 @@ export class Dma extends Peripheral32 {
   private readonly cntr: number[];
   private readonly paddr: number[];
   private readonly maddr: number[];
-  /** Current pointers and the remaining count of the transfer (the registers hold what the firmware wrote, TRM 8.3: CNTR counts down). */
+  /** Current pointers and the remaining count (CNTR reads `curN`; `cntr` is the value written last, which the circular mode reloads). */
   private readonly curP: number[];
   private readonly curM: number[];
   private readonly curN: number[];
-  /** Pulse requests waiting for the channel. */
+  /** Pulse requests waiting for the channel: the bits of the sources that made them (`DMA_SOURCE_ADC`, `dmaSourceTimer`). */
   private readonly pending: number[];
   private busyUntil = 0;
   private readonly high: number[];
@@ -87,9 +98,15 @@ export class Dma extends Peripheral32 {
 
   // ---------------------------------------------------------------- requests
 
-  /** A peripheral requests one transfer of channel `ch` (0…6). */
-  request(ch: number): void {
-    this.pending[ch] = 1;
+  /** The peripheral `source` requests one transfer of channel `ch` (0…6). */
+  request(ch: number, source: number): void {
+    this.pending[ch] = this.pending[ch]! | source;
+    this.arm();
+  }
+
+  /** The peripheral `source` was reset: its requests that nobody served are gone. */
+  dropRequests(source: number): void {
+    for (let ch = 0; ch < this.n; ch++) this.pending[ch] = this.pending[ch]! & ~source;
     this.arm();
   }
 
@@ -188,12 +205,10 @@ export class Dma extends Peripheral32 {
     if (half > 0 && n === total - half) flags |= HTIF; // the first half of the units has been transferred
     if (n === 0) {
       flags |= TCIF;
-      if ((c & CIRC) !== 0) {
-        // circular mode: the count and the addresses are reloaded and the channel goes on (TRM 8.3.3)
-        this.curN[ch] = total;
-        this.curP[ch] = this.paddr[ch]!;
-        this.curM[ch] = this.maddr[ch]!;
-      } else this.cfgr[ch] = this.cfgr[ch]! & ~EN;
+      // circular mode reloads the count and goes on (TRM 8.2.1); in normal mode the channel stays enabled with nothing left (measured)
+      if ((c & CIRC) !== 0) this.curN[ch] = total;
+      this.curP[ch] = this.paddr[ch]!;
+      this.curM[ch] = this.maddr[ch]!;
     }
     if (flags !== 0) {
       this.intfr |= (flags | GIF) << (4 * ch);
@@ -240,7 +255,7 @@ export class Dma extends Peripheral32 {
     if (ch < 0 || ch >= this.n) return 0;
     switch ((off - 0x08) % 0x14) {
       case 0: return this.cfgr[ch]!;
-      case 4: return (this.cfgr[ch]! & EN) !== 0 ? this.curN[ch]! : this.cntr[ch]!; // CNTR counts down while the channel works (TRM 8.3.4)
+      case 4: return this.curN[ch]!; // CNTR: the transfers outstanding (TRM 8.2.1), also with the channel off
       case 8: return this.paddr[ch]!;
       case 12: return this.maddr[ch]!;
       default: return 0;
@@ -272,26 +287,23 @@ export class Dma extends Peripheral32 {
         const was = this.cfgr[ch]!;
         this.cfgr[ch] = v & CFGR_MASK;
         if ((was & EN) === 0 && (v & EN) !== 0) this.start(ch);
-        if ((v & EN) === 0) this.pending[ch] = 0;
         this.updateIrq();
         this.arm();
         break;
       }
       case 4:
-        // CNTR can be written only while the channel is disabled (TRM 8.3.4); with EN = 1 and nothing left to transfer the write is accepted,
-        // because examples/tim1_capture_dma enables the channel first and loads the count afterwards (A-026: ch32fun wins over the manual)
-        if ((this.cfgr[ch]! & EN) === 0) this.cntr[ch] = v & 0xffff;
-        else if (this.curN[ch] === 0) { this.cntr[ch] = v & 0xffff; this.curN[ch] = v & 0xffff; }
+        // TRM 8.2.2 calls CNTR read only while EN = 1; the chip takes the write (measured; examples/tim1_capture_dma relies on it, A-026)
+        this.cntr[ch] = this.curN[ch] = v & 0xffff;
+        this.arm();
         break;
-      case 8: if ((this.cfgr[ch]! & EN) === 0) this.paddr[ch] = v; break;
-      case 12: if ((this.cfgr[ch]! & EN) === 0) this.maddr[ch] = v; break;
+      case 8: this.paddr[ch] = this.curP[ch] = v; break;
+      case 12: this.maddr[ch] = this.curM[ch] = v; break;
       default: break;
     }
   }
 
-  /** The channel was enabled: the transfer starts from the registers. */
+  /** The channel was enabled: the addresses start from the registers, the count is what is left. */
   private start(ch: number): void {
-    this.curN[ch] = this.cntr[ch]!;
     this.curP[ch] = this.paddr[ch]!;
     this.curM[ch] = this.maddr[ch]!;
   }

@@ -45,7 +45,7 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-040', title: 'TIM1/TIM2: counter start, input synchronizer (2 cycles), filter as a delay, disabled output releases the pin, update/compare ordering', hwCase: 'CAL.TIM.* (stage 3, M12)' },
   { id: 'A-041', title: 'TIM1/TIM2: encoder tables, slave modes, break and idle levels follow the STM32F1 timer; CH32 additions (CAPLVL, TMR_CAP_OV_EN) not emulated', hwCase: 'HWCHECK.TIM_ENCODER' },
   { id: 'A-024', title: 'ADC: 10-bit code = round(V / VDD · 1023), conversion time, internal channels, calibration times, ADCPRE', hwCase: 'HWCHECK.ADC (M16)' },
-  { id: 'A-026', title: 'DMA: transfer time, CPU stall, CNTR written with EN = 1, DMA reads of INDR from a lagging chip', hwCase: 'CAL.DMA.* (stage 3)' },
+  { id: 'A-026', title: 'DMA: transfer time, CPU stall, registers and pulse requests as measured, DMA reads of INDR from a lagging chip', hwCase: 'CAL.DMA.* (stage 3)' },
   { id: 'A-025', title: 'FLASH: programming / erase times, unlock sequences, program = AND, option bytes and protection not emulated', hwCase: 'CAL.FLASH.* (M16)' },
   { id: 'A-039', title: 'USART transmitter: bit = BRR cycles, frame starts 1 cycle after the DATAR write; unsupported modes', hwCase: 'HWCHECK.USART_TX' },
   { id: 'A-038', title: 'Interrupt entry / return timing (irq.* parameters) fitted to the published pin-to-pin latency', hwCase: 'CAL.IRQ.*' },

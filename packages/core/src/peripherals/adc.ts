@@ -106,6 +106,8 @@ export class Adc extends Peripheral32 {
   /** The operational amplifier whose output the channel of its output pin reads (and channel 9 of the CH32V00x), or null (A-057). */
   opa: OpaSource | null = null;
   dmaRequest: (() => void) | null = null;
+  /** The ADC was reset: a DMA request of it that nobody served is gone (measured, A-026). */
+  dmaDrop: (() => void) | null = null;
   /** Full scale of a conversion (10 bits on the CH32V003). */
   private readonly maxCode: number;
   private readonly v00x: boolean;
@@ -465,6 +467,7 @@ export class Adc extends Peripheral32 {
   }
 
   reset(): void {
+    this.dmaDrop?.();
     this.ctlr3 = 1;
     this.tkChg = this.tkDischg = 0;
     this.tkeyPending = this.convTkey = false;

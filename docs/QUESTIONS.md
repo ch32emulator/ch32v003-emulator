@@ -15,6 +15,13 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-029: TRM říká, že registry běžícího kanálu DMA zapsat nejde, čip je zapsat nechá
+- **Stav:** zodpovězená měřením 2026-12-13 (přeneseno chování čipu, zadavatel na vědomí)
+- **Kontext:** TRM kap. 8.2.1 (poznámka) a 8.2.2: `PADDR`, `MADDR`, `CNTR` a bity `DIR`, `CIRC`, `PINC`, `MINC` lze psát jen s vypnutým kanálem. Na čipu (`firmware/dma_probe`, deska A) zápis `CNTR`, `PADDR` a `MADDR` při `EN` = 1 platí a projeví se v dalších přenosech. Spoléhá na to `examples/tim1_capture_dma` (A-026). Bity v `CFGR` se neměřily (emulátor jejich zápis přijímá).
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM a jen varovat.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip. Varování „zápis do běžícího kanálu“ by šlo doplnit zvlášť.
+- **Blokuje:** nic.
+
 ### Q-028: Plánovač desky se zastaví u zařízení I2C s natahováním hodin (skrytá chyba, nalezeno 2026-12-13)
 - **Stav:** opravená 2026-12-13 (zadavatel: „Q-028 oprav tady a teď.“), varianta (a)
 - **Kontext:** Test `i2c.test.ts` „clock stretching of the device“ (`firmware/i2c_sensor_read`, zařízení `stretchNs: 7000`) po rozšíření modelu J1–J5 končí výjimkou `causal: every chip that has something to do waits for another one (… bug)`; s jinými hodnotami tabulky i v lockstepu `lockstep: chip 0 needs net 1 at … although it has the smallest key (bug)`. **Není to chyba nového modelu:** původní kód (9967d0e) selže stejně, když se `data.apb.load` změní z 2 na 4. Kontrola synchronizace události I2C1 (`I2c.linesInvalid` → `NetSet.firstInvalid` → `ClusterDriver.validAt`) vidí pokrytí vlastního čipu (`PinDriver.coveredUntilNs` = `keyTimeNs`) o instrukci za časem události, takže shluk se zařízením nemůže postoupit k času, který událost potřebuje, a plánovač nemá kam pokračovat.
@@ -87,7 +94,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m23`.
 
 ### Q-020: `adc_polled` na CH32V00x: start převodu zápisem do `CTLR2`
-- **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3)
+- **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3); na CH32V003 změřeno 2026-12-13, že zápis měnící i jiný bit konverzi **nespustí** (`DMAPROBE adc conversion-before-dma-bit`, `docs/ukoly/U2A-nalezy.md`), tedy jako v (c)
 - **Kontext:** `examples_x00x/adc_polled` startuje převod příkazem `ADC1->CTLR2 |= ADC_FLAG_STRT` (`ADC_FLAG_STRT` = 0x10) a nastaví `EXTSEL` = 000 (ne SWSTART). V RM CH32V00x je bit 4 `CTLR2` `TGREGU` (volba spouště z OPA), nikoli start; `SWSTART` je bit 22. RM (9.3.3, `ADON`) říká: „When this bit is 1, writing a 1 will start a conversion, if any other bits are changed, a new conversion will not be started.“ Příklad tedy podle písmene RM nemá převod odstartovat (zápis mění `TGREGU`), v ch32fun ho ale autor spouští a čeká na `EOC`. Model ADC V003 (A-024) startuje při každém zápisu `ADON` = 1 do zapnutého ADC bez vnějšího spouštěče.
 - **Možnosti:** (a) ponechat chování V003 (převod startuje; příklad `adc_polled` projde, jak ho autor zamýšlí), do měření na čipu; (b) řídit se písmenem RM (příklad se v emulátoru zasekne ve smyčce na `EOC`); (c) startovat jen když se bity `CTLR2` kromě `ADON` nezmění.
 - **Doporučení:** (a), potom `HWCHECK.ADC_V00X` na čipu CH32V00x (zadavatel čip nemá, ověří až uživatel s `emu calibrate`, M24).

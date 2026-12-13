@@ -164,7 +164,7 @@ describe('TIM3 events', () => {
     expect(r32(m, 0x40011400 + 0x0c)).toBe(0x13);
     advance(m, 200);
     expect(r32(m, 0x40011400 + 0x0c)).toBe(0x13); // four words, then the channel stops
-    expect(m.bus.peek(0x40020000 + 0x08, 4) & 1).toBe(0); // EN cleared by the end of the transfer
+    expect(r32(m, 0x40020000 + 0x0c)).toBe(0); // the end of the transfer leaves EN and CNTR = 0 (as measured on the CH32V003, A-026)
     expect(m.bus.peek(0x40020000, 4) & 2).not.toBe(0); // TCIF1
   });
 

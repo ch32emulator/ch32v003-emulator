@@ -1,0 +1,94 @@
+DMAPROBE uid=e8f1abcd5331be73
+DMAPROBE done finished en=1 cntr=0 dst=a0,a1,a2,a3
+DMAPROBE done disabled en=0 cntr=0 dst=a0,a1,a2,a3
+DMAPROBE done enabled-again en=1 cntr=0 dst=
+DMAPROBE done enabled-again intfr=000
+DMAPROBE done count-written-off en=0 cntr=2 dst=
+DMAPROBE done enabled-with-new-count en=1 cntr=0 dst=a0,a1
+DMAPROBE done count-written-on-m2m en=1 cntr=0 dst=a0,a1,a2
+DMAPROBE partial after-3 en=1 cntr=5 dst=a0,a1,a2
+DMAPROBE partial count-written-on en=1 cntr=6 dst=a0,a1,a2
+DMAPROBE partial disabled en=0 cntr=6 dst=a0,a1,a2
+DMAPROBE partial enabled-again en=1 cntr=6 dst=a0,a1,a2
+DMAPROBE partial one-more en=1 cntr=5 dst=a0,a1,a2
+DMAPROBE refill finished en=1 cntr=0 dst=a0,a1
+DMAPROBE refill count-written-on en=1 cntr=3 dst=a0,a1
+DMAPROBE refill one-request en=1 cntr=2 dst=a0,a1
+DMAPROBE empty enabled en=1 cntr=0 dst=
+DMAPROBE empty count-written-on en=1 cntr=3 dst=
+DMAPROBE empty one-request en=1 cntr=2 dst=a0
+DMAPROBE on count-then-request en=1 cntr=5 dst=0,0,0,a3
+DMAPROBE on address-written maddr=+8 paddr=+4
+DMAPROBE on address-written-then-request en=1 cntr=6 dst=a0,0,0,0,a2
+DMAPROBE circ count-written-on en=1 cntr=3 dst=a0,a1,a2,a3,a4
+DMAPROBE circ disabled-in-the-middle en=1 cntr=4 dst=a0,a1,a2
+DMAPROBE tim2-up no-event en=1 cntr=8 dst=
+DMAPROBE tim2-up event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim2-up event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-up two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-up event-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-up event-on-disabled.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-up event-on-disabled.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-up two-events-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-up beyond-end.finished en=1 cntr=0 dst=a0
+DMAPROBE tim2-up beyond-end.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-up beyond-end.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-up served.re-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-up timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-up no-event en=1 cntr=8 dst=
+DMAPROBE tim1-up event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim1-up event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-up two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-up event-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-up event-on-disabled.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-up event-on-disabled.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-up two-events-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-up beyond-end.finished en=1 cntr=0 dst=a0
+DMAPROBE tim1-up beyond-end.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-up beyond-end.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-up served.re-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-up timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g no-event en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g event-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g event-on-disabled.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g event-on-disabled.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g two-events-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g beyond-end.finished en=1 cntr=1 dst=
+DMAPROBE tim2-cc1g beyond-end.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g beyond-end.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g served.re-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1 no-event en=1 cntr=8 dst=
+DMAPROBE tim2-cc1 event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim2-cc1 event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1 two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1 event-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1 event-on-disabled.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1 event-on-disabled.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1 two-events-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1 beyond-end.finished en=1 cntr=0 dst=a0
+DMAPROBE tim2-cc1 beyond-end.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1 beyond-end.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1 served.re-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1 timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1 no-event en=1 cntr=8 dst=
+DMAPROBE tim1-cc1 event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim1-cc1 event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1 two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1 event-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-cc1 event-on-disabled.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-cc1 event-on-disabled.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-cc1 two-events-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-cc1 beyond-end.finished en=1 cntr=0 dst=a0
+DMAPROBE tim1-cc1 beyond-end.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-cc1 beyond-end.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-cc1 served.re-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim1-cc1 timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE adc conversion-before-channel cntr=7
+DMAPROBE adc conversion-before-dma-bit cntr=8
+DMAPROBE adc result-read-before-channel cntr=7
+DMAPROBE adc reset-before-channel cntr=8
+DMAPROBE.END

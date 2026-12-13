@@ -18,7 +18,7 @@ Etapa 4 (`firmware/calibration4`, fw 4.0.0) a etapa 3 rozšířená na 3.1.0, zm
 | 5 | DMA nezdrží CPU v žádné z pěti smyček, ani když kód běží ze SRAM: `dma.cpu.stall` = 0 | J5 |
 | 6 | Vstup do výjimky stojí 4 takty (model 1) a čtení tabulky vektorů další 4 (model 0) | parametry A |
 | 7 | `data.ahb.load` = 1 (tabulka 2); ostatní měřené parametry ze seznamu A sedí | parametry A |
-| 8 | Tři rozdíly v **chování** DMA a EXTI, které nejsou časováním | mimo model časování |
+| 8 | Rozdíly v **chování** DMA, EXTI, TIM a ADC, které nejsou časováním; DMA už opraveno | mimo model časování |
 
 ## A. Parametry bez měření
 
@@ -196,9 +196,11 @@ Přenos SRAM → SRAM nezdrží CPU v žádné ze smyček. `dma.cpu.stall` by m�
 
 ## Rozdíly v chování (ne v časování)
 
-1. **Po dokončení přenosu v normálním režimu zůstává `EN` = 1 a `CNTR` = 0.** `HWCHECK.DMA_DONE`: čip `cfgr=00004ac1 cntr=0 intfr=070`, emulátor `cfgr=00004ac0 cntr=4 intfr=070` (`peripherals/dma.ts` maže `EN` a `CNTR` pak čte naprogramovaný počet). Firmware, který čeká na `CNTR == 0`, se v emulátoru zasekne.
-2. **Žádost časovače z doby, kdy `UDE` = 0, se pamatuje** a obslouží se hned po zapnutí `UDE`. `HWCHECK.DMA_TIMREQ` (`UG` před `UDE`): čip `CNTR` po zapnutí 7 z 8, emulátor 8 z 8.
-3. **`EXTI->SWIEVR` se zpožďuje o synchronizátor** jako hrana na pinu (B4).
+1. **Po dokončení přenosu v normálním režimu zůstává `EN` = 1 a `CNTR` = 0.** `HWCHECK.DMA_DONE`: čip `cfgr=00004ac1 cntr=0 intfr=070`. **Opraveno** (A-026).
+2. **Neobsloužená žádost časovače a ADC čeká.** `HWCHECK.DMA_TIMREQ`: čip `CNTR` po zapnutí `UDE` 7 z 8. **Oprava dřívějšího závěru:** nezpůsobil ji `UG` při `UDE` = 0, jak jsem psal; taková událost žádost nezanechá. Šlo o žádost z předchozího kola smyčky, která vznikla při `UDE` = 1 po dočítání kanálu. Rozlišila to sonda `firmware/dma_probe` (`calibration/2026-12-13/dma-probe-….log`, dva shodné běhy). **Opraveno** (A-026).
+3. **`EXTI->SWIEVR` se zpožďuje o synchronizátor** jako hrana na pinu (B4). Neopraveno (Q5).
+4. **`SWEVGR` `CC1G` nevyvolá žádost o DMA**, shoda čítače s `CH1CVR` ano (`DMAPROBE tim2-cc1g` × `tim2-cc1`; měřeno jen TIM2 `CC1`). Emulátor žádost vyvolá i ze softwarové události. Neopraveno.
+5. **Zápis `CTLR2`, který mění i jiný bit než `ADON`, nespustí konverzi ADC** (`DMAPROBE adc conversion-before-dma-bit`), shodně s TRM kap. 9. Emulátor ji spustí (A-024, Q-020). Neopraveno.
 
 ## Návrhy a otázky pro zadavatele a hlavní vlákno
 
@@ -215,7 +217,7 @@ Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4)
 | Q7 | Start DMA | a) nové parametry (první přenos +6 nebo 3 takty od žádosti, `TCIF` +2); b) nechat | a), spolu s opravou chování 1 a 2. |
 | Q8 | `fetch.sram.enter` a `fetch.depth` | rozhodnout až po Q1 | dnes nerozhodnuto, data jsou v B2 a tabulce `FETCH.AFTERSLOW`. |
 
-Otázky k postupu: opravy chování 1–3 nejsou změna modelu časování; má je udělat hlavní vlákno hned?
+Otázky k postupu: opravy chování 1 a 2 jsou hotové (větev `m16-dma`). Body 3–5 zůstávají.
 
 ## Poznámky
 

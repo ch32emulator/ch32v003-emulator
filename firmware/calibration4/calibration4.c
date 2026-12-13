@@ -507,7 +507,8 @@ static void run_dma(void) {
 	add_line("C5.TS.M2M.TCIRQ", "", 8, tc);
 
 	/* peripheral → memory: the update of TIM2 requests channel 2, which reads TIM2->CNT: dst[i] = request → read. A request
-	 * of an earlier update (here the UG) may still be waiting and be served the moment UDE is set (HWCHECK.DMA_TIMREQ): only
+	 * of an earlier update (with UDE set, one that nobody served in the previous turn; firmware/dma_probe shows that the UG with
+	 * UDE clear leaves none) may still be waiting and be served the moment UDE is set (HWCHECK.DMA_TIMREQ): only
 	 * the last four of eight transfers are reported, they are requested by updates of the running counter. */
 	uint16_t lat[4][REPS];
 	unsigned left = 0;
