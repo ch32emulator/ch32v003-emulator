@@ -1,0 +1,145 @@
+# Průzkum periferií na čipu (M16, od 2026-12-14)
+
+Zadavatel 2026-12-14 rozhodl: úkoly U2B (etapa 5) a U3 (dvě desky) se **odkládají**. Místo nich se periferie projdou systematicky jedna po druhé a emulátor se opraví v dávkách. Důvod: rozdíly mezi čipem a emulátorem se dosud nacházely náhodou, při měření něčeho jiného (DMA, softwarové události časovače, start ADC). Každá taková oprava stojí vlastní kolo sondy, testů, verze formátů a sloučení. Úplný průzkum jedné periferie najde rozdíly naráz.
+
+Větev `m16-periph` (z `f10` na `3286351`). Po každé dávce se slučuje do `f10` a přenáší na sdílení.
+
+## Postup pro každou periferii
+
+1. **Soupis otázek** (tento dokument). Všechno, co TRM neříká, říká nejasně nebo si odporuje; předpoklady z `ASSUMPTIONS.md`; místa, kde emulátor domýšlí podle STM32F1; kontroly z U2B a U3, které periferie pokrývá. U každé otázky: co dělá emulátor dnes a jak se to na čipu zjistí. **Soupis projde zadavatel, než se začne měřit.**
+2. **Sonda** `firmware/probe_<periferie>`: výpis řádků `<PERIFERIE>PROBE <případ> <krok> <hodnoty>`, jako `firmware/dma_probe`. Varianty se volí tak, aby od sebe oddělily možná vysvětlení, ne jen „projde / neprojde“. Časy se měří čítačem (SysTick nebo druhý časovač) v taktech.
+3. **Měření** na desce A i B, dva běhy každá, do `calibration/<datum>/probe-<periferie>-<UID>.log`.
+4. **Test** `packages/core/test/<periferie>-chip.test.ts`: stejná sonda v emulátoru, výpis řádek po řádku proti záznamu čipu. Rozdíly mezi kusy se v testu nepřipouštějí bez vysvětlení v nálezech.
+5. **Jedna oprava** emulátoru za periferii (nebo pár sousedních), jedno zvýšení verze snímků a relací, `ASSUMPTIONS.md` (výsledek ověření), commit, sloučení do `f10`.
+
+Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emulátor se řídí čipem (vzor Q-029). Časování CPU (model J1–J5, otázky Q1–Q8 v `ukoly/U2A-nalezy.md`) do průzkumu nepatří; rozhoduje o něm zadavatel zvlášť.
+
+## Pravidla pro sondy
+
+- Desky podle `ukoly/README.md`: programátor vždy vybraný sériovým číslem; option bytes jen se svolením.
+- **Volné piny** (smí se budit): PC0, PC3, PC4, PD0, PD2, PD3, PD4, PA1, PA2. **Vyhrazené** pro pozdější propojení desek: PC1, PC2, PC5, PC6, PC7, PD5, PD6: zůstávají vstupem; smí se na nich zapnout jen slabý pull-up nebo pull-down (to je bezpečné i po propojení, I2C má na PC1 a PC2 pull-up 5,1 kΩ). **Nikdy** PD1 (SWIO) a PD7 (NRST).
+- Vstupy se budí z vlastního výstupu na **stejném pinu**: buď GPIO výstup ovládaný programem, nebo výstup jiného kanálu či časovače, jehož hrany jsou známé na takt (vstupní cesta pinu čte i výstup alternativní funkce).
+- Každý krok s dlouhou prodlevou, aby výsledek nezávisel na časování výpisu; kde se měří čas, měří se čítačem, ne výpisem.
+
+## Pořadí
+
+| # | Periferie | Předpoklady | Ze zrušených úkolů | Stav |
+|---|---|---|---|---|
+| – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
+| 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | soupis níže, čeká na zadavatele |
+| 2 | USART1 (na jedné desce: smyčka TX → RX na stejném pinu) | A-017, A-039 | U3 `USART_TX`, část `USART_SAMPLE`, `USART_IDLE` | |
+| 3 | ADC | A-024 | U2B `ADC` | |
+| 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
+| 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
+| 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
+| 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
+| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | |
+| 9 | I2C1, SPI1, USART mezi deskami | A-017, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené |
+| – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
+
+Pořadí je podle toho, co firmware používá nejvíc a co jde na jedné desce. Co potřebuje hardware, který zadavatel nemá (Q-027), se nedělá.
+
+---
+
+## 1. TIM1 a TIM2: soupis otázek
+
+Zdroje: TRM kap. 10 (TIM1) a 11 (TIM2), `packages/core/src/peripherals/tim.ts`, `docs/TIM.md`, A-040, A-041. Emulátor má programovací model časovačů STM32F1; tam, kde TRM mlčí, se chová jako STM32F1. Už změřeno: softwarové události `CC1G`, `CC2G`, `TG` a žádosti o DMA (A-041, `dma_probe`).
+
+**Piny** (TRM 7.3.2.1, `ch32v003.chip.json`). TIM1 výchozí mapování: CH1 PD2, CH2 PA1, CH3 PC3, CH4 PC4, CH1N PD0, CH2N PA2 (vše volné), CH3N PD1 (**zakázaný**), ETR PC5 a BKIN PC2 (vyhrazené). TIM2 výchozí: CH1/ETR PD4, CH2 PD3, CH3 PC0 (volné), CH4 PD7 (**zakázaný**). Užitečné souběhy na jednom pinu: **PD4** = TIM2 CH1 a TIM1 ETR (přemapování 2); **PD2** = TIM1 CH1 a TIM2 CH3 (přemapování 1); kanál může číst vstup jiného kanálu téhož časovače (`CCxS` = 10, nepřímý záchyt), takže výstup CH1 na PD2 je přesný zdroj hran pro záchyt CH2 z TI1.
+
+Sloupec **Emulátor** říká, co emulátor dělá dnes a podle čeho; **Jak** je návrh varianty sondy.
+
+### A. Čítač, předdělička, aktualizace
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | V kterém taktu po zápisu `CEN` se čítač poprvé posune (pro `PSC` = 0, 1, 7)? | po `PSC + 1` taktech (A-040, odhad) | `CNT` čtený těsně po zápisu `CEN` v sledu instrukcí se známou délkou, posun po taktu (jako sledy v `calibration4`) |
+| A2 | Zápis `CNT` za běhu: kdy platí, restartuje předděličku? | restartuje fázi předděličky | dvojí čtení `CNT` po zápisu, `PSC` > 0 |
+| A3 | `PSC` zapsaný za běhu platí až od aktualizace? | ano (STM32F1) | perioda dvou přetečení po zápisu `PSC` |
+| A4 | `ATRLR` bez a s `ARPE`; zápis `ATRLR` menší než současný `CNT` (doběhne čítač do 0xFFFF?) | bez `ARPE` hned, doběhne do 0xFFFF (STM32F1) | doba do `UIF` po zápisu |
+| A5 | `ATRLR` = 0: čítá, stojí, nastavuje se `UIF`? | podle STM32F1 (čítač stojí) | `CNT` a `UIF` po čase |
+| A6 | Čítání dolů a středově (`CMS` 1–3): hodnoty `CNT` u obratu, kdy se nastaví `UIF`, čtení `DIR`, zápis `DIR` za běhu, přepnutí `CMS` za běhu | STM32F1 | vzorkování `CNT` a `INTFR` v řadě okamžiků |
+| A7 | `UG` při `URS` = 0 / 1, `UDIS`; `UG` v čítání dolů (`CNT` = `ATRLR`?) a při `CEN` = 0 | STM32F1; `UG` při `CEN` = 0 už změřen pro DMA | `INTFR`, `CNT` po `UG` |
+| A8 | `OPM`: maže se `CEN` při aktualizaci, a kdy; `OPM` s čítáním dolů | STM32F1 | `CTLR1`, `CNT` po doběhnutí |
+| A9 | TIM1 `RPTCR`: `UIF` po `RPTCR + 1` přetečeních, zápis `RPTCR` za běhu, ve středovém režimu počítá obě otočky? | STM32F1 | počet přetečení mezi `UIF` |
+| A10 | Šířka a zápis registrů: 32bitové čtení vrací horní polovinu 0? bajtový zápis? rezervované bity se čtou 0? | 16 bitů, rezervované 0 (TRM) | zápis 0xFFFFFFFF do všech registrů, čtení zpět; zápis bajtem |
+| A11 | Hodnoty po resetu (TRM: vše 0; `ATRLR` 0 na V003) a po resetu periferie přes RCC; přístup bez hodin (`TIMxEN` = 0) | podle TRM; bez hodin varování `W-CLK` | čtení po resetu, zápis a čtení s vypnutými hodinami |
+
+### B. Příznaky a přerušení
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | Čtení `CHxCVR` maže `CCxIF` (TRM 10.3.1) i u výstupního kanálu, nebo jen při záchytu? | maže při každém čtení | `INTFR` před a po čtení |
+| B2 | Zápis 1 do bitu `INTFR`: bez účinku (rc_w0)? Zápis 0 do příznaku, který se v témže taktu nastavuje? | rc_w0 | zápis 0xFFFF a vzory |
+| B3 | Příznaky se nastavují i bez povoleného přerušení; přerušení je úrovňové (znovu po `mret`, když příznak trvá)? | ano (A-040) | obsluha, která příznak nemaže, počítá vstupy |
+| B4 | Za kolik taktů po události (přetečení, shoda) se vstoupí do obsluhy přerušení? | model J3 + časovač | SysTick v obsluze proti známému okamžiku přetečení |
+
+### C. Výstupní porovnání a PWM
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | Okamžik shody: `CCxIF` a hrana pinu v taktu, kdy `CNT` = `CHxCVR`, nebo o takt později? S `PSC` > 0 na začátku tiku? | v tiku shody (A-040) | záchyt vlastního výstupu jiným kanálem, `CNT` čtený vedle |
+| C2 | PWM 1 a 2 na okrajích: `CHxCVR` = 0, = `ATRLR`, > `ATRLR`; čítání dolů a středové; v kterých fázích středového režimu se nastaví `CCxIF` (`CMS` 1/2/3) | STM32F1 | střída a fáze záchytem; `INTFR` v obou směrech |
+| C3 | `OCxPE`: nová hodnota až od aktualizace; zápis `CHxCVR` za běhu bez `OCxPE` (shoda „přeskočená“ zápisem za čítač?) | STM32F1 | záchyt hran po zápisu |
+| C4 | Režimy 001/010/011 (aktivní, neaktivní, přepnutí při shodě), vynucené 100/101, zmrazený 000; změna `OCxM` za běhu: kdy se projeví na pinu | STM32F1 | úroveň pinu přes `INDR` po krocích |
+| C5 | Pin kanálu s `CCxE` = 0, když je GPIO jako alternativní funkce: budí 0, nebo plove? | slabá 0 (A-040, STM32F1) | pin nejdřív výstup 1, pak AF s `CCxE` = 0, čtení `INDR` po čase (plovoucí pin drží náboj) a se slabým pull-up/down ve vstupu sousedního režimu |
+| C6 | Polarita `CCxP`; `OCxFE` (rychlé povolení), `OCxCE` (nulování z ETR) | `OCxFE` bez účinku, `OCxCE` nepodporováno (`W-TIM`) | výstup s ETR na PD4 (TIM1, přemapování 2) |
+
+### D. TIM1: komplementární výstupy, mrtvá doba, `MOE`, break
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | Mrtvá doba přesně v taktech pro všechna čtyři pásma `DTG` a `CKD`; zpožďuje i když je zapnutý jen jeden z výstupů? | podle TRM 10.4.18 / STM32F1; jen když jsou zapnuté oba (A-041) | CH1 PD2 a CH1N PD0, hrany čtené záchytem TIM2 (CH3 na PD2 přemapováním 1) a `INDR` |
+| D2 | Úrovně výstupů pro všechny kombinace `MOE`, `OSSI`, `OSSR`, `OISx`, `OISxN`, `CCxE`, `CCxNE` | tabulka STM32F1; `OSSR` nepodporováno | `INDR` obou pinů pro každou kombinaci |
+| D3 | `AOE`: `MOE` se nastaví při další aktualizaci | STM32F1 | |
+| D4 | Break: úrovňový nebo hranový, polarita `BKP`, `BIF`, okamžik vypnutí výstupů, `MOE` jde nastavit, dokud vstup trvá? | úrovňový (A-041) | **BKIN je vždy na vyhrazeném pinu (PC2, PC1).** Návrh: budit ho jen slabým pull-up/pull-down GPIO (bezpečné i po propojení desek), viz otázka P1 |
+| D5 | `BG` (softwarový break), `COMG`, `CCPC`, `CCUS` | `BG` podle STM32F1, `CCPC`/`CCUS`/`COMG` nepodporováno | jako softwarové události v `dma_probe` |
+| D6 | `LOCK` (úrovně ochrany `BDTR`) | nepodporováno | zápis po nastavení `LOCK`, čtení zpět |
+
+### E. Záchyt vstupu a filtr
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | Zpoždění od hrany na pinu do zachycené hodnoty (synchronizátor) | 2 takty (A-040, odhad) | výstup CH1 na PD2, nepřímý záchyt CH2 z TI1; zachycená hodnota proti hodnotě shody |
+| E2 | Filtr `ICxF`: počet vzorků a jejich takt (`fCK_INT`, `fDTS`/2 … podle `CKD`); **potlačí krátký puls?** | jen zpozdí hranu o N vzorků, krátké pulsy nepotlačuje (A-040, varování) | pulsy známé délky z PWM druhého kanálu (délka = střída), pro každé `ICxF` nejkratší puls, který projde |
+| E3 | `ICxPSC` (každá 2., 4., 8. hrana); co se stane s předděličkou při zápisu `CCxE` | STM32F1 | počet záchytů |
+| E4 | Obě hrany (`CCxP` + `CCxNP` u CH32?), `CCxOF`, mazání `CCxIF` čtením | STM32F1 | |
+| E5 | **CH32 rozšíření** `CAPLVL` (úroveň v bitu 16 `CHxCVR`) a `TMR_CAP_OV_EN` (0xFFFF, když bylo přetečení před záchytem) | uloží se, neemuluje se (`W-TIM`) | záchyt s oběma bity, 32bitové čtení `CHxCVR` |
+| E6 | PWM vstup (`CC1S` = 01, `CC2S` = 10, podřízený reset z `TI1FP1`) | STM32F1 | perioda a střída vlastního PWM |
+
+### F. Enkodér
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| F1 | Tabulka směrů (TRM tab. 10-1 je v textu manuálu poškozená) pro `SMS` = 001, 010, 011 a obě polarity | STM32F1 (A-041) | TI1 PD2 a TI2 PA1 (TIM1) jako GPIO výstupy, všech 16 přechodů, `CNT` a `DIR` po každém |
+| F2 | Přetečení a podtečení v enkodéru (`ATRLR`, `UIF`), filtr na vstupech | STM32F1 | |
+
+### G. Externí hodiny, podřízené režimy, kaskáda
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| G1 | Režim externích hodin 2 (`ECE`): `ETP`, `ETPS`, `ETF`; nejvyšší frekvence ETR, kterou čítač stihne | STM32F1, bez omezení frekvence | TIM2 CH1 PWM na PD4 → TIM1 ETR (přemapování 2), zkracovat periodu |
+| G2 | Režim externích hodin 1 z `TI1F_ED`, `TI1FP1`, `ITRx`; zpoždění od hrany do posunu `CNT` | STM32F1 + synchronizátor 2 takty | |
+| G3 | Podřízené režimy reset, hradlování, spuštění: zpoždění od spouště, `TIF`, `UIF` při resetu | STM32F1 | |
+| G4 | **Tabulka `ITRx` (TRM tab. 10-2 je neúplná):** TIM1 ← TIM2 na kterém `ITR`, TIM2 ← TIM1 na kterém | TIM1 → TIM2 na `ITR0`, TIM2 → TIM1 na `ITR1` | každé `TS` = 000…011 zvlášť, kterým se čítač posune |
+| G5 | `MMS` (reset, enable, update, compare pulse, `OCxREF`): okamžik `TRGO` vůči události; `MSM` | STM32F1; `MSM` nepodporováno | kaskáda TIM1 → TIM2 jako externí hodiny, `CNT` obou |
+
+### H. DMA
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| H1 | `CCDS` (žádost kanálu při aktualizaci místo při shodě) | **neemulováno** | jako `dma_probe` |
+| H2 | Režim dávek `DMACFGR` / `DMAADR` | nepodporováno (`W-TIM`) | dávka do bufferu, co se zapíše kam |
+| H3 | Okamžik žádosti vůči události (o kolik taktů později DMA čte `CNT`) | 0 (C5 v `U2A-nalezy.md`: čip 3) | navázat na `C5.TS.P2M.LAT` |
+
+### I. Ladění
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| I1 | Zastaví se časovač, když debugger zastaví jádro (`DBGMCU_CR`, TRM 10.3.11)? | celá deska stojí (A-011) | nepovinné: zastavení přes `minichlink`, porovnání `CNT` |
+
+### Otázky k soupisu
+
+- **P1 (break):** BKIN je ve všech mapováních na vyhrazeném PC1 nebo PC2. Navrhuji budit ho jen slabým pull-upem a pull-downem GPIO; to je bezpečné i po propojení desek (I2C pull-up 5,1 kΩ přetlačí vnitřní pull-down, nic nezkratuje). Jiné možnosti: měřit break jen na nepropojených deskách se silným výstupem; break neměřit.
+- **P2 (rozsah):** časovač je největší periferie. Navrhuji dvě sondy, `probe_tim_a` (A, B, C, H) a `probe_tim_b` (D, E, F, G), a jednu opravu emulátoru za obě. I1 nepovinně.
+- **P3 (desky):** měřit na obou deskách hned (každou sondu dvakrát), nebo nejdřív na A a desku B přidat až v závěrečném měření?

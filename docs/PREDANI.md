@@ -2,6 +2,12 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## Průzkum periferií (2026-12-14)
+
+- U1, U2A a opravy chování podle čipu (DMA, softwarové události časovačů, start ADC zápisem `ADON`; sonda `firmware/dma_probe`, test `dma-chip.test.ts`) jsou ve `f10` (`3286351`) a na sdílení.
+- Zadavatel odložil U2B a U3: periferie se projdou systematicky a emulátor se opraví v dávkách, postup a pořadí v [PRUZKUM-PERIFERII.md](PRUZKUM-PERIFERII.md). Větev `m16-periph` (pracovní strom `~/ch32v003-periph`). Každý soupis otázek nejdřív schválí zadavatel, teprve pak se měří.
+- Časování CPU (Q1–Q8 v `ukoly/U2A-nalezy.md`) čeká na rozhodnutí zadavatele zvlášť.
+
 ## M16 rozběhnutá (2026-12-13)
 
 - Zadavatel souhlasil s pořadím: analýza Q-024 → firmware s chybějícími případy → import a data → rozšíření modelu → uzavření M16. Nový hardware nebude (Q-027).
