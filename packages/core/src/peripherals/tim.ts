@@ -1075,8 +1075,9 @@ export class Tim extends Peripheral32 implements SensitiveSource {
       if ((v & (2 << ch)) === 0) continue;
       this.advanceTo(cycle);
       if (this.ccs(ch) === 0) {
-        // software compare event: like a match
-        this.setFlag(2 << ch, 1 + ch);
+        // software compare event of an output channel: on the chip it sets no flag and requests no DMA, whatever CCxE, the output mode or CEN
+        // (measured on TIM1 and TIM2 channels 1 and 2, DMAPROBE …-cc1g / -cc2g, A-041; the STM32F1 sets CCxIF). The output reference
+        // follows the event as on the STM32F1 (not measured).
         const m = this.ocm(ch);
         if (m === 1) this.setRef(ch, 1, cycle);
         else if (m === 2) this.setRef(ch, 0, cycle);
@@ -1087,7 +1088,8 @@ export class Tim extends Peripheral32 implements SensitiveSource {
         this.setFlag(2 << ch, 1 + ch);
       }
     }
-    if ((v & 0x40) !== 0) this.setFlag(TIF, TimDma.TRIG);
+    // TG sets TIF; the DMA request comes only while the counter runs (measured on TIM1, DMAPROBE tim1-tg-running / tim1-tg, A-041)
+    if ((v & 0x40) !== 0) this.setFlag(TIF, (this.ctlr1 & CEN) !== 0 ? TimDma.TRIG : -1);
     if (this.adv && (v & 0x20) !== 0) this.setFlag(COMIF, TimDma.COM);
     if (this.adv && (v & 0x80) !== 0) this.breakEvent(cycle);
   }

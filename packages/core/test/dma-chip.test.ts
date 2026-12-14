@@ -1,4 +1,5 @@
-// M16, A-026: what DMA1 and the DMA requests of TIM1, TIM2 and the ADC do, against the chip. `firmware/dma_probe` runs in the emulator
+// M16, A-026, A-041, A-024: what DMA1 and the DMA requests of TIM1, TIM2 and the ADC do, the software events of the timers and the start
+// of an ADC conversion by ADON, against the chip. `firmware/dma_probe` runs in the emulator
 // and its lines are compared with the capture of board A (calibration/2026-12-13/). Behaviour only: the probe waits long after every step.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -25,21 +26,8 @@ function runProbe(): string[] {
 describe('firmware/dma_probe: the emulator against the chip', () => {
   const chip = lines(readFileSync(chipLog, 'utf8'));
   const emu = runProbe();
-  // Known differences outside DMA (docs/ukoly/U2A-nalezy.md): a compare event made by software (SWEVGR CC1G) requests no DMA on the chip,
-  // in the emulator it does like a compare match; and a write of CTLR2 that changes a bit beside ADON starts no conversion on the chip
-  // (as TRM 9 says), in the emulator it does, so there is a request in one more case.
-  const known = (l: string): boolean => l.startsWith('DMAPROBE tim2-cc1g ') || l.startsWith('DMAPROBE adc conversion-before-dma-bit ');
-
   it('prints the same lines as the chip', () => {
     expect(chip.length).toBeGreaterThan(90);
-    expect(emu.length).toBe(chip.length);
-    expect(emu.filter((l) => !known(l))).toEqual(chip.filter((l) => !known(l)));
-  });
-
-  it('still differs in the known cases (remove the filter once they are fixed)', () => {
-    const differing = emu.filter((l, i) => l !== chip[i]);
-    expect(differing.every(known)).toBe(true);
-    expect(differing.some((l) => l.startsWith('DMAPROBE tim2-cc1g '))).toBe(true);
-    expect(differing).toContain('DMAPROBE adc conversion-before-dma-bit cntr=7');
+    expect(emu).toEqual(chip);
   });
 });

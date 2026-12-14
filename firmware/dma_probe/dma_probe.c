@@ -145,6 +145,42 @@ static void enabled_write_cases(void) {
 /* the events of latch_cases: the software update, and a real compare match of channel 1 (one pulse of 100 ticks) */
 static void event_ug(TIM_TypeDef *t) { t->SWEVGR = TIM_UG; wait(); }
 static void event_cc1g(TIM_TypeDef *t) { t->SWEVGR = TIM_CC1G; wait(); }
+static void event_cc2g(TIM_TypeDef *t) { t->SWEVGR = TIM_CC2G; wait(); }
+static void event_tg(TIM_TypeDef *t) { t->SWEVGR = TIM_TG; wait(); }
+/* channel 1 as an input (CC1S = 01, capture enabled): CC1G is a software capture */
+static void event_cc1g_capture(TIM_TypeDef *t) {
+	t->CHCTLR1 = TIM_CC1S_0;
+	t->CCER = TIM_CC1E;
+	t->SWEVGR = TIM_CC1G;
+	wait();
+}
+/* the flags a software event sets (the interrupt follows the flag) */
+static void flag_case(const char *id, TIM_TypeDef *t, void (*event)(TIM_TypeDef *)) {
+	timers_reset();
+	event(t);
+	printf("DMAPROBE %s flags intfr=%04x\n", id, (unsigned)t->INTFR);
+}
+/* what decides whether CC1G of an output channel does anything: the channel enable, the output mode, the running counter */
+static void event_cc1g_out_en(TIM_TypeDef *t) { t->CCER = TIM_CC1E; t->SWEVGR = TIM_CC1G; wait(); }
+static void event_cc1g_out_active(TIM_TypeDef *t) { t->CHCTLR1 = TIM_OC1M_0; t->SWEVGR = TIM_CC1G; wait(); }
+/* the counter runs, the compare values are out of its reach within the wait (no real match) */
+static void far_compare(TIM_TypeDef *t) { t->ATRLR = 0xffff; t->CH1CVR = t->CH2CVR = t->CH3CVR = t->CH4CVR = 0x8000; }
+static void event_cc1g_running(TIM_TypeDef *t) { far_compare(t); t->CTLR1 = TIM_CEN; t->SWEVGR = TIM_CC1G; wait(); t->CTLR1 = 0; }
+static void event_tg_running(TIM_TypeDef *t) { far_compare(t); t->CTLR1 = TIM_CEN; t->SWEVGR = TIM_TG; wait(); t->CTLR1 = 0; }
+static void event_none_running(TIM_TypeDef *t) { far_compare(t); t->CTLR1 = TIM_CEN; wait(); t->CTLR1 = 0; }
+/* the event with the counter stopped, then the counter started: is it carried out late? */
+static void event_cc1g_then_cen(TIM_TypeDef *t) { far_compare(t); t->SWEVGR = TIM_CC1G; wait(); t->CTLR1 = TIM_CEN; wait(); t->CTLR1 = 0; }
+static void event_tg_then_cen(TIM_TypeDef *t) { far_compare(t); t->SWEVGR = TIM_TG; wait(); t->CTLR1 = TIM_CEN; wait(); t->CTLR1 = 0; }
+/* flags and the DMA request of one software event (request enabled before the event, the channel after it) */
+static void sw_case(const char *id, TIM_TypeDef *t, DMA_Channel_TypeDef *c, uint16_t de, void (*event)(TIM_TypeDef *)) {
+	timers_reset(); channel_off(c);
+	t->DMAINTENR = de;
+	event(t);
+	unsigned f = t->INTFR;
+	channel_on(c, 8, P2M);
+	printf("DMAPROBE %s sw intfr=%04x cntr=%u\n", id, f, (unsigned)c->CNTR);
+	timers_reset(); channel_off(c);
+}
 static void event_match(TIM_TypeDef *t) {
 	t->PSC = 0;
 	t->ATRLR = 100;
@@ -180,6 +216,12 @@ static void adc_cases(void) {
 	(void)ADC1->RDATAR;
 	channel_on(c, 8, P2M);
 	printf("DMAPROBE adc result-read-before-channel cntr=%u\n", (unsigned)c->CNTR);
+	channel_off(c);
+	/* the same value written again (only ADON "changes"): a conversion, TRM 9.3.3 */
+	ADC1->CTLR2 = ADC_ADON | ADC_EXTSEL | ADC_DMA; wait();
+	channel_on(c, 8, P2M);
+	ADC1->CTLR2 = ADC_ADON | ADC_EXTSEL | ADC_DMA; wait();
+	printf("DMAPROBE adc adon-rewritten cntr=%u\n", (unsigned)c->CNTR);
 	channel_off(c);
 	ADC1->CTLR2 |= ADC_SWSTART; wait();
 	RCC->APB2PRSTR |= RCC_APB2Periph_ADC1;
@@ -288,6 +330,27 @@ int main(void) {
 	latch_cases("tim2-cc1g", TIM2, DMA1_Channel5, TIM_CC1DE, event_cc1g);
 	latch_cases("tim2-cc1", TIM2, DMA1_Channel5, TIM_CC1DE, event_match);
 	latch_cases("tim1-cc1", TIM1, DMA1_Channel2, TIM_CC1DE, event_match);
+	latch_cases("tim1-cc1g", TIM1, DMA1_Channel2, TIM_CC1DE, event_cc1g);
+	latch_cases("tim2-cc2g", TIM2, DMA1_Channel7, TIM_CC2DE, event_cc2g);
+	latch_cases("tim2-cc1g-capture", TIM2, DMA1_Channel5, TIM_CC1DE, event_cc1g_capture);
+	latch_cases("tim1-tg", TIM1, DMA1_Channel4, TIM_TDE, event_tg);
+	flag_case("tim2-cc1g", TIM2, event_cc1g);
+	flag_case("tim1-cc1g", TIM1, event_cc1g);
+	flag_case("tim2-cc2g", TIM2, event_cc2g);
+	flag_case("tim2-cc1g-capture", TIM2, event_cc1g_capture);
+	flag_case("tim1-tg", TIM1, event_tg);
+	sw_case("tim2-cc1g-out-en", TIM2, DMA1_Channel5, TIM_CC1DE, event_cc1g_out_en);
+	sw_case("tim2-cc1g-out-active", TIM2, DMA1_Channel5, TIM_CC1DE, event_cc1g_out_active);
+	sw_case("tim2-cc1g-running", TIM2, DMA1_Channel5, TIM_CC1DE, event_cc1g_running);
+	sw_case("tim1-cc1g-out-en", TIM1, DMA1_Channel2, TIM_CC1DE, event_cc1g_out_en);
+	sw_case("tim1-cc1g-running", TIM1, DMA1_Channel2, TIM_CC1DE, event_cc1g_running);
+	sw_case("tim1-tg-running", TIM1, DMA1_Channel4, TIM_TDE, event_tg_running);
+	sw_case("tim2-none-running", TIM2, DMA1_Channel5, TIM_CC1DE, event_none_running);
+	sw_case("tim1-none-running", TIM1, DMA1_Channel4, TIM_TDE, event_none_running);
+	sw_case("tim2-cc1g-then-cen", TIM2, DMA1_Channel5, TIM_CC1DE, event_cc1g_then_cen);
+	sw_case("tim1-cc1g-then-cen", TIM1, DMA1_Channel2, TIM_CC1DE, event_cc1g_then_cen);
+	sw_case("tim1-tg-then-cen", TIM1, DMA1_Channel4, TIM_TDE, event_tg_then_cen);
+	sw_case("tim1-tg", TIM1, DMA1_Channel4, TIM_TDE, event_tg);
 	adc_cases();
 	printf("DMAPROBE.END\n");
 	while (1) {}

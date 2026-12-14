@@ -456,8 +456,11 @@ export class Adc extends Peripheral32 {
       this.ctx.sched.schedule(cycle + CAL_ADC_CYCLES * adcClock, EventKind.ADC_CAL_DONE, 1);
     }
     if (on) {
-      // ADON written to an ADC that is already on starts a regular conversion unless an external trigger is selected (TRM table 9-3)
-      if ((was & ADON) !== 0 && (v & ADON) !== 0 && (v & EXTTRIG) === 0 && (v & (SWSTART | CAL | RSTCAL)) === 0 && !this.regActive) this.startRegular(cycle);
+      // ADON written to an ADC that is already on starts a regular conversion unless an external trigger is selected (TRM table 9-3). On the
+      // CH32V003 only when no other bit changes (TRM 9.3.3 note, measured: DMAPROBE adc conversion-before-dma-bit, A-024); the CH32V00x
+      // starts also then, as examples_x00x/adc_polled needs (Q-020, not measured)
+      const onlyAdon = this.v00x || ((this.ctlr2 ^ was) & ~(CAL | RSTCAL)) === 0;
+      if ((was & ADON) !== 0 && (v & ADON) !== 0 && (v & EXTTRIG) === 0 && (v & (SWSTART | CAL | RSTCAL)) === 0 && onlyAdon && !this.regActive) this.startRegular(cycle);
       const ext = (this.ctlr2 >>> 17) & 7;
       if ((v & SWSTART) !== 0 && ext === 7) { if (!this.regActive || this.busy === 0) this.startRegular(cycle); }
       if ((v & SWSTART) !== 0 && ext === 6) this.ctx.warn('W-ADC', 'ADC1: the external trigger from a pin (EXTSEL = 110) is not emulated');

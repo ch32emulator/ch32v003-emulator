@@ -87,8 +87,78 @@ DMAPROBE tim1-cc1 beyond-end.channel-enabled en=1 cntr=7 dst=a0
 DMAPROBE tim1-cc1 beyond-end.enabled en=1 cntr=7 dst=a0
 DMAPROBE tim1-cc1 served.re-enabled en=1 cntr=7 dst=a0
 DMAPROBE tim1-cc1 timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g no-event en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g event-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g event-on-disabled.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g event-on-disabled.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g two-events-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g beyond-end.finished en=1 cntr=1 dst=
+DMAPROBE tim1-cc1g beyond-end.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g beyond-end.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g served.re-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-cc1g timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g no-event en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g event-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g event-on-disabled.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g event-on-disabled.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g two-events-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g beyond-end.finished en=1 cntr=1 dst=
+DMAPROBE tim2-cc2g beyond-end.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g beyond-end.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g served.re-enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc2g timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g-capture no-event en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g-capture event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g-capture event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g-capture two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g-capture event-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1g-capture event-on-disabled.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1g-capture event-on-disabled.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1g-capture two-events-on.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1g-capture beyond-end.finished en=1 cntr=0 dst=a0
+DMAPROBE tim2-cc1g-capture beyond-end.channel-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1g-capture beyond-end.enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1g-capture served.re-enabled en=1 cntr=7 dst=a0
+DMAPROBE tim2-cc1g-capture timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg no-event en=1 cntr=8 dst=
+DMAPROBE tim1-tg event-off.before-enable en=1 cntr=8 dst=
+DMAPROBE tim1-tg event-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg two-events-off.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg event-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg event-on-disabled.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg event-on-disabled.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg two-events-on.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg beyond-end.finished en=1 cntr=1 dst=
+DMAPROBE tim1-tg beyond-end.channel-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg beyond-end.enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg served.re-enabled en=1 cntr=8 dst=
+DMAPROBE tim1-tg timer-reset.enabled en=1 cntr=8 dst=
+DMAPROBE tim2-cc1g flags intfr=0000
+DMAPROBE tim1-cc1g flags intfr=0000
+DMAPROBE tim2-cc2g flags intfr=0000
+DMAPROBE tim2-cc1g-capture flags intfr=0002
+DMAPROBE tim1-tg flags intfr=0040
+DMAPROBE tim2-cc1g-out-en sw intfr=0000 cntr=8
+DMAPROBE tim2-cc1g-out-active sw intfr=0000 cntr=8
+DMAPROBE tim2-cc1g-running sw intfr=0000 cntr=8
+DMAPROBE tim1-cc1g-out-en sw intfr=0000 cntr=8
+DMAPROBE tim1-cc1g-running sw intfr=0000 cntr=8
+DMAPROBE tim1-tg-running sw intfr=0040 cntr=7
+DMAPROBE tim2-none-running sw intfr=0000 cntr=8
+DMAPROBE tim1-none-running sw intfr=0000 cntr=8
+DMAPROBE tim2-cc1g-then-cen sw intfr=0000 cntr=8
+DMAPROBE tim1-cc1g-then-cen sw intfr=0000 cntr=8
+DMAPROBE tim1-tg-then-cen sw intfr=0040 cntr=8
+DMAPROBE tim1-tg sw intfr=0040 cntr=8
 DMAPROBE adc conversion-before-channel cntr=7
 DMAPROBE adc conversion-before-dma-bit cntr=8
 DMAPROBE adc result-read-before-channel cntr=7
+DMAPROBE adc adon-rewritten cntr=6
 DMAPROBE adc reset-before-channel cntr=8
 DMAPROBE.END

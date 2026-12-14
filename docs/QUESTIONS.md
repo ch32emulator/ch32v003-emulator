@@ -94,7 +94,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m23`.
 
 ### Q-020: `adc_polled` na CH32V00x: start převodu zápisem do `CTLR2`
-- **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3); na CH32V003 změřeno 2026-12-13, že zápis měnící i jiný bit konverzi **nespustí** (`DMAPROBE adc conversion-before-dma-bit`, `docs/ukoly/U2A-nalezy.md`), tedy jako v (c)
+- **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3); na CH32V003 změřeno 2026-12-13, že zápis měnící i jiný bit konverzi **nespustí** (`DMAPROBE adc conversion-before-dma-bit`, `docs/ukoly/U2A-nalezy.md`), tedy jako v (c). Emulátor to pro CH32V003 převzal (A-024), CH32V00x zůstává u (a).
 - **Kontext:** `examples_x00x/adc_polled` startuje převod příkazem `ADC1->CTLR2 |= ADC_FLAG_STRT` (`ADC_FLAG_STRT` = 0x10) a nastaví `EXTSEL` = 000 (ne SWSTART). V RM CH32V00x je bit 4 `CTLR2` `TGREGU` (volba spouště z OPA), nikoli start; `SWSTART` je bit 22. RM (9.3.3, `ADON`) říká: „When this bit is 1, writing a 1 will start a conversion, if any other bits are changed, a new conversion will not be started.“ Příklad tedy podle písmene RM nemá převod odstartovat (zápis mění `TGREGU`), v ch32fun ho ale autor spouští a čeká na `EOC`. Model ADC V003 (A-024) startuje při každém zápisu `ADON` = 1 do zapnutého ADC bez vnějšího spouštěče.
 - **Možnosti:** (a) ponechat chování V003 (převod startuje; příklad `adc_polled` projde, jak ho autor zamýšlí), do měření na čipu; (b) řídit se písmenem RM (příklad se v emulátoru zasekne ve smyčce na `EOC`); (c) startovat jen když se bity `CTLR2` kromě `ADON` nezmění.
 - **Doporučení:** (a), potom `HWCHECK.ADC_V00X` na čipu CH32V00x (zadavatel čip nemá, ověří až uživatel s `emu calibrate`, M24).

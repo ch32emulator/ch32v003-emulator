@@ -199,8 +199,8 @@ Přenos SRAM → SRAM nezdrží CPU v žádné ze smyček. `dma.cpu.stall` by m�
 1. **Po dokončení přenosu v normálním režimu zůstává `EN` = 1 a `CNTR` = 0.** `HWCHECK.DMA_DONE`: čip `cfgr=00004ac1 cntr=0 intfr=070`. **Opraveno** (A-026).
 2. **Neobsloužená žádost časovače a ADC čeká.** `HWCHECK.DMA_TIMREQ`: čip `CNTR` po zapnutí `UDE` 7 z 8. **Oprava dřívějšího závěru:** nezpůsobil ji `UG` při `UDE` = 0, jak jsem psal; taková událost žádost nezanechá. Šlo o žádost z předchozího kola smyčky, která vznikla při `UDE` = 1 po dočítání kanálu. Rozlišila to sonda `firmware/dma_probe` (`calibration/2026-12-13/dma-probe-….log`, dva shodné běhy). **Opraveno** (A-026).
 3. **`EXTI->SWIEVR` se zpožďuje o synchronizátor** jako hrana na pinu (B4). Neopraveno (Q5).
-4. **`SWEVGR` `CC1G` nevyvolá žádost o DMA**, shoda čítače s `CH1CVR` ano (`DMAPROBE tim2-cc1g` × `tim2-cc1`; měřeno jen TIM2 `CC1`). Emulátor žádost vyvolá i ze softwarové události. Neopraveno.
-5. **Zápis `CTLR2`, který mění i jiný bit než `ADON`, nespustí konverzi ADC** (`DMAPROBE adc conversion-before-dma-bit`), shodně s TRM kap. 9. Emulátor ji spustí (A-024, Q-020). Neopraveno.
+4. **Softwarové události časovače se liší od STM32F1.** `CCxG` u výstupního kanálu nedělá nic: žádný příznak ani žádost o DMA (shoda čítače s `CHxCVR` obojí ano). U vstupního kanálu funguje. `TG` nastaví `TIF`, žádost o DMA ale jen při běžícím čítači. Změřeno 2026-12-14 na TIM1 a TIM2 (`DMAPROBE …-cc1g`, `-cc2g`, `-tg`, `… sw`). **Opraveno** (A-041).
+5. **Zápis `CTLR2`, který mění i jiný bit než `ADON`, nespustí konverzi ADC** (`DMAPROBE adc conversion-before-dma-bit`), shodně s TRM kap. 9; zápis stejné hodnoty ji spustí (`adc adon-rewritten`). **Opraveno pro CH32V003** (A-024); CH32V00x se chová postaru kvůli `adc_polled` (Q-020).
 
 ## Návrhy a otázky pro zadavatele a hlavní vlákno
 
@@ -217,7 +217,7 @@ Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4)
 | Q7 | Start DMA | a) nové parametry (první přenos +6 nebo 3 takty od žádosti, `TCIF` +2); b) nechat | a), spolu s opravou chování 1 a 2. |
 | Q8 | `fetch.sram.enter` a `fetch.depth` | rozhodnout až po Q1 | dnes nerozhodnuto, data jsou v B2 a tabulce `FETCH.AFTERSLOW`. |
 
-Otázky k postupu: opravy chování 1 a 2 jsou hotové (větev `m16-dma`). Body 3–5 zůstávají.
+Otázky k postupu: opravy chování 1, 2, 4 a 5 jsou hotové. Bod 3 (Q5) zůstává.
 
 ## Poznámky
 
