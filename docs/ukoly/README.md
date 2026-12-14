@@ -1,5 +1,7 @@
 # Úkoly pro uzavření M16 (2026-12-13)
 
+> **2026-12-14: U2B a U3 jsou odložené** (rozhodnutí zadavatele). U1 a U2A jsou hotové a sloučené do `f10`. Místo U2B a U3 se periferie procházejí systematicky jedna po druhé podle [../PRUZKUM-PERIFERII.md](../PRUZKUM-PERIFERII.md); jejich kontroly jsou tam rozdělené podle periferií. Zadání U2B a U3 zůstávají jako podklad, nespouštět.
+
 Zadavatel 2026-12-13 souhlasil s pořadím: analýza Q-024 → rozšíření firmwaru o chybějící případy → import a data → rozšíření struktury modelu → uzavření M16. **Nový hardware nebude** (žádný CH32V00x, CH32V003J4M6, 24C02, SSD1306, krystal ani zdroj napětí): co ho potřebuje, se do M16 nedělá a v `ASSUMPTIONS.md` dostane výsledek „neověřitelné bez HW“ (Q-027).
 
 Každý soubor `U*.md` je samostatné zadání pro jednoho agenta. Úkoly U1–U3 nemění model časování ani chování emulátoru (`packages/core/src`): připravují firmware, nástroje a měření. Model upravuje hlavní vlákno až po souhlasu zadavatele s `docs/ANALYZA-Q024.md`.
@@ -40,7 +42,7 @@ U3 propojí desky dráty na pinech **PC1, PC2, PC5, PC6, PC7, PD5, PD6** (a G). 
    cd ../ch32v003-<úkol> && cp -r ~/ch32v003/firmware/.deps firmware/ && pnpm install
    ```
    (`<úkol>` = `u1`, `u2a`, `u2b`, `u3`). Do větve `f10` nic nezapisuj. Hlavní vlákno větve sloučí.
-3. Commity malé, anglicky (Conventional Commits), jen se zelenými `pnpm test`, `pnpm lint` a `pnpm typecheck`. Žádný `push`, žádný tag, žádné přepisování historie.
+3. Commity malé, anglicky (Conventional Commits); co před commitem spustit, říká `CLAUDE.md` (oddíl Pravidla, od 2026-12-14). Žádný `push`, žádný tag, žádné přepisování historie.
 4. Naměřené protokoly ukládej do `calibration/2026-12-13/` (podsložka, ne `calibration/` samotné: protokoly na nejvyšší úrovni porovnává validační test s emulátorem a ten by dnes selhal).
 5. Co čip udělá jinak než emulátor, **neopravuj v emulátoru**. Zapiš to do svého protokolu nálezů (zadání úkolu říká kam) s odkazem na řádky protokolu. Do `docs/ASSUMPTIONS.md` piš jen ID ověřovacího případu (řádek „Ověření na HW“); výsledky zapíše hlavní vlákno.
 6. Nejasnost nebo rozpor se zdrojem: zastav dotčenou část, zapiš otázku do svého protokolu nálezů (kontext, možnosti, doporučení) a pokračuj na ostatním. Nehádej.

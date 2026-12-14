@@ -12,7 +12,12 @@
 - Každé chování HW v kódu má v komentáři odkaz na zdroj (soubor:řádek ch32fun, kapitola manuálu/TRM). Nezdokumentované chování → `docs/ASSUMPTIONS.md` + `core/src/assumptions.ts`.
 - Nejasnost → otázka do `docs/QUESTIONS.md` (ID, kontext, možnosti, doporučení) a zastav jen dotčenou část. Nehádej.
 - Postupuj po milnících, nepředbíhej. Milník uzavři splněním akceptačních kritérií a tagem `mN`.
-- Git: malé commity v angličtině (Conventional Commits), jen se zelenými testy, lintem a typecheckem. Žádný `push`, žádné PR, žádné přepisování historie bez pokynu zadavatele.
+- Git: malé commity v angličtině (Conventional Commits). Žádný `push`, žádné PR, žádné přepisování historie bez pokynu zadavatele.
+- Co spustit před commitem (rozhodnutí zadavatele 2026-12-14):
+  - jen dokumentace (`docs/`, `*.md` mimo web nápovědy `apps/docs`): nic;
+  - během práce: testy dotčené oblasti;
+  - commit, který mění kód: `pnpm lint`, `pnpm typecheck` a testy balíčku `core` (`pnpm --filter @ch32v003/core test`), při změně jiného balíčku nebo aplikace i jeho testy;
+  - sloučení do hlavní větve a přenos na sdílení: všechno (`pnpm test`, `pnpm lint`, `pnpm typecheck`).
 
 ## Tvrdá pravidla kódu
 - `packages/core`: žádné `node:*` (ani bez prefixu), `electron`, DOM; žádné globály `setImmediate`/`setTimeout`/`performance`/`process`; žádné `Date.now()` / `Math.random()` (náhodnost jen přes bezstavové losování `draw(semínko, zdroj, účel, klíč jevu)`, ZADANI.md §6.8); žádný měnitelný stav na úrovni modulu; celý stav `Machine` a součástek serializovatelný; události plánovače jsou data, ne closures. Smyčku desky a hodiny má řidič desky v utility procesu.
