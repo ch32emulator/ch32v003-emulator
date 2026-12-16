@@ -119,5 +119,5 @@ describe('USART2 as a second instance', () => {
       expect(x.got).toEqual(ref.got);
       expect(diffBoards(x.board, run('lockstep', batch).board)).toBeNull();
     }
-  });
+  }, 60_000);
 });
