@@ -42,6 +42,16 @@ Názvy pinů podle potisku desky. Výchozí mapování bez remapování: USART1 
 4. **Závěrečné měření:** na obou deskách dvakrát všechny etapy (1–5 každá deska zvlášť přes `--programmer`, 6 obě naráz), do `calibration/2026-12-13/final/`. Studený start a standby podle postupu z nálezů U2B. Před měřením jedné desky musí druhá běžet firmware, který vyhrazené piny nebudí (např. `calibration.elf`).
 5. **Srovnání kusů a běhů:** krátká tabulka (případ, deska A běh 1 a 2, deska B běh 1 a 2, rozdíl) do `docs/ukoly/U3-nalezy.md`: co se mezi kusy a běhy liší (podklad pro `tolerance`).
 
+## Z průzkumu na jedné desce: nezapomenout (zadavatel 2026-12-16)
+
+Tohle se při průzkumu USART1 (`docs/PRUZKUM-PERIFERII.md` oddíl 2) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
+
+| Co | Proč ne na jedné desce | Návrh (ověřit před psaním sondy) |
+|---|---|---|
+| **RTS** (`RTSE`): kdy výstup klesne a stoupne proti `RXNE` a čtení `DATAR` | RTS je na PC2 (mapování 0 až 2) nebo PC7 (mapování 3), oba piny jsou vyhrazené | mapování 0, drát 5 (PC2–PC2): deska B vysílá na RX desky A a úroveň RTS čte jako obyčejný vstup; potom B s `CTSE` |
+| **synchronní příjem dat** (`CLKEN`, `RE`): na které hraně CK se bere bit pro `CPOL` a `CPHA`, vliv `LBCL` | chybí protistrana, která vyšle data podle CK | mapování 3 má CK na PC5 a RX na PC1, obojí je v tabulce drátů (6 a 4); deska B budí PC1 podle hran CK, pomalu |
+| **příjem mezi dvěma čipy** s různými hodinami: skutečná tolerance rychlosti, `NE`, `FE`, `IDLE` | hodiny vysílače a přijímače jsou na jedné desce tytéž | dráty 2 a 3; předpověď je model vzorkování z A-017, změřený na jedné desce |
+
 ## Hotovo, když
 
 - `calibration6.elf` je v `firmware/prebuilt`, regresní test a test `emu calibrate` se dvěma deskami zelené, `pnpm test`, `lint`, `typecheck` zelené,

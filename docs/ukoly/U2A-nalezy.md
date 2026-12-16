@@ -213,13 +213,13 @@ Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4)
 | Q3 | J3: během vstupu jen jedno slovo obsluhy | a) omezit předvýběr při vstupu na 1 slovo; b) nechat | a): žádný nový parametr. |
 | Q4 | Výjimky: `ctrl.trap` = 4, tabulka +4, `exec.ecall` se neúčtuje | a) `ctrl.trap` = 4, čtení tabulky i u výjimek (`irq.entry.vector.abs`), fetch obsluhy souběžně; `exec.ecall.*` z tabulky odstranit; b) jen změnit hodnotu | a). Samotná změna hodnoty (b) by tabulkovou cestu nechala o 4 kratší. |
 | Q5 | J4: `SWIEVR` přes `sync.exti`; počet instrukcí za zápisem | a) `SWIEVR` = hrana (chování, ne nový parametr) a `irq.pend.delay` nechat; b) navíc upravit okamžik přijetí | a); (b) až s Q1, protože počty závisejí na fetch. |
-| Q6 | J5: `dma.cpu.stall` | a) hodnota 0 a parametr ponechat; b) pravidlo odstranit | a): pro CPU s daty v SRAM a kódem v SRAM není změřeno. |
+| Q6 | J5: `dma.cpu.stall` | a) hodnota 0 a parametr ponechat; b) pravidlo odstranit | a): pro CPU s daty v SRAM a kódem v SRAM není změřeno. Od 2026-12-16 je změřený kód v SRAM bez přístupů k datům v SRAM: 0 taktů (`dma.sram`, tabulka níže). |
 | Q7 | Start DMA | a) nové parametry (první přenos +6 nebo 3 takty od žádosti, `TCIF` +2); b) nechat | a), spolu s opravou chování 1 a 2. |
 | Q8 | `fetch.sram.enter` a `fetch.depth` | rozhodnout až po Q1 | dnes nerozhodnuto, data jsou v B2 a tabulce `FETCH.AFTERSLOW`. |
 
 ### Vrátit se při změně časování (zadavatel 2026-12-16)
 
-Vstup do přerušení a zpoždění DMA je časování, o kterém ještě není rozhodnuto (Q1, Q3 a Q7). Až se bude model časování revidovat nebo měnit, patří sem i rozdíly z průzkumu TIM1, TIM2 a USART1 (`calibration/2026-12-16/`), které testy `packages/core/test/tim-chip.test.ts` a `usart-chip.test.ts` zatím vyjímají v tabulce `DIFFERENT`:
+Vstup do přerušení (Q1, Q3), zdržení CPU přenosem DMA (Q6) a zpoždění DMA (Q7) je časování, o kterém ještě není rozhodnuto. Až se bude model časování revidovat nebo měnit, patří sem i rozdíly z průzkumu TIM1, TIM2 a USART1 (`calibration/2026-12-16/`), které testy `packages/core/test/tim-chip.test.ts` a `usart-chip.test.ts` zatím vyjímají v tabulce `DIFFERENT`:
 
 | Řádek sondy | Co je jinak | Otázka |
 |---|---|---|
