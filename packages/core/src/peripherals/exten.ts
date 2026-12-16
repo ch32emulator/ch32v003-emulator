@@ -22,6 +22,8 @@ export class Exten extends Peripheral32 {
     this.ctr = this.resetValue;
   }
 
+  /** Told after a change of the register (the OPA of the CH32V003). */
+  onChange: (() => void) | null = null;
   private ctr = 0;
   /** EXTEN_CTR (the bits of the OPA of the CH32V003 are read from it, `ExtenOpa`). */
   get value(): number {
@@ -34,10 +36,13 @@ export class Exten extends Peripheral32 {
     return this.peek32(off);
   }
   write32(off: number, v: number): void {
-    if (off === 0) this.ctr = v | 0;
+    if (off !== 0) return;
+    this.ctr = v | 0;
+    this.onChange?.();
   }
   reset(): void {
     this.ctr = this.resetValue;
+    this.onChange?.();
   }
   visitState(a: StateArchive): void {
     this.ctr = a.num('ctr', this.ctr);

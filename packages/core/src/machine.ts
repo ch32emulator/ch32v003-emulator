@@ -53,6 +53,8 @@ import { binSegment, parseIntelHex } from './loader/image';
 import { utf8Decode } from './util/utf8';
 import type { ImageSegment } from './loader/image';
 import { Adc } from './peripherals/adc';
+import { AdcV00x } from './peripherals/adc-v00x';
+import { PinWatch } from './peripherals/pinwatch';
 import type { ErcHooks } from './board/erc';
 import { ChipVariations } from './board/variations';
 import { Purpose, draw } from './random/draw';
@@ -142,8 +144,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own. */
-export const MACHINE_STATE_VERSION = 6;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC. */
+export const MACHINE_STATE_VERSION = 7;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -225,7 +227,9 @@ export class Machine {
   readonly dma: Dma;
   readonly iwdg: Iwdg;
   readonly wwdg: Wwdg;
-  readonly adc: Adc;
+  readonly adc: Adc | AdcV00x;
+  /** The pins that the ADC triggers and the OPA of the CH32V003 react to. */
+  readonly pinWatch: PinWatch;
   /** GPIO ports by letter (pins are net drivers and readers, ZADANI.md §6.3, §8.1). */
   readonly gpio: Ports;
   /** The same ports as a list, in the order of the description. */
@@ -391,7 +395,8 @@ export class Machine {
     this.tim2.peer = this.tim1;
     this.rcc.gateListeners.push(() => { this.tim1.onClockGate(); this.tim2.onClockGate(); });
     this.dma = one('dma', (d) => new Dma(ctx, this.pfic, d));
-    this.adc = one('adc', (d) => new Adc(ctx, this.pfic, d, () => this.rcc.cfgr0Value));
+    this.pinWatch = new PinWatch(ctx);
+    this.adc = one('adc', (d): Adc | AdcV00x => (d.variant === 'v00x' ? new AdcV00x(ctx, this.pfic, d, () => this.rcc.cfgr0Value) : new Adc(ctx, this.pfic, this.afio, this.pinWatch, d, () => this.rcc.cfgr0Value)));
     this.iwdg = one('iwdg', (d) => new Iwdg(ctx, d));
     this.iwdg.onStart = () => this.rcc.forceLsi();
     this.rcc.pfic = this.pfic;
@@ -407,7 +412,7 @@ export class Machine {
     this.opa = chip.peripherals.some((d) => d.type === 'opa')
       ? one('opa', (d) => new Opa(ctx, d, d.params['cmp1'] === 1))
       : chip.peripherals.some((d) => d.type === 'exten' && d.params['opa'] === 1)
-        ? new ExtenOpa(ctx, this.exten)
+        ? new ExtenOpa(ctx, this.exten, this.pinWatch)
         : null;
     const idx = this.config.index;
     const uid = config.uid ?? ([draw(0, idx, Purpose.uid, 0), draw(0, idx, Purpose.uid, 1), draw(0, idx, Purpose.uid, 2)] as const);
@@ -421,7 +426,7 @@ export class Machine {
       return { def, p };
     });
     for (const u of units) this.bus.addPeripheral(u.p);
-    this.peripherals = [...units.map(({ def, p }) => ({ key: def.key, p })), { key: 'mco', p: this.mco }];
+    this.peripherals = [...units.map(({ def, p }) => ({ key: def.key, p })), { key: 'mco', p: this.mco }, { key: 'pinWatch', p: this.pinWatch }];
 
     // ---- wiring: requests to the DMA channels (1-based in the description), timer events, peripheral resets
     for (const { def, p } of units) {
@@ -435,11 +440,11 @@ export class Machine {
         const source = dmaSourceTimer(def.params['unit']!);
         p.onDmaRequest = (ch) => this.dma.request(channel(`CC${ch}`), source);
         p.onDmaDrop = () => this.dma.dropRequests(source); // as measured for TIM1, TIM2 and the ADC of the CH32V003 (A-026)
-        p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(def.params['unit']!, src, cycle);
-      } else if (p instanceof Adc) {
+        p.onTrigger = (src, cycle) => { if (this.adc instanceof AdcV00x) this.adc.onTimerTrigger(def.params['unit']!, src, cycle); };
+      } else if (p instanceof Adc || p instanceof AdcV00x) {
         p.dma = this.dma;
         p.opa = this.opa;
-        p.dmaRequest = () => this.dma.request(channel('DATA'), DMA_SOURCE_ADC);
+        p.dmaRequest = (cycle?: number) => this.dma.request(channel('DATA'), DMA_SOURCE_ADC, cycle);
         p.dmaDrop = () => this.dma.dropRequests(DMA_SOURCE_ADC);
       } else if (p instanceof Tim) {
         const map = Object.keys(TimDma).map(channel); // by `TimDma` source
@@ -447,10 +452,13 @@ export class Machine {
         const source = dmaSourceTimer(unit);
         p.onDmaRequest = (src, cycle) => { const c = map[src]!; if (c >= 0) this.dma.request(c, source, cycle); };
         p.onDmaDrop = () => this.dma.dropRequests(source);
-        p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(unit, src, cycle);
+        const adc = this.adc;
+        if (adc instanceof AdcV00x) p.onTrigger = (src, cycle) => adc.onTimerTrigger(unit, src, cycle);
+        else p.onLevel = (src, level, cycle) => adc.onTimerLevel(unit, src, level, cycle);
       }
     }
-    this.rcc.gateListeners.push(() => { for (const { p } of units) if (p instanceof Usart) p.onClockGate(); });
+    this.rcc.gateListeners.push(() => { for (const { p } of units) if (p instanceof Usart || p instanceof Adc) p.onClockGate(); });
+    if (this.adc instanceof Adc) this.adc.timerLevel = (timer, source) => tims[timer]!.levelOf(source);
     const resets = RESET_BY_RCC_ORDER.flatMap((type) => units.filter((u) => u.def.type === type && u.def.reset !== null));
     this.rcc.resetListeners.push((apb2, apb1) => {
       // the reset registers of the RCC hold a peripheral in reset (TRM 3.4.4, 3.4.5)
@@ -459,7 +467,7 @@ export class Machine {
     // who is told what, in a fixed order: it decides the order of events planned for the same cycle
     const having = <K extends keyof Hooks>(hook: K, types: readonly string[]): Array<Pick<Hooks, K>> =>
       types.flatMap((type) => units.filter((u) => u.def.type === type).map((u) => u.p as unknown as Pick<Hooks, K>).filter((p) => p[hook] !== undefined));
-    this.onClock = having('onClockChange', ['exti', 'iwdg', 'wwdg', 'usart', 'i2c', 'spi', 'pwr', 'tim']);
+    this.onClock = [...having('onClockChange', ['exti', 'iwdg', 'wwdg', 'usart', 'i2c', 'spi', 'pwr', 'tim']), this.pinWatch];
     const onReturn = having('onInterruptReturn', ['exti', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc', 'wwdg']);
     const receivers = having('settle', ['exti', 'usart', 'i2c', 'spi', 'tim']) as unknown as Receiver[];
     const named: readonly unknown[] = [this.exti, this.usart, this.i2c, this.spi, this.tim1, this.tim2];
@@ -484,6 +492,7 @@ export class Machine {
       g.onPinMode = () => this.mco.refresh(); // the pin may have become the MCO output without a change of what it drives
       g.onPinChange = () => {
         for (const u of beforeMco) u.onLocalChange();
+        this.pinWatch.onLocalChange();
         this.mco.refresh(); // its pin may have become (or stopped being) the MCO output
         for (const t of tims) t.onLocalChange();
       };
@@ -738,8 +747,9 @@ export class Machine {
     this.spi.onRunStart();
     this.tim1.onRunStart();
     this.tim2.onRunStart();
+    this.pinWatch.onRunStart();
     for (const u of this.moreReceivers) u.onRunStart();
-    if (this.opa instanceof Opa) this.opa.refresh(this.timeNs); // the comparators follow the analog inputs that change at batch boundaries
+    if (this.opa !== null) this.opa.refresh(this.timeNs); // the comparators follow the analog inputs that change at batch boundaries
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {
@@ -789,7 +799,7 @@ export class Machine {
       // a sleeping chip changes nothing before an event of its own; the events that only LOOK at the histories (EXTI_PLAN, USART_RX_PLAN)
       // are not changes: what they would find is a recorded edge, which `unscannedNs` accounts for (a sleeping chip must not chase its
       // neighbour one cycle at a time)
-      c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.USART2_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN);
+      c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.USART2_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN, EventKind.PIN_PLAN);
     } else {
       const next = this.sched.nextCycle;
       if (next < c) c = next;
@@ -810,12 +820,13 @@ export class Machine {
     this.spi.settle(toNs);
     this.tim1.settle(toNs);
     this.tim2.settle(toNs);
+    this.pinWatch.settle(toNs);
     for (const u of this.moreReceivers) u.settle(toNs);
   }
 
   /** Time of the look the chip still owes at a change of a watched net that is already recorded (Infinity: none). */
   unscannedNs(): number {
-    let t = Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.spi.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs());
+    let t = Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.spi.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs(), this.pinWatch.unscannedNs());
     for (const u of this.moreReceivers) t = Math.min(t, u.unscannedNs());
     return t;
   }
@@ -826,13 +837,13 @@ export class Machine {
    * driver, which is the horizon's business (§6.4 pravidlo 2). Infinity: none.
    */
   ownEventNs(): number {
-    const c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.USART2_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN);
+    const c = this.sched.nextCycleExcept(EventKind.EXTI_PLAN, EventKind.USART_RX_PLAN, EventKind.USART2_RX_PLAN, EventKind.TIM1_PLAN, EventKind.TIM2_PLAN, EventKind.I2C1_PLAN, EventKind.SPI1_PLAN, EventKind.PIN_PLAN);
     return c === Infinity ? Infinity : this.time.timeOf(c);
   }
 
   /** The nets this chip reacts to without a CPU read, with their semantic lookahead (§6.4 pravidlo 2). */
   sensitiveInputs(): readonly SensitiveInput[] {
-    const out = [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.i2c.sensitiveInputs(), ...this.spi.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs()];
+    const out = [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.i2c.sensitiveInputs(), ...this.spi.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs(), ...this.pinWatch.sensitiveInputs()];
     for (const u of this.moreReceivers) out.push(...u.sensitiveInputs());
     return out;
   }

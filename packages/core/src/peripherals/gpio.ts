@@ -49,6 +49,8 @@ export class Gpio extends Peripheral32 {
   private readonly afLevel = new Int8Array(8).fill(-1);
   /** Weak level (−1: none) of a peripheral whose output is disabled: it gives way to `afLevel`; TIM1 pins idle low (A-040). */
   private readonly afIdle = new Int8Array(8).fill(-1);
+  /** Level that an analog output (the operational amplifier) drives on the pin, −1: none. It needs no alternate function: an input pin carries it. */
+  private readonly analogOut = new Int8Array(8).fill(-1);
   private readonly drivers: Array<PinDriver | null> = new Array<PinDriver | null>(8).fill(null);
   private readonly nets: Array<Net | null> = new Array<Net | null>(8).fill(null);
   /** Called after a pin of this port changed what it drives (EXTI watches the chip's own pins too, §6.4). */
@@ -107,6 +109,9 @@ export class Gpio extends Peripheral32 {
   private driveState(i: number): number {
     const out = (this.outdr >>> i) & 1;
     const cnf = this.cnf(i);
+    const analog = this.analogOut[i]!;
+    // every input mode, also with a pull (measured: ADCPROBE opa.adc.*); an alternate function that drives nothing
+    if (analog >= 0 && (this.mode(i) === 0 || (cnf >= 2 && this.afLevel[i]! < 0 && (this.afIdle[i]! < 0 || this.afIdle[i] === AF_HIGH_Z)))) return analog === 1 ? Drive.HIGH : Drive.LOW;
     if (this.mode(i) === 0) {
       if (cnf === 2) return out ? Drive.WHIGH : Drive.WLOW; // pull-up / pull-down chosen by OUTDR
       return Drive.Z; // analog, floating, reserved
@@ -140,6 +145,13 @@ export class Gpio extends Peripheral32 {
    */
   setAfIdle(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
     this.afIdle[i] = level;
+    this.commit(1 << i, timeNs);
+  }
+
+  /** An analog output drives pin `i` with the level `level` from now on (−1: no more). */
+  setAnalogOut(i: number, level: -1 | 0 | 1, timeNs?: number): void {
+    if (this.analogOut[i] === level) return;
+    this.analogOut[i] = level;
     this.commit(1 << i, timeNs);
   }
 
@@ -386,6 +398,7 @@ export class Gpio extends Peripheral32 {
     this.lockReadPhase = 0;
     this.afLevel.fill(-1);
     this.afIdle.fill(-1);
+    this.analogOut.fill(-1);
     this.commit(0xff);
   }
 
@@ -415,5 +428,6 @@ export class Gpio extends Peripheral32 {
     this.lockReadPhase = a.u8('lockReadPhase', this.lockReadPhase);
     a.i8s('afLevel', this.afLevel);
     a.i8s('afIdle', this.afIdle);
+    a.i8s('analogOut', this.analogOut);
   }
 }

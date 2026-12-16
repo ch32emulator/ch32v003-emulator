@@ -121,8 +121,10 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   onDmaRequest: ((source: number, cycle: number) => void) | null = null;
   /** The timer was reset: a DMA request of it that nobody served is gone (measured, A-026). */
   onDmaDrop: (() => void) | null = null;
-  /** The timer produced a compare match / TRGO event that the ADC can use as a trigger (source: 1…4 = CCx, 0 = TRGO); wired by the ADC (M12). */
+  /** The timer produced a compare match / TRGO event that the ADC of the CH32V00x uses as a trigger (source: 1…4 = CCx, 0 = TRGO). */
   onTrigger: ((source: number, cycle: number) => void) | null = null;
+  /** TRGO (0) or the output of channel x (1…4) changed its level at `cycle`: the trigger lines of the ADC of the CH32V003 (PB trig.* of probe_adc_b). */
+  onLevel: ((source: number, level: number, cycle: number) => void) | null = null;
 
   private readonly adv: boolean;
   private readonly n: number;
@@ -176,6 +178,8 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   private readonly dtLv = new Array<number>(8).fill(0);
   /** What the timer does with the pin of each output (index ch; 4 + ch for the complementary): `OUT_*`. */
   private readonly outCode = new Int8Array(8).fill(OUT_NONE);
+  /** Levels of the outputs of the channels as the ADC sees them (`onLevel`). */
+  private readonly outLevel = new Uint8Array(4);
 
   // inputs: level the timer has processed, position and level of the scan of the pin, net
   private readonly inLevel = new Int8Array(INPUTS).fill(-1);
@@ -453,6 +457,11 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     return comp ? (both ? this.dtComp[ch]! : this.ref[ch]!) ^ np : (both ? this.dtMain[ch]! : this.ref[ch]!) ^ p;
   }
 
+  /** Level of a trigger line of the ADC: 0 = TRGO, 1…4 = the output of channel x, low while the output is off (probe_adc_b trig.modes, trig.output-times). */
+  levelOf(source: number): number {
+    return source === 0 ? this.trgo : this.outLevel[source - 1]!;
+  }
+
   /** Recompute the pins and drive the ones that changed at `cycle` (`force`: all of them, after a remap). */
   private refreshOutputs(cycle: number, force: boolean): void {
     const t = cycle === this.ctx.cpu.cycles ? undefined : this.timeOf(cycle);
@@ -462,6 +471,10 @@ export class Tim extends Peripheral32 implements SensitiveSource {
       const was = this.outCode[i]!;
       if (out === was && !force) continue;
       this.outCode[i] = out;
+      if (i < 4 && this.outLevel[i] !== (out === 1 ? 1 : 0)) {
+        this.outLevel[i] = out === 1 ? 1 : 0;
+        this.onLevel?.(1 + i, this.outLevel[i]!, cycle);
+      }
       const pin = this.outPin(i)!;
       this.apply(pin, out, t);
       // from a driven level to the level of an output that is off, and back: the new one first, the pin never floats in between
@@ -749,6 +762,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   private setTrgo(level: number, cycle: number): void {
     if (this.trgo === level) return;
     this.trgo = level;
+    this.onLevel?.(0, level, cycle);
     if (level === 1) this.onTrigger?.(0, cycle);
     this.peer?.onItr(this.n === 0 ? 0 : 1, cycle, level); // TIM1 → TIM2.ITR0, TIM2 → TIM1.ITR1 (TRM table 10-2, PB itr)
   }
@@ -1594,6 +1608,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     a.i8s('dtComp', this.dtComp);
     a.i8s('dtLv', this.dtLv);
     a.i8s('outCode', this.outCode);
+    a.u8s('outLevel', this.outLevel);
     // inputs
     a.f64s('inScan', this.inScan);
     a.f64s('icCount', this.icCount);

@@ -124,4 +124,6 @@ export const EventKind = {
   CPU_WAKE: 38,
   /** PFIC: a pending interrupt becomes takeable for the core (`irq.pend.delay` after the request, ANALYZA-Q024 J4). */
   PFIC_VISIBLE: 39,
+  /** `PinWatch` (triggers of the ADC from a pin, inputs of the OPA): look at the history of the watched nets up to now (like EXTI_PLAN). */
+  PIN_PLAN: 40,
 } as const;

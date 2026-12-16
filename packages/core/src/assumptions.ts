@@ -44,7 +44,7 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-017', title: 'USART receiver: start bit, samples 6, 7, 8 of 16, flags and IDLE as measured; estimated: the format or the rate changed within a received frame, the CH32V00x', hwCase: 'USARTPROBE (firmware/probe_usart_b)' },
   { id: 'A-040', title: 'TIM1/TIM2: counter, delays, filter and outputs as measured; estimated: the share of the input synchronizer (2 cycles), the CH32V00x', hwCase: 'TIMPROBE (firmware/probe_tim_a, probe_tim_b)' },
   { id: 'A-041', title: 'TIM1/TIM2: encoder, slave modes, break, LOCK and idle levels as measured; estimated: the delay of BKIN; CAPLVL has no effect', hwCase: 'TIMPROBE (firmware/probe_tim_b)' },
-  { id: 'A-024', title: 'ADC: 10-bit code = round(V / VDD · 1023), conversion time, internal channels, calibration times, ADCPRE', hwCase: 'HWCHECK.ADC (M16)' },
+  { id: 'A-024', title: 'ADC of the CH32V003 as measured (time, groups, triggers, calibration, watchdog); the converter itself is ideal: code = round(V / VDD · 1023)', hwCase: 'ADCPROBE (firmware/probe_adc_a, probe_adc_b)' },
   { id: 'A-026', title: 'DMA: transfer time, CPU stall, registers and pulse requests as measured, DMA reads of INDR from a lagging chip', hwCase: 'CAL.DMA.* (stage 3)' },
   { id: 'A-025', title: 'FLASH: programming / erase times, unlock sequences, program = AND, option bytes and protection not emulated', hwCase: 'CAL.FLASH.* (M16)' },
   { id: 'A-039', title: 'USART transmitter, rate generator, CK, CTS, LIN, half duplex and mute mode as measured; not emulated: IrDA, smart card, RTS', hwCase: 'USARTPROBE (firmware/probe_usart_a, probe_usart_b)' },
@@ -64,7 +64,7 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-054', title: 'A remapping to a pin the die does not have (CH32V002, CH32V004) and a reserved code keep the default mapping', hwCase: 'none (not on hardware)' },
   { id: 'A-055', title: 'Touch key unit: the pad is an RC element, V = VDD · tCHG / (tCHG + τ) with τ = 30 cycles untouched, 90 touched; TKEY_DISCHG starts the conversion', hwCase: 'HWCHECK.TKEY (needs a CH32V006)' },
   { id: 'A-056', title: 'TIM3 (streamlined timer): counts HCLK, matches of CH1/CH2 trigger the ADC, CH3/CH4 request the DMA, no slave modes', hwCase: 'HWCHECK.TIM3 (needs a CH32V006)' },
-  { id: 'A-057', title: 'OPA, CMP1 and CMP2 as ideal elements (PGA gain, follower or open loop, VBCMP, hysteresis ±24 mV); OPA of the CH32V003 (EXTEN_CTR)', hwCase: 'HWCHECK.OPA (needs a CH32V006 / V007)' },
+  { id: 'A-057', title: 'OPA, CMP1 and CMP2 as ideal elements (PGA gain, follower or open loop, VBCMP, hysteresis ±24 mV); OPA of the CH32V003 (EXTEN_CTR) as a comparator measured', hwCase: 'HWCHECK.OPA (needs a CH32V006 / V007); ADCPROBE opa.* (firmware/probe_adc_b)' },
   { id: 'A-043', title: 'I2C / SPI device models: hold time, reaction 1 ns, 24C02 write committed at STOP, SSD1306 subset (no scrolling)', hwCase: 'HWCHECK.I2C_DEVICES (M16)' },
 ];
 

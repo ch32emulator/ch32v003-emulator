@@ -283,10 +283,22 @@
       "irq": {"GLOBAL": "ADC"},
       "clock": {"bus": "APB2", "bit": 9},
       "reset": {"bus": "APB2", "bit": 9},
-      "pins": {"IN0": ["PA2"], "IN1": ["PA1"], "IN2": ["PC4"], "IN3": ["PD2"], "IN4": ["PD3"], "IN5": ["PD5"], "IN6": ["PD6"], "IN7": ["PD4"]},
+      "pins": {
+        "IN0": ["PA2", "PA2", "PA2", "PA2"],
+        "IN1": ["PA1", "PA1", "PA1", "PA1"],
+        "IN2": ["PC4", "PC4", "PC4", "PC4"],
+        "IN3": ["PD2", "PD2", "PD2", "PD2"],
+        "IN4": ["PD3", "PD3", "PD3", "PD3"],
+        "IN5": ["PD5", "PD5", "PD5", "PD5"],
+        "IN6": ["PD6", "PD6", "PD6", "PD6"],
+        "IN7": ["PD4", "PD4", "PD4", "PD4"],
+        "ETRGREG": ["PD3", "PD3", "PC2", "PC2"],
+        "ETRGINJ": ["PD1", "PA2", "PD1", "PA2"]
+      },
+      "remap": [17, 18],
       "dma": {"DATA": 1},
       "params": {"bits": 10},
-      "ref": "ch32v003hw.h:544; TRM chapter 9; channels datasheet table 2-2; DMA TRM table 8-2; clock and reset TRM 3.4.7, 3.4.4"
+      "ref": "ch32v003hw.h:544; TRM chapter 9; channels datasheet table 2-2; trigger pins TRM tables 9-1, 9-2, AFIO_PCFR1 ADC_ETRGINJ_RM bit 17 and ADC_ETRGREG_RM bit 18 (measured, ADCPROBE pin.*, Q-032); DMA TRM table 8-2; clock and reset TRM 3.4.7, 3.4.4"
     },
     {"type": "iwdg", "name": "IWDG", "key": "iwdg", "base": "0x40003000", "size": 1024, "variant": "v003", "ref": "ch32v003hw.h:535; TRM chapter 4"},
     {

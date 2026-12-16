@@ -122,8 +122,8 @@ const ADC_MAP: PeriphRegs = {
   type: 'adc', variant: 'v003', trm: '9 ADC',
   regs: [
     r32('STATR', 0x00, [f('AWD', 0), f('EOC', 1), f('JEOC', 2), f('JSTRT', 3), f('STRT', 4)]),
-    r32('CTLR1', 0x04, [f('AWDCH', 0, 5), f('EOCIE', 5), f('AWDIE', 6), f('JEOCIE', 7), f('SCAN', 8), f('AWDSGL', 9), f('JAUTO', 10), f('DISCEN', 11), f('JDISCEN', 12), f('DISCNUM', 13, 3), f('JAWDEN', 22), f('AWDEN', 23), f('CALVOL', 25, 2, { 1: '2/4 AVDD', 2: '3/4 AVDD' })]),
-    r32('CTLR2', 0x08, [f('ADON', 0), f('CONT', 1), f('CAL', 2), f('RSTCAL', 3), f('DMA', 8), f('ALIGN', 11), f('JEXTSEL', 12, 3), f('JEXTTRIG', 15), f('EXTSEL', 17, 3), f('EXTTRIG', 20), f('JSWSTART', 21), f('SWSTART', 22), f('TSVREFE', 23)]),
+    r32('CTLR1', 0x04, [f('AWDCH', 0, 5), f('EOCIE', 5), f('AWDIE', 6), f('JEOCIE', 7), f('SCAN', 8), f('AWDSGL', 9), f('JAUTO', 10), f('DISCEN', 11), f('JDISCEN', 12), f('DISCNUM', 13, 3), f('JAWDEN', 22), f('AWDEN', 23), f('CALVOL', 25, 2, { 0: 'invalid (a calibration is wrong)', 1: '2/4 AVDD', 2: '3/4 AVDD', 3: 'invalid' })]),
+    r32('CTLR2', 0x08, [f('ADON', 0), f('CONT', 1), f('CAL', 2), f('RSTCAL', 3), f('DMA', 8), f('ALIGN', 11), f('JEXTSEL', 12, 3), f('JEXTTRIG', 15), f('EXTSEL', 17, 3), f('EXTTRIG', 20), f('JSWSTART', 21), f('SWSTART', 22)]),
     r32('SAMPTR1', 0x0c, Array.from({ length: 8 }, (_, k) => f(`SMP${10 + k}`, 3 * k, 3))),
     r32('SAMPTR2', 0x10, Array.from({ length: 10 }, (_, k) => f(`SMP${k}`, 3 * k, 3))),
     ...[1, 2, 3, 4].map((k) => r32(`IOFR${k}`, 0x14 + 4 * (k - 1), [f('JOFFSET', 0, 10)])),
@@ -135,6 +135,7 @@ const ADC_MAP: PeriphRegs = {
     r32('ISQR', 0x38, [f('JSQ1', 0, 5), f('JSQ2', 5, 5), f('JSQ3', 10, 5), f('JSQ4', 15, 5), f('JL', 20, 2)]),
     ...[1, 2, 3, 4].map((k) => r32(`IDATAR${k}`, 0x3c + 4 * (k - 1), [f('IDATA', 0, 16)])),
     r32('RDATAR', 0x4c, [f('DATA', 0, 16)]),
+    r32('DLYR', 0x50, [f('DLYVLU', 0, 9), f('DLYSRC', 9, 1, { 0: 'regular', 1: 'injected' })]),
   ],
 };
 

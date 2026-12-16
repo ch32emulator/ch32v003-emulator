@@ -38,8 +38,10 @@ describe('examples/adc_injection', () => {
     const lines = text().split(/[\r\n]+/).filter((l) => /^[01]: /.test(l));
     expect(lines.length).toBeGreaterThanOrEqual(1);
     const n = lines[0]!.slice(3).split(' ').map(Number);
-    expect(n[2]).toBe(code(1.65));
-    expect(n[3]).toBe(code(3));
+    // the example writes CTLR1 = ADC_SCAN, which clears CALVOL, and calibrates then: on the chip all results are about 100 codes too low (PA val.calvol.0 of probe_adc_a)
+    expect(n[2]).toBe(code(1.65) - 102);
+    expect(n[3]).toBe(code(3) - 102);
+    expect(board.chips[0]!.warnings.records.some((w) => w.id === 'W-ADC')).toBe(true);
   }, 240_000);
 });
 

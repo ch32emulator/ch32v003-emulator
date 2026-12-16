@@ -1,5 +1,5 @@
 // M12: ADC1 (TRM chapter 9; ZADANI.md §8.4, A-024): conversion time, voltage → code, alignment, regular / injected groups, scan, continuous mode, DMA,
-// analog watchdog, triggers from a timer, the analog source and its change from the UI, snapshots.
+// analog watchdog, triggers from a timer, the analog source and its change from the UI, snapshots. The comparison with the chip, exact to the cycle, is adc-chip.test.ts.
 import { describe, expect, it } from 'vitest';
 import { RCC, makeRig } from './helpers/rig';
 import type { Rig } from './helpers/rig';
@@ -19,22 +19,22 @@ function adc(volts: number, o: { vdd?: number } = {}): Rig {
   return r;
 }
 
-/** Power up (tSTAB passes), software trigger of the regular group. */
+/** Power up, software trigger of the regular group. */
 function start(r: Rig, extra = 0): void {
   r.w(ADC + CTLR2, ADON | EXTSEL_SW | extra);
-  r.run(200); // tSTAB = 7 µs = 140 cycles
+  r.run(200);
   r.w(ADC + CTLR2, r.pk(ADC + CTLR2) | SWSTART);
 }
 
 describe('regular conversion (TRM 9.2)', () => {
-  it('the result is round(V / VDD · 1023); the conversion takes (sampling + 11) ADCCLK cycles = (3 + 11) · 2 HCLK cycles at the shortest sampling', () => {
+  it('the result is round(V / VDD · 1023); the result comes (sampling + 12) ADCCLK cycles after the start, EOC 4 HCLK cycles later', () => {
     for (const v of [0, 0.5, 1.65, 3.3]) {
       const r = adc(v);
       start(r);
       const t0 = r.now();
-      r.run(26);
+      r.run(32);
       expect(r.pk(ADC + STATR) & EOC, `${v} V too early`).toBe(0);
-      r.run(6);
+      r.run(4);
       expect(r.pk(ADC + STATR) & EOC).toBe(EOC);
       expect(r.r(ADC + RDATAR)).toBe(code(v));
       expect(r.now() - t0).toBeGreaterThanOrEqual(28);
@@ -46,14 +46,14 @@ describe('regular conversion (TRM 9.2)', () => {
     const r = adc(1);
     r.w(ADC + SAMPTR2, 7 << 6); // channel 2: 241 cycles
     start(r);
-    r.run(500);
-    expect(r.pk(ADC + STATR) & EOC).toBe(0); // 252 ADCCLK · 2 = 504 HCLK cycles
-    r.run(20);
+    r.run(505);
+    expect(r.pk(ADC + STATR) & EOC).toBe(0); // 253 ADCCLK · 2 = 506 HCLK cycles and 4
+    r.run(8);
     expect(r.pk(ADC + STATR) & EOC).toBe(EOC);
     const r2 = adc(1);
     r2.w(RCC + 4, (4 << 11)); // ADCPRE = 00100: /4
     start(r2);
-    r2.run(50);
+    r2.run(60);
     expect(r2.pk(ADC + STATR) & EOC).toBe(0);
     r2.run(10);
     expect(r2.pk(ADC + STATR) & EOC).toBe(EOC);
@@ -86,20 +86,50 @@ describe('regular conversion (TRM 9.2)', () => {
     expect(r.r(ADC + RDATAR)).toBe(1023);
   });
 
-  it('calibration: RSTCAL clears after 9 ADCCLK cycles, CAL after 83; EOC is not set by them', () => {
+  it('calibration: RSTCAL reads 0 at once, CAL lasts 29 ADCCLK cycles and leaves the code of Vcal in RDATAR; EOC is not set by them', () => {
     const r = adc(1);
-    r.w(ADC + CTLR2, ADON);
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW);
     r.run(200);
-    r.w(ADC + CTLR2, ADON | RSTCAL);
-    expect(r.pk(ADC + CTLR2) & RSTCAL).toBe(RSTCAL);
-    r.run(20);
-    expect(r.pk(ADC + CTLR2) & RSTCAL).toBe(0);
-    r.w(ADC + CTLR2, ADON | CAL);
-    r.run(150);
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW | RSTCAL);
+    expect(r.pk(ADC + CTLR2)).toBe(ADON | EXTSEL_SW);
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW | CAL);
+    r.run(56);
     expect(r.pk(ADC + CTLR2) & CAL).toBe(CAL);
-    r.run(30);
+    r.run(10);
     expect(r.pk(ADC + CTLR2) & CAL).toBe(0);
-    expect(r.pk(ADC + STATR) & EOC).toBe(0);
+    expect(r.pk(ADC + STATR)).toBe(0);
+    expect(r.r(ADC + RDATAR)).toBe(512);
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW | SWSTART);
+    r.run(40);
+    expect(r.r(ADC + RDATAR)).toBe(code(1)); // a good calibration changes nothing in an ideal converter
+  });
+
+  it('a calibration with CALVOL = 00 (CTLR1 written without it) lowers every later result and warns; the next good one takes it back', () => {
+    const r = adc(1.65);
+    const convert = (): number => {
+      r.w(ADC + CTLR2, ADON | EXTSEL_SW | SWSTART);
+      r.run(40);
+      return r.r(ADC + RDATAR);
+    };
+    const calibrate = (ctlr1: number): void => {
+      r.w(ADC + CTLR1, ctlr1);
+      r.w(ADC + CTLR2, ADON | EXTSEL_SW | RSTCAL);
+      r.w(ADC + CTLR2, ADON | EXTSEL_SW | CAL);
+      r.run(100);
+    };
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW);
+    r.run(50);
+    calibrate(1 << 25);
+    expect(r.m.warnings.records.some((w) => w.id === 'W-ADC')).toBe(false);
+    calibrate(0);
+    expect(r.m.warnings.records.some((w) => w.id === 'W-ADC')).toBe(true);
+    expect(convert()).toBe(code(1.65) - 102); // 0.35 VDD instead of VDD / 4
+    r.w(ADC + CTLR2, 0);
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW);
+    r.run(50);
+    expect(convert()).toBe(code(1.65) - 102); // it survives ADON
+    calibrate(2 << 25);
+    expect(convert()).toBe(code(1.65));
   });
 
   it('continuous mode repeats the conversion; EOC and the interrupt (IRQ 29) follow flag ∧ EOCIE', () => {
@@ -145,6 +175,31 @@ describe('regular conversion (TRM 9.2)', () => {
     start(r2);
     r2.run(40);
     expect(r2.pk(ADC + STATR) & AWD).toBe(0);
+    // every guarded conversion decides the flag anew
+    r.w(ADC + WDHTR, 1023);
+    r.w(ADC + CTLR2, r.pk(ADC + CTLR2) | SWSTART);
+    r.run(40);
+    expect(r.pk(ADC + STATR) & (AWD | EOC)).toBe(EOC);
+  });
+
+  it('EOC comes at the end of the sequence, a start in it is lost, a write to RSQR3 starts it anew', () => {
+    const r = adc(1);
+    r.w(ADC + RSQR1, 2 << 20);
+    r.w(ADC + RSQR3, 2 | (2 << 5) | (3 << 10));
+    r.w(ADC + CTLR1, SCAN | (1 << 25));
+    start(r);
+    r.run(50);
+    expect(r.pk(ADC + STATR) & EOC).toBe(0);
+    r.w(ADC + CTLR2, r.pk(ADC + CTLR2) | SWSTART); // lost
+    expect(r.pk(ADC + CTLR2) & SWSTART).toBe(0);
+    r.w(ADC + RSQR3, 3 | (3 << 5) | (2 << 10)); // three conversions from here: 2 · (28 · 3 + 2) + 4
+    r.run(84);
+    expect(r.pk(ADC + STATR) & EOC).toBe(0);
+    r.run(12);
+    expect(r.pk(ADC + STATR) & EOC).toBe(EOC);
+    expect(r.r(ADC + RDATAR)).toBe(code(1));
+    r.run(200);
+    expect(r.pk(ADC + STATR) & EOC).toBe(0);
   });
 });
 
@@ -162,6 +217,24 @@ describe('injected group (TRM 9.2.2)', () => {
     expect(r.r(ADC + IDATAR1 + 8)).toBe(code(1.65) - 100);
     expect(r.r(ADC + IDATAR1 + 12)).toBe(code(3));
     expect(r.r(ADC + IDATAR1 + 0)).toBe(0); // PA2 (channel 0): not driven, floating → 0
+  });
+});
+
+describe('an injected start in a regular conversion (TRM 9.2.4)', () => {
+  it('aborts it; the regular conversion comes again after the group, and EOC is set with JEOC', () => {
+    const r = adc(2);
+    r.w(ADC + ISQR, 3 << 15); // PD2
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW | JEXTSEL_SW);
+    r.run(50);
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW | JEXTSEL_SW | SWSTART);
+    r.run(20);
+    r.w(ADC + CTLR2, ADON | EXTSEL_SW | JEXTSEL_SW | JSWSTART);
+    r.run(40);
+    expect(r.pk(ADC + STATR) & (EOC | JEOC)).toBe(EOC | JEOC);
+    expect(r.pk(ADC + RDATAR)).toBe(0);
+    expect(r.pk(ADC + IDATAR1)).toBe(code(3));
+    r.run(30);
+    expect(r.pk(ADC + RDATAR)).toBe(code(2));
   });
 });
 

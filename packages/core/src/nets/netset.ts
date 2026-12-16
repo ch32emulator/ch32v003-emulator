@@ -174,6 +174,12 @@ export class NetSet {
     return (this.read(net, t, index, seq) & 1) !== 0 ? vdd : 0;
   }
 
+  /** Is there an analog source on `net`? */
+  hasAnalog(net: Net): boolean {
+    for (const d of net.drivers) if ((d as { voltageAt?: unknown }).voltageAt !== undefined) return true;
+    return false;
+  }
+
   /** τ (HBCLK cycles) of the touch pad on `net` at board time `t` (`TouchPad`, the touch key unit of the ADC, A-055), null: no touch pad on the net. */
   touchTauCycles(net: Net, t: number): number | null {
     for (const d of net.drivers) {

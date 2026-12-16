@@ -16,6 +16,10 @@ import { Peripheral32 } from '../bus/peripheral';
 import type { ChipContext } from './context';
 import type { PeriphDesc } from '../chips/chip';
 import type { StateArchive } from '../snapshot/state';
+import type { Net } from '../nets/netset';
+import type { Exten } from './exten';
+import { PinSlot } from './pinwatch';
+import type { PinWatch } from './pinwatch';
 
 /** What the ADC needs to know about an operational amplifier: whether it is on, which pin carries its output and the output voltage. */
 export interface OpaSource {
@@ -210,13 +214,20 @@ export class Opa extends Peripheral32 implements OpaSource {
 
 /**
  * The OPA of the CH32V003 (TRM chapter 17: EXTEN_CTR OPA_EN bit 16, OPA_NSEL bit 17, OPA_PSEL bit 18; datasheet table 2-1: OPN0 = PA1, OPN1 = PD0, OPP0 = PA2, OPP1 = PD7, OPO = PD4): the same ideal amplifier
- * without the PGA: a follower when the output pin is wired to the negative input, otherwise open loop (A-057).
+ * without the PGA: a follower when the output pin is wired to the negative input, otherwise open loop (A-057). Its output drives PD4 in every input mode, so INDR, EXTI and the timers see it
+ * (measured, ADCPROBE opa.*): HIGH above half of VDD. With equal inputs the offset of the chip decides (one board 1, the other 0), here it is 0; the delay of 0.4 to 0.9 µs is not modelled.
+ *
+ * The inputs are watched like those of EXTI (`PinWatch`); the voltage of an analog source has no edges and is looked at when a run of the chip starts (`refresh`, as for the other comparators).
  */
 export class ExtenOpa implements OpaSource {
   constructor(
     private readonly ctx: ChipContext,
-    private readonly exten: { readonly value: number },
-  ) {}
+    private readonly exten: Exten,
+    private readonly watch: PinWatch,
+  ) {
+    exten.onChange = () => this.configure();
+    watch.onEdge[PinSlot.OPA_P] = watch.onEdge[PinSlot.OPA_N] = (_level, _cycle, timeNs) => this.drive(timeNs, timeNs);
+  }
 
   get opaEnabled(): boolean {
     return (this.exten.value & (1 << 16)) !== 0;
@@ -226,15 +237,45 @@ export class ExtenOpa implements OpaSource {
     return ['D', 4];
   }
 
+  private net(port: string, pin: number): Net {
+    return this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
+  }
+
+  private inputs(): { p: Net; n: Net; follower: boolean } {
+    const value = this.exten.value;
+    const p = (value & (1 << 18)) !== 0 ? this.net('D', 7) : this.net('A', 2);
+    const n = (value & (1 << 17)) !== 0 ? this.net('D', 0) : this.net('A', 1);
+    return { p, n, follower: this.net('D', 4) === n };
+  }
+
   outputVolts(t: number): number {
     if (!this.opaEnabled) return 0;
-    const value = this.exten.value;
-    const [pp, pn] = (value & (1 << 18)) !== 0 ? (['D', 7] as const) : (['A', 2] as const);
-    const [np, nn] = (value & (1 << 17)) !== 0 ? (['D', 0] as const) : (['A', 1] as const);
-    const volts = (port: string, pin: number): number => this.ctx.nets.analogVolts(this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`), t, this.ctx.vdd, this.ctx.index, this.ctx.netSeq.value);
-    const vp = volts(pp, pn);
-    const same = this.ctx.nets.pinNet(this.ctx.index, 'PD4') === this.ctx.nets.pinNet(this.ctx.index, `P${np}${nn}`);
-    const v = same ? vp : volts(np, nn) < vp ? this.ctx.vdd : 0;
+    const { p, n, follower } = this.inputs();
+    const volts = (net: Net): number => this.ctx.nets.analogVolts(net, t, this.ctx.vdd, this.ctx.index, this.ctx.netSeq.value);
+    const vp = volts(p);
+    const v = follower ? vp : volts(n) < vp ? this.ctx.vdd : 0;
     return v < 0 ? 0 : v > this.ctx.vdd ? this.ctx.vdd : v;
+  }
+
+  /** Put the level of the output at board time `t` on the pin; `timeNs`: the time of the change (undefined: the current access). */
+  private drive(t: number, timeNs?: number): void {
+    const level = !this.opaEnabled ? -1 : this.outputVolts(t) > this.ctx.vdd / 2 ? 1 : 0;
+    this.ctx.ports['D']!.setAnalogOut(4, level, timeNs);
+  }
+
+  /** EXTEN_CTR was written or reset. */
+  private configure(): void {
+    const on = this.opaEnabled;
+    const { p, n, follower } = this.inputs();
+    this.watch.watch(PinSlot.OPA_P, on ? p : null);
+    this.watch.watch(PinSlot.OPA_N, on && !follower ? n : null);
+    this.drive(this.ctx.keyTimeNs());
+  }
+
+  /** A run of the chip starts: analog inputs may have changed. */
+  refresh(t: number): void {
+    if (!this.opaEnabled) return;
+    const { p, n } = this.inputs();
+    if (this.ctx.nets.hasAnalog(p) || this.ctx.nets.hasAnalog(n)) this.drive(t);
   }
 }
