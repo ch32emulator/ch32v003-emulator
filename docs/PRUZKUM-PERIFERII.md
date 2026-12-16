@@ -26,7 +26,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | # | Periferie | Předpoklady | Ze zrušených úkolů | Stav |
 |---|---|---|---|---|
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
-| 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | soupis níže, čeká na zadavatele |
+| 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | soupis níže schválen 2026-12-16, měří se |
 | 2 | USART1 (na jedné desce: smyčka TX → RX na stejném pinu) | A-017, A-039 | U3 `USART_TX`, část `USART_SAMPLE`, `USART_IDLE` | |
 | 3 | ADC | A-024 | U2B `ADC` | |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
@@ -138,8 +138,8 @@ Sloupec **Emulátor** říká, co emulátor dělá dnes a podle čeho; **Jak** j
 |---|---|---|---|
 | I1 | Zastaví se časovač, když debugger zastaví jádro (`DBGMCU_CR`, TRM 10.3.11)? | celá deska stojí (A-011) | nepovinné: zastavení přes `minichlink`, porovnání `CNT` |
 
-### Otázky k soupisu
+### Rozhodnutí k soupisu (zadavatel 2026-12-16)
 
-- **P1 (break):** BKIN je ve všech mapováních na vyhrazeném PC1 nebo PC2. Navrhuji budit ho jen slabým pull-upem a pull-downem GPIO; to je bezpečné i po propojení desek (I2C pull-up 5,1 kΩ přetlačí vnitřní pull-down, nic nezkratuje). Jiné možnosti: měřit break jen na nepropojených deskách se silným výstupem; break neměřit.
-- **P2 (rozsah):** časovač je největší periferie. Navrhuji dvě sondy, `probe_tim_a` (A, B, C, H) a `probe_tim_b` (D, E, F, G), a jednu opravu emulátoru za obě. I1 nepovinně.
-- **P3 (desky):** měřit na obou deskách hned (každou sondu dvakrát), nebo nejdřív na A a desku B přidat až v závěrečném měření?
+- **P1 (break):** navrženo měřit na jedné desce bez propojení, BKIN (PC2) budit slabým pull-upem a pull-downem GPIO. Měřit **před** propojením desek: zapojení je i potom bezpečné, ale vnější pull-up 5,1 kΩ na PC1 a PC2 by vnitřní pull-down přetlačil a vstup by nešel stáhnout do 0. Slabý pull mění úroveň pomalu, takže polarita, příznaky a `MOE` se zjistí, přesné zpoždění v taktech od hrany BKIN ne; to zůstane v `ASSUMPTIONS.md` jako neměřené.
+- **P2 (rozsah):** schváleno. Dvě sondy, `probe_tim_a` (A, B, C, H) a `probe_tim_b` (D, E, F, G), jedna oprava emulátoru za obě. I1 nepovinně.
+- **P3 (desky):** schváleno. Každá sonda hned na obou deskách, na každé dva běhy.
