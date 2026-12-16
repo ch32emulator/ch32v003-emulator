@@ -4,15 +4,19 @@
 // computes nominally and never leave the documented ranges (A-028).
 import { Purpose, draw, drawRange } from '../random/draw';
 
-export const VARIATION_ITEMS = ['hsi', 'hse', 'pllStartup', 'hseStartup', 'irqLatency', 'inputSync', 'debugHost', 'ram'] as const;
+export const VARIATION_ITEMS = ['hsi', 'hse', 'lsi', 'pllStartup', 'hseStartup', 'irqLatency', 'inputSync', 'debugHost', 'ram'] as const;
 export type VariationItem = (typeof VARIATION_ITEMS)[number];
 
 /** Range of the HSI deviation, datasheet V1.1 table 3-11: 0…70 °C −1.2…+1.6 %, −40…85 °C ±2.2 % (A-028). */
 export type HsiRange = 'room' | 'full';
 export const HSI_DEVIATION_PPM: Readonly<Record<HsiRange, readonly [number, number]>> = { room: [-12_000, 16_000], full: [-22_000, 22_000] };
-/** PLL lock time: the datasheet gives none, estimate 20…200 µs around the nominal 100 µs (A-028, Q-005). */
+/** Frequency of the LSI of a chip: datasheet V1.1 table 3-12, 100 to 150 kHz (two chips measured: 116 and 121 kHz; P11 a). */
+export const LSI_RANGE_HZ: readonly [number, number] = [100_000, 150_000];
+/** Lock time of the PLL of the CH32V00x: the datasheet gives none, estimate 20…200 µs around the nominal 100 µs (A-028). */
 export const PLL_STARTUP_RANGE_NS: readonly [number, number] = [20_000, 200_000];
-/** HSE start-up: the datasheet gives 2 ms (table 3-10, tSU(HSE)); the model draws 0.5…2 ms at every switch-on (A-028, A-047). */
+/** The same of the CH32V003: both chips were ready 5 cycles of the HSI behind PLLON each time (Q-005, `pll.on*`); the range is what the resolution of that measurement leaves open. */
+export const PLL_STARTUP_RANGE_V003_NS: readonly [number, number] = [168, 208];
+/** HSE start-up: the datasheet gives 2 ms (table 3-10, tSU(HSE)); the model draws 0.5…2 ms at every switch-on, for the CH32V003 at least the 1.024 ms that the chip itself waits (A-028, A-047). */
 export const HSE_STARTUP_RANGE_NS: readonly [number, number] = [500_000, 2_000_000];
 /** Default tolerance of a crystal in ppm (`clock.hseTolerancePpm` of the chip): the HSE frequency is drawn within ±this (A-028, A-047). */
 export const HSE_TOLERANCE_PPM = 50;
@@ -50,6 +54,11 @@ export function drawHsiHz(seed: number, index: number, range: HsiRange, nominalH
   return nominalHz + Math.floor((nominalHz * ppm) / 1_000_000);
 }
 
+/** Actual LSI frequency of a chip (whole Hz) drawn once at power-on within the limits of the datasheet. */
+export function drawLsiHz(seed: number, index: number): number {
+  return drawRange(seed, index, Purpose.lsi, 0, LSI_RANGE_HZ[0], LSI_RANGE_HZ[1]);
+}
+
 /** Actual HSE frequency of a chip (whole Hz) drawn once at power-on: the crystal's tolerance around the nominal frequency. */
 export function drawHseHz(seed: number, index: number, tolerancePpm: number, nominalHz: number): number {
   const ppm = drawRange(seed, index, Purpose.hse, 0, -tolerancePpm, tolerancePpm);
@@ -75,15 +84,17 @@ export class ChipVariations {
   constructor(private readonly cfg: ChipVariationConfig) {}
 
   /** Lock time of the PLL for the switch-on at key `keyNs` (the key of the write of PLLON). */
-  pllStartupNs(keyNs: number, nominalNs: number): number {
+  pllStartupNs(keyNs: number, nominalNs: number, v00x = false): number {
     if (!this.cfg.pllStartup) return nominalNs;
-    return drawRange(this.cfg.seed, this.cfg.index, Purpose.pllStartup, keyNs, PLL_STARTUP_RANGE_NS[0], PLL_STARTUP_RANGE_NS[1]);
+    const [lo, hi] = v00x ? PLL_STARTUP_RANGE_NS : PLL_STARTUP_RANGE_V003_NS;
+    return drawRange(this.cfg.seed, this.cfg.index, Purpose.pllStartup, keyNs, lo, hi);
   }
 
-  /** Start-up time of the HSE for the switch-on at key `keyNs` (the key of the write of HSEON). */
-  hseStartupNs(keyNs: number, nominalNs: number): number {
+  /** Start-up time of the HSE for the switch-on at key `keyNs` (the key of the write of HSEON); `minNs`: what the chip waits for behind the first clock (CH32V003). */
+  hseStartupNs(keyNs: number, nominalNs: number, minNs = HSE_STARTUP_RANGE_NS[0]): number {
     if (!this.cfg.hseStartup) return nominalNs;
-    return drawRange(this.cfg.seed, this.cfg.index, Purpose.hseStartup, keyNs, HSE_STARTUP_RANGE_NS[0], Math.min(HSE_STARTUP_RANGE_NS[1], nominalNs));
+    const lo = Math.max(HSE_STARTUP_RANGE_NS[0], minNs);
+    return drawRange(this.cfg.seed, this.cfg.index, Purpose.hseStartup, keyNs, lo, Math.max(lo, Math.min(HSE_STARTUP_RANGE_NS[1], nominalNs)));
   }
 
   /** Extra cycles (−tol … +tol) of an entry into an interrupt taken before the instruction with key `keyNs`. */

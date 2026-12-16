@@ -2,6 +2,7 @@
 // the timing of the transfers (instruction model: 1 cycle, calibrated: the table) and snapshots.
 import { describe, expect, it } from 'vitest';
 import { defaultTimingTable } from '../src/timing';
+import { CpuState } from '../src/cpu/cpu';
 import { Machine } from '../src/machine';
 import { RCC, makeRig } from './helpers/rig';
 
@@ -32,6 +33,38 @@ describe('registers (TRM 8.3)', () => {
     const m = new Machine({ timing: { model: 'instruction' } });
     m.bus.read(DMA, 4);
     expect(m.warnings.records.some((x) => x.id === 'W-CLK')).toBe(true);
+  });
+});
+
+describe('sleep (measured on the CH32V003, RCCPROBE sramen.sleep)', () => {
+  const asleep = (part?: string): ReturnType<typeof makeRig> => {
+    const r = makeRig(part !== undefined ? { part } : {});
+    r.w(RCC + 0x14, 5);
+    r.m.bus.writeFlashDirect(0, Uint8Array.of(0x73, 0, 0x50, 0x10, 0x6f, 0, 0, 0)); // wfi; j .
+    r.w(0xe000ed10, 1 << 3); // WFITOWFE
+    r.w(ch(2, PADDR), SRAM + 0x100);
+    r.w(ch(2, MADDR), SRAM + 0x200);
+    r.w(ch(2, CNTR), 10);
+    r.w(ch(2, CFGR), PINC | MINC | EN);
+    r.run(20);
+    expect(r.m.cpu.state).toBe(CpuState.SLEEP);
+    return r;
+  };
+  it('the DMA stands while the core sleeps: of several requests the last one is served behind the wake-up; the CH32V00x transfers in the sleep (not measured)', () => {
+    const r = asleep();
+    for (let i = 0; i < 4; i++) { r.m.dma.request(1, 1); r.run(10); }
+    expect(r.pk(ch(2, CNTR))).toBe(10);
+    expect(r.board.warnings().some((w) => w.id === 'W-DMA-SLEEP')).toBe(true);
+    r.m.pfic.signalEvent();
+    r.run(1000);
+    expect(r.m.cpu.state).toBe(CpuState.RUNNING);
+    expect(r.pk(ch(2, CNTR))).toBe(9);
+    r.m.dma.request(1, 1);
+    r.run(10);
+    expect(r.pk(ch(2, CNTR))).toBe(8);
+    const x = asleep('CH32V006K8U7');
+    for (let i = 0; i < 4; i++) { x.m.dma.request(1, 1); x.run(10); }
+    expect(x.pk(ch(2, CNTR))).toBe(6);
   });
 });
 

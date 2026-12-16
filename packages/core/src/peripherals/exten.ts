@@ -1,24 +1,34 @@
-// EXTEN (extended configuration register at 0x40023800): stored only. ch32fun sets
-// EXTEN_PLL_HSI_PRE during SystemInit on some variants (ch32fun.c:2164). Its effect on
-// the PLL input is not modelled (the PLL input is always the 24 MHz HSI or the HSE).
+// EXTEN (extended configuration register at 0x40023800, TRM chapter 17). CH32V003 as measured (docs/RCC.md, `exten`): 0x40 (LKUPEN) after a reset, the program can write the bits of the
+// amplifier, LKUPEN and LDOTRIM (the last one by the TRM, not tried), bits 0 to 5, 11 to 14 and 19 to 31 read 0. Bit 15 is not in the TRM: once set it stays set behind every reset until
+// the power goes off, and the bits of the amplifier cannot be written any more (calibration/2026-12-16/probe-rcc-exten15.log, W-EXTEN).
+// CH32V00x: stored only. ch32fun sets EXTEN_PLL_HSI_PRE during SystemInit on some variants (ch32fun.c:2164); its effect on the PLL input is not modelled.
 import { Peripheral32 } from '../bus/peripheral';
 import type { StateArchive } from '../snapshot/state';
 import type { PeriphDesc } from '../chips/chip';
+
+const LKUPEN = 1 << 6;
+const LDOTRIM = 1 << 10;
+const LOCK = 1 << 15;
+const OPA = 7 << 16;
 
 export class Exten extends Peripheral32 {
   readonly name: string;
   readonly base: number;
   readonly size: number;
 
-  /** Reset value: 0 on the CH32V003 (as measured by the SDK users, A-053), 0x40 on the CH32V00x (LKUPEN, RM CH32V00x chapter 20, ch32x00xhw.h:2842). */
-  private readonly resetValue: number;
+  /** LKUPEN = 1 after a reset: measured on the CH32V003 (the TRM says 0xA00), RM CH32V00x chapter 20, ch32x00xhw.h:2842. */
+  private readonly resetValue = 0x40;
+  private readonly v00x: boolean;
 
-  constructor(def: PeriphDesc) {
+  constructor(
+    def: PeriphDesc,
+    private readonly warn: (id: string, message: string) => void = () => {},
+  ) {
     super();
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
-    this.resetValue = def.variant === 'v00x' ? 0x40 : 0;
+    this.v00x = def.variant === 'v00x';
     this.ctr = this.resetValue;
   }
 
@@ -37,11 +47,20 @@ export class Exten extends Peripheral32 {
   }
   write32(off: number, v: number): void {
     if (off !== 0) return;
-    this.ctr = v | 0;
+    if (this.v00x) this.ctr = v | 0;
+    else {
+      const locked = (this.ctr & LOCK) !== 0;
+      if (!locked && (v & LOCK) !== 0) this.warn('W-EXTEN', 'bit 15 of EXTEN_CTR is not in the manual: it stays set until the power goes off and locks the bits of the amplifier');
+      this.ctr = (v & (LDOTRIM | LKUPEN)) | (locked ? this.ctr & (OPA | LOCK) : v & (OPA | LOCK));
+    }
     this.onChange?.();
   }
+  powerOn(): void {
+    this.ctr = 0;
+    this.reset();
+  }
   reset(): void {
-    this.ctr = this.resetValue;
+    this.ctr = this.resetValue | (this.v00x ? 0 : this.ctr & LOCK);
     this.onChange?.();
   }
   visitState(a: StateArchive): void {

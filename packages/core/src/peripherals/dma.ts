@@ -19,6 +19,10 @@
 // - A pulse request (timer, ADC, USART) waits until a transfer serves it, one per channel, also when the channel is off; the peripheral reset of the
 //   peripheral that made it drops it (`dropRequests`).
 //
+// SLEEP of the CH32V003 as measured on two chips (`RCCPROBE sramen.sleep` of firmware/probe_rcc_a, docs/RCC.md): while the core sleeps (`wfi`, WFE) the DMA transfers nothing, whatever its source or
+// target is and whatever RCC_AHBPCENR.SRAMEN says. Of the requests of 2 ms only the last one is left when the core wakes up. The manual lets the peripherals run on in the sleep (TRM 2.3).
+// The CH32V00x (variant `v00x`, not measured) transfers in the sleep as before.
+//
 // Limitation (A-026): a DMA read of a peripheral register whose value depends on the history of a net that another chip has not yet written (GPIOx_INDR)
 // cannot wait for that chip: the value of the history that is there is used (the CPU would wait with `needSync`).
 import { BusStatus } from '../bus/bus';
@@ -72,6 +76,8 @@ export class Dma extends Peripheral32 {
   readonly levels: Array<Array<() => boolean>>;
   /** Number of channels. */
   private readonly n: number;
+  /** The controller stands while the core sleeps. */
+  private readonly sleeps: boolean;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -93,6 +99,7 @@ export class Dma extends Peripheral32 {
     this.curN = zeros();
     this.pending = zeros();
     this.high = zeros();
+    this.sleeps = def.variant !== 'v00x';
     this.levels = Array.from({ length: n }, () => []);
     ctx.sched.setHandler(EventKind.DMA_RUN, (cycle) => this.run(cycle));
   }
@@ -135,12 +142,26 @@ export class Dma extends Peripheral32 {
     const s = this.ctx.sched;
     s.cancel(EventKind.DMA_RUN);
     if (!this.anyReady()) return;
+    if (this.asleep()) {
+      this.ctx.warn('W-DMA-SLEEP', 'a DMA request while the core sleeps: the DMA of this chip stands until the core wakes up (docs/RCC.md)');
+      return;
+    }
     const t = Math.max(this.busyUntil, from);
     s.schedule(t, EventKind.DMA_RUN);
   }
 
+  private asleep(): boolean {
+    return this.sleeps && this.ctx.cpu.state === CpuState.SLEEP;
+  }
+
+  /** The core woke up: the requests that wait are served. */
+  onWake(): void {
+    this.arm();
+  }
+
   /** One transfer of the ready channel with the highest priority (PL, then the lower number). */
   private run(cycle: number): void {
+    if (this.asleep()) return; // the core fell asleep before the transfer
     let best = -1;
     let bestPl = -1;
     for (let ch = 0; ch < this.n; ch++) {

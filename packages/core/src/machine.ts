@@ -37,7 +37,7 @@ import { FlashRegs } from './peripherals/flashreg';
 import { Pfic } from './peripherals/pfic';
 import { Rcc } from './peripherals/rcc';
 import type { ClockConfig } from './peripherals/rcc';
-import { SysTick } from './peripherals/systick';
+import { SysTick, SysTickV00x } from './peripherals/systick';
 import { Usart } from './peripherals/usart';
 import { I2c } from './peripherals/i2c';
 import { Pwr } from './peripherals/pwr';
@@ -145,8 +145,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC. */
-export const MACHINE_STATE_VERSION = 8;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC, version 7 that of the GPIO, AFIO and EXTI, version 8 that of the RCC and the SysTick. */
+export const MACHINE_STATE_VERSION = 9;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -204,7 +204,7 @@ export class Machine {
   readonly timingInfo: TimingInfo | null;
   readonly rcc: Rcc;
   readonly flashRegs: FlashRegs;
-  readonly systick: SysTick;
+  readonly systick: SysTick | SysTickV00x;
   readonly pfic: Pfic;
   readonly debugmod: DebugModule;
   readonly esig: Esig;
@@ -375,7 +375,7 @@ export class Machine {
     const one = <T extends Unit>(type: string, make: (def: PeriphDesc) => T): T => build(type, make)[0]!;
     const { ctx } = this;
     this.pfic = one('pfic', (d) => new Pfic(ctx, d));
-    this.systick = one('systick', (d) => new SysTick(ctx, d, this.pfic));
+    this.systick = one('systick', (d): SysTick | SysTickV00x => (d.variant === 'v00x' ? new SysTickV00x(ctx, d, this.pfic) : new SysTick(ctx, d, this.pfic)));
     this.rcc = one('rcc', (d) => new Rcc(ctx, d, clock));
     this.optionBytes = one('optionbytes', (d) => new OptionBytes(d, config.optionBytes));
     this.flashRegs = one('flash', (d) => new FlashRegs(ctx, d, this.optionBytes));
@@ -400,9 +400,10 @@ export class Machine {
     this.dma = one('dma', (d) => new Dma(ctx, this.pfic, d));
     this.pinWatch = new PinWatch(ctx);
     this.adc = one('adc', (d): Adc | AdcV00x => (d.variant === 'v00x' ? new AdcV00x(ctx, this.pfic, d, () => this.rcc.cfgr0Value) : new Adc(ctx, this.pfic, this.afio, this.pinWatch, d, () => this.rcc.cfgr0Value)));
-    this.iwdg = one('iwdg', (d) => new Iwdg(ctx, d));
+    this.iwdg = one('iwdg', (d) => new Iwdg(ctx, d, clock.lsiHz));
     this.iwdg.onStart = () => this.rcc.forceLsi();
     this.rcc.pfic = this.pfic;
+    this.rcc.onStop = () => this.stopClock();
     this.pwr = one('pwr', (d) => new Pwr(ctx, d, this.pfic, this.exti, this.rcc, this.flashRegs, () => this.runningPeripherals()));
     this.mco = new Mco(ctx, this.rcc);
     this.lsi = new LsiSignal(ctx, this.rcc);
@@ -412,7 +413,7 @@ export class Machine {
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
     this.debugmod.onOutput = (cycle, bytes) => this.onDebugOutput?.(this.time.timeOf(cycle), bytes);
-    this.exten = one('exten', (d) => new Exten(d));
+    this.exten = one('exten', (d) => new Exten(d, ctx.warn));
     // the OPA: a block of its own (CH32V005 / 006 / 007) or bits of EXTEN_CTR (CH32V003, `params.opa` of EXTEN in the description)
     this.opa = chip.peripherals.some((d) => d.type === 'opa')
       ? one('opa', (d) => new Opa(ctx, d, d.params['cmp1'] === 1))
@@ -477,7 +478,7 @@ export class Machine {
     const having = <K extends keyof Hooks>(hook: K, types: readonly string[]): Array<Pick<Hooks, K>> =>
       types.flatMap((type) => units.filter((u) => u.def.type === type).map((u) => u.p as unknown as Pick<Hooks, K>).filter((p) => p[hook] !== undefined));
     this.onClock = [...having('onClockChange', ['exti', 'iwdg', 'wwdg', 'usart', 'i2c', 'spi', 'pwr', 'tim']), this.pinWatch];
-    const onReturn = having('onInterruptReturn', ['exti', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc', 'wwdg']);
+    const onReturn = having('onInterruptReturn', ['exti', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc', 'wwdg', 'systick', 'rcc']);
     const receivers = having('settle', ['exti', 'usart', 'i2c', 'spi', 'tim']) as unknown as Receiver[];
     const named: readonly unknown[] = [this.exti, this.usart, this.i2c, this.spi, this.tim1, this.tim2];
     this.moreReceivers = receivers.filter((u) => !named.includes(u));
@@ -490,7 +491,11 @@ export class Machine {
       this.pfic.onInterruptTaken(n);
       if (n === this.systick.swIrq) this.systick.onSwiTaken();
     };
-    this.pfic.onPendingCleared = (n) => this.exti.onInterruptReturn(n);
+    this.pfic.onPendingCleared = (n) => {
+      this.exti.onInterruptReturn(n);
+      this.systick.onPendingCleared(n);
+      this.rcc.onInterruptReturn(n);
+    };
     this.cpu.mretHook = (n) => {
       const sleep = this.pfic.onMret(n);
       if (n >= 0) for (const u of onReturn) u.onInterruptReturn(n);
@@ -518,6 +523,7 @@ export class Machine {
     if (grid !== null) this.cpu.planWake = () => (this.cpu.cycles - this.cpu.sleepSince < grid.hang ? -1 : this.scheduleWake(this.wakeTimeNs(grid)));
     this.cpu.hangHook = () =>
       this.ctx.warn('W-SLEEP-HANG', 'the interrupt came exactly while the core was falling asleep: the chip hangs and only a reset (a watchdog) helps; see docs/PROGRAMATOR.md');
+    this.cpu.wakeHook = () => this.dma.onWake();
     this.sched.setHandler(EventKind.CPU_WAKE, () => { this.cpu.wakeNow = true; });
     this.cpu.recomputeHook = () => this.pfic.recompute();
 
@@ -686,7 +692,10 @@ export class Machine {
     this.sched.reset();
     this.cpu.reset();
     this.pfic.reset();
-    this.systick.reset();
+    // CNT and CMP of the SysTick have no defined value after power-on either (RCCPROBE val.first)
+    const pattern = (key: number): number => (mode.mode === 'fill' ? (mode.byte & 0xff) * 0x01010101 : mode.mode === 'random' ? draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.reg, key) : 0);
+    this.systick.powerOn(pattern(0x108), pattern(0x110));
+    this.exten.powerOn();
     this.flashRegs.powerOn();
     this.resetPeripherals(() => this.rcc.powerOn(this.flashRegs.powerOnViaBootLoader));
     this.afterReset('power');
@@ -728,6 +737,22 @@ export class Machine {
     this.afterReset(source);
   }
 
+  /**
+   * The clock of the chip stops (P12 a in docs/PRUZKUM-PERIFERII.md): the core sleeps for ever and no event of a peripheral runs any more, only the IWDG goes on with the LSI. The outputs
+   * keep their levels. `resetChip` ends it.
+   */
+  private stopClock(): void {
+    this.settleReceivers(this.timeNs); // the same state of the receivers however the run is sliced
+    this.sched.reset();
+    this.systick.freeze();
+    this.cpu.hung = true;
+    this.cpu.state = CpuState.SLEEP;
+    this.cpu.sleepSince = this.cpu.cycles;
+    this.cpu.stopAt = -1; // the store that stopped the clock is the last instruction
+    this.sched.only = [EventKind.IWDG_EXPIRE, EventKind.CHIP_RESET];
+    this.iwdg.onClockChange();
+  }
+
   /** Names of the peripherals that run now (for the standby warning: in hardware their clocks stop, in the model they go on, A-046). */
   private runningPeripherals(): string[] {
     return RUNNING_BIT.flatMap(([type, offset, mask]) =>
@@ -759,15 +784,7 @@ export class Machine {
 
   /** Board-independent run until `limitCycle` (ZADANI.md §5.12). */
   runUntil(limitCycle: number): RunResult {
-    this.exti.onRunStart();
-    this.usart.onRunStart();
-    this.i2c.onRunStart();
-    this.spi.onRunStart();
-    this.tim1.onRunStart();
-    this.tim2.onRunStart();
-    this.pinWatch.onRunStart();
-    for (const u of this.moreReceivers) u.onRunStart();
-    if (this.opa !== null) this.opa.refresh(this.timeNs); // the comparators follow the analog inputs that change at batch boundaries
+    if (!this.rcc.stopped) this.startReceivers();
     try {
       const r = this.cpu.runUntil(limitCycle);
       switch (r) {
@@ -782,6 +799,18 @@ export class Machine {
       if (e instanceof TimeRangeError) return { reason: 'timeRange', message: e.message };
       throw e;
     }
+  }
+
+  private startReceivers(): void {
+    this.exti.onRunStart();
+    this.usart.onRunStart();
+    this.i2c.onRunStart();
+    this.spi.onRunStart();
+    this.tim1.onRunStart();
+    this.tim2.onRunStart();
+    this.pinWatch.onRunStart();
+    for (const u of this.moreReceivers) u.onRunStart();
+    if (this.opa !== null) this.opa.refresh(this.timeNs); // the comparators follow the analog inputs that change at batch boundaries
   }
 
   /**
@@ -832,6 +861,10 @@ export class Machine {
 
   /** Bring the receivers to the canonical state at a cut `(toNs, …)` of the board (see `Exti.settle`). */
   settle(toNs: number): void {
+    if (!this.rcc.stopped) this.settleReceivers(toNs);
+  }
+
+  private settleReceivers(toNs: number): void {
     this.exti.settle(toNs);
     this.usart.settle(toNs);
     this.i2c.settle(toNs);
@@ -844,6 +877,7 @@ export class Machine {
 
   /** Time of the look the chip still owes at a change of a watched net that is already recorded (Infinity: none). */
   unscannedNs(): number {
+    if (this.rcc.stopped) return Infinity; // the receivers have no clock
     let t = Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.spi.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs(), this.pinWatch.unscannedNs());
     for (const u of this.moreReceivers) t = Math.min(t, u.unscannedNs());
     return t;
@@ -861,6 +895,7 @@ export class Machine {
 
   /** The nets this chip reacts to without a CPU read, with their semantic lookahead (§6.4 pravidlo 2). */
   sensitiveInputs(): readonly SensitiveInput[] {
+    if (this.rcc.stopped) return [];
     const out = [...this.exti.sensitiveInputs(), ...this.usart.sensitiveInputs(), ...this.i2c.sensitiveInputs(), ...this.spi.sensitiveInputs(), ...this.tim1.sensitiveInputs(), ...this.tim2.sensitiveInputs(), ...this.pinWatch.sensitiveInputs()];
     for (const u of this.moreReceivers) out.push(...u.sensitiveInputs());
     return out;
@@ -927,8 +962,9 @@ export class Machine {
         if (cpu.stallStart > 0) continue;
       } else if (wasAsleep && cpu.state === CpuState.SLEEP && cpu.pc === pc0) {
         continue; // idled without executing anything: look again
-      } else if (cpu.irqEntries !== entries && cpu.pc === cpu.irqEntryPc) {
-        // an interrupt entry used up the budget: the first instruction of the handler belongs to this step (A-033)
+      }
+      if (cpu.irqEntries !== entries && cpu.pc === cpu.irqEntryPc) {
+        // an interrupt entry used up the budget (also behind an instruction that had waited for its fetch): the first instruction of the handler belongs to this step (A-033)
         entries = cpu.irqEntries;
         continue;
       }

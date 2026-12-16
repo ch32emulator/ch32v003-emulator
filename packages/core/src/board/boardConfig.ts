@@ -148,6 +148,9 @@ export function parseBoardJson(data: unknown): BoardSpec {
           if (typeof v !== 'boolean') throw new BoardConfigError(`chip "${id}": clock.hseAvailable must be true or false`);
         } else if (key === 'hseTolerancePpm') {
           if (typeof v !== 'number' || !(v >= 0 && v <= 10_000)) throw new BoardConfigError(`chip "${id}": clock.hseTolerancePpm must be between 0 and 10000`);
+        } else if (key === 'lsiHz') {
+          // the limits of the datasheet (table 3-12) with some room for a test beyond them
+          if (typeof v !== 'number' || !Number.isInteger(v) || v < 50_000 || v > 300_000) throw new BoardConfigError(`chip "${id}": clock.lsiHz must be a whole number between 50000 and 300000`);
         } else if (['hsiHz', 'hseHz', 'hsiStartupNs', 'hseStartupNs', 'pllStartupNs', 'lsiStartupNs'].includes(key)) {
           // frequencies are whole Hz (§6.2); start-up times whole nanoseconds
           if (typeof v !== 'number' || !Number.isInteger(v) || v <= 0 || v > 1e12) throw new BoardConfigError(`chip "${id}": clock.${key} must be a positive whole number`);

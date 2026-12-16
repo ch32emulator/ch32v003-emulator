@@ -1,5 +1,5 @@
 // MCO: the clock output on PC4 (TRM 3.3.5.4, RCC_CFGR0.MCO[2:0]; ZADANI.md §8.6, M14, A-047). MCO = 100 SYSCLK, 101 HSI, 110 HSE, 111 PLL output (doubled input); the pin must be an
-// alternate-function push-pull output (the examples `mco_clock_output` and `hsitrim` configure PC4 so). The signal has a 50 % duty cycle and tens of MHz: it is NOT made of events
+// alternate-function push-pull output (the examples `mco_clock_output` and `hsitrim` configure PC4 so; measured: no other mode shows it, the port clock is not needed, `mco.mode`, `mco.clocks`). The signal has a 50 % duty cycle and tens of MHz: it is NOT made of events
 // (that would be 96 million per second) but is a pure function of board time, like the waveform generator: `ClockDriver` keeps the list of SEGMENTS (start time, frequency, 0 = silent),
 // the level at a time follows from the edge times `E(k) = start + ceil(k · 0.5 s / f)`; the first half period is high. A segment starts whenever the frequency or the use of the pin
 // changes (the source, the clock behind it, the pin configuration). The extraction of the edges of a net for the UI (`forEachChange`) is limited to `MAX_EDGES` per call (A-047).
@@ -148,9 +148,12 @@ export class ClockDriver implements NetDriver {
   }
 }
 
+const NONE = -1;
+
 export class Mco {
   private driver: ClockDriver | null = null;
-  private lastHz = -1;
+  /** What the pin shows: a frequency in Hz, 0 = the level 0 (a source that has no clock), NONE = the MCO does not drive it. */
+  private out = NONE;
   private readonly port: PortName;
   private readonly pin: number;
   private net: Net | null = null;
@@ -172,23 +175,26 @@ export class Mco {
   /** The selection, the clock or the pin changed: a new segment when the output frequency changed. */
   refresh(): void {
     const port = this.ctx.ports[this.port];
+    const ready = this.pinReady();
     // another output on the pin that is 1 covers the clock: they are ORed (PA af.pc4.*)
-    const hz = this.pinReady() && !port.afHoldsHigh(this.pin) ? this.rcc.mcoHz() : 0;
-    if (hz === this.lastHz) return;
-    this.lastHz = hz;
+    const hz = ready && !port.afHoldsHigh(this.pin) ? this.rcc.mcoHz() : 0;
+    // CH32V003: a chosen source without a clock holds the pin at 0, 0xx leaves it alone (mco.code, mco.off)
+    const out = hz > 0 ? hz : ready && !port.v00x && this.rcc.mcoSource !== 0 ? 0 : NONE;
+    if (out === this.out) return;
+    this.out = out;
     if (this.driver === null) {
-      if (hz === 0) return;
+      if (out === NONE) return;
       this.net = this.ctx.nets.pinNet(this.ctx.index, `P${this.port}${this.pin}`);
       this.driver = new ClockDriver(this.ctx, this.ctx.index);
       this.ctx.nets.attach(this.net, this.driver);
     }
     this.driver.setHz(hz);
     // the pin owns the output while the MCO is on: no warning, no idle level of a timer on it (the clock has a driver of its own)
-    port.setAfLevel(this.pin, hz === 0 ? -1 : port.v00x ? AF_HIGH_Z : AF_CLOCK, undefined, AfSource.MCO);
+    port.setAfLevel(this.pin, out === NONE ? -1 : out === 0 ? 0 : port.v00x ? AF_HIGH_Z : AF_CLOCK, undefined, AfSource.MCO);
   }
 
   reset(): void {
-    this.lastHz = -1;
+    this.out = NONE;
     if (this.driver !== null) {
       const t = this.ctx.keyTimeNs();
       const segs = this.driver.segments;
@@ -200,6 +206,7 @@ export class Mco {
   }
 
   visitState(a: StateArchive): void {
+    this.out = a.num('out', this.out);
     const attached = a.bool('attached', this.driver !== null);
     const flat = a.list('segments', a.loading || this.driver === null ? [] : this.driver.segments.flatMap((s) => [s.t0, s.seq, s.hz]));
     if (!a.loading) return;
@@ -212,6 +219,5 @@ export class Mco {
       this.driver.segments = [];
       for (let i = 0; i < flat.length; i += 3) this.driver.segments.push({ t0: flat[i]!, seq: flat[i + 1]!, hz: flat[i + 2]! });
     }
-    this.lastHz = this.driver !== null && this.driver.segments.length > 0 ? this.driver.segments[this.driver.segments.length - 1]!.hz : -1;
   }
 }

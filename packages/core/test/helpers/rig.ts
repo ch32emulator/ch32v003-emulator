@@ -19,9 +19,9 @@ export interface Rig {
   now(): number;
 }
 
-export function makeRig(o: { components?: ComponentSpec[]; nets?: BoardConfig['nets']; chips?: number; vdd?: number; seed?: number } = {}): Rig {
+export function makeRig(o: { components?: ComponentSpec[]; nets?: BoardConfig['nets']; chips?: number; vdd?: number; seed?: number; part?: string } = {}): Rig {
   const board = new Board({
-    chips: Array.from({ length: o.chips ?? 1 }, (_, i) => ({ chipId: `chip${i}`, timing: { model: 'instruction' as const }, ramInit: { mode: 'zero' as const }, clock: { hsiHz: 20_000_000 }, ...(o.vdd ? { vdd: o.vdd } : {}) })),
+    chips: Array.from({ length: o.chips ?? 1 }, (_, i) => ({ chipId: `chip${i}`, timing: { model: 'instruction' as const }, ramInit: { mode: 'zero' as const }, clock: { hsiHz: 20_000_000 }, ...(o.vdd ? { vdd: o.vdd } : {}), ...(o.part !== undefined ? { part: o.part } : {}) })),
     components: o.components ?? [],
     nets: o.nets ?? [],
   });

@@ -2,16 +2,14 @@
 // Like the MCO it is not made of events: its edges follow from the time at which the LSI was switched on (`ClockDriver`). It lies on a net of its own, which no pin and no other chip
 // can reach and which is not in the list of the nets of the board.
 //
-// Measured on two chips (docs/GPIO.md, firmware/probe_gpio_a lsi.*, val.lsi.*): 116.6 and 122.0 kHz, duty cycle 50 %; the emulator has the typical 128 kHz of the datasheet
-// (table 3-12) like the IWDG and the auto-wakeup.
+// Measured on two chips (docs/GPIO.md, firmware/probe_gpio_a lsi.*, val.lsi.*; docs/RCC.md): about 116 and 121 kHz, duty cycle 50 %. The frequency of a chip is `clock.lsiHz` of its
+// configuration (P11 a): typically 128 kHz (datasheet table 3-12), the variation mode draws 100 to 150 kHz. The IWDG and the auto-wakeup count the same clock.
 import { Net } from '../nets/netset';
 import type { StateArchive, Stateful } from '../snapshot/state';
 import type { ChipContext } from './context';
 import { ClockDriver } from './mco';
 import type { Rcc } from './rcc';
 
-/** Typical frequency of the LSI (datasheet table 3-12, TRM 3.3.3). */
-export const LSI_HZ = 128_000;
 /** Id of the net of the LSI: none of the nets of a board. */
 const LSI_NET = 0x7fff_ffff;
 
@@ -30,7 +28,7 @@ export class LsiSignal implements Stateful {
 
   /** The LSI started or stopped: LSIRDY. */
   refresh(): void {
-    this.driver.setHz(this.rcc.lsiReady ? LSI_HZ : 0);
+    this.driver.setHz(this.rcc.lsiReady ? this.rcc.clock.lsiHz : 0);
   }
 
   visitState(a: StateArchive): void {

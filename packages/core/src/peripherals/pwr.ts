@@ -10,13 +10,12 @@
 // wake-up sources differ: `Cpu.standby` lets only EXTI and the AWU wake the core, pending interrupts of other peripherals wait. The clock of a peripheral that is running is reported
 // with `W-PWR-STANDBY` (A-046).
 //
-// AWU (TRM 2.3.4, 2.4.3–2.4.5): a 6-bit counter counts the LSI (128 kHz) divided by the prescaler (AWUPSC: 0000, 0001 off = 1; 0010 = 2 … 1101 = 4096, 1110 = 0x2800, 1111 = 0xF000) from
+// AWU (TRM 2.3.4, 2.4.3–2.4.5): a 6-bit counter counts the LSI (`clock.lsiHz`, nominal 128 kHz) divided by the prescaler (AWUPSC: 0000, 0001 off = 1; 0010 = 2 … 1101 = 4096, 1110 = 0x2800, 1111 = 0xF000) from
 // AWUEN = 1; it generates the AWU event when it equals the window AWUWR and runs on (period 64 counts). First event after (AWUWR + 1) counts, then every 64 (A-046). The event wakes the
 // standby directly and is an edge of EXTI line 9. The LSI must be on (RCC_RSTSCKR.LSION): without it nothing counts (warning).
 //
 // PVD (TRM 2.2.2): with PVDE = 1 the comparator watches VDD (`ChipContext.vdd`, set by the board configuration or `Machine.setVdd`) against the threshold PLS (table below: rising / falling);
 // PWR_CSR.PVD0 = 1 when VDD is below; every change of the output is an edge of EXTI line 8 (rising: VDD fell below the threshold).
-import { LSI_HZ } from './lsi';
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
@@ -124,7 +123,7 @@ export class Pwr extends Peripheral32 {
   }
 
   private tickNs(): number {
-    return (this.awuDivider() * 1e9) / LSI_HZ;
+    return (this.awuDivider() * 1e9) / this.rcc.clock.lsiHz;
   }
 
   /** (Re)start the counter at the current time: the next event comes after (window + 1) counts. */
@@ -140,7 +139,7 @@ export class Pwr extends Peripheral32 {
       return;
     }
     this.awuStartNs = this.ctx.keyTimeNs();
-    this.awuNextNs = this.awuStartNs + (((this.awuwr & 0x3f) + 1) * this.awuDivider() * 1e9) / LSI_HZ;
+    this.awuNextNs = this.awuStartNs + (((this.awuwr & 0x3f) + 1) * this.awuDivider() * 1e9) / this.rcc.clock.lsiHz;
     this.awuPlan();
   }
 

@@ -156,6 +156,8 @@ export class Cpu {
    * an event for it, or −1 when the request hangs the core. null: the core wakes at once.
    */
   planWake: (() => number) | null = null;
+  /** The core runs again behind a sleep (the DMA of the CH32V003 goes on). */
+  wakeHook: (() => void) | null = null;
   /** The core hung (a warning of the machine). */
   hangHook: (() => void) | null = null;
   /**
@@ -339,6 +341,7 @@ export class Cpu {
             this.standbyWake = false;
           }
           this.cycles += this.timing.irqWakeCycles;
+          this.wakeHook?.();
         } else {
           const next = this.sched.nextCycle;
           const target = next < limit ? next : limit;

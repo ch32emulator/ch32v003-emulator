@@ -44,7 +44,7 @@ import { fingerprint } from '../util/hash';
 import { SESSION_FORMAT, SESSION_FORMAT_VERSION, SessionError, checkSession } from '../snapshot/session';
 import type { SessionChip, SessionFile } from '../snapshot/session';
 import { sha256Hex } from '../util/sha256';
-import { HSE_TOLERANCE_PPM, drawHseHz, drawHsiHz, resolveVariations } from './variations';
+import { HSE_TOLERANCE_PPM, drawHseHz, drawLsiHz, drawHsiHz, resolveVariations } from './variations';
 import type { ResolvedVariations, VariationsSpec } from './variations';
 import type { ProfileName } from './profiles';
 import { utf8Encode } from '../util/utf8';
@@ -97,6 +97,9 @@ export interface DrawnValues {
   readonly chipId: string;
   readonly hsiHz: number;
   readonly hsiDeviationPpm: number;
+  /** Frequency of the LSI (P11 a): drawn, from the configuration, or the typical 128 kHz. */
+  readonly lsiHz: number;
+  readonly lsiDeviationPpm: number;
   /** HSE of the chip in Hz when the variation of the crystal is on (§6.8, M14); absent otherwise. */
   readonly hseHz?: number;
   readonly hseDeviationPpm?: number;
@@ -322,6 +325,9 @@ export class Board {
       const hseTol = c.clock?.hseTolerancePpm ?? HSE_TOLERANCE_PPM;
       const hseDrawn = this.variations.items.hse && c.clock?.hseAvailable === true;
       if (hseDrawn) chip = { ...chip, clock: { ...chip.clock, hseHz: drawHseHz(this.seed, index, hseTol, hseNominal) } };
+      // LSI of the chip: drawn once at power-on unless the configuration fixes it (P11 a)
+      const lsiNominal = parts[index]!.chip.clock.lsiHz;
+      if (this.variations.items.lsi && c.clock?.lsiHz === undefined) chip = { ...chip, clock: { ...chip.clock, lsiHz: drawLsiHz(this.seed, index) } };
       const machine = new Machine({ ...applyProfile(this.profile, chip, this.seed, this.variations), index, seed: this.seed, chipId: chipIds[index]! }, { nets: this.nets });
       const hsiHz = machine.rcc.clock.hsiHz;
       const hseHz = machine.rcc.clock.hseHz;
@@ -329,6 +335,8 @@ export class Board {
         chipId: chipIds[index]!,
         hsiHz,
         hsiDeviationPpm: Math.round(((hsiHz - nominal) * 1e6) / nominal),
+        lsiHz: machine.rcc.clock.lsiHz,
+        lsiDeviationPpm: Math.round(((machine.rcc.clock.lsiHz - lsiNominal) * 1e6) / lsiNominal),
         ...(hseDrawn ? { hseHz, hseDeviationPpm: Math.round(((hseHz - hseNominal) * 1e6) / hseNominal) } : {}),
         ramSeed: machine.config.ramSeed ?? 0,
       });
@@ -929,7 +937,7 @@ export class Board {
   /** The values the variation mode drew, as text lines for the log of the UI (§6.8). */
   drawnLines(): string[] {
     const hz = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    return this.drawn.map((d) => `${d.chipId}: HSI ${hz(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${(d.hsiDeviationPpm / 10_000).toFixed(2)} %)${d.hseHz !== undefined ? `, HSE ${hz(d.hseHz)} Hz (${d.hseDeviationPpm! >= 0 ? '+' : ''}${d.hseDeviationPpm} ppm)` : ''}, RAM pattern seed ${d.ramSeed}`);
+    return this.drawn.map((d) => `${d.chipId}: HSI ${hz(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${(d.hsiDeviationPpm / 10_000).toFixed(2)} %), LSI ${hz(d.lsiHz)} Hz (${d.lsiDeviationPpm >= 0 ? '+' : ''}${(d.lsiDeviationPpm / 10_000).toFixed(1)} %)${d.hseHz !== undefined ? `, HSE ${hz(d.hseHz)} Hz (${d.hseDeviationPpm! >= 0 ? '+' : ''}${d.hseDeviationPpm} ppm)` : ''}, RAM pattern seed ${d.ramSeed}`);
   }
 
   /** The nets with their members (`chip.PD5`, `component.terminal`), for the board view and the logic analyzer. */

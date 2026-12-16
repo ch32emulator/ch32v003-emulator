@@ -135,7 +135,7 @@
       "key": "systick",
       "base": "0xe000f000",
       "size": 32,
-      "variant": "v003",
+      "variant": "v00x",
       "irq": {
         "MATCH": "SysTick",
         "SW": "Software"
@@ -1414,7 +1414,7 @@
       "key": "dma",
       "base": "0x40020000",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "irq": {
         "CH1": "DMA1_Channel1",
         "CH2": "DMA1_Channel2",
@@ -1718,8 +1718,9 @@
     "hsiStartupNs": 8000,
     "hseStartupNs": 2000000,
     "pllStartupNs": 100000,
+    "lsiHz": 128000,
     "lsiStartupNs": 100000,
-    "ref": "datasheet 3.3.6 (tSU(HSI) 3-8 us, tSU(LSI) 30-100 us, tSU(HSE) 1.5 ms typical, up to 2 ms); PLL start-up: estimate, A-028; HSE tolerance: typical crystal, A-028"
+    "ref": "datasheet 3.3.6 (tSU(HSI) 3-8 us, tSU(LSI) 30-100 us, fLSI 128 kHz typical, tSU(HSE) 1.5 ms typical, up to 2 ms); PLL start-up: estimate, A-028; HSE tolerance: typical crystal, A-028"
   },
   "timingTable": "ch32v00x",
   "electrical": {

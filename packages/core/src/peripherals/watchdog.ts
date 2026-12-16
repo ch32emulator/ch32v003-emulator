@@ -1,15 +1,14 @@
 // IWDG (TRM chapter 14) and WWDG (chapter 15); ZADANI.md §8.6, A-011.
 //
 // IWDG (APB1, 0x40003000): CTLR (key register) +0: 0x5555 opens the write access to PSCR and RLDR, 0xAAAA reloads the counter, 0xCCCC starts the watchdog; PSCR +4 (3 bits, divider
-// 4 · 2^PR, PR = 7 acts like 6: /256), RLDR +8 (12 bits), STATR +0xC (PVU 0, RVU 1: an update of PSCR / RLDR is under way, they clear after 3 LSI cycles). The clock is the LSI (128 kHz,
-// nominal, TRM 3.2.3), independent of HCLK. The counter is not ticked: the expiry time is a point of board time `deadlineNs = reload time + (RLDR + 1) · 4 · 2^PR / 128 kHz` and one event
+// 4 · 2^PR, PR = 7 acts like 6: /256), RLDR +8 (12 bits), STATR +0xC (PVU 0, RVU 1: an update of PSCR / RLDR is under way, they clear after 3 LSI cycles). The clock is the LSI (`clock.lsiHz`,
+// nominal 128 kHz, TRM 3.2.3), independent of HCLK. The counter is not ticked: the expiry time is a point of board time `deadlineNs = reload time + (RLDR + 1) · 4 · 2^PR / LSI` and one event
 // of the chip scheduler resets the chip then (SYSRESET with the IWDGRSTF flag, A-027: SRAM survives). Because board time stands while the board is stopped (A-011) the watchdog stands with
 // it; a change of HCLK moves the event to the cycle of the same instant. The watchdog cannot be stopped once started (only a reset does).
 //
 // WWDG (APB1, 0x40002C00): CTLR +0 (T[6:0] counter, WDGA 7), CFGR +4 (W[6:0] window, WDGTB[8:7], EWI 9), STATR +8 (EWIF 0). The counter decrements every 4096 · 2^WDGTB cycles of
 // PCLK1 (= HCLK) and is a function of the cycle counter (T at the cycle `base`); the chip is reset when T[6] falls (the counter goes from 0x40 to 0x3F) while WDGA is set, or when CTLR is
 // written with WDGA set while the counter is still above the window (T[6:0] > W: refreshed too early). The early wake-up interrupt (EWI, IRQ 16) is requested when the counter reaches 0x40.
-import { LSI_HZ } from './lsi';
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
@@ -39,6 +38,8 @@ export class Iwdg extends Peripheral32 {
   constructor(
     private readonly ctx: ChipContext,
     def: PeriphDesc,
+    /** Frequency of the LSI of the chip (`clock.lsiHz`). */
+    private readonly lsiHz: number,
   ) {
     super();
     this.name = def.name;
@@ -53,9 +54,9 @@ export class Iwdg extends Peripheral32 {
     return 4 << Math.min(this.pscr & 7, 6);
   }
 
-  /** Timeout of one full count in ns: (RLDR + 1) · divider / 128 kHz. */
+  /** Timeout of one full count in ns: (RLDR + 1) · divider / LSI. */
   timeoutNs(): number {
-    return Math.round(((this.rldr + 1) * this.divider() * 1e9) / LSI_HZ);
+    return Math.round(((this.rldr + 1) * this.divider() * 1e9) / this.lsiHz);
   }
 
   get active(): boolean {
@@ -131,7 +132,7 @@ export class Iwdg extends Peripheral32 {
   private update(flag: number): void {
     this.statr |= flag;
     this.ctx.sched.cancel(EventKind.IWDG_UPD);
-    this.ctx.sched.schedule(this.ctx.cycleAfterNs(Math.round((3 * 1e9) / LSI_HZ)), EventKind.IWDG_UPD);
+    this.ctx.sched.schedule(this.ctx.cycleAfterNs(Math.round((3 * 1e9) / this.lsiHz)), EventKind.IWDG_UPD);
   }
 
   reset(): void {

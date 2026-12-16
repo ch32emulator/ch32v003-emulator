@@ -62,7 +62,11 @@ export class Scheduler {
     return this.n;
   }
 
+  /** The clock of the chip stands: only events of these kinds are taken (null: all). `reset` ends it. */
+  only: readonly number[] | null = null;
+
   schedule(cycle: number, kind: number, targetId = 0, payload = 0): void {
+    if (this.only !== null && !this.only.includes(kind)) return;
     if (this.n === this.cap) this.grow();
     let i = this.n++;
     this.cycleA[i] = cycle;
@@ -137,6 +141,7 @@ export class Scheduler {
   }
 
   reset(): void {
+    this.only = null;
     this.n = 0;
     this.seq = 0;
     this.nextCycle = Infinity;
@@ -145,6 +150,8 @@ export class Scheduler {
   /** The queue as it lies in the heap: cycles, orders, kinds, targets and payloads of the events, one list each. */
   visitState(a: StateArchive): void {
     this.seq = a.num('seq', this.seq);
+    const only = a.list('only', this.only === null ? [] : [...this.only]);
+    if (a.loading) this.only = only.length === 0 ? null : only;
     const n = this.n;
     const cycle = a.head('cycle', this.cycleA, n);
     const order = a.head('order', this.orderA, n);

@@ -55,6 +55,7 @@ describe('standby (TRM 2.3.3)', () => {
     r.w(RCC, r.pk(RCC) | (1 << 24)); // PLLON
     r.run(200 * US);
     r.w(RCC + 4, 2);
+    r.run(1000); // SWS follows two cycles later
     expect(r.pk(RCC + 4) & 0xc).toBe(0x8); // SWS = PLL
     expect(r.m.rcc.hclkHz()).toBe(40_000_000);
     r.w(EXTI + 4, 1 << 3); // EVENR line 3

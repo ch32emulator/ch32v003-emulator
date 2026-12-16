@@ -35,6 +35,7 @@ describe('board.json with several chips', () => {
     ['two chips on the same GDB port', { chips: [{ id: 'a', gdbPort: 4000 }, { id: 'b', gdbPort: 4000 }] }, /same GDB port 4000/],
     ['an explicit port that collides with the default of another chip', { chips: [{ id: 'a' }, { id: 'b', gdbPort: 3333 }] }, /same GDB port 3333/],
     ['a clock that is not a whole number of Hz', { chips: [{ id: 'a', clock: { hsiHz: 24_000_000.5 } }] }, /clock.hsiHz must be a positive whole number/],
+    ['an LSI far outside the datasheet', { chips: [{ id: 'a', clock: { lsiHz: 32_768 } }] }, /clock.lsiHz must be a whole number between 50000 and 300000/],
     ['an unknown clock setting', { chips: [{ id: 'a', clock: { turbo: 1 } }] }, /unknown clock setting "turbo"/],
     ['a bad RAM pattern', { chips: [{ id: 'a', ramInit: { mode: 'sparkle' } }] }, /ramInit must be/],
     ['a wrong format version', { formatVersion: 3, chips: chips(1) }, /unsupported formatVersion 3/],

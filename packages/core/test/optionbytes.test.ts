@@ -248,14 +248,15 @@ describe('write and read protection (TRM 16.2.2, 16.5.4, A-045)', () => {
 describe('the settings of USER: IWDG_SW, START_MODE', () => {
   it('IWDG_SW = 0: the independent watchdog starts by itself at every reset and forces the LSI on; the chip is reset after (RLDR + 1) · 4 / 128 kHz = 128 ms', () => {
     const c = chip({ user: 0x1e });
-    expect(c.pk(RCC + 0x24) & 1).toBe(1); // LSION is forced
     c.run(100 * MS);
+    expect(c.pk(RCC + 0x24) & 3).toBe(2); // LSIRDY: the oscillator is forced on; LSION shows only what the program wrote (measured, RCCPROBE hold.rstsckr)
     expect(c.m.resetCounts['watchdog']).toBe(0);
     c.run(60 * MS);
     expect(c.m.resetCounts['watchdog']).toBeGreaterThanOrEqual(1);
     expect(c.pk(RCC + 0x24) & (1 << 29)).toBe(1 << 29); // IWDGRSTF
     c.w(RCC + 0x24, 0); // the LSI cannot be turned off while the IWDG runs
-    expect(c.pk(RCC + 0x24) & 1).toBe(1);
+    c.run(MS);
+    expect(c.pk(RCC + 0x24) & 2).toBe(2);
     const d = chip(); // the default: IWDG_SW = 1, the watchdog is started by the software only
     d.run(200 * MS);
     expect(d.m.resetCounts['watchdog']).toBe(0);

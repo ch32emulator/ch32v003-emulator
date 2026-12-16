@@ -128,4 +128,6 @@ export const EventKind = {
   PFIC_VISIBLE: 39,
   /** `PinWatch` (triggers of the ADC from a pin, inputs of the OPA): look at the history of the watched nets up to now (like EXTI_PLAN). */
   PIN_PLAN: 40,
+  /** RCC of the CH32V003: the reset of the PWR stops the clock of the chip (docs/RCC.md). */
+  RCC_STOP: 41,
 } as const;

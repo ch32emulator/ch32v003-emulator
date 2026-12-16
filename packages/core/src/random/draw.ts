@@ -28,6 +28,7 @@ export const Purpose = {
   uid: 10,
   /** What the debug registers read without a programmer (A-019). */
   debugRegs: 11,
+  lsi: 12,
 } as const;
 export type PurposeId = (typeof Purpose)[keyof typeof Purpose];
 

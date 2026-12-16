@@ -65,6 +65,7 @@ export interface ClockDefaults {
   readonly hsiStartupNs: number;
   readonly hseStartupNs: number;
   readonly pllStartupNs: number;
+  readonly lsiHz: number;
   readonly lsiStartupNs: number;
 }
 
@@ -309,7 +310,7 @@ export function validateChip(data: unknown): ChipDesc {
   });
   for (const p of ports.keys()) if (!peripherals.some((x) => x.type === 'gpio' && x.name === `GPIO${p}`)) throw new ChipDescError(`port ${p} has no GPIO peripheral`);
 
-  const ck = obj(d['clock'], 'clock', 'hsiHz hseHz hseTolerancePpm hsiStartupNs hseStartupNs pllStartupNs lsiStartupNs ref');
+  const ck = obj(d['clock'], 'clock', 'hsiHz hseHz hseTolerancePpm hsiStartupNs hseStartupNs pllStartupNs lsiHz lsiStartupNs ref');
   const { ref: ckRef, ...clock } = ck;
   str(ckRef, 'clock.ref');
   const el = obj(d['electrical'], 'electrical', 'vddMin vddMax inputMax fiveVoltTolerant ref');

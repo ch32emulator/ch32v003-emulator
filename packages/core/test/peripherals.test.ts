@@ -14,12 +14,12 @@ const STK = 0xe000f000;
 const mk = (cfg = {}) => new Machine({ timing: { model: 'instruction' }, ...cfg });
 
 describe('RCC (ZADANI.md §8.1, TRM chapter 3)', () => {
-  it('reset values: CTLR 0x0000xx83, CFGR0, AHBPCENR 0x14, RSTSCKR 0x10000000 (the boot loader ran first)', () => {
+  it('reset values: CTLR 0x0000xx83, CFGR0, AHBPCENR 4, RSTSCKR 0x10000000 (the boot loader ran first)', () => {
     const m = mk();
     expect(r32(m, RCC) & 0xff).toBe(0x83);
     expect(r32(m, RCC) >>> 16).toBe(0);
     expect(r32(m, RCC + 0x04)).toBe(0x20);
-    expect(r32(m, RCC + 0x14)).toBe(0x14);
+    expect(r32(m, RCC + 0x14)).toBe(4); // measured, the TRM says 0x14 (Q-034)
     expect(r32(m, RCC + 0x24) >>> 0).toBe(0x10000000);
     const direct = new Machine({ optionBytes: { user: 0xd5 } }); // START_MODE = 0: straight into the user flash
     expect(r32(direct, RCC + 0x24) >>> 0).toBe(0x0c000000);
@@ -35,19 +35,115 @@ describe('RCC (ZADANI.md §8.1, TRM chapter 3)', () => {
     }
   });
 
-  it('PLLRDY follows PLLON after the PLL start-up time (not at once); SW is copied to SWS only when the source is ready', () => {
+  it('PLLRDY follows PLLON after the PLL start-up time (not at once); SWS follows SW only when the source is ready, then by itself', () => {
     const m = mk({ clock: { pllStartupNs: 100_000 } });
     w32(m, RCC + 4, 0);
     w32(m, RCC, r32(m, RCC) | (1 << 24)); // PLLON
     expect(r32(m, RCC) & (1 << 25)).toBe(0);
-    // switching to the PLL before it is ready does not happen
+    // switching to the PLL before it is ready waits for it (RCCPROBE sw.early)
     w32(m, RCC + 4, 2);
+    advance(m, 10);
     expect((r32(m, RCC + 4) >>> 2) & 3).toBe(0);
+    expect(m.rcc.hclkHz()).toBe(24_000_000);
     expect(m.warnings.records.some((w) => w.id === 'W-RCC-SW')).toBe(true);
     advance(m, 2_400 + 24); // 100 µs at 24 MHz
     expect(r32(m, RCC) & (1 << 25)).not.toBe(0);
-    w32(m, RCC + 4, 2);
-    expect((r32(m, RCC + 4) >>> 2) & 3).toBe(2); // now it switches (SWS = PLL)
+    expect((r32(m, RCC + 4) >>> 2) & 3).toBe(2); // SWS = PLL without another write
+    expect(m.rcc.hclkHz()).toBe(48_000_000);
+    w32(m, RCC + 4, 3); // SW = 3 does not exist: nothing changes (sw.3-pll)
+    expect(r32(m, RCC + 4)).toBe(0xa);
+    w32(m, RCC + 4, 0);
+    expect((r32(m, RCC + 4) >>> 2) & 3).toBe(2); // the read right behind the write still shows the old source (sw.down.sws)
+    advance(m, 3);
+    expect((r32(m, RCC + 4) >>> 2) & 3).toBe(0);
+  });
+
+  it('the PLL of the CH32V003 is ready 5 cycles of the HSI behind PLLON, read two cycles of HCLK later (RCCPROBE pll.on*); the CH32V00x keeps the estimate of 100 µs', () => {
+    const m = mk();
+    w32(m, RCC + 4, 0);
+    w32(m, RCC, r32(m, RCC) | (1 << 24));
+    advance(m, 6);
+    expect(r32(m, RCC) & (1 << 25)).toBe(0);
+    advance(m, 1);
+    expect(r32(m, RCC) & (1 << 25)).not.toBe(0);
+    const x = mk({ part: 'CH32V006K8U7' });
+    w32(x, RCC + 4, 0);
+    w32(x, RCC, r32(x, RCC) | (1 << 24));
+    advance(x, 2_300);
+    expect(r32(x, RCC) & (1 << 25)).toBe(0);
+    advance(x, 200);
+    expect(r32(x, RCC) & (1 << 25)).not.toBe(0);
+  });
+
+  it('the ready flags are kept only when their interrupt is enabled at that moment; the interrupt 19 is a level', () => {
+    const m = mk();
+    w32(m, RCC + 4, 0);
+    w32(m, RCC, r32(m, RCC) | (1 << 24));
+    advance(m, 20);
+    w32(m, RCC + 8, 1 << 12); // PLLRDYIE comes too late (flag.ie)
+    expect(r32(m, RCC + 8)).toBe(1 << 12);
+    expect(m.pfic.isPending(19)).toBe(false);
+    w32(m, RCC, r32(m, RCC) & ~(1 << 24));
+    w32(m, RCC, r32(m, RCC) | (1 << 24));
+    advance(m, 20);
+    expect(r32(m, RCC + 8)).toBe((1 << 12) | (1 << 4));
+    expect(m.pfic.isPending(19)).toBe(true);
+    w32(m, PFIC + 0x280, 1 << 19); // IPRR: the flag stands, so it is pending again (flag.pend)
+    expect(m.pfic.isPending(19)).toBe(true);
+    w32(m, RCC + 8, (1 << 12) | (1 << 20)); // PLLRDYC
+    expect(r32(m, RCC + 8)).toBe(1 << 12);
+    expect(m.pfic.isPending(19)).toBe(true); // once pending it stays so
+    w32(m, PFIC + 0x280, 1 << 19);
+    expect(m.pfic.isPending(19)).toBe(false);
+  });
+
+  it('RMVF keeps its value until a reset; a reset keeps CNT and CMP of the SysTick and clears CTLR and SR (RCCPROBE rmvf, reset.*)', () => {
+    const m = mk();
+    w32(m, RCC + 0x24, 1 << 24);
+    expect(r32(m, RCC + 0x24)).toBe(1 << 24);
+    w32(m, STK + 0x10, 1234);
+    w32(m, STK, 5);
+    advance(m, 100);
+    m.resetChip('software');
+    expect(r32(m, RCC + 0x24) >>> 0).toBe(0x10000000);
+    expect(r32(m, STK)).toBe(0);
+    expect(r32(m, STK + 8)).toBe(99);
+    expect(r32(m, STK + 0x10)).toBe(1234);
+    const power = new Machine({ timing: { model: 'instruction' }, ramInit: { mode: 'random' } });
+    expect(r32(power, STK + 8)).not.toBe(0); // no defined value after power-on (val.first)
+  });
+
+  it('RCC_APB1PRSTR.PWRRST stops the clock of the chip: core, SysTick and timers stand until the watchdog resets it (RCCPROBE pwrrst.*, P12 a)', () => {
+    const m = mk();
+    m.bus.writeFlashDirect(0, Uint8Array.of(0x6f, 0, 0, 0)); // j .
+    w32(m, RCC + 0x1c, 1); // TIM2
+    w32(m, 0x4000_002c, 0xffff);
+    w32(m, 0x4000_0000, 1);
+    w32(m, STK, 5);
+    w32(m, RCC + 0x10, 1 << 28);
+    m.runUntilNs(m.timeNs + 250); // 2 cycles of 8 MHz
+    w32(m, RCC + 0x10, 0); // in time
+    m.runUntilNs(m.timeNs + 100_000);
+    expect(m.rcc.stopped).toBe(false);
+    w32(m, 0x4000_3000, 0x5555);
+    w32(m, 0x4000_3008, 99); // 100 · 4 / 128 kHz = 3.1 ms
+    w32(m, 0x4000_3000, 0xcccc);
+    w32(m, RCC + 0x10, 1 << 28);
+    m.runUntilNs(m.timeNs + 10_000);
+    expect(m.rcc.stopped).toBe(true);
+    expect(m.warnings.records.some((x) => x.id === 'W-RCC-STOP')).toBe(true);
+    const cnt = r32(m, STK + 8);
+    const t = m.timeNs;
+    m.runUntilNs(t + 2_000_000);
+    expect(r32(m, STK + 8)).toBe(cnt);
+    const copy = mk();
+    copy.loadState(m.saveState(-1));
+    for (const x of [m, copy]) {
+      x.runUntilNs(t + 2_000_000 + 2_000_000);
+      expect(x.rcc.stopped).toBe(false);
+      expect(x.resetCounts['watchdog']).toBe(1);
+      expect(r32(x, RCC + 0x24) >>> 29).toBe(1); // IWDGRSTF
+    }
   });
 
   it('PLL lock time is a real-time delay: it does not stretch when HCLK changes', () => {
@@ -61,6 +157,7 @@ describe('RCC (ZADANI.md §8.1, TRM chapter 3)', () => {
     expect(r32(m, RCC) & (1 << 25)).not.toBe(0);
     expect(m.timeNs - t0).toBeGreaterThanOrEqual(100_000);
     w32(m, RCC + 4, 2); // switch to PLL: 48 MHz
+    advance(m, 3);
     expect((r32(m, RCC + 4) >>> 2) & 3).toBe(2);
     expect(m.rcc.hclkHz()).toBe(48_000_000);
     expect(m.time.freqHz).toBe(48_000_000);
@@ -85,6 +182,7 @@ describe('RCC (ZADANI.md §8.1, TRM chapter 3)', () => {
     expect(r32(off, RCC) & (1 << 17)).toBe(0);
     const on = mk({ clock: { hseAvailable: true, hseStartupNs: 2_000_000, hseHz: 12_000_000 } });
     w32(on, RCC + 4, 0); // 24 MHz so that 2 ms = 48000 cycles
+    w32(on, RCC + 8, 1 << 11); // HSERDYIE
     w32(on, RCC, r32(on, RCC) | (1 << 16));
     advance(on, 47_000);
     expect(r32(on, RCC) & (1 << 17)).toBe(0);
@@ -262,31 +360,38 @@ describe('PFIC (QingKe V2 manual chapter 3)', () => {
   });
 });
 
-describe('SysTick (TRM 6.5.4, ZADANI.md §8.1)', () => {
-  it('CNT is derived from the cycle counter: HCLK/8 and HCLK, start/stop, write CNT', () => {
+describe('SysTick (TRM 6.5.4, ZADANI.md §8.1), as measured (RCCPROBE stk.*, div8.*, irq.*)', () => {
+  it('CNT is derived from the cycle counter: a store counts from the next cycle on; HCLK/8 has a prescaler that runs freely', () => {
     const m = mk();
-    w32(m, STK + 0, 1); // STE, HCLK/8
-    advance(m, 80);
-    expect(r32(m, STK + 8)).toBe(10);
-    w32(m, STK + 0, 1 | 4); // STE | STCLK: HCLK
+    w32(m, STK + 0, 5); // STE | STCLK: HCLK
+    advance(m, 1);
+    expect(r32(m, STK + 8)).toBe(0);
     advance(m, 33);
-    expect(r32(m, STK + 8)).toBe(10 + 33);
+    expect(r32(m, STK + 8)).toBe(33);
     w32(m, STK + 8, 1000);
     advance(m, 5);
-    expect(r32(m, STK + 8)).toBe(1005);
-    w32(m, STK + 0, 0); // stop
+    expect(r32(m, STK + 8)).toBe(1004);
+    w32(m, STK + 0, 0); // the tick of this cycle still counts (stk.stop)
     advance(m, 500);
     expect(r32(m, STK + 8)).toBe(1005);
-    w32(m, STK + 0, 5);
+    w32(m, STK + 8, 0);
+    advance(m, 8 - (m.cpu.cycles % 8) + 2); // 2 cycles behind a tick of the prescaler
+    w32(m, STK + 0, 1);
+    advance(m, 8 + 5);
+    expect(r32(m, STK + 8)).toBe(1); // the first tick of the prescaler behind the start
+    w32(m, STK + 0x10, 500); // no store moves the prescaler
     advance(m, 1);
-    expect(r32(m, STK + 8)).toBe(1006);
+    expect(r32(m, STK + 8)).toBe(2);
+    advance(m, 80);
+    expect(r32(m, STK + 8)).toBe(12);
   });
 
-  it('CNTIF is set when CNT reaches CMP, cleared by writing 0 (RW0), and the counter keeps counting without STRE', () => {
+  it('CNTIF is set by the tick that finds CNT = CMP, so it is read one cycle later; writing 0 clears it, also in the cycle of that tick; the counter keeps counting without STRE', () => {
     const m = mk();
     w32(m, STK + 0x10, 100);
     w32(m, STK + 0, 5);
-    advance(m, 99);
+    advance(m, 101);
+    expect(r32(m, STK + 8)).toBe(100);
     expect(r32(m, STK + 4)).toBe(0);
     advance(m, 1);
     expect(r32(m, STK + 4)).toBe(1);
@@ -295,23 +400,69 @@ describe('SysTick (TRM 6.5.4, ZADANI.md §8.1)', () => {
     w32(m, STK + 4, 0);
     expect(r32(m, STK + 4)).toBe(0);
     advance(m, 50);
-    expect(r32(m, STK + 8)).toBe(150);
+    expect(r32(m, STK + 8)).toBe(151);
+    expect(r32(m, STK + 4)).toBe(0);
+    w32(m, STK + 0x10, 200);
+    advance(m, 1);
+    advance(m, 200 - r32(m, STK + 8));
+    expect(r32(m, STK + 8)).toBe(200);
+    w32(m, STK + 4, 0); // the store wins (stk.clear)
+    advance(m, 3);
     expect(r32(m, STK + 4)).toBe(0);
   });
 
-  it('STRE: the counter restarts from 0 after reaching CMP (period CMP + 1 ticks); the interrupt is pending when STIE', () => {
+  it('STRE: the period is CMP + 1 ticks, also for CMP = 0; a start with CNT = CMP sets CNTIF at once; CNT above CMP counts on to 2^32', () => {
     const m = mk();
     w32(m, PFIC + 0x100, 1 << Irq.SYSTICK);
     w32(m, STK + 0x10, 9);
     w32(m, STK + 0, 1 | 2 | 4 | 8); // STE | STIE | STCLK | STRE
-    advance(m, 9);
-    expect(r32(m, STK + 4)).toBe(1);
+    advance(m, 10);
+    expect(r32(m, STK + 8)).toBe(9);
     expect(m.cpu.irqPending).toBe(true);
-    w32(m, STK + 4, 0);
     advance(m, 1);
+    expect(r32(m, STK + 4)).toBe(1);
     expect(r32(m, STK + 8)).toBe(0); // restarted
+    w32(m, STK + 4, 0);
     advance(m, 9);
+    expect(r32(m, STK + 4)).toBe(0);
+    advance(m, 1);
     expect(r32(m, STK + 4)).toBe(1); // 10 ticks after the first match
+    const z = mk();
+    w32(z, STK, 0xd); // CNT = CMP = 0
+    advance(z, 2);
+    expect(r32(z, STK + 4)).toBe(1);
+    expect(r32(z, STK + 8)).toBe(0);
+    w32(z, STK + 4, 0);
+    advance(z, 2);
+    expect(r32(z, STK + 4)).toBe(1);
+    const a = mk();
+    w32(a, STK + 0x10, 5);
+    w32(a, STK + 8, 0xffff_fffa);
+    w32(a, STK, 0xd);
+    advance(a, 12);
+    expect(r32(a, STK + 8)).toBe(5);
+    advance(a, 1);
+    expect(r32(a, STK + 8)).toBe(0);
+  });
+
+  it('the interrupt 12 is a level: STIE set behind the match requests it, a handler that keeps CNTIF is entered again, IPRR does not help, clearing CNTIF leaves it pending', () => {
+    const m = mk();
+    w32(m, STK + 0x10, 10);
+    w32(m, STK, 5);
+    advance(m, 20);
+    expect(m.pfic.isPending(Irq.SYSTICK)).toBe(false);
+    w32(m, STK, 7);
+    expect(m.pfic.isPending(Irq.SYSTICK)).toBe(true);
+    w32(m, PFIC + 0x280, 1 << Irq.SYSTICK);
+    expect(m.pfic.isPending(Irq.SYSTICK)).toBe(true);
+    m.pfic.onInterruptTaken(Irq.SYSTICK);
+    expect(m.pfic.isPending(Irq.SYSTICK)).toBe(false);
+    m.cpu.mretHook!(Irq.SYSTICK);
+    expect(m.pfic.isPending(Irq.SYSTICK)).toBe(true);
+    w32(m, STK + 4, 0);
+    expect(m.pfic.isPending(Irq.SYSTICK)).toBe(true);
+    w32(m, PFIC + 0x280, 1 << Irq.SYSTICK);
+    expect(m.pfic.isPending(Irq.SYSTICK)).toBe(false);
   });
 
   it('events fire at the exact cycle also when CNT is rewritten', () => {
@@ -319,37 +470,53 @@ describe('SysTick (TRM 6.5.4, ZADANI.md §8.1)', () => {
     w32(m, STK + 0x10, 50);
     w32(m, STK + 0, 5);
     w32(m, STK + 8, 40); // 10 ticks to go
-    advance(m, 9);
+    advance(m, 11);
     expect(r32(m, STK + 4)).toBe(0);
     advance(m, 1);
     expect(r32(m, STK + 4)).toBe(1);
   });
 
-  it('save/load: a restored SysTick matches at the same cycle', () => {
+  it('save/load: a restored SysTick matches at the same cycle, also in the cycle between the event and the flag', () => {
     const a = mk();
     w32(a, STK + 0x10, 1000);
     w32(a, STK + 0, 5);
     advance(a, 400);
     const snap = a.saveState();
-    advance(a, 599);
+    advance(a, 601);
     expect(r32(a, STK + 4)).toBe(0);
+    const between = a.saveState();
     const b = mk();
     b.loadState(snap);
-    advance(b, 599);
+    advance(b, 601);
     expect(r32(b, STK + 4)).toBe(0);
-    advance(b, 1);
-    advance(a, 1);
-    expect(r32(a, STK + 4)).toBe(1);
-    expect(r32(b, STK + 4)).toBe(1);
+    const c = mk();
+    c.loadState(between);
+    for (const m of [a, b, c]) {
+      advance(m, 1);
+      expect(r32(m, STK + 4)).toBe(1);
+    }
   });
 
-  it('8/16-bit accesses to SysTick registers', () => {
+  it('bytes and half words can be read, a write of them does nothing (warning); the CH32V00x keeps the former model', () => {
     const m = mk();
     w32(m, STK + 0x10, 0x11223344);
     expect(m.bus.read(STK + 0x10, 1)).toBe(0x44);
     expect(m.bus.read(STK + 0x12, 2)).toBe(0x1122);
     m.bus.write(STK + 0x11, 1, 0xaa);
-    expect(r32(m, STK + 0x10) >>> 0).toBe(0x1122aa44);
+    m.bus.write(STK + 0x12, 2, 0xaa);
+    expect(r32(m, STK + 0x10) >>> 0).toBe(0x11223344);
+    expect(m.warnings.records.some((w) => w.id === 'W-SYSTICK')).toBe(true);
+    const x = mk({ part: 'CH32V006K8U7' });
+    w32(x, STK + 0x10, 0x11223344);
+    x.bus.write(STK + 0x11, 1, 0xaa);
+    expect(r32(x, STK + 0x10) >>> 0).toBe(0x1122aa44);
+    w32(x, STK + 0x10, 100);
+    w32(x, STK, 5);
+    advance(x, 100);
+    expect(r32(x, STK + 8)).toBe(100);
+    expect(r32(x, STK + 4)).toBe(1);
+    x.resetChip('software');
+    expect(r32(x, STK + 8)).toBe(0);
   });
 });
 

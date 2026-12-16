@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Board } from '../src/board/board';
 import type { BoardConfig } from '../src/board/board';
-import { HSI_DEVIATION_PPM, PLL_STARTUP_RANGE_NS, drawHsiHz, resolveVariations } from '../src/board/variations';
+import { HSI_DEVIATION_PPM, LSI_RANGE_HZ, PLL_STARTUP_RANGE_NS, PLL_STARTUP_RANGE_V003_NS, drawHsiHz, drawLsiHz, resolveVariations } from '../src/board/variations';
 import { Machine } from '../src/machine';
 import { PING_NETS, fingerprint, multiBoard } from './helpers/multi';
 import { firmware } from './helpers/machine';
@@ -17,7 +17,7 @@ function pingBoard(seed: number, extra: Partial<BoardConfig> = {}): ReturnType<t
 
 describe('profiles (§6.8)', () => {
   it('dev: no variations, RAM pattern of seed 0; standalone: variations on, RAM pattern of the board seed', () => {
-    expect(resolveVariations(false).items).toEqual({ hsi: false, hse: false, pllStartup: false, hseStartup: false, irqLatency: false, inputSync: false, debugHost: false, ram: false });
+    expect(resolveVariations(false).items).toEqual({ hsi: false, hse: false, lsi: false, pllStartup: false, hseStartup: false, irqLatency: false, inputSync: false, debugHost: false, ram: false });
     expect(Object.values(resolveVariations(true).items).every(Boolean)).toBe(true);
     const dev = new Board({ chips: [{}, {}], seed: 77 });
     expect(dev.drawn.map((d) => d.hsiHz)).toEqual([24_000_000, 24_000_000]);
@@ -58,15 +58,36 @@ describe('the drawn values stay in the documented ranges', () => {
     }
   });
 
-  it('PLL start-up time 20 … 200 µs, drawn per switch-on from the key of the PLLON write', () => {
+  it('LSI over 2000 seeds: 100 … 150 kHz (datasheet table 3-12), one value per chip; clock.lsiHz fixes it, the dev profile has 128 kHz (P11 a)', () => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (let seed = 0; seed < 2000; seed++) {
+      const hz = drawLsiHz(seed, 0);
+      min = Math.min(min, hz);
+      max = Math.max(max, hz);
+    }
+    expect(min).toBeGreaterThanOrEqual(LSI_RANGE_HZ[0]);
+    expect(max).toBeLessThanOrEqual(LSI_RANGE_HZ[1]);
+    expect(max - min).toBeGreaterThan(48_000);
+    const b = new Board({ chips: [{}, {}, { clock: { lsiHz: 116_000 } }], seed: 4, profile: 'standalone' });
+    expect(b.chips.map((c) => c.rcc.clock.lsiHz)).toEqual([drawLsiHz(4, 0), drawLsiHz(4, 1), 116_000]);
+    expect(b.drawn.map((d) => d.lsiHz)).toEqual(b.chips.map((c) => c.rcc.clock.lsiHz));
+    expect(new Board({ chips: [{}], seed: 4 }).chips[0]!.rcc.clock.lsiHz).toBe(128_000);
+    expect(new Board({ chips: [{}], seed: 4, profile: 'standalone', variations: { items: { lsi: false } } }).chips[0]!.rcc.clock.lsiHz).toBe(128_000);
+  });
+
+  it('PLL start-up time: CH32V00x 20 … 200 µs (estimate), CH32V003 the measured 0.2 µs, drawn per switch-on from the key of the PLLON write', () => {
     const m = new Machine({ chipId: 'x', seed: 9, variations: { pllStartup: true } });
     const seen = new Set<number>();
     for (let t = 0; t < 400; t++) {
-      const ns = m.vary.pllStartupNs(t * 1000, 100_000);
+      const v003 = m.vary.pllStartupNs(t * 1000, 200);
+      expect(v003).toBeGreaterThanOrEqual(PLL_STARTUP_RANGE_V003_NS[0]);
+      expect(v003).toBeLessThanOrEqual(PLL_STARTUP_RANGE_V003_NS[1]);
+      const ns = m.vary.pllStartupNs(t * 1000, 100_000, true);
       expect(ns).toBeGreaterThanOrEqual(PLL_STARTUP_RANGE_NS[0]);
       expect(ns).toBeLessThanOrEqual(PLL_STARTUP_RANGE_NS[1]);
       seen.add(ns);
-      expect(m.vary.pllStartupNs(t * 1000, 100_000)).toBe(ns); // stateless: the same question, the same answer
+      expect(m.vary.pllStartupNs(t * 1000, 100_000, true)).toBe(ns); // stateless: the same question, the same answer
     }
     expect(seen.size).toBeGreaterThan(300);
     expect(new Machine({ seed: 9 }).vary.pllStartupNs(5, 100_000)).toBe(100_000); // off: nominal

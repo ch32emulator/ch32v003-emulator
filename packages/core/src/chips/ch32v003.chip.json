@@ -88,8 +88,8 @@
       "base": "0x40021000",
       "size": 1024,
       "variant": "v003",
-      "irq": {"CSS": "NonMaskableInt"},
-      "ref": "ch32v003hw.h:557; TRM chapter 3 (CSS: 3.3.6)"
+      "irq": {"CSS": "NonMaskableInt", "READY": "RCC"},
+      "ref": "ch32v003hw.h:557; TRM chapter 3 (CSS: 3.3.6; interrupts of the ready flags: 3.4.3)"
     },
     {
       "type": "flash",
@@ -356,9 +356,10 @@
     "hseTolerancePpm": 50,
     "hsiStartupNs": 10000,
     "hseStartupNs": 2000000,
-    "pllStartupNs": 100000,
-    "lsiStartupNs": 80000,
-    "ref": "datasheet 3.3.6 (tSU(HSI) 10 us, tSU(HSE) up to 2 ms, tSU(LSI) 80 us); PLL start-up: estimate, A-028; HSE tolerance: typical crystal, A-028"
+    "pllStartupNs": 200,
+    "lsiHz": 128000,
+    "lsiStartupNs": 20200,
+    "ref": "datasheet 3.3.6 (tSU(HSI) 10 us, tSU(HSE) up to 2 ms, fLSI 128 kHz typical); start-up of the LSI (20.6 and 19.8 us on two chips, datasheet 80 us) and of the PLL (5 cycles of the HSI, then one of HCLK until PLLRDY is read) as measured 2026-12-16 (docs/RCC.md, Q-005); HSE tolerance: typical crystal, A-028"
   },
   "timingTable": "ch32v003",
   "electrical": {
