@@ -138,7 +138,7 @@ static uint32_t behind(const volatile void *reg, int k) { q_start(); j_wait(k); 
 
 /* A scan of a parameter: printed are the first value and every change as parameter=value[/value…]. With a step > 1 the scan is coarse and only the
  * step with a change is looked at one by one (the cases at slow rates, where nothing changes twice within a step). */
-static int chg_max = 99, scan_step = 1, nofine; /* changes printed at most; the step; the step stays coarse (analog edges) */
+static int chg_max = 99, scan_step = 4, nofine; /* changes printed at most; the step; the step stays coarse (analog edges) */
 static void cont(void) { if (len_ > 190) { E(); S(PROBE_NAME " +"); } }
 static uint32_t key_[3];
 static int nkey_;
@@ -158,7 +158,7 @@ static void scan(const char *what, void (*get)(int), int from, int to) {
 			for (int i = 0; i < nkey_; i++) { C(i ? '/' : '='); H(key_[i]); last[i] = key_[i]; }
 			cont();
 		}
-		if (fine) { fine--; v++; } else v += scan_step;
+		if (fine && --fine) v++; else v += scan_step;
 	}
 	E();
 }

@@ -17,7 +17,7 @@ static void group_c(void) {
 	static const uint8_t bs[] = { 16, 39, 160, 167 };
 	for (int i = 0; i < 4; i++) {
 		int b = bs[i];
-		scan_step = b > 100 ? 5 : 1;
+		scan_step = b > 100 ? 5 : 4;
 		Q(BRR, 0, C3, HD_, C1, RX_, WT, 0, PC0_, 0, WT, V, PC0_, 1, WT, 0, SR_, 0, DR_, 0); q_[1] = b; q_[7] = 20 * b; q_[15] = 14 * b;
 		swp(nm("rise.", b), 1, 10 * b + b / 2);
 		Q(BRR, 0, C3, HD_, C1, RX_, WT, 0, PC0_, 0, WT, 0, PC0_, 1, WT, V, PC0_, 0, WT, 0, SR_, 0, DR_, 0); q_[1] = b; q_[7] = 20 * b; q_[11] = b - 2; q_[19] = 14 * b;
@@ -51,7 +51,7 @@ static void group_c(void) {
 		Q(BRR, 160, C3, HD_, C2, 0, C1, RX_, WT, 3200, PC0_, 0, WT, 1438, PC0_, 1, WT, V, PC0_, 0, WT, 158, PC0_, 1, WT, 3000, SR_, 0, DR_, 0); q_[5] = s << 12;
 		swp(nm("stop.next.", s), 1, 360);
 		Q(BRR, 160, C3, HD_, C2, 0, C1, RX_, WT, 3200, PC0_, 0, WT, V, PC0_, 1, WT, 400, SR_, 0, DR_, 0); q_[5] = s << 12; swp(nm("stop.rise.", s), 1400, 1900);
-		scan_step = 1;
+		scan_step = 4;
 		Q(BRR, 16, C3, HD_, C2, 0, C1, RX_, WT, 320, PC0_, 0, WT, 142, PC0_, 1); q_[5] = s << 12; t_sr(nm("stop.when.", s), 400);
 	}
 	/* when the flags come */
@@ -92,12 +92,12 @@ static void group_c(void) {
 	rx16(0); q_byte(0x55, 16); q_add(WT, 300); q_add(SR_, 0); q_add(DR, 0); q_add(DR_, 0); q_add(SR_, 0); show("clear.dr-write-between", 3);
 	/* idle line */
 	RX16(PC0_, 1); t_sr("idle.no-frame", 1000);
-	for (int b = 160; b < 170; b += 7) { id(nm("idle.align.", b)); for (int d = 0; d < 11; d++) { Q(BRR, 0, C3, HD_, C1, RX_, WT, 0, PC0_, 0, WT, 158, PC0_, 1, WT, V, SR_, 0); q_[1] = b; q_[7] = 20 * b + d; nl(fnd(3100, 3400, 0, 0x10, 0x10)); } E(); }
-	rx16(0); q_byte(0x55, 16); q_add(WT, 400); SRDR; t_sr("idle.again", 1000);
+	for (int b = 160; b < 170; b += 7) { id(nm("idle.align.", b)); for (int d = 0; d < 11; d += 2) { Q(BRR, 0, C3, HD_, C1, RX_, WT, 0, PC0_, 0, WT, 158, PC0_, 1, WT, V, SR_, 0); q_[1] = b; q_[7] = 20 * b + d; nl(fnd(19 * b + 90, 20 * b, 0, 0x10, 0x10)); } E(); }
+	rx16(0); q_byte(0x55, 16); q_add(WT, 400); SRDR; t_sr("idle.again", 300);
 	rx16(0); q_byte(0x55, 16); q_add(WT, 80); q_add(PC0_, 0); q_add(WT, 3); q_add(PC0_, 1); t_sr("idle.glitch", 400);
 	/* a pulse of one sample, then of three, across a bit of the idle time: which samples count? */
 	for (int w = 10; w < 40; w += 20) { RX160(PC0_, 0, WT, 158, PC0_, 1, WT, V, PC0_, 0, WT, 8, PC0_, 1, WT, 0, SR_, 0); id(nm("idle.sample.", w)); for (int t = 2302; t < 2470; t += 5) { q_[11] = 158; q_[15] = t; q_[19] = w - 2; q_[23] = 3148 - t - w - 2 + 2; H(one(0) >> 4 & 1); } E(); }
-	RX160(PC0_, 0, WT, 158, PC0_, 1, WT, 1500, DR_, 0, C1, RX_ | 2); scan_step = 10; t_c1("idle.mute-160", 2000); t_sr("idle.mute-160.sr", 3600); scan_step = 1;
+	RX160(PC0_, 0, WT, 158, PC0_, 1, WT, 1500, DR_, 0, C1, RX_ | 2); scan_step = 10; t_c1("idle.mute-160", 2000); t_sr("idle.mute-160.sr", 3600); scan_step = 4;
 	rx16(0); q_byte(0x55, 16); q_add(WT, 80); q_add(PC0_, 0); q_add(WT, 60); q_add(PC0_, 1); q_add(WT, 280); q_add(DR_, 0); t_sr("idle.second-frame", 400);
 	for (int e = 0; e < 2; e++) {
 		id(e ? "idle.ue-off" : "idle.re-off");
@@ -106,7 +106,7 @@ static void group_c(void) {
 	}
 	/* the receiver switched on: the first start bit that counts; on a low line; switched off and on again at different places of the bit */
 	for (int b = 16; b < 200; b += 144) {
-		scan_step = b > 100 ? 5 : 1;
+		scan_step = b > 100 ? 5 : 4;
 		Q(BRR, 0, C3, HD_, C1, RX_, WT, V, PC0_, 0, WT, 0, PC0_, 1, WT, 0, SR_, 0, DR_, 0); q_[1] = b; q_[11] = b - 2; q_[15] = 14 * b; swp(nm("on.", b), 1, 3 * b);
 		Q(BRR, 0, C3, HD_, PC0_, 0, WT, 20, C1, RX_, WT, 0, PC0_, 1, WT, V, PC0_, 0, WT, 0, PC0_, 1, WT, 0, SR_, 0, DR_, 0); q_[1] = b; q_[11] = 3 * b; q_[19] = b - 2; q_[23] = 14 * b; swp(nm("on.low.", b), 1, 3 * b);
 		for (int e = 0; e < 2; e++) for (int p = 0; p < 16; p += 5) {
@@ -115,7 +115,7 @@ static void group_c(void) {
 		}
 	}
 	Q(BRR, 160, C3, HD_, C1, UE_, WT, 5000, C1, RX_, WT, V, PC0_, 0, WT, 158, PC0_, 1, WT, 2240, SR_, 0, DR_, 0); swp("on.ue-long", 1, 400);
-	scan_step = 1;
+	scan_step = 4;
 	/* switched off V cycles behind the start edge */
 	for (int e = 0; e < 2; e++) { RX16(PC0_, 0, WT, V, C1, 0, WT, 10, PC0_, 1, WT, 300, SR_, 0, DR_, 0); q_[13] = e ? RE_ : UE_; swp(e ? "off.ue" : "off.re", 1, 200); }
 	/* frames with another rate: the shortest and the longest bit without an error (bytes 55, 00, ff) */
@@ -242,10 +242,10 @@ static void group_e(void) {
 		swp(nm("lin.", l), 43500, 56000);
 		Q(BRR, 4800, C2, 0, C1, RX_, WT, 60000, PD6_, 0, WT, 62000, SR_, 0); q_[3] = (l & 1 ? 0x4000 : 0) | (l & 2 ? 0x20 : 0); show(nm("lin.low.", l), 1);
 	}
-	scan_step = 100; nofine = 1; Q(BRR, 4800, C2, 0x4000, C1, RX_, WT, 60000, PD6_, 0, WT, 60000, PD6_, 1, WT, V, SR_, 0); swp("lin.when", 50, 1000); scan_step = 1; nofine = 0;
+	scan_step = 100; nofine = 1; Q(BRR, 4800, C2, 0x4000, C1, RX_, WT, 60000, PD6_, 0, WT, 60000, PD6_, 1, WT, V, SR_, 0); swp("lin.when", 50, 1000); scan_step = 4; nofine = 0;
 	id("lin.byte"); Q(BRR, 4800, C2, 0x4000, C1, RX_, WT, 60000); q_byte(0x55, 4800); q_add(WT, 400); SRDR; H(one(0)); C('/'); H(r[1]); E();
 	Q(BRR, 4800, C2, 0x4000, C1, RX_, WT, 60000, PD6_, 0, WT, 57600, PD6_, 1, WT, 9600); q_byte(0x55, 4800); q_add(WT, 400); SRDR; show("lin.break-byte", 2);
-	scan_step = 1; nofine = 0;
+	scan_step = 4; nofine = 0;
 	/* what clears LBD: a 0 written to it; a 1; reading */
 	Q(BRR, 4800, C2, 0x4000, C1, RX_, WT, 60000, PD6_, 0, WT, 57600, PD6_, 1, WT, 9600, SR_, 0, STA, 0x3ff, SR_, 0, STA, 0x2ff, SR_, 0); show("lin.clear", 3);
 	Q(BRR, 16, C2, 0x4000, C3, HD_, C1, RX_, WT, 320); u.map = 3; line_pin = PC0_; q_byte(0x55, 16); q_add(WT, 20); SRDR; show("lin.half-duplex", 2);

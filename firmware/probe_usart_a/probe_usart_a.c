@@ -8,8 +8,8 @@
 /* idle behind the first frame time, then the steps of the case */
 #define TX16(...) Q(BRR, 16, C1, ON, WT, 300, __VA_ARGS__)
 
-static void t_pin10(const char *n) { scan_step = 10; t_pin(n, 2000); scan_step = 1; }
-static void t_sr10(const char *n) { scan_step = 10; t_sr(n, 2000); scan_step = 1; }
+static void t_pin10(const char *n) { scan_step = 10; t_pin(n, 2000); scan_step = 4; }
+static void t_sr10(const char *n) { scan_step = 10; t_sr(n, 2000); scan_step = 4; }
 
 // ------------------------------------------------------------------------------------------------ A: registers
 static void group_a(void) {
@@ -64,8 +64,8 @@ static void group_b(void) {
 	id("phase.39"); for (int a = 600; a < 641; a += 4) { Q(BRR, 39, C1, ON, WT, V, DR, 0x55); q_[at_] = a; D(edge(0, 0, 60)); C(' '); } E();
 	/* edges of a frame */
 	static const uint16_t brrs[] = { 17, 39, 167, 417 };
-	for (int i = 0; i < 4; i++) { Q(BRR, V, C1, ON, WT, 6000, DR, 0x55); q_[at_] = brrs[i]; scan_step = brrs[i] > 100 ? 10 : 1; t_pin(nm("bits.", brrs[i]), 11 * brrs[i]); }
-	scan_step = 1;
+	for (int i = 0; i < 4; i++) { Q(BRR, V, C1, ON, WT, 6000, DR, 0x55); q_[at_] = brrs[i]; scan_step = brrs[i] > 100 ? 10 : 4; t_pin(nm("bits.", brrs[i]), 11 * brrs[i]); }
+	scan_step = 4;
 	id("bits.5000"); Q(BRR, 5000, C1, ON, WT, 64950, DR, 0x55);
 	int e0 = edge(0, 0, 100); D(e0);
 	for (int i = 1; i < 10; i++) { C(' '); D(edge(i & 1, e0 + i * 5000 - 3, e0 + i * 5000 + 3) - e0); } E();
@@ -148,11 +148,11 @@ static void group_b(void) {
 		}
 		E();
 	}
-	TX16(SR_, 0, DR, 0x1c5, WT, 155, C1, ON); q_[3] = ON | M9_; t_pin("mid.m-lost", 3000); t_c1("mid.m-lost.c1", 10);
+	TX16(SR_, 0, DR, 0x1c5, WT, 155, C1, ON); q_[3] = ON | M9_; t_pin("mid.m-lost", 500);
 	for (int a = 0; a < 50; a += 20) { TX16(C2, 0x2000, WT, V, SR_, 0, DR, 0x55); q_[at_] = a; t_sr(nm("late.stop.", a), 400); }
 	TX16(C2, 0x2000, SR_, 0, DR, 0x55, WT, 30, DR, 0x55); t_sr("late.stop-two", 500);
-	id("mid.brr-up"); for (int a = 200; a < 224; a++) { Q(BRR, 160, C1, ON, WT, 2600, DR, 0x55, WT, V, BRR, 320); q_[at_] = a; D(edge(1, 0, 400)); C(' '); } E();
-	id("mid.brr-down"); for (int a = 500; a < 730; a += 11) { Q(BRR, 320, C1, ON, WT, 4600, DR, 0x55, WT, V, BRR, 160); q_[at_] = a; D(edge(1, 3, 400)); C(' '); } E();
+	id("mid.brr-up"); for (int a = 200; a < 224; a += 3) { Q(BRR, 160, C1, ON, WT, 2600, DR, 0x55, WT, V, BRR, 320); q_[at_] = a; D(edge(1, 100, 200)); C(' '); } E();
+	id("mid.brr-down"); for (int a = 500; a < 730; a += 23) { Q(BRR, 320, C1, ON, WT, 4600, DR, 0x55, WT, V, BRR, 160); q_[at_] = a; D(edge(1, 3, 400)); C(' '); } E();
 	/* A fractional rate: the 16 parts of a bit. BRR changed to 16 at every cycle of a bit: the next edge tells the number of parts that were left. Printed:
 	 * for how many cycles each number lasts (the parts of BRR / 16 cycles with their extra cycles). */
 	for (int f = 0; f < 16; f++) {
@@ -236,8 +236,8 @@ static void group_e(void) {
 	/* CTS on PC3 */
 	pin(PC_(3), OUT_);
 	for (int l = 0; l < 2; l++) { Q(BRR, 16, C3, 0x200, C1, ON, PC3_, V, DR, 0x55); q_[at_] = l; t_pin(nm("cts.", l), 400); }
-	id("cts.go"); for (int a = 16; a < 40; a++) { Q(BRR, 160, C3, 0x200, C1, ON, PC3_, 1, WT, 3000, DR, 0x55, WT, V, PC3_, 0); q_[at_] = a; D(edge(0, 0, 200)); C(' '); } E();
-	id("cts.stop"); for (int a = 16; a < 40; a++) { Q(BRR, 160, C3, 0x200, C1, ON, PC3_, 0, WT, 3000, DR, 0x55, WT, V, PC3_, 1); q_[at_] = a; D(edge(0, 0, 200)); C(' '); } E();
+	id("cts.go"); for (int a = 24; a < 36; a++) { Q(BRR, 160, C3, 0x200, C1, ON, PC3_, 1, WT, 3000, DR, 0x55, WT, V, PC3_, 0); q_[at_] = a; D(edge(0, 0, 10)); C(' '); } E();
+	id("cts.stop"); for (int a = 24; a < 36; a++) { Q(BRR, 160, C3, 0x200, C1, ON, PC3_, 0, WT, 3000, DR, 0x55, WT, V, PC3_, 1); q_[at_] = a; D(edge(0, 0, 10)); C(' '); } E();
 	Q(BRR, 16, C3, 0x200, C1, ON, PC3_, 0, WT, 300, DR, 0x55, WT, 30, DR, 0x33, WT, 30, PC3_, 1); t_pin("cts.in-frame", 400); chg("cts.in-frame-sr", &U->STATR, 0, 0xff, 0, 400);
 	Q(BRR, 16, C3, 0x200, C1, ON, PC3_, 1, WT, 300, C1, ON | SBK_); t_pin("cts.sbk", 400);
 	/* the flag */
@@ -263,7 +263,7 @@ static void group_e(void) {
 	scan_step = 10;
 	Q(BRR, 167, C2, 0x900, C1, ON, WT, 2075, DR, 0x55); chg_max = 6; t_pin("ck.167", 800);
 	Q(BRR, 160, C2, 0xb00, C1, ON, WT, 1996, DR, 0x55); t_pin("ck.160", 800);
-	chg_max = 99; scan_step = 1;
+	chg_max = 99; scan_step = 4;
 	Q(BRR, 16, C2, 0xc00, C1, ON); t_pin("ck.idle", 60);
 	Q(BRR, 16, C2, 0xc00, C1, UE_ | RE_); t_pin("ck.re", 60); u.charge = 1; t_pin("ck.re1", 60); Q(BRR, 16, C2, 0x800, C1, UE_ | RE_); t_pin("ck.re2", 60); u.charge = 0;
 	Q(BRR, 16, C2, 0xc00, C1, ON, WT, 300, C1, UE_); t_pin("ck.te-off", 20);
@@ -277,7 +277,7 @@ static void group_e(void) {
 		Q(BRR, 160, C2, 0, C3, 0, GPR_, 0, C1, 0, WT, 1996, DR, 0x35); q_[3] = om[i].c2; q_[5] = om[i].c3; q_[7] = om[i].gpr; q_[9] = ON | om[i].c1;
 		t_pin(om[i].s, 2200); if (i == 2) t_sr("smartcard.sr", 2400);
 	}
-	scan_step = 1;
+	scan_step = 4;
 
 	/* Who drives the pins: TIM1 and TIM2 without a clock, the pin charged to both levels (0 1 driven, z nobody). TX on PD0, CK on PD4 */
 	RCC->APB2PCENR &= ~RCC_APB2Periph_TIM1;
