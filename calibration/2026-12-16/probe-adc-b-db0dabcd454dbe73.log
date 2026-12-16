@@ -1,0 +1,326 @@
+ADCPROBE uid=db0dabcd454dbe73
+ADCPROBE inj.scan.1 3xxx
+ADCPROBE inj.scan.2 23xx
+ADCPROBE inj.scan.3 123x
+ADCPROBE inj.scan.4 0123
+ADCPROBE inj.no-scan.1 3xxx
+ADCPROBE inj.no-scan.2 2xxx
+ADCPROBE inj.no-scan.3 1xxx
+ADCPROBE inj.no-scan.4 0xxx
+ADCPROBE inj.time.2 116 116
+ADCPROBE inj.time.4 230 230
+ADCPROBE inj.time.6 344 344
+ADCPROBE inj.time.8 458 458
+ADCPROBE inj.time-no-scan 122 122
+ADCPROBE inj.sr-no-scan 0=0 9=8 122=e
+ADCPROBE inj.offset.4 1 2 3 4 
+ADCPROBE inj.offset.2 1 2 10 10 
+ADCPROBE inj.align.0 0 feab 0 d560 0
+ADCPROBE inj.align.1 3ff 2aa 7fe0 5540 ffc0
+ADCPROBE inj.cont.0 234 458 682 906
+ADCPROBE inj.cont.1 122 234 346 458
+ADCPROBE inj.in-regular.8 0=130/240 12=138/248 24=154/264 36=162/272 48=178/288 60=186/296 72=202/312 84=210/320 96=226/336 108=234/344 120=250/122 132=258/134 
+ADCPROBE inj.in-regular.4 0=66/120 6=70/124 12=78/132 18=82/136 24=90/144 30=94/148 36=102/156 42=106/160 48=114/168 54=118/172 60=126/62 66=130/68 
+ADCPROBE inj.in-regular.2 0=58/108 4=62/112 8=66/116 12=70/120 16=74/124 20=78/128 24=82/132 28=86/136 32=90/140 36=94/144 40=98/148 44=102/152 48=106/156 52=110/54 56=114/58 
+ADCPROBE inj.in-regular.sr 0=10 5=18 62=1e
+ADCPROBE inj.in-scan.30 0123----
+ADCPROBE inj.in-scan.data.30 47xx
+ADCPROBE inj.in-scan.130 0123----
+ADCPROBE inj.in-scan.data.130 47xx
+ADCPROBE inj.in-scan.230 0123----
+ADCPROBE inj.in-scan.data.230 47xx
+ADCPROBE inj.in-scan.eoc.30 214 630 -
+ADCPROBE inj.in-scan.eoc.130 214 526 -
+ADCPROBE inj.in-scan.eoc.230 214 422 -
+ADCPROBE inj.regular-in.10 118 172
+ADCPROBE inj.regular-in.40 118 172
+ADCPROBE inj.regular-in.70 118 172
+ADCPROBE inj.regular-in.100 118 172
+ADCPROBE inj.regular-in.sr 0=8 77=18 78=1e
+ADCPROBE inj.regular-in.c2 0=4e7001 77=e7001
+ADCPROBE inj.both.sr 0=0 5=8 117=18 118=1e
+ADCPROBE inj.both 118 118
+ADCPROBE inj.both.data 172
+ADCPROBE inj.again 76 -
+ADCPROBE inj.cont-both.jeoc 120 -
+ADCPROBE inj.cont-both.regular 20
+ADCPROBE inj.align-late 3ff/7fe0
+ADCPROBE jauto.scan 012-----
+ADCPROBE jauto.scan.data 47xx
+ADCPROBE jauto.scan.eoc 318 530 -
+ADCPROBE jauto.scan.jeoc 530 -
+ADCPROBE jauto.single 0-------
+ADCPROBE jauto.single.data 4xxx
+ADCPROBE jauto.single.eoc 110 218 -
+ADCPROBE jauto.single.jeoc 218 -
+ADCPROBE jauto.scan-cont 01201201
+ADCPROBE jauto.scan-cont.data 47xx
+ADCPROBE jauto.scan-cont.eoc 318 530 846 1058
+ADCPROBE jauto.scan-cont.jeoc 530 1058 1586
+ADCPROBE jauto.single-cont 00000000
+ADCPROBE jauto.single-cont.data 4xxx
+ADCPROBE jauto.single-cont.eoc 110 218 326 434
+ADCPROBE jauto.single-cont.jeoc 218 434 650
+ADCPROBE jauto.disc 012-----
+ADCPROBE jauto.disc.data 47xx
+ADCPROBE jauto.disc.eoc 318 530 -
+ADCPROBE jauto.disc.jeoc 530 -
+ADCPROBE jauto.sr 0=0 5=10 62=12 65=1a 122=1e
+ADCPROBE jauto.gap.2 32 64 96 128 160
+ADCPROBE jauto.gap.4 62 122 182 242 302
+ADCPROBE jauto.gap.6 92 182 272 362 452
+ADCPROBE jauto.gap.8 122 242 362 482 602
+ADCPROBE jauto.jswstart 214 214
+ADCPROBE jdisc.01 8 1000
+ADCPROBE jdisc.02 8 1100
+ADCPROBE jdisc.03 8 1110
+ADCPROBE jdisc.04 e 1111
+ADCPROBE jdisc.05 8 1111
+ADCPROBE jdisc.11 8 1000
+ADCPROBE jdisc.12 8 1100
+ADCPROBE jdisc.13 8 1110
+ADCPROBE jdisc.14 e 1111
+ADCPROBE jdisc.15 8 1111
+ADCPROBE jdisc.no-scan -1 -1
+ADCPROBE trig.reg.0 1000000000
+ADCPROBE trig.reg.1 0100000000
+ADCPROBE trig.reg.2 0010000000
+ADCPROBE trig.reg.3 0000010000
+ADCPROBE trig.reg.4 0000001000
+ADCPROBE trig.reg.5 0000000100
+ADCPROBE trig.reg.6 0000000000
+ADCPROBE trig.reg.7 0000000000
+ADCPROBE trig.inj.0 0001000000
+ADCPROBE trig.inj.1 0000100000
+ADCPROBE trig.inj.2 0000000010
+ADCPROBE trig.inj.3 0000000001
+ADCPROBE trig.inj.4 0000000000
+ADCPROBE trig.inj.5 0000000000
+ADCPROBE trig.inj.7 0000000000
+ADCPROBE trig.no-exttrig 0
+ADCPROBE trig.modes 00000000 01010111 
+ADCPROBE trig.modes-times -1 45 -1 45 -1 5 5 45 
+ADCPROBE trig.output-times 45 309 -1 -1 -1 -1 45 -1 
+ADCPROBE trig.capture -1 -1 -1 -1 -1 -1
+ADCPROBE trig.time.80 49/162 56/169 55/168 54/167 53/166 52/165 51/164 50/163 
+ADCPROBE trig.time.81 57/170 56/169 55/168 54/167 53/166 52/165 51/164 58/171 
+ADCPROBE trig.time.82 49/162 56/169 55/168 54/167 53/166 52/165 51/164 50/163 
+ADCPROBE trig.time.83 49/162 56/169 55/168 54/167 53/166 52/165 51/164 50/163 
+ADCPROBE trig.time.20 43/72 44/73 
+ADCPROBE trig.time.21 45/74 46/75 
+ADCPROBE trig.time.22 43/72 44/73 
+ADCPROBE trig.time.23 43/72 44/73 
+ADCPROBE delay.00 168 176 184 192 248 968 4256 
+ADCPROBE delay.01 168 168 168 168 168 168 168 
+ADCPROBE delay.10 168 168 168 168 168 168 168 
+ADCPROBE delay.11 168 176 184 192 248 968 4256 
+ADCPROBE delay.sr 0=0 135=10 248=12
+ADCPROBE delay.software 128 128 128 128 208 128 
+ADCPROBE pin.00 00 10 00 00 
+ADCPROBE pin.01 00 10 00 00 
+ADCPROBE pin.02 00 00 00 00 
+ADCPROBE pin.03 00 00 00 00 
+ADCPROBE pin.11 00 00 00 10 
+ADCPROBE pin.13 00 00 00 10 
+ADCPROBE pin.pc2 0001
+ADCPROBE pin.again.30 1
+ADCPROBE pin.again.90 1
+ADCPROBE pin.time.0 9/122 16/129 15/128 14/127 13/126 12/125 11/124 10/123 
+ADCPROBE pin.pulse.0 11111
+ADCPROBE pin.time.1 9/122 16/129 15/128 14/127 13/126 12/125 11/124 10/123 
+ADCPROBE pin.pulse.1 11111
+ADCPROBE delay.again 184 -
+ADCPROBE delay.once 186 -
+ADCPROBE pin.high-enable 9 -1
+ADCPROBE irq.regular 3/13 3/13 0/0 
+ADCPROBE irq.injected 3/f 3/f 3/f 
+ADCPROBE irq.regular-dma 1/11 3/11 0/0 
+ADCPROBE val.irq.latency 136
+ADCPROBE dma.sr 50=10 62=12 65=10
+ADCPROBE dma.width ff.0/10 3ff.0/10 3ff.0/10 
+ADCPROBE awd.high.0 12 13 12 13 
+ADCPROBE awd.low.0 12 13 13 
+ADCPROBE awd.high.1 e f e f 
+ADCPROBE awd.low.1 e f f 
+ADCPROBE awd.value 12 e f f 12
+ADCPROBE awd.single 10 00 01 00 11 00 
+ADCPROBE awd.sticky 1/0 1/1 1/0 1/1 
+ADCPROBE awd.sr 0=0 15=10 128=13
+ADCPROBE awd.threshold-late 111111111111111 000000000000000
+ADCPROBE awd.scan.0 4 10
+ADCPROBE awd.scan.1 4 10
+ADCPROBE opa.adc.00 =10==10= =00==00=
+ADCPROBE opa.adc.01 =10==10= =10==10=
+ADCPROBE opa.adc.02 =10==10= =10==10=
+ADCPROBE opa.adc.03 =10==10= =10==10=
+ADCPROBE opa.adc.10 =1=10=0= =0=00=0=
+ADCPROBE val.opa.equal 151 1023 
+ADCPROBE opa.tim2.0 0
+ADCPROBE opa.tim2.1 5
+ADCPROBE val.opa.delay.0 42
+ADCPROBE val.opa.delay.1 18
+ADCPROBE opa.off 01
+ADCPROBE.END
+ADCPROBE uid=db0dabcd454dbe73
+ADCPROBE inj.scan.1 3xxx
+ADCPROBE inj.scan.2 23xx
+ADCPROBE inj.scan.3 123x
+ADCPROBE inj.scan.4 0123
+ADCPROBE inj.no-scan.1 3xxx
+ADCPROBE inj.no-scan.2 2xxx
+ADCPROBE inj.no-scan.3 1xxx
+ADCPROBE inj.no-scan.4 0xxx
+ADCPROBE inj.time.2 116 116
+ADCPROBE inj.time.4 230 230
+ADCPROBE inj.time.6 344 344
+ADCPROBE inj.time.8 458 458
+ADCPROBE inj.time-no-scan 122 122
+ADCPROBE inj.sr-no-scan 0=0 9=8 122=e
+ADCPROBE inj.offset.4 1 2 3 4 
+ADCPROBE inj.offset.2 1 2 10 10 
+ADCPROBE inj.align.0 0 feab 0 d560 0
+ADCPROBE inj.align.1 3ff 2aa 7fe0 5540 ffc0
+ADCPROBE inj.cont.0 234 458 682 906
+ADCPROBE inj.cont.1 122 234 346 458
+ADCPROBE inj.in-regular.8 0=130/240 12=138/248 24=154/264 36=162/272 48=178/288 60=186/296 72=202/312 84=210/320 96=226/336 108=234/344 120=250/122 132=258/134 
+ADCPROBE inj.in-regular.4 0=66/120 6=70/124 12=78/132 18=82/136 24=90/144 30=94/148 36=102/156 42=106/160 48=114/168 54=118/172 60=126/62 66=130/68 
+ADCPROBE inj.in-regular.2 0=58/108 4=62/112 8=66/116 12=70/120 16=74/124 20=78/128 24=82/132 28=86/136 32=90/140 36=94/144 40=98/148 44=102/152 48=106/156 52=110/54 56=114/58 
+ADCPROBE inj.in-regular.sr 0=10 5=18 62=1e
+ADCPROBE inj.in-scan.30 0123----
+ADCPROBE inj.in-scan.data.30 47xx
+ADCPROBE inj.in-scan.130 0123----
+ADCPROBE inj.in-scan.data.130 47xx
+ADCPROBE inj.in-scan.230 0123----
+ADCPROBE inj.in-scan.data.230 47xx
+ADCPROBE inj.in-scan.eoc.30 214 630 -
+ADCPROBE inj.in-scan.eoc.130 214 526 -
+ADCPROBE inj.in-scan.eoc.230 214 422 -
+ADCPROBE inj.regular-in.10 118 172
+ADCPROBE inj.regular-in.40 118 172
+ADCPROBE inj.regular-in.70 118 172
+ADCPROBE inj.regular-in.100 118 172
+ADCPROBE inj.regular-in.sr 0=8 77=18 78=1e
+ADCPROBE inj.regular-in.c2 0=4e7001 77=e7001
+ADCPROBE inj.both.sr 0=0 5=8 117=18 118=1e
+ADCPROBE inj.both 118 118
+ADCPROBE inj.both.data 172
+ADCPROBE inj.again 76 -
+ADCPROBE inj.cont-both.jeoc 120 -
+ADCPROBE inj.cont-both.regular 20
+ADCPROBE inj.align-late 3ff/7fe0
+ADCPROBE jauto.scan 012-----
+ADCPROBE jauto.scan.data 47xx
+ADCPROBE jauto.scan.eoc 318 530 -
+ADCPROBE jauto.scan.jeoc 530 -
+ADCPROBE jauto.single 0-------
+ADCPROBE jauto.single.data 4xxx
+ADCPROBE jauto.single.eoc 110 218 -
+ADCPROBE jauto.single.jeoc 218 -
+ADCPROBE jauto.scan-cont 01201201
+ADCPROBE jauto.scan-cont.data 47xx
+ADCPROBE jauto.scan-cont.eoc 318 530 846 1058
+ADCPROBE jauto.scan-cont.jeoc 530 1058 1586
+ADCPROBE jauto.single-cont 00000000
+ADCPROBE jauto.single-cont.data 4xxx
+ADCPROBE jauto.single-cont.eoc 110 218 326 434
+ADCPROBE jauto.single-cont.jeoc 218 434 650
+ADCPROBE jauto.disc 012-----
+ADCPROBE jauto.disc.data 47xx
+ADCPROBE jauto.disc.eoc 318 530 -
+ADCPROBE jauto.disc.jeoc 530 -
+ADCPROBE jauto.sr 0=0 5=10 62=12 65=1a 122=1e
+ADCPROBE jauto.gap.2 32 64 96 128 160
+ADCPROBE jauto.gap.4 62 122 182 242 302
+ADCPROBE jauto.gap.6 92 182 272 362 452
+ADCPROBE jauto.gap.8 122 242 362 482 602
+ADCPROBE jauto.jswstart 214 214
+ADCPROBE jdisc.01 8 1000
+ADCPROBE jdisc.02 8 1100
+ADCPROBE jdisc.03 8 1110
+ADCPROBE jdisc.04 e 1111
+ADCPROBE jdisc.05 8 1111
+ADCPROBE jdisc.11 8 1000
+ADCPROBE jdisc.12 8 1100
+ADCPROBE jdisc.13 8 1110
+ADCPROBE jdisc.14 e 1111
+ADCPROBE jdisc.15 8 1111
+ADCPROBE jdisc.no-scan -1 -1
+ADCPROBE trig.reg.0 1000000000
+ADCPROBE trig.reg.1 0100000000
+ADCPROBE trig.reg.2 0010000000
+ADCPROBE trig.reg.3 0000010000
+ADCPROBE trig.reg.4 0000001000
+ADCPROBE trig.reg.5 0000000100
+ADCPROBE trig.reg.6 0000000000
+ADCPROBE trig.reg.7 0000000000
+ADCPROBE trig.inj.0 0001000000
+ADCPROBE trig.inj.1 0000100000
+ADCPROBE trig.inj.2 0000000010
+ADCPROBE trig.inj.3 0000000001
+ADCPROBE trig.inj.4 0000000000
+ADCPROBE trig.inj.5 0000000000
+ADCPROBE trig.inj.7 0000000000
+ADCPROBE trig.no-exttrig 0
+ADCPROBE trig.modes 00000000 01010111 
+ADCPROBE trig.modes-times -1 45 -1 45 -1 5 5 45 
+ADCPROBE trig.output-times 45 309 -1 -1 -1 -1 45 -1 
+ADCPROBE trig.capture -1 -1 -1 -1 -1 -1
+ADCPROBE trig.time.80 49/162 56/169 55/168 54/167 53/166 52/165 51/164 50/163 
+ADCPROBE trig.time.81 57/170 56/169 55/168 54/167 53/166 52/165 51/164 58/171 
+ADCPROBE trig.time.82 49/162 56/169 55/168 54/167 53/166 52/165 51/164 50/163 
+ADCPROBE trig.time.83 49/162 56/169 55/168 54/167 53/166 52/165 51/164 50/163 
+ADCPROBE trig.time.20 43/72 44/73 
+ADCPROBE trig.time.21 45/74 46/75 
+ADCPROBE trig.time.22 43/72 44/73 
+ADCPROBE trig.time.23 43/72 44/73 
+ADCPROBE delay.00 168 176 184 192 248 968 4256 
+ADCPROBE delay.01 168 168 168 168 168 168 168 
+ADCPROBE delay.10 168 168 168 168 168 168 168 
+ADCPROBE delay.11 168 176 184 192 248 968 4256 
+ADCPROBE delay.sr 0=0 135=10 248=12
+ADCPROBE delay.software 128 128 128 128 208 128 
+ADCPROBE pin.00 00 10 00 00 
+ADCPROBE pin.01 00 10 00 00 
+ADCPROBE pin.02 00 00 00 00 
+ADCPROBE pin.03 00 00 00 00 
+ADCPROBE pin.11 00 00 00 10 
+ADCPROBE pin.13 00 00 00 10 
+ADCPROBE pin.pc2 0001
+ADCPROBE pin.again.30 1
+ADCPROBE pin.again.90 1
+ADCPROBE pin.time.0 9/122 16/129 15/128 14/127 13/126 12/125 11/124 10/123 
+ADCPROBE pin.pulse.0 11111
+ADCPROBE pin.time.1 9/122 16/129 15/128 14/127 13/126 12/125 11/124 10/123 
+ADCPROBE pin.pulse.1 11111
+ADCPROBE delay.again 184 -
+ADCPROBE delay.once 186 -
+ADCPROBE pin.high-enable 9 -1
+ADCPROBE irq.regular 3/13 3/13 0/0 
+ADCPROBE irq.injected 3/f 3/f 3/f 
+ADCPROBE irq.regular-dma 1/11 3/11 0/0 
+ADCPROBE val.irq.latency 136
+ADCPROBE dma.sr 50=10 62=12 65=10
+ADCPROBE dma.width ff.0/10 3ff.0/10 3ff.0/10 
+ADCPROBE awd.high.0 12 13 12 13 
+ADCPROBE awd.low.0 12 13 13 
+ADCPROBE awd.high.1 e f e f 
+ADCPROBE awd.low.1 e f f 
+ADCPROBE awd.value 12 e f f 12
+ADCPROBE awd.single 10 00 01 00 11 00 
+ADCPROBE awd.sticky 1/0 1/1 1/0 1/1 
+ADCPROBE awd.sr 0=0 15=10 128=13
+ADCPROBE awd.threshold-late 111111111111111 000000000000000
+ADCPROBE awd.scan.0 4 10
+ADCPROBE awd.scan.1 4 10
+ADCPROBE opa.adc.00 =10==10= =00==00=
+ADCPROBE opa.adc.01 =10==10= =10==10=
+ADCPROBE opa.adc.02 =10==10= =10==10=
+ADCPROBE opa.adc.03 =10==10= =10==10=
+ADCPROBE opa.adc.10 =1=10=0= =0=00=0=
+ADCPROBE val.opa.equal 17 1023 
+ADCPROBE opa.tim2.0 0
+ADCPROBE opa.tim2.1 5
+ADCPROBE val.opa.delay.0 42
+ADCPROBE val.opa.delay.1 18
+ADCPROBE opa.off 01
+ADCPROBE.END
