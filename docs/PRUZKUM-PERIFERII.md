@@ -29,7 +29,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
-| 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
+| 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | soupis čeká na schválení (oddíl 4) |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
@@ -453,3 +453,129 @@ Kladný vstup 1 (PD7, NRST) se neměří. Zesílení a přesnost bez zdroje nap�
 - **Okrajové případy, které emulátor nemá:** zkrácení `SAMPTRx` až po začátku vlastního převodu (předběžný běh: čip převod buď hned ukončí, nebo ho protáhne na 256 taktů ADCCLK); změna `ADCPRE` během převodu.
 - **Vedlejší opravy:** ADC CH32V00x má vlastní neměřený model (`adc-v00x.ts`), chování se nezměnilo. Panel registrů ADC ukazuje `DLYR` a neukazuje neexistující `TSVREFE`.
 - **Poučení pro další sondy:** (1) Když periferie běží podle vlastních hodin, najdi nejdřív jejich fázi a každý sled na ni zarovnej (`sync()` a `j_align()` v `firmware/probe_common/adc.h`), jinak jsou výsledky náhodné o celou periodu. (2) Zápis na APB ze SRAM stojí 2 takty, počítej s tím v časech od prvního kroku. (3) Pořadí kanálů se dá přečíst ze tří běhů s číslem kanálu zakódovaným do úrovní pinů (`ids()`). (4) Příprava případu sama spouští převody (`UG`, přepnutí mapování): po ní počkej a příznaky smaž až potom. (5) Spoušť na PD1 hýbe ladicí výpis. (6) Záporná hodnota v kroku přepíše jeho kód operace; meze cyklu hlídej.
+
+---
+
+## 4. GPIO, AFIO a EXTI: soupis otázek
+
+**Stav: čeká na schválení zadavatelem (P7 až P9 na konci oddílu). Nic z toho se zatím neměří.**
+
+Zdroje: TRM kap. 7 (GPIO, AFIO), 6.4 a 6.5.1 (EXTI), 3.4.4 a 3.4.7 (reset a hodiny portů), datasheet tab. 3-16, `packages/core/src/peripherals/gpio.ts`, `afio.ts`, `exti.ts`, `nets/netset.ts`, A-010, A-015, A-036, příklady ch32fun `exti_pin_change_isr`, `cap_touch_exti`, `vector_free_table_irq`. Sloupec **Emulátor** vychází ze čtení kódu. Kde TRM mlčí, je vzorem STM32F1; je to domněnka, ne zdroj.
+
+**Už změřeno** a neopakuje se: příznak EXTI vznikne jen s `INTENR`, zápis 1 do `INTFR` maže i `SWIEVR`, požadavek na přerušení je úroveň samotného `INTFR` (`HWCHECK.EXTI*`, 2026-12-12); výstup zesilovače na PD4 vidí `INDR` a časovač v každém vstupním režimu kromě analogového (`probe_adc_b`); pin časovače bez `CCxE` nebo bez hodin (TIM oddíl 1).
+
+### Jak měřit na jedné desce
+
+| Co | Jak |
+|---|---|
+| pin jako vstup, a přitom buzený | Zesilovač (OPA) budí **PD4** nezávisle na režimu pinu. Je to jediný silný zdroj úrovně pro pin, který je zrovna vstupem. Úroveň se volí přes PA2 a PA1. Na PD4 jsou i EXTI4, TIM2 CH1 a ETR, TIM1 ETR (přemapování 2). |
+| přesná hrana | výstup časovače na PC0, PC3, PC4, PD2, PD3 nebo PD4; okamžik hrany je znám na takt z `CNT` |
+| zpoždění | `INDR` a `INTFR` čtené takt po taktu proti této hraně, sled ze SRAM |
+| dva piny na jedné čáře EXTI | čára 0: PC0 a PD0; 2: PA2 a PD2; 3: PC3 a PD3; 4: PC4 a PD4. Všechny piny jsou volné. |
+| plovoucí pin a slabý pull | pin se nabije vlastním výstupem, pak se přepne na vstup a čte se v rostoucích odstupech |
+
+**Co se měřit nebude:**
+- `SWCFG` = 100 (vypnutí ladicího drátu): programátor by ztratil spojení s deskou. Zápisy do `PCFR1` proto drží bity 26:24 vždy na 0.
+- Cokoli, co mění režim nebo pull na PD1 a PD7; čte se jen jejich `INDR`.
+- Strmost hran pro 2, 10 a 50 MHz a proud výstupů (není osciloskop). Vliv na zpoždění v taktech ano (E4).
+- Zkrat dvou výstupů (A-016).
+
+Zámek `LCKR` platí do resetu, proto je v sondě poslední a končí softwarovým resetem.
+
+### Kde už teď čekám rozdíl
+
+Z porovnání TRM s kódem emulátoru (rozhodne měření):
+
+1. **Reset portů a AFIO přes `RCC_APB2PRSTR`** (A4): emulátor ho ignoruje, totéž chybělo u USART1.
+2. **Port bez hodin** (A3): emulátor zápis provede a jen varuje. U všech dosud měřených periferií se zápis ztratil.
+3. **Zápis bajtu** (A2): emulátor změní jen ten bajt. U TIM, USART a ADC ho čip rozkopíroval do celého registru. U `INTFR` navíc emulátor zápisem dolního bajtu smaže i příznaky čar 8 a 9.
+4. **Analogový režim** (B2): vstup časovače, EXTI a USART se v emulátoru na režim pinu neptá.
+5. **Falešná hrana EXTI při změně nastavení** (D2): emulátor ji nikdy nevyvolá. Na čipu přepnutí čáry v `EXTICR` na pin s jinou úrovní nejspíš hranu vyrobí.
+6. **Dvě periferie na jednom pinu** (B3): v emulátoru vyhraje ta, která zapsala naposled. Na čipu to bude pevné pořadí nebo součet úrovní.
+7. **`PA12_RM`** (C3): emulátor bit uloží, ale nic neudělá.
+8. **`TIM1_IREMAP`** (C4; LSI na vstupu TIM1 CH1): emulátor bit uloží, ale nic neudělá.
+9. **`SWIEVR`** (E3): příznak je v emulátoru hned, na čipu podle měření z 2026-12-13 později, jako po hraně na pinu (Q5).
+10. **Plovoucí pin** (F1): emulátor čte hned 0. Na čipu pin drží poslední úroveň, dokud se nevybije.
+
+### A. Registry
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | Hodnoty po resetu a které bity registry drží, i pro piny, které na čipu nejsou (PA0, PA3 až PA7) | `CFGLR` a `OUTDR` drží všech 8 pinů; `INDR` neexistujícího pinu je 0 | zápis vzorů a čtení zpět; PD1 a PD7 beze změny |
+| A2 | Zápis a čtení bajtu a půlslova ve všech registrech, hlavně `BSHR`, `BCR`, `OUTDR`, `INTFR`, `EXTICR` | změní jen zapsanou část | všechny čtyři adresy |
+| A3 | Bez hodin portu nebo `AFIOEN`: ztratí se zápis? co vrátí čtení? budí pin dál svou úroveň? | zápis platí, čtení také, varování `W-CLK` | úroveň pinu přes druhou periferii |
+| A4 | Reset přes `RCC_APB2PRSTR`: co vynuluje, kdy pin přestane budit, zruší i zámek `LCKR`? Maže `AFIORST` i EXTI? | **ignoruje se** | |
+| A5 | `BSHR` s oběma bity, `BCR`; zapisují i do pinu ve vstupním režimu (volba pullu)? | `BS` vyhrává; ano | |
+| A6 | Zámek: správné a chybné sekvence, jiný zápis nebo čtení uprostřed, čtení `LCKK`; chrání i `OUTDR`? jde přidat další pin? | podle TRM; zápis jinam nevadí; `OUTDR` nechrání; další pin nejde | porty A a C, pak reset |
+
+### B. Režimy pinu a cesta vstupu
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | `INDR` ve všech 16 kombinacích `CNF` a `MODE`, i v rezervované `CNF` = 11 | analogový 0, rezervovaný jako plovoucí, výstup čte skutečnou úroveň | PD4 buzený zesilovačem, výstupy samy sebou |
+| B2 | Které vstupy odpojí analogový režim: EXTI, TIM záchyt a ETR (USART se odvodí, jeho vstup na PD4 není) | **žádné**, jen `INDR` | PD4 |
+| B3 | Dvě periferie na jednom pinu v alternativním režimu: kdo budí (PD4: TIM2 CH1, USART CK, TIM1 CH4; PC0: TIM2 CH3, TIM1 CH3, USART TX; PC4: TIM1 CH4, MCO; PD2, PD3) | **poslední zápis vyhrává** | dvojice s opačnými úrovněmi, obě pořadí zapnutí |
+| B4 | Co budí pin v alternativním režimu, když jeho jediná periferie mlčí: SPI `NSS` na PC0, I2C `SDA` na PD0, MCO na PC4 | plove, nebo klidová úroveň | pull před přepnutím, pak `INDR` |
+| B5 | Otevřený kolektor s 1 a přepnutí z výstupu na vstup s pullem: platí `OUTDR` hned jako volba pullu? | ano | |
+| B6 | `INDR` pinu PD7 (NRST) a PD1 (ladicí drát), jen čtení | plovoucí, tedy 0 | |
+
+### C. AFIO
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | Které bity `PCFR1` drží; platí přemapování i po vypnutí `AFIOEN`? | podle TRM; ano | bez bitů 26:24 |
+| C2 | `EXTICR` s rezervovaným kódem 01 (port B není) a s pinem, který chybí (PA0, PA3) | čára je mrtvá | hrany na PC0, PD0, PC3, PD3 |
+| C3 | `PA12_RM` = 1: přestanou PA1 a PA2 fungovat jako GPIO, EXTI a výstup časovače? | **nic** | |
+| C4 | `TIM1_IREMAP`: nahradí LSI pin CH1, i pro filtr, enkodér a spouštění? Kmitočet LSI obou desek | **nic** | záchyt TIM1 CH1 |
+| C5 | Přemapování za běhu časovače: kdy se uvolní starý pin a začne budit nový; vznikne přepnutím vstupu hrana? | hned; hrana podle úrovní | |
+
+### D. EXTI
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | Hrana při `INTENR` = 0: pamatuje si ji čip a nastaví příznak po pozdějším zapnutí? Totéž pro `SWIEVR` | ne | |
+| D2 | **Falešná hrana** po změně `RTENR`, `FTENR`, `EXTICR`, režimu pinu (analogový a zpět), pullu a hodin portu, když se úroveň liší | nikdy; jen změna úrovně na síti | obě úrovně, obě hrany |
+| D3 | `SWIEVR`: druhý zápis 1 bez smazání; zápis 0; zápis 1 při stojícím příznaku; čáry 8 a 9 a jejich přerušení 17 a 21 | jen změna 0 na 1 | |
+| D4 | Smazání příznaku v taktu, kdy přichází nová hrana: ztratí se? | rozhodne pořadí událostí | hrana časovače posouvaná po taktu |
+| D5 | Nejkratší pulz, který čára zachytí; dvě hrany těsně za sebou | každý | pulz časovače 1 až 4 takty |
+| D6 | Víc čar naráz, obě hrany na jedné čáře, nová hrana při stojícím příznaku | jedno přerušení pro čáry 0 až 7; další hrana se ztratí | |
+| D7 | **Pozdní smazání příznaku:** vstoupí se do obsluhy znovu, když je `INTFR` smazán těsně před `mret`? Kolik taktů stačí? | podle zpoždění žádosti (J4) | 0 až 6 `nop` mezi smazáním a `mret` |
+| D8 | `EVENR`: událost před `wfe` se zapamatuje? probudí i bez `INTENR`? Co když jsou zapnuté oba? | ano; ano; obojí | s pojistkou IWDG |
+| D9 | Funguje EXTI bez `AFIOEN` nebo bez hodin portu? | ano | nastavit, vypnout hodiny, hrana |
+
+### E. Časy
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | Od hrany na pinu do `INDR` | 2 takty, **odhad**; dosud se změřilo jen „nejvýš 2“ | hrana časovače, čtení po taktu |
+| E2 | Od hrany na pinu do `INTFR` | 2 takty (změřeno nepřímo přes přerušení) | totéž |
+| E3 | Od zápisu `SWIEVR` do `INTFR` | 0 | čtení po taktu |
+| E4 | Od zápisu `BSHR` do změny pinu, pro tři rychlosti `MODE` a pro push-pull i otevřený kolektor | 0 | záchyt časovačem na témže pinu |
+| E5 | Doba přeběhu přes slabý pull-up a pull-down (asi 45 kΩ a kapacita pinu) | 0 | výstup na jednu úroveň, pak opačný pull |
+
+Vstup do přerušení (Q1, Q3) se neměří, patří k revizi časování.
+
+### F. Plovoucí pin
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| F1 | Jak dlouho pin po odpojení drží 0 a 1 (`HWCHECK.FLOAT`); liší se po výstupu a po pullu? | nedrží, čte 0 | odstupy od 1 µs do 10 s, všechny volné piny |
+| F2 | Co čte nikdy nebuzený pin po resetu a je to stálé? | 0 | 256 čtení na každém volném pinu |
+| F3 | Vyrobí pomalé vybíjení víc hran EXTI? | ne | počet příznaků během vybíjení |
+
+### Co potřebuji rozhodnout
+
+- **P7 (plovoucí pin a slabý pull):** má emulátor po měření napodobovat i náboj pinu a pomalý přeběh přes pull?
+  - (a) **doporučuji:** ne. Plovoucí pin bude číst dál 0 s varováním A-015 a pull přepne hned; změřené doby se zapíšou do dokumentace;
+  - (b) pin drží poslední úroveň, dokud ho něco nezačne budit, varování zůstane;
+  - (c) jako (b) a navíc doba přeběhu přes pull a doba vybití z nastavení desky.
+  - Důvod pro (a): obě doby závisejí na drátech, desce a teplotě, takže přesné číslo by neplatilo jinde. Firmware, který na tom stojí, má většinou chybu a varování ji ukáže lépe než náhodou správná hodnota. Cena: `cap_touch_exti` (dotyk měřený dobou přeběhu) bude v emulátoru dál jen běžet bez užitečného výsledku.
+- **P8 (zpoždění vstupu a `SWIEVR`):** smí se změřené časy E1 až E3 rovnou přenést?
+  - (a) **doporučuji:** ano. `sync.gpio.indr` dostane změřenou hodnotu místo odhadu a `SWIEVR` se zpozdí jako hrana na pinu, což je varianta a) otázky Q5. Zbytek modelu časování (Q1 až Q4, Q6 až Q8) zůstane beze změny;
+  - (b) jen zapsat a nechat na revizi časování.
+  - Důvod pro (a): jde o chování vstupní cesty pinu, ne o rychlost procesoru, a bez toho by test proti čipu musel tyto řádky vyjímat. Kdyby to posunulo už změřené latence přerušení, vrátím se s tím k tobě a nic neupravím.
+- **P9 (rozsah):** co kromě oprav doplnit?
+  - (a) **doporučuji:** `PA12_RM` a `TIM1_IREMAP` (LSI do TIM1, hodí se i pro příští bod, hodiny);
+  - (b) jen opravy; u obou bitů ohlásit varování, že se neemulují.
+
+Ostatní podle rozhodnutí k oddílům 1 až 3: dvě sondy (`probe_gpio_a`: A, B, C; `probe_gpio_b`: D, E, F), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Propojení desek ani nové součástky nejsou potřeba. Chování CH32V00x se nezmění, dokud ho nikdo nezměří; kde kód sdílí, zůstane mu dnešní varianta.
