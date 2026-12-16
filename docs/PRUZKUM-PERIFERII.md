@@ -30,7 +30,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
-| 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
+| 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | soupis otázek v oddílu 5, čeká na schválení (2026-12-16) |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
@@ -602,3 +602,133 @@ Ostatní podle rozhodnutí k oddílům 1 až 3: dvě sondy (`probe_gpio_a`: A, B
 - **Vedlejší opravy:** MCO se sčítá s výstupem TIM1 na PC4; SPI bez hodin nebudí piny; NSS mastera.
 - **Poučení pro další sondy:** (1) Pin, jehož port nemá hodiny nebo je odpojený, čti přes ADC (`lv()` v `firmware/probe_common/gpio.h`). (2) PC0 na obou deskách něco stahuje k zemi, pro plovoucí stavy a pull se nehodí. (3) Výstup s periodou 2 takty (MCO) čte `INDR` pořád ve stejné fázi; jestli kmitá, pozná EXTI. (4) Závody měř hranou časovače, ne zápisem `BSHR`, ten dovolí jen odstupy od 2 taktů. (5) Případ po případu resetuj i periferii, na kterou se zrovna nedíváš: zapomenutý `MODF` z předchozího kroku zkazil první měření NSS.
 
+
+---
+
+## 5. RCC, hodiny, SysTick a MCO: soupis otázek
+
+**Stav: čeká na schválení zadavatelem (2026-12-16).** Měřit se začne až po něm.
+
+Zdroje: TRM kap. 3 (RCC), 6.5.4 (SysTick), 17 (EXTEN), datasheet tab. 3-9 až 3-12, `packages/core/src/peripherals/rcc.ts`, `systick.ts`, `mco.ts`, `lsi.ts`, `exten.ts`, A-028, A-031, A-032, A-047, Q-005, ch32fun `SystemInit` (`ch32fun.c:2160–2245`), příklady `hsitrim`, `mco_clock_output`, `sysclk_config`, `external_crystal`, `systick_irq`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
+
+**Už změřeno** a neopakuje se: `RCC_CFGR0` = 0x20 a HCLK 8 MHz po resetu (A-031); reset a hodiny DMA, TIM, USART, ADC, GPIO a AFIO přes registry RCC (oddíly 1 až 4); zpoždění a opakování `SWIE` (A-036); doby čtení a zápisu registrů SysTick (etapy 1 až 4); kmitočet LSI proti HSI (116,6 a 122,0 kHz); MCO se na PC4 sčítá s výstupem TIM1.
+
+### Jak měřit na jedné desce
+
+| Co | Jak |
+|---|---|
+| nezávislé hodiny | **LSI** na vstupu TIM1 CH1 (`TIM1_IREMAP`). LSI nezávisí na HSI, PLL ani `HPRE`, takže poměr HCLK : LSI ukáže každou změnu HCLK. Přesnost omezuje kolísání LSI, proto průměr přes mnoho period. |
+| skutečný kmitočet | čip vypíše značku po pevném počtu taktů a počítač změří čas mezi značkami přes desítky sekund; tak se zjistí HSI, a z něj LSI |
+| vysoký kmitočet na MCO | PC4 čtený TIM1 CH4 a EXTI4 při známém HCLK. HSI při HCLK 48 MHz má periodu 2 takty. Kmitočet stejný nebo vyšší než HCLK se takto přímo změřit nedá, zjistí se jen, jestli výstup kmitá. |
+| doba náběhu PLL a LSI | SysTick od zápisu zapínacího bitu do příznaku |
+| SysTick sám | čtení `CNT` a `SR` takt po taktu ze SRAM, pro srovnání TIM2 na HCLK |
+| HSE bez krystalu | viz P10 |
+
+**Pojistka.** Část případů může čipu zastavit hodiny. Před každým takovým případem běží IWDG (má vlastní LSI), číslo případu je v SRAM a po resetu sonda pokračuje dalším. Výsledek „čip se zastavil“ je platná odpověď. Kdyby nepomohl ani IWDG, stačí vypnout a zapnout napájení přes programátor.
+
+**Co se měřit nebude:**
+- Skutečný krystal, jeho náběh a tolerance (Q-027, krystal není).
+- `LATENCY` = 0 při 48 MHz a kmitočty nad 48 MHz (mimo povolené meze).
+- `LDOTRIM` v `EXTEN_CTR` (napětí jádra); zápisy ho nechají beze změny.
+- Reset od watchdogů a ze standby, AWU: bod 7 pořadí. `LKUPEN` a zastavení SysTick v ladění: bod 8.
+
+### Kde už teď čekám rozdíl
+
+1. **Přerušení RCC (vektor 19) v emulátoru chybí** (D1): `HSIRDYF`, `PLLRDYF`, `LSIRDYF` i jejich povolovací bity se ukládají, přerušení ale nikdo nevyvolá.
+2. **`SW` na zdroj, který ještě neběží** (B3): emulátor zápis uloží, ale k přepnutí už nedojde, ani když se zdroj rozběhne. Na čipu se podle TRM jen nemá přepínat předčasně; podle vzoru STM32F1 se přepne, jakmile je zdroj připravený.
+3. **Přerušení SysTick je v emulátoru hrana** (E5): vznikne jen v okamžiku shody. U EXTI se ukázala úroveň; když bude i tady, obsluha, která nesmaže `CNTIF`, se bude volat stále dokola a zapnutí `STIE` při stojícím `CNTIF` přerušení vyvolá.
+4. **Vypnutí LSI a HSE** (C3): TRM říká, že příznak připravenosti zmizí až za 3 takty LSI (6 taktů HSE), v emulátoru hned.
+5. **Zápis bajtu** do registrů RCC a SysTick (A2): emulátor změní jen ten bajt, u dosud měřených periferií ho čip rozkopíroval.
+6. **`RCC_AHBPCENR`** (A1): po resetu je 0x14, ale emulátor drží jen bity 0 a 2, takže po prvním zápisu bit 4 zmizí.
+7. **`RCC_AHBPCENR.SRAMEN`** (A4): v emulátoru nedělá nic.
+8. **`HSICAL`** je v emulátoru 0x80, desky mají 0x58 (A) a 0x42 (B). Rozhoduje jen o tom, co program přečte.
+9. **`EXTEN_CTR`** (A5): emulátor uloží všech 32 bitů, po resetu 0. TRM uvádí po resetu 0xA00.
+10. **Doba zachycení PLL** (C1): 100 µs je odhad bez zdroje (Q-005).
+
+### A. Registry
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | Hodnoty po resetu a které bity registry drží, i rezervované (`PPRE` v `CFGR0` 10:8, `AHBPCENR` bit 4, `APBxPRSTR`) | podle TRM, navíc `CFGR0` 10:8 | zápis vzorů a čtení zpět |
+| A2 | Zápis bajtu a půlslova v RCC a v SysTick | změní jen zapsanou část | všechny čtyři adresy |
+| A3 | Co z RCC a SysTick vynuluje softwarový reset (`LSION`, `HSITRIM`, PLL, `STK_CTLR`, `CNT`, `CMP`) a liší se reset přes `PFIC_CFGR` a `PFIC_SCTLR`? | všechno, oba stejně | stav uložený na první instrukci po resetu |
+| A4 | `SRAMEN` = 0 za běhu: přestane SRAM odpovídat, nebo platí jen ve spánku? | nic | čtení z kódu ve flash, s pojistkou |
+| A5 | `EXTEN_CTR`: hodnota po resetu a které bity drží (bez `LDOTRIM` a `LKUPEN`) | 0; drží všechny | |
+| A6 | `RMVF`: zůstane zapsaný jako 1? vzniknou při něm nové příznaky resetu? | nepamatuje si ho; ano | dva softwarové resety za sebou |
+
+### B. Systémové hodiny
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | Skutečný dělicí poměr všech 16 hodnot `HPRE` | podle TRM | HCLK proti LSI |
+| B2 | Dělají něco bity `CFGR0` 10:8 (předdělička APB jako u větších čipů)? | ne | TIM1, TIM2 a SysTick proti sobě |
+| B3 | `SW` na nepřipravený zdroj: co ukáže `SWS`, přepne se později samo, nebo se čip zastaví? Totéž `SW` = 11 | **nepřepne se nikdy**, varování | PLL zapnutý těsně před `SW`; HSE bez krystalu; s pojistkou |
+| B4 | Za kolik taktů po `SW` platí `SWS` a kolik času přepnutí stojí | hned, nic | čtení `SWS` po taktu, SysTick proti LSI |
+| B5 | Vypnutí zdroje, který se používá: `HSION` při SYSCLK z HSI, `HSION` při PLL z HSI, `PLLON` při SYSCLK z PLL | ignoruje se s varováním | s pojistkou |
+| B6 | `PLLSRC` změněný za běhu PLL | ignoruje se s varováním | čtení zpět a HCLK |
+| B7 | Změna `HPRE` za běhu: nastane hned a ovlivní to běžící časovač a děličku /8 SysTicku? | hned, fáze děličky drží | SysTick proti TIM2 |
+
+### C. Náběhy a kmitočty
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | Doba od `PLLON` do `PLLRDY`, 100 opakování; liší se první zapnutí? | 100 µs, **odhad** | SysTick |
+| C2 | Doba od `LSION` do `LSIRDY`, 100 opakování | 80 µs (datasheet) | SysTick |
+| C3 | Kdy po vypnutí zmizí `LSIRDY`, `PLLRDY` a `HSERDY`; co když se zdroj hned zase zapne? | hned | čtení po taktu |
+| C4 | Krok `HSITRIM`: kmitočet pro všech 32 hodnot, rovnoměrnost, kdy změna platí | 60 kHz na krok, hned | HCLK proti LSI |
+| C5 | Skutečný kmitočet HSI a LSI na obou deskách, po zapnutí a po několika minutách | 24 MHz a 128 kHz | značky pro počítač |
+
+### D. Přerušení RCC, CSS a HSE
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | Příznaky `LSIRDYF`, `HSIRDYF`, `PLLRDYF`: vzniknou i bez povolení? Je přerušení 19 úroveň příznaku? Vyvolá ho i pozdější povolení? | příznak ano, **přerušení nikdy** | |
+| D2 | Mazání: bity `xxRDYC`, zápis do samotných příznaků, smazání při běžícím zdroji | jen bity `xxRDYC` | |
+| D3 | `HSEON` bez krystalu: zůstane `HSERDY` v 0? přestanou PA1 a PA2 fungovat jako GPIO? | v 0; fungují dál | |
+| D4 | `HSEBYP` s hodinami na OSC_IN (PA1): za jak dlouho přijde `HSERDY`, co dělá `HSEBYP` zapsaný při `HSEON` = 1? | 6 taktů HSE; ignoruje se | podle P10 |
+| D5 | PLL z HSE a MCO z HSE: skutečný kmitočet | dvojnásobek a jednonásobek | podle P10, hodiny 4 až 8 MHz |
+| D6 | Výpadek HSE s `CSSON`: za jak dlouho přijde NMI, `CSSF`, vypnutí HSE a PLL, návrat na HSI; `CSSC`; opakuje se NMI, dokud `CSSF` stojí? | hned; jedno NMI | podle P10 |
+| D7 | Výpadek HSE se `CSSON` a brzda TIM1 (TRM 3.3.6) | neemuluje se | podle P10, TIM1 bez vnější brzdy |
+| D8 | Výpadek HSE **bez** `CSSON`, když z něj běží SYSCLK: zastaví se čip? | běží dál s varováním | podle P10, s pojistkou |
+
+### E. SysTick
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | První tik po `STE`, pro HCLK a HCLK/8; běží dělička /8 volně, nebo ji nuluje zápis `CTLR` či `CNT`? | fáze od posledního zápisu `CTLR` nebo `CNT` | čtení po taktu, zápis posouvaný o 0 až 7 taktů |
+| E2 | Perioda se `STRE`: `CMP` + 1 tiků? a pro `CMP` = 0 a 1 | `CMP` + 1 | |
+| E3 | Okamžik `CNTIF` proti `CNT` == `CMP`, pro HCLK i HCLK/8 | tentýž takt | |
+| E4 | Shoda bez počítání: zápis `CMP` = `CNT`, zápis `CNT` = `CMP`, za běhu i ve stoje; `CMP` = 0 po resetu; `CNT` > `CMP` se `STRE` | příznak jen při dopočítání; doběhne do 2³² | |
+| E5 | **Přerušení 12: úroveň, nebo hrana?** Zapnutí `STIE` při stojícím `CNTIF`; obsluha, která `CNTIF` nesmaže; smazání `CNTIF` při čekajícím přerušení | **hrana** při shodě | počet vstupů do obsluhy |
+| E6 | Pozdní smazání `CNTIF` těsně před `mret` | jedno přerušení | 0 až 6 `nop` |
+| E7 | `SR`: zápis 1, zápis 0 v taktu shody, zápis jiných bitů | 1 nic; pořadí událostí | posun po taktu |
+| E8 | Které bity `CTLR` čip drží (počítání dolů a `INIT`, které mají větší čipy WCH); čtení adres +0x0C a +0x14 | jen bity z TRM; 0 | |
+| E9 | Přetečení přes 2³², zastavení a nové spuštění `STE`, zápis `CNT` za běhu | pokračuje od hodnoty | |
+
+### F. MCO
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| F1 | Které zdroje kmitají pro všech 8 hodnot `MCO`; je 111 celý kmitočet PLL, nebo polovina? | 100 až 111 podle TRM, 111 celý | PC4 |
+| F2 | Režim pinu: push-pull, otevřený kolektor, rychlosti `MODE`; bez hodin portu | jen push-pull | s pullem |
+| F3 | Zdroj, který neběží (HSE, PLL): úroveň pinu | plove | pull, pak `INDR` |
+| F4 | Přepnutí zdroje a SYSCLK za běhu: vznikne krátký pulz? | nový úsek začíná 1 | EXTI4 |
+| F5 | MCO ze SYSCLK při `HPRE` > 1 ukazuje SYSCLK, ne HCLK? | SYSCLK | HCLK/8, perioda by jinak byla jiná |
+
+### Rozhodnutí, která potřebuji
+
+- **P10 (HSE bez krystalu):** bez hodin na PA1 (OSC_IN) zůstanou D4 až D8, tedy i CSS, nezměřené.
+  - **(a) doporučuji:** zkusit hodiny z vlastního čipu bez drátů. PA1 je zároveň výstup TIM1 CH2, takže časovač může na pin dát 4 až 24 MHz a `HSEBYP` si je možná přečte z téhož pinu. Jestli to čip dovolí, se zjistí hned na začátku. Když ne, HSE a CSS zůstanou podle TRM s poznámkou „neověřeno“;
+  - (b) jeden drát na desce A z PC4 (MCO) na PA1. Výsledek je jistější a čip jde z HSE trvale provozovat jako ze SYSCLK. Drát se musí po měření odpojit;
+  - (c) HSE a CSS neměřit.
+  - Důvod pro (a): nestojí nic a nepotřebuje zásah do desky. Drát se dá doplnit později, hodí se k propojení desek v bodě 9.
+- **P11 (kmitočet LSI):** obě desky jsou 5 a 9 % pod 128 kHz, datasheet dovoluje 100 až 150 kHz. V emulátoru je 128 kHz pevně, takže program s IWDG nebo AWU nikdy nepotká skutečný rozptyl.
+  - **(a) doporučuji:** výchozí hodnota zůstane 128 kHz, kmitočet půjde nastavit u čipu na desce (`clock.lsiHz`) a režim variací ho bude losovat v mezích datasheetu, stejně jako dnes HSI. Doby náběhu PLL a LSI se nahradí změřenými;
+  - (b) jen nahradit doby náběhu změřenými.
+  - Důvod pro (a): watchdog nastavený příliš těsně je častá chyba, kterou jinak odhalí až konkrétní kus.
+- **P12 (zastavené hodiny):** když měření ukáže, že si program může hodiny zastavit (B3, B5, D8), co s tím v emulátoru?
+  - **(a) doporučuji:** udělat to jako čip. Jádro i periferie stojí, emulátor to ohlásí varováním s příčinou a čip probudí jen reset (IWDG, NRST, vypnutí napájení);
+  - (b) nechat dnešní chování: zápis se ignoruje a přijde varování.
+  - Důvod pro (a): program, který na čipu zamrzne, nesmí v emulátoru projít. Kdyby čip zápis také ignoroval, není co rozhodovat.
+
+Ostatní podle rozhodnutí k oddílům 1 až 4: dvě sondy (`probe_rcc_a`: A, B, C; `probe_rcc_b`: D, E, F), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Option bytes se nemění. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Časování CPU se nemění; kdyby něco z B4 nebo E1 posunulo už změřené časy, neupraví se nic a rozhodne zadavatel.
