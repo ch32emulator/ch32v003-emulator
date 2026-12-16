@@ -17,6 +17,8 @@ export interface ChipContext {
   readonly ports: Ports;
   /** Is the clock of the peripheral enabled in the RCC (`def.clock`)? A peripheral without a gate always has one. */
   clockOn(def: PeriphDesc): boolean;
+  /** Does the RCC hold the peripheral in reset (`def.reset`, TRM 3.4.4, 3.4.5)? */
+  inReset(def: PeriphDesc): boolean;
   readonly chipId: string | undefined;
   readonly index: number;
   readonly bus: Bus;

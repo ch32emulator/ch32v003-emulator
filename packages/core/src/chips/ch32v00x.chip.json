@@ -209,7 +209,7 @@
       "key": "exti",
       "base": "0x40010400",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "irq": {
         "LINES": "EXTI7_0",
         "PVD": "PVD",
@@ -1520,7 +1520,7 @@
       "key": "gpioA",
       "base": "0x40010800",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "clock": {
         "bus": "APB2",
         "bit": 2
@@ -1536,7 +1536,7 @@
       "key": "gpioB",
       "base": "0x40010c00",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "clock": {
         "bus": "APB2",
         "bit": 3
@@ -1558,7 +1558,7 @@
       "key": "gpioC",
       "base": "0x40011000",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "clock": {
         "bus": "APB2",
         "bit": 4
@@ -1574,7 +1574,7 @@
       "key": "gpioD",
       "base": "0x40011400",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "clock": {
         "bus": "APB2",
         "bit": 5

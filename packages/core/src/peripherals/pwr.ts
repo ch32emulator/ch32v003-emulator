@@ -16,6 +16,7 @@
 //
 // PVD (TRM 2.2.2): with PVDE = 1 the comparator watches VDD (`ChipContext.vdd`, set by the board configuration or `Machine.setVdd`) against the threshold PLS (table below: rising / falling);
 // PWR_CSR.PVD0 = 1 when VDD is below; every change of the output is an edge of EXTI line 8 (rising: VDD fell below the threshold).
+import { LSI_HZ } from './lsi';
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
@@ -30,7 +31,6 @@ const PDDS = 1 << 1;
 const PVDE = 1 << 4;
 const PVD0 = 1 << 2;
 const AWUEN = 1 << 1;
-const LSI_HZ = 128_000;
 /** PLS[2:0] → [rising, falling] threshold in V (TRM 2.4.1). */
 const PVD_THRESHOLDS: ReadonlyArray<readonly [number, number]> = [
   [2.85, 2.7],

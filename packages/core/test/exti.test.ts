@@ -73,7 +73,7 @@ function rig(o: Setup): { board: Board; m: Machine } {
 const entries = (m: Machine): number => m.bus.peek(LOG, 4);
 
 describe('AFIO and EXTI registers (TRM 7.3.2, 6.5.1)', () => {
-  it('reset values 0; reserved bits read 0; INTFR is write-1-clear; the clock gate of AFIO warns', () => {
+  it('reset values 0; reserved bits read 0; INTFR is write-1-clear; AFIO warns without its clock and loses writes, EXTI has no gate (GPIOPROBE clock.afio)', () => {
     const m = new Machine({ timing: { model: 'instruction' } });
     for (const a of [AFIO + 4, AFIO + 8, EXTI, EXTI + 4, EXTI + 8, EXTI + 12, EXTI + 0x10, EXTI + 0x14]) expect(r32(m, a), a.toString(16)).toBe(0);
     w32(m, RCC_APB2PCENR, 1);
@@ -87,8 +87,16 @@ describe('AFIO and EXTI registers (TRM 7.3.2, 6.5.1)', () => {
     expect(r32(m, AFIO + 4)).toBe((1 << 23) | (3 << 21) | (3 << 17) | (1 << 15) | (3 << 8) | (3 << 6) | 7); // SWCFG is write-only, reserved bits 0
     expect(r32(m, AFIO + 0)).toBe(0);
     const g = new Machine({ timing: { model: 'instruction' } });
-    r32(g, EXTI);
+    w32(g, EXTI, 5);
+    expect(r32(g, EXTI)).toBe(5);
+    expect(g.warnings.records.some((x) => x.id === 'W-CLK')).toBe(false);
+    w32(g, AFIO + 8, 5);
     expect(g.warnings.records.some((x) => x.id === 'W-CLK')).toBe(true);
+    w32(g, RCC_APB2PCENR, 1);
+    expect(r32(g, AFIO + 8)).toBe(0);
+    const v = new Machine({ timing: { model: 'instruction' }, part: 'CH32V006F8P7' }); // not measured: the former model
+    r32(v, EXTI);
+    expect(v.warnings.records.some((x) => x.id === 'W-CLK')).toBe(true);
   });
 
   it('SWIEVR 0 → 1 sets INTFR (when enabled) and requests the interrupt; INTFR write-1 clears it and SWIEVR with it', () => {
@@ -123,6 +131,25 @@ describe('AFIO and EXTI registers (TRM 7.3.2, 6.5.1)', () => {
     w32(m, EXTI + 0x14, 1 << 2);
     w32(m, IPRR, 1 << 20);
     expect(m.pfic.isPending(20)).toBe(false);
+  });
+
+  it('SWIEVR is a level: INTENR that comes later sets the flag (GPIOPROBE late.sw); a CH32V00x needs INTENR first', () => {
+    for (const part of [undefined, 'CH32V006F8P7']) {
+      const m = new Machine({ timing: { model: 'instruction' }, ...(part === undefined ? {} : { part }) });
+      w32(m, RCC_APB2PCENR, 1);
+      w32(m, EXTI + 0x10, 1 << 2);
+      expect(r32(m, EXTI + 0x14)).toBe(0);
+      w32(m, EXTI, 1 << 2);
+      expect(r32(m, EXTI + 0x14), part).toBe(part === undefined ? 1 << 2 : 0);
+    }
+  });
+
+  it('a byte is written to all parts of the register: a byte write to INTFR clears the flags 8 and 9 too (GPIOPROBE w.intfr)', () => {
+    const m = new Machine({ timing: { model: 'instruction' } });
+    w32(m, EXTI, 0x3ff);
+    w32(m, EXTI + 0x10, 0x3ff);
+    m.bus.write(EXTI + 0x14, 1, 0x03);
+    expect(r32(m, EXTI + 0x14)).toBe(0xfc);
   });
 
   it('lines 8 and 9 (PVD, AWU) request their own interrupts 17 and 21', () => {
@@ -190,6 +217,31 @@ describe('edges on the net of the watched pin', () => {
     const c = rig({ intenr: 8, rtenr: 8, port: 'C', components: [gen([[100 * US, 1]])] });
     c.board.runUntilTime(200 * US);
     expect(entries(c.m)).toBe(1);
+  });
+
+  it('a setting that gives the line another level is an edge: EXTICR, a code without a pin (level 0), the analog mode (GPIOPROBE false.*, exticr.level.*); not on a CH32V00x', () => {
+    const run = (part?: string): number[] => {
+      const m = new Machine({ timing: { model: 'instruction' }, ...(part === undefined ? {} : { part }) });
+      const out: number[] = [];
+      const look = (): void => { m.runUntilNs(m.timeNs + 1000); out.push(r32(m, EXTI + 0x14)); w32(m, EXTI + 0x14, 0x3ff); m.runUntilNs(m.timeNs + 1000); };
+      m.bus.writeFlashDirect(0, wordsToBytes([0x0000006f]));
+      w32(m, RCC_APB2PCENR, 1 | (1 << 4) | (1 << 5));
+      w32(m, 0x40011000, 0x44444443); // PC0 = 0
+      w32(m, GPIOD, 0x44444443); // PD0 = 1
+      w32(m, GPIOD + 0x10, 1);
+      w32(m, AFIO + 8, 2); // line 0: PC0
+      w32(m, EXTI + 8, 1);
+      w32(m, EXTI + 12, 1);
+      w32(m, EXTI, 1);
+      look();
+      w32(m, AFIO + 8, 3); look(); // PD0 = 1: rising
+      w32(m, AFIO + 8, 0); look(); // PA0, no such pin: falling (the pin exists on the CH32V006, it floats)
+      w32(m, AFIO + 8, 3); look();
+      w32(m, GPIOD, 0x44444440); look(); // the analog mode: falling
+      return out;
+    };
+    expect(run()).toEqual([0, 1, 1, 1, 1]);
+    expect(run('CH32V006F8P7')).toEqual([0, 0, 0, 0, 1]); // (the pin itself falls: nobody drives it any more)
   });
 
   it('an edge from the UI (a stimulus changes at a batch boundary) triggers; it is found at the next batch', () => {

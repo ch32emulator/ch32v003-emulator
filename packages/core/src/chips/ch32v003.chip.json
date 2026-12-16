@@ -119,7 +119,8 @@
       "size": 1024,
       "variant": "v003",
       "clock": {"bus": "APB2", "bit": 0},
-      "ref": "ch32v003hw.h:539; TRM 7.3.2; clock TRM 3.4.7 AFIOEN"
+      "reset": {"bus": "APB2", "bit": 0},
+      "ref": "ch32v003hw.h:539; TRM 7.3.2; clock TRM 3.4.7 AFIOEN; reset TRM 3.4.4"
     },
     {
       "type": "exti",
@@ -129,8 +130,7 @@
       "size": 1024,
       "variant": "v003",
       "irq": {"LINES": "EXTI7_0", "PVD": "PVD", "AWU": "AWU"},
-      "clock": {"bus": "APB2", "bit": 0},
-      "ref": "ch32v003hw.h:540; TRM chapter 6, table 6-1; gated by AFIOEN (TRM 3.4.7)"
+      "ref": "ch32v003hw.h:540; TRM chapter 6, table 6-1; no clock gate: the registers work without AFIOEN (firmware/probe_gpio_a, clock.afio)"
     },
     {
       "type": "usart",
@@ -321,8 +321,9 @@
       "size": 1024,
       "variant": "v003",
       "clock": {"bus": "APB2", "bit": 2},
+      "reset": {"bus": "APB2", "bit": 2},
       "params": {"exticr": 0},
-      "ref": "ch32v003hw.h:541; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2"
+      "ref": "ch32v003hw.h:541; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2; reset TRM 3.4.4"
     },
     {
       "type": "gpio",
@@ -332,8 +333,9 @@
       "size": 1024,
       "variant": "v003",
       "clock": {"bus": "APB2", "bit": 4},
+      "reset": {"bus": "APB2", "bit": 4},
       "params": {"exticr": 2},
-      "ref": "ch32v003hw.h:542; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2"
+      "ref": "ch32v003hw.h:542; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2; reset TRM 3.4.4"
     },
     {
       "type": "gpio",
@@ -343,8 +345,9 @@
       "size": 1024,
       "variant": "v003",
       "clock": {"bus": "APB2", "bit": 5},
+      "reset": {"bus": "APB2", "bit": 5},
       "params": {"exticr": 3},
-      "ref": "ch32v003hw.h:543; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2"
+      "ref": "ch32v003hw.h:543; TRM chapter 7; clock TRM 3.4.7; AFIO_EXTICR code TRM 7.3.2.2; reset TRM 3.4.4"
     }
   ],
   "clock": {

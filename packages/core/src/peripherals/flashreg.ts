@@ -271,6 +271,11 @@ export class FlashRegs implements Peripheral {
     }
   }
   /** FLASH_OBR (TRM 16.3.7): OBERR, RDPRT, USER[5:0] at bits 7:2 (bit 7 = START_MODE), bits 9:8 = 11, DATA0 at 17:10, DATA1 at 25:18. */
+  /** Is PD7 the reset pin (USER bits 4:3, RST_MODE other than 11; TRM 16.5)? */
+  get resetPinOn(): boolean {
+    return ((this.loaded.user >>> 3) & 3) !== 3;
+  }
+
   private obr(): number {
     const l = this.loaded;
     return ((l.error ? 1 : 0) | (l.protectedRead ? 2 : 0) | ((l.user & 0x3f) << 2) | (3 << 8) | (l.data0 << 10) | (l.data1 << 18)) >>> 0;

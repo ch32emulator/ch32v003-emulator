@@ -32,6 +32,7 @@ function run(writerFirst: boolean, writerHsi: number, readerHsi: number, writerT
   const b = new Board({ chips: writerFirst ? [writer, reader] : [reader, writer], nets: [{ id: 'N', pins: ['W.PD0', 'R.PD0'] }] });
   b.chip('W').bus.writeFlashDirect(0, wordsToBytes(writerProgram(writerTarget)));
   b.chip('R').bus.writeFlashDirect(0, wordsToBytes(readerProgram(readerTarget)));
+  for (const c of b.chips) c.bus.write(0x40021018, 4, 1 << 5); // the clock of port D
   b.runUntilTime(8_000);
   return b.chip('R').bus.peek(0x2000_0000, 4) & 1;
 }

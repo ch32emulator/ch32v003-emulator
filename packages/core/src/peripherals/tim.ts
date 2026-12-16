@@ -39,7 +39,7 @@ import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
-import { AF_HIGH_Z } from './gpio';
+import { AF_HIGH_Z, AfSource } from './gpio';
 import type { Afio } from './afio';
 import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
@@ -205,6 +205,10 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   private burstSource = 0;
   private readonly high = [0, 0, 0, 0];
   private remap = 0;
+  /** The net of the LSI (CH32V003, set by the machine) and whether it is the input of CH1. */
+  lsi: Net | null = null;
+  private lsiIn = false;
+  private readonly af: number;
   private readonly irqs: readonly number[];
 
   /** The registers as they were before the cycle `snapAt` changed them: INTFR, CNT, CTLR1, BDTR, CH1CVR … CH4CVR. */
@@ -224,6 +228,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.base = def.base;
     this.size = def.size;
     this.adv = def.variant === 'advanced';
+    this.af = this.adv ? AfSource.TIM1 : AfSource.TIM2;
     this.n = def.params['unit']!;
     this.runKind = [EventKind.TIM1_RUN, EventKind.TIM2_RUN][this.n]!;
     this.planKind = [EventKind.TIM1_PLAN, EventKind.TIM2_PLAN][this.n]!;
@@ -321,17 +326,25 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   private inputNet(input: number): Net | null {
     const pin = input < 4 ? this.pinOf('ch', input) : input === IN_ETR ? this.pinOf('etr') : this.pinOf('bkin');
     if (pin === null) return null;
-    return this.ctx.nets.pinNet(this.ctx.index, `P${pin[0]}${pin[1]}`);
+    if (input === 0 && this.lsiIn) return this.lsi;
+    return this.ctx.ports[pin[0]].inputNet(pin[1]);
   }
 
   private applyRemap(): void {
     const remap = this.afio.mapping(this.def);
-    if (remap === this.remap) return;
+    const lsi = this.lsiSelected();
+    if (remap === this.remap && lsi === this.lsiIn) return;
     this.process(this.ctx.cpu.cycles);
     this.advanceInputs(this.ctx.keyTimeNs());
-    this.moveOutputs(remap);
+    this.lsiIn = lsi;
+    if (remap !== this.remap) this.moveOutputs(remap);
     this.reconfigureInputs();
     this.replan();
+  }
+
+  /** TIM1_IREMAP: the LSI instead of the pin of CH1, in every mapping (PA lsi.off, val.lsi.count). */
+  private lsiSelected(): boolean {
+    return this.adv && this.lsi !== null && this.afio.lsiOnTim1;
   }
 
   /**
@@ -366,8 +379,8 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   /** The timer lets go of pin `p`, which it handled as `code` says; the other timer may be mapped to the same pin. */
   private release(p: Pin, code: number, t?: number): void {
     const port = this.ctx.ports[p[0]];
-    if (code >= 0 && code < OUT_WEAK) port.setAfLevel(p[1], -1, t);
-    else if (code >= OUT_WEAK) port.setAfIdle(p[1], -1, t);
+    if (code >= 0 && code < OUT_WEAK) port.setAfLevel(p[1], -1, t, this.af);
+    else if (code >= OUT_WEAK) port.setAfIdle(p[1], -1, t, this.af);
     this.peer?.reassert(p);
   }
 
@@ -381,9 +394,9 @@ export class Tim extends Peripheral32 implements SensitiveSource {
 
   private apply(p: Pin, code: number, t?: number): void {
     const port = this.ctx.ports[p[0]];
-    if (code < OUT_WEAK) port.setAfLevel(p[1], code as 0 | 1, t);
-    else if (code < OUT_FLOAT) port.setAfIdle(p[1], (code - OUT_WEAK) as 0 | 1, t);
-    else if (port.afIdleOf(p[1]) < 0) port.setAfIdle(p[1], AF_HIGH_Z, t); // another peripheral may have an idle level there
+    if (code < OUT_WEAK) port.setAfLevel(p[1], code as 0 | 1, t, this.af);
+    else if (code < OUT_FLOAT) port.setAfIdle(p[1], (code - OUT_WEAK) as 0 | 1, t, this.af);
+    else if (port.afIdleOf(p[1], this.af) < 0) port.setAfIdle(p[1], AF_HIGH_Z, t, this.af); // another peripheral may have an idle level there
   }
 
   // ----------------------------------------------------------------- outputs
@@ -1099,10 +1112,20 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     const ctx = this.ctx;
     const t = ctx.keyTimeNs();
     let fresh = 0;
+    const was = this.signal(0);
+    const moved: number[] = [];
     for (let i = 0; i < INPUTS; i++) {
       const net = this.watched(i) ? this.inputNet(i) : null;
       if (net === null) {
         if (this.inNet[i]! >= 0 || this.inLevel[i]! >= 0) { this.inNet[i] = -1; this.inLevel[i] = -1; this.dropEdges(i); }
+      } else if (this.inNet[i] !== net.id && this.inNet[i]! >= 0 && !this.afio.v00x) {
+        // another pin (or the LSI) takes the place of the one before: the timer sees the difference of their levels as an edge (PA map.input, PB capture.remap)
+        this.inNet[i] = net.id;
+        this.inScan[i] = t;
+        const level = ctx.nets.levelBefore(net, t);
+        if (level === this.rawLevel[i]) continue;
+        this.rawLevel[i] = level;
+        moved.push(i);
       } else if (this.inNet[i] !== net.id) {
         this.inNet[i] = net.id;
         this.inScan[i] = t;
@@ -1116,6 +1139,9 @@ export class Tim extends Peripheral32 implements SensitiveSource {
       this.dropEdges(i);
       this.inLevel[i] = this.fOut[i] = this.signal(i);
     }
+    const cycle = ctx.time.firstCycleAtOrAfter(t);
+    for (const i of moved) if (i > 0 && this.needed(i)) this.feed(i, cycle, this.rawLevel[i]!);
+    if ((fresh & 1) === 0 && moved.some((i) => i < (this.xor ? 3 : 1)) && this.needed(0) && this.signal(0) !== was) this.feed(0, cycle, this.signal(0));
     this.plan();
   }
 
@@ -1269,7 +1295,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   sensitiveInputs(): readonly SensitiveInput[] {
     const out: SensitiveInput[] = [];
     for (let i = 0; i < INPUTS; i++) {
-      if (this.inNet[i]! < 0) continue;
+      if (this.inNet[i]! < 0 || (i === 0 && this.lsiIn)) continue; // nobody but this chip drives the LSI
       const net = this.netOf(i);
       // semantic lookahead ≈ 0: a capture, an encoder step or a trigger follows an edge within the synchronizer delay (§6.4 table)
       if (net !== null) out.push({ netId: net.id, source: `${this.name}.${i < 4 ? 'TI' + (i + 1) : i === IN_ETR ? 'ETR' : 'BKIN'}`, lookaheadNs: 0, notBeforeNs: 0 });
@@ -1559,6 +1585,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.snapAt = -1;
     this.snap.fill(0);
     const remap = this.afio.mapping(this.def);
+    this.lsiIn = this.lsiSelected();
     if (remap !== this.remap) this.moveOutputs(remap);
     else this.refreshOutputs(cycle, true);
   }
@@ -1628,6 +1655,9 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     this.burstSource = a.num('burstSource', this.burstSource);
     this.edges = a.list('edges', this.edges);
     // (a load must not drive anything: the levels are part of the GPIO state and the pins keep their histories until they are truncated)
-    if (a.loading) this.remap = this.afio.mapping(this.def);
+    if (a.loading) {
+      this.remap = this.afio.mapping(this.def);
+      this.lsiIn = this.lsiSelected();
+    }
   }
 }

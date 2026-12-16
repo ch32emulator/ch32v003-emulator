@@ -42,6 +42,7 @@ import { Usart } from './peripherals/usart';
 import { I2c } from './peripherals/i2c';
 import { Pwr } from './peripherals/pwr';
 import { Unsupported } from './peripherals/unsupported';
+import { LsiSignal } from './peripherals/lsi';
 import { Mco } from './peripherals/mco';
 import { OptionBytes, SystemFlash } from './peripherals/optionbytes';
 import type { OptionBytesConfig } from './peripherals/optionbytes';
@@ -145,7 +146,7 @@ export interface PortState {
 }
 
 /** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC. */
-export const MACHINE_STATE_VERSION = 7;
+export const MACHINE_STATE_VERSION = 8;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -184,7 +185,7 @@ interface Receiver {
 }
 
 /** Order in which the RCC reset registers act on the peripherals. */
-const RESET_BY_RCC_ORDER = ['tim', 'adc', 'wwdg', 'i2c', 'spi', 'pwr', 'usart', 'sltm'] as const;
+const RESET_BY_RCC_ORDER = ['gpio', 'afio', 'tim', 'adc', 'wwdg', 'i2c', 'spi', 'pwr', 'usart', 'sltm'] as const;
 /** Register offset and bit that tell that a peripheral of a type runs (TIM CEN, USART UE, ADC ADON, I2C PE, SPI SPE). */
 const RUNNING_BIT: ReadonlyArray<readonly [type: string, offset: number, mask: number]> = [['tim', 0, 1], ['usart', 0x0c, 1 << 13], ['adc', 0x08, 1], ['i2c', 0, 1], ['spi', 0, 1 << 6]];
 
@@ -213,6 +214,7 @@ export class Machine {
   readonly usart: Usart;
   readonly i2c: I2c;
   readonly pwr: Pwr;
+  readonly lsi: LsiSignal;
   readonly mco: Mco;
   readonly optionBytes: OptionBytes;
   /** Number of chip resets by source since power-on (`software`, `watchdog`, `wwdg`, `lowpower`), M14. */
@@ -314,6 +316,7 @@ export class Machine {
       chip,
       ports: ports as Ports,
       clockOn: (def) => def.clock === null || this.rcc.enabled(def.clock),
+      inReset: (def) => def.reset !== null && this.rcc.heldInReset(def.reset),
       chipId: config.chipId,
       index: this.config.index,
       bus: this.bus,
@@ -402,6 +405,8 @@ export class Machine {
     this.rcc.pfic = this.pfic;
     this.pwr = one('pwr', (d) => new Pwr(ctx, d, this.pfic, this.exti, this.rcc, this.flashRegs, () => this.runningPeripherals()));
     this.mco = new Mco(ctx, this.rcc);
+    this.lsi = new LsiSignal(ctx, this.rcc);
+    if (!this.afio.v00x) this.tim1.lsi = this.lsi.net;
     this.wwdg = one('wwdg', (d) => new Wwdg(ctx, this.pfic, d));
     this.debugmod = one('debugmod', (d) => new DebugModule(ctx, d));
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
@@ -426,7 +431,7 @@ export class Machine {
       return { def, p };
     });
     for (const u of units) this.bus.addPeripheral(u.p);
-    this.peripherals = [...units.map(({ def, p }) => ({ key: def.key, p })), { key: 'mco', p: this.mco }, { key: 'pinWatch', p: this.pinWatch }];
+    this.peripherals = [...units.map(({ def, p }) => ({ key: def.key, p })), { key: 'mco', p: this.mco }, { key: 'lsi', p: this.lsi }, { key: 'pinWatch', p: this.pinWatch }];
 
     // ---- wiring: requests to the DMA channels (1-based in the description), timer events, peripheral resets
     for (const { def, p } of units) {
@@ -457,12 +462,16 @@ export class Machine {
         else p.onLevel = (src, level, cycle) => adc.onTimerLevel(unit, src, level, cycle);
       }
     }
-    this.rcc.gateListeners.push(() => { for (const { p } of units) if (p instanceof Usart || p instanceof Adc) p.onClockGate(); });
+    this.rcc.gateListeners.push(() => { for (const { p } of units) if (p instanceof Usart || p instanceof Adc || p instanceof Spi) p.onClockGate(); });
     if (this.adc instanceof Adc) this.adc.timerLevel = (timer, source) => tims[timer]!.levelOf(source);
     const resets = RESET_BY_RCC_ORDER.flatMap((type) => units.filter((u) => u.def.type === type && u.def.reset !== null));
     this.rcc.resetListeners.push((apb2, apb1) => {
       // the reset registers of the RCC hold a peripheral in reset (TRM 3.4.4, 3.4.5)
-      for (const { def, p } of resets) if ((((def.reset!.bus === 'APB2' ? apb2 : apb1) >>> def.reset!.bit) & 1) !== 0) p.reset();
+      for (const { def, p } of resets) if ((((def.reset!.bus === 'APB2' ? apb2 : apb1) >>> def.reset!.bit) & 1) !== 0) {
+        // the ports and AFIO: the registers, not what the peripherals put on the pins
+        if (p instanceof Gpio || p instanceof Afio) p.resetByRcc();
+        else p.reset();
+      }
     });
     // who is told what, in a fixed order: it decides the order of events planned for the same cycle
     const having = <K extends keyof Hooks>(hook: K, types: readonly string[]): Array<Pick<Hooks, K>> =>
@@ -489,6 +498,8 @@ export class Machine {
     };
     const beforeMco = receivers.filter((u) => !(u instanceof Tim));
     for (const g of this.ports) {
+      g.nrstOn = () => this.flashRegs.resetPinOn;
+      g.onClockHeld = () => this.mco.refresh();
       g.onPinMode = () => this.mco.refresh(); // the pin may have become the MCO output without a change of what it drives
       g.onPinChange = () => {
         for (const u of beforeMco) u.onLocalChange();
@@ -497,6 +508,11 @@ export class Machine {
         for (const t of tims) t.onLocalChange();
       };
     }
+    // PA12_RM takes the pins of the crystal away from their other functions (TRM 7.3.2.1)
+    const crystal = ['OSCI', 'OSCO'].map((s) => chip.signals[s]).filter((p) => p !== undefined);
+    this.afio.listeners.push(() => {
+      for (const g of this.ports) g.setTaken(this.afio.pa12Taken ? crystal.reduce((m, [port, i]) => (port === g.port ? m | (1 << i) : m), 0) : 0);
+    });
     this.cpu.vtfLookup = (n) => this.pfic.vtfTarget(n);
     const grid = this.timing.wakeGrid;
     if (grid !== null) this.cpu.planWake = () => (this.cpu.cycles - this.cpu.sleepSince < grid.hang ? -1 : this.scheduleWake(this.wakeTimeNs(grid)));
@@ -509,6 +525,7 @@ export class Machine {
     this.time.setFrequency(0, this.rcc.hclkHz());
     this.warnings.clock = () => this.timeNs;
     this.powerOn();
+    for (const g of this.ports) g.beginHistories();
   }
 
   // --------------------------------------------------------------- sleep
@@ -684,6 +701,7 @@ export class Machine {
     this.wwdg.reset();
     this.pwr.reset();
     this.mco.reset();
+    this.lsi.refresh();
   }
 
   /** Reset-time rules that depend on the option bytes loaded by the flash controller (M14). */

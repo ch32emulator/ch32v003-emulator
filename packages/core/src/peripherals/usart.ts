@@ -26,7 +26,7 @@ import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
-import { AF_HIGH_Z } from './gpio';
+import { AF_HIGH_Z, AfSource } from './gpio';
 import type { Afio } from './afio';
 import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
@@ -290,7 +290,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   }
   private netOf(signal: string): Net | null {
     const pin = this.pinOf(signal);
-    return pin === undefined ? null : this.ctx.nets.pinNet(this.ctx.index, `P${pin[0]}${pin[1]}`);
+    return pin === undefined ? null : this.ctx.ports[pin[0]].inputNet(pin[1]);
   }
   /** In half duplex the receiver listens on TX; LIN mode takes RX again (PB lin.half-duplex). */
   private rxSignal(): 'TX' | 'RX' {
@@ -311,7 +311,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const pin = this.pinOf(signal);
     if (pin === undefined) return;
     const port = this.ctx.ports[pin[0]];
-    if (port.afIdleOf(pin[1]) === -1) port.setAfIdle(pin[1], AF_HIGH_Z);
+    if (port.afIdleOf(pin[1], AfSource.USART) === -1) port.setAfIdle(pin[1], AF_HIGH_Z, undefined, AfSource.USART);
   }
 
   /** What TX and CK put on their pins now (PA levels, te-off, ue-off, half-duplex, ck.*). */
@@ -327,7 +327,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const pin = this.pinOf(signal);
     if (pin === undefined) return;
     const port = this.ctx.ports[pin[0]];
-    if (port.afLevelOf(pin[1]) !== level) port.setAfLevel(pin[1], level as -1 | 0 | 1, this.ctx.time.timeOf(cycle));
+    if (port.afLevelOf(pin[1], AfSource.USART) !== level) port.setAfLevel(pin[1], level as -1 | 0 | 1, this.ctx.time.timeOf(cycle), AfSource.USART);
   }
 
   private applyRemap(): void {

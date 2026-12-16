@@ -18,7 +18,7 @@ import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
-import { AF_HIGH_Z } from './gpio';
+import { AF_HIGH_Z, AfSource } from './gpio';
 import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
@@ -94,6 +94,8 @@ export class Spi extends Peripheral32 implements SensitiveSource {
 
   // master shifter
   private mBusy = false;
+  /** The master has sent a word since SPE was set (NSS is low from then on). */
+  private begun = false;
   private mTx = 0;
   private mRx = 0;
   private mEdge = 0;
@@ -144,19 +146,25 @@ export class Spi extends Peripheral32 implements SensitiveSource {
   }
   private net(k: number): Net {
     const [p, i] = this.pin(k);
-    return this.ctx.nets.pinNet(this.ctx.index, `P${p}${i}`);
+    return this.ctx.ports[p].inputNet(i);
   }
   private out(k: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
     const [p, i] = this.pin(k);
-    this.ctx.ports[p].setAfLevel(i, level, timeNs);
+    this.ctx.ports[p].setAfLevel(i, level, timeNs, AfSource.SPI);
   }
   /** Idle levels of the pins of a mapping: SCK at CPOL, MOSI low, MISO and NSS high impedance (−1: give the pins up). */
   private claim(remap: number, on: boolean): void {
-    const idle = [AF_HIGH_Z, (this.ctlr1 & CPOL) !== 0 ? 1 : 0, AF_HIGH_Z, 0] as const;
+    // without its clock nothing of the peripheral reaches the pins (CH32V003, measured for NSS: GPIOPROBE z.silent; TIM1 and USART1 alike)
+    const off = !this.afio.v00x && !this.ctx.clockOn(this.def);
+    const idle = off ? ([AF_HIGH_Z, AF_HIGH_Z, AF_HIGH_Z, AF_HIGH_Z] as const) : ([AF_HIGH_Z, (this.ctlr1 & CPOL) !== 0 ? 1 : 0, AF_HIGH_Z, 0] as const);
     for (let k = 0; k < 4; k++) {
       const [p, i] = this.pin(k, remap);
-      this.ctx.ports[p].setAfIdle(i, on ? idle[k]! : -1);
+      this.ctx.ports[p].setAfIdle(i, on ? idle[k]! : -1, undefined, AfSource.SPI);
     }
+  }
+  /** The clock enable bit in the RCC may have changed. */
+  onClockGate(): void {
+    if (!this.afio.v00x) this.claim(this.remap, true);
   }
   private applyRemap(): void {
     const remap = this.afio.mapping(this.def);
@@ -228,7 +236,9 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     const m = this.master();
     this.out(SCK, m ? ((this.ctlr1 & CPOL) !== 0 ? 1 : 0) : -1, timeNs);
     if (!m) this.out(MOSI, -1, timeNs);
-    this.out(NSS, m && (this.ctlr2 & SSOE) !== 0 ? 0 : -1, timeNs);
+    // NSS of a master with SSOE: high, low from the first word until SPE is cleared (CH32V003, measured: GPIOPROBE nss); the CH32V00x low as soon as it is enabled (TRM 14.2.1, not measured)
+    if (this.afio.v00x) this.out(NSS, m && (this.ctlr2 & SSOE) !== 0 ? 0 : -1, timeNs);
+    else this.out(NSS, (this.ctlr1 & MSTR) === 0 || (this.ctlr2 & SSOE) === 0 ? -1 : m && this.begun ? 0 : 1, timeNs);
     if (!this.slave() || !this.sel) this.out(MISO, -1, timeNs);
   }
 
@@ -250,6 +260,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     this.mRx = 0;
     this.mEdge = 0;
     this.mBusy = true;
+    if (!this.begun) { this.begun = true; this.applyOutputs(t); }
     if ((this.ctlr1 & CPHA) === 0) this.out(MOSI, ((this.mTx >>> (this.mBits - 1)) & 1) as 0 | 1, t);
     this.updateIrq();
     this.ctx.sched.schedule(cycle + this.halfCycles(), EventKind.SPI1_RUN, 0, K.EDGE | (1 << 8));
@@ -415,7 +426,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
       }
     }
     const keys: Array<[number, number, number]> = [];
-    for (const n of this.watched()) for (const d of n.drivers) d.forEachChange(this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
+    for (const n of this.watched()) ctx.nets.forEachChange(n, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
     for (const [t, i, s] of keys) {
       const c = (ctx.nets.read(sck, t, i, s + 1) & 1) as 0 | 1;
@@ -668,6 +679,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     if ((old & SPE) !== 0 && (v & SPE) === 0) {
       this.ctx.sched.cancel(EventKind.SPI1_RUN);
       this.mBusy = false;
+      this.begun = false;
       this.sel = false;
     }
     if (((old ^ v) & CPOL) !== 0) this.claim(this.remap, true);
@@ -720,6 +732,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     this.txFull = false;
     this.srSeen = 0;
     this.mBusy = false;
+    this.begun = false;
     this.mTx = this.mRx = this.mEdge = 0;
     this.mBits = 8;
     this.mCrc = false;
@@ -758,6 +771,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     this.mBits = a.i8('mBits', this.mBits);
     this.mBusy = a.bool('mBusy', this.mBusy);
     this.mCrc = a.bool('mCrc', this.mCrc);
+    this.begun = a.bool('begun', this.begun);
     // slave
     this.scanNs = a.num('scanNs', this.scanNs);
     this.sTx = a.num('sTx', this.sTx);

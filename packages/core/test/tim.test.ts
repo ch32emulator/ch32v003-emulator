@@ -1,6 +1,7 @@
 // M11: TIM1 / TIM2 (TRM chapters 10, 11; ZADANI.md §8.3, §6.4): registers, counter modes, update event and preload, PWM modes, polarity,
 // complementary outputs with dead time, break, interrupts, capture (filter delay, prescaler, PWM input), encoder, external clock,
 // master / slave (cascade), the lookahead of the sensitive inputs, snapshots.
+import { Drive } from '../src/nets/history';
 import { describe, expect, it } from 'vitest';
 import { Board } from '../src/board/board';
 import type { ComponentSpec } from '../src/components/component';
@@ -390,9 +391,9 @@ describe('PWM and compare outputs (TRM 10.3.2–10.3.7)', () => {
     r.run(10);
     expect(r.m.warnings.records.filter((x) => x.id === 'W-GPIO-AF')).toEqual([]);
     expect(wave(r, 'PC3').pop()![1]).toBe(0); // idle low the whole time
-    // the pin PC6 left by the remap floats (nothing drives it any more): a warning is right there
+    // the pin PC6 left by the remap floats: only the SPI without its clock has an output there
     r.w(AFIO, 4, 0);
-    expect(r.m.warnings.records.some((x) => x.id === 'W-GPIO-AF')).toBe(true);
+    expect(r.m.gpio.C.driverOf(6)!.state).toBe(Drive.Z);
   });
 
   it('TIM1 remap moves CH1 and CH1N (TIM1RM)', () => {

@@ -9,8 +9,17 @@
 // TRM 7.3.1: CFGLR reset 0x44444444 (floating inputs); MODEy: 00 input, 01/10/11 output (speed only);
 // input CNF: 00 analog, 01 floating, 10 pull (OUTDR picks pull-up / pull-down), 11 reserved;
 // output CNF: 00 push-pull, 01 open-drain, 10 alternate push-pull, 11 alternate open-drain.
-// OUTDR bits 7:0; BSHR: BS[7:0] sets, BR[23:16] clears, BS wins; BCR: BR[7:0] clears; LCKR: lock sequence
-// write 1 – write 0 – write 1 – read 0 – read 1. INDR[7:0] read-only.
+// OUTDR bits 7:0; BSHR: BS[7:0] sets, BR[23:16] clears, BS wins; BCR: BR[7:0] clears. INDR[7:0] read-only.
+//
+// CH32V003 as measured on two chips (M16, docs/GPIO.md, Q-033; in brackets the lines of firmware/probe_gpio_a, PA, and probe_gpio_b, PB):
+//  - only the bits of the pins that the chip has exist in CFGLR and OUTDR (PA cfglr.a, outdr.a); LCKR does not exist, it reads 0 and locks nothing (PA lckr.hold, lock.*);
+//  - a byte or halfword is written to all parts of the register (PA w.*); without the clock of the port writes are lost and a read gives again what the last read of the
+//    port gave, the pins go on driving (PA clock.*); RCC_APB2PRSTR holds the registers at their reset values (PA rst.*);
+//  - the outputs of several peripherals on one pin are ORed (PA af.*); an output that is off takes no part;
+//  - the analog mode and PA12_RM cut the pin off from every digital input: INDR, EXTI and the timers see 0, with an edge when the pin was high (PA path.0, to-analog.*, pa12.*);
+//  - PD7 is pulled up while it is the reset pin (PA pd7).
+// CH32V00x (variant `v00x`): nothing of it has been measured, it keeps the former model: all bits, the lock sequence of the TRM (write 1 – write 0 – write 1 – read 0 – read 1),
+// narrow writes change their part, the clock is not needed, the peripheral that wrote last drives the pin, the analog mode is seen by INDR only.
 import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
@@ -25,6 +34,11 @@ import type { PeriphDesc, PortName } from '../chips/chip';
 
 /** Level of an alternate-function output that a peripheral owns but does not drive (high impedance, no warning; SPI MISO of a deselected slave). */
 export const AF_HIGH_Z = 2;
+/** The output is a clock with a driver of its own (the MCO): it shows on the pin while the others are 0 (PA af.pc4.*). */
+export const AF_CLOCK = 3;
+/** The peripherals with alternate-function outputs: each keeps its own level of every pin (the CH32V00x has one for all). */
+export const AfSource = { OTHER: 0, TIM1: 1, TIM2: 2, USART: 3, I2C: 4, SPI: 5, MCO: 6 } as const;
+const SOURCES = 7;
 
 export type Ports = Readonly<Record<PortName, Gpio>>;
 
@@ -45,18 +59,34 @@ export class Gpio extends Peripheral32 {
   private lockStep = 0;
   private lockSeq = 0;
   private lockReadPhase = 0;
-  /** Output level requested by an alternate-function peripheral per pin (−1: none, set by M7/M11 peripherals). */
-  private readonly afLevel = new Int8Array(8).fill(-1);
+  /** Output level requested by each alternate-function peripheral per pin, `8 * source + pin` (−1: none). */
+  private readonly afLevel = new Int8Array(8 * SOURCES).fill(-1);
   /** Weak level (−1: none) of a peripheral whose output is disabled: it gives way to `afLevel`; TIM1 pins idle low (A-040). */
-  private readonly afIdle = new Int8Array(8).fill(-1);
+  private readonly afIdle = new Int8Array(8 * SOURCES).fill(-1);
   /** Level that an analog output (the operational amplifier) drives on the pin, −1: none. It needs no alternate function: an input pin carries it. */
   private readonly analogOut = new Int8Array(8).fill(-1);
   private readonly drivers: Array<PinDriver | null> = new Array<PinDriver | null>(8).fill(null);
   private readonly nets: Array<Net | null> = new Array<Net | null>(8).fill(null);
+  /** CH32V003: the nets as the digital inputs see them, and the switches that cut them off (LOW: off). */
+  private readonly inputs: Array<Net | null> = new Array<Net | null>(8).fill(null);
+  private readonly gates: Array<PinDriver | null> = new Array<PinDriver | null>(8).fill(null);
+  readonly v00x: boolean;
+  /** Bits of the pins that exist: in OUTDR, in CFGLR. */
+  private readonly outMask: number;
+  private readonly cfgMask: number;
+  /** Pins taken away from all functions by PA12_RM (TRM 7.3.2.1). */
+  private taken = 0;
+  /** What the last read of the port gave (a read without the clock gives it again, PA clock.read). */
+  private lastRead = 0;
+  /** The pin of this port that is NRST, −1: none; is the reset function on (option bytes, RST_MODE)? */
+  private readonly nrst: number;
+  nrstOn: (() => boolean) | null = null;
   /** Called after a pin of this port changed what it drives (EXTI watches the chip's own pins too, §6.4). */
   onPinChange: (() => void) | null = null;
   /** Called after the mode of a pin was written, also when the pin drives the same as before (the MCO waits for its pin to become an output). */
   onPinMode: (() => void) | null = null;
+  /** Another output holds the pin of the MCO high from now on. */
+  onClockHeld: (() => void) | null = null;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -67,15 +97,26 @@ export class Gpio extends Peripheral32 {
     this.base = def.base;
     this.size = def.size;
     this.port = def.name.slice(-1) as PortName;
+    this.v00x = def.variant === 'v00x';
     const pins = ctx.chip.ports.get(this.port) ?? [];
+    this.outMask = this.v00x ? 0xff : pins.reduce((m, i) => m | (1 << i), 0);
+    this.cfgMask = this.v00x ? ~0 : pins.reduce((m, i) => m | (0xf << (4 * i)), 0);
+    const nrst = ctx.chip.signals['NRST'];
+    this.nrst = !this.v00x && nrst !== undefined && nrst[0] === this.port ? nrst[1] : -1;
+    this.cfglr = CFGLR_RESET & this.cfgMask;
     for (let i = 0; i < 8; i++) {
       if (!pins.includes(i)) continue;
       const pinName = `P${this.port}${i}`;
       const net = ctx.nets.pinNet(ctx.index, pinName);
-      const drv = new PinDriver(`chip${ctx.index}.${pinName}`, ctx.index, { keyTimeNs: () => ctx.progressNs(), seq: () => ctx.netSeq.value });
+      const progress = { keyTimeNs: () => ctx.progressNs(), seq: () => ctx.netSeq.value };
+      const drv = new PinDriver(`chip${ctx.index}.${pinName}`, ctx.index, progress);
       ctx.nets.attach(net, drv);
       this.drivers[i] = drv;
-      this.nets[i] = net;
+      this.nets[i] = this.inputs[i] = net;
+      if (this.v00x) continue;
+      const gate = new PinDriver(`chip${ctx.index}.${pinName}.in`, ctx.index, progress);
+      this.gates[i] = gate;
+      this.inputs[i] = ctx.nets.addInput(net, gate);
     }
   }
 
@@ -84,6 +125,11 @@ export class Gpio extends Peripheral32 {
   /** Net of pin `i` (null when the pin does not exist on this package). */
   netOf(i: number): Net | null {
     return this.nets[i] ?? null;
+  }
+
+  /** The net of pin `i` as the digital inputs of the chip see it: 0 while the pin is cut off (analog mode, PA12_RM). Every digital receiver reads this one. */
+  inputNet(i: number): Net {
+    return this.inputs[i] ?? this.ctx.nets.pinNet(this.ctx.index, `P${this.port}${i}`);
   }
 
   driverOf(i: number): PinDriver | null {
@@ -105,13 +151,51 @@ export class Gpio extends Peripheral32 {
     return cnf === 0 ? 'output' : cnf === 1 ? 'output-od' : cnf === 2 ? 'af' : 'af-od';
   }
 
+  /** Is the Schmitt trigger of pin `i` off (TRM 7.2.9; PA12_RM: PA pa12.1)? */
+  private cutOff(i: number): boolean {
+    return ((this.taken >>> i) & 1) !== 0 || (this.mode(i) === 0 && this.cnf(i) === 0);
+  }
+
+  /** What the alternate-function peripherals put on pin `i`: 0, 1, `AF_HIGH_Z` (somebody owns the pin, nobody drives it), −1 (nobody). */
+  private afOut(i: number): number {
+    if (this.v00x) return this.afLevel[i]! >= 0 ? this.afLevel[i]! : this.afIdle[i]!;
+    let level = -1;
+    let idle = -1;
+    let owned = false;
+    let clock = false;
+    for (let k = i; k < 8 * SOURCES; k += 8) {
+      const l = this.afLevel[k]!;
+      const w = this.afIdle[k]!;
+      if (l === AF_CLOCK) clock = true;
+      else if (l === AF_HIGH_Z) owned = true;
+      else if (l >= 0) level = level === 1 ? 1 : l;
+      else if (w === AF_HIGH_Z) owned = true;
+      else if (w >= 0) idle = idle === 1 ? 1 : w;
+    }
+    if (level < 0) level = idle;
+    if (clock) return level === 1 ? 1 : AF_HIGH_Z;
+    return level >= 0 ? level : owned ? AF_HIGH_Z : -1;
+  }
+
+  /** Does another output keep pin `i` at 1, so that the clock of the MCO cannot show? */
+  afHoldsHigh(i: number): boolean {
+    return !this.v00x && this.afOut(i) === 1;
+  }
+
   /** What pin `i` drives, from CFGLR / OUTDR (TRM 7.2.6–7.2.8). */
   private driveState(i: number): number {
+    const s = ((this.taken >>> i) & 1) !== 0 ? Drive.Z : this.modeState(i);
+    // the pull-up of NRST (datasheet table 3-19, RPU) holds the pin while nothing else does (PA pd7)
+    return s === Drive.Z && i === this.nrst && this.nrstOn?.() === true ? Drive.WHIGH : s;
+  }
+
+  private modeState(i: number): number {
     const out = (this.outdr >>> i) & 1;
     const cnf = this.cnf(i);
     const analog = this.analogOut[i]!;
     // every input mode, also with a pull (measured: ADCPROBE opa.adc.*); an alternate function that drives nothing
-    if (analog >= 0 && (this.mode(i) === 0 || (cnf >= 2 && this.afLevel[i]! < 0 && (this.afIdle[i]! < 0 || this.afIdle[i] === AF_HIGH_Z)))) return analog === 1 ? Drive.HIGH : Drive.LOW;
+    const af = cnf >= 2 ? this.afOut(i) : 0;
+    if (analog >= 0 && (this.mode(i) === 0 || af < 0 || (af === AF_HIGH_Z && (!this.v00x || this.afLevel[i]! < 0)))) return analog === 1 ? Drive.HIGH : Drive.LOW;
     if (this.mode(i) === 0) {
       if (cnf === 2) return out ? Drive.WHIGH : Drive.WLOW; // pull-up / pull-down chosen by OUTDR
       return Drive.Z; // analog, floating, reserved
@@ -121,7 +205,7 @@ export class Gpio extends Peripheral32 {
       case 1: return out ? Drive.Z : Drive.LOW;
       default: {
         // alternate function: the peripheral decides (M7/M11); without one nothing drives the pin (warning)
-        const lv = this.afLevel[i]! >= 0 ? this.afLevel[i]! : this.afIdle[i]!;
+        const lv = af;
         if (lv === AF_HIGH_Z) return Drive.Z; // the peripheral owns the pin and drives nothing now (MISO of a slave that is not selected)
         if (lv < 0) {
           this.ctx.warn('W-GPIO-AF', `${this.name} pin ${i} is an alternate-function output, but no peripheral drives it (not emulated yet): the pin is left floating`);
@@ -133,18 +217,29 @@ export class Gpio extends Peripheral32 {
     }
   }
 
+  /** Place of `source` in the levels of pin `i`. */
+  private slot(i: number, source: number): number {
+    return this.v00x ? i : 8 * source + i;
+  }
+
   /** An alternate-function peripheral sets the level it outputs on pin `i` (−1: releases it; `AF_HIGH_Z`: drives nothing). Used from M7. */
-  setAfLevel(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
-    this.afLevel[i] = level;
-    this.commit(1 << i, timeNs);
+  setAfLevel(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z | typeof AF_CLOCK, timeNs?: number, source: number = AfSource.OTHER): void {
+    this.afLevel[this.slot(i, source)] = level;
+    this.commitAf(i, timeNs, source);
   }
 
   /**
    * A peripheral that owns pin `i` but does not drive its output now sets the level an alternate-function pin has then (−1: none). The alternate
-   * function mux outputs this level (0 for TIM1, measured, A-040) unless another peripheral drives the pin (`setAfLevel`).
+   * function mux outputs this level (0 for TIM1, measured, A-040) unless a peripheral drives the pin (`setAfLevel`).
    */
-  setAfIdle(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
-    this.afIdle[i] = level;
+  setAfIdle(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number, source: number = AfSource.OTHER): void {
+    this.afIdle[this.slot(i, source)] = level;
+    this.commitAf(i, timeNs, source);
+  }
+
+  private commitAf(i: number, timeNs: number | undefined, source: number): void {
+    // an output that rises silences the clock of the MCO on the same pin first (it has a driver of its own)
+    if (source !== AfSource.MCO && this.afLevel[this.slot(i, AfSource.MCO)] === AF_CLOCK && this.afHoldsHigh(i)) this.onClockHeld?.();
     this.commit(1 << i, timeNs);
   }
 
@@ -155,14 +250,21 @@ export class Gpio extends Peripheral32 {
     this.commit(1 << i, timeNs);
   }
 
-  /** Level an alternate-function peripheral currently requests on pin `i` (−1: none). */
-  afLevelOf(i: number): number {
-    return this.afLevel[i]!;
+  /** Level the peripheral `source` currently requests on pin `i` (−1: none). */
+  afLevelOf(i: number, source: number = AfSource.OTHER): number {
+    return this.afLevel[this.slot(i, source)]!;
   }
 
-  /** The idle level set for pin `i` (−1: none). */
-  afIdleOf(i: number): number {
-    return this.afIdle[i]!;
+  /** The idle level that `source` has set for pin `i` (−1: none). */
+  afIdleOf(i: number, source: number = AfSource.OTHER): number {
+    return this.afIdle[this.slot(i, source)]!;
+  }
+
+  /** PA12_RM takes the pins in `mask` away from all functions, or gives them back (TRM 7.3.2.1). */
+  setTaken(mask: number): void {
+    const changed = this.taken ^ mask;
+    this.taken = mask;
+    if (changed !== 0) this.commit(changed);
   }
 
   /** Recompute and record the driver state of the pins in `mask` at the key of the current access (§6.2). */
@@ -172,10 +274,13 @@ export class Gpio extends Peripheral32 {
     const t = timeNs ?? ctx.keyTimeNs();
     const seq = ctx.netSeq.value++;
     let changed = 0;
+    let cut = false;
     for (let i = 0; i < 8; i++) {
-      if ((mask & (1 << i)) !== 0 && this.drivers[i]?.set(t, seq, this.driveState(i)) === true) changed |= 1 << i;
+      if ((mask & (1 << i)) === 0) continue;
+      if (this.drivers[i]?.set(t, seq, this.driveState(i)) === true) changed |= 1 << i;
+      if (this.gates[i]?.set(t, seq, this.cutOff(i) ? Drive.LOW : Drive.Z) === true) cut = true;
     }
-    if (changed === 0) return;
+    if (changed === 0 && !cut) return;
     // judged when all pins of the access have changed: two of them may be on one net (a pin of the package shared by several GPIO)
     for (let i = 0; i < 8; i++) {
       if ((changed & (1 << i)) === 0) continue;
@@ -216,9 +321,9 @@ export class Gpio extends Peripheral32 {
     let floating = '';
     let shorted = '';
     for (let i = 0; i < 8; i++) {
-      const net = this.nets[i];
+      const net = this.inputs[i];
       if (!net) continue;
-      if (this.mode(i) === 0 && this.cnf(i) === 0) continue; // analog mode: the Schmitt trigger is off, INDR reads 0
+      if (this.v00x && this.mode(i) === 0 && this.cnf(i) === 0) continue; // analog mode: the Schmitt trigger is off, INDR reads 0
       let tp = t;
       if (vary) {
         // variation mode: the synchronizer delay of the latest edge of this pin differs from the nominal one (§6.8, per edge)
@@ -280,6 +385,12 @@ export class Gpio extends Peripheral32 {
 
   read32(off: number): number {
     this.checkClock();
+    if (this.v00x) return this.readReg(off);
+    if (this.ctx.clockOn(this.def)) this.lastRead = this.readReg(off);
+    return this.lastRead;
+  }
+
+  private readReg(off: number): number {
     switch (off & ~3) {
       case 0x08: return this.indr(true);
       case 0x18: {
@@ -294,13 +405,24 @@ export class Gpio extends Peripheral32 {
     }
   }
 
+  /** A byte or halfword is written to all parts of the register (PA w.*). */
+  override write8(off: number, value: number): void {
+    if (this.v00x) super.write8(off, value);
+    else this.write32(off, Math.imul(value & 0xff, 0x01010101));
+  }
+  override write16(off: number, value: number): void {
+    if (this.v00x) super.write16(off, value);
+    else this.write32(off, Math.imul(value & 0xffff, 0x00010001));
+  }
+
   write32(off: number, value: number): void {
     this.checkClock();
+    if (!this.v00x && (!this.ctx.clockOn(this.def) || this.ctx.inReset(this.def))) return; // lost (PA clock.write, rst.*)
     const v = value >>> 0;
     switch (off & ~3) {
       case 0x00: {
         // locked pins keep their configuration until the next reset (TRM 7.3.1.6)
-        let next = v;
+        let next = v & this.cfgMask;
         if (this.lockActive) {
           for (let i = 0; i < 8; i++) if (this.lckBits & (1 << i)) next = (next & ~(0xf << (4 * i))) | (this.cfglr & (0xf << (4 * i)));
         }
@@ -315,7 +437,7 @@ export class Gpio extends Peripheral32 {
       }
       case 0x0c: {
         const before = this.outdr;
-        this.outdr = v & 0xff;
+        this.outdr = v & this.outMask;
         const changed = before ^ this.outdr;
         // a pull-mode input also changes with OUTDR (pull-up / pull-down), so every pin that differs is recomputed
         if (changed) this.commit(changed);
@@ -325,7 +447,7 @@ export class Gpio extends Peripheral32 {
         const set = v & 0xff;
         const reset = (v >>> 16) & 0xff;
         const before = this.outdr;
-        this.outdr = ((this.outdr & ~reset) | set) & 0xff; // BS wins over BR (TRM 7.3.1.4)
+        this.outdr = ((this.outdr & ~reset) | set) & this.outMask; // BS wins over BR (TRM 7.3.1.4)
         const changed = before ^ this.outdr;
         if (changed) this.commit(changed);
         break;
@@ -338,7 +460,8 @@ export class Gpio extends Peripheral32 {
         break;
       }
       case 0x18:
-        this.writeLckr(v);
+        if (this.v00x) this.writeLckr(v);
+        else this.ctx.warn('W-GPIO-LCKR', `${this.name}->LCKR does nothing on the CH32V003: the register reads 0 and the configuration of the pins is not locked (measured, Q-033)`);
         break;
       default:
         break; // INDR is read-only; the rest is reserved
@@ -389,17 +512,39 @@ export class Gpio extends Peripheral32 {
 
   /** Reset values: floating inputs, OUTDR 0, no lock; every pin stops driving (at the key of the reset). */
   reset(): void {
-    this.cfglr = CFGLR_RESET;
+    this.lastRead = 0;
+    this.taken = 0;
+    this.afLevel.fill(-1);
+    this.afIdle.fill(-1);
+    this.analogOut.fill(-1);
+    this.resetRegs();
+  }
+
+  /** The reset of the port by RCC_APB2PRSTR: the registers only, what the peripherals put on the pins stays (PA rst.*). */
+  resetByRcc(): void {
+    this.resetRegs();
+    this.onPinMode?.();
+  }
+
+  private resetRegs(): void {
+    this.cfglr = CFGLR_RESET & this.cfgMask;
     this.outdr = 0;
     this.lckBits = 0;
     this.lockActive = false;
     this.lockStep = 0;
     this.lockSeq = 0;
     this.lockReadPhase = 0;
-    this.afLevel.fill(-1);
-    this.afIdle.fill(-1);
-    this.analogOut.fill(-1);
     this.commit(0xff);
+  }
+
+  /** The chip has been powered on at the start of the board: what the pins do from there on (the pull-up of NRST) is how their histories begin, not a change. */
+  beginHistories(): void {
+    for (const d of this.drivers) {
+      if (d === null || d.history.length === 0) continue;
+      const { state } = d;
+      d.history.clear();
+      d.history.setBase(state);
+    }
   }
 
   /** Bits of OUTDR / pin level requested, for the UI. */
@@ -409,11 +554,11 @@ export class Gpio extends Peripheral32 {
 
   /** Histories of the pin drivers (readable snapshots of a lone chip; the snapshots of a board truncate them instead, §7.2). */
   saveHistories(): Array<HistoryState | null> {
-    return this.drivers.map((d) => (d ? d.saveState() : null));
+    return [...this.drivers, ...this.gates].map((d) => (d ? d.saveState() : null));
   }
   loadHistories(h: ReadonlyArray<HistoryState | null>): void {
     h.forEach((x, i) => {
-      if (x && this.drivers[i]) this.drivers[i]!.loadState(x);
+      if (x) (i < 8 ? this.drivers[i] : this.gates[i - 8])?.loadState(x);
     });
   }
 
@@ -429,5 +574,7 @@ export class Gpio extends Peripheral32 {
     a.i8s('afLevel', this.afLevel);
     a.i8s('afIdle', this.afIdle);
     a.i8s('analogOut', this.analogOut);
+    this.taken = a.u8('taken', this.taken);
+    this.lastRead = a.num('lastRead', this.lastRead);
   }
 }

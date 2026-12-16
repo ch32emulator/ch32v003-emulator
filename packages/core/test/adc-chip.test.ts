@@ -51,8 +51,6 @@ const DIFFERENT: Record<string, Record<string, { why: string; emulator: string }
   b: {
     // the DMA reads RDATAR 3 cycles after EOC on the chip, at once in the model (Q7 in ukoly/U2A-nalezy.md, not decided yet)
     'dma.sr': { why: 'DMA timing', emulator: '50=10' },
-    // a pin in the analog mode is cut off from INDR, and on the chip from the inputs of the timers too; that belongs to the survey of the GPIO (docs/PRUZKUM-PERIFERII.md, no. 4)
-    'opa.tim2.0': { why: 'analog mode of a pin', emulator: '5' },
   },
 };
 

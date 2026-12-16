@@ -44,7 +44,6 @@ import { fingerprint } from '../util/hash';
 import { SESSION_FORMAT, SESSION_FORMAT_VERSION, SessionError, checkSession } from '../snapshot/session';
 import type { SessionChip, SessionFile } from '../snapshot/session';
 import { sha256Hex } from '../util/sha256';
-import type { History } from '../nets/history';
 import { HSE_TOLERANCE_PPM, drawHseHz, drawHsiHz, resolveVariations } from './variations';
 import type { ResolvedVariations, VariationsSpec } from './variations';
 import type { ProfileName } from './profiles';
@@ -1669,12 +1668,12 @@ export class Board {
     });
     const bases: Record<string, number> = {};
     for (const net of this.nets.nets) {
-      net.drivers.forEach((d, k) => {
-        const h = historyOf(d);
-        if (h === undefined) return;
-        const st = h.stateBefore(cp.cut.timeNs);
-        if (st !== Drive.Z) bases[`${net.id}:${k}`] = st;
-      });
+      const base = (d: NetDriver, key: string): void => {
+        const st = historyOf(d)?.stateBefore(cp.cut.timeNs) ?? Drive.Z;
+        if (st !== Drive.Z) bases[`${net.id}:${key}`] = st;
+      };
+      net.drivers.forEach((d, k) => base(d, String(k)));
+      net.inputs.forEach((x, k) => base(x.gate, `i${k}`)); // the gates of the inputs of the pins
     }
     const image = (x: StateImage): Uint8Array => x.table.toBytes(x.length);
     const body: SessionStart = {
@@ -1752,10 +1751,13 @@ export class Board {
     session.chips.forEach((sc, i) => {
       if (sc.firmware.source === 'flash' && sha256Hex(body.chips[i]!.flash) !== sc.firmware.sha256) throw new SessionError(`chip "${sc.id}": the flash image of the session does not match its fingerprint (the file is damaged)`);
     });
-    // the state of the drivers before the start, then the start itself
+    // the state of the drivers before the start (not driving where the session says nothing), then the start itself
+    for (const net of this.nets.nets) for (const d of [...net.drivers, ...net.inputs.map((x) => x.gate)]) historyOf(d)?.setBase(Drive.Z);
     for (const [key, st] of Object.entries(session.start.bases)) {
-      const [netId, k] = key.split(':').map(Number) as [number, number];
-      const h = (this.nets.nets[netId]?.drivers[k] as { history?: History } | undefined)?.history;
+      const [netId, k] = key.split(':') as [string, string];
+      const net = this.nets.nets[Number(netId)];
+      const d = k.startsWith('i') ? net?.inputs[Number(k.slice(1))]?.gate : net?.drivers[Number(k)];
+      const h = d === undefined ? undefined : historyOf(d);
       h?.setBase(st);
     }
     const cut: Cut = { timeNs: session.start.cut.timeNs, index: session.start.cut.index };

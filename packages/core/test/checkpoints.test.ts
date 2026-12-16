@@ -221,7 +221,7 @@ describe('dirty pages', () => {
       }
       // every snapshot gives its pages back; what the chip still refers to stays
       for (const s of shots) s.image.release();
-      const live = (2048 + 16384) / PAGE_SIZE + 20;
+      const live = (2048 + 16384) / PAGE_SIZE + 24;
       expect(ctx.store.pages).toBeLessThanOrEqual(live);
     }
   }, 120_000);

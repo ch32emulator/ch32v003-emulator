@@ -9,6 +9,7 @@
 // WWDG (APB1, 0x40002C00): CTLR +0 (T[6:0] counter, WDGA 7), CFGR +4 (W[6:0] window, WDGTB[8:7], EWI 9), STATR +8 (EWIF 0). The counter decrements every 4096 · 2^WDGTB cycles of
 // PCLK1 (= HCLK) and is a function of the cycle counter (T at the cycle `base`); the chip is reset when T[6] falls (the counter goes from 0x40 to 0x3F) while WDGA is set, or when CTLR is
 // written with WDGA set while the counter is still above the window (T[6:0] > W: refreshed too early). The early wake-up interrupt (EWI, IRQ 16) is requested when the counter reaches 0x40.
+import { LSI_HZ } from './lsi';
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
@@ -17,7 +18,6 @@ import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
 import type { PeriphDesc } from '../chips/chip';
 
-const LSI_HZ = 128_000;
 const KEY_UNLOCK = 0x5555;
 const KEY_RELOAD = 0xaaaa;
 const KEY_START = 0xcccc;

@@ -298,8 +298,8 @@
     {
       "id": "sync.gpio.indr",
       "value": 2,
-      "source": "estimate",
-      "ref": "Two-flip-flop input synchronizer on HCLK (usual for GPIO input paths; the TRM figure 7-2 shows only the Schmitt trigger and the data register). The pin-to-pin latency of examples/exti_pin_change_isr/README.md (15–29 cycles) includes it. To be measured in calibration stage 2 (M6), A-010",
+      "source": "measured",
+      "ref": "GPIOPROBE edge.indr.*: the edge of a timer shows in INDR in the same cycle as with 2 here (firmware/probe_gpio_b, calibration/2026-12-16, two CH32V003F4P6, two runs each), the same as INTFR with sync.exti = 2; the share of the output of the timer in the sum is an estimate (A-040). Behind a store to BSHR the new level is there at once, <= 2 cycles (SYNC.GPIO.INDR.K0). A-010, docs/GPIO.md",
       "tolerance": 1
     },
     {

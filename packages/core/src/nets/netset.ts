@@ -18,13 +18,28 @@ export const NetFlag = {
 } as const;
 
 export class Net {
-  readonly drivers: NetDriver[] = [];
   /** True when any driver is not owned by the chip(s) that read the net: reads must check validity (§6.4). */
   external = false;
+  /** The net as the digital inputs of single pins see it (`NetSet.addInput`). */
+  readonly inputs: InputNet[] = [];
+  /** A net seen through the input of a pin: 0 is read while the gate drives LOW (the Schmitt trigger is off), null: a plain net. */
+  readonly gate: NetDriver | null = null;
   constructor(
     readonly id: number,
     readonly name: string,
+    readonly drivers: NetDriver[] = [],
   ) {}
+}
+
+/**
+ * What the digital side of a chip sees of `base` through one pin: the same wire (drivers, id), but level 0 while the Schmitt trigger of the pin is off, as in the
+ * analog mode (TRM 7.2.9; measured for INDR, EXTI and both timers: GPIOPROBE path.0, to-analog.*). The switch is a driver with a history of its own, so a receiver
+ * finds the edge that the switch makes in the history like any other.
+ */
+export class InputNet extends Net {
+  constructor(base: Net, override readonly gate: NetDriver) {
+    super(base.id, base.name, base.drivers);
+  }
 }
 
 export interface NetSetConfig {
@@ -99,6 +114,15 @@ export class NetSet {
     // a net is "external" when it has drivers of more than one source (chip or component)
     const first = net.drivers[0];
     net.external = net.drivers.some((d) => d.source !== first!.source);
+    for (const n of net.inputs) n.external = net.external;
+  }
+
+  /** The digital input of a pin on `net`, cut off while `gate` drives LOW. */
+  addInput(net: Net, gate: NetDriver): InputNet {
+    const n = new InputNet(net, gate);
+    n.external = net.external;
+    net.inputs.push(n);
+    return n;
   }
 
   /**
@@ -106,6 +130,7 @@ export class NetSet {
    * Pure: no state changes (the interruptible read of §5.4 depends on it).
    */
   read(net: Net, t: number, index: number, seq: number): number {
+    if (net.gate !== null && net.gate.stateAt(t, index, seq) === Drive.LOW) return 0;
     let strongLow = false;
     let strongHigh = false;
     let weakLow = false;
@@ -151,7 +176,7 @@ export class NetSet {
    */
   waveform(net: Net, t0: number, t1: number): Array<{ timeNs: number; code: number }> {
     const times: Array<[number, number, number]> = [];
-    for (const d of net.drivers) d.forEachChange(t0, t1, (t, i, s) => times.push([t, i, s]));
+    this.forEachChange(net, t0, t1, (t, i, s) => times.push([t, i, s]));
     times.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
     const out: Array<{ timeNs: number; code: number }> = [{ timeNs: t0, code: this.read(net, t0, -1, -1) }];
     for (const [t, i, s] of times) {
@@ -189,6 +214,12 @@ export class NetSet {
     return null;
   }
 
+  /** Visit the key of every change of a driver of `net` (or of its gate) with `t0 <= time < t1`, driver by driver. */
+  forEachChange(net: Net, t0: number, t1: number, f: (timeNs: number, index: number, seq: number) => void): void {
+    for (const d of net.drivers) d.forEachChange(t0, t1, f);
+    net.gate?.forEachChange(t0, t1, f);
+  }
+
   /**
    * Level (0/1) of `net` just before time `t`: what a reader with the smallest key at `t` sees (all changes with time < t).
    */
@@ -202,7 +233,7 @@ export class NetSet {
    */
   levelChanges(net: Net, t0: number, t1: number, initial: 0 | 1, f: (timeNs: number, level: 0 | 1) => void): 0 | 1 {
     const keys: Array<[number, number, number]> = [];
-    for (const d of net.drivers) d.forEachChange(t0, t1, (t, i, s) => keys.push([t, i, s]));
+    this.forEachChange(net, t0, t1, (t, i, s) => keys.push([t, i, s]));
     if (keys.length === 0) return initial;
     keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
     let level = initial;
@@ -229,7 +260,7 @@ export class NetSet {
 
   /** Time of the first change of any driver of `net` at or after `t` (known so far), or Infinity. */
   nextChange(net: Net, t: number): number {
-    let m = Infinity;
+    let m = net.gate === null ? Infinity : net.gate.nextChangeAtOrAfter(t);
     for (const d of net.drivers) {
       const c = d.nextChangeAtOrAfter(t);
       if (c < m) m = c;
@@ -261,31 +292,39 @@ export class NetSet {
     return high / (t1 - t0);
   }
 
+  /** Everything that keeps a history of its own: the drivers of the nets and the gates of the inputs. */
+  private *stored(): Generator<NetDriver> {
+    for (const n of this.nets) {
+      yield* n.drivers;
+      for (const i of n.inputs) yield i.gate;
+    }
+  }
+
   /** Memory limit (§6.3): no driver keeps more than `max` changes. */
   limitHistory(max: number): void {
-    for (const n of this.nets) for (const d of n.drivers) d.limit?.(max);
+    for (const d of this.stored()) d.limit?.(max);
   }
 
   /** Chip `source` is restored to `t` (§7.2, §7.4): its changes before `t` are valid, the ones up to `futureNs` stay stored (`History.moveTo`). */
   moveSource(source: number, t: number, futureNs: number): void {
-    for (const n of this.nets) for (const d of n.drivers) if (d.source === source) historyOf(d)?.moveTo(t, futureNs);
+    for (const d of this.stored()) if (d.source === source) historyOf(d)?.moveTo(t, futureNs);
   }
 
   /** Another future begins (§7.3). */
   forgetFuture(): void {
-    for (const n of this.nets) for (const d of n.drivers) historyOf(d)?.forgetFuture();
+    for (const d of this.stored()) historyOf(d)?.forgetFuture();
   }
 
   /** Changes held in memory by all drivers. */
   storedChanges(): number {
     let k = 0;
-    for (const n of this.nets) for (const d of n.drivers) k += historyOf(d)?.stored ?? 0;
+    for (const d of this.stored()) k += historyOf(d)?.stored ?? 0;
     return k;
   }
 
   /** Drop history older than `beforeNs` in every driver (§6.3 cleanup). */
   trim(beforeNs: number): void {
-    for (const n of this.nets) for (const d of n.drivers) d.trim(beforeNs);
+    for (const d of this.stored()) d.trim(beforeNs);
   }
 }
 

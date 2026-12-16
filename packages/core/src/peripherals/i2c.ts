@@ -26,6 +26,7 @@ import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
+import { AF_HIGH_Z, AfSource } from './gpio';
 import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
 import type { Dma } from './dma';
@@ -239,17 +240,18 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   }
   private netOf(k: 0 | 1): Net {
     const [p, i] = this.pinOf(k);
-    return this.ctx.nets.pinNet(this.ctx.index, `P${p}${i}`);
+    return this.ctx.ports[p].inputNet(i);
   }
   /** Pull line k (0 SCL, 1 SDA) low or release it, at board time `timeNs` (default: the time of the current access). */
   private line(k: 0 | 1, low: boolean, timeNs?: number): void {
     const [p, i] = this.pinOf(k);
-    this.ctx.ports[p].setAfLevel(i, low ? 0 : -1, timeNs);
+    // a released line is an output of 1 while PE is set (an open-drain pin then drives nothing, a push-pull one is high: GPIOPROBE z.silent, af.pd0.*-sda)
+    this.ctx.ports[p].setAfLevel(i, low ? 0 : !this.afio.v00x && (this.ctlr1 & PE) !== 0 ? 1 : -1, timeNs, AfSource.I2C);
   }
-  private claimPins(remap: number, level: -1 | 1): void {
+  private claimPins(remap: number, on: boolean): void {
     for (const k of [0, 1] as const) {
       const [p, i] = this.pinOf(k, remap);
-      this.ctx.ports[p].setAfIdle(i, level);
+      this.ctx.ports[p].setAfIdle(i, !on ? -1 : this.afio.v00x ? 1 : AF_HIGH_Z, undefined, AfSource.I2C);
     }
   }
   private applyRemap(): void {
@@ -259,11 +261,12 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.advanceToNow();
     for (const k of [0, 1] as const) {
       const [p, i] = this.pinOf(k);
-      this.ctx.ports[p].setAfLevel(i, -1);
+      this.ctx.ports[p].setAfLevel(i, -1, undefined, AfSource.I2C);
     }
-    this.claimPins(this.remap, -1);
+    this.claimPins(this.remap, false);
     this.remap = remap;
-    this.claimPins(remap, 1);
+    this.claimPins(remap, true);
+    for (const k of [0, 1] as const) this.line(k, false);
     this.rearm();
     this.ctx.erc?.i2cLines(this.activePins());
   }
@@ -758,8 +761,8 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       if (this.scl === 0 || this.sda === 0) this.busy = true;
     }
     const keys: Array<[number, number, number]> = [];
-    for (const d of scl.drivers) d.forEachChange(this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
-    for (const d of sda.drivers) d.forEachChange(this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
+    nets.forEachChange(scl, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
+    nets.forEachChange(sda, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
     for (const [t, i, s] of keys) {
       const c = (nets.read(scl, t, i, s + 1) & 1) as 0 | 1;
@@ -1260,7 +1263,11 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     if ((v & (SMBUS | ENPEC | PEC)) !== 0) this.unsupported('SMBus / PEC');
     if ((v & POS) !== 0) this.unsupported('CTLR1.POS');
     this.ctlr1 = v & 0x9fe1;
-    if ((old & PE) === 0 && (v & PE) !== 0) this.ctx.erc?.i2cLines(this.activePins());
+    if ((old & PE) === 0 && (v & PE) !== 0) {
+      this.ctx.erc?.i2cLines(this.activePins());
+      this.line(0, false);
+      this.line(1, false);
+    }
     if ((this.sr1Seen & STOPF) !== 0 && (this.star1 & STOPF) !== 0) {
       this.star1 &= ~STOPF; // STOPF: STAR1 read, then CTLR1 written (TRM 13.11.6)
       this.sr1Seen &= ~STOPF;
@@ -1315,9 +1322,10 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     ctx.sched.cancel(EventKind.I2C1_RUN);
     ctx.sched.cancel(EventKind.I2C1_ACT);
     ctx.sched.cancel(EventKind.I2C1_PLAN);
+    this.ctlr1 = 0;
     this.line(0, false);
     this.line(1, false);
-    this.ctlr1 = this.ctlr2 = this.oaddr1 = this.oaddr2 = this.star1 = this.star2 = this.ckcfgr = 0;
+    this.ctlr2 = this.oaddr1 = this.oaddr2 = this.star1 = this.star2 = this.ckcfgr = 0;
     this.sr1Seen = 0;
     this.rxDr = this.txDr = 0;
     this.txFull = false;
@@ -1339,10 +1347,10 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.irqEv = false;
     this.irqEr = false;
     const remap = this.afio.mapping(this.def);
-    if (remap !== this.remap) this.claimPins(this.remap, -1);
+    if (remap !== this.remap) this.claimPins(this.remap, false);
     this.remap = remap;
     // the lines of the current mapping are released (open drain: high through the pull-up of the board)
-    this.claimPins(remap, 1);
+    this.claimPins(remap, true);
   }
 
   visitState(a: StateArchive): void {

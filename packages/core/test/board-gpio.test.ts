@@ -265,7 +265,7 @@ describe('short circuits and floating pins (ZADANI.md §6.3)', () => {
     const chip = b.chips[0]!;
     chip.bus.write(0x40021018, 4, 1 << 5);
     chip.cpu.cycles = 100;
-    expect(chip.bus.read(0x40011408, 4)).toBe(0);
+    expect(chip.bus.read(0x40011408, 4)).toBe(0x80); // PD7 is pulled up: it is NRST
     expect(chip.warnings.records.find((w) => w.id === 'A-015')!.count).toBe(1);
     chip.bus.read(0x40011408, 4);
     expect(chip.warnings.records.filter((w) => w.id === 'A-015')).toHaveLength(1); // de-duplicated

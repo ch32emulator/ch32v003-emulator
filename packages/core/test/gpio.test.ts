@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Machine } from '../src/machine';
 import { Drive } from '../src/nets/history';
+import { AfSource } from '../src/peripherals/gpio';
 import { BusStatus } from '../src/bus/bus';
 import { advance, r32, w32 } from './helpers/machine';
 
@@ -26,10 +27,10 @@ const net = (m: Machine, pin: string): number => m.nets.read(m.nets.pinNet(0, pi
 const warned = (m: Machine, id: string): boolean => m.warnings.records.some((w) => w.id === id);
 
 describe('GPIO registers', () => {
-  it('reset values: CFGLR 0x44444444 (floating inputs), OUTDR 0, LCKR 0', () => {
+  it('reset values: CFGLR 0x44444444 (floating inputs; port A has the bits of PA1 and PA2 only), OUTDR 0, LCKR 0', () => {
     const m = chip();
     for (const base of [GPIOA, GPIOC, GPIOD]) {
-      expect(r32(m, base + CFGLR)).toBe(0x44444444);
+      expect(r32(m, base + CFGLR)).toBe(base === GPIOA ? 0x440 : 0x44444444);
       expect(r32(m, base + OUTDR)).toBe(0);
       expect(r32(m, base + LCKR)).toBe(0);
       expect(r32(m, base + BSHR)).toBe(0); // write-only registers read 0
@@ -58,10 +59,22 @@ describe('GPIO registers', () => {
     w32(m, GPIOD + BSHR, 0b11);
     w32(m, GPIOD + BCR, 0b101);
     expect(r32(m, GPIOD + OUTDR)).toBe(0b010);
-    // 16-bit accesses to BSHR (BS in the low half, BR in the high half)
-    m.bus.write(GPIOD + BSHR, 2, 0x80);
-    m.bus.write(GPIOD + BSHR + 2, 2, 0x02);
-    expect(r32(m, GPIOD + OUTDR)).toBe(0x80);
+  });
+
+  it('a byte or halfword is written to all parts of the register (measured: GPIOPROBE w.*); a CH32V00x changes its part only', () => {
+    const m = chip();
+    m.bus.write(GPIOD + OUTDR, 1, 0x5a);
+    expect(r32(m, GPIOD + OUTDR)).toBe(0x5a);
+    m.bus.write(GPIOD + BSHR + 2, 2, 0x81); // BS and BR of PD0 and PD7: BS wins
+    expect(r32(m, GPIOD + OUTDR)).toBe(0xdb);
+    m.bus.write(GPIOC + CFGLR + 3, 1, 0x48);
+    expect(r32(m, GPIOC + CFGLR)).toBe(0x48484848);
+    const v = chip({ part: 'CH32V006F8P7' });
+    v.bus.write(GPIOD + BSHR, 2, 0x82);
+    v.bus.write(GPIOD + BSHR + 2, 2, 0x02);
+    expect(r32(v, GPIOD + OUTDR)).toBe(0x80);
+    v.bus.write(GPIOC + CFGLR + 3, 1, 0x48);
+    expect(r32(v, GPIOC + CFGLR)).toBe(0x48444444);
   });
 
   it('port A has only PA1 and PA2', () => {
@@ -132,6 +145,65 @@ describe('pin modes drive the net (TRM 7.2.6–7.2.8)', () => {
     expect(state(m, 'PD0')).toBe(Drive.LOW);
   });
 
+  it('several peripherals on one pin are ORed (measured: GPIOPROBE af.*); on a CH32V00x the one that wrote last drives it', () => {
+    const cfg = (0x44444444 & ~(0xf << 16)) | (0b1001 << 16); // PD4
+    const m = chip();
+    w32(m, GPIOD + CFGLR, cfg);
+    const levels = (a: number, b: number): number => {
+      m.gpio.D.setAfLevel(4, a as 0 | 1, undefined, AfSource.TIM1);
+      m.gpio.D.setAfLevel(4, b as 0 | 1, undefined, AfSource.TIM2);
+      return state(m, 'PD4');
+    };
+    expect([levels(0, 0), levels(0, 1), levels(1, 0), levels(1, 1)]).toEqual([Drive.LOW, Drive.HIGH, Drive.HIGH, Drive.HIGH]);
+    m.gpio.D.setAfLevel(4, -1, undefined, AfSource.TIM1);
+    m.gpio.D.setAfLevel(4, 0, undefined, AfSource.TIM2);
+    expect(state(m, 'PD4')).toBe(Drive.LOW);
+    const v = chip({ part: 'CH32V006F8P7' });
+    w32(v, GPIOD + CFGLR, cfg);
+    v.gpio.D.setAfLevel(4, 1, undefined, AfSource.TIM1);
+    v.gpio.D.setAfLevel(4, 0, undefined, AfSource.TIM2);
+    expect(state(v, 'PD4')).toBe(Drive.LOW);
+  });
+
+  it('the MCO shows while the other output on its pin is 0 and gives way to a 1, without a short circuit (GPIOPROBE af.pc4.*)', () => {
+    const m = chip({ strict: true });
+    w32(m, RCC_APB2PCENR, (1 << 11) | (1 << 4)); // TIM1, GPIOC
+    w32(m, GPIOC + CFGLR, (0x44444444 & ~(0xf << 16)) | (0b1011 << 16)); // PC4 = TIM1 CH4, MCO
+    w32(m, 0x40021004, (r32(m, 0x40021004) & ~(7 << 24)) | (5 << 24)); // HSI
+    const edges = (): number => { const t = m.timeNs; advance(m, 80); return m.nets.waveform(m.nets.pinNet(0, 'PC4'), t + 1, m.timeNs).length - 1; };
+    expect(edges()).toBeGreaterThan(50);
+    m.gpio.C.setAfLevel(4, 1, undefined, AfSource.TIM1);
+    expect(edges()).toBe(0);
+    expect(net(m, 'PC4')).toBe(1);
+    m.gpio.C.setAfLevel(4, 0, undefined, AfSource.TIM1);
+    expect(edges()).toBeGreaterThan(50);
+    expect(warned(m, 'A-016')).toBe(false);
+  });
+
+  it('PA12_RM takes PA1 and PA2 away from every function and gives them back with the same configuration (GPIOPROBE pa12.*); not on a CH32V00x', () => {
+    for (const part of [undefined, 'CH32V006F8P7']) {
+      const m = chip(part === undefined ? {} : { part });
+      const [pcfr1, bit] = part === undefined ? [0x40010004, 1 << 15] : [0x4001000c, 1 << 17];
+      w32(m, RCC_APB2PCENR, (1 << 2) | 1);
+      w32(m, GPIOA + CFGLR, 0x44444334);
+      w32(m, GPIOA + BSHR, 6);
+      w32(m, pcfr1, bit);
+      advance(m, 5);
+      expect(state(m, 'PA1')).toBe(part === undefined ? Drive.Z : Drive.HIGH);
+      expect(r32(m, GPIOA + INDR) & 6).toBe(part === undefined ? 0 : 6);
+      w32(m, pcfr1, 0);
+      advance(m, 5);
+      expect(state(m, 'PA2')).toBe(Drive.HIGH);
+      expect(r32(m, GPIOA + INDR) & 6).toBe(6);
+    }
+  });
+
+  it('PD7 is pulled up while it is the reset pin (GPIOPROBE pd7), RST_MODE = 11 in the option bytes makes it an ordinary pin', () => {
+    expect(state(chip(), 'PD7')).toBe(Drive.WHIGH);
+    expect(state(chip({ optionBytes: { user: 0xff } }), 'PD7')).toBe(Drive.Z);
+    expect(state(chip({ part: 'CH32V006F8P7' }), 'PD7')).toBe(Drive.Z);
+  });
+
   it('pin changes are recorded at the key of the writing instruction time', () => {
     const m = chip();
     w32(m, GPIOD + CFGLR, 0x44444444 & ~0xf | 0b0001);
@@ -153,7 +225,7 @@ describe('INDR reads the net (also of an output pin)', () => {
     advance(m, 10); // the value passes the (zero-cycle in this model) synchronizer
     expect(r32(m, GPIOD + INDR) & 1).toBe(1);
     expect(r32(m, GPIOD + INDR) & 2).toBe(0);
-    expect(warned(m, 'A-015')).toBe(true); // PD1..PD7 float
+    expect(warned(m, 'A-015')).toBe(true); // PD1..PD6 float
     expect(net(m, 'PD0')).toBe(1);
   });
 
@@ -206,9 +278,20 @@ describe('INDR reads the net (also of an output pin)', () => {
   });
 });
 
-describe('lock register (TRM 7.3.1.6): write 1 – write 0 – write 1 – read 0 – read 1', () => {
-  it('the sequence locks the configuration of the selected pins until reset', () => {
+describe('lock register', () => {
+  it('the CH32V003 has none: LCKR reads 0, the sequence of the TRM locks nothing and a warning says so (measured: GPIOPROBE lckr.hold, lock.*)', () => {
     const m = chip();
+    for (const v of [0x101, 1, 0x101]) w32(m, GPIOD + LCKR, v);
+    expect([r32(m, GPIOD + LCKR), r32(m, GPIOD + LCKR)]).toEqual([0, 0]);
+    w32(m, GPIOD + CFGLR, 0x11111111);
+    expect(r32(m, GPIOD + CFGLR)).toBe(0x11111111);
+    expect(warned(m, 'W-GPIO-LCKR')).toBe(true);
+  });
+});
+
+describe('lock register of the CH32V00x (TRM 7.3.1.6, not measured): write 1 – write 0 – write 1 – read 0 – read 1', () => {
+  it('the sequence locks the configuration of the selected pins until reset', () => {
+    const m = chip({ part: 'CH32V006F8P7' });
     w32(m, GPIOD + LCKR, 0x100 | 0b0001); // LCKK = 1, lock PD0
     w32(m, GPIOD + LCKR, 0b0001);
     w32(m, GPIOD + LCKR, 0x100 | 0b0001);
@@ -224,7 +307,7 @@ describe('lock register (TRM 7.3.1.6): write 1 – write 0 – write 1 – read 
   });
 
   it('an error in the sequence (a changed LCK mask, a wrong key bit) aborts it', () => {
-    const m = chip();
+    const m = chip({ part: 'CH32V006F8P7' });
     w32(m, GPIOD + LCKR, 0x100 | 0b0010);
     w32(m, GPIOD + LCKR, 0b0010);
     w32(m, GPIOD + LCKR, 0x100 | 0b0110); // different mask
@@ -242,6 +325,37 @@ describe('clock gate and reset', () => {
     const s = new Machine({ timing: { model: 'instruction' }, strict: true });
     s.bus.read(GPIOD + CFGLR, 4);
     expect(s.bus.status).toBe(BusStatus.FAULT);
+  });
+
+  it('without the clock writes are lost, a read gives what the last read of the port gave and the pin goes on driving (measured: GPIOPROBE clock.*); a CH32V00x works on', () => {
+    const run = (part?: string): number[] => {
+      const m = chip(part === undefined ? {} : { part });
+      w32(m, GPIOC + CFGLR, 0x44444443);
+      w32(m, GPIOC + BSHR, 1);
+      r32(m, GPIOC + CFGLR);
+      w32(m, RCC_APB2PCENR, 0);
+      w32(m, GPIOC + BSHR, 1 << 16);
+      const read = r32(m, GPIOC + OUTDR);
+      const level = net(m, 'PC0');
+      w32(m, RCC_APB2PCENR, 1 << 4);
+      return [read, level, r32(m, GPIOC + OUTDR)];
+    };
+    expect(run()).toEqual([0x44444443, 1, 1]);
+    expect(run('CH32V006F8P7')).toEqual([0, 0, 0]);
+  });
+
+  it('RCC_APB2PRSTR holds the registers of a port at their reset values, the outputs of the peripherals stay (measured: GPIOPROBE rst.*)', () => {
+    const m = chip();
+    w32(m, GPIOD + CFGLR, 0x44444443);
+    w32(m, GPIOD + BSHR, 1);
+    m.gpio.D.setAfLevel(4, 1, undefined, AfSource.TIM2);
+    w32(m, 0x4002100c, 1 << 5);
+    expect([r32(m, GPIOD + CFGLR), r32(m, GPIOD + OUTDR), m.gpio.D.driverOf(0)!.state]).toEqual([0x44444444, 0, Drive.Z]);
+    w32(m, GPIOD + CFGLR, 0x44444443); // lost
+    expect(r32(m, GPIOD + CFGLR)).toBe(0x44444444);
+    w32(m, 0x4002100c, 0);
+    w32(m, GPIOD + CFGLR, 0x444b4444);
+    expect(m.gpio.D.driverOf(4)!.state).toBe(Drive.HIGH);
   });
 
   it('a chip reset releases every pin (the net is floating again) and restores the reset values', () => {

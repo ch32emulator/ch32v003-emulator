@@ -74,6 +74,11 @@ export class Rcc extends Peripheral32 {
     return (((b.bus === 'AHB' ? this.ahbpcenr : b.bus === 'APB1' ? this.apb1pcenr : this.apb2pcenr) >>> b.bit) & 1) !== 0;
   }
 
+  /** Is the reset bit of `b` set (TRM 3.4.4, 3.4.5)? */
+  heldInReset(b: BusBit): boolean {
+    return (((b.bus === 'APB1' ? this.apb1prstr : this.apb2prstr) >>> b.bit) & 1) !== 0;
+  }
+
   /** CH32V00x variant of the register set (the clock tree is the same, RM CH32V00x chapter 3). */
   private readonly v00x: boolean;
   private ctlr = 0;
@@ -366,6 +371,7 @@ export class Rcc extends Peripheral32 {
         if (lsion && !(this.rstsckr & 1)) this.startup('lsi', this.clock.lsiStartupNs);
         if (!lsion) this.rstsckr &= ~2;
         this.rstsckr = (this.rstsckr & ~1) | lsion;
+        if (!lsion) this.mcoChanged(); // the LSI may be the input of TIM1 CH1
         return;
       }
     }
