@@ -42,6 +42,8 @@ Jména v závorkách jsou řádky sond (a = `probe_tim_a`, b = `probe_tim_b`). `
 
 **TIM1:** mrtvá doba podle TRM ve všech pásmech a `CKD`, jen 1 takt trvá 2; působí, když jsou zapnuté oba výstupy kanálu (b `deadtime`, `pins.dt`). `MOE` = 0: na obou pinech `OISx` / `OISxN` bez ohledu na `CCxE` a `OSSI`; když by byly aktivní oba, neaktivní úrovně (b `out`). Break je úrovňový, `BIF` i `MOE` = 0 drží, dokud vstup trvá (b `break`). `CCPC` zadrží `OCxM`, `CCxE` a `CCxNE` kanálů 1–3 do `COMG`, s `CCUS` i do hrany `TRGI`; polarita platí hned (b `com`). `LOCK` se vezme z prvního zápisu `BDTR` po resetu; stupně podle TRM (b `lock`).
 
+**Vstup pinu:** analogový režim a `PA12_RM` ho odpojí (vidí 0), přemapování na pin s jinou úrovní je hrana, `TIM1_IREMAP` dá na CH1 TIM1 LSI; výstupy více periferií na pinu se sčítají (OR). Podrobně [GPIO.md](GPIO.md).
+
 **Vstupy:** filtr chce N stejných vzorků za sebou (vzorkování `fCK_INT`, nebo `fDTS`/2 až /32; bez filtru `fDTS`); hranu zdrží o (N − 1) až N period vzorkování (b `filter`). `ICxF` sdílí bity s `OCxM`: výstupní režim kanálu 1 filtruje TI1 pro kanál 2 (b `capture.own-output`). Předdělička záchytu počítá od zapnutí `CCxE` (b `icpsc`). Zachytává se jen jedna hrana, `CCxNP` nic nedělá (b `edges`). `TMR_CAP_OV_EN`: první záchyt kanálu po aktualizaci čte 0xFFFF (b `capture.ext`). PWM vstup změří o takt kratší periodu i střídu, protože reset přijde takt po záchytu (b `pwm-in`). `TI1S` = XOR tří pinů (b `ti1s`). `ETPS` propustí první puls z každé skupiny (b `etr.count`); `ETR` a `TI1` stíhají 24 MHz (b `train`).
 
 **DMA:** `CCDS` přesune žádosti kanálů na aktualizaci (a `ccds`). `DMAADR` zpřístupňuje registr `DBA`; jedna žádost spustí `DBL + 1` přenosů do registrů za sebou (a `burst`).

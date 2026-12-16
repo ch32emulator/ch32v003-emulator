@@ -198,7 +198,7 @@ Přenos SRAM → SRAM nezdrží CPU v žádné ze smyček. `dma.cpu.stall` by m�
 
 1. **Po dokončení přenosu v normálním režimu zůstává `EN` = 1 a `CNTR` = 0.** `HWCHECK.DMA_DONE`: čip `cfgr=00004ac1 cntr=0 intfr=070`. **Opraveno** (A-026).
 2. **Neobsloužená žádost časovače a ADC čeká.** `HWCHECK.DMA_TIMREQ`: čip `CNTR` po zapnutí `UDE` 7 z 8. **Oprava dřívějšího závěru:** nezpůsobil ji `UG` při `UDE` = 0, jak jsem psal; taková událost žádost nezanechá. Šlo o žádost z předchozího kola smyčky, která vznikla při `UDE` = 1 po dočítání kanálu. Rozlišila to sonda `firmware/dma_probe` (`calibration/2026-12-13/dma-probe-….log`, dva shodné běhy). **Opraveno** (A-026).
-3. **`EXTI->SWIEVR` se zpožďuje o synchronizátor** jako hrana na pinu (B4). Neopraveno (Q5).
+3. **`EXTI->SWIEVR` se zpožďuje o synchronizátor** jako hrana na pinu (B4). **Opraveno** 2026-12-16 pro CH32V003 (Q5 a, rozhodnutí P8 v [../PRUZKUM-PERIFERII.md](../PRUZKUM-PERIFERII.md), A-010).
 4. **Softwarové události časovače se liší od STM32F1.** `CCxG` u výstupního kanálu nedělá nic: žádný příznak ani žádost o DMA (shoda čítače s `CHxCVR` obojí ano). U vstupního kanálu funguje. `TG` nastaví `TIF`, žádost o DMA ale jen při běžícím čítači. Změřeno 2026-12-14 na TIM1 a TIM2 (`DMAPROBE …-cc1g`, `-cc2g`, `-tg`, `… sw`). **Opraveno** (A-041).
 5. **Zápis `CTLR2`, který mění i jiný bit než `ADON`, nespustí konverzi ADC** (`DMAPROBE adc conversion-before-dma-bit`), shodně s TRM kap. 9; zápis stejné hodnoty ji spustí (`adc adon-rewritten`). **Opraveno pro CH32V003** (A-024); CH32V00x se chová postaru kvůli `adc_polled` (Q-020).
 
@@ -212,7 +212,7 @@ Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4)
 | Q2 | Nález 2 (16bitový skok na 4k + 2 ve `F1`) | a) pravidlo v modelu (jedno porovnání u skoku); b) nechat jako známou odchylku | a) až po Q1: s přepsaným fetch může vyjít sám. |
 | Q3 | J3: během vstupu jen jedno slovo obsluhy | a) omezit předvýběr při vstupu na 1 slovo; b) nechat | a): žádný nový parametr. |
 | Q4 | Výjimky: `ctrl.trap` = 4, tabulka +4, `exec.ecall` se neúčtuje | a) `ctrl.trap` = 4, čtení tabulky i u výjimek (`irq.entry.vector.abs`), fetch obsluhy souběžně; `exec.ecall.*` z tabulky odstranit; b) jen změnit hodnotu | a). Samotná změna hodnoty (b) by tabulkovou cestu nechala o 4 kratší. |
-| Q5 | J4: `SWIEVR` přes `sync.exti`; počet instrukcí za zápisem | a) `SWIEVR` = hrana (chování, ne nový parametr) a `irq.pend.delay` nechat; b) navíc upravit okamžik přijetí | a); (b) až s Q1, protože počty závisejí na fetch. |
+| Q5 | J4: `SWIEVR` přes `sync.exti`; počet instrukcí za zápisem | a) `SWIEVR` = hrana (chování, ne nový parametr) a `irq.pend.delay` nechat; b) navíc upravit okamžik přijetí | a); (b) až s Q1, protože počty závisejí na fetch. **(a) provedeno 2026-12-16:** `J4.EXTI.*.T` sedí (12), počty instrukcí jsou 2 a 3 proti 2 a 4 na čipu. |
 | Q6 | J5: `dma.cpu.stall` | a) hodnota 0 a parametr ponechat; b) pravidlo odstranit | a): pro CPU s daty v SRAM a kódem v SRAM není změřeno. Od 2026-12-16 je změřený kód v SRAM bez přístupů k datům v SRAM: 0 taktů (`dma.sram`, tabulka níže). |
 | Q7 | Start DMA | a) nové parametry (první přenos +6 nebo 3 takty od žádosti, `TCIF` +2); b) nechat | a), spolu s opravou chování 1 a 2. |
 | Q8 | `fetch.sram.enter` a `fetch.depth` | rozhodnout až po Q1 | dnes nerozhodnuto, data jsou v B2 a tabulce `FETCH.AFTERSLOW`. |
@@ -231,9 +231,9 @@ Vstup do přerušení (Q1, Q3), zdržení CPU přenosem DMA (Q6) a zpoždění D
 | `val.irq.latency` (`probe_adc_b`) | od startu převodu (`EOC` o 112 taktů později) do čtení času v obsluze ve flash: čip 136 taktů, model 135 | Q1, Q3 |
 | `dma.sram` (`probe_usart_a`) | přenos čtoucí SRAM **nezdrží** kód běžící ze SRAM (čip 0 taktů, model `dma.cpu.stall` = 1; kód při tom na data v SRAM nesahá): část měření, které u Q6 chybělo, podporuje možnost a) | Q6 |
 
-Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky.
+Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky. Průzkum GPIO, AFIO a EXTI (`gpio-chip.test.ts`) žádný časový rozdíl nenechal.
 
-Otázky k postupu: opravy chování 1, 2, 4 a 5 jsou hotové. Bod 3 (Q5) zůstává.
+Otázky k postupu: opravy chování 1, 2, 4 a 5 jsou hotové. Bod 3 (Q5) je hotový od 2026-12-16.
 
 ## Poznámky
 

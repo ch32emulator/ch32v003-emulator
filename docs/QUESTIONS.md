@@ -15,6 +15,23 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-033: GPIO, AFIO a EXTI se na čipu chovají jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_gpio_a` a `probe_gpio_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 6.4 a 7 (podrobnosti `docs/GPIO.md`):
+  1. Zámek `LCKR` neexistuje: registr se čte jako 0 a konfigurace se nezamkne (TRM 7.2.5, 7.3.1.6).
+  2. `GPIOA_CFGLR` je po resetu 0x440 (TRM tab. 7-8: 0x44444444); bity neexistujících pinů nejdou zapsat.
+  3. EXTI nepotřebuje `AFIOEN` a reset AFIO se ho netýká. TRM 3.4.7 o hodinách EXTI mlčí, emulátor je dřív bral jako společné.
+  4. Zápis bajtu nebo půlslova se rozkopíruje do celého registru. TRM 7.3 žádá přístup po slovech a důsledek neříká; u `INDR`, `OUTDR`, `BSHR` a `BCR` mluví o přístupu „v 16bitové podobě“, ten ale horní polovinu přepíše také.
+  5. `SWIEVR` je úroveň, ne spoušť: zapnutí `INTENR` při stojícím bitu nastaví příznak (TRM 6.5.1.5).
+  6. Změna `EXTICR`, analogový režim, `PA12_RM` a `AFIORST` vyrobí hranu EXTI, přemapování vyrobí hranu na vstupu časovače. TRM o tom mlčí.
+  7. Dvě periferie na jednom pinu se sčítají (OR). TRM 7.2.4 jen doporučuje přemapování.
+  8. NSS mastera s `SSOE` je v klidu 1 a od prvního přenosu 0 až do vypnutí `SPE` (TRM 14.2.1: 0 při vysílání).
+- **Potvrzené TRM proti dřívějšímu emulátoru:** reset portů přes `RCC_APB2PRSTR`, analogový režim vypne Schmittův obvod pro všechny vstupy (7.2.9), `PA12_RM` a `TIM1_IREMAP` (7.3.2.1).
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip.
+- **Dopad na firmware:** na zámek konfigurace se nedá spolehnout; registry GPIO se píšou jen po slovech; hodiny portu a AFIO se zapínají před nastavením, jinak se zápis ztratí (dřív to emulátor jen ohlásil varováním); před změnou `EXTICR` čáru vypnout, nebo potom smazat `INTFR`.
+- **Blokuje:** nic.
+
 ### Q-032: ADC se na čipu chová jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_adc_a` a `probe_adc_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 9 (podrobnosti `docs/ADC.md`):

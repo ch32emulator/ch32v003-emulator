@@ -29,11 +29,11 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
-| 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | soupis schválen 2026-12-16, měří se |
+| 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
-| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | |
+| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
 
@@ -443,7 +443,7 @@ Kladný vstup 1 (PD7, NRST) se neměří. Zesílení a přesnost bez zdroje nap�
 | Řádek | Proč zůstal |
 |---|---|
 | b `dma.sr` (F3) | `EOC` → přenos DMA trvá na čipu 3 takty, v modelu 0. Patří ke Q7. |
-| b `opa.tim2.0` (H2) | Pin v analogovém režimu je na čipu odpojený i od vstupů časovače, v emulátoru jen od `INDR`. Patří k bodu 4 pořadí (GPIO, AFIO, EXTI), kde se to ověří i pro EXTI a USART. |
+| b `opa.tim2.0` (H2) | Pin v analogovém režimu je na čipu odpojený i od vstupů časovače, v emulátoru jen od `INDR`. **Vyřešeno v oddílu 4** (2026-12-16), řádek už se shoduje. |
 | `val.…` s tolerancí | 0, VDD, Vref a Vcal do 10 kódů (`val.smp` do 16), převod v emulátoru je ideální (P5 a). |
 | `val.sample.rise`, `val.charge`, `val.mode`, `val.none`, `val.vcal.xx3`, `val.calvol.3` | Nabíjení vzorkovacího kondenzátoru, náboj předchozího kanálu a plovoucího pinu, nepřipojené vstupy: neemuluje se (P5 a). |
 | `val.adcpre-late` | Změna `ADCPRE` uprostřed převodu: na čipu platí hned a při zmenšení děličky se ztratí asi 70 taktů, v emulátoru až od dalšího převodu. |
@@ -458,7 +458,7 @@ Kladný vstup 1 (PD7, NRST) se neměří. Zesílení a přesnost bez zdroje nap�
 
 ## 4. GPIO, AFIO a EXTI: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-16 s P7 (a), P8 (a) a P9 (a), měří se.**
+**Stav: hotovo 2026-12-16, výsledky na konci oddílu.** Soupis schválil zadavatel s P7 (a), P8 (a) a P9 (a).
 
 Zdroje: TRM kap. 7 (GPIO, AFIO), 6.4 a 6.5.1 (EXTI), 3.4.4 a 3.4.7 (reset a hodiny portů), datasheet tab. 3-16, `packages/core/src/peripherals/gpio.ts`, `afio.ts`, `exti.ts`, `nets/netset.ts`, A-010, A-015, A-036, příklady ch32fun `exti_pin_change_isr`, `cap_touch_exti`, `vector_free_table_irq`. Sloupec **Emulátor** vychází ze čtení kódu. Kde TRM mlčí, je vzorem STM32F1; je to domněnka, ne zdroj.
 
@@ -579,3 +579,26 @@ Vstup do přerušení (Q1, Q3) se neměří, patří k revizi časování.
   - (b) jen opravy; u obou bitů ohlásit varování, že se neemulují.
 
 Ostatní podle rozhodnutí k oddílům 1 až 3: dvě sondy (`probe_gpio_a`: A, B, C; `probe_gpio_b`: D, E, F), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Propojení desek ani nové součástky nejsou potřeba. Chování CH32V00x se nezmění, dokud ho nikdo nezměří; kde kód sdílí, zůstane mu dnešní varianta.
+
+### Výsledky (2026-12-16)
+
+- **Záznamy:** `calibration/2026-12-16/probe-gpio-{a,b}-<UID>.log`, v každém souboru dva běhy za sebou (každý začíná řádkem `uid=`). Všechny řádky jsou ve všech bězích a na obou deskách stejné kromě `val.…` (kmitočet LSI, napětí, doby přeběhu a vybití).
+- **Chování čipu** je popsané v [GPIO.md](GPIO.md), rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-033; předpoklady A-010, A-015 a A-036 jsou ověřené.
+- **Z deseti očekávaných rozdílů se potvrdilo devět:** reset portů, port bez hodin, zápis bajtu, analogový režim, falešná hrana, dvě periferie na pinu (součet úrovní), `PA12_RM`, `TIM1_IREMAP`, plovoucí pin. `SWIEVR` (bod 9) je v `INTFR` vidět hned za zápisem jako dřív, zpoždění 2 taktů ukazuje přerušení (`J4.EXTI.*`).
+- **Co nikdo nečekal:** zámek `LCKR` na čipu není; EXTI běží bez `AFIOEN`; `SWIEVR` je úroveň, kterou chytí i pozdější `INTENR`; přemapování časovače je hrana na jeho vstupu; mazání a vypínání EXTI má kolem hrany okno 2 až 3 taktů; NSS s `SSOE` čeká v 1 na první přenos; PD7 má pull-up; port A drží jen bity PA1 a PA2.
+- **Emulátor** po opravě vypíše obě sondy stejně jako čip (`packages/core/test/gpio-chip.test.ts`) až na vyjmenované řádky:
+
+| Řádek | Proč zůstal |
+|---|---|
+| a `z.reserved`, `z.silent`, `z.pa12.switch`, b `z.capture.od`, `z.capture.cfglr` | Pin, který nikdo nebudí, drží na čipu náboj, v emulátoru čte 0 (P7 a). |
+| b `sleep.after-irq` | Po spánku, který ukončilo přerušení, se další `WFE` na čipu vrátí hned: přerušení po sobě nechá událost. Patří k jádru (bod 8 pořadí, A-037). |
+| `val.lsi.*` | LSI desek má 116,6 a 122,0 kHz, emulátor typických 128 kHz. Které hrany se počítají a které ne, sedí. |
+| `val.pull.*`, `val.float.*`, `val.pa12*` | Doba přeběhu, vybíjení a napětí plovoucího pinu se nenapodobují (P7 a). |
+| `val.pd1` | SWIO drží v 1 programátor. |
+
+- **Stará výjimka `opa.tim2.0`** v `adc-chip.test.ts` (pin v analogovém režimu) je vyřešená a vyřazená.
+- **P8 (zpoždění):** `sync.gpio.indr` = 2 potvrzeno, hodnota se nezměnila, jen už není odhad. `SWIEVR` jde přes `sync.exti`; žádná naměřená latence v `calibration-chip.test.ts` se tím nepohnula, jen předpověď etapy 4 (`J4.EXTI.*`) se přiblížila čipu. Zbytek časování je beze změny.
+- **Nezměřeno a proč:** analogový režim na vstupech USART, SPI, I2C a na spoušti ADC (vyhrazené piny, nebo pin nejde v analogovém režimu budit; odvozeno od časovačů a EXTI, spoušť ADC zůstala postaru); `SWCFG` = 100; strmost hran a proud; zpoždění `BSHR` → `INDR` pod 2 takty (schované za zápisem); pozdní smazání příznaku s `HPE`; CH32V00x (není čip).
+- **Vedlejší opravy:** MCO se sčítá s výstupem TIM1 na PC4; SPI bez hodin nebudí piny; NSS mastera.
+- **Poučení pro další sondy:** (1) Pin, jehož port nemá hodiny nebo je odpojený, čti přes ADC (`lv()` v `firmware/probe_common/gpio.h`). (2) PC0 na obou deskách něco stahuje k zemi, pro plovoucí stavy a pull se nehodí. (3) Výstup s periodou 2 takty (MCO) čte `INDR` pořád ve stejné fázi; jestli kmitá, pozná EXTI. (4) Závody měř hranou časovače, ne zápisem `BSHR`, ten dovolí jen odstupy od 2 taktů. (5) Případ po případu resetuj i periferii, na kterou se zrovna nedíváš: zapomenutý `MODF` z předchozího kroku zkazil první měření NSS.
+

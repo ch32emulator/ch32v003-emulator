@@ -44,7 +44,7 @@ Názvy pinů podle potisku desky. Výchozí mapování bez remapování: USART1 
 
 ## Z průzkumu na jedné desce: nezapomenout (zadavatel 2026-12-16)
 
-Tohle se při průzkumu USART1 a ADC (`docs/PRUZKUM-PERIFERII.md` oddíly 2 a 3) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
+Tohle se při průzkumu USART1, ADC a GPIO (`docs/PRUZKUM-PERIFERII.md` oddíly 2 až 4) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
 
 | Co | Proč ne na jedné desce | Návrh (ověřit před psaním sondy) |
 |---|---|---|
@@ -52,6 +52,9 @@ Tohle se při průzkumu USART1 a ADC (`docs/PRUZKUM-PERIFERII.md` oddíly 2 a 3)
 | **synchronní příjem dat** (`CLKEN`, `RE`): na které hraně CK se bere bit pro `CPOL` a `CPHA`, vliv `LBCL` | chybí protistrana, která vyšle data podle CK | mapování 3 má CK na PC5 a RX na PC1, obojí je v tabulce drátů (6 a 4); deska B budí PC1 podle hran CK, pomalu |
 | **příjem mezi dvěma čipy** s různými hodinami: skutečná tolerance rychlosti, `NE`, `FE`, `IDLE` | hodiny vysílače a přijímače jsou na jedné desce tytéž | dráty 2 a 3; předpověď je model vzorkování z A-017, změřený na jedné desce |
 | **spoušť ADC z PC2** (`EXTSEL` = 110, `ADC_ETRGREG_RM` = 1): zpoždění od hrany do převodu | PC2 je vyhrazený, na jedné desce ho hýbe jen slabý pull; že spouští, změřeno je (`pin.pc2` v `probe_adc_b`) | drát 5 (PC2–PC2): deska B dá ostrou hranu, deska A porovná čas `STRT` s hranou zachycenou jinak; čekaná hodnota je jako u PD3 (žádné zpoždění) |
+| **analogový režim na vstupech USART, SPI a I2C** (RX, CTS, SCK, MOSI, NSS, SCL, SDA): vidí periferie 0 jako časovače a EXTI? | vstup v analogovém režimu musí budit někdo jiný; jediný vnitřní zdroj (zesilovač) je na PD4, kde tyto vstupy nejsou | dráty 2 až 7: deska B vysílá, deska A přepne přijímací pin do analogového režimu a zpátky; čeká se klid na 0 a u USART start bit při přepnutí |
+| **spoušť ADC z pinu v analogovém režimu** (PD3, PA2) | totéž | potřebuje drát na PD3 nebo PA2, v dnešním zapojení není; emulátor ji pouští dál |
+| **klidové úrovně SCK, MOSI a MISO** vypnutého SPI (s hodinami a bez nich) | vyhrazené piny, nesmí se přepnout do alternativní funkce | před propojením ostatních vodičů jako `z.silent` v `probe_gpio_a`; NSS na PC0 je změřené |
 
 ## Hotovo, když
 

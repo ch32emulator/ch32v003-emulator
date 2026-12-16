@@ -13,7 +13,7 @@ Struktura modelu je v kódu (`packages/core/src/timing/`), všechna čísla jsou
 
 **Zdržená instrukce a hranice dávky.** Instrukce se spustí v okamžiku, kdy dorazila všechna její slova; ten okamžik je její čas pro sběrnici a pro hranice dávek (ZADANI.md §6.2). Jestliže by se spustila až na nebo za limitem `runUntil` (nebo před ní má proběhnout událost plánovače), nespustí se: stav předvýběru zůstane beze změny, `runUntil` skončí a `Cpu.stallStart` říká, kdy instrukce začne. Výsledek proto nezávisí na délce dávek (test `fetch-model.test.ts`: kroky po 1–9 taktech dávají přesně stav jednoho dlouhého běhu).
 
-6. **Vstupy (M4):** `sync.gpio.indr` = takty mezi změnou úrovně na pinu a viditelností v `GPIOx_INDR` (vstupní synchronizér, A-010). Instrukční model: 0. Odvození z měření: etapa 2 (M6).
+6. **Vstupy (M4):** `sync.gpio.indr` = takty mezi změnou úrovně na pinu a viditelností v `GPIOx_INDR` (vstupní synchronizér, A-010). Instrukční model: 0. Hodnota 2 je potvrzená hranou časovače (2026-12-16, `probe_gpio_b`, [GPIO.md](GPIO.md)); etapa 2 (M6) ji z `BSHR` určit neumí.
 
 7. **Přerušení (M6):** viz sekce „Přerušení“ níže (`irq.*`, `sync.exti`).
 

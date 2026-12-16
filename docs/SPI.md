@@ -5,6 +5,7 @@
 - Registry podle TRM 14.3: `CTLR1`, `CTLR2`, `STATR`, `DATAR`, `CRCR`, `RCRCR`, `TCRCR`, `HSCR`. Model registrů STM32F1, otevřené body v A-044.
 - Piny: `AFIO_PCFR1.SPI1RM` 0 → NSS PC1, SCK PC5, MISO PC7, MOSI PC6; 1 → NSS PC0 (ostatní stejně).
 - **Master:** vlastní hodiny (událost `SPI1_RUN`), SCK = PCLK / 2^(BR+1), CPOL / CPHA, 8 / 16 bitů, slova bez mezery, když software stihne zapsat další (TXE), MISO se vzorkuje čtením sítě (událost počká na zaostávající budič, §6.4 pravidlo 1), jednovodičové vysílání (BIDIMODE + BIDIOE, `spi_oled`), NSS výstupem (SSOE), CRC, DMA (kanál 3 TX, kanál 2 RX; `dma_spi`).
+- **NSS mastera** (`SSOE`): 1, od prvního slova 0 do vypnutí `SPE` (CH32V003, změřeno na PC0, `GPIOPROBE nss`); CH32V00x 0 hned od `SPE`. Bez hodin SPI piny nebudí nic.
 - **Slave:** přijímač z historie SCK a NSS (§6.4 pravidlo 4, `SPI1_PLAN`), reakce 2 takty po hraně, MISO jen při výběru, softwarový NSS (SSM + SSI). SCK a NSS jsou citlivé vstupy s lookaheadem 20 ns.
 
 ## Zařízení (`packages/core/src/components/spidev.ts`, popis v `docs/BOARD-JSON.md`)
