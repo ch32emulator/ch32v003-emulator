@@ -28,7 +28,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
-| 3 | ADC | A-024, část A-057 | U2B `ADC` | soupis otázek v oddílu 3, **čeká na schválení** |
+| 3 | ADC | A-024, část A-057 | U2B `ADC` | soupis schválený 2026-12-16 (oddíl 3), měří se |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
@@ -294,7 +294,7 @@ Ostatní podle rozhodnutí k oddílu 1: dvě sondy (`probe_usart_a`: A, B, D a v
 
 ## 3. ADC: soupis otázek
 
-**Stav: čeká na schválení zadavatelem (2026-12-16). Zatím se nic neměří.**
+**Stav: schváleno zadavatelem 2026-12-16 s P5 (a) a P6 (a), měří se.**
 
 Zdroje: TRM kap. 9, 3.4.2 (`ADCPRE`), 7.3.2.1 (přemapování spouští), 17.2.1 (OPA), datasheet tab. 3-5, 3-23 a 3-24, `packages/core/src/peripherals/adc.ts`, `docs/ADC.md`, A-024, A-026, A-057, příklady ch32fun `adc_polled`, `adc_fixed_fs`, `adc_dma_opamp`, `adc_injection`. Kde TRM mlčí, je jako vzor uvedený ADC z STM32F1; je to domněnka, ne zdroj. Už změřeno (`dma_probe`, 2026-12-14): start zápisem `ADON` a žádost o DMA z převodu.
 
@@ -420,14 +420,14 @@ Zpoždění od `EOC` do přenosu DMA a do obsluhy přerušení se zapíše, ale 
 
 Kladný vstup 1 (PD7, NRST) se neměří. Zesílení a přesnost bez zdroje napětí změřit nejdou (Q-027).
 
-### K rozhodnutí
+### Rozhodnutí k soupisu (zadavatel 2026-12-16: „Ano, P5 (a) a P6 (a)“)
 
 - **P5 (šum a nepřesnost):** má emulátor po měření napodobovat i chybu převodníku?
-  - (a) **doporučuji:** ne. Převod zůstane ideální a opakovatelný; chyba, rozptyl a skutečný Vref obou desek se zapíšou do `docs/ADC.md`;
+  - (a) **schváleno:** ne. Převod zůstane ideální a opakovatelný; chyba, rozptyl a skutečný Vref obou desek se zapíšou do `docs/ADC.md`;
   - (b) ano, posun a šum jako volitelné nastavení čipu v `board.json`, výchozí vypnuto.
   - Důvod pro (a): dvě desky nestačí na to, aby se z nich dal určit typický čip, a firmware se s ideálním převodníkem ladí snáz. (b) jde doplnit kdykoli později.
 - **P6 (rozsah):** co kromě oprav doplnit?
-  - (a) **doporučuji:** spouště z pinů PD3 a PA2, `DLYR` a krátký oddíl H; varianty na PC2 a PD1 odvodit od změřených a označit jako neměřené;
+  - (a) **schváleno:** spouště z pinů PD3 a PA2, `DLYR` a krátký oddíl H; varianty na PC2 a PD1 odvodit od změřených a označit jako neměřené;
   - (b) totéž bez oddílu H; zesilovač zůstane v A-057 neověřený;
   - (c) jen opravy toho, co emulátor už umí.
 - Ostatní podle rozhodnutí k oddílům 1 a 2: dvě sondy (`probe_adc_a`: A, B, C, G; `probe_adc_b`: D, E, F, H), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Propojení desek ani nové součástky nejsou potřeba.
