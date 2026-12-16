@@ -4,7 +4,7 @@
 //   INTFR: per channel GIF (4(n−1)), TCIF (+1), HTIF (+2), TEIF (+3); INTFCR clears them by writing 1.
 //
 // MODEL. A channel is READY when it is enabled, has data to transfer (CNTR > 0) and a request: mem2mem is always requested, a peripheral channel is
-// requested by a pulse (`request`: timers, ADC) or by a level of the peripheral (`levels`: USART TXE / RXNE, TRM table 8-2). The DMA controller serves
+// requested by a pulse (`request`: timers, ADC, USART TXE / RXNE, TRM table 8-2) or by a level of the peripheral (`levels`: I2C, SPI). The DMA controller serves
 // ONE transfer of one data unit at a time (TRM 8.2.2: the arbitration is per transfer, priority PL then the lower channel number): it reads the source and writes the
 // destination on the bus (`bus.read` / `bus.write`: the same side effects as for the CPU) and is busy for `dma.transfer` cycles (A-026); with the calibrated model the CPU is
 // delayed by `dma.cpu.stall` cycles per transfer. The writes of a transfer get the time of the transfer (`ChipContext.busTimeNs`), not of the instruction under way.
@@ -16,7 +16,7 @@
 // - CNTR reads the transfers outstanding, enabled or not. Enabling takes the addresses from PADDR / MADDR and keeps the count.
 // - CNTR, PADDR and MADDR accept a write while EN = 1 (TRM 8.2.2 says they cannot): a count is also the reload value and keeps the current
 //   addresses, an address replaces the current one. The end of a count (both modes) takes the addresses from the registers again.
-// - A pulse request (timer, ADC) waits until a transfer serves it, one per channel, also when the channel is off; the peripheral reset of the
+// - A pulse request (timer, ADC, USART) waits until a transfer serves it, one per channel, also when the channel is off; the peripheral reset of the
 //   peripheral that made it drops it (`dropRequests`).
 //
 // Limitation (A-026): a DMA read of a peripheral register whose value depends on the history of a net that another chip has not yet written (GPIOx_INDR)
@@ -45,9 +45,10 @@ const GIF = 1;
 const TCIF = 2;
 const HTIF = 4;
 const TEIF = 8;
-/** Who made a pulse request (a bit of `pending`): the ADC, or a timer by its unit number (TIM1 = 1, TIM2 = 2, TIM3 = 3). */
+/** Who made a pulse request (a bit of `pending`): the ADC, a timer by its unit number (TIM1 = 1, TIM2 = 2, TIM3 = 3), a USART by its instance (0, 1). */
 export const DMA_SOURCE_ADC = 1;
 export const dmaSourceTimer = (unit: number): number => 1 << unit;
+export const dmaSourceUsart = (instance: number): number => 16 << instance;
 
 export class Dma extends Peripheral32 {
   readonly name: string;
@@ -67,7 +68,7 @@ export class Dma extends Peripheral32 {
   private readonly pending: number[];
   private busyUntil = 0;
   private readonly high: number[];
-  /** Level requests of the peripherals per channel (USART TXE / RXNE, …): called when the DMA looks for work. */
+  /** Level requests of the peripherals per channel (SPI TXE / RXNE, …): called when the DMA looks for work. */
   readonly levels: Array<Array<() => boolean>>;
   /** Number of channels. */
   private readonly n: number;

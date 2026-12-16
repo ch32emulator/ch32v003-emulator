@@ -32,9 +32,8 @@ describe('examples/uartdemo', () => {
     const f = decodeUart(b, 0, 'PD5', 1e9 / 8687.5, 120 * MS);
     expect(f.length).toBeGreaterThan(8);
     expect(f.every((x) => x.ok)).toBe(true);
-    // consecutive bytes of one printf follow within a few cycles of the previous frame (the program polls TC)
+    // the program polls TC, which comes at the end of the stop bit: its next byte starts with the next bit of the generator (A-039)
     const gap = f[1]!.startNs - f[0]!.startNs - 10 * 8687.5;
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(gap).toBeLessThan(1_000);
+    expect(Math.abs(gap - 8687.5)).toBeLessThanOrEqual(1);
   }, 60_000);
 });

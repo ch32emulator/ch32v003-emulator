@@ -1,28 +1,24 @@
-// USART1 and, as a second instance of the same class (`params.instance` = 1, own event kinds), USART2 of the CH32V005 / 006 / 007 (RM CH32V00x chapter 14, M22) (TRM chapter 12; ZADANI.md §6.4, §8.2). Registers (APB2, 0x40013800): STATR +0 (reset 0xC0), DATAR +4,
-// BRR +8, CTLR1 +0xC, CTLR2 +0x10, CTLR3 +0x14, GPR +0x18.
+// USART1 and, as a second instance of the same class (`params.instance` = 1, own event kinds), USART2 of the CH32V005 / 006 / 007 (RM CH32V00x chapter 14, M22)
+// (TRM chapter 12; ZADANI.md §6.4, §8.2). Registers (APB2, 0x40013800): STATR +0 (reset 0xC0), DATAR +4, BRR +8, CTLR1 +0xC, CTLR2 +0x10, CTLR3 +0x14, GPR +0x18.
 //
-// Pins (AFIO_PCFR1 USART1_RM1 bit 21, USART1_RM bit 2; TRM 7.3.2.1): remap 0 TX PD5 / RX PD6, 1 PD0 / PD1, 2 PD6 / PD5,
-// 3 PC0 / PC1. The TX pin is driven as an alternate function (`Gpio.setAfLevel`, idle high); the RX pin is READ from its net,
-// whatever the GPIO mode of the pin is (a TX pin of the same chip on the same net gives a loop-back).
+// The behaviour is the one measured on two CH32V003 (firmware/probe_usart_a, probe_usart_b, calibration/2026-12-16/probe-usart-*.log; A-017, A-039, Q-031).
+// Names in brackets are lines of the probes: PA = probe_usart_a, PB = probe_usart_b. docs/USART.md describes the model as a whole.
 //
-// TRANSMITTER (events of the chip scheduler, one per bit change): the baud rate generator divides PCLK2 = HCLK by BRR
-// (DIV_Mantissa · 16 + DIV_Fraction): one bit lasts exactly BRR HCLK cycles (TRM 12.3: baud = fPCLK / (16 · USARTDIV)).
-// A frame is start (0), the word (8 or 9 bits, LSB first, the parity bit is the last bit of the word when PCE), the stop bits
-// (STOP: 1, 0.5, 2, 1.5). A write to DATAR while the shifter is idle starts the frame 1 cycle later (A-039), while it is busy
-// the byte waits in the transmit data register and starts at the end of the frame. TXE, TC as in the TRM.
+// Pins (AFIO_PCFR1 USART1_RM1 bit 21, USART1_RM bit 2; TRM 7.3.2.1): TX, RX, CTS and CK per mapping in the chip description. TX and CK are alternate functions
+// (`Gpio.setAfLevel`); a pin the USART does not drive floats, or has the level of another peripheral. The receiver reads its NET, whatever the mode of the pin is.
 //
-// RECEIVER (A-017; decoded from the HISTORY of the RX net, ZADANI.md §6.4): see `docs/USART.md`. The start bit is the first
-// falling edge of the net after the receiver was enabled (found in the history like EXTI does, exact time). From it the
-// receiver samples the line at 3 instants per bit, 8/16, 9/16 and 10/16 of the bit (majority decides, disagreement sets NE;
-// TRM 12.3 states the tolerance), in ITS OWN HCLK cycles: a sender with another clock drifts away naturally. The frame is
-// complete at the stop bit sample: RXNE (or ORE when RXNE was still set), FE, NE, PE are set then. IDLE is set one frame
-// time (10 or 11 bit times) after the end of the last stop bit if no start bit came meanwhile, and only after a frame was received.
+// TIME. One generator makes the ticks of the transmitter and of the receiver: 16 ticks are one bit of BRR cycles. The fraction adds its cycles behind ticks in the
+// order `EXTRA` (PA parts). It runs while UE and TE or RE are set, keeps its place when they are cleared and goes on from there (PA te-off-on, ue-off-on).
+// A tick has a number N; `tickTime(N)` is its cycle. An edge on a pin is seen by a tick that comes 4 cycles later (`SYNC`).
 //
-// Interrupt (IRQ 32): level = TXE·TXEIE | TC·TCIE | (RXNE | ORE)·RXNEIE | IDLE·IDLEIE | PE·PEIE | LBD·LBDIE | (FE|NE|ORE)·EIE·DMAR;
-// asserted again after `mret` while it stays set.
+// TRANSMITTER. It moves at the boundaries of its bits: the first one after TE starts an idle frame, then a boundary takes what waits: a break (SBK) before
+// the data register. Events USART_TX_BIT (a boundary; a change of the pin) and USART_TX_END (end of SBK, edges of CK).
 //
-// Not emulated (warning `W-USART`): synchronous mode (CK), LIN break generation by SBK with LINEN, smart card, IrDA,
-// hardware flow control (CTS/RTS), single-wire half duplex, receiver wake-up (RWU/WAKE address mark: RXNE is set).
+// RECEIVER (decoded from the HISTORY of its net, ZADANI.md §6.4): it waits for three high ticks and a low one, checks the start bit, decides every bit from its
+// samples 6, 7 and 8 and delivers the byte at the end of the stop bit. Events USART_RX_PLAN (look at the next change of the net), USART_RX_DONE (stages of a frame),
+// USART_RX_FLAG (flags that come a little later, the idle line, the break). An event that samples a net waits for its other drivers (`setSyncCheck`).
+//
+// Not emulated (warning `W-USART`): smart card, IrDA, RTS.
 import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
@@ -30,9 +26,11 @@ import type { Net } from '../nets/netset';
 import type { SensitiveInput, SensitiveSource } from '../nets/sensitive';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
+import { AF_HIGH_Z } from './gpio';
 import type { Afio } from './afio';
 import type { PeriphDesc, Pin } from '../chips/chip';
 import type { Pfic } from './pfic';
+import { dmaSourceUsart } from './dma';
 import type { Dma } from './dma';
 import type { StateArchive } from '../snapshot/state';
 
@@ -52,6 +50,7 @@ const STATR_RESET = TC | TXE;
 
 // CTLR1 (TRM 12.10.4)
 const SBK = 1 << 0;
+const RWU = 1 << 1;
 const RE = 1 << 2;
 const TE = 1 << 3;
 const IDLEIE = 1 << 4;
@@ -61,31 +60,91 @@ const TXEIE = 1 << 7;
 const PEIE = 1 << 8;
 const PS = 1 << 9;
 const PCE = 1 << 10;
+const WAKE = 1 << 11;
 const M9 = 1 << 12;
 const UE = 1 << 13;
 // CTLR2 (12.10.5)
-const LBDIE = 1 << 6;
 const LBDL = 1 << 5;
+const LBDIE = 1 << 6;
+const LBCL = 1 << 8;
+const CPHA = 1 << 9;
+const CPOL = 1 << 10;
+const CLKEN = 1 << 11;
 const LINEN = 1 << 14;
+const CTLR2_MASK = 0x7f6f; // PA regs.ones: bits 4 and 7 are not there
 // CTLR3 (12.10.6)
 const EIE = 1;
+const IREN = 1 << 1;
 const HDSEL = 1 << 3;
 const SCEN = 1 << 5;
 const DMAR = 1 << 6;
 const DMAT = 1 << 7;
-const CTSE = 1 << 9;
 const RTSE = 1 << 8;
-const IREN = 1 << 1;
+const CTSE = 1 << 9;
+const CTSIE = 1 << 10;
 
 /** The highest HCLK the lookahead is computed for (a lower bound of a duration in ns uses the fastest clock, 48 MHz + HSI tolerance). */
 const MAX_HCLK_HZ = 50_000_000;
+/** The order in which the 16 ticks of a bit get the extra cycles of DIV_Fraction (PA parts.0 … parts.15): fraction f lengthens the first f of them. */
+const EXTRA = [16, 8, 12, 4, 14, 6, 10, 2, 15, 7, 11, 3, 13, 5, 9, 1] as const;
+/** A tick sees the pin as it was this many cycles before (PB align.rxne, PA cts.go, cts.flag). */
+const SYNC = 4;
+/** A bit from its samples 6, 7, 8 (index s6 s7 s8): s8 ^ (s7 & ~s6). Two against one is NOT decided by the majority (PB glitch.low, glitch.high). */
+const BIT_OF = 0b1010_0110;
+/** No tick (ticks before the first one of the generator are negative). */
+const NONE = -(2 ** 52);
+
+const enum Tx {
+  /** TE or UE was never set, or TE is off. */
+  OFF = 0,
+  /** TE was set: the next boundary starts the idle frame. */
+  START = 1,
+  IDLE = 2,
+  /** Nothing on the way; a boundary takes what waits. */
+  READY = 3,
+  DATA = 4,
+  STOP = 5,
+  /** M was cleared behind the eighth data bit: the frame never ends (PA mid.m-lost). */
+  LOST = 6,
+}
 
 const enum Rx {
   OFF = 0,
-  /** Looking for a falling edge; the idle window may be open. */
+  /** Looking for a start bit; the idle line is counted. */
   WAIT = 1,
-  /** A start bit was found; the frame is decoded at the stop bit sample. */
-  FRAME = 2,
+  /** The line went low: the start bit is checked at tick 9. */
+  START = 2,
+  FRAME = 3,
+}
+
+/** Targets of USART_TX_BIT. */
+const enum TxEv {
+  BOUNDARY = 0,
+  /** TE was written: the pin follows. */
+  PIN = 1,
+  /** UE was cleared while nothing was sent: the pin is released. */
+  RELEASE = 2,
+  /** UE was set again: the pin is driven from the next boundary on. */
+  DRIVE = 3,
+}
+/** Targets of USART_TX_END. */
+const enum EndEv {
+  SBK = 0,
+  CK = 1,
+  CK_ON = 2,
+}
+/** Targets of USART_RX_DONE: the stages of a frame. */
+const enum RxEv {
+  START = 0,
+  /** End of the word: parity, address. */
+  WORD = 1,
+  DONE = 2,
+}
+/** Targets of USART_RX_FLAG. */
+const enum FlagEv {
+  SET = 0,
+  IDLE = 1,
+  BREAK = 2,
 }
 
 /** The event kinds of one instance of the USART (USART1, USART2): `params.instance` of the description. */
@@ -100,39 +159,101 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   readonly size: number;
 
   private statr = STATR_RESET;
-  private datar = 0; // receive data register (read side)
-  private tdr = 0; // transmit data register (write side)
+  private rdr = 0;
+  private tdr = 0;
   private brr = 0;
   private ctlr1 = 0;
   private ctlr2 = 0;
   private ctlr3 = 0;
   private gpr = 0;
-  /** STATR was read since the error flags were set: the next DATAR read clears them (TRM 12.10.1). */
-  private srRead = false;
+  /** STATR was read: the next read of DATAR clears the error flags, the next write of DATAR clears TC (PB clear, PA tc). Two latches. */
+  private srErr = false;
+  private srTc = false;
+  /** The clock of the peripheral runs; what a read without it returns (PA clock-off). */
+  private clk = false;
+  private lastRead = 0;
 
-  private txBusy = false;
-  /** Levels of the frame being transmitted (start, word, stop; the stop part is one entry of the bit list). */
-  private txBits: number[] = [];
-  private txStart = 0;
-  private txBrr = 0;
-  private txEnd = 0;
-  /** The byte in `tdr` waits for the shifter. */
-  private txPending = false;
+  // ---- the generator: `genBase` is the cycle of tick `genN` (the beginning of a bit); while it stands it is `genPos` cycles behind it
+  private genOn = false;
+  private genBase = 0;
+  private genN = 0;
+  private genPos = 0;
+  /** The first boundary behind the last setting of UE: the receiver is not there before it. */
+  private syncN = 16;
+  /** Cycles of a bit and of its first i ticks (derived from BRR). */
+  private bit = 16;
+  private readonly pre = new Float64Array(17);
 
-  private rxMode: number = Rx.OFF;
-  /** The history of the RX net before this time has been examined; `level` is the level before it. */
+  // ---- transmitter
+  private tx: number = Tx.OFF;
+  /** Tick of the last boundary (the beginning of the bit on the way). */
+  private txN = 0;
+  /** Index of the bit on the way (0 = start bit). */
+  private txBit = 0;
+  /** Bits of the word, the parity bit in its place. */
+  private txShift = 0;
+  /** A break is being sent: how many bits are low (0: data). */
+  private txBreak = 0;
+  /** SBK cannot be set during the stop bit of a break. */
+  private sbkHold = false;
+  /** Cycle of the boundary that is planned (Infinity: none). */
+  private txAt = Infinity;
+  private tdrAt = -Infinity;
+  private sbkAt = -Infinity;
+  /** UE was cleared in a frame: it is finished first (TRM 12.10.4 UE). */
+  private txHalt = false;
+  /** The output stage is on (since a boundary with TE). */
+  private oe = false;
+  private txLevel = 1;
+  private ckOn = false;
+  private ckPulse = 0;
+
+  // ---- receiver
+  private rx: number = Rx.OFF;
+  private netId = -1;
+  /** The changes of the net before this time are done with; `level` is what the last tick saw. */
   private scanNs = 0;
   private level = 1;
-  private netId = -1;
-  private frameStart = 0;
-  private frameBrr = 0;
-  private idleArmed = false;
-  private idleDeadlineNs = Infinity;
+  /** First tick of the present run of high ticks (NONE: the line is low). */
+  private highFrom = NONE;
+  /** The receiver looks for a start bit since this tick. */
+  private armN = 0;
+  /** Tick of the start bit of the frame; the bits of the idle line are counted on from it. */
+  private zeroN = 0;
+  /** The frame under way: the bits decided so far, noise. */
+  private rxNext = 0;
+  private rxVal = 0;
+  private rxNoise = false;
+  /** The switched-off receiver still delivers the byte that is complete within the next cycles. */
+  private rxLast = false;
+  /** Ticks since `zeroN` while the receiver is off. */
+  private held = 0;
+  /** A byte was received since the reset (RWU can be set, PB rwu.before); IDLE is allowed (once per byte). */
+  private seen = false;
+  private armed = false;
+  /** Idle line: index of the first bit that counts, ticks at which the line was low meanwhile. */
+  private idleBit = 0;
+  private lowFrom = NONE;
+  private lowTo = NONE;
+  /** A break was recognized, LBD waits for the line to go up; in LIN mode bytes are received only behind a break. */
+  private brk = false;
+  private linOk = false;
+  private rxLin = false;
+
+  // ---- CTS
+  private ctsNetId = -1;
+  private ctsScanNs = 0;
+  private ctsLevel = 0;
+
   private irqHigh = false;
+  private txReq = false;
+  private rxReq = false;
   private remap = 0;
   /** Event kinds of this instance. */
   private readonly k: (typeof KINDS)[number];
-  /** The DMA controller (channel 4 = USART1_TX, channel 5 = USART1_RX, TRM table 8-2); set by the machine. */
+  /** Bit of this instance in the pulse requests of the DMA. */
+  private readonly dmaSource: number;
+  /** The DMA controller and the channels of the requests (TRM table 8-2: channel 4 = USART1_TX, channel 5 = USART1_RX); set by the machine. */
   dma: Dma | null = null;
 
   constructor(
@@ -145,351 +266,818 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
-    this.k = KINDS[def.params['instance'] ?? 0]!;
+    const instance = def.params['instance'] ?? 0;
+    this.k = KINDS[instance]!;
+    this.dmaSource = dmaSourceUsart(instance);
     const s = ctx.sched;
-    s.setHandler(this.k.txBit, (cycle, bit) => this.onTxBit(cycle, bit));
-    s.setHandler(this.k.txEnd, (cycle) => this.onTxEnd(cycle));
-    s.setHandler(this.k.rxPlan, (cycle) => this.onRxPlan(cycle));
-    s.setHandler(this.k.rxDone, (cycle) => this.onRxDone(cycle));
-    s.setHandler(this.k.rxFlag, (_cycle, _t, mask) => this.setFlags(mask));
+    s.setHandler(this.k.txBit, (cycle, what) => this.onTx(cycle, what));
+    s.setHandler(this.k.txEnd, (cycle, what, payload) => this.onTxEnd(cycle, what, payload));
+    s.setHandler(this.k.rxPlan, (cycle) => this.onPlan(cycle));
+    s.setHandler(this.k.rxDone, (cycle, stage) => this.onStage(cycle, stage));
+    s.setHandler(this.k.rxFlag, (cycle, what, mask) => this.onRxFlag(cycle, what, mask));
+    // an event that samples a net waits until the other drivers of the net have come so far (§6.4 pravidlo 1)
+    s.setSyncCheck(this.k.txBit, (cycle, what) => what === TxEv.BOUNDARY && this.tx === Tx.READY && (this.ctlr3 & CTSE) !== 0 && this.missing(this.ctsNet(), cycle));
+    s.setSyncCheck(this.k.rxDone, (cycle) => this.missing(this.rxNet(), cycle));
+    s.setSyncCheck(this.k.rxFlag, (cycle, what) => what !== FlagEv.SET && this.missing(this.rxNet(), cycle));
     afio.listeners.push(() => this.applyRemap());
+    this.setRate(0);
   }
 
   // ------------------------------------------------------------------ pins
 
+  private pinOf(signal: string, remap = this.remap): Pin | undefined {
+    return this.def.pins[signal]?.[remap];
+  }
+  private netOf(signal: string): Net | null {
+    const pin = this.pinOf(signal);
+    return pin === undefined ? null : this.ctx.nets.pinNet(this.ctx.index, `P${pin[0]}${pin[1]}`);
+  }
+  /** In half duplex the receiver listens on TX; LIN mode takes RX again (PB lin.half-duplex). */
+  private rxSignal(): 'TX' | 'RX' {
+    return (this.ctlr3 & HDSEL) !== 0 && (this.ctlr2 & LINEN) === 0 ? 'TX' : 'RX';
+  }
   private rxNet(): Net | null {
-    const [port, pin] = this.def.pins['RX']![this.remap]!;
-    return this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
+    return this.netOf(this.rxSignal());
+  }
+  private ctsNet(): Net | null {
+    return this.netOf('CTS');
+  }
+  private sending(): boolean {
+    return this.tx === Tx.DATA || this.tx === Tx.STOP || this.tx === Tx.LOST;
   }
 
-  private txPin(): Pin {
-    return this.def.pins['TX']![this.remap]!;
+  /** A pin nobody drives floats without a warning; the idle level of another peripheral on the same pin stays. */
+  private claim(signal: 'TX' | 'CK'): void {
+    const pin = this.pinOf(signal);
+    if (pin === undefined) return;
+    const port = this.ctx.ports[pin[0]];
+    if (port.afIdleOf(pin[1]) === -1) port.setAfIdle(pin[1], AF_HIGH_Z);
   }
 
-  /** The TX pin of the current mapping idles high; the pin of the previous mapping is released. */
-  private drive(level: 0 | 1 | -1, timeNs?: number, remap = this.remap): void {
-    const [port, pin] = this.def.pins['TX']![remap]!;
-    this.ctx.ports[port].setAfLevel(pin, level, timeNs);
+  /** What TX and CK put on their pins now (PA levels, te-off, ue-off, half-duplex, ck.*). */
+  private output(cycle: number): void {
+    const on = this.clk && (this.ctlr1 & TE) !== 0 && this.oe && ((this.ctlr3 & HDSEL) === 0 || this.sending());
+    this.put('TX', on ? this.txLevel : -1, cycle);
+    if ((this.ctlr2 & CLKEN) === 0 && !this.ckOn) return;
+    const ck = this.clk && this.ckOn && (this.ctlr2 & CLKEN) !== 0;
+    const idle = (this.ctlr2 & CPOL) !== 0 ? 1 : 0;
+    this.put('CK', !ck ? -1 : (this.ctlr1 & TE) === 0 ? 0 : idle ^ this.ckPulse, cycle);
+  }
+  private put(signal: 'TX' | 'CK', level: number, cycle: number): void {
+    const pin = this.pinOf(signal);
+    if (pin === undefined) return;
+    const port = this.ctx.ports[pin[0]];
+    if (port.afLevelOf(pin[1]) !== level) port.setAfLevel(pin[1], level as -1 | 0 | 1, this.ctx.time.timeOf(cycle));
   }
 
   private applyRemap(): void {
     const remap = this.afio.mapping(this.def);
     if (remap === this.remap) return;
-    this.advanceRxToNow();
-    this.drive(-1, undefined, this.remap);
+    const cycle = this.accessCycle();
+    this.put('TX', -1, cycle);
+    this.put('CK', -1, cycle);
     this.remap = remap;
-    this.drive(this.txBusy ? (this.currentTxLevel() as 0 | 1) : 1);
-    this.rearm();
+    this.claim('TX');
+    if ((this.ctlr2 & CLKEN) !== 0) this.claim('CK');
+    this.output(cycle);
+    this.listen(cycle);
+    this.watchCts();
   }
 
-  private currentTxLevel(): number {
-    return this.ctx.ports[this.txPin()[0]].afLevelOf(this.txPin()[1]);
+  // ------------------------------------------------------------- generator
+
+  /** The ticks of a bit for a value of BRR; below 16 the generator runs as with 16 (PA brr-small). */
+  private setRate(brr: number): void {
+    const whole = brr >>> 4;
+    const fraction = whole === 0 ? 0 : brr & 15;
+    this.bit = whole === 0 ? 16 : brr;
+    const len = whole === 0 ? 1 : whole;
+    const pre = this.pre;
+    for (let i = 1; i <= 16; i++) pre[i] = len;
+    for (let i = 0; i < fraction; i++) pre[EXTRA[i]!]! += 1;
+    pre[0] = 0;
+    for (let i = 1; i <= 16; i++) pre[i]! += pre[i - 1]!;
   }
-
-  // ----------------------------------------------------------- frame format
-
-  /** Bits of the word: 8, or 9 with M (the parity bit is the last bit of the word, TRM 12.2). */
-  private wordBits(): number {
-    return (this.ctlr1 & M9) !== 0 ? 9 : 8;
+  private tickTime(n: number): number {
+    const d = n - this.genN;
+    const bits = Math.floor(d / 16);
+    return this.genBase + bits * this.bit + this.pre[d - 16 * bits]!;
   }
-
-  /** Duration of the stop bits in half bit times (STOP: 00 → 1, 01 → 0.5, 10 → 2, 11 → 1.5 bits). */
-  private stopHalves(): number {
-    return [2, 1, 4, 3][(this.ctlr2 >>> 12) & 3]!;
+  /** The last tick at or before `cycle`. */
+  private lastTick(cycle: number): number {
+    const bits = Math.floor((cycle - this.genBase) / this.bit);
+    const rest = cycle - this.genBase - bits * this.bit;
+    let i = 15;
+    while (this.pre[i]! > rest) i--;
+    return this.genN + 16 * bits + i;
   }
-
-  private enabled(): boolean {
-    return (this.ctlr1 & UE) !== 0;
+  private firstTick(cycle: number): number {
+    const n = this.lastTick(cycle);
+    return this.tickTime(n) === cycle ? n : n + 1;
   }
-
-  private unsupported(what: string): void {
-    this.ctx.warn('W-USART', `${this.name}: ${what} is not emulated`);
+  private genStart(cycle: number): void {
+    this.genBase = cycle + 2 - this.genPos;
+    this.genOn = true;
+  }
+  private genStop(at: number): void {
+    const bits = Math.floor((at - this.genBase) / this.bit);
+    this.genN += 16 * bits;
+    this.genBase += bits * this.bit;
+    this.genPos = at - this.genBase;
+    this.genOn = false;
+  }
+  /** BRR written: the tick under way starts anew with the new length 3 cycles later (PA mid.brr-up, mid.brr-down, parts). */
+  private changeRate(brr: number, cycle: number): void {
+    if (this.rx === Rx.FRAME) this.collect(this.lastTick(cycle + 3));
+    const at = this.genOn ? cycle + 3 : this.genBase + this.genPos;
+    const bits = Math.floor((at - this.genBase) / this.bit);
+    const rest = at - this.genBase - bits * this.bit;
+    // a tick is over before the extra cycle that may follow it
+    const len = this.bit >>> 4;
+    let done = 0;
+    while (done < 16 && this.pre[done]! + len <= rest) done++;
+    this.genN += 16 * bits;
+    this.setRate(brr);
+    this.genBase = at - this.pre[done]!;
+    this.genPos = this.pre[done]!;
   }
 
   // ------------------------------------------------------------ transmitter
 
-  private writeData(v: number): void {
-    if (!this.enabled() || (this.ctlr1 & TE) === 0) {
-      this.ctx.warn('W-USART', `${this.name}: DATAR written while the transmitter is not enabled (UE, TE): ignored`);
-      return;
-    }
-    if (this.brr === 0) {
-      this.ctx.warn('W-USART', `${this.name}: BRR = 0: the baud rate generator does not run, nothing is sent`);
-      return;
-    }
-    this.tdr = v & 0x1ff;
-    this.statr &= ~(TXE | TC); // TXE: data waits; TC: cleared by writing DATAR (TRM 12.10.1)
-    this.txPending = true;
-    this.updateIrq();
-    if (!this.txBusy) this.startFrame(this.ctx.cpu.cycles + 1); // idle shifter: the frame starts a cycle later (A-039)
+  private wordBits(): number {
+    return (this.ctlr1 & M9) !== 0 ? 9 : 8;
+  }
+  /** Duration of the stop bits in half bit times (STOP: 00 → 1, 01 → 0.5, 10 → 2, 11 → 1.5 bits). */
+  private stopHalves(): number {
+    return [2, 1, 4, 3][(this.ctlr2 >>> 12) & 3]!;
+  }
+  private waiting(): boolean {
+    return (this.ctlr1 & SBK) !== 0 || (this.statr & TXE) === 0;
+  }
+  private ctsAsserted(cycle: number): boolean {
+    if ((this.ctlr3 & CTSE) === 0) return true;
+    const net = this.ctsNet();
+    return net === null || this.seenAt(net, cycle) === 0;
   }
 
-  /** Move the byte of the transmit data register into the shifter and begin the frame at cycle `at`. */
-  private startFrame(at: number): void {
-    const sched = this.ctx.sched;
+  /** Plan the next boundary of the transmitter; `after`: not before this cycle. */
+  private planTx(after: number): void {
+    const s = this.ctx.sched;
+    s.cancel(this.k.txBit, TxEv.BOUNDARY);
+    this.txAt = Infinity;
+    if (!this.genOn) return;
+    let n: number;
+    switch (this.tx) {
+      case Tx.START:
+        n = this.boundary(after);
+        break;
+      case Tx.READY:
+        if (!this.waiting()) return;
+        n = this.boundary(after);
+        break;
+      case Tx.IDLE:
+        n = this.txN + 16 * (this.wordBits() + 2); // 10 bits, 11 with M (PA start.m9)
+        break;
+      case Tx.DATA:
+        n = this.txN + 16;
+        break;
+      case Tx.STOP:
+        // STOP counts as it is now; the halves that are over stay (PA mid.stop, mid.until.2)
+        n = this.txN + 8 * this.stopHalves();
+        while (this.tickTime(n) < after) n += 8;
+        break;
+      default:
+        return;
+    }
+    this.txAt = this.tickTime(n);
+    s.schedule(this.txAt, this.k.txBit, TxEv.BOUNDARY, n);
+  }
+  /** The first boundary of the transmitter at or behind `cycle`. */
+  private boundary(cycle: number): number {
+    const n = this.firstTick(cycle);
+    return n + ((((this.txN - n) % 16) + 16) % 16);
+  }
+
+  private onTx(cycle: number, what: number): void {
+    if (what === TxEv.BOUNDARY) {
+      this.txBoundary(cycle);
+      return;
+    }
+    if (what === TxEv.RELEASE) { this.oe = false; this.ckOn = false; }
+    if (what === TxEv.DRIVE) this.oe = true;
+    this.output(cycle);
+  }
+
+  private txBoundary(cycle: number): void {
+    const n = this.lastTick(cycle);
+    switch (this.tx) {
+      case Tx.START:
+        this.txN = n;
+        this.tx = Tx.IDLE;
+        this.oe = true;
+        this.txLevel = 1;
+        this.output(cycle);
+        break;
+      case Tx.IDLE:
+      case Tx.READY:
+        this.txN = n;
+        this.takeNext(cycle);
+        break;
+      case Tx.DATA:
+        this.txN = n;
+        this.txBit++;
+        this.dataBit(cycle);
+        break;
+      case Tx.STOP:
+        this.txN = n;
+        this.sbkHold = false;
+        this.frameEnd(cycle);
+        break;
+      default:
+        break;
+    }
+    this.planTx(cycle + 1);
+  }
+
+  /** A boundary with nothing on the way: a break goes before the data register (PA sbk.then-byte, sbk.before-byte). A byte has to be there 2 cycles before (PA phase), SBK 3 (PA sbk). */
+  private takeNext(cycle: number): boolean {
+    this.tx = Tx.READY;
+    const sbk = (this.ctlr1 & SBK) !== 0 && this.sbkAt <= cycle - 3;
+    const data = (this.statr & TXE) === 0 && this.tdrAt <= cycle - 2;
+    if ((!sbk && !data) || !this.ctsAsserted(cycle)) return false;
+    this.tx = Tx.DATA;
+    this.txBit = 0;
+    if (sbk) this.txBreak = (this.ctlr2 & LINEN) !== 0 ? 13 : this.wordBits() + 2; // PA sbk, sbk.m9, sbk.lin
+    else {
+      this.txBreak = 0;
+      const word = this.wordBits();
+      let v = this.tdr & ((1 << word) - 1);
+      if ((this.ctlr1 & PCE) !== 0) {
+        // the parity bit takes the place of the last bit of the word; PS = 0: the number of ones becomes even (PA format)
+        v &= (1 << (word - 1)) - 1;
+        let ones = (this.ctlr1 & PS) !== 0 ? 1 : 0;
+        for (let i = 0; i < word - 1; i++) ones += (v >>> i) & 1;
+        v |= (ones & 1) << (word - 1);
+      }
+      this.txShift = v;
+      this.statr |= TXE;
+      this.update(cycle);
+    }
+    this.txLevel = 0;
+    this.output(cycle);
+    if (this.clocked(1)) this.pulseAhead();
+    return true;
+  }
+
+  private dataBit(cycle: number): void {
+    const done = this.txBit - 1; // bits of the word that are over
     const word = this.wordBits();
-    const parityBit = (this.ctlr1 & PCE) !== 0;
-    const dataBits = parityBit ? word - 1 : word;
-    const value = this.tdr & ((1 << dataBits) - 1);
-    const bits: number[] = [0];
-    let ones = 0;
-    for (let i = 0; i < dataBits; i++) {
-      const b = (value >>> i) & 1;
-      ones += b;
-      bits.push(b);
-    }
-    if (parityBit) bits.push(((this.ctlr1 & PS) !== 0 ? ones + 1 : ones) & 1); // PS = 0 even: the parity bit makes the number of ones even
-    if ((this.ctlr1 & SBK) !== 0) {
-      // break: the whole word low (TRM 12.2), SBK is cleared by hardware at the stop bit
-      for (let i = 1; i < bits.length; i++) bits[i] = 0;
-      this.ctlr1 &= ~SBK;
-    }
-    bits.push(1); // stop bits
-    this.txBits = bits;
-    this.txBrr = this.brr;
-    this.txStart = at;
-    this.txBusy = true;
-    this.txPending = false;
-    // the stop part lasts stopHalves / 2 bit times
-    const stopCycles = Math.floor((this.txBrr * this.stopHalves()) / 2);
-    this.txEnd = at + (bits.length - 1) * this.txBrr + stopCycles;
-    for (let i = 0; i < bits.length; i++) sched.schedule(at + i * this.txBrr, this.k.txBit, i);
-    sched.schedule(this.txEnd, this.k.txEnd);
-  }
-
-  private onTxBit(cycle: number, bit: number): void {
-    if (bit === 0) {
-      this.statr |= TXE; // the byte has moved from the transmit data register into the shifter
-      this.updateIrq();
-    }
-    this.drive(this.txBits[bit] as 0 | 1, this.ctx.time.timeOf(cycle));
-  }
-
-  private onTxEnd(cycle: number): void {
-    this.txBusy = false;
-    if (this.txPending) {
-      this.startFrame(cycle); // the next byte follows without a gap
+    if (this.txBreak > 0) {
+      if (this.txBit === this.txBreak) this.stopBit(cycle);
       return;
     }
-    this.statr |= TC; // frame complete and TXE (TRM 12.10.1)
-    this.updateIrq();
+    if (done === word) {
+      this.stopBit(cycle);
+      return;
+    }
+    if (done > word) {
+      this.tx = Tx.LOST;
+      this.txLevel = 1;
+    } else {
+      this.txLevel = (this.txShift >>> done) & 1;
+      if (this.clocked(this.txBit)) this.pulse();
+      if (this.clocked(this.txBit + 1)) this.pulseAhead();
+    }
+    this.output(cycle);
+  }
+
+  private stopBit(cycle: number): void {
+    this.tx = Tx.STOP;
+    this.txLevel = 1;
+    if (this.txBreak > 0) {
+      this.sbkHold = true;
+      this.ctx.sched.schedule(cycle + 1, this.k.txEnd, EndEv.SBK); // PA sbk.c1
+    }
+    this.output(cycle);
+  }
+
+  private frameEnd(cycle: number): void {
+    const more = this.takeNext(cycle);
+    if (!more && (this.statr & TXE) !== 0) {
+      this.statr |= TC;
+      this.update(cycle);
+    }
+    if (this.txHalt) {
+      // UE is off: what comes next is loaded and stands (PA ue-off-waiting), the pin is released
+      this.txHalt = false;
+      this.oe = false;
+      this.ckOn = false;
+      this.genStop(cycle + 1);
+    }
+    this.output(cycle);
+  }
+
+  // ---- the clock output: one pulse per data bit, a cycle ahead of the data (PA ck.*)
+
+  private clocked(bit: number): boolean {
+    if ((this.ctlr2 & CLKEN) === 0 || this.txBreak > 0) return false;
+    const word = this.wordBits();
+    return bit < word || (bit === word && (this.ctlr2 & LBCL) !== 0);
+  }
+  /** The pulse of the bit that begins now: from its middle to its end, or with CPHA from its beginning (`pulseAhead`) to its middle. */
+  private pulse(): void {
+    const s = this.ctx.sched;
+    const late = (this.ctlr2 & CPHA) === 0;
+    s.schedule(this.tickTime(this.txN + 8) - 1, this.k.txEnd, EndEv.CK, late ? 1 : 0);
+    if (late) s.schedule(this.tickTime(this.txN + 16) - 1, this.k.txEnd, EndEv.CK, 0);
+  }
+  /** With CPHA the pulse of the next bit rises a cycle before the bit begins. */
+  private pulseAhead(): void {
+    if ((this.ctlr2 & CPHA) !== 0) this.ctx.sched.schedule(this.tickTime(this.txN + 16) - 1, this.k.txEnd, EndEv.CK, 1);
+  }
+  /** CK is driven from the first boundary of the generator on, also for the receiver alone (PA ck.idle, ck.re1). */
+  private planClock(cycle: number): void {
+    this.ctx.sched.cancel(this.k.txEnd, EndEv.CK_ON);
+    if ((this.ctlr2 & CLKEN) === 0 || this.ckOn || !this.genOn || this.txHalt) return;
+    const n = this.firstTick(cycle + 3);
+    this.ctx.sched.schedule(this.tickTime(n + ((((this.genN - n) % 16) + 16) % 16)) - 1, this.k.txEnd, EndEv.CK_ON);
+  }
+
+  private onTxEnd(cycle: number, what: number, payload: number): void {
+    if (what === EndEv.SBK) this.ctlr1 &= ~SBK;
+    else {
+      if (what === EndEv.CK_ON) this.ckOn = true;
+      else this.ckPulse = payload;
+      this.output(cycle);
+    }
+  }
+
+  // ------------------------------------------------------------------- CTS
+
+  /** CTSE was written or the mapping changed: edges from now on count. */
+  private watchCts(): void {
+    const net = (this.ctlr3 & CTSE) !== 0 ? this.ctsNet() : null;
+    if (net === null) this.ctsNetId = -1;
+    else if (this.ctsNetId !== net.id) {
+      const t = this.ctx.keyTimeNs();
+      this.ctsNetId = net.id;
+      this.ctsScanNs = t;
+      this.ctsLevel = this.ctx.nets.levelBefore(net, t);
+    }
+    this.plan();
+  }
+  /** Both edges set the flag (PA cts.flag), `SYNC` cycles later. */
+  private lookCts(toNs: number, clamp = true): void {
+    if (this.ctsNetId < 0) return;
+    const ctx = this.ctx;
+    const net = this.ctsNet()!;
+    const covered = ctx.nets.coveredUntil(net, ctx.index);
+    const upTo = clamp && covered < toNs ? covered : toNs;
+    if (upTo <= this.ctsScanNs) return;
+    this.ctsLevel = ctx.nets.levelChanges(net, this.ctsScanNs, upTo, this.ctsLevel as 0 | 1, (te) => {
+      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(te) + SYNC, this.k.rxFlag, FlagEv.SET, CTS);
+    });
+    this.ctsScanNs = upTo;
   }
 
   // --------------------------------------------------------------- receiver
 
-  /** The receiver runs when the USART and the receiver are enabled and the baud rate generator has a value. */
   private rxActive(): boolean {
-    return this.enabled() && (this.ctlr1 & RE) !== 0 && this.brr !== 0;
+    return this.clk && (this.ctlr1 & (UE | RE)) === (UE | RE);
+  }
+  /** The line as a tick (or another reader behind the synchronizer) sees it at `cycle`: the changes up to `SYNC` cycles before. */
+  private seenAt(net: Net, cycle: number): 0 | 1 {
+    return this.ctx.nets.levelBefore(net, this.seenNs(cycle));
+  }
+  private seenNs(cycle: number): number {
+    return this.ctx.time.timeOf(Math.max(0, cycle - SYNC + 1));
+  }
+  /** Is the history of `net`, as far as `cycle` sees it, still incomplete? (a sync check: no state is changed) */
+  private missing(net: Net | null, cycle: number): boolean {
+    if (net === null) return false;
+    const ctx = this.ctx;
+    const t = this.seenNs(cycle);
+    if (ctx.nets.firstInvalid(net, t, -1, -1) === null) return false;
+    ctx.bus.syncNetId = net.id;
+    ctx.bus.syncTimeNs = t;
+    return true;
+  }
+  private sample(n: number): 0 | 1 {
+    return this.seenAt(this.rxNet()!, this.tickTime(n));
+  }
+  /** The samples 6, 7, 8 of the bit that begins at tick `n`, the first one in bit 2. */
+  private samples(n: number): number {
+    return (this.sample(n + 6) << 2) | (this.sample(n + 7) << 1) | this.sample(n + 8);
   }
 
-  /** (Re)start the receiver after a change of the configuration; edges before this instant are not frames. */
-  private rearm(): void {
+  /** (Re)start looking for a start bit: the receiver was switched on, its line is another one. */
+  private listen(cycle: number): void {
     const ctx = this.ctx;
-    ctx.sched.cancel(this.k.rxPlan);
-    if (!this.rxActive()) {
-      if (this.rxMode === Rx.FRAME) ctx.sched.cancel(this.k.rxDone);
-      this.rxMode = Rx.OFF;
-      this.netId = -1;
-      return;
-    }
-    if (this.rxMode === Rx.FRAME) return; // a frame in progress is finished first
+    if (!this.rxActive()) return;
     const net = this.rxNet()!;
-    if (this.rxMode === Rx.OFF || this.netId !== net.id) {
-      const t = ctx.keyTimeNs();
-      this.rxMode = Rx.WAIT;
-      this.netId = net.id;
+    if (this.rx !== Rx.OFF && this.netId === net.id) return;
+    this.stopFrame();
+    const t = ctx.keyTimeNs();
+    this.rx = Rx.WAIT;
+    this.netId = net.id;
+    this.scanNs = t;
+    this.level = ctx.nets.levelBefore(net, t);
+    this.armN = Math.max(this.lastTick(cycle), this.syncN);
+    this.highFrom = this.level === 1 ? Math.min(this.armN, this.lastTick(cycle)) : NONE;
+    // the idle line is counted anew, in the bits of the last frame (PB idle.re-off, idle.ue-off)
+    this.idleBit = Math.ceil((Math.max(this.held, this.syncN - this.zeroN) - 8) / 16);
+    this.lowFrom = this.lowTo = NONE;
+    if (this.level === 0) this.lowFrom = this.armN;
+    this.plan();
+    this.planIdle(cycle);
+  }
+  private stopFrame(): void {
+    const s = this.ctx.sched;
+    s.cancel(this.k.rxDone);
+    s.cancel(this.k.rxFlag, FlagEv.IDLE);
+    s.cancel(this.k.rxFlag, FlagEv.BREAK);
+    this.rxLast = false;
+    this.brk = false;
+  }
+  /** RE or UE was cleared: the receiver stops `delay` cycles later; a byte that is complete by then still comes (PB off.re, off.ue). */
+  private rxOff(cycle: number, delay: number): void {
+    if (this.rx === Rx.OFF) return;
+    const s = this.ctx.sched;
+    this.look(cycle);
+    s.cancel(this.k.rxPlan);
+    this.held = this.lastTick(cycle + delay) - this.zeroN;
+    const last = this.rx === Rx.FRAME && this.tickTime(this.doneTick()) <= cycle + delay;
+    if (!last) this.stopFrame();
+    this.rxLast = last;
+    this.rx = last ? Rx.FRAME : Rx.OFF;
+    s.cancel(this.k.rxFlag, FlagEv.IDLE);
+    this.linOk = false;
+    if (this.ctsNetId >= 0) this.plan();
+  }
+
+  /** Work through the ticks up to `cycle` that see a change of the line. */
+  private look(cycle: number, clamp = true): void {
+    if (this.rx !== Rx.WAIT) return;
+    const ctx = this.ctx;
+    const net = this.rxNet()!;
+    const covered = clamp ? ctx.nets.coveredUntil(net, ctx.index) : Infinity;
+    while (this.rx === Rx.WAIT) {
+      const change = ctx.nets.nextChange(net, this.scanNs);
+      if (change === Infinity) return;
+      const n = this.tickOf(change);
+      const at = this.tickTime(n);
+      const t = this.seenNs(at);
+      if (at > cycle || t > covered) return;
+      const v = ctx.nets.levelBefore(net, t);
       this.scanNs = t;
-      this.level = ctx.nets.levelBefore(net, t);
-      this.idleArmed = false;
-      this.idleDeadlineNs = Infinity;
+      if (v === this.level) continue;
+      this.level = v;
+      if (v === 1) {
+        this.highFrom = n;
+        this.lowTo = n - 1;
+        if (this.brk) this.sendLbd(n);
+        this.planIdle(at); // at the time of the tick: the state must not depend on how far this look goes
+      } else {
+        // 1 1 1 0 (PB on, on.low, false-start, next-start); in half duplex the own transmitter is not heard (PB half-duplex.own)
+        const high = this.highFrom === NONE ? 0 : n - Math.max(this.highFrom, this.armN);
+        this.highFrom = NONE;
+        if (high >= 3 && !((this.ctlr3 & HDSEL) !== 0 && this.sending())) {
+          this.rx = Rx.START;
+          this.rxNext = n;
+          ctx.sched.schedule(this.tickTime(n + 9), this.k.rxDone, RxEv.START);
+        }
+        if (this.lowFrom === NONE) this.lowFrom = n;
+        this.lowTo = NONE;
+      }
     }
-    this.planRx();
+  }
+  /** The first tick that sees a change at board time `t`. */
+  private tickOf(t: number): number {
+    return this.firstTick(this.ctx.time.firstCycleAtOrAfter(t + 1) + SYNC - 1);
   }
 
-  private advanceRxToNow(): void {
-    if (this.rxMode === Rx.WAIT) this.advanceRx(this.ctx.keyTimeNs());
-  }
-
-  /** Schedule the next look at the history (like EXTI: the next known change, or the end of the covered range). */
-  private planRx(): void {
+  private plan(): void {
     const ctx = this.ctx;
     ctx.sched.cancel(this.k.rxPlan);
-    if (this.rxMode !== Rx.WAIT) return;
-    const net = this.rxNet()!;
-    const known = ctx.nets.nextChange(net, this.scanNs);
-    const covered = ctx.nets.coveredUntil(net, ctx.index);
-    const deadline = this.idleDeadlineNs;
-    if (deadline < known && deadline <= covered) {
-      // the idle window ends before anything can happen on the line: look exactly at its end (the flag belongs to that instant)
-      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), this.k.rxPlan);
-      return;
-    }
-    const want = known < covered ? known : covered;
-    if (want === Infinity) return;
-    const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
-    // waiting for coverage that cannot arrive during this run: the next run looks again (`onRunStart`), see EXTI
-    if (known >= covered && cycle <= ctx.cpu.cycles) return;
-    ctx.sched.schedule(cycle, this.k.rxPlan);
+    let at = Infinity;
+    // `act`: the cycle that deals with a change at a time; it needs the history up to what it sees then
+    const consider = (net: Net, scanNs: number, act: (t: number) => number): void => {
+      const known = ctx.nets.nextChange(net, scanNs);
+      const covered = ctx.nets.coveredUntil(net, ctx.index);
+      if (known < covered) {
+        const cycle = act(known);
+        if (this.seenNs(cycle) <= covered) {
+          at = Math.min(at, cycle);
+          return;
+        }
+      }
+      if (covered === Infinity) return;
+      const cycle = ctx.time.firstCycleAtOrAfter(covered) + 1;
+      // waiting for coverage that cannot arrive during this run: the next run looks again (`onRunStart`), see EXTI
+      if (cycle > ctx.cpu.cycles) at = Math.min(at, cycle);
+    };
+    if (this.rx === Rx.WAIT) consider(this.rxNet()!, this.scanNs, (t) => this.tickTime(this.tickOf(t)));
+    if (this.ctsNetId >= 0) consider(this.ctsNet()!, this.ctsScanNs, (t) => ctx.time.firstCycleAtOrAfter(t) + 1);
+    if (at < Infinity) ctx.sched.schedule(at, this.k.rxPlan);
+  }
+  private onPlan(cycle: number): void {
+    this.look(cycle);
+    this.lookCts(this.ctx.time.timeOf(cycle));
+    this.plan();
   }
 
-  /** Earliest change of the RX net that is in the history but has not been examined yet (see `Exti.unscannedNs`). */
-  unscannedNs(): number {
-    if (this.rxMode !== Rx.WAIT) return Infinity;
-    const c = this.ctx.nets.nextChange(this.rxNet()!, this.scanNs);
-    const edge = c === Infinity ? Infinity : this.ctx.time.timeOf(this.ctx.time.firstCycleAtOrAfter(c) + 1);
-    // the end of the idle window is a deadline of the receiver itself (IDLE, §6.4 pravidlo 2)
-    return this.idleDeadlineNs < edge ? this.idleDeadlineNs : edge;
+  // ---- a frame
+
+  private doneTick(): number {
+    // the end of the stop bits: of the first one when there are two (PB stop.when)
+    const halves = this.stopHalves();
+    return this.zeroN + 16 * (1 + this.wordBits()) + 8 * (halves === 4 ? 2 : halves);
+  }
+  private planStage(stage: number): void {
+    const s = this.ctx.sched;
+    s.cancel(this.k.rxDone);
+    if (stage === RxEv.WORD) s.schedule(this.tickTime(this.zeroN + 16 * (1 + this.wordBits())), this.k.rxDone, RxEv.WORD);
+    else s.schedule(this.tickTime(this.doneTick()), this.k.rxDone, RxEv.DONE);
   }
 
-  private onRxPlan(cycle: number): void {
-    this.advanceRx(this.ctx.time.timeOf(cycle));
-    this.planRx();
-  }
-
-  /** The chip's own TX pin (loop-back) or the clock changed what the receiver sees: look again. */
-  onLocalChange(): void {
-    if (this.rxMode === Rx.WAIT) {
-      this.advanceRx(this.ctx.keyTimeNs());
-      this.planRx();
-    }
-  }
-
-  /** At a cut of the board the histories are final up to `toNs`: look at all of it, drop the planned look (see `Exti.settle`). */
-  settle(toNs: number): void {
-    this.ctx.sched.cancel(this.k.rxPlan);
-    if (this.rxMode === Rx.WAIT) this.advanceRx(toNs, false);
-  }
-
-  onClockChange(): void {
-    if (this.rxMode === Rx.WAIT) this.planRx();
-  }
-
-  onRunStart(): void {
-    if (this.rxMode === Rx.WAIT) this.planRx();
+  private onStage(cycle: number, stage: number): void {
+    if (stage === RxEv.START) this.checkStart(cycle);
+    else if (stage === RxEv.WORD) {
+      this.wordEnd(cycle);
+      this.planStage(RxEv.DONE);
+    } else this.frameDone(cycle);
   }
 
   /**
-   * Examine the history of the RX net up to `toNs` (exclusive): the idle window may end (IDLE), or a falling edge starts a
-   * frame. Everything before `toNs` is final (the chip has executed all instructions that start before it).
+   * The start bit: of its samples 2, 4, 6 and of 7, 8, 9 at most one each may be high, which is noise (PB glitch.start). The second high one ends
+   * the check; three high ticks and a low one behind it are the next start bit (PB false-start).
    */
-  private advanceRx(toNs: number, clamp = true): void {
-    const ctx = this.ctx;
-    if (this.rxMode !== Rx.WAIT) return;
-    const net = this.rxNet()!;
-    // never look beyond the range in which the other drivers' histories are complete (§6.4 pravidlo 4)
-    const covered = ctx.nets.coveredUntil(net, ctx.index);
-    if (clamp && covered < toNs) toNs = covered;
-    if (toNs <= this.scanNs) return;
-    let edge = Infinity;
-    const end = ctx.nets.levelChanges(net, this.scanNs, toNs, this.level as 0 | 1, (te, lv) => {
-      if (lv === 0 && edge === Infinity) edge = te;
-    });
-    // IDLE: the line stayed high for a whole frame after the last stop bit (no falling edge before the deadline)
-    const deadline = this.idleDeadlineNs;
-    if (deadline <= toNs && deadline < edge) {
-      ctx.sched.schedule(ctx.time.firstCycleAtOrAfter(deadline), this.k.rxFlag, 0, IDLE);
-      this.idleDeadlineNs = Infinity;
-      this.idleArmed = false;
+  private checkStart(cycle: number): void {
+    const n = this.rxNext;
+    let a = 0;
+    let b = 0;
+    for (let i = 2; i <= 9; i++) {
+      if (i === 3 || i === 5 || this.sample(n + i) === 0) continue;
+      if (i <= 6 ? ++a === 2 : ++b === 2) {
+        this.rx = Rx.WAIT;
+        this.armN = n + i + 1;
+        this.level = 1;
+        this.highFrom = n + i;
+        this.lowTo = n + i - 1;
+        this.scanNs = this.seenNs(this.tickTime(n + i));
+        this.look(cycle);
+        this.planIdle(cycle);
+        this.plan();
+        return;
+      }
     }
-    if (edge < Infinity) {
-      // a falling edge: the start bit (TRM 12.2: the receiver "starts detecting the start bit on the RX pin")
-      this.idleDeadlineNs = Infinity;
-      this.idleArmed = false;
-      this.beginFrame(edge);
-      return;
-    }
-    this.level = end;
-    this.scanNs = toNs;
+    this.rx = Rx.FRAME;
+    this.ctx.sched.cancel(this.k.rxFlag, FlagEv.IDLE);
+    this.zeroN = n;
+    this.rxNext = 1;
+    this.rxVal = 0;
+    this.rxNoise = a + b > 0;
+    this.rxLin = (this.ctlr2 & LINEN) === 0 || this.linOk;
+    if (this.earlyBreak()) this.planBreak();
+    this.planStage(RxEv.WORD);
   }
 
-  /** Samples of bit `k`: cycle = start + ⌊(16 k + j) · BRR / 16⌋ for j = 8, 9, 10 (the receiver's own clock). */
-  private sampleCycle(startCycle: number, brr: number, k: number, j: number): number {
-    return startCycle + Math.floor(((16 * k + j) * brr) / 16);
-  }
-
-  private beginFrame(edgeNs: number): void {
-    const ctx = this.ctx;
-    this.rxMode = Rx.FRAME;
-    this.frameBrr = this.brr;
-    this.frameStart = ctx.time.firstCycleAtOrAfter(edgeNs);
-    // the frame is decoded when its stop bit has been sampled: after 1 start + word bits, at 9/16 of the next bit
-    const stopBit = 1 + this.wordBits();
-    const doneCycle = this.sampleCycle(this.frameStart, this.frameBrr, stopBit, 10);
-    ctx.sched.schedule(doneCycle, this.k.rxDone);
-  }
-
-  /** Majority of the three samples of bit `k` (value, and whether they disagree). */
-  private sampleBit(net: Net, k: number): { v: number; noise: boolean } {
-    const ctx = this.ctx;
-    let ones = 0;
-    for (let j = 8; j <= 10; j++) {
-      const t = ctx.time.timeOf(this.sampleCycle(this.frameStart, this.frameBrr, k, j));
-      // a read behind everything at time t (the receiver samples; changes at t are seen)
-      ones += ctx.nets.read(net, t, ctx.index, ctx.netSeq.value) & 1;
-    }
-    return { v: ones >= 2 ? 1 : 0, noise: ones === 1 || ones === 2 };
-  }
-
-  private onRxDone(cycle: number): void {
-    const ctx = this.ctx;
-    const net = this.rxNet()!;
+  /** Decide the bits of the word whose samples lie at or before tick `n`. */
+  private collect(n: number): void {
     const word = this.wordBits();
-    // start bit: it must be low at its samples, else the "edge" was a glitch and the search goes on
-    const start = this.sampleBit(net, 0);
-    const stopSampleNs = ctx.time.timeOf(cycle);
-    if (start.v === 1) {
-      this.rxMode = Rx.WAIT;
-      this.scanNs = ctx.time.timeOf(this.sampleCycle(this.frameStart, this.frameBrr, 0, 8));
-      this.level = ctx.nets.levelBefore(net, this.scanNs);
-      this.planRx();
+    while (this.rxNext <= word && this.zeroN + 16 * this.rxNext + 8 <= n) {
+      const s = this.samples(this.zeroN + 16 * this.rxNext);
+      if (s !== 0 && s !== 7) this.rxNoise = true;
+      this.rxVal |= ((BIT_OF >>> s) & 1) << (this.rxNext - 1);
+      this.rxNext++;
+    }
+  }
+  /** Does a byte that is being received count? Not in LIN mode before a break (PB lin.byte), not in mute mode (PB rwu.bytes). */
+  private heard(): boolean {
+    return this.rxLin && (this.ctlr1 & RWU) === 0;
+  }
+
+  private wordEnd(cycle: number): void {
+    const n = this.lastTick(cycle);
+    const word = this.wordBits();
+    this.collect(n);
+    if ((this.ctlr1 & WAKE) !== 0) {
+      // the highest data bit marks an address; another one than ADD mutes the receiver, the own one wakes it (PB address.*)
+      const top = (this.ctlr1 & PCE) !== 0 ? word - 2 : word - 1;
+      if (((this.rxVal >>> top) & 1) !== 0) this.ctlr1 = (this.rxVal & 15) === (this.ctlr2 & 15) ? this.ctlr1 & ~RWU : this.ctlr1 | RWU;
+    }
+    if ((this.ctlr1 & PCE) !== 0 && this.heard() && this.parityWrong()) this.ctx.sched.schedule(cycle + 1, this.k.rxFlag, FlagEv.SET, PE); // before RXNE (PB when.pe)
+    if (this.rxVal === 0 && !this.earlyBreak()) this.planBreak();
+  }
+  private parityWrong(): boolean {
+    let ones = (this.ctlr1 & PS) !== 0 ? 1 : 0;
+    for (let i = 0; i < this.wordBits(); i++) ones += (this.rxVal >>> i) & 1;
+    return (ones & 1) !== 0;
+  }
+
+  private frameDone(cycle: number): void {
+    const halves = this.stopHalves();
+    const stop = this.zeroN + 16 * (1 + this.wordBits());
+    const word = this.wordBits();
+    this.collect(this.lastTick(cycle));
+    let flags = 0;
+    // the stop bit: not looked at with 0.5 stop bits, in the middle of the second half with 1.5 (PB stop.next, stop.rise)
+    if (halves !== 1) {
+      const s = this.samples(stop + (halves === 3 ? 10 : 0));
+      if (s !== 0 && s !== 7) this.rxNoise = true;
+      if (((BIT_OF >>> s) & 1) === 0) flags |= FE;
+    }
+    if (this.rxNoise) flags |= NE;
+    if (this.heard()) {
+      if ((this.statr & RXNE) !== 0) flags = (flags & ~FE) | ORE; // the data register keeps the old byte; no FE (PB overrun.fe)
+      else {
+        this.rdr = this.rxVal; // with the parity bit (PB word)
+        flags |= RXNE;
+      }
+      this.armed = true;
+      this.setFlags(flags, cycle);
+    }
+    this.seen = true;
+    if (this.rxLast) {
+      this.rxLast = false;
+      this.rx = Rx.OFF;
       return;
     }
-    let value = 0;
-    let noise = start.noise;
-    let ones = 0;
-    for (let i = 0; i < word; i++) {
-      const b = this.sampleBit(net, 1 + i);
-      if (b.noise) noise = true;
-      value |= b.v << i;
-      ones += b.v;
-    }
-    const stop = this.sampleBit(net, 1 + word);
-    if (stop.noise) noise = true;
-    let flags = 0;
-    if (noise) flags |= NE;
-    if (stop.v === 0) flags |= FE;
-    if ((this.ctlr1 & PCE) !== 0) {
-      // the parity bit is part of the word: PS = 0 even → the number of ones in the whole word must be even
-      const odd = (this.ctlr1 & PS) !== 0;
-      if (((ones & 1) === 1) !== odd) flags |= PE;
-    }
-    const data = (this.ctlr1 & PCE) !== 0 ? value & ((1 << (word - 1)) - 1) : value;
-    if ((this.statr & RXNE) !== 0) flags |= ORE; // the data register keeps its content, the new byte is lost
-    else {
-      this.datar = data;
-      flags |= RXNE;
-    }
-    if (stop.v === 0 && value === 0 && (this.ctlr2 & LINEN) !== 0) flags |= LBD;
-    this.setFlags(flags);
-    // the receiver is free again; the idle window opens at the end of the stop bit
-    const stopEnd = this.frameStart + Math.floor((this.frameBrr * (2 * (1 + word) + this.stopHalves())) / 2);
-    const idleBits = word + 2; // 10 bit times (11 with M)
-    this.idleArmed = true;
-    this.idleDeadlineNs = ctx.time.timeOf(stopEnd + idleBits * this.frameBrr);
-    this.rxMode = Rx.WAIT;
-    this.scanNs = stopSampleNs;
-    this.level = ctx.nets.levelBefore(net, stopSampleNs);
-    this.planRx();
-    // `stopEnd` may lie behind the chip's time: the deadline is simply later than the scan start
+    // the next start bit and the idle line
+    this.rx = Rx.WAIT;
+    this.armN = stop + Math.max(0, 8 * halves - 13);
+    const from = stop + Math.min(3, this.armN - stop);
+    this.level = this.sample(from);
+    this.scanNs = this.seenNs(this.tickTime(from));
+    this.highFrom = this.level === 1 ? from : NONE;
+    this.idleBit = 1 + word + (halves >> 1);
+    this.lowFrom = this.level === 0 ? from : NONE;
+    this.lowTo = NONE;
+    if (this.level === 1 && this.brk) this.sendLbd(from);
+    this.look(cycle);
+    this.planIdle(cycle);
+    this.plan();
   }
 
-  private setFlags(mask: number): void {
+  // ---- break (LIN): 10 or 11 low bits (LBDL) from the start edge; LBD comes when the line is high again, also without LINEN (PB lin.*)
+
+  /** With 9 data bits the 10 low bits are over before the word is. */
+  private earlyBreak(): boolean {
+    return (this.ctlr1 & M9) !== 0 && (this.ctlr2 & LBDL) === 0;
+  }
+  private planBreak(): void {
+    if (this.rxSignal() !== 'RX') return; // it is looked for on RX only, not in half duplex (PB when.low-high)
+    const n = this.zeroN + 16 * ((this.ctlr2 & LBDL) !== 0 ? 10 : 9) + 10;
+    this.ctx.sched.schedule(this.tickTime(n), this.k.rxFlag, FlagEv.BREAK, n);
+  }
+  private onBreak(n: number): void {
+    if (!this.brk) {
+      if (this.rx === Rx.FRAME) this.collect(n);
+      const last = (this.ctlr2 & LBDL) !== 0 ? 10 : 9;
+      if (this.rxVal !== 0) return;
+      for (let k = 9; k <= last; k++) if (((BIT_OF >>> this.samples(this.zeroN + 16 * k)) & 1) !== 0) return;
+      this.linOk = true;
+      this.brk = true;
+    }
+    if (this.sample(n) === 1) this.sendLbd(n);
+    else if (this.rx === Rx.FRAME) this.ctx.sched.schedule(this.tickTime(n + 1), this.k.rxFlag, FlagEv.BREAK, n + 1); // the end of the frame is near: `look` goes on then
+  }
+  private sendLbd(n: number): void {
+    this.brk = false;
+    this.ctx.sched.schedule(this.tickTime(n + 1), this.k.rxFlag, FlagEv.SET, LBD);
+  }
+
+  // ---- idle line: 11 bits in a row that read 1, the first one behind the stop bits (10 bits of silence); also with 9 data bits (PB when.byte9, idle.sample)
+
+  private bitOf(n: number): number {
+    return Math.floor((n - this.zeroN) / 16);
+  }
+  /** Take in the ticks with a low line up to bit `k`: the count starts behind the last bit that reads 0. */
+  private settleIdle(k: number): void {
+    if (this.lowFrom === NONE) return;
+    const end = this.lowTo === NONE ? k : Math.min(k, this.bitOf(this.lowTo));
+    for (let i = end; i >= Math.max(this.idleBit, this.bitOf(this.lowFrom)); i--) {
+      if (((BIT_OF >>> this.samples(this.zeroN + 16 * i)) & 1) === 0) {
+        this.idleBit = i + 1;
+        break;
+      }
+    }
+    if (this.lowTo !== NONE && this.bitOf(this.lowTo) <= k) this.lowFrom = NONE;
+    else if (k >= this.bitOf(this.lowFrom)) this.lowFrom = this.zeroN + 16 * (k + 1);
+  }
+  private muted(): boolean {
+    return (this.ctlr1 & (RWU | WAKE)) === RWU;
+  }
+  private idleCycle(): number {
+    return this.tickTime(this.zeroN + 16 * (this.idleBit + 10) + 10);
+  }
+  private planIdle(cycle: number): void {
+    const s = this.ctx.sched;
+    s.cancel(this.k.rxFlag, FlagEv.IDLE);
+    if ((this.rx !== Rx.WAIT && this.rx !== Rx.START) || this.level === 0 && this.rx === Rx.WAIT || (!this.armed && !this.muted())) return;
+    if (this.idleCycle() <= cycle) {
+      this.settleIdle(this.bitOf(this.lastTick(cycle) - 8));
+      while (this.idleCycle() <= cycle) this.idleBit += 11;
+    }
+    s.schedule(this.idleCycle(), this.k.rxFlag, FlagEv.IDLE);
+  }
+  private onIdle(cycle: number): void {
+    const from = this.idleBit;
+    this.look(cycle);
+    if (this.rx !== Rx.WAIT && this.rx !== Rx.START) return;
+    this.settleIdle(from + 10);
+    if (this.idleBit === from) {
+      if (this.muted()) {
+        this.ctlr1 &= ~RWU; // without IDLE; the next one comes 11 bits later (PB rwu.idle)
+      } else if (this.armed && (this.ctlr1 & RWU) === 0) {
+        this.armed = false; // not again before the next byte (TRM 12.10.1 IDLE; PB idle.again)
+        this.setFlags(IDLE, cycle);
+      }
+      this.idleBit += 11;
+    }
+    this.planIdle(cycle);
+  }
+
+  private onRxFlag(cycle: number, what: number, payload: number): void {
+    if (what === FlagEv.SET) this.setFlags(payload, cycle);
+    else if (what === FlagEv.IDLE) this.onIdle(cycle);
+    else this.onBreak(payload);
+  }
+  private setFlags(mask: number, cycle: number): void {
     this.statr |= mask;
-    if ((mask & ERR_FLAGS) !== 0) this.srRead = false;
-    this.updateIrq();
+    this.update(cycle);
   }
 
-  // ------------------------------------------------------------- interrupt
+  // ---- the receiver and the scheduler of the board
+
+  /** Board time of the look the chip still owes at a recorded change of a watched net (see `Exti.unscannedNs`). */
+  unscannedNs(): number {
+    const ctx = this.ctx;
+    let m = Infinity;
+    if (this.rx === Rx.WAIT) {
+      const c = ctx.nets.nextChange(this.rxNet()!, this.scanNs);
+      if (c < Infinity) m = ctx.time.timeOf(this.tickTime(this.tickOf(c)));
+    }
+    if (this.ctsNetId >= 0) {
+      const c = ctx.nets.nextChange(this.ctsNet()!, this.ctsScanNs);
+      if (c < Infinity) m = Math.min(m, ctx.time.timeOf(ctx.time.firstCycleAtOrAfter(c) + 1));
+    }
+    return m;
+  }
+  /** The chip's own pins changed (its TX, a GPIO on the same net): look again. */
+  onLocalChange(): void {
+    if (this.rx === Rx.WAIT || this.ctsNetId >= 0) this.plan();
+  }
+  /** At a cut of the board the histories are final up to `toNs`: look at all of it, drop the planned look (see `Exti.settle`). */
+  settle(toNs: number): void {
+    const ctx = this.ctx;
+    ctx.sched.cancel(this.k.rxPlan);
+    const cycle = ctx.time.firstCycleAtOrAfter(toNs) - 1;
+    this.look(cycle, false);
+    this.lookCts(toNs, false);
+  }
+  onClockChange(): void {
+    this.plan();
+  }
+  onRunStart(): void {
+    if (this.rx === Rx.WAIT || this.ctsNetId >= 0) this.plan();
+  }
+
+  /** The clock enable bit in the RCC may have changed: without its clock the peripheral stands still, its pins are released (PA clock-off). */
+  onClockGate(): void {
+    const on = this.ctx.clockOn(this.def);
+    if (on === this.clk) return;
+    const cycle = this.ctx.cpu.cycles;
+    if (!on) {
+      if (this.rx === Rx.FRAME) this.collect(this.lastTick(cycle));
+      this.look(cycle);
+      this.clk = false;
+      if (this.genOn) this.genStop(cycle);
+      this.cancelAll();
+      this.output(cycle);
+      return;
+    }
+    this.clk = true;
+    if ((this.ctlr1 & UE) === 0 || (this.ctlr1 & (TE | RE)) === 0) return;
+    this.genStart(cycle - 2);
+    this.output(cycle);
+    this.planTx(cycle + 1);
+    this.planClock(cycle);
+    if (this.rx === Rx.START) {
+      this.rx = Rx.WAIT;
+      this.highFrom = NONE;
+    }
+    if (this.rx === Rx.FRAME) this.planStage(RxEv.WORD);
+    else if (this.rx === Rx.WAIT) {
+      this.scanNs = this.ctx.keyTimeNs();
+      this.level = this.ctx.nets.levelBefore(this.rxNet()!, this.scanNs);
+      this.highFrom = this.level === 1 ? this.lastTick(cycle) : NONE;
+      this.planIdle(cycle);
+      this.plan();
+    }
+  }
+
+  // ------------------------------------------------------- interrupt and DMA
 
   private irqLevel(): boolean {
     const s = this.statr;
@@ -501,22 +1089,20 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       ((s & IDLE) !== 0 && (c1 & IDLEIE) !== 0) ||
       ((s & PE) !== 0 && (c1 & PEIE) !== 0) ||
       ((s & LBD) !== 0 && (this.ctlr2 & LBDIE) !== 0) ||
+      ((s & CTS) !== 0 && (this.ctlr3 & CTSIE) !== 0) ||
       ((s & (FE | NE | ORE)) !== 0 && (this.ctlr3 & EIE) !== 0 && (this.ctlr3 & DMAR) !== 0)
     );
   }
 
-  /** DMA request of the transmitter: TXE with DMAT (TRM 12.3, table 8-2: DMA channel 4). */
-  dmaTxLevel(): boolean {
-    return (this.ctlr3 & DMAT) !== 0 && (this.statr & TXE) !== 0 && this.enabled() && (this.ctlr1 & TE) !== 0;
-  }
-
-  /** DMA request of the receiver: RXNE with DMAR (DMA channel 5). */
-  dmaRxLevel(): boolean {
-    return (this.ctlr3 & DMAR) !== 0 && (this.statr & RXNE) !== 0;
-  }
-
-  private updateIrq(): void {
-    this.dma?.poke();
+  /** A flag or an enable bit changed: the interrupt is a level; TXE with DMAT and RXNE with DMAR make a request that waits for its channel (PA, PB dma.wait). */
+  private update(cycle: number): void {
+    const tx = (this.ctlr3 & DMAT) !== 0 && (this.statr & TXE) !== 0 && (this.ctlr1 & (UE | TE)) === (UE | TE); // PA dma.before-te
+    const rx = (this.ctlr3 & DMAR) !== 0 && (this.statr & RXNE) !== 0;
+    const dma = this.dma;
+    if (tx && !this.txReq) dma?.request((this.def.dma['TX'] ?? 0) - 1, this.dmaSource, cycle);
+    if (rx && !this.rxReq) dma?.request((this.def.dma['RX'] ?? 0) - 1, this.dmaSource, cycle);
+    this.txReq = tx;
+    this.rxReq = rx;
     const h = this.irqLevel();
     if (h && !this.irqHigh) this.pfic.setPending(this.def.irq['GLOBAL']!);
     this.irqHigh = h;
@@ -526,78 +1112,86 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   onInterruptReturn(irq: number): void {
     if (irq !== this.def.irq['GLOBAL']!) return;
     this.irqHigh = false;
-    this.updateIrq();
+    this.update(this.ctx.cpu.cycles);
   }
 
   // -------------------------------------------------- sensitive input, lookahead
 
   /**
-   * The RX net as a sensitive input and its semantic lookahead as a function of the state (docs/USART.md):
-   *  - receiver off: none;
-   *  - no asynchronous consumer of any receiver flag (RXNEIE, PEIE, IDLEIE, LBDIE, EIE with DMAR): a change of the line is
-   *    seen only by CPU reads of STATR / DATAR (§6.4 pravidlo 1): lookahead ∞;
-   *  - a frame is being received: nothing happens before its stop bit sample (`notBeforeNs`), afterwards at once (0);
-   *  - waiting for a start bit: an edge makes RXNE (and ORE, FE, NE, PE) after `1 + word` bit times (LBD of LIN mode after
-   *    10 / 11 low bits, later), so that is the lookahead; with IDLEIE and an open idle window the ABSENCE of an edge sets IDLE
-   *    at the deadline: a second entry with `notBeforeNs` = deadline.
+   * The RX net and the CTS net as sensitive inputs, with their semantic lookahead as a function of the state (docs/USART.md):
+   *  - receiver off: none; no asynchronous consumer of a receiver flag (RXNEIE, PEIE, IDLEIE, LBDIE, DMA): only reads of the CPU see the line
+   *    (§6.4 pravidlo 1), lookahead ∞;
+   *  - waiting for a start bit: an edge shows as PE, RXNE or ORE after `1 + word` bit times at the earliest; with IDLEIE the ABSENCE of an edge sets IDLE at
+   *    a known time: a second entry;
+   *  - a frame is being received: nothing happens before the next event that samples the line (`notBeforeNs`);
+   *  - CTS: an edge sets a flag or lets a frame go.
    */
   sensitiveInputs(): readonly SensitiveInput[] {
-    if (!this.rxActive() || this.rxMode === Rx.OFF) return [];
+    const out: SensitiveInput[] = [];
+    if (this.ctsNetId >= 0) {
+      const asynchronous = (this.ctlr3 & CTSIE) !== 0 || ((this.ctlr1 & TE) !== 0 && this.waiting());
+      out.push({ netId: this.ctsNetId, source: `${this.name}.CTS`, lookaheadNs: asynchronous ? 0 : Infinity, notBeforeNs: 0 });
+    }
+    if (this.rx === Rx.OFF) return out;
     const net = this.rxNet()!;
     const c1 = this.ctlr1;
     const asyncData = (c1 & (RXNEIE | PEIE)) !== 0 || (this.ctlr3 & DMAR) !== 0;
     const asyncIdle = (c1 & IDLEIE) !== 0;
-    const asyncLbd = (this.ctlr2 & LBDIE) !== 0 && (this.ctlr2 & LINEN) !== 0;
-    const out: SensitiveInput[] = [];
-    if (!asyncData && !asyncIdle && !asyncLbd) return [{ netId: net.id, source: `${this.name}.RX`, lookaheadNs: Infinity, notBeforeNs: 0 }];
-    if (this.rxMode === Rx.FRAME) {
-      const word = this.wordBits();
-      const done = this.sampleCycle(this.frameStart, this.frameBrr, 1 + word, 10);
-      out.push({ netId: net.id, source: `${this.name}.RX`, lookaheadNs: 0, notBeforeNs: this.ctx.time.timeOf(done) });
+    const asyncLbd = (this.ctlr2 & LBDIE) !== 0;
+    const source = `${this.name}.RX`;
+    if (!asyncData && !asyncIdle && !asyncLbd) {
+      out.push({ netId: net.id, source, lookaheadNs: Infinity, notBeforeNs: 0 });
       return out;
     }
-    // waiting for a start bit
-    if (asyncData || asyncLbd) {
-      const bits = asyncLbd && !asyncData ? ((this.ctlr2 & LBDL) !== 0 ? 11 : 10) : 1 + this.wordBits();
-      out.push({ netId: net.id, source: `${this.name}.RX`, lookaheadNs: Math.floor((bits * this.brr * 1e9) / MAX_HCLK_HZ), notBeforeNs: 0 });
+    const time = this.ctx.time;
+    if (this.rx !== Rx.WAIT) {
+      const n = this.rx === Rx.START ? this.rxNext + 9 : this.zeroN + 16 * (1 + this.wordBits());
+      out.push({ netId: net.id, source, lookaheadNs: 0, notBeforeNs: time.timeOf(this.tickTime(n)) });
+      return out;
     }
-    if (asyncIdle) {
-      // an edge also cancels the idle window: without an open window IDLE needs a frame first (→ the entry above or ∞)
-      if (this.idleArmed) out.push({ netId: net.id, source: `${this.name}.RX.IDLE`, lookaheadNs: 0, notBeforeNs: this.idleDeadlineNs });
-      else if (out.length === 0) out.push({ netId: net.id, source: `${this.name}.RX`, lookaheadNs: Math.floor(((1 + this.wordBits()) * this.brr * 1e9) / MAX_HCLK_HZ), notBeforeNs: 0 });
-    }
+    const bits = asyncData || !asyncLbd ? 1 + this.wordBits() : 9;
+    out.push({ netId: net.id, source, lookaheadNs: Math.floor((bits * this.bit * 1e9) / MAX_HCLK_HZ), notBeforeNs: 0 });
+    if (asyncIdle && this.armed && this.level === 1) out.push({ netId: net.id, source: `${source}.IDLE`, lookaheadNs: 0, notBeforeNs: time.timeOf(this.idleCycle()) });
     return out;
   }
 
   // ------------------------------------------------------------------ bus
 
+  /** Cycle of the access: of the transfer when the DMA is the master, not of the instruction under way. */
+  private accessCycle(): number {
+    const ctx = this.ctx;
+    return ctx.busTimeNs !== null ? ctx.time.firstCycleAtOrAfter(ctx.busTimeNs) : ctx.cpu.cycles;
+  }
+
   /**
-   * Interruptible read (§5.4, §6.4 pravidlo 1): STATR and DATAR depend on the receiver, which decodes the RX net up to the
-   * chip's time; when another driver of that net is behind, the read has to wait.
+   * Interruptible read (§5.4, §6.4 pravidlo 1): STATR, DATAR and CTLR1 (RWU) depend on the receiver, which decodes its net up to the chip's time, and STATR
+   * on CTS; when another driver of the net is behind, the read has to wait.
    */
   syncCheck(offset: number, _width: number, bus: Bus): boolean {
-    if ((offset & ~3) > 4 || !this.rxActive()) return false;
-    const net = this.rxNet();
-    if (net === null) return false;
+    const r = offset & ~3;
+    if (r > 0x0c || r === 0x08 || !this.clk) return false;
     const ctx = this.ctx;
-    if (ctx.nets.firstInvalid(net, ctx.keyTimeNs(), ctx.index, ctx.netSeq.value) !== null) {
+    const t = ctx.keyTimeNs();
+    const behind = (net: Net | null): boolean => {
+      if (net === null || ctx.nets.firstInvalid(net, t, ctx.index, ctx.netSeq.value) === null) return false;
       bus.syncNetId = net.id;
-      bus.syncTimeNs = ctx.keyTimeNs();
+      bus.syncTimeNs = t;
       return true;
-    }
-    return false;
+    };
+    if (this.rx !== Rx.OFF && (r !== 0x0c || (this.ctlr1 & (RWU | WAKE)) !== 0) && behind(this.rxNet())) return true;
+    return r === 0 && this.ctsNetId >= 0 && behind(this.ctsNet());
   }
 
   private checkClock(): void {
-    if (this.ctx.clockOn(this.def)) return; // USARTxEN (TRM 3.4.7)
-    this.ctx.warn('W-CLK', `${this.name} accessed while its clock is disabled (RCC_APB2PCENR.${this.name}EN)`);
+    if (this.clk) return; // USARTxEN (TRM 3.4.7)
+    this.ctx.warn('W-CLK', `${this.name} accessed while its clock is disabled (RCC_${this.def.clock?.bus ?? 'APB2'}PCENR.${this.name}EN)`);
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
 
   peek32(off: number): number {
     switch (off & ~3) {
       case 0x00: return this.statr;
-      case 0x04: return this.datar;
+      case 0x04: return this.rdr;
       case 0x08: return this.brr;
       case 0x0c: return this.ctlr1;
       case 0x10: return this.ctlr2;
@@ -609,136 +1203,297 @@ export class Usart extends Peripheral32 implements SensitiveSource {
 
   read32(off: number): number {
     this.checkClock();
-    switch (off & ~3) {
-      case 0x00:
-        if ((this.statr & ERR_FLAGS) !== 0) this.srRead = true; // the first half of the clearing sequence
-        return this.statr;
-      case 0x04: {
-        const v = this.datar;
-        this.statr &= ~RXNE;
-        if (this.srRead) {
-          this.statr &= ~ERR_FLAGS; // the second half: read STATR, then read DATAR (TRM 12.10.1)
-          this.srRead = false;
-        }
-        this.updateIrq();
-        return v;
-      }
-      default:
-        return this.peek32(off);
+    if (!this.clk) return this.lastRead;
+    const r = off & ~3;
+    const v = this.peek32(r);
+    this.lastRead = v;
+    if (r === 0x00) {
+      this.srErr = true;
+      this.srTc = true;
+    } else if (r === 0x04) {
+      // RXNE by the read alone; PE, FE, NE, ORE and IDLE when STATR was read before, also the flags that came after that read (PB clear.flag-behind-sr)
+      this.statr &= this.srErr ? ~(RXNE | ERR_FLAGS) : ~RXNE;
+      this.srErr = false;
+      this.update(this.accessCycle());
     }
+    return v;
+  }
+
+  /** A byte is written to both halves of the 16-bit register, at any of the four addresses; so is the upper halfword (PA regs.byte). */
+  override write8(off: number, value: number): void {
+    this.write32(off & ~3, (value & 0xff) * 0x101);
+  }
+  override write16(off: number, value: number): void {
+    this.write32(off & ~3, value & 0xffff);
   }
 
   write32(off: number, value: number): void {
     this.checkClock();
-    const v = value >>> 0;
+    if (!this.clk) return;
+    const v = value & 0xffff;
+    const cycle = this.accessCycle();
     switch (off & ~3) {
-      case 0x00: {
-        // CTS, LBD, TC and RXNE are cleared by writing 0 (RW0); TXE and the error flags are read-only
-        const keep = (v & (CTS | LBD | TC | RXNE)) | ~(CTS | LBD | TC | RXNE);
-        this.statr &= keep;
-        this.updateIrq();
+      case 0x00:
+        // TC, RXNE and LBD are cleared by writing 0 (TRM: RW0). CTS is not: a 0 SETS it, and only the reset of the peripheral clears it (PA statr.write, cts.clear)
+        this.statr &= v | ~(TC | RXNE | LBD);
+        if ((v & CTS) === 0) this.statr |= CTS;
+        this.update(cycle);
         break;
-      }
       case 0x04:
-        this.writeData(v);
+        // the byte waits, also without UE or TE (PA dr-early); one that still waits is replaced (PA overwrite); TC only goes when STATR was read before (PA tc)
+        this.tdr = v & 0x1ff;
+        this.tdrAt = cycle;
+        this.statr &= this.srTc ? ~(TXE | TC) : ~TXE;
+        this.srTc = false;
+        this.update(cycle);
+        if (this.tx === Tx.READY) this.planTx(cycle + 2);
         break;
       case 0x08:
-        this.advanceRxToNow();
-        this.brr = v & 0xffff;
-        this.rearm();
+        this.brr = v;
+        this.look(cycle);
+        this.changeRate(v, cycle);
+        this.replan(cycle);
         break;
-      case 0x0c: {
-        this.advanceRxToNow();
-        const old = this.ctlr1;
-        this.ctlr1 = v & 0x3fff;
-        if ((this.ctlr1 & UE) === 0 && (old & UE) !== 0) {
-          // switching the USART off stops what it does after the current byte; the flags return to their reset state
-          this.statr = (this.statr & ~(RXNE | ERR_FLAGS)) | STATR_RESET;
-        }
-        if ((this.ctlr1 & (RE | UE)) !== (old & (RE | UE))) this.rearm();
-        if ((this.ctlr1 & (RE | UE)) === (RE | UE) && (old & (RE | UE)) !== (RE | UE)) {
-          const [port, pin] = this.def.pins['RX']![this.remap]!;
-          this.ctx.erc?.inputEnabled(port, pin, `${this.name} RX`); // ERC-007: a receiver on a net nothing drives
-        }
-        if ((this.ctlr1 & SBK) !== 0 && (old & SBK) === 0 && this.enabled() && (this.ctlr1 & TE) !== 0 && this.brr !== 0 && !this.txBusy) {
-          // send break: a frame of zeros without a data write (TRM 12.10.4 SBK)
-          this.tdr = 0;
-          this.statr &= ~TC;
-          this.startFrame(this.ctx.cpu.cycles + 1);
-        }
-        this.updateIrq();
+      case 0x0c:
+        this.writeCtlr1(v & 0x3fff, cycle);
+        break;
+      case 0x10:
+        this.writeCtlr2(v & CTLR2_MASK, cycle);
+        break;
+      case 0x14: {
+        this.look(cycle);
+        this.ctlr3 = v & 0x7ff;
+        if ((v & (SCEN | IREN | RTSE)) !== 0) this.unsupported('smart card, IrDA or RTS');
+        if ((v & CTSE) !== 0 && this.ctsNet() === null) this.unsupported('CTS');
+        this.output(cycle);
+        this.listen(cycle);
+        this.watchCts();
+        if (this.tx === Tx.READY) this.planTx(cycle + 2);
+        this.update(cycle);
         break;
       }
-      case 0x10:
-        this.ctlr2 = v & 0x7fff;
-        if ((v & LINEN) !== 0) this.unsupported('LIN mode (break generation)');
-        if ((v & (1 << 11)) !== 0) this.unsupported('synchronous mode (CK)');
-        this.updateIrq();
-        break;
-      case 0x14:
-        this.ctlr3 = v & 0x7ff;
-        if ((v & (HDSEL | SCEN | IREN | CTSE | RTSE)) !== 0) this.unsupported('single-wire, smart card, IrDA or hardware flow control');
-        this.updateIrq();
-        break;
       case 0x18:
-        this.gpr = v & 0xffff;
+        this.gpr = v;
         break;
       default:
         break;
     }
   }
 
+  private unsupported(what: string): void {
+    this.ctx.warn('W-USART', `${this.name}: ${what} is not emulated`);
+  }
+
+  /** The ticks or the format changed: everything that is planned by them moves. */
+  private replan(cycle: number): void {
+    if (this.txAt > cycle + 3) this.planTx(cycle + 1); // a boundary within the next cycles is not moved any more (PA parts)
+    if (this.rx === Rx.START) {
+      this.ctx.sched.cancel(this.k.rxDone);
+      this.ctx.sched.schedule(Math.max(cycle, this.tickTime(this.rxNext + 9)), this.k.rxDone, RxEv.START);
+    } else if (this.rx === Rx.FRAME) this.planStage(this.rxNext > this.wordBits() ? RxEv.DONE : RxEv.WORD);
+    this.planIdle(cycle);
+    this.plan();
+  }
+
+  private writeCtlr2(v: number, cycle: number): void {
+    const old = this.ctlr2;
+    this.look(cycle);
+    this.ctlr2 = v;
+    if ((v & CLKEN) !== 0) {
+      if (this.pinOf('CK') === undefined) this.unsupported('synchronous mode (CK)');
+      this.claim('CK');
+    } else {
+      this.ckOn = false;
+      this.put('CK', -1, cycle);
+    }
+    this.planClock(cycle);
+    this.output(cycle);
+    if (this.tx === Tx.STOP) this.planTx(cycle + 1);
+    if (((old ^ v) & LINEN) !== 0) {
+      this.linOk = false;
+      this.listen(cycle);
+    }
+    if (this.rx === Rx.FRAME && ((old ^ v) & 0x3000) !== 0) this.replan(cycle);
+    this.update(cycle);
+  }
+
+  private writeCtlr1(value: number, cycle: number): void {
+    const s = this.ctx.sched;
+    const old = this.ctlr1;
+    let v = value;
+    this.look(cycle);
+    // RWU is taken only by a receiver that is on and has received a byte; in address mode not while RXNE is set (TRM 12.10.4 notes 1 and 2; PB rwu.*, address.*)
+    if ((v & RWU) !== 0 && (old & RWU) === 0) {
+      const ready = (old & v & (UE | RE)) === (UE | RE) && this.seen && ((v & WAKE) === 0 || (this.statr & RXNE) === 0);
+      if (!ready) v &= ~RWU;
+    }
+    if (this.sbkHold && cycle < this.txAt - 1) v &= ~SBK; // PA sbk.again
+    if ((v & SBK) !== 0 && (old & SBK) === 0) this.sbkAt = cycle;
+    this.ctlr1 = v;
+    const ue = (v & UE) !== 0;
+    const ueChanged = ((old ^ v) & UE) !== 0;
+
+    // ---- switching off: the generator keeps its place (PA te-off-on, ue-off-on; PB idle.re-off, on.re-again, on.ue-again)
+    if ((old & UE) !== 0) {
+      const teOff = (old & TE) !== 0 && (v & TE) === 0;
+      if ((old & RE) !== 0 && (!ue || (v & RE) === 0)) this.rxOff(cycle, ue ? 1 : 3);
+      if (teOff) {
+        // the frame is gone at once, the byte that waits stays (PA te-off-*)
+        this.tx = Tx.OFF;
+        this.txLevel = 1;
+        this.txHalt = false;
+        this.sbkHold = false;
+        s.cancel(this.k.txBit, TxEv.BOUNDARY);
+        this.txAt = Infinity;
+        s.cancel(this.k.txEnd);
+        this.ckPulse = 0;
+        this.txBreak = 0;
+        s.schedule(cycle + 1, this.k.txBit, TxEv.PIN);
+        if (this.ckOn) this.put('CK', 0, cycle); // PA ck.te-off
+      }
+      if (!ue && ueChanged) {
+        if (this.sending()) this.txHalt = true;
+        else {
+          s.cancel(this.k.txBit, TxEv.BOUNDARY);
+          s.schedule(cycle + 2, this.k.txBit, TxEv.RELEASE);
+        }
+      }
+      if (this.genOn && !this.txHalt && (!ue || (v & (TE | RE)) === 0)) this.genStop(cycle + (ue ? 2 : 3));
+    }
+
+    // ---- switching on
+    if (ue) {
+      if (ueChanged) {
+        if (this.txHalt) this.txHalt = false;
+        this.syncN = this.genOn ? this.genN + 16 * (Math.floor((cycle + 2 - this.genBase) / this.bit) + 1) : this.genN + 16;
+      }
+      if (!this.genOn && (v & (TE | RE)) !== 0) {
+        this.genStart(cycle);
+        if (ueChanged) s.schedule(Math.max(cycle + 3, this.tickTime(this.boundary(cycle + 3))), this.k.txBit, TxEv.DRIVE);
+      }
+      if ((v & TE) !== 0 && this.tx === Tx.OFF) {
+        this.tx = Tx.START;
+        s.schedule(cycle + 1, this.k.txBit, TxEv.PIN);
+      }
+      if (((old ^ v) & (UE | TE | RE)) !== 0) {
+        this.planTx(cycle + 3);
+        this.planClock(cycle);
+      }
+      if (this.rxActive() && this.rx === Rx.OFF) {
+        this.zeroN = this.lastTick(cycle + 2) - this.held;
+        this.listen(cycle);
+        const [port, pin] = this.pinOf(this.rxSignal())!;
+        this.ctx.erc?.inputEnabled(port, pin, `${this.name} RX`); // ERC-007: a receiver on a net nothing drives
+      }
+    }
+    if (this.tx === Tx.READY) this.planTx(cycle + 2);
+    if (this.rx === Rx.FRAME && !this.rxLast && ((old ^ v) & (M9 | PCE | WAKE)) !== 0) this.replan(cycle);
+    if (((old ^ v) & RWU) !== 0) this.planIdle(cycle);
+    this.update(cycle);
+  }
+
+  private cancelAll(): void {
+    const s = this.ctx.sched;
+    for (const kind of [this.k.txBit, this.k.txEnd, this.k.rxPlan, this.k.rxDone, this.k.rxFlag]) s.cancel(kind);
+  }
+
   reset(): void {
-    this.drive(-1);
-    this.ctx.sched.cancel(this.k.txBit);
-    this.ctx.sched.cancel(this.k.txEnd);
-    this.ctx.sched.cancel(this.k.rxPlan);
-    this.ctx.sched.cancel(this.k.rxDone);
-    this.ctx.sched.cancel(this.k.rxFlag);
+    const cycle = this.ctx.cpu.cycles;
+    this.cancelAll();
+    this.dma?.dropRequests(this.dmaSource);
     this.statr = STATR_RESET;
-    this.datar = 0;
-    this.tdr = 0;
-    this.brr = 0;
+    this.rdr = this.tdr = this.brr = 0;
     this.ctlr1 = this.ctlr2 = this.ctlr3 = this.gpr = 0;
-    this.srRead = false;
-    this.txBusy = false;
-    this.txPending = false;
-    this.txBits = [];
-    this.rxMode = Rx.OFF;
-    this.netId = -1;
-    this.idleArmed = false;
-    this.idleDeadlineNs = Infinity;
-    this.irqHigh = false;
-    this.remap = 0;
-    this.drive(1); // the TX pin idles high
+    this.srErr = this.srTc = false;
+    this.lastRead = 0;
+    this.genOn = false;
+    this.genBase = this.genN = this.genPos = 0;
+    this.syncN = 16;
+    this.setRate(0);
+    this.tx = Tx.OFF;
+    this.txN = this.txBit = this.txShift = this.txBreak = 0;
+    this.sbkHold = this.txHalt = this.oe = this.ckOn = false;
+    this.tdrAt = this.sbkAt = -Infinity;
+    this.txAt = Infinity;
+    this.txLevel = 1;
+    this.ckPulse = 0;
+    this.rx = Rx.OFF;
+    this.netId = this.ctsNetId = -1;
+    this.scanNs = this.ctsScanNs = 0;
+    this.level = 1;
+    this.ctsLevel = 0;
+    this.highFrom = this.lowFrom = this.lowTo = NONE;
+    this.armN = this.zeroN = this.held = this.idleBit = 0;
+    this.rxNext = this.rxVal = 0;
+    this.rxNoise = this.rxLast = this.seen = this.armed = this.brk = this.linOk = this.rxLin = false;
+    this.irqHigh = this.txReq = this.rxReq = false;
+    this.put('TX', -1, cycle);
+    this.put('CK', -1, cycle);
+    this.remap = this.afio.mapping(this.def);
+    this.claim('TX');
+    this.clk = this.ctx.clockOn(this.def);
   }
 
   visitState(a: StateArchive): void {
     this.statr = a.num('statr', this.statr);
-    this.datar = a.num('datar', this.datar);
+    this.rdr = a.num('rdr', this.rdr);
     this.tdr = a.num('tdr', this.tdr);
     this.brr = a.num('brr', this.brr);
     this.ctlr1 = a.num('ctlr1', this.ctlr1);
     this.ctlr2 = a.num('ctlr2', this.ctlr2);
     this.ctlr3 = a.num('ctlr3', this.ctlr3);
     this.gpr = a.num('gpr', this.gpr);
-    this.txStart = a.num('txStart', this.txStart);
-    this.txBrr = a.num('txBrr', this.txBrr);
-    this.txEnd = a.num('txEnd', this.txEnd);
-    this.scanNs = a.num('scanNs', this.scanNs);
-    this.frameStart = a.num('frameStart', this.frameStart);
-    this.frameBrr = a.num('frameBrr', this.frameBrr);
-    this.idleDeadlineNs = a.num('idleDeadlineNs', this.idleDeadlineNs);
+    this.srErr = a.bool('srErr', this.srErr);
+    this.srTc = a.bool('srTc', this.srTc);
+    this.clk = a.bool('clk', this.clk);
+    this.lastRead = a.num('lastRead', this.lastRead);
+    this.genOn = a.bool('genOn', this.genOn);
+    this.genBase = a.num('genBase', this.genBase);
+    this.genN = a.num('genN', this.genN);
+    this.genPos = a.num('genPos', this.genPos);
+    this.syncN = a.num('syncN', this.syncN);
+    this.tx = a.u8('tx', this.tx);
+    this.txN = a.num('txN', this.txN);
+    this.txBit = a.num('txBit', this.txBit);
+    this.txShift = a.num('txShift', this.txShift);
+    this.txBreak = a.num('txBreak', this.txBreak);
+    this.sbkHold = a.bool('sbkHold', this.sbkHold);
+    this.tdrAt = a.num('tdrAt', this.tdrAt);
+    this.sbkAt = a.num('sbkAt', this.sbkAt);
+    this.txAt = a.num('txAt', this.txAt);
+    this.txHalt = a.bool('txHalt', this.txHalt);
+    this.oe = a.bool('oe', this.oe);
+    this.txLevel = a.u8('txLevel', this.txLevel);
+    this.ckOn = a.bool('ckOn', this.ckOn);
+    this.ckPulse = a.u8('ckPulse', this.ckPulse);
+    this.rx = a.u8('rx', this.rx);
     this.netId = a.num('netId', this.netId);
-    this.rxMode = a.u8('rxMode', this.rxMode);
+    this.scanNs = a.num('scanNs', this.scanNs);
     this.level = a.u8('level', this.level);
-    this.remap = a.u8('remap', this.remap);
-    this.srRead = a.bool('srRead', this.srRead);
-    this.txBusy = a.bool('txBusy', this.txBusy);
-    this.txPending = a.bool('txPending', this.txPending);
-    this.idleArmed = a.bool('idleArmed', this.idleArmed);
+    this.highFrom = a.num('highFrom', this.highFrom);
+    this.armN = a.num('armN', this.armN);
+    this.zeroN = a.num('zeroN', this.zeroN);
+    this.rxNext = a.num('rxNext', this.rxNext);
+    this.rxVal = a.num('rxVal', this.rxVal);
+    this.rxNoise = a.bool('rxNoise', this.rxNoise);
+    this.rxLast = a.bool('rxLast', this.rxLast);
+    this.held = a.num('held', this.held);
+    this.seen = a.bool('seen', this.seen);
+    this.armed = a.bool('armed', this.armed);
+    this.idleBit = a.num('idleBit', this.idleBit);
+    this.lowFrom = a.num('lowFrom', this.lowFrom);
+    this.lowTo = a.num('lowTo', this.lowTo);
+    this.brk = a.bool('brk', this.brk);
+    this.linOk = a.bool('linOk', this.linOk);
+    this.rxLin = a.bool('rxLin', this.rxLin);
+    this.ctsNetId = a.num('ctsNetId', this.ctsNetId);
+    this.ctsScanNs = a.num('ctsScanNs', this.ctsScanNs);
+    this.ctsLevel = a.u8('ctsLevel', this.ctsLevel);
     this.irqHigh = a.bool('irqHigh', this.irqHigh);
-    this.txBits = a.byteList('txBits', this.txBits);
-    // the GPIO state (alternate-function level of the TX pin) is restored with the GPIO ports; events with the scheduler
+    this.txReq = a.bool('txReq', this.txReq);
+    this.rxReq = a.bool('rxReq', this.rxReq);
+    this.remap = a.u8('remap', this.remap);
+    this.setRate(this.brr); // derived
+    // the levels of the pins are restored with the GPIO ports; events with the scheduler
   }
 }

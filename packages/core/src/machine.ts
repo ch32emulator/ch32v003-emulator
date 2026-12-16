@@ -142,8 +142,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs. */
-export const MACHINE_STATE_VERSION = 5;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own. */
+export const MACHINE_STATE_VERSION = 6;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -426,7 +426,8 @@ export class Machine {
     // ---- wiring: requests to the DMA channels (1-based in the description), timer events, peripheral resets
     for (const { def, p } of units) {
       const channel = (request: string): number => (def.dma[request] ?? 0) - 1;
-      if (p instanceof Usart || p instanceof I2c || p instanceof Spi) {
+      if (p instanceof Usart) p.dma = this.dma;
+      else if (p instanceof I2c || p instanceof Spi) {
         p.dma = this.dma;
         this.dma.levels[channel('TX')]!.push(() => p.dmaTxLevel());
         this.dma.levels[channel('RX')]!.push(() => p.dmaRxLevel());
@@ -449,6 +450,7 @@ export class Machine {
         p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(unit, src, cycle);
       }
     }
+    this.rcc.gateListeners.push(() => { for (const { p } of units) if (p instanceof Usart) p.onClockGate(); });
     const resets = RESET_BY_RCC_ORDER.flatMap((type) => units.filter((u) => u.def.type === type && u.def.reset !== null));
     this.rcc.resetListeners.push((apb2, apb1) => {
       // the reset registers of the RCC hold a peripheral in reset (TRM 3.4.4, 3.4.5)

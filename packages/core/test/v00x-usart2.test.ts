@@ -107,9 +107,9 @@ describe('USART2 as a second instance', () => {
       const board = mk(scheduler, batchNs);
       const [a, c] = board.chips;
       a!.bus.write(USART2 + 4, 4, 0x4b);
-      board.runUntilTime(1 * MS);
+      board.runUntilTime(2 * MS); // the idle frame behind TE, then the byte: 22 bits of 52 µs
       c!.bus.write(USART1 + 4, 4, c!.bus.peek(USART1 + 4, 4) + 1); // answer: the received byte + 1
-      board.runUntilTime(3 * MS);
+      board.runUntilTime(4 * MS);
       return { board, got: [c!.bus.peek(USART1 + 4, 4), a!.bus.peek(USART2 + 4, 4), a!.bus.peek(USART2, 4) & 0x20] };
     };
     const ref = run('lockstep', 1000);

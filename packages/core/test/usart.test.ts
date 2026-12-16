@@ -1,6 +1,7 @@
 // M7: USART1 (TRM chapter 12; ZADANI.md §8.2, §6.4): registers, transmitter timing and framing, receiver decoded from the
 // history of the net (generator frames, loop-back TX → RX through a net), IDLE, error flags, tolerance of the baud rate against
-// the HSI deviation, interrupts, remap, snapshots, the semantic lookahead as a function of the state (docs/USART.md, A-017).
+// the HSI deviation, interrupts, remap, snapshots, the semantic lookahead as a function of the state (docs/USART.md, A-017, A-039).
+// What the chip does to the cycle is in usart-chip.test.ts.
 import { describe, expect, it } from 'vitest';
 import { Board } from '../src/board/board';
 import type { ComponentSpec } from '../src/components/component';
@@ -67,7 +68,7 @@ interface Rig {
   sr(): number;
 }
 
-/** A chip at 24 MHz (HPRE off) with USART1 clocked, BRR = 48 → 500 kbit/s: a bit is exactly 2000 ns. */
+/** A chip at 24 MHz (HPRE off) with USART1 clocked, BRR = 48 → 500 kbit/s: a bit is exactly 2000 ns. The idle frame behind TE is over (1 + 11 bits, 24 µs). */
 function rig(o: { components?: ComponentSpec[]; nets?: Array<{ id: string; pins: string[] }>; hsiHz?: number; brr?: number; ctlr1?: number; ctlr2?: number } = {}): Rig {
   const board = new Board({
     chips: [{ chipId: 'chip0', timing: { model: 'instruction' }, ramInit: { mode: 'zero' }, ...(o.hsiHz ? { clock: { hsiHz: o.hsiHz } } : {}) }],
@@ -85,6 +86,7 @@ function rig(o: { components?: ComponentSpec[]; nets?: Array<{ id: string; pins:
   w(BRR, o.brr ?? 48);
   if (o.ctlr2 !== undefined) w(CTLR2, o.ctlr2);
   w(CTLR1, o.ctlr1 ?? UE | TE);
+  if (((o.ctlr1 ?? UE | TE) & (UE | TE)) === (UE | TE)) rg.run(25 * US);
   return rg;
 }
 
@@ -97,16 +99,20 @@ describe('registers (TRM 12.10)', () => {
     expect(m.warnings.records.some((x) => x.id === 'W-CLK')).toBe(true);
   });
 
-  it('BRR, CTLR1 (14 bits), CTLR2, CTLR3 hold their bits; STATR: TC, RXNE, LBD, CTS clear by writing 0, TXE is read-only', () => {
+  it('BRR, CTLR1 (14 bits), CTLR2 (without bits 4 and 7), CTLR3 hold their bits; STATR: TC clears by writing 0, TXE is read-only, a 0 sets CTS (measured)', () => {
     const { m, w, r } = rig();
     w(BRR, 0x1a1);
     expect(r(BRR)).toBe(0x1a1);
     w(CTLR1, 0xffffffff);
-    expect(r(CTLR1)).toBe(0x3ffe); // SBK (bit 0) sent a break and was cleared by hardware at its stop bit
+    expect(r(CTLR1)).toBe(0x3ffd); // RWU (bit 1) is refused before a byte was received; SBK (bit 0) waits for the next bit
     w(CTLR1, UE | TE);
+    w(CTLR2, 0xffffffff);
+    expect(r(CTLR2)).toBe(0x7f6f);
+    w(CTLR2, 0);
     w(STATR, 0); // TC cleared by writing 0
     expect(r(STATR) & TC).toBe(0);
     expect(r(STATR) & TXE).toBe(TXE);
+    expect(r(STATR) & 0x200).toBe(0x200);
     w(STATR, 0xffffffff); // writing 1 does not set anything
     expect(m.bus.peek(USART + STATR, 4) & TC).toBe(0);
   });
@@ -130,11 +136,15 @@ describe('transmitter', () => {
     expect(r(STATR) & (TXE | TC)).toBe(TXE | TC);
   });
 
-  it('TXE and TC: a write clears both; TXE returns when the byte moved into the shifter, TC at the end of the frame', () => {
-    const { w, sr, run, m } = rig();
+  it('TXE and TC: a write clears TXE, and TC when STATR was read before; TXE returns when the byte moved into the shifter, TC at the end of the frame', () => {
+    const { w, r, sr, run, m } = rig();
+    w(DATAR, 0x40);
+    expect(sr() & (TXE | TC)).toBe(TC); // STATR was not read: TC stays (TRM 12.10.1)
+    run(25 * US);
+    r(STATR);
     w(DATAR, 0x41);
     expect(sr() & (TXE | TC)).toBe(0);
-    run(100); // the shifter takes the byte one cycle later
+    run(2 * US); // the shifter takes the byte at the next bit of the generator
     expect(sr() & TXE).toBe(TXE);
     expect(sr() & TC).toBe(0);
     run(25 * US);
@@ -143,9 +153,10 @@ describe('transmitter', () => {
   });
 
   it('a byte written while the shifter is busy waits in the data register and follows without a gap', () => {
-    const { board, w, sr, run } = rig();
+    const { board, w, r, sr, run } = rig();
+    r(STATR);
     w(DATAR, 0x41);
-    run(500);
+    run(2 * US);
     w(DATAR, 0x42);
     expect(sr() & TXE).toBe(0); // the first one is still shifting
     expect(sr() & TC).toBe(0);
@@ -174,6 +185,20 @@ describe('transmitter', () => {
     expect(got[8]).toBe(bits[8]! === 0 ? 0 : 1); // parity of four ones: even → 0, odd → 1
   });
 
+  it('the first byte behind TE waits for an idle frame: 1 bit of the generator and 10 bits (11 with M) high (TRM 12.2)', () => {
+    for (const [extra, bits] of [[0, 11], [M9, 12]] as const) {
+      const { board, w, run } = rig({ ctlr1: UE });
+      const t0 = board.timeNs;
+      w(CTLR1, UE | TE | extra);
+      w(DATAR, 0x00);
+      run(80 * US);
+      const wf = board.nets.waveform(board.nets.pinNet(0, 'PD5'), 0, board.timeNs);
+      const falls = wf.filter((e, i) => i > 0 && (e.code & 1) === 0).map((e) => e.timeNs);
+      expect(falls[0]! - t0).toBeGreaterThanOrEqual(bits * 2000);
+      expect(falls[0]! - t0).toBeLessThan(bits * 2000 + 100); // 2 cycles later
+    }
+  });
+
   it('9 data bits (M), 2 stop bits, 1.5 and 0.5 stop bits: the frame is as long as the format says', () => {
     for (const [stop, halves] of [[0, 2], [1, 1], [2, 4], [3, 3]] as const) {
       const { board, w, run } = rig({ ctlr1: UE | TE | M9, ctlr2: stop << 12 });
@@ -182,7 +207,8 @@ describe('transmitter', () => {
       w(DATAR, 0x000); // the next byte starts exactly at the end of the first frame
       run(80 * US);
       const wf = board.nets.waveform(board.nets.pinNet(0, 'PD5'), 0, board.timeNs).filter((e) => (e.code >> 1) === 0);
-      const falls = wf.filter((e, i) => i > 0 && (e.code & 1) === 0).map((e) => e.timeNs);
+      const first = wf.findIndex((e) => (e.code & 1) === 1); // the pin floats until the generator has made its first bit
+      const falls = wf.slice(first).filter((e) => (e.code & 1) === 0).map((e) => e.timeNs);
       // frame 1: start, 9 ones, stop (the pin stays high), frame 2 starts after (1 + 9) bits + the stop bits
       expect(falls[1]! - falls[0]!, `STOP=${stop}`).toBe(2000 * 10 + (2000 * halves) / 2);
     }
@@ -196,9 +222,10 @@ describe('transmitter', () => {
     expect(m.pfic.isPending(32)).toBe(true); // TXE = 1 at once
     m.pfic.clearPending(32);
     w(DATAR, 0x30);
-    run(500);
+    run(2 * US);
     expect(m.pfic.isPending(32)).toBe(true); // TXE again when the byte moved into the shifter
     w(CTLR1, UE | TE | TCIE);
+    w(STATR, 0x3bf); // TC = 0: it is still set, STATR was not read
     m.pfic.clearPending(32);
     run(30 * US);
     expect(m.pfic.isPending(32)).toBe(true); // TC at the end of the frame
@@ -218,15 +245,18 @@ describe('transmitter', () => {
     expect(decodeUart(board, 0, 'PD6', 500_000, board.timeNs).map((f) => f.byte)).toEqual([0x3c]);
   });
 
-  it('writing DATAR with the transmitter off is ignored with a warning; BRR = 0 sends nothing', () => {
+  it('a byte written before the transmitter is on waits for it; BRR below 16 counts as 16 (both measured)', () => {
     const a = rig({ ctlr1: UE });
     a.w(DATAR, 0x55);
-    expect(a.sr() & TXE).toBe(TXE);
-    expect(a.m.warnings.records.some((x) => x.id === 'W-USART')).toBe(true);
+    expect(a.sr() & TXE).toBe(0);
+    a.w(CTLR1, UE | TE);
+    a.run(60 * US);
+    expect(decodeUart(a.board, 0, 'PD5', 500_000, a.board.timeNs).map((f) => f.byte)).toEqual([0x55]);
+    expect(a.m.warnings.records.some((x) => x.id === 'W-USART')).toBe(false);
     const b = rig({ brr: 0 });
     b.w(DATAR, 0x55);
     b.run(40 * US);
-    expect(decodeUart(b.board, 0, 'PD5', 500_000, b.board.timeNs)).toEqual([]);
+    expect(decodeUart(b.board, 0, 'PD5', 1_500_000, b.board.timeNs).map((f) => f.byte)).toEqual([0x55]);
   });
 });
 
@@ -246,16 +276,16 @@ describe('receiver: frames on a net decoded from its history', () => {
     expect(g.sr() & RXNE).toBe(0);
   });
 
-  it('RXNE is set at the sample of the stop bit: 9 bits + 10/16 of a bit after the start edge', () => {
+  it('RXNE is set at the end of the stop bit: 10 bits after the start edge and up to a tick', () => {
     const g = rx(frames([0x37], 2000, 50 * US));
-    // start edge at 50 µs; stop bit sample 10/16 into bit 9: 50 µs + (9 + 10/16) × 2 µs = 69.25 µs
-    g.run(69 * US);
+    // start edge at 50 µs; a tick is 3 cycles = 125 ns, the synchronizer 4 cycles
+    g.run(70 * US);
     expect(g.sr() & RXNE).toBe(0);
-    g.run(1 * US);
+    g.run(300);
     expect(g.sr() & RXNE).toBe(RXNE);
   });
 
-  it('back-to-back bytes: each is received (the receiver is free again at the stop bit sample)', () => {
+  it('back-to-back bytes: each is received (the receiver is free again in the stop bit)', () => {
     const bytes = [0x00, 0xff, 0x5a, 0xa5, 0x01, 0x80];
     const g = rx(frames(bytes, 2000, 50 * US));
     const got: number[] = [];
@@ -271,10 +301,11 @@ describe('receiver: frames on a net decoded from its history', () => {
     const ok = rx(frames([0x35], 2000, 50 * US, { parity: 'even', bits: 7 }), { ctlr1: UE | RE | PCE });
     ok.run(120 * US);
     expect(ok.sr() & (RXNE | PE)).toBe(RXNE);
-    expect(ok.r(DATAR)).toBe(0x35 & 0x7f);
+    expect(ok.r(DATAR)).toBe(0x35); // an even number of ones: the parity bit (bit 7, part of DATAR) is 0
     const bad = rx(frames([0x35], 2000, 50 * US, { parity: 'odd', bits: 7 }), { ctlr1: UE | RE | PCE });
     bad.run(120 * US);
     expect(bad.sr() & (RXNE | PE)).toBe(RXNE | PE);
+    expect(bad.r(DATAR)).toBe(0x35 | 0x80); // DATAR keeps the parity bit (measured)
   });
 
   it('a low stop bit is a frame error (FE); reading STATR then DATAR clears it', () => {
@@ -295,16 +326,21 @@ describe('receiver: frames on a net decoded from its history', () => {
     expect(g.sr() & (RXNE | ORE)).toBe(0);
   });
 
-  it('noise: a short pulse at the sample instants of a bit sets NE (majority decides)', () => {
-    // a 0x00 byte with a 1-sample high glitch inside bit 3 (around 3 + 9/16 of the bit): the majority still reads 0
-    const edges = frames([0x00], 2000, 50 * US);
-    const bit3 = 50 * US + 2000 * 3;
-    const glitch: Array<[number, number]> = [[bit3 + 1100, 1], [bit3 + 1200, 0]]; // sample 9/16 of the bit is at 1125
-    const merged = [...edges.filter((e) => e[0] < bit3 + 1000), ...glitch, ...edges.filter((e) => e[0] > bit3 + 1200)];
-    const g = rx(merged);
-    g.run(120 * US);
-    expect(g.sr() & (RXNE | NE | FE)).toBe(RXNE | NE);
-    expect(g.r(DATAR)).toBe(0x00);
+  it('noise: samples 6, 7, 8 of 16 that disagree set NE; the bit is s8 ^ (s7 & ~s6), not the majority (measured)', () => {
+    // a 0x00 byte with a high glitch of one tick (125 ns) in bit 2 of the byte, at its sample 6, 7 or 8
+    const value = (at: number): [number, number] => {
+      const edges = frames([0x00], 2000, 50 * US);
+      const t = 50 * US + 2000 * 3 + at;
+      const g = rx([...edges.filter((e) => e[0] < t), [t, 1], [t + 125, 0], ...edges.filter((e) => e[0] > t + 125)]);
+      g.run(100 * US);
+      return [g.sr() & (RXNE | NE | FE), g.r(DATAR)];
+    };
+    const seen = [];
+    for (let at = 500; at < 1250; at += 125) seen.push(value(at));
+    const quiet = [RXNE, 0];
+    const first = seen.findIndex(([f]) => (f & NE) !== 0);
+    expect(seen.slice(0, first)).toEqual(Array.from({ length: first }, () => quiet));
+    expect(seen.slice(first, first + 4)).toEqual([[RXNE | NE, 0], [RXNE | NE, 4], [RXNE | NE, 4], quiet]);
   });
 
   it('a start bit that is only a glitch (high again at its samples) is not a frame', () => {
@@ -340,16 +376,19 @@ describe('receiver: frames on a net decoded from its history', () => {
 describe('IDLE (TRM 12.10.1; ZADANI.md §13)', () => {
   /** Time (ns) at which the stop bit of a frame that starts at `start` ends: 10 bits of 2000 ns. */
   const stopEnd = (start: number): number => start + 20_000;
+  /** From the end of the stop bit to IDLE: 10 bit times and 10 ticks of 125 ns; the frame itself begins up to a tick and 4 cycles behind its edge. */
+  const IDLE_NS = 20_000 + 1250;
+  const JITTER = 300;
 
-  it('IDLE is set exactly one frame (10 bit times) after the end of the last stop bit', () => {
+  it('IDLE is set 10 bit times and 10 ticks after the end of the last stop bit', () => {
     const g = rig({ components: [gen(frames([0x61], 2000, 50 * US))], nets: [{ id: 'IN', pins: ['chip0.PD6', 'gen.out'] }], ctlr1: UE | RE | IDLEIE });
-    const deadline = stopEnd(50 * US) + 20_000; // + 10 bit times
+    const deadline = stopEnd(50 * US) + IDLE_NS;
     g.run(deadline - g.board.timeNs - 1000);
     g.r(DATAR); // RXNE is not IDLE
     expect(g.sr() & IDLE).toBe(0);
-    g.run(1000 - 1);
-    expect(g.sr() & IDLE).toBe(0); // one nanosecond before the deadline
-    g.run(2);
+    g.run(1000);
+    expect(g.sr() & IDLE).toBe(0);
+    g.run(JITTER);
     expect(g.sr() & IDLE).toBe(IDLE);
     g.m.bus.write(0xe000e104, 4, 1);
   });
@@ -358,7 +397,7 @@ describe('IDLE (TRM 12.10.1; ZADANI.md §13)', () => {
     const edges = frames([0x61, 0x62], 2000, 50 * US, { gapBits: 5 }); // the second frame starts 5 bit times after the first stop bit
     const g = rig({ components: [gen(edges)], nets: [{ id: 'IN', pins: ['chip0.PD6', 'gen.out'] }], ctlr1: UE | RE | IDLEIE });
     const stop2 = stopEnd(50 * US + 20_000 + 10_000); // second frame start = first start + 10 bits + 5 bits
-    g.run(stop2 + 19_000 - g.board.timeNs);
+    g.run(stop2 + 20_000 - g.board.timeNs);
     expect(g.sr() & IDLE).toBe(0); // no idle in the gap (only 5 bit times)
     g.run(2_000);
     expect(g.sr() & IDLE).toBe(IDLE);
@@ -377,13 +416,13 @@ describe('IDLE (TRM 12.10.1; ZADANI.md §13)', () => {
     expect(g.sr() & IDLE).toBe(0); // the line stays idle: no new IDLE without a frame
   });
 
-  it('with 9 data bits the idle window is 11 bit times', () => {
+  it('with 9 data bits the idle time is the same 10 bits (measured; TRM 12.2 gives the idle frame 11)', () => {
     const edges = frames([0x161 & 0xff], 2000, 50 * US, { bits: 9 });
     const g = rig({ components: [gen(edges)], nets: [{ id: 'IN', pins: ['chip0.PD6', 'gen.out'] }], ctlr1: UE | RE | M9 });
-    const deadline = 50 * US + 22_000 + 22_000; // frame 11 bits + idle 11 bits
-    g.run(deadline - g.board.timeNs - 1);
+    const deadline = 50 * US + 22_000 + IDLE_NS;
+    g.run(deadline - g.board.timeNs);
     expect(g.sr() & IDLE).toBe(0);
-    g.run(2);
+    g.run(JITTER);
     expect(g.sr() & IDLE).toBe(IDLE);
   });
 });
@@ -464,13 +503,14 @@ describe('sensitive input and lookahead (A-017, docs/USART.md)', () => {
     expect(nine.lookaheadNs).toBe(Math.floor((10 * 48 * 1e9) / 50_000_000));
   });
 
-  it('during a frame nothing can happen before its stop bit sample (notBeforeNs), afterwards at once', () => {
+  it('during a frame nothing can happen before the end of its word (notBeforeNs), afterwards at once', () => {
     const g = loop(UE | RE | RXNEIE, frames([0x42], 2000, 50 * US));
     g.run(55 * US);
     const e = si(g);
     expect(e).toHaveLength(1);
     expect(e[0]).toMatchObject({ lookaheadNs: 0 });
-    expect(e[0]!.notBeforeNs).toBe(Math.round(50 * US + 2000 * (9 + 10 / 16)));
+    expect(e[0]!.notBeforeNs).toBeGreaterThanOrEqual(50 * US + 2000 * 9);
+    expect(e[0]!.notBeforeNs).toBeLessThan(50 * US + 2000 * 9 + 300);
   });
 
   it('IDLEIE with an open idle window: the ABSENCE of an edge sets IDLE at the deadline (second entry)', () => {
@@ -478,7 +518,9 @@ describe('sensitive input and lookahead (A-017, docs/USART.md)', () => {
     g.run(80 * US);
     const e = si(g);
     const idle = e.find((x) => x.source === 'USART1.RX.IDLE')!;
-    expect(idle).toMatchObject({ lookaheadNs: 0, notBeforeNs: 50 * US + 40_000 });
+    expect(idle.lookaheadNs).toBe(0);
+    expect(idle.notBeforeNs).toBeGreaterThanOrEqual(50 * US + 41_250);
+    expect(idle.notBeforeNs).toBeLessThan(50 * US + 41_250 + 300);
   });
 
   it('IDLEIE without an armed window (no frame yet): like an idle receiver, an edge needs a frame first', () => {
@@ -498,7 +540,7 @@ describe('snapshots and registers in the middle of a frame', () => {
     const snap = structuredClone(a.m.saveState());
     const b = make();
     b.m.loadState(snap);
-    b.board.runUntilTime(58 * US);
+    b.board.runUntilTime(a.board.timeNs);
     a.run(200 * US);
     b.run(200 * US);
     expect(b.m.saveState()).toEqual(a.m.saveState());

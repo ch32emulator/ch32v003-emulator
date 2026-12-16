@@ -141,8 +141,9 @@
       "variant": "v003",
       "irq": {"GLOBAL": "USART1"},
       "clock": {"bus": "APB2", "bit": 14},
+      "reset": {"bus": "APB2", "bit": 14},
       "remap": [2, 21],
-      "pins": {"TX": ["PD5", "PD0", "PD6", "PC0"], "RX": ["PD6", "PD1", "PD5", "PC1"]},
+      "pins": {"TX": ["PD5", "PD0", "PD6", "PC0"], "RX": ["PD6", "PD1", "PD5", "PC1"], "CTS": ["PD3", "PC3", "PC6", "PC6"], "CK": ["PD4", "PD7", "PD7", "PC5"]},
       "dma": {"TX": 4, "RX": 5},
       "ref": "ch32v003hw.h:547; TRM chapter 12; remap TRM 7.3.2.1 USART1_RM, USART1_RM1; DMA TRM table 8-2; clock TRM 3.4.7"
     },
