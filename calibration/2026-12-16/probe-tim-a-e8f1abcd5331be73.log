@@ -1,0 +1,375 @@
+TIMPROBE uid=e8f1abcd5331be73
+TIMPROBE t1.cen.psc0 1,2,3,4,5,6,7,8
+TIMPROBE t1.cen.psc1 0,1,1,2,2,3,3,4
+TIMPROBE t1.cen.psc2 0,0,1,1,1,2,2,2
+TIMPROBE t1.cen.psc7 0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2
+TIMPROBE t1.resume.psc7.1 0,0,0,0,1,1,1,1,1,1,1,1
+TIMPROBE t1.resume.psc7.4 0,1,1,1,1,1,1,1,1,2,2,2
+TIMPROBE t1.resume.psc7.7 1,1,1,1,1,1,2,2,2,2,2,2
+TIMPROBE t1.resume.psc7-ug 0,0,0,0,0,0,0,1,1,1,1,1
+TIMPROBE t1.cnt-write.psc0 33,34,35,36,37
+TIMPROBE t1.cnt-write.psc7.1 32,32,32,32,33,33,33,33,33,33,33,33
+TIMPROBE t1.cnt-write.psc7.3 32,32,33,33,33,33,33,33,33,33,34,34
+TIMPROBE t1.cnt-write.psc7.5 33,33,33,33,33,33,33,33,34,34,34,34
+TIMPROBE t1.cnt-write.psc7.7 32,32,32,32,32,32,33,33,33,33,33,33
+TIMPROBE t1.psc-write 9,a,b,c,d,e,f,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5
+TIMPROBE t1.psc-write-ug 0,0,0,0,1,1,1,1,2,2,2,2,3,3
+TIMPROBE t1.arr.ahead 9,a,b,c,0,1,2,3,4,5,6,7
+TIMPROBE t1.arr.arpe 9,a,b,c,d,e,f,10,11,12,13,14,0,1,2,3,4,5,6,7,8,9,a,b,c,0,1,2,3,4,5,6,7,8,9,a,b,c,0,1,2,3,4,5
+TIMPROBE t1.arr.arpe-off 7,8,9,a,b,c,0,1,2,3,4,5,6,7,8,9
+TIMPROBE t1.arr.race b/1 c/1 0/1 1/1 2/1 3/1 2b/0 2c/0 2d/0 2e/0 2f/0 30/0 31/0 
+TIMPROBE t1.arr.below 0+1+
+TIMPROBE t1.arr.arpe-no-ug 1 1e
+TIMPROBE t1.arr0 0/0/1 5/0/1 0/0/11 5/0/11 0/0/21 5/0/21 0/0/61 5/0/61 0/0/81 5/0/81 
+TIMPROBE t1.arr0.then100 11
+TIMPROBE t1.arr0.flags 0,0,0,0,0,0
+TIMPROBE t1.up 1,2,3,4,5,0,1,2,3,4,5,0,1,2,3,4
+TIMPROBE t1.  flags 4,4,4,6,6,f,1f,1f,1f,1f
+TIMPROBE t1.  flags-later 0,9,1d,1d,1d,1f,1f,1f
+TIMPROBE t1.down 5,4,3,2,1,0,5,4,3,2,1,0,5,4,3,2
+TIMPROBE t1.  flags 5,1d,1d,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.  flags-later 0,0,5,1d,1d,1f,1f,1f
+TIMPROBE t1.center1 1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4
+TIMPROBE t1.  dir 00001111100000111110000011
+TIMPROBE t1.  flags 0,0,0,0,1,19,19,1b,1b,1b,1b,1b,1b,1b
+TIMPROBE t1.  flags-later 18,18,1a,1a,1b,1b,1b,1b,1b,1b,1b,1b,1b,1b
+TIMPROBE t1.center2 1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4
+TIMPROBE t1.  dir 00001111100000111110000011
+TIMPROBE t1.  flags 4,4,4,6,7,17,17,17,17,17,17,17,17,17
+TIMPROBE t1.  flags-later 10,10,10,10,11,15,15,15,17,17,17,17,17,17
+TIMPROBE t1.center3 1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4
+TIMPROBE t1.  dir 00001111100000111110000011
+TIMPROBE t1.  flags 4,4,4,6,7,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.  flags-later 18,18,1a,1a,1b,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.down.from3 2,1,0,5,4,3
+TIMPROBE t1.down.from8 7,6,5,4,3,2,1,0,5,4,3,2
+TIMPROBE t1.up.from5 0,1,2,3
+TIMPROBE t1.center.from5 6,7,8,9,a,b,c,d,e
+TIMPROBE t1.center.from8 9,a,b,c,d,e,f,10,11
+TIMPROBE t1.center.from8-flags 0,0,0,0,0,0,0,0,0
+TIMPROBE t1.center.dir-set 4,5,4,3,2,1,0,1,2
+TIMPROBE t1.center.dir-set-dir 011111000
+TIMPROBE t1.dir-write 54321098
+TIMPROBE t1.dir-write dir 11111111
+TIMPROBE t1.dir-clear 56789012
+TIMPROBE t1.dir-clear dir 00000000
+TIMPROBE t1.to-center 78901234
+TIMPROBE t1.to-center dir 00000000
+TIMPROBE t1.center-up-to-edge 78987654
+TIMPROBE t1.center-up-to-edge dir 00111111
+TIMPROBE t1.center-down-to-edge 21012345
+TIMPROBE t1.center-down-to-edge dir 11000000
+TIMPROBE t1.center-down-dir0 21012345
+TIMPROBE t1.center-down-dir0 dir 11000000
+TIMPROBE t1.cms-write 1 0/1 1/31 21 1/31 1/11 
+TIMPROBE t1.ug.stopped 32/1/0 32/0/4 32/0/2 32/1/10 32/0/12 32/1/20 32/1/8 32/0/c 
+TIMPROBE t1.ug.running 4/1/1 4/0/5 4/0/3 fefc/1/11 fefc/0/13 4/1/21 0/1/8 0/0/c 
+TIMPROBE t1.ug.running-cnt 0,1,2,3,4
+TIMPROBE t1.ug.running-flags 1,1,1,1,1
+TIMPROBE t1.ug.stopped-cnt 32,32,32,32,32
+TIMPROBE t1.ug.stopped-flags 1,1,1,1,1
+TIMPROBE t1.ug.stopped-then-run 33,34,35,36,37
+TIMPROBE t1.ug.running-match 1,3,3,3,3
+TIMPROBE t1.ug.center-down 0,1,2,3,4,5,4,3
+TIMPROBE t1.ug.center-down-dir 00000111
+TIMPROBE t1.udis 1,2,3,4,5,0,1,2,3
+TIMPROBE t1.udis-flags 0,0,0,0,0,0,1e,1e,1e
+TIMPROBE t1.udis.psc-write 3,4,5,0,1,2,3,4,5,0
+TIMPROBE t1.opm0 1,2,3,4,5,0,0,0,0,0,0,0,0,0
+TIMPROBE t1.  cen 11111000000000
+TIMPROBE t1.  flags 0,0,0,0,0,1,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.opm1 5,5,5,5,5,5,5,5,5,5,5,5,5,5
+TIMPROBE t1.  cen 00000000000000
+TIMPROBE t1.  flags 1,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.opm2 1,2,3,4,5,5,5,5,5,5,5,5,5,5
+TIMPROBE t1.  cen 11110000000000
+TIMPROBE t1.  flags 0,0,0,0,1,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.opm3 1,2,3,4,5,0,1,2,3,4,5,0,1,2
+TIMPROBE t1.  cen 11111111111111
+TIMPROBE t1.  flags 0,0,0,0,0,0,1e,1e,1e,1e,1e,1e,1e,1e
+TIMPROBE t1.opm4 1,2,3,4,5,0,0,0,0,0,0,0,0,0
+TIMPROBE t1.  cen 11111000000000
+TIMPROBE t1.  flags 0,0,0,0,0,1,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt2 0,0,0,0,1e,1e,1e,1e,1e,1e,1e,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt2-later 1e,1e,1e,1e,1e,1e,1e,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt2-no-ug 0,0,0,1,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt2-no-ug-later 1e,1e,1e,1e,1e,1e,1e,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt3.write1 1e,1e,1e,1e,1e,1e,1e,1e,1e,1e,1e,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt0.center 0,0,1,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt1.center 0,0,0,1e,1e,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt1.center-later 0,0,0,1e,1e,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt2.center 0,0,0,1e,1e,1e,1e,1e,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt2.center-later 0,1,1,1,1,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t1.rpt1.opm 11111110000000
+TIMPROBE t1.rpt2.ug 1f,1f,1f,1f
+TIMPROBE t1.regs.reset 0 0 0 0 0 0 0 0 0 0 0 ffff 0 0 0 0 0 0 0 0 
+TIMPROBE t1.regs.ones f3ff 7ffd fff7 7fff 0 0 ffff ffff 3fff ffff ffff ffff ff ffff ffff ffff ffff ffff 1f1f f3ff 
+TIMPROBE t1.regs.byte 7878/1212/5555/55/55/2143 7878/1212/5555/55/55/2143 7878/1212/5555/55/55/2143 7878/1212/5555/55/55/2143 
+TIMPROBE t1.clock-off 77 77 1234 55 11
+TIMPROBE t1.ccr-read 1f>1f 1f>1f 1f>1f 1f>1f 
+TIMPROBE t1.ccr-read.capture 202>200 202>200 202>200 202>200 
+TIMPROBE t1.intfr-write 0 5f 5f 5d 5c 0
+TIMPROBE t1.clear-race 31f1f1f1f1c000000
+TIMPROBE t1.irq.enable-first 30000 00300 03000 00300 00030 00030 
+TIMPROBE t1.irq.flag-first 30000 00300 03000 00300 00030 00030 
+TIMPROBE t1.irq.withdrawn 10000 10000 30000 
+TIMPROBE t1.irq.latency 13 3 16 7 23 15 7 27 
+TIMPROBE t1.pin.up 111111
+TIMPROBE t1.pin.down 000000
+TIMPROBE t1.pwm.cnt 1,2,3,4,5,0,1,2,3,4,5,0,1,2
+TIMPROBE t1.pwm.pin 11100011100011
+TIMPROBE t1.pwm.flags 0,0,0,2,2,3,1f,1f,1f
+TIMPROBE t1.pwm.psc1-cnt 0,1,1,2,2,3,3,4,4,5,5,0,0,1,1,2,2,3
+TIMPROBE t1.pwm.psc1-pin 111111000000111111
+TIMPROBE t1.pwm.psc1-flags 0,0,0,0,0,0,2,2,2,2,2,3,1f,1f
+TIMPROBE t1.pwm.up10 000000000000000
+TIMPROBE t1.pwm.up11 100000100000100
+TIMPROBE t1.pwm.up14 111100111100111
+TIMPROBE t1.pwm.up15 111110111110111
+TIMPROBE t1.pwm.up16 111111111111111
+TIMPROBE t1.pwm2.up 000111000111000
+TIMPROBE t1.pwm2.down 011000011000011
+TIMPROBE t1.write.mode0 00000000
+TIMPROBE t1.write.polarity0 111111
+TIMPROBE t1.write.ccr0 00000000
+TIMPROBE t1.write.cnt0 00000000
+TIMPROBE t1.write.mode1 00000000
+TIMPROBE t1.write.polarity1 111111
+TIMPROBE t1.write.ccr1 11111111
+TIMPROBE t1.write.cnt1 11111111
+TIMPROBE t1.write.mode2 00111111
+TIMPROBE t1.write.polarity2 111111
+TIMPROBE t1.write.ccr2 00111111
+TIMPROBE t1.write.cnt2 01000000
+TIMPROBE t1.pwm.ccr-behind 110000000110000000000000011000
+TIMPROBE t1.pwm.ccr-preload 1111100001100000000000000110000000000000
+TIMPROBE t1.ccr-race 222220000000
+TIMPROBE t1.static.pwm0 0 0 0 0 0 0 0 0 1 
+TIMPROBE t1.static.preload0 0 50 0 0 
+TIMPROBE t1.static.at-match0 0 0 0 0 0 0 
+TIMPROBE t1.static.cc1g0 0 0 0 0 0 0 0 0 0 
+TIMPROBE t1.static.pwm1 1 1 1 1 1 1 1 1 0 
+TIMPROBE t1.static.preload1 1 01 1 1 
+TIMPROBE t1.static.at-match1 1 1 1 1 1 1 
+TIMPROBE t1.static.cc1g1 0 0 0 1 1 1 0 0 0 
+TIMPROBE t1.match.mode1 000111111111111111111111
+TIMPROBE t1.match.mode2 000000000000000000000000
+TIMPROBE t1.match.mode3 000111111110000000011111
+TIMPROBE t1.match.opm3 00011111000000
+TIMPROBE t1.match.opm1 00011111000000
+TIMPROBE t1.match.stop1 111111
+TIMPROBE t1.match.stop3 111111
+TIMPROBE t1.match.down3 000001111111100000000111
+TIMPROBE t1.match.over3 000000000000000000000000
+TIMPROBE t1.match.center1-3 000111100000011110000001
+TIMPROBE t1.match.center2-3 000111100000011110000001
+TIMPROBE t1.match.center2-3top 000001111111111000000000
+TIMPROBE t1.modes 4:0 0*0*0:0 0*0*1:0 0*0*2:0 0*0*3:0 0*0*5:0 1*1*0:1 1*1*3:1 0*0*2:0 0*0*1:0 0*0*4:0 0*0*6:0 1*1*0:1 1*1*7:1 0*0*0:0 0*0*
+TIMPROBE t1.modes.off-toggle 0*0*0 
+TIMPROBE t1.etr-clear.pwm 100111 1
+TIMPROBE t1.etr-clear.off 111111 1
+TIMPROBE t1.etr-clear.forced 111111 1
+TIMPROBE t1.etr-clear.etp 000000 1
+TIMPROBE t1.etr-clear.run 000000000000000000000111111111111111
+TIMPROBE t1.etr-clear.run-psc3 000000000000000000000000
+TIMPROBE t1.fast-enable.off 000000111100000000
+TIMPROBE t1.fast-enable.on 000111111100000000
+TIMPROBE t1.ccds0 1 1 1 0 8 
+TIMPROBE t1.ccds1 1 1 0 1 0 
+TIMPROBE t1.burst.cpu 222 ffff 222 222 20d
+TIMPROBE t1.burst.write3 101 102 103 ffff 5
+TIMPROBE t1.burst.write3x2 104 105 106 ffff 2
+TIMPROBE t1.burst.write-short 101 102 ffff ffff 0
+TIMPROBE t1.burst.write1 ffff 101 ffff ffff 7
+TIMPROBE t1.burst.read 11 22 33 0 0 5
+TIMPROBE t1.dma.latency 3 3 3 3 4 4 4 4 
+TIMPROBE t2.cen.psc0 1,2,3,4,5,6,7,8
+TIMPROBE t2.cen.psc1 0,1,1,2,2,3,3,4
+TIMPROBE t2.cen.psc2 0,0,1,1,1,2,2,2
+TIMPROBE t2.cen.psc7 0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2
+TIMPROBE t2.resume.psc7.1 0,0,0,0,1,1,1,1,1,1,1,1
+TIMPROBE t2.resume.psc7.4 0,1,1,1,1,1,1,1,1,2,2,2
+TIMPROBE t2.resume.psc7.7 1,1,1,1,1,1,2,2,2,2,2,2
+TIMPROBE t2.resume.psc7-ug 0,0,0,0,0,0,0,1,1,1,1,1
+TIMPROBE t2.cnt-write.psc0 33,34,35,36,37
+TIMPROBE t2.cnt-write.psc7.1 32,32,32,32,33,33,33,33,33,33,33,33
+TIMPROBE t2.cnt-write.psc7.3 32,32,33,33,33,33,33,33,33,33,34,34
+TIMPROBE t2.cnt-write.psc7.5 33,33,33,33,33,33,33,33,34,34,34,34
+TIMPROBE t2.cnt-write.psc7.7 32,32,32,32,32,32,33,33,33,33,33,33
+TIMPROBE t2.psc-write 9,a,b,c,d,e,f,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5
+TIMPROBE t2.psc-write-ug 0,0,0,0,1,1,1,1,2,2,2,2,3,3
+TIMPROBE t2.arr.ahead 9,a,b,c,0,1,2,3,4,5,6,7
+TIMPROBE t2.arr.arpe 9,a,b,c,d,e,f,10,11,12,13,14,0,1,2,3,4,5,6,7,8,9,a,b,c,0,1,2,3,4,5,6,7,8,9,a,b,c,0,1,2,3,4,5
+TIMPROBE t2.arr.arpe-off 7,8,9,a,b,c,0,1,2,3,4,5,6,7,8,9
+TIMPROBE t2.arr.race b/1 c/1 0/1 1/1 2/1 3/1 2b/0 2c/0 2d/0 2e/0 2f/0 30/0 31/0 
+TIMPROBE t2.arr.below 0+1+
+TIMPROBE t2.arr.arpe-no-ug 1 1e
+TIMPROBE t2.arr0 0/0/1 5/0/1 0/0/11 5/0/11 0/0/21 5/0/21 0/0/61 5/0/61 0/0/81 5/0/81 
+TIMPROBE t2.arr0.then100 11
+TIMPROBE t2.arr0.flags 0,0,0,0,0,0
+TIMPROBE t2.up 1,2,3,4,5,0,1,2,3,4,5,0,1,2,3,4
+TIMPROBE t2.  flags 4,4,4,6,6,f,1f,1f,1f,1f
+TIMPROBE t2.  flags-later 0,9,1d,1d,1d,1f,1f,1f
+TIMPROBE t2.down 5,4,3,2,1,0,5,4,3,2,1,0,5,4,3,2
+TIMPROBE t2.  flags 5,1d,1d,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t2.  flags-later 0,0,5,1d,1d,1f,1f,1f
+TIMPROBE t2.center1 1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4
+TIMPROBE t2.  dir 00001111100000111110000011
+TIMPROBE t2.  flags 0,0,0,0,1,19,19,1b,1b,1b,1b,1b,1b,1b
+TIMPROBE t2.  flags-later 18,18,1a,1a,1b,1b,1b,1b,1b,1b,1b,1b,1b,1b
+TIMPROBE t2.center2 1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4
+TIMPROBE t2.  dir 00001111100000111110000011
+TIMPROBE t2.  flags 4,4,4,6,7,17,17,17,17,17,17,17,17,17
+TIMPROBE t2.  flags-later 10,10,10,10,11,15,15,15,17,17,17,17,17,17
+TIMPROBE t2.center3 1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4,3,2,1,0,1,2,3,4,5,4
+TIMPROBE t2.  dir 00001111100000111110000011
+TIMPROBE t2.  flags 4,4,4,6,7,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t2.  flags-later 18,18,1a,1a,1b,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t2.down.from3 2,1,0,5,4,3
+TIMPROBE t2.down.from8 7,6,5,4,3,2,1,0,5,4,3,2
+TIMPROBE t2.up.from5 0,1,2,3
+TIMPROBE t2.center.from5 6,7,8,9,a,b,c,d,e
+TIMPROBE t2.center.from8 9,a,b,c,d,e,f,10,11
+TIMPROBE t2.center.from8-flags 0,0,0,0,0,0,0,0,0
+TIMPROBE t2.center.dir-set 4,5,4,3,2,1,0,1,2
+TIMPROBE t2.center.dir-set-dir 011111000
+TIMPROBE t2.dir-write 54321098
+TIMPROBE t2.dir-write dir 11111111
+TIMPROBE t2.dir-clear 56789012
+TIMPROBE t2.dir-clear dir 00000000
+TIMPROBE t2.to-center 78901234
+TIMPROBE t2.to-center dir 00000000
+TIMPROBE t2.center-up-to-edge 78987654
+TIMPROBE t2.center-up-to-edge dir 00111111
+TIMPROBE t2.center-down-to-edge 21012345
+TIMPROBE t2.center-down-to-edge dir 11000000
+TIMPROBE t2.center-down-dir0 21012345
+TIMPROBE t2.center-down-dir0 dir 11000000
+TIMPROBE t2.cms-write 1 0/1 1/31 21 1/31 1/11 
+TIMPROBE t2.ug.stopped 32/1/0 32/0/4 32/0/2 32/1/10 32/0/12 32/1/20 32/1/8 32/0/c 
+TIMPROBE t2.ug.running 4/1/1 4/0/5 4/0/3 fefc/1/11 fefc/0/13 4/1/21 0/1/8 0/0/c 
+TIMPROBE t2.ug.running-cnt 0,1,2,3,4
+TIMPROBE t2.ug.running-flags 1,1,1,1,1
+TIMPROBE t2.ug.stopped-cnt 32,32,32,32,32
+TIMPROBE t2.ug.stopped-flags 1,1,1,1,1
+TIMPROBE t2.ug.stopped-then-run 33,34,35,36,37
+TIMPROBE t2.ug.running-match 1,3,3,3,3
+TIMPROBE t2.ug.center-down 0,1,2,3,4,5,4,3
+TIMPROBE t2.ug.center-down-dir 00000111
+TIMPROBE t2.udis 1,2,3,4,5,0,1,2,3
+TIMPROBE t2.udis-flags 0,0,0,0,0,0,1e,1e,1e
+TIMPROBE t2.udis.psc-write 3,4,5,0,1,2,3,4,5,0
+TIMPROBE t2.opm0 1,2,3,4,5,0,0,0,0,0,0,0,0,0
+TIMPROBE t2.  cen 11111000000000
+TIMPROBE t2.  flags 0,0,0,0,0,1,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t2.opm1 5,5,5,5,5,5,5,5,5,5,5,5,5,5
+TIMPROBE t2.  cen 00000000000000
+TIMPROBE t2.  flags 1,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t2.opm2 1,2,3,4,5,5,5,5,5,5,5,5,5,5
+TIMPROBE t2.  cen 11110000000000
+TIMPROBE t2.  flags 0,0,0,0,1,1f,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t2.opm3 1,2,3,4,5,0,1,2,3,4,5,0,1,2
+TIMPROBE t2.  cen 11111111111111
+TIMPROBE t2.  flags 0,0,0,0,0,0,1e,1e,1e,1e,1e,1e,1e,1e
+TIMPROBE t2.opm4 1,2,3,4,5,0,0,0,0,0,0,0,0,0
+TIMPROBE t2.  cen 11111000000000
+TIMPROBE t2.  flags 0,0,0,0,0,1,1f,1f,1f,1f,1f,1f,1f,1f
+TIMPROBE t2.regs.reset 0 0 0 0 0 0 0 0 0 0 0 ffff 0 0 0 0 0 0 0 0 
+TIMPROBE t2.regs.ones d3ff f8 fff7 5f5f 0 0 ffff ffff 3333 ffff ffff ffff 0 ffff ffff ffff ffff 0 1f1f d3ff 
+TIMPROBE t2.regs.byte 7878/1212/5555/55/55/2143 7878/1212/5555/55/55/2143 7878/1212/5555/55/55/2143 7878/1212/5555/55/55/2143 
+TIMPROBE t2.clock-off 77 77 1234 55 11
+TIMPROBE t2.ccr-read 1f>1f 1f>1f 1f>1f 1f>1f 
+TIMPROBE t2.ccr-read.capture 202>200 202>200 202>200 202>200 
+TIMPROBE t2.intfr-write 0 5f 5f 5d 5c 0
+TIMPROBE t2.clear-race 31f1f1f1f1c000000
+TIMPROBE t2.irq.enable-first 00003 00003 00000 00000 00003 00003 
+TIMPROBE t2.irq.flag-first 00003 00003 00000 00000 00003 00003 
+TIMPROBE t2.irq.withdrawn 00001 00001 00003 
+TIMPROBE t2.irq.latency 16 6 19 10 1 18 10 2 
+TIMPROBE t2.pin.up 111111
+TIMPROBE t2.pin.down 000000
+TIMPROBE t2.pwm.cnt 1,2,3,4,5,0,1,2,3,4,5,0,1,2
+TIMPROBE t2.pwm.pin 11100011100011
+TIMPROBE t2.pwm.flags 0,0,0,2,2,3,1f,1f,1f
+TIMPROBE t2.pwm.psc1-cnt 0,1,1,2,2,3,3,4,4,5,5,0,0,1,1,2,2,3
+TIMPROBE t2.pwm.psc1-pin 111111000000111111
+TIMPROBE t2.pwm.psc1-flags 0,0,0,0,0,0,2,2,2,2,2,3,1f,1f
+TIMPROBE t2.pwm.up10 000000000000000
+TIMPROBE t2.pwm.up11 100000100000100
+TIMPROBE t2.pwm.up14 111100111100111
+TIMPROBE t2.pwm.up15 111110111110111
+TIMPROBE t2.pwm.up16 111111111111111
+TIMPROBE t2.pwm.down10 100000100000100
+TIMPROBE t2.pwm.down11 100001100001100
+TIMPROBE t2.pwm.down14 101111101111101
+TIMPROBE t2.pwm.down15 111111111111111
+TIMPROBE t2.pwm.down16 111111111111111
+TIMPROBE t2.pwm.center110 000000000000000000000000
+TIMPROBE t2.pwm.center111 100000000110000000011000
+TIMPROBE t2.pwm.center114 111100111111110011111111
+TIMPROBE t2.pwm.center115 111111111111111111111111
+TIMPROBE t2.pwm.center116 111111111111111111111111
+TIMPROBE t2.pwm.center210 000000000000000000000000
+TIMPROBE t2.pwm.center211 100000000110000000011000
+TIMPROBE t2.pwm.center214 111100111111110011111111
+TIMPROBE t2.pwm.center215 111111111111111111111111
+TIMPROBE t2.pwm.center216 111111111111111111111111
+TIMPROBE t2.pwm2.up 000111000111000
+TIMPROBE t2.pwm2.down 011000011000011
+TIMPROBE t2.write.mode0 00000000
+TIMPROBE t2.write.polarity0 111111
+TIMPROBE t2.write.ccr0 00000000
+TIMPROBE t2.write.cnt0 00000000
+TIMPROBE t2.write.mode1 00000000
+TIMPROBE t2.write.polarity1 111111
+TIMPROBE t2.write.ccr1 11111111
+TIMPROBE t2.write.cnt1 11111111
+TIMPROBE t2.write.mode2 01111111
+TIMPROBE t2.write.polarity2 111111
+TIMPROBE t2.write.ccr2 00111111
+TIMPROBE t2.write.cnt2 01000000
+TIMPROBE t2.pwm.ccr-behind 110000000110000000000000011000
+TIMPROBE t2.pwm.ccr-preload 1111100001100000000000000110000000000000
+TIMPROBE t2.ccr-race 222220000000
+TIMPROBE t2.static.pwm0 0 0 0 0 0 0 0 0 1 
+TIMPROBE t2.static.preload0 0 50 0 0 
+TIMPROBE t2.static.at-match0 0 0 0 0 0 0 
+TIMPROBE t2.static.cc1g0 0 0 0 0 0 0 0 0 0 
+TIMPROBE t2.static.pwm1 1 1 1 1 1 1 1 1 0 
+TIMPROBE t2.static.preload1 1 01 1 1 
+TIMPROBE t2.static.at-match1 1 1 1 1 1 1 
+TIMPROBE t2.static.cc1g1 0 0 0 1 1 1 0 0 0 
+TIMPROBE t2.match.mode1 000111111111111111111111
+TIMPROBE t2.match.mode2 000000000000000000000000
+TIMPROBE t2.match.mode3 000111111110000000011111
+TIMPROBE t2.match.opm3 00011111000000
+TIMPROBE t2.match.opm1 00011111000000
+TIMPROBE t2.match.stop1 111111
+TIMPROBE t2.match.stop3 111111
+TIMPROBE t2.match.down3 000001111111100000000111
+TIMPROBE t2.match.over3 000000000000000000000000
+TIMPROBE t2.match.center1-3 000111100000011110000001
+TIMPROBE t2.match.center2-3 000111100000011110000001
+TIMPROBE t2.match.center2-3top 000001111111111000000000
+TIMPROBE t2.modes 4:0 0*0*0:0 0*0*1:0 0*0*2:0 0*0*3:0 0*0*5:0 1*1*0:1 1*1*3:1 0*0*2:0 0*0*1:0 0*0*4:0 0*0*6:0 1*1*0:1 1*1*7:1 0*0*0:0 0*0*
+TIMPROBE t2.modes.off-toggle 0*0*0 
+TIMPROBE t2.etr-clear.pwm 100111 1
+TIMPROBE t2.etr-clear.off 111111 1
+TIMPROBE t2.etr-clear.forced 111111 1
+TIMPROBE t2.etr-clear.etp 000000 1
+TIMPROBE t2.etr-clear.run 000000000000000000000111111111111111
+TIMPROBE t2.etr-clear.run-psc3 000000000000000000000000
+TIMPROBE t2.fast-enable.off 000000111100000000
+TIMPROBE t2.fast-enable.on 000111111100000000
+TIMPROBE t2.ccds0 1 1 1 0 8 
+TIMPROBE t2.ccds1 1 1 0 1 0 
+TIMPROBE t2.burst.cpu 222 ffff 222 222 20d
+TIMPROBE t2.burst.write3 101 102 103 ffff 5
+TIMPROBE t2.burst.write3x2 104 105 106 ffff 2
+TIMPROBE t2.burst.write-short 101 102 ffff ffff 0
+TIMPROBE t2.burst.write1 ffff 101 ffff ffff 7
+TIMPROBE t2.burst.read 11 22 33 0 0 5
+TIMPROBE t2.dma.latency 3 3 3 3 4 4 4 4 
+TIMPROBE off-pins.gpio zzzzzzzz0
+TIMPROBE off-pins zzzzzzzz0 000000zz0 000000zz0 000000zz0 000000zz0 000000zz0 000z00zz0 111100111 zz00zzz11 zz00zzz00 zz00zzz00 
+TIMPROBE.END

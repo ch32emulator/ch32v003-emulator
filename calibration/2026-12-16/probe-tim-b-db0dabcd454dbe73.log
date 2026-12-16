@@ -1,0 +1,245 @@
+TIMPROBE uid=db0dabcd454dbe73
+TIMPROBE t1.deadtime.ckd 0 0/0 2/2 2/2 3/3 63/63 127/127 128/128 130/130 254/254 256/256 264/264 504/504 512/512 528/528 1008/1008 
+TIMPROBE t1.deadtime.ckd 1 0/0 2/2 4/4 6/6 126/126 254/254 256/256 260/260 508/508 512/512 528/528 1008/1008 1024/1024 1056/1056 2016/2016 
+TIMPROBE t1.deadtime.ckd 2 0/0 4/4 8/8 12/12 252/252 508/508 512/512 520/520 1016/1016 1024/1024 1056/1056 2016/2016 2048/2048 2112/2112 4032/4032 
+TIMPROBE t1.deadtime.ckd 3 0/0 2/2 2/2 3/3 63/63 127/127 128/128 130/130 254/254 256/256 264/264 504/504 512/512 528/528 1008/1008 
+TIMPROBE t1.deadtime.single 4500 4500 61036 0 90 10 110
+TIMPROBE t1.pins.dt 0 5 444441111111444441111111
+TIMPROBE t1.pins.dt 1 5 004440011111004440011111
+TIMPROBE t1.pins.dt 2 5 004440011111004440011111
+TIMPROBE t1.pins.dt 4 5 000040000111000040000111
+TIMPROBE t1.pins.dt 0 1 444440000000444440000000
+TIMPROBE t1.pins.dt 0 4 111110000000111110000000
+TIMPROBE t1.out moe0 ossi0 ossr0 pol0 0000101001010000 0000101001010000 0000101001010000 0000101001010000 
+TIMPROBE t1.out moe0 ossi0 ossr1 pol0 0000101001010000 0000101001010000 0000101001010000 0000101001010000 
+TIMPROBE t1.out moe0 ossi1 ossr0 pol0 0000101001010000 0000101001010000 0000101001010000 0000101001010000 
+TIMPROBE t1.out moe0 ossi1 ossr1 pol0 0000101001010000 0000101001010000 0000101001010000 0000101001010000 
+TIMPROBE t1.out moe1 ossi0 ossr0 pol0 0000000000000000 0010001000100010 0001000100010001 0110011001100110 
+TIMPROBE t1.out moe1 ossi0 ossr1 pol0 0000000000000000 0010001000100010 0001000100010001 0110011001100110 
+TIMPROBE t1.out moe1 ossi1 ossr0 pol0 0000000000000000 0010001000100010 0001000100010001 0110011001100110 
+TIMPROBE t1.out moe1 ossi1 ossr1 pol0 0000000000000000 0010001000100010 0001000100010001 0110011001100110 
+TIMPROBE t1.out moe0 ossi0 ossr0 pol1 0000 0000 0000 0000 
+TIMPROBE t1.out moe0 ossi0 ossr1 pol1 0000 0000 0000 0000 
+TIMPROBE t1.out moe0 ossi1 ossr0 pol1 0000 0000 0000 0000 
+TIMPROBE t1.out moe0 ossi1 ossr1 pol1 0000 0000 0000 0000 
+TIMPROBE t1.out moe1 ossi0 ossr0 pol1 0000 1000 0001 1100 
+TIMPROBE t1.out moe1 ossi0 ossr1 pol1 1010 1000 1011 1100 
+TIMPROBE t1.out moe1 ossi1 ossr0 pol1 0000 1000 0001 1100 
+TIMPROBE t1.out moe1 ossi1 ossr1 pol1 1010 1000 1011 1100 
+TIMPROBE t1.out moe0 ossi0 ossr0 pol2 0000 0000 0000 0000 
+TIMPROBE t1.out moe0 ossi0 ossr1 pol2 0000 0000 0000 0000 
+TIMPROBE t1.out moe0 ossi1 ossr0 pol2 0000 0000 0000 0000 
+TIMPROBE t1.out moe0 ossi1 ossr1 pol2 0000 0000 0000 0000 
+TIMPROBE t1.out moe1 ossi0 ossr0 pol2 0000 0010 0100 0011 
+TIMPROBE t1.out moe1 ossi0 ossr1 pol2 0101 0111 0100 0011 
+TIMPROBE t1.out moe1 ossi1 ossr0 pol2 0000 0010 0100 0011 
+TIMPROBE t1.out moe1 ossi1 ossr1 pol2 0101 0111 0100 0011 
+TIMPROBE t1.out moe0 ossi0 ossr0 pol3 1111 1111 1111 1111 
+TIMPROBE t1.out moe0 ossi0 ossr1 pol3 1111 1111 1111 1111 
+TIMPROBE t1.out moe0 ossi1 ossr0 pol3 1111 1111 1111 1111 
+TIMPROBE t1.out moe0 ossi1 ossr1 pol3 1111 1111 1111 1111 
+TIMPROBE t1.out moe1 ossi0 ossr0 pol3 0000 1000 0100 1001 
+TIMPROBE t1.out moe1 ossi0 ossr1 pol3 1111 1101 1110 1001 
+TIMPROBE t1.out moe1 ossi1 ossr0 pol3 0000 1000 0100 1001 
+TIMPROBE t1.out moe1 ossi1 ossr1 pol3 1111 1101 1110 1001 
+TIMPROBE t1.aoe 000 000 101 000 101 000 
+TIMPROBE t1.break.high 000 101 010 010 010 010 010 000 101 
+TIMPROBE t1.break.low 000 101 010 010 010 010 010 000 101 
+TIMPROBE t1.break.aoe 101 010 010 010 010 111 
+TIMPROBE t1.break.bke 101 010 010 010 
+TIMPROBE t1.break.bg 101 010 101 
+TIMPROBE t1.break.bg-moe 000000
+TIMPROBE t1.break.bg-bif 111111
+TIMPROBE t1.break.bg-pin 000000
+TIMPROBE t1.break.bkp-moe 0000000000
+TIMPROBE t1.break.bkp-bif 1111111111
+TIMPROBE t1.break.bkp-pin 0000000000
+TIMPROBE t1.moe-pin 111111
+TIMPROBE t1.aoe-moe 000000111111
+TIMPROBE t1.com 000 001 000 50 010 010 010 010 010 010 011 100 3003 101 100 100 
+TIMPROBE t1.com.ccus 000 001 000 50 010 010 011 011 011 011 011 100 3003 101 100 100 
+TIMPROBE t1.lock 0 5 fcaa 7f10 3fff 6868/ffff 0 0
+TIMPROBE t1.lock 1 105 8d05 10 3fff 6868/ffff 105 105
+TIMPROBE t1.lock 2 205 8205 10 1555 6868/ffff 205 205
+TIMPROBE t1.lock 3 305 8305 10 1555 0/ffff 305 305
+TIMPROBE t1.capture.own-output 1:3 1:0 3:9 3:2 7:~ 7:~ 
+TIMPROBE t1.capture.gpio 4 4 4 2 2 2 3 3 3 3 4 
+TIMPROBE t1.capture.flag 0002222222
+TIMPROBE t1.capture.value ffff,ffff,ffff,9,9,9,9,9,9,9
+TIMPROBE t1.icpsc 0a *1*2*3*4*5*6*7*8*9*10
+TIMPROBE t1.icpsc 1a .*2.*4.*6.*8.*10
+TIMPROBE t1.icpsc 2a ...*4...*8..
+TIMPROBE t1.icpsc 2b ....*5...*9.
+TIMPROBE t1.icpsc 2c ...*4...*8..
+TIMPROBE t1.icpsc 2d .-..*4...*8..
+TIMPROBE t1.icpsc 3a .......*8..
+TIMPROBE t1.edges r- -f r- -f 202 200 202 200 0
+TIMPROBE t1.edges.config 000
+TIMPROBE t1.capture.cc1g 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 
+TIMPROBE t1.capture.cc1g-at-once ffff/0 44/0 44/0 44/0 44/0 44/0 
+TIMPROBE t1.capture.ext 0 ffff 22 22 22 24 25 26 28 61d
+TIMPROBE t1.capture.ext 1 ffff ffff ffff ffff ffff ffff ffff 28 61d
+TIMPROBE t1.capture.ext 2 ffff 22 22 22 24 25 26 28 61d
+TIMPROBE t1.capture.ext 3 ffff ffff ffff ffff ffff ffff ffff 28 61d
+TIMPROBE t1.ti1s *..... *.*.*. 
+TIMPROBE t1.encoder 1.pol0 0 .0+0.0+0-1.1-1.1 0 606
+TIMPROBE t1.encoder 1.pol1 0 .1-1.1-1+0.0+0.0 0 606
+TIMPROBE t1.encoder 1.pol2 0 .1-1.1-1+0.0+0.0 0 606
+TIMPROBE t1.encoder 1.pol3 0 .0+0.0+0-1.1-1.1 0 606
+TIMPROBE t1.encoder 2.pol0 0 +0.0+0.0.1-1.1-1 0 606
+TIMPROBE t1.encoder 2.pol1 0 -1.1-1.1.0+0.0+0 0 606
+TIMPROBE t1.encoder 2.pol2 0 -1.1-1.1.0+0.0+0 0 606
+TIMPROBE t1.encoder 2.pol3 0 +0.0+0.0.1-1.1-1 0 606
+TIMPROBE t1.encoder 3.pol0 0 +0+0+0+0-1-1-1-1 0 606
+TIMPROBE t1.encoder 3.pol1 0 -1-1-1-1+0+0+0+0 0 606
+TIMPROBE t1.encoder 3.pol2 0 -1-1-1-1+0+0+0+0 0 606
+TIMPROBE t1.encoder 3.pol3 0 +0+0+0+0-1-1-1-1 0 606
+TIMPROBE t1.encoder.config 4 4 0 4 
+TIMPROBE t1.encoder.ends 30u1230u3u2103u2
+TIMPROBE t1.encoder.psc1 2330u011003u32
+TIMPROBE t1.encoder.delay 6667777777
+TIMPROBE t1.clock.etr2 2233333333
+TIMPROBE t1.clock.etr1 2233333333
+TIMPROBE t1.clock.etr1-tif 0011111111
+TIMPROBE t1.clock.ti1fp1 2233333333
+TIMPROBE t1.clock.ti1f-ed 2233333333
+TIMPROBE t1.clock.ti2fp2 2233333333
+TIMPROBE t1.slave.reset-cnt 108
+TIMPROBE t1.slave.reset-cnt 106,107,0,1,2,3,4,5,6,7,8,9
+TIMPROBE t1.slave.reset-flags 0,0,41,41,41,41,41,41,41,41,41,41
+TIMPROBE t1.slave.reset-urs 0,0,40,40,40,40,40,40,40,40
+TIMPROBE t1.slave.reset-udis 0,0,40,40,40,40,40,40,40,40
+TIMPROBE t1.slave.gated-on 2,2,3,4,5,6,7,8,9,a,b,c
+TIMPROBE t1.slave.gated-on-tif 001111111111
+TIMPROBE t1.slave.gated-off 3,4,4,4,4,4,4,4,4,4
+TIMPROBE t1.slave.trigger-cnt 0,0,0,1,2,3,4,5,6,7,8,9
+TIMPROBE t1.slave.trigger-cen 001111111111
+TIMPROBE t1.slave.trigger-tif 001111111111
+TIMPROBE t1.slave.trigger-msm 0,0,0,0,0,0,1,2,3,4,5,6
+TIMPROBE t1.slave.reset-msm 106,107,108,109,10a,0,1,2,3,4,5,6
+TIMPROBE t1.slave.level r10 r10 r10 
+TIMPROBE t1.slave.reset 1/1 1/1 1/1 0/41 0/41 6/41 
+TIMPROBE t1.slave.gate-close s40 
+TIMPROBE t1.etr.count 0>4>17 0>4>17 0>2>9 0>1>5 0>1>3 0>0>2 
+TIMPROBE t1.itr 0 3 0 0 
+TIMPROBE t1.mms.clock 0/0/1 0/1/0 0/1/1 0/1/0 0/2/0 0/2/0 0/2/0 0/2/0 
+TIMPROBE t1.mms.gated 0/0/x 0/51/0 0/1/x 0/1/0 0/x/x 0/x/x 0/x/x 0/x/x 
+TIMPROBE t1.ms.master 1,2,3,4,5,0,1,2,3,4,5,0,1,2
+TIMPROBE t1.ms.enable-trigger 0,0,0,1,2,3,4,5,6,7,8,9,a,b
+TIMPROBE t1.ms.enable-trigger-msm 0,0,0,1,2,3,4,5,6,7,8,9,a,b
+TIMPROBE t1.ms.enable-trigger-smsm 0,0,0,0,0,0,1,2,3,4,5,6,7,8
+TIMPROBE t1.ms.enable-gated 0,0,1,2,3,4,5,6,7,8,9,a,b,c
+TIMPROBE t1.ms.update-clock 0,0,0,0,0,0,0,0,1,1,1,1,1,1,2,2
+TIMPROBE t1.ms.compare-clock 0,0,0,0,0,1,1,1,1,1,1,2,2,2,2,2
+TIMPROBE t1.ms.ref-clock 0,0,1,1,1,1,1,1,2,2,2,2,2,2,3,3
+TIMPROBE t1.ms.update-reset 3,4,5,6,7,8,9,a,0,1,2,3,4,5,0,1
+TIMPROBE t1.ms.ref-gated 0,0,0,0,0,1,2,3,3,3,3,4,5,6,6,6
+TIMPROBE t1.trc 6 77 77
+TIMPROBE t2.capture.own-output 1:3 1:0 3:9 3:2 7:~ 7:~ 
+TIMPROBE t2.capture.gpio 4 4 4 2 2 2 3 3 3 3 4 
+TIMPROBE t2.capture.flag 0002222222
+TIMPROBE t2.capture.value ffff,ffff,ffff,9,9,9,9,9,9,9
+TIMPROBE t2.icpsc 0a *1*2*3*4*5*6*7*8*9*10
+TIMPROBE t2.icpsc 1a .*2.*4.*6.*8.*10
+TIMPROBE t2.icpsc 2a ...*4...*8..
+TIMPROBE t2.icpsc 2b ....*5...*9.
+TIMPROBE t2.icpsc 2c ...*4...*8..
+TIMPROBE t2.icpsc 2d .-..*4...*8..
+TIMPROBE t2.icpsc 3a .......*8..
+TIMPROBE t2.edges r- -f r- -f 202 200 202 200 0
+TIMPROBE t2.edges.config 000
+TIMPROBE t2.capture.cc1g 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 2/202/44 
+TIMPROBE t2.capture.cc1g-at-once ffff/0 44/0 44/0 44/0 44/0 44/0 
+TIMPROBE t2.capture.ext 0 21 21 22 23 24 25 26 28 61d
+TIMPROBE t2.capture.ext 1 ffff ffff ffff ffff 24 ffff ffff 28 61d
+TIMPROBE t2.capture.ext 2 21 21 22 23 24 25 26 28 61d
+TIMPROBE t2.capture.ext 3 ffff ffff ffff ffff 24 ffff ffff 28 61d
+TIMPROBE t2.ti1s *..... *.*.*. 
+TIMPROBE t2.encoder 1.pol0 0 .0+0.0+0-1.1-1.1 0 606
+TIMPROBE t2.encoder 1.pol1 0 .1-1.1-1+0.0+0.0 0 606
+TIMPROBE t2.encoder 1.pol2 0 .1-1.1-1+0.0+0.0 0 606
+TIMPROBE t2.encoder 1.pol3 0 .0+0.0+0-1.1-1.1 0 606
+TIMPROBE t2.encoder 2.pol0 0 +0.0+0.0.1-1.1-1 0 606
+TIMPROBE t2.encoder 2.pol1 0 -1.1-1.1.0+0.0+0 0 606
+TIMPROBE t2.encoder 2.pol2 0 -1.1-1.1.0+0.0+0 0 606
+TIMPROBE t2.encoder 2.pol3 0 +0.0+0.0.1-1.1-1 0 606
+TIMPROBE t2.encoder 3.pol0 0 +0+0+0+0-1-1-1-1 0 606
+TIMPROBE t2.encoder 3.pol1 0 -1-1-1-1+0+0+0+0 0 606
+TIMPROBE t2.encoder 3.pol2 0 -1-1-1-1+0+0+0+0 0 606
+TIMPROBE t2.encoder 3.pol3 0 +0+0+0+0-1-1-1-1 0 606
+TIMPROBE t2.encoder.config 4 4 0 4 
+TIMPROBE t2.encoder.ends 30u1230u3u2103u2
+TIMPROBE t2.encoder.psc1 2330u011003u32
+TIMPROBE t2.encoder.delay 6667777777
+TIMPROBE t2.encoder.both 0 0 -1 -1 -1 
+TIMPROBE t2.clock.etr2 2233333333
+TIMPROBE t2.clock.etr1 2233333333
+TIMPROBE t2.clock.etr1-tif 0011111111
+TIMPROBE t2.clock.ti1fp1 2233333333
+TIMPROBE t2.clock.ti1f-ed 2233333333
+TIMPROBE t2.clock.ti2fp2 2233333333
+TIMPROBE t2.slave.reset-cnt 108
+TIMPROBE t2.slave.reset-cnt 106,107,0,1,2,3,4,5,6,7,8,9
+TIMPROBE t2.slave.reset-flags 0,0,41,41,41,41,41,41,41,41,41,41
+TIMPROBE t2.slave.reset-urs 0,0,40,40,40,40,40,40,40,40
+TIMPROBE t2.slave.reset-udis 0,0,40,40,40,40,40,40,40,40
+TIMPROBE t2.slave.gated-on 2,2,3,4,5,6,7,8,9,a,b,c
+TIMPROBE t2.slave.gated-on-tif 001111111111
+TIMPROBE t2.slave.gated-off 3,4,4,4,4,4,4,4,4,4
+TIMPROBE t2.slave.trigger-cnt 0,0,0,1,2,3,4,5,6,7,8,9
+TIMPROBE t2.slave.trigger-cen 001111111111
+TIMPROBE t2.slave.trigger-tif 001111111111
+TIMPROBE t2.slave.trigger-msm 0,0,0,0,0,0,1,2,3,4,5,6
+TIMPROBE t2.slave.reset-msm 106,107,108,109,10a,0,1,2,3,4,5,6
+TIMPROBE t2.slave.level r10 r10 r10 
+TIMPROBE t2.slave.reset 1/1 1/1 1/1 0/41 0/41 6/41 
+TIMPROBE t2.slave.gate-close s40 
+TIMPROBE t2.etr.count 0>4>17 0>4>17 0>2>9 0>1>5 0>1>3 0>0>2 
+TIMPROBE t2.itr 3 0 0 0 
+TIMPROBE t2.mms.clock 0/0/1 0/1/0 0/1/1 0/1/0 0/2/0 0/2/0 0/2/0 0/2/0 
+TIMPROBE t2.mms.gated 0/0/x 0/51/0 0/1/x 0/1/0 0/x/x 0/x/x 0/x/x 0/x/x 
+TIMPROBE t2.ms.master 1,2,3,4,5,0,1,2,3,4,5,0,1,2
+TIMPROBE t2.ms.enable-trigger 0,0,0,1,2,3,4,5,6,7,8,9,a,b
+TIMPROBE t2.ms.enable-trigger-msm 0,0,0,1,2,3,4,5,6,7,8,9,a,b
+TIMPROBE t2.ms.enable-trigger-smsm 0,0,0,0,0,0,1,2,3,4,5,6,7,8
+TIMPROBE t2.ms.enable-gated 0,0,1,2,3,4,5,6,7,8,9,a,b,c
+TIMPROBE t2.ms.update-clock 0,0,0,0,0,0,0,0,1,1,1,1,1,1,2,2
+TIMPROBE t2.ms.compare-clock 0,0,0,0,0,1,1,1,1,1,1,2,2,2,2,2
+TIMPROBE t2.ms.ref-clock 0,0,1,1,1,1,1,1,2,2,2,2,2,2,3,3
+TIMPROBE t2.ms.update-reset 3,4,5,6,7,8,9,a,0,1,2,3,4,5,0,1
+TIMPROBE t2.ms.ref-gated 0,0,0,0,0,1,2,3,3,3,3,4,5,6,6,6
+TIMPROBE t2.trc 6 77 77
+TIMPROBE filter 0.0 1 1 0 0
+TIMPROBE filter 0.1 2 2 1 1
+TIMPROBE filter 0.2 4 4 3 3
+TIMPROBE filter 0.3 8 8 7 7
+TIMPROBE filter 0.4 11 12 10 11
+TIMPROBE filter 0.5 15 16 14 15
+TIMPROBE filter 0.6 21 24 20 23
+TIMPROBE filter 0.7 29 32 28 31
+TIMPROBE filter 0.8 41 48 40 47
+TIMPROBE filter 0.9 57 64 56 63
+TIMPROBE filter 0.10 65 80 64 79
+TIMPROBE filter 0.11 81 96 80 95
+TIMPROBE filter 0.12 113 128 112 127
+TIMPROBE filter 0.13 129 160 128 159
+TIMPROBE filter 0.14 161 192 160 191
+TIMPROBE filter 0.15 225 256 224 255
+TIMPROBE filter 1.0 1 2 0 1
+TIMPROBE filter 1.1 2 2 1 1
+TIMPROBE filter 1.4 21 24 20 23
+TIMPROBE filter 2.0 1 4 0 3
+TIMPROBE filter 2.1 2 2 1 1
+TIMPROBE filter 2.4 41 48 40 47
+TIMPROBE filter 3.4 33 33 10 11
+TIMPROBE filter.train 3- 4- 5- 6+ 
+TIMPROBE pwm-in 65f 99 49 65f 99 29 65e 99 29 
+TIMPROBE train.ece 100 100 100 100 100 100 100 100 100 100 100 
+TIMPROBE train.ece-div2 50 50 50 50 50 50 50 50 50 50 50 
+TIMPROBE train.ece-div4 25 25 25 25 25 25 25 25 25 25 25 
+TIMPROBE train.ece-filter1 0 0 100 100 100 100 100 100 100 100 100 
+TIMPROBE train.ece-filter2 0 0 0 0 0 0 100 100 100 100 100 
+TIMPROBE train.etrf 100 100 100 100 100 100 100 100 100 100 100 
+TIMPROBE train.ti1fp1 100 100 100 100 100 100 100 100 100 100 100 
+TIMPROBE train.ti1f-ed 200 200 200 200 200 200 200 200 200 200 200 
+TIMPROBE.END
