@@ -1,0 +1,14 @@
+# EXTEN_CTR bit 15 (docs/RCC.md, W-EXTEN). Two preliminary versions of probe_rcc_a, 2026-12-16, each phase behind a software reset.
+# Version 1: EXTEN_CTR = 0xfffff0bf, read; EXTEN_CTR = 0, read (bits 8 to 11 and LKUPEN written as 0). First run of either board, then the next run of board A:
+#   hold.exten 78000 78000
+#   hold.exten 8000 8000
+# Version 2: the value at the start; 0 written; 0xffff70bf; 0; the bytes 1, 2, 3, 4 to address +2, each read back; 0x8000; 0; 0x70000; 0.
+#   The start value is 0x8040 although a reset went before: bit 15 outlives it. The bits of the amplifier (0x70000) cannot be set any more.
+#   A byte is copied to all four: the byte 4 also set LDOTRIM (bit 10) until the next write, a few microseconds. The final probe writes words only and leaves bit 15 alone.
+# Behind a power cycle both boards read 0x40 again (probe-rcc-a-*.log, exten).
+RCCPROBE uid=e8f1abcd5331be73
+RCCPROBE val.first 83 20 0 0 0 4 0 0 0 10000000 / 0 0 41230b3c / 8040 0 5800 1010fa41 
+RCCPROBE exten run 8040 8000 8000 8000 8000 8000 8000 8400 8000 8000 8000 8000 
+RCCPROBE uid=db0dabcd454dbe73
+RCCPROBE val.first 83 20 0 0 0 4 0 0 0 10000000 / 0 0 3e5a4f2b / 8040 0 4200 113043c4 
+RCCPROBE exten run 8040 8000 8000 8000 8000 8000 8000 8400 8000 8000 8000 8000 
