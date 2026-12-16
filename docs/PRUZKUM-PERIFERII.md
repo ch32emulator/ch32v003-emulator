@@ -29,7 +29,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
-| 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | soupis čeká na schválení (oddíl 4) |
+| 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | soupis schválen 2026-12-16, měří se |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
@@ -458,7 +458,7 @@ Kladný vstup 1 (PD7, NRST) se neměří. Zesílení a přesnost bez zdroje nap�
 
 ## 4. GPIO, AFIO a EXTI: soupis otázek
 
-**Stav: čeká na schválení zadavatelem (P7 až P9 na konci oddílu). Nic z toho se zatím neměří.**
+**Stav: schváleno zadavatelem 2026-12-16 s P7 (a), P8 (a) a P9 (a), měří se.**
 
 Zdroje: TRM kap. 7 (GPIO, AFIO), 6.4 a 6.5.1 (EXTI), 3.4.4 a 3.4.7 (reset a hodiny portů), datasheet tab. 3-16, `packages/core/src/peripherals/gpio.ts`, `afio.ts`, `exti.ts`, `nets/netset.ts`, A-010, A-015, A-036, příklady ch32fun `exti_pin_change_isr`, `cap_touch_exti`, `vector_free_table_irq`. Sloupec **Emulátor** vychází ze čtení kódu. Kde TRM mlčí, je vzorem STM32F1; je to domněnka, ne zdroj.
 
@@ -563,19 +563,19 @@ Vstup do přerušení (Q1, Q3) se neměří, patří k revizi časování.
 | F2 | Co čte nikdy nebuzený pin po resetu a je to stálé? | 0 | 256 čtení na každém volném pinu |
 | F3 | Vyrobí pomalé vybíjení víc hran EXTI? | ne | počet příznaků během vybíjení |
 
-### Co potřebuji rozhodnout
+### Rozhodnutí k soupisu (zadavatel 2026-12-16: „Ano, všude (a)“)
 
 - **P7 (plovoucí pin a slabý pull):** má emulátor po měření napodobovat i náboj pinu a pomalý přeběh přes pull?
-  - (a) **doporučuji:** ne. Plovoucí pin bude číst dál 0 s varováním A-015 a pull přepne hned; změřené doby se zapíšou do dokumentace;
+  - (a) **schváleno:** ne. Plovoucí pin bude číst dál 0 s varováním A-015 a pull přepne hned; změřené doby se zapíšou do dokumentace;
   - (b) pin drží poslední úroveň, dokud ho něco nezačne budit, varování zůstane;
   - (c) jako (b) a navíc doba přeběhu přes pull a doba vybití z nastavení desky.
   - Důvod pro (a): obě doby závisejí na drátech, desce a teplotě, takže přesné číslo by neplatilo jinde. Firmware, který na tom stojí, má většinou chybu a varování ji ukáže lépe než náhodou správná hodnota. Cena: `cap_touch_exti` (dotyk měřený dobou přeběhu) bude v emulátoru dál jen běžet bez užitečného výsledku.
 - **P8 (zpoždění vstupu a `SWIEVR`):** smí se změřené časy E1 až E3 rovnou přenést?
-  - (a) **doporučuji:** ano. `sync.gpio.indr` dostane změřenou hodnotu místo odhadu a `SWIEVR` se zpozdí jako hrana na pinu, což je varianta a) otázky Q5. Zbytek modelu časování (Q1 až Q4, Q6 až Q8) zůstane beze změny;
+  - (a) **schváleno:** ano. `sync.gpio.indr` dostane změřenou hodnotu místo odhadu a `SWIEVR` se zpozdí jako hrana na pinu, což je varianta a) otázky Q5. Zbytek modelu časování (Q1 až Q4, Q6 až Q8) zůstane beze změny;
   - (b) jen zapsat a nechat na revizi časování.
-  - Důvod pro (a): jde o chování vstupní cesty pinu, ne o rychlost procesoru, a bez toho by test proti čipu musel tyto řádky vyjímat. Kdyby to posunulo už změřené latence přerušení, vrátím se s tím k tobě a nic neupravím.
+  - Důvod pro (a): jde o chování vstupní cesty pinu, ne o rychlost procesoru, a bez toho by test proti čipu musel tyto řádky vyjímat. Kdyby to posunulo už změřené latence přerušení, neupraví se nic a rozhodne zadavatel.
 - **P9 (rozsah):** co kromě oprav doplnit?
-  - (a) **doporučuji:** `PA12_RM` a `TIM1_IREMAP` (LSI do TIM1, hodí se i pro příští bod, hodiny);
+  - (a) **schváleno:** `PA12_RM` a `TIM1_IREMAP` (LSI do TIM1, hodí se i pro příští bod, hodiny);
   - (b) jen opravy; u obou bitů ohlásit varování, že se neemulují.
 
 Ostatní podle rozhodnutí k oddílům 1 až 3: dvě sondy (`probe_gpio_a`: A, B, C; `probe_gpio_b`: D, E, F), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Propojení desek ani nové součástky nejsou potřeba. Chování CH32V00x se nezmění, dokud ho nikdo nezměří; kde kód sdílí, zůstane mu dnešní varianta.
