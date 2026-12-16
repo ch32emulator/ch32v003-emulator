@@ -28,7 +28,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
-| 3 | ADC | A-024 | U2B `ADC` | |
+| 3 | ADC | A-024, část A-057 | U2B `ADC` | soupis otázek v oddílu 3, **čeká na schválení** |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
@@ -289,3 +289,145 @@ Ostatní podle rozhodnutí k oddílu 1: dvě sondy (`probe_usart_a`: A, B, D a v
 - **Okrajový případ, který emulátor nemá:** `SBK` nastavené a smazané hned po sobě těsně před hranicí bitu pošlo na čipu jen 9 nul místo 10 (předběžný běh, v konečné sondě není).
 - **Vedlejší opravy:** reset USART1 přes `RCC_APB2PRSTR` v popisu CH32V003 chyběl, emulátor ho ignoroval. Žádosti USART o DMA teď čekají na kanál jako u časovačů.
 - **Poučení pro další sondy:** (1) Případ zapsaný jako seznam kroků (`Q(...)` v `firmware/probe_common/usart.h`) je krátký a dá se snadno obměňovat; hodí se i pro ADC. (2) Vstupy periferie na vyhrazených pinech drž slabým pullem, plovoucí PC1 a PC6 dávaly nahodilé příznaky. (3) Sekvence má registry jen na pět různých hodnot, šestá stojí 2 takty navíc a posune výsledek. (4) DMA v případu časuj tak, aby o výsledku nerozhodovalo jeho zpoždění. (5) Nejdřív pusť krátké pokusy a konečnou sondu sestav až z toho, co ukážou. (6) Hrubší krok s dohledáním změny zkrátí sondu v emulátoru asi na polovinu beze změny výsledku.
+
+---
+
+## 3. ADC: soupis otázek
+
+**Stav: čeká na schválení zadavatelem (2026-12-16). Zatím se nic neměří.**
+
+Zdroje: TRM kap. 9, 3.4.2 (`ADCPRE`), 7.3.2.1 (přemapování spouští), 17.2.1 (OPA), datasheet tab. 3-5, 3-23 a 3-24, `packages/core/src/peripherals/adc.ts`, `docs/ADC.md`, A-024, A-026, A-057, příklady ch32fun `adc_polled`, `adc_fixed_fs`, `adc_dma_opamp`, `adc_injection`. Kde TRM mlčí, je jako vzor uvedený ADC z STM32F1; je to domněnka, ne zdroj. Už změřeno (`dma_probe`, 2026-12-14): start zápisem `ADON` a žádost o DMA z převodu.
+
+### Jak měřit na jedné desce
+
+| Co | Jak |
+|---|---|
+| vstupní napětí | Šest z osmi vstupů je na volných pinech: IN0 PA2, IN1 PA1, IN2 PC4, IN3 PD2, IN4 PD3, IN7 PD4. Pin se budí vlastním GPIO na 0 nebo VDD. IN5 (PD5) a IN6 (PD6) jsou vyhrazené, jen slabý pull. |
+| napětí uprostřed rozsahu | vnitřní kanály Vref (1,2 V) a Vcal (2/4 a 3/4 VDD); jiný přesný zdroj není (Q-027) |
+| okamžik odběru | pin se přepne z 0 na VDD v přesném taktu sledu ze SRAM, okamžik se posouvá po taktu; kód se změní tam, kde ADC napětí bere |
+| pořadí kanálů | každý pin jiná úroveň, výsledky přes DMA do paměti |
+| doby | `STATR` a `CTLR2` čtené takt po taktu jako u USART1 |
+
+Krajní napětí dá kód u 0 nebo u 1023, ale poslední bity šumí. Sonda proto tiskne **třídu** (dole, uprostřed, nahoře), aby dva běhy šly porovnat řádek po řádku; skutečné kódy a jejich rozptyl vypíše zvlášť a test je porovná s tolerancí.
+
+**Hodiny ADC:** při 3,3 V dovoluje datasheet nejvýš 12 MHz (TRM 24 MHz). Hodnoty se proto měří při 6 a 12 MHz. Časy i při 24 MHz, protože tak ADC nastavuje ch32fun (48 MHz / 2).
+
+### Kde už teď čekám rozdíl
+
+Z porovnání TRM s kódem emulátoru (rozhodne měření):
+
+1. **`EOC` po vloženém převodu** (C1): podle TRM 9.2.4 se nastaví `EOC` i `JEOC`, emulátor nastaví jen `JEOC`.
+2. **Souvislý režim vložené skupiny** (D3): emulátor ji s `CONT` opakuje jen při `JAUTO`. Příklad `adc_injection` z ch32fun ale spoléhá na to, že po jednom `JSWSTART` běží pořád dokola.
+3. **Zpoždění spouště `DLYR`** (E3): emulátor ho neumí, do registru nejde ani zapsat.
+4. **Vložený převod uprostřed běžícího** (D4): podle TRM se běžící převod přeruší a potom zopakuje, emulátor ho nechá doběhnout.
+5. **Fáze hodin ADC** (B2): emulátor začne převod hned v taktu zápisu, čip nejspíš čeká na hranu ADCCLK (stejně to bylo u generátoru USART1).
+6. **Zápis `RSQRx` nebo `ISQR` během převodu** (C6): podle TRM se převod ukončí a začne nový, emulátor jen vrátí pořadí na začátek.
+7. **Vložená skupina bez `SCAN`** (D2): podle TRM jen první kanál, emulátor převede celou.
+8. **`CALVOL` po resetu** (A1): popis bitů říká 01, tabulka registrů 0; emulátor má 0.
+9. **Spouště z pinů** (E4): emulátor je neumí.
+
+### A. Registry a příznaky
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | Hodnoty po resetu (hlavně `CALVOL`) a které bity každý registr drží, i rezervované; zápis do `IDATARx` a `RDATAR` | vše 0; masky zčásti širší než v TRM | zápis 0xFFFFFFFF a čtení zpět, `ADON` = 0 |
+| A2 | Přístup bez hodin `ADC1EN`; reset přes RCC uprostřed převodu | varování `W-CLK`; převod zmizí | |
+| A3 | `STATR`: mazání zápisem 0, vliv zápisu 1; mažou se `STRT` a `JSTRT` samy? | jen zápisem 0 | |
+| A4 | Co maže `EOC`: čtení `RDATAR` slovem, půlslovem, bajtem, přes DMA; maže ho i čtení `IDATARx`? | každé čtení `RDATAR`; `IDATARx` ne | |
+| A5 | `SWSTART`, `JSWSTART`: čtou se jako 1? jak dlouho? | vždy 0 | `CTLR2` takt po taktu |
+| A6 | Vypnutí `ADON` během převodu: příznaky, `RDATAR`, co se stane po zapnutí | převod zmizí, data zůstanou | |
+
+### B. Čas převodu
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | Doba od startu do `EOC` pro všech 8 vzorkovacích dob a několik `ADCPRE`; platí „vzorkování + 11“? | ano, přesně | `STATR` takt po taktu |
+| B2 | Závisí start na fázi ADCCLK? Od čeho se fáze počítá (zápis `ADCPRE`, `ADON`, start)? | žádná fáze | start posouvaný po taktu přes celou periodu ADCCLK |
+| B3 | **Kdy přesně se bere napětí** (konec vzorkování)? | vzorkování od startu | hrana na pinu posouvaná po taktu |
+| B4 | Všech 32 kódů `ADCPRE` proti tabulce TRM; změna `ADCPRE` uprostřed převodu | podle TRM; platí od dalšího převodu | |
+| B5 | `tSTAB` po `ADON`: odloží čip převod spuštěný příliš brzy, nebo vrátí špatnou hodnotu? | odloží o 7 µs | start hned po `ADON` a později |
+| B6 | Mezera mezi převody v souvislém režimu a ve skenu | žádná | časy více `EOC` za sebou |
+| B7 | Délka `RSTCAL` a `CAL` pro různé `ADCPRE`; `CAL` bez `RSTCAL`; `CAL` během převodu | 9 a 83 taktů ADCCLK (odhad podle STM32F1) | `CTLR2` takt po taktu |
+| B8 | Co je v `RDATAR` po kalibraci (TRM: kalibrační kód); nastaví se `EOC`? | 0; ne | |
+
+### C. Regulární skupina
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | `EOC` ve skenu: po každém převodu, nebo až na konci skupiny? Nastaví ho i vložená skupina? | po každém; vložená **ne** | `EOC` mazaný mezi převody |
+| C2 | `SCAN` = 0 a `L` > 0: převede se jen první kanál? | ano | |
+| C3 | Nespojitý režim: délky skupin, poslední neúplná, návrat na začátek, `DISCEN` bez `SCAN`; příklad z TRM 9.2.4 | podle TRM; bez `SCAN` jen první kanál | |
+| C4 | Nový start během převodu (`SWSTART`, `ADON`, spoušť): zahodí se, zařadí, nebo převod začne znovu? | zahodí se | start posouvaný přes převod |
+| C5 | `SWSTART` bez `EXTTRIG` a s jiným `EXTSEL`; `SWSTART` zapsaný spolu s `ADON` | startuje jen s `EXTSEL` = 111, `EXTTRIG` netřeba | |
+| C6 | Zápis `RSQRx`, `SAMPTRx` a `CTLR1` během převodu | jen návrat na začátek pořadí | doba do `EOC` a kanál výsledku |
+| C7 | Vypnutí `CONT` a `SCAN` za běhu: kdy se převody zastaví? | po běžícím převodu / po skupině | |
+| C8 | Nepřečtený `RDATAR`: přepíše se novým výsledkem? | ano | |
+| C9 | Neexistující kanály 10 až 17 | kód 0 | |
+
+### D. Vložená skupina
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | `JL` < 4: které `JSQx` se převedou a do kterého `IDATARx` výsledek přijde; který `IOFRx` platí | `JSQ(4 − JL)` a dál, `IDATAR1` a dál | různé úrovně na pinech |
+| D2 | `SCAN` = 0: převede se jen první kanál? | **celá skupina** | |
+| D3 | `CONT` bez `JAUTO`: opakuje se vložená skupina sama (příklad `adc_injection`)? | **ne**, jednou | |
+| D4 | Vložený start uprostřed regulárního převodu: přeruší ho? Zopakuje se přerušený převod celý? | **doběhne**, pak vložené | start posouvaný po taktu přes převod |
+| D5 | Vložené takty při přepnutí skupin (TRM: 1 ADCCLK, při `ADCPRE` = 2 dva) | žádné | časy `EOC` a `JEOC` |
+| D6 | `JAUTO`: se skenem, bez něj, s `CONT`; spolu s vnější spouští | po konci regulární skupiny | |
+| D7 | `JDISCEN`: délka skupiny, kdy přijde `JEOC` | délka podle `DISCNUM` | příklad z TRM 9.2.4 |
+| D8 | Regulární start během vložené skupiny: provede se po ní? | ano | |
+| D9 | Zarovnání vlevo a vpravo, `IOFRx` a záporný výsledek (znaménko) | vlevo `<< 6`, u vložených znaménko v bitu 16 | záporný výsledek: 0 V s offsetem |
+
+### E. Spouště
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | Zdroje regulární a vložené skupiny z TIM1 a TIM2 podle tab. 9-1 a 9-2; musí být u kanálu zapnutý `CCxE`? reaguje i záchyt a softwarová událost? | podle tabulky, bez `CCxE` | každý `EXTSEL` a `JEXTSEL` zvlášť |
+| E2 | Zpoždění od události časovače do startu převodu | 0 | okamžik odběru proti `CNT` |
+| E3 | **`DLYR`**: zpoždění v taktech ADC, volba skupiny, spoušť během zpoždění; platí i pro `SWSTART`? | **neemulováno** | |
+| E4 | **Spoušť z pinu** PD3 (regulární) a PA2 (vložená): která hrana, potřebuje EXTI nebo režim pinu, zpoždění | **neemulováno** (`W-ADC`) | pin budí vlastní GPIO |
+| E5 | Pozor na rozpor TRM: vložená spoušť je podle tab. 9-2 na PD1 / PA2, popis `ADC_ETRGINJ_RM` mluví o PD3 / PC2 | – | PA2 a PD3 s oběma hodnotami `ADC_ETRGINJ_RM`; PC2 a PD1 se nebudí |
+| E6 | `ADON` s vybranou vnější spouští (`EXTTRIG` = 1) | nestartuje | |
+
+### F. Přerušení, DMA, analogový hlídač
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| F1 | Matice příznak × povolení (`EOCIE`, `JEOCIE`, `AWDIE`); je žádost úrovňová? | ano, úrovňová | jako u USART1 |
+| F2 | Přerušení z `EOC`, když výsledky bere DMA (`adc_fixed_fs` hlásí, že nefunguje) | DMA čtením `EOC` smaže | |
+| F3 | DMA ve skenu a v souvislém režimu: žádost po každém převodu; `RDATAR` čtený 8, 16 a 32 bity; co se stane, když DMA nestíhá | po každém; čeká jedna žádost | |
+| F4 | Hlídač: porovnání ostré (> a <), platí pro regulární i vložené; porovnává se před odečtením `IOFRx` a před zarovnáním? | ostré, syrová hodnota | prahy kolem kódu 0, 1023 a Vref |
+| F5 | Změna prahů během převodu (TRM: platí od dalšího) | platí hned | |
+| F6 | Zastaví přerušení hlídače sken (TRM, `AWDIE`)? | ne | |
+
+### G. Hodnoty
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| G1 | Kód při 0 a VDD; rozptyl; vliv kalibrace | přesně 0 a 1023 | 256 převodů na každý vstup, nejmenší, největší a průměr |
+| G2 | Vref a Vcal 2/4 a 3/4; Vcal při `CALVOL` = 00 a 11; potřebná vzorkovací doba | 372; 512 a 767; neplatné hodnoty jako 2/4 | obě desky |
+| G3 | Režim pinu: měří ADC i pin nastavený jako výstup, plovoucí vstup, se slabým pullem? | režim nehraje roli | IN2, IN3 |
+| G4 | Náboj z předchozího kanálu při krátkém vzorkování a slabém zdroji | žádný | 0 a VDD střídavě se slabým pullem |
+
+Zpoždění od `EOC` do přenosu DMA a do obsluhy přerušení se zapíše, ale emulátor se podle něj teď neupraví: patří ke Q1, Q3, Q6 a Q7 ([ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md)).
+
+### H. Operační zesilovač jako komparátor (P6)
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| H1 | `OPA_EN`: výstup na PD4 pro všechny kombinace 0 a VDD na PA2 (+) a PA1 nebo PD0 (−), `OPA_NSEL` | ideální, VDD když V+ > V−, jinak 0 V | úroveň PD4 přes ADC IN7 |
+| H2 | Vidí výstup zesilovače i `INDR` a vstupy časovače na PD4? V jakém režimu pinu? | ne, jen ADC | |
+
+Kladný vstup 1 (PD7, NRST) se neměří. Zesílení a přesnost bez zdroje napětí změřit nejdou (Q-027).
+
+### K rozhodnutí
+
+- **P5 (šum a nepřesnost):** má emulátor po měření napodobovat i chybu převodníku?
+  - (a) **doporučuji:** ne. Převod zůstane ideální a opakovatelný; chyba, rozptyl a skutečný Vref obou desek se zapíšou do `docs/ADC.md`;
+  - (b) ano, posun a šum jako volitelné nastavení čipu v `board.json`, výchozí vypnuto.
+  - Důvod pro (a): dvě desky nestačí na to, aby se z nich dal určit typický čip, a firmware se s ideálním převodníkem ladí snáz. (b) jde doplnit kdykoli později.
+- **P6 (rozsah):** co kromě oprav doplnit?
+  - (a) **doporučuji:** spouště z pinů PD3 a PA2, `DLYR` a krátký oddíl H; varianty na PC2 a PD1 odvodit od změřených a označit jako neměřené;
+  - (b) totéž bez oddílu H; zesilovač zůstane v A-057 neověřený;
+  - (c) jen opravy toho, co emulátor už umí.
+- Ostatní podle rozhodnutí k oddílům 1 a 2: dvě sondy (`probe_adc_a`: A, B, C, G; `probe_adc_b`: D, E, F, H), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Propojení desek ani nové součástky nejsou potřeba.
