@@ -30,7 +30,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
-| 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | soupis otázek v oddílu 5, čeká na schválení (2026-12-16) |
+| 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | soupis schválen 2026-12-16, měří se |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
@@ -607,7 +607,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 3: dvě sondy (`probe_gpio_a`: A, B
 
 ## 5. RCC, hodiny, SysTick a MCO: soupis otázek
 
-**Stav: čeká na schválení zadavatelem (2026-12-16).** Měřit se začne až po něm.
+**Stav: schváleno zadavatelem 2026-12-16 („Ano, všude (a)“: P10 a, P11 a, P12 a), měří se.**
 
 Zdroje: TRM kap. 3 (RCC), 6.5.4 (SysTick), 17 (EXTEN), datasheet tab. 3-9 až 3-12, `packages/core/src/peripherals/rcc.ts`, `systick.ts`, `mco.ts`, `lsi.ts`, `exten.ts`, A-028, A-031, A-032, A-047, Q-005, ch32fun `SystemInit` (`ch32fun.c:2160–2245`), příklady `hsitrim`, `mco_clock_output`, `sysclk_config`, `external_crystal`, `systick_irq`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
 
@@ -715,19 +715,19 @@ Zdroje: TRM kap. 3 (RCC), 6.5.4 (SysTick), 17 (EXTEN), datasheet tab. 3-9 až 3-
 | F4 | Přepnutí zdroje a SYSCLK za běhu: vznikne krátký pulz? | nový úsek začíná 1 | EXTI4 |
 | F5 | MCO ze SYSCLK při `HPRE` > 1 ukazuje SYSCLK, ne HCLK? | SYSCLK | HCLK/8, perioda by jinak byla jiná |
 
-### Rozhodnutí, která potřebuji
+### Rozhodnutí k soupisu (zadavatel 2026-12-16: „Ano, všude (a)“)
 
 - **P10 (HSE bez krystalu):** bez hodin na PA1 (OSC_IN) zůstanou D4 až D8, tedy i CSS, nezměřené.
-  - **(a) doporučuji:** zkusit hodiny z vlastního čipu bez drátů. PA1 je zároveň výstup TIM1 CH2, takže časovač může na pin dát 4 až 24 MHz a `HSEBYP` si je možná přečte z téhož pinu. Jestli to čip dovolí, se zjistí hned na začátku. Když ne, HSE a CSS zůstanou podle TRM s poznámkou „neověřeno“;
+  - (a) **schváleno:** zkusit hodiny z vlastního čipu bez drátů. PA1 je zároveň výstup TIM1 CH2, takže časovač může na pin dát 4 až 24 MHz a `HSEBYP` si je možná přečte z téhož pinu. Jestli to čip dovolí, se zjistí hned na začátku. Když ne, HSE a CSS zůstanou podle TRM s poznámkou „neověřeno“;
   - (b) jeden drát na desce A z PC4 (MCO) na PA1. Výsledek je jistější a čip jde z HSE trvale provozovat jako ze SYSCLK. Drát se musí po měření odpojit;
   - (c) HSE a CSS neměřit.
   - Důvod pro (a): nestojí nic a nepotřebuje zásah do desky. Drát se dá doplnit později, hodí se k propojení desek v bodě 9.
 - **P11 (kmitočet LSI):** obě desky jsou 5 a 9 % pod 128 kHz, datasheet dovoluje 100 až 150 kHz. V emulátoru je 128 kHz pevně, takže program s IWDG nebo AWU nikdy nepotká skutečný rozptyl.
-  - **(a) doporučuji:** výchozí hodnota zůstane 128 kHz, kmitočet půjde nastavit u čipu na desce (`clock.lsiHz`) a režim variací ho bude losovat v mezích datasheetu, stejně jako dnes HSI. Doby náběhu PLL a LSI se nahradí změřenými;
+  - (a) **schváleno:** výchozí hodnota zůstane 128 kHz, kmitočet půjde nastavit u čipu na desce (`clock.lsiHz`) a režim variací ho bude losovat v mezích datasheetu, stejně jako dnes HSI. Doby náběhu PLL a LSI se nahradí změřenými;
   - (b) jen nahradit doby náběhu změřenými.
   - Důvod pro (a): watchdog nastavený příliš těsně je častá chyba, kterou jinak odhalí až konkrétní kus.
 - **P12 (zastavené hodiny):** když měření ukáže, že si program může hodiny zastavit (B3, B5, D8), co s tím v emulátoru?
-  - **(a) doporučuji:** udělat to jako čip. Jádro i periferie stojí, emulátor to ohlásí varováním s příčinou a čip probudí jen reset (IWDG, NRST, vypnutí napájení);
+  - (a) **schváleno:** udělat to jako čip. Jádro i periferie stojí, emulátor to ohlásí varováním s příčinou a čip probudí jen reset (IWDG, NRST, vypnutí napájení);
   - (b) nechat dnešní chování: zápis se ignoruje a přijde varování.
   - Důvod pro (a): program, který na čipu zamrzne, nesmí v emulátoru projít. Kdyby čip zápis také ignoroval, není co rozhodovat.
 
