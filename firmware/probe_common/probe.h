@@ -60,16 +60,28 @@ __attribute__((unused)) static char level_(int p, int mode) {
 __attribute__((unused)) static char level(int p) { return level_(p, AF_); }
 
 // ------------------------------------------------------------------------------------------------ sequences
-/* Registers of a sequence: a0 = TIM1, a1 = TIM2, a2 = GPIOC (all three ports are within its reach), t0 t1 t2 s0 s1 = values to write,
- * a3 a4 a5 = values read, tp = loop counter. */
-static uint32_t code_[128], val_[5];
-static uint32_t body_[110];
+/* Registers of a sequence: a0 = TIM1 (or the peripheral a probe names in SEQ_A0), a1 = TIM2, a2 = GPIOC (all three ports are within its
+ * reach), t0 t1 t2 s0 s1 = values to write, a3 a4 a5 = values read, tp = loop counter. */
+#ifndef SEQ_A0
+#define SEQ_A0 TIM1_BASE
+#endif
+#ifndef SEQ_MAX /* instructions of a sequence */
+#define SEQ_MAX 110
+#endif
+static uint32_t code_[SEQ_MAX + 18], val_[5];
+#ifdef SEQ_INPLACE /* the body is generated where it runs: less memory, always five registers loaded */
+#define body_ (code_ + 16)
+#define SEQ_VALS 5
+#else
+static uint32_t body_[SEQ_MAX];
+#define SEQ_VALS nval_
+#endif
 static int nbody_, nval_, nread_;
 static uint32_t r[3];
 static const uint8_t vreg_[5] = { 5, 6, 7, 8, 9 };
-static void op_(uint32_t i) { if (nbody_ < 110) body_[nbody_++] = i; }
+static void op_(uint32_t i) { if (nbody_ < SEQ_MAX) body_[nbody_++] = i; }
 static int base_(uint32_t a, int *off) {
-	if (a >= TIM1_BASE && a < TIM1_BASE + 0x400) { *off = (int)(a - TIM1_BASE); return 10; }
+	if (a >= SEQ_A0 && a < SEQ_A0 + 0x400) { *off = (int)(a - SEQ_A0); return 10; }
 	if (a < TIM2_BASE + 0x400) { *off = (int)(a - TIM2_BASE); return 11; }
 	*off = (int)(a - GPIOC_BASE);
 	return 12;
@@ -105,10 +117,10 @@ static int li_(int n, int rd, uint32_t v) {
 }
 /* build the code; run it: a caller that needs a fixed time before the sequence builds it first */
 static void j_build(void) {
-	int n = li_(0, 10, TIM1_BASE);
+	int n = li_(0, 10, SEQ_A0);
 	n = li_(n, 11, TIM2_BASE);
 	n = li_(n, 12, GPIOC_BASE);
-	for (int k = 0; k < nval_; k++) n = li_(n, vreg_[k], val_[k]);
+	for (int k = 0; k < SEQ_VALS; k++) n = li_(n, vreg_[k], val_[k]);
 	for (int k = 0; k < nbody_; k++) code_[n++] = body_[k];
 	n = li_(n, 10, (uint32_t)r);
 	for (int k = 0; k < nread_; k++) code_[n++] = (uint32_t)(13 + k) << 20 | 10u << 15 | 2u << 12 | (uint32_t)(4 * k) << 7 | 0x23;
@@ -128,14 +140,14 @@ static void timers_reset(void) {
 	RCC->APB2PRSTR |= RCC_TIM1RST;
 	RCC->APB2PRSTR &= ~RCC_TIM1RST;
 }
-static void remap(int tim1, int tim2) { AFIO->PCFR1 = (uint32_t)tim1 << 6 | (uint32_t)tim2 << 8; }
+__attribute__((unused)) static void remap(int tim1, int tim2) { AFIO->PCFR1 = (uint32_t)tim1 << 6 | (uint32_t)tim2 << 8; }
 /* The start of an output line; the timer of the case is a part of its name. */
 static void id(const char *s) { S(PROBE_NAME " "); if (T) { S(T == TIM1 ? "t1." : "t2."); } S(s); C(' '); }
 
 /* What `load` writes into T (the compare registers that a case does not use stay out of the reach of the counter: after a reset they are
  * 0 and every turn of the counter would match them). */
 static struct { uint16_t ctlr1, ctlr2, psc, arr, cnt, c1, c2, c3, c4, m1, m2, ccer, rpt, bdtr, smc; } c;
-static void defaults(void) {
+__attribute__((unused)) static void defaults(void) {
 	for (unsigned i = 0; i < sizeof(c) / 2; i++) ((uint16_t *)&c)[i] = 0;
 	c.arr = 100;
 	c.c1 = c.c2 = c.c3 = c.c4 = 0xffff;
@@ -161,7 +173,7 @@ static void load(void) { timers_reset(); load_t(T); }
  * printed without separators. */
 typedef void (*fn_t)(void);
 static fn_t setup_ = load;
-static void trace(const char *what, fn_t prog, const volatile void *reg, int shift, uint32_t mask, int n) {
+__attribute__((unused)) static void trace(const char *what, fn_t prog, const volatile void *reg, int shift, uint32_t mask, int n) {
 	id(what);
 	for (int k = 0; k < n; k++) {
 		setup_();
@@ -175,10 +187,10 @@ static void trace(const char *what, fn_t prog, const volatile void *reg, int shi
 	}
 	E();
 }
-static void pg_cen(void) { j_w(&T->CTLR1, c.ctlr1 | TIM_CEN); }
+__attribute__((unused)) static void pg_cen(void) { j_w(&T->CTLR1, c.ctlr1 | TIM_CEN); }
 __attribute__((unused)) static void wait(void) { Delay_Us(50); }
 /* one event of a stopped timer */
-static void ev(uint16_t g) { T->SWEVGR = g; Delay_Us(2); }
+__attribute__((unused)) static void ev(uint16_t g) { T->SWEVGR = g; Delay_Us(2); }
 
 static void probe_start(void) {
 	SystemInit();
