@@ -9,7 +9,7 @@
 - **Čtení vidí stav předchozího taktu** (`snap`): registry před změnou v právě probíhajícím taktu se odloží. Čtení z DMA tuto kopii nebere.
 - **Výstupy** (`OCxREF` → mrtvá doba → polarita → povolení, `MOE`, `OSSR`, `OISx`) budí piny jako alternativní funkci přes `Gpio.setAfLevel` v čase události (jen hrany); úroveň vypnutého výstupu je slabá (`setAfIdle`, ustoupí jiné periferii na témže pinu).
 - **Hodiny časovače** (`RCC_APBxPCENR`): změna přijde přes `Rcc.gateListeners` → `Tim.onClockGate`.
-- **Rozhraní:** `onDmaRequest(source, cycle)`, `onTrigger(source, cycle)` (spouštěče ADC), `peer` (druhý časovač).
+- **Rozhraní:** `onDmaRequest(source, cycle)`, `onLevel(source, level, cycle)` a `levelOf(source)` (úroveň `TRGO` a výstupů kanálů, spouště ADC CH32V003), `onTrigger(source, cycle)` (shody, spouště ADC CH32V00x), `peer` (druhý časovač).
 
 ## Co dělá čip
 

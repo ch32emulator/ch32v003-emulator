@@ -219,7 +219,7 @@ Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4)
 
 ### Vrátit se při změně časování (zadavatel 2026-12-16)
 
-Vstup do přerušení (Q1, Q3), zdržení CPU přenosem DMA (Q6) a zpoždění DMA (Q7) je časování, o kterém ještě není rozhodnuto. Až se bude model časování revidovat nebo měnit, patří sem i rozdíly z průzkumu TIM1, TIM2 a USART1 (`calibration/2026-12-16/`), které testy `packages/core/test/tim-chip.test.ts` a `usart-chip.test.ts` zatím vyjímají v tabulce `DIFFERENT`:
+Vstup do přerušení (Q1, Q3), zdržení CPU přenosem DMA (Q6) a zpoždění DMA (Q7) je časování, o kterém ještě není rozhodnuto. Až se bude model časování revidovat nebo měnit, patří sem i rozdíly z průzkumu TIM1, TIM2, USART1 a ADC (`calibration/2026-12-16/`), které testy `packages/core/test/tim-chip.test.ts`, `usart-chip.test.ts` a `adc-chip.test.ts` zatím vyjímají v tabulce `DIFFERENT` (řádek `val.irq.latency` v `NOT_EMULATED`):
 
 | Řádek sondy | Co je jinak | Otázka |
 |---|---|---|
@@ -227,6 +227,8 @@ Vstup do přerušení (Q1, Q3), zdržení CPU přenosem DMA (Q6) a zpoždění D
 | `dma.latency` (`probe_tim_a`) | od žádosti časovače do čtení DMA: čip 3 takty, model 0 | Q7 |
 | `dma.sr` (`probe_usart_a`) | od `TXE` do zápisu `DATAR` přes DMA: čip 7 taktů ze zdroje ve flash (a 5 ze SRAM, předběžné běhy), model 0 | Q7 |
 | `dma.sr` (`probe_usart_b`) | od `RXNE` do jeho smazání čtením DMA: čip 4 takty, model 0 | Q7 |
+| `dma.sr` (`probe_adc_b`) | od `EOC` do jeho smazání čtením DMA: čip 3 takty, model 0 | Q7 |
+| `val.irq.latency` (`probe_adc_b`) | od startu převodu (`EOC` o 112 taktů později) do čtení času v obsluze ve flash: čip 136 taktů, model 135 | Q1, Q3 |
 | `dma.sram` (`probe_usart_a`) | přenos čtoucí SRAM **nezdrží** kód běžící ze SRAM (čip 0 taktů, model `dma.cpu.stall` = 1; kód při tom na data v SRAM nesahá): část měření, které u Q6 chybělo, podporuje možnost a) | Q6 |
 
 Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky.

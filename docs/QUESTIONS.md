@@ -15,6 +15,27 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-032: ADC se na čipu chová jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_adc_a` a `probe_adc_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 9 (podrobnosti `docs/ADC.md`):
+  1. `AWD` smaže i další hlídaný převod uvnitř mezí (TRM 9.3.1: maže jen software).
+  2. Prahy `WDHTR` a `WDLTR` změněné během převodu platí hned (TRM 9.3.7: až od dalšího převodu). `WDHTR` je po resetu 0x3FF (TRM: 0).
+  3. Přerušení hlídače sken nezastaví (TRM 9.3.2, `AWDIE`: zastaví).
+  4. Zápis `ISQR` běžící převod nezruší (TRM 9.2.2.3: zruší); zápis `RSQRx` ano, i beze změny hodnoty.
+  5. `JDISCEN` převádí vždy po jednom kanálu, `DISCNUM` pro něj neplatí (TRM 9.2.4 ukazuje jen příklad s jedním).
+  6. `DISCEN` a `JDISCEN` procházejí sekvenci i bez `SCAN`; `DISCEN` s `CONT` udělá jednu část a skončí (TRM tab. 9-3: režim neexistuje).
+  7. Spoušť vložené skupiny z pinu: bit 17 `AFIO_PCFR1` vybírá PD1 / PA2, jak říká tab. 9-2. Popis bitu `ADC_ETRGINJ_RM` (PD3 / PC2) je chybný.
+  8. `DLYR` zdrží i `JSWSTART`, `SWSTART` ne (TRM mluví jen o vnější spoušti).
+  9. `ADON` spustí převod i s vybranou vnější spouští. TRM o tom mlčí.
+  10. Po `ADON` se na `tSTAB` nečeká a výsledek je hned správný (TRM 9.2.2.1 i datasheet prodlevu žádají).
+  11. `CALVOL` je po resetu 01 (seznam registrů v TRM: `CTLR1` = 0, popis bitů: 01). Kalibrace s `CALVOL` = 00 všechny výsledky sníží asi o 100 kódů; TRM jen říká „invalid“.
+  12. Změna signálu časovače spouští jen přes výstup kanálu (`CCxE`, `MOE`). TRM mluví o „CC1 event“.
+- **Potvrzené TRM proti dřívějšímu emulátoru:** `EOC` i s `JEOC`, vložený start ruší a opakuje převod, vložená skupina bez `SCAN` převede jen první kanál, pauza 1 nebo 2 ADCCLK (jen s `JAUTO`).
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip.
+- **Dopad na firmware:** čekání na `EOC` po každém převodu skenu nefunguje (přijde jednou na konci, jednotlivé výsledky bere DMA); po zápisu `CTLR1` je před kalibrací nutné mít v `CALVOL` 01 nebo 10; spoušť z kanálu časovače potřebuje `CCxE` a u TIM1 `MOE`; `AWD` je nutné brát přerušením, v cyklu se ztratí.
+- **Blokuje:** nic.
+
 ### Q-031: USART1 se na čipu chová jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_usart_a` a `probe_usart_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 12 (podrobnosti `docs/USART.md`):

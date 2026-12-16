@@ -28,7 +28,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
-| 3 | ADC | A-024, část A-057 | U2B `ADC` | soupis schválený 2026-12-16 (oddíl 3), měří se |
+| 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
@@ -294,7 +294,7 @@ Ostatní podle rozhodnutí k oddílu 1: dvě sondy (`probe_usart_a`: A, B, D a v
 
 ## 3. ADC: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-16 s P5 (a) a P6 (a), měří se.**
+**Stav: schváleno zadavatelem 2026-12-16 s P5 (a) a P6 (a), změřeno a přeneseno týž den, výsledky na konci oddílu.**
 
 Zdroje: TRM kap. 9, 3.4.2 (`ADCPRE`), 7.3.2.1 (přemapování spouští), 17.2.1 (OPA), datasheet tab. 3-5, 3-23 a 3-24, `packages/core/src/peripherals/adc.ts`, `docs/ADC.md`, A-024, A-026, A-057, příklady ch32fun `adc_polled`, `adc_fixed_fs`, `adc_dma_opamp`, `adc_injection`. Kde TRM mlčí, je jako vzor uvedený ADC z STM32F1; je to domněnka, ne zdroj. Už změřeno (`dma_probe`, 2026-12-14): start zápisem `ADON` a žádost o DMA z převodu.
 
@@ -431,3 +431,25 @@ Kladný vstup 1 (PD7, NRST) se neměří. Zesílení a přesnost bez zdroje nap�
   - (b) totéž bez oddílu H; zesilovač zůstane v A-057 neověřený;
   - (c) jen opravy toho, co emulátor už umí.
 - Ostatní podle rozhodnutí k oddílům 1 a 2: dvě sondy (`probe_adc_a`: A, B, C, G; `probe_adc_b`: D, E, F, H), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Propojení desek ani nové součástky nejsou potřeba.
+
+### Výsledky (2026-12-16)
+
+- **Záznamy:** `calibration/2026-12-16/probe-adc-{a,b}-<UID>.log`, v každém souboru dva běhy za sebou (každý začíná řádkem `uid=`). Třídy, časy a příznaky jsou ve všech bězích a na obou deskách stejné; řádky `val…` (syrové kódy) se liší o jednotky.
+- **Chování čipu** je popsané v [ADC.md](ADC.md), rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-032; předpoklad A-024 je ověřený, A-057 pro OPA CH32V003 také.
+- **Z devíti očekávaných rozdílů se potvrdilo všech devět:** `EOC` s `JEOC`, opakování vložené skupiny s `CONT`, `DLYR`, přerušení běžícího převodu vloženým, fáze ADCCLK, zápis `RSQRx` (`ISQR` ale převod neruší), vložená skupina bez `SCAN`, `CALVOL` po resetu 01, spouště z pinů.
+- **Co nikdo nečekal:** kalibrace odečítá rozdíl Vcal a s `CALVOL` = 00 posune všechny výsledky o 100 kódů (G2; dělá to i příklad `adc_injection`); `CAL` trvá 29 ADCCLK, ne 83 (B7); `EOC` je až na konci skupiny (C1); `ADON` spouští i s vnější spouští (E6); po `ADON` se nečeká (B5); časovač spouští výstupem kanálu, ne shodou (E1); `AWD` není trvalý (F4); `JDISCEN` ignoruje `DISCNUM` (D7); `DLYR` zdrží i `JSWSTART` (E3).
+- **Emulátor** po přestavbě vypíše obě sondy stejně jako čip (`packages/core/test/adc-chip.test.ts`) až na vyjmenované řádky:
+
+| Řádek | Proč zůstal |
+|---|---|
+| b `dma.sr` (F3) | `EOC` → přenos DMA trvá na čipu 3 takty, v modelu 0. Patří ke Q7. |
+| b `opa.tim2.0` (H2) | Pin v analogovém režimu je na čipu odpojený i od vstupů časovače, v emulátoru jen od `INDR`. Patří k bodu 4 pořadí (GPIO, AFIO, EXTI), kde se to ověří i pro EXTI a USART. |
+| `val.…` s tolerancí | 0, VDD, Vref a Vcal do 10 kódů (`val.smp` do 16), převod v emulátoru je ideální (P5 a). |
+| `val.sample.rise`, `val.charge`, `val.mode`, `val.none`, `val.vcal.xx3`, `val.calvol.3` | Nabíjení vzorkovacího kondenzátoru, náboj předchozího kanálu a plovoucího pinu, nepřipojené vstupy: neemuluje se (P5 a). |
+| `val.adcpre-late` | Změna `ADCPRE` uprostřed převodu: na čipu platí hned a při zmenšení děličky se ztratí asi 70 taktů, v emulátoru až od dalšího převodu. |
+| `val.irq.latency`, `val.opa.*` | Vstup do obsluhy z flash (Q1, Q3); ofset a zpoždění zesilovače. |
+
+- **Nezměřeno a proč:** čas spouště z PC2 (vyhrazený pin, jen slabý pull; že spouští, změřeno je) a spoušť z PD1 (SWIO, odvozeno z rušení ladicím drátem); DMA, které nestíhá (nejkratší převod trvá 28 taktů, přenos 6); napětí mezi 0 a VDD na pinech, zesílení a přesnost OPA (není zdroj, Q-027); kladný vstup OPA na PD7 (NRST); CH32V00x (není čip).
+- **Okrajové případy, které emulátor nemá:** zkrácení `SAMPTRx` až po začátku vlastního převodu (předběžný běh: čip převod buď hned ukončí, nebo ho protáhne na 256 taktů ADCCLK); změna `ADCPRE` během převodu.
+- **Vedlejší opravy:** ADC CH32V00x má vlastní neměřený model (`adc-v00x.ts`), chování se nezměnilo. Panel registrů ADC ukazuje `DLYR` a neukazuje neexistující `TSVREFE`.
+- **Poučení pro další sondy:** (1) Když periferie běží podle vlastních hodin, najdi nejdřív jejich fázi a každý sled na ni zarovnej (`sync()` a `j_align()` v `firmware/probe_common/adc.h`), jinak jsou výsledky náhodné o celou periodu. (2) Zápis na APB ze SRAM stojí 2 takty, počítej s tím v časech od prvního kroku. (3) Pořadí kanálů se dá přečíst ze tří běhů s číslem kanálu zakódovaným do úrovní pinů (`ids()`). (4) Příprava případu sama spouští převody (`UG`, přepnutí mapování): po ní počkej a příznaky smaž až potom. (5) Spoušť na PD1 hýbe ladicí výpis. (6) Záporná hodnota v kroku přepíše jeho kód operace; meze cyklu hlídej.

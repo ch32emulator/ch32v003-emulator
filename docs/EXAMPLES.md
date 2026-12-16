@@ -31,7 +31,7 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `tim2_encoder` | M11 | auto | generátory na PC5/PC2 (kvadraturní posloupnost, vpřed i zpět): `relative` = součet kroků, režim `SMS` = 011 |
 | (vlastní, 2 čipy) PWM A → záchyt B | M11 | auto | `tim-multi.test.ts`: kauzální = lockstep (dev, standalone se semínkem, jiná dávka), zastavení v obsluze `TIM1_CC_IRQHandler` s rollbackem |
 | `adc_polled` | M12 | auto | `dma-adc-firmware.test.ts`: analogový zdroj na PD4 (A7), výpis `adc: <kód>` odpovídá napětí (A-024); změna posuvníkem přes deník se projeví v dalších řádcích |
-| `adc_injection` | M12 | auto | tamtéž: `IDATAR1…4` = kódy PA2, PA1, PC4, PD2 |
+| `adc_injection` | M12 | auto | tamtéž: `IDATAR1…4` = kódy PA2, PA1, PC4, PD2. Příklad zápisem `CTLR1` vynuluje `CALVOL` a pak kalibruje, výsledky jsou proto na čipu i v emulátoru asi o 100 kódů nižší (`W-ADC`, [ADC.md](ADC.md)) |
 | `adc_fixed_fs` | M12 | auto | tamtéž (s HSE z konfigurace čipu): TIM1 TRGO spouští ADC, kruhové DMA plní vyrovnávací paměť kódy PC4, perioda vzorkování = `(ATRLR + 1)(PSC + 1)` taktů |
 | `adc_dma_opamp` | M12, M22 | auto | v M12 bez OPA; od M22 je OPA ideální prvek (A-057, řádek `adc_dma_opamp (CH32V003, M22)` níže): příklad se spojitým skenem PD4, PD3, PD2, PC4 do `adc_buffer` přes DMA projde proti analogovým zdrojům a OPA |
 | `dma_gpio` | M12 | auto | TIM1 CC1 žádá DMA kanál 2, zápis bajtů do `GPIOC->OUTDR` po 12 taktech (4 MHz), PC0 přepíná s periodou 12 taktů |

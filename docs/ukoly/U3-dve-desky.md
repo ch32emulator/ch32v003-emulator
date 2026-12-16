@@ -44,13 +44,14 @@ Názvy pinů podle potisku desky. Výchozí mapování bez remapování: USART1 
 
 ## Z průzkumu na jedné desce: nezapomenout (zadavatel 2026-12-16)
 
-Tohle se při průzkumu USART1 (`docs/PRUZKUM-PERIFERII.md` oddíl 2) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
+Tohle se při průzkumu USART1 a ADC (`docs/PRUZKUM-PERIFERII.md` oddíly 2 a 3) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
 
 | Co | Proč ne na jedné desce | Návrh (ověřit před psaním sondy) |
 |---|---|---|
 | **RTS** (`RTSE`): kdy výstup klesne a stoupne proti `RXNE` a čtení `DATAR` | RTS je na PC2 (mapování 0 až 2) nebo PC7 (mapování 3), oba piny jsou vyhrazené | mapování 0, drát 5 (PC2–PC2): deska B vysílá na RX desky A a úroveň RTS čte jako obyčejný vstup; potom B s `CTSE` |
 | **synchronní příjem dat** (`CLKEN`, `RE`): na které hraně CK se bere bit pro `CPOL` a `CPHA`, vliv `LBCL` | chybí protistrana, která vyšle data podle CK | mapování 3 má CK na PC5 a RX na PC1, obojí je v tabulce drátů (6 a 4); deska B budí PC1 podle hran CK, pomalu |
 | **příjem mezi dvěma čipy** s různými hodinami: skutečná tolerance rychlosti, `NE`, `FE`, `IDLE` | hodiny vysílače a přijímače jsou na jedné desce tytéž | dráty 2 a 3; předpověď je model vzorkování z A-017, změřený na jedné desce |
+| **spoušť ADC z PC2** (`EXTSEL` = 110, `ADC_ETRGREG_RM` = 1): zpoždění od hrany do převodu | PC2 je vyhrazený, na jedné desce ho hýbe jen slabý pull; že spouští, změřeno je (`pin.pc2` v `probe_adc_b`) | drát 5 (PC2–PC2): deska B dá ostrou hranu, deska A porovná čas `STRT` s hranou zachycenou jinak; čekaná hodnota je jako u PD3 (žádné zpoždění) |
 
 ## Hotovo, když
 
