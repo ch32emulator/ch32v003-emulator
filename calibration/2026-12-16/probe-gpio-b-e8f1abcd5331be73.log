@@ -1,0 +1,162 @@
+GPIOPROBE uid=e8f1abcd5331be73
+GPIOPROBE late.edge 0 0 
+GPIOPROBE late.sw 0 1 1 1 0 0 
+GPIOPROBE late.sw-event 0 1 1 
+GPIOPROBE false.edge 00 00 00 00 
+GPIOPROBE false.intenr 00 00 00 00 
+GPIOPROBE false.exticr 10 01 01 10 
+GPIOPROBE false.exticr-same 00 00 00 00 
+GPIOPROBE false.analog 00 00 01 10 
+GPIOPROBE false.pull 00 00 00 00 
+GPIOPROBE false.port-clock 00 00 00 00 
+GPIOPROBE false.afio-clock 00 00 00 00 
+GPIOPROBE false.afio-reset 00 00 01 10 
+GPIOPROBE false.port-a 00 00 01 10 
+GPIOPROBE sw.again 1 1, 1 1, 0 1, 1 1, 3 3, 2 2 1 3, 2 3, 0 0 
+GPIOPROBE sw.edge 1 1, 0 0, 1 1, 1 
+GPIOPROBE sw.write0-after 1 1, 0 1, 0 0, 1 1, 
+GPIOPROBE sw.irq89 10 0 11 22
+GPIOPROBE clear.before 1111
+GPIOPROBE clear.behind 00000000
+GPIOPROBE clear.behind-set 00000000
+GPIOPROBE clear.behind-sw 00000000
+GPIOPROBE pulse.0 11 11 11 11 
+GPIOPROBE pulse.1 11 11 11 11 
+GPIOPROBE pulse.gpio 11
+GPIOPROBE irq.lines 92 90 80 
+GPIOPROBE irq.both-edges 12
+GPIOPROBE irq.edge-while-flag 1
+GPIOPROBE late-clear.edge 11111111
+GPIOPROBE late-clear.sw 11111111
+GPIOPROBE no-clock 11 11 11 11 
+GPIOPROBE edge.cnt.0 2,3,4,5,6,7,8,9,a,b,c,d,e,f
+GPIOPROBE edge.indr.0 111111100000000000000000
+GPIOPROBE edge.intfr.0 000000011111111111111111
+GPIOPROBE edge.cnt.1 2,3,4,5,6,7,8,9,a,b,c,d,e,f
+GPIOPROBE edge.indr.1 000000011111111111111111
+GPIOPROBE edge.intfr.1 000000011111111111111111
+GPIOPROBE window.clear0 1111100000000000
+GPIOPROBE window.clear-set0 1111100000000000
+GPIOPROBE window.intenr0 0000001111111111
+GPIOPROBE window.intenr1 1111111100000000
+GPIOPROBE window.rtenr0 0000001111111111
+GPIOPROBE window.rtenr1 1111111100000000
+GPIOPROBE bshr.indr.0 0000000000
+GPIOPROBE bshr.intfr.0 1111111111
+GPIOPROBE bshr.indr.1 1111111111
+GPIOPROBE bshr.intfr.1 1111111111
+GPIOPROBE sw.intfr 1111111111
+GPIOPROBE sw.swievr 1111111111
+GPIOPROBE clear.intfr 0000000000
+GPIOPROBE clear.swievr 0000000000
+GPIOPROBE exticr.intfr 1111111111
+GPIOPROBE capture.bshr.0 8,8 8,8 8,8 
+GPIOPROBE capture.bshr.1 8,8 8,8 8,8 
+GPIOPROBE z.capture.od 8 8 8 
+GPIOPROBE capture.cfglr 8
+GPIOPROBE z.capture.cfglr 8
+GPIOPROBE capture.remap 8
+GPIOPROBE capture.analog 8
+GPIOPROBE val.pull.0 d2=17 a1=19 c3=17 c4=19 d0=21 a2=24 d4=28 d3=16 c0=0 
+GPIOPROBE val.pull.1 d2=8 a1=10 c3=9 c4=9 d0=10 a2=12 d4=14 d3=8 c0=2000 
+GPIOPROBE sleep.after-irq eg
+GPIOPROBE sleep.wfi.0 g/0 g/0 g/0 
+GPIOPROBE sleep.wfi.1 g/1 g/1 g/1 
+GPIOPROBE sleep.wfi.2 g/0 g/0 g/0 
+GPIOPROBE sleep.wfi.3 g/1 g/1 g/1 
+GPIOPROBE sleep.wfe.0 g/0 g/0 g/0 
+GPIOPROBE sleep.wfe.1 g/1 g/1 g/1 
+GPIOPROBE sleep.wfe.2 eg/0 eg/0 eg/0 
+GPIOPROBE sleep.wfe.3 eg/1 eg/1 eg/1 
+GPIOPROBE.END
+GPIOPROBE val.float.reset 820000 820000 
+GPIOPROBE val.float.00 d2=- a1=- c3=- c4=- d0=- a2=- d4=- d3=- c0=- 
+GPIOPROBE val.float.edges.00 0 0 0 0 0 
+GPIOPROBE val.float.01 d2=3437514 a1=1351450 c3=5300227 c4=4894980 d0=1755384 a2=1412692 d4=8095842 d3=4551336 c0=1 
+GPIOPROBE val.float.edges.01 13423 1 49895 5308 1 
+GPIOPROBE val.float.10 d2=- a1=- c3=- c4=- d0=- a2=- d4=- d3=- c0=- 
+GPIOPROBE val.float.edges.10 0 0 0 0 0 
+GPIOPROBE val.float.11 d2=3414474 a1=1325961 c3=5196136 c4=4649862 d0=1751493 a2=1709792 d4=7809201 d3=4224217 c0=1 
+GPIOPROBE val.float.edges.11 13549 1 50915 5471 1 
+GPIOPROBE.F
+GPIOPROBE uid=e8f1abcd5331be73
+GPIOPROBE late.edge 0 0 
+GPIOPROBE late.sw 0 1 1 1 0 0 
+GPIOPROBE late.sw-event 0 1 1 
+GPIOPROBE false.edge 00 00 00 00 
+GPIOPROBE false.intenr 00 00 00 00 
+GPIOPROBE false.exticr 10 01 01 10 
+GPIOPROBE false.exticr-same 00 00 00 00 
+GPIOPROBE false.analog 00 00 01 10 
+GPIOPROBE false.pull 00 00 00 00 
+GPIOPROBE false.port-clock 00 00 00 00 
+GPIOPROBE false.afio-clock 00 00 00 00 
+GPIOPROBE false.afio-reset 00 00 01 10 
+GPIOPROBE false.port-a 00 00 01 10 
+GPIOPROBE sw.again 1 1, 1 1, 0 1, 1 1, 3 3, 2 2 1 3, 2 3, 0 0 
+GPIOPROBE sw.edge 1 1, 0 0, 1 1, 1 
+GPIOPROBE sw.write0-after 1 1, 0 1, 0 0, 1 1, 
+GPIOPROBE sw.irq89 10 0 11 22
+GPIOPROBE clear.before 1111
+GPIOPROBE clear.behind 00000000
+GPIOPROBE clear.behind-set 00000000
+GPIOPROBE clear.behind-sw 00000000
+GPIOPROBE pulse.0 11 11 11 11 
+GPIOPROBE pulse.1 11 11 11 11 
+GPIOPROBE pulse.gpio 11
+GPIOPROBE irq.lines 92 90 80 
+GPIOPROBE irq.both-edges 12
+GPIOPROBE irq.edge-while-flag 1
+GPIOPROBE late-clear.edge 11111111
+GPIOPROBE late-clear.sw 11111111
+GPIOPROBE no-clock 11 11 11 11 
+GPIOPROBE edge.cnt.0 2,3,4,5,6,7,8,9,a,b,c,d,e,f
+GPIOPROBE edge.indr.0 111111100000000000000000
+GPIOPROBE edge.intfr.0 000000011111111111111111
+GPIOPROBE edge.cnt.1 2,3,4,5,6,7,8,9,a,b,c,d,e,f
+GPIOPROBE edge.indr.1 000000011111111111111111
+GPIOPROBE edge.intfr.1 000000011111111111111111
+GPIOPROBE window.clear0 1111100000000000
+GPIOPROBE window.clear-set0 1111100000000000
+GPIOPROBE window.intenr0 0000001111111111
+GPIOPROBE window.intenr1 1111111100000000
+GPIOPROBE window.rtenr0 0000001111111111
+GPIOPROBE window.rtenr1 1111111100000000
+GPIOPROBE bshr.indr.0 0000000000
+GPIOPROBE bshr.intfr.0 1111111111
+GPIOPROBE bshr.indr.1 1111111111
+GPIOPROBE bshr.intfr.1 1111111111
+GPIOPROBE sw.intfr 1111111111
+GPIOPROBE sw.swievr 1111111111
+GPIOPROBE clear.intfr 0000000000
+GPIOPROBE clear.swievr 0000000000
+GPIOPROBE exticr.intfr 1111111111
+GPIOPROBE capture.bshr.0 8,8 8,8 8,8 
+GPIOPROBE capture.bshr.1 8,8 8,8 8,8 
+GPIOPROBE z.capture.od 8 8 8 
+GPIOPROBE capture.cfglr 8
+GPIOPROBE z.capture.cfglr 8
+GPIOPROBE capture.remap 8
+GPIOPROBE capture.analog 8
+GPIOPROBE val.pull.0 d2=17 a1=19 c3=17 c4=19 d0=21 a2=24 d4=28 d3=16 c0=0 
+GPIOPROBE val.pull.1 d2=8 a1=10 c3=9 c4=9 d0=10 a2=12 d4=14 d3=8 c0=2000 
+GPIOPROBE sleep.after-irq eg
+GPIOPROBE sleep.wfi.0 g/0 g/0 g/0 
+GPIOPROBE sleep.wfi.1 g/1 g/1 g/1 
+GPIOPROBE sleep.wfi.2 g/0 g/0 g/0 
+GPIOPROBE sleep.wfi.3 g/1 g/1 g/1 
+GPIOPROBE sleep.wfe.0 g/0 g/0 g/0 
+GPIOPROBE sleep.wfe.1 g/1 g/1 g/1 
+GPIOPROBE sleep.wfe.2 eg/0 eg/0 eg/0 
+GPIOPROBE sleep.wfe.3 eg/1 eg/1 eg/1 
+GPIOPROBE.END
+GPIOPROBE val.float.reset 820000 820000 
+GPIOPROBE val.float.00 d2=- a1=- c3=- c4=- d0=- a2=- d4=- d3=- c0=- 
+GPIOPROBE val.float.edges.00 0 0 0 0 0 
+GPIOPROBE val.float.01 d2=3393240 a1=1325949 c3=5236915 c4=4690181 d0=1712829 a2=1366449 d4=7951927 d3=4487329 c0=1 
+GPIOPROBE val.float.edges.01 13904 1 49657 5482 1 
+GPIOPROBE val.float.10 d2=- a1=- c3=- c4=- d0=- a2=- d4=- d3=- c0=- 
+GPIOPROBE val.float.edges.10 0 0 0 0 0 
+GPIOPROBE val.float.11 d2=3305699 a1=1338067 c3=5410198 c4=4965481 d0=1705663 a2=1682226 d4=7861481 d3=4460212 c0=1 
+GPIOPROBE val.float.edges.11 12602 1 40536 4427 1 
+GPIOPROBE.F
