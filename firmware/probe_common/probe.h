@@ -65,6 +65,12 @@ __attribute__((unused)) static char level(int p) { return level_(p, AF_); }
 #ifndef SEQ_A0
 #define SEQ_A0 TIM1_BASE
 #endif
+#ifndef SEQ_A0_LOW /* the first address that is reached from a0, with a negative offset when it is below SEQ_A0 */
+#define SEQ_A0_LOW SEQ_A0
+#endif
+#ifndef SEQ_A0_SIZE
+#define SEQ_A0_SIZE 0x400
+#endif
 #ifndef SEQ_MAX /* instructions of a sequence */
 #define SEQ_MAX 110
 #endif
@@ -81,7 +87,7 @@ static uint32_t r[3];
 static const uint8_t vreg_[5] = { 5, 6, 7, 8, 9 };
 static void op_(uint32_t i) { if (nbody_ < SEQ_MAX) body_[nbody_++] = i; }
 static int base_(uint32_t a, int *off) {
-	if (a >= SEQ_A0 && a < SEQ_A0 + 0x400) { *off = (int)(a - SEQ_A0); return 10; }
+	if (a >= SEQ_A0_LOW && a < SEQ_A0 + SEQ_A0_SIZE) { *off = (int)(a - SEQ_A0); return 10; }
 	if (a < TIM2_BASE + 0x400) { *off = (int)(a - TIM2_BASE); return 11; }
 	*off = (int)(a - GPIOC_BASE);
 	return 12;
