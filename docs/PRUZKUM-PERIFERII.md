@@ -27,7 +27,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 |---|---|---|---|---|
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
-| 2 | USART1 (na jedné desce: smyčka TX → RX na stejném pinu) | A-017, A-039 | U3 `USART_TX`, část `USART_SAMPLE`, `USART_IDLE` | |
+| 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | soupis otázek v oddílu 2, čeká na schválení zadavatelem |
 | 3 | ADC | A-024 | U2B `ADC` | |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
@@ -160,3 +160,112 @@ Sloupec **Emulátor** říká, co emulátor dělá dnes a podle čeho; **Jak** j
 - **Vedlejší opravy:** DMA čte registr časovače v čase přenosu, ne na hranici instrukce (krok čtení `TIM2->CNT` vyšel 6 taktů jako na čipu, `C5.TS.M2M.STEP`); předpověď etapy 4 (`emulator-protocol4.log`) se tím změnila. `MCO` se zapne i tehdy, když pin změnou režimu nezmění, co budí (dosud to zakrývala falešná klidová úroveň vypnutého časovače).
 - **Poučení pro další sondy:** (1) Sekvence přístupů generovaná do SRAM (`firmware/probe_common/probe.h`) dá výsledek takt po taktu a nezávisí na překladači; použij ji znovu. (2) První verze měřila výstupy při `CEN` = 0 a nic neodlišila, protože čip referenci ve stoje nepřepočítává: u každého statického případu měj i variantu s běžícím čítačem. (3) Případ, ve kterém něco běží, nesmí přes výpis řádku pokračovat, jinak závisí na rychlosti terminálu. (4) Čtení `CHxCVR` maže příznak: nejdřív příznak, pak hodnotu.
 - **Programátory:** při prvním nahrávání přestaly oba LinkE přes USB/IP odpovídat (`urb->status -104`, ještě před zápisem do flash). USB reset z VM nepomohl, Windows pak odmítal nové připojení (`Device busy (exported)`); fungovaly až po opětovném připojení. Příčina není známá. Výpis 375 řádků potom trval asi 10 s.
+
+---
+
+## 2. USART1: soupis otázek
+
+**Stav: čeká na schválení zadavatelem (2026-12-16). Nic není naprogramované ani změřené.**
+
+Zdroje: TRM kap. 12, 7.3.2.1 (mapování), tab. 8-2 (DMA), `packages/core/src/peripherals/usart.ts`, `docs/USART.md`, A-017, A-039, `examples/uart_tx_dma` a `usart_dma_rx_circular` z ch32fun. Kde TRM mlčí, je jako vzor možného chování uvedený USART z STM32F1 (stejné registry); je to domněnka, ne zdroj.
+
+### Jak měřit na jedné desce
+
+Přijímací pin RX je ve všech čtyřech mapováních vyhrazený (PD6, PD5, PC1) nebo zakázaný (PD1). Budit ho naplno nejde, ani na něj přivést TX. Řešení:
+
+| Co | Mapování | Pin | Jak |
+|---|---|---|---|
+| vysílač | 3 | TX = PC0 | stejný pin je vstup TIM2 CH3: záchyt přes DMA dá čas každé hrany v taktech |
+| přijímač | 3, poloviční duplex (`HDSEL`) | PC0 (`SW_RX`) | přijímač čte pin TX; rámce na něm vyrobí GPIO výstup sledem zápisů ze SRAM, přesně na takt (`TE` = 0) |
+| přijímač v plném duplexu (kontrola, že se chová stejně) a LIN | 0 | RX = PD6 | jen slabý pull-up / pull-down, pomalá rychlost (bit aspoň 100 µs) |
+| hodiny CK | 0 | PD4 | vstup TIM2 CH1; TX na PD5 zůstane vstupem |
+| CTS | 1 | CTS = PC3, TX = PD0 | oba piny volné; `RE` = 0, protože RX je tu PD1 (SWIO) |
+
+Na jedné desce **nejde změřit RTS** (PC2 a PC7 jsou vyhrazené) a synchronní příjem skutečných dat. Zůstanou v `ASSUMPTIONS.md` jako neměřené.
+
+### Kde už teď čekám rozdíl
+
+Při čtení TRM a kódu vyšlo pět míst, kde emulátor nejspíš čip nevystihuje:
+
+1. **Klidový rámec po `TE`** (B1): TRM 12.2 říká, že po nastavení `TE` se odešle klidový rámec (10 nebo 11 bitů). Emulátor žádný neposílá, první bajt odejde hned.
+2. **Paritní bit v `DATAR`** (C8): emulátor ho z přijatého bajtu odstraní, TRM o tom mlčí a STM32F1 ho v datech nechává.
+3. **Mazání `TC`** (A3): TRM chce čtení `STATR` a pak zápis `DATAR`. Emulátor maže `TC` samotným zápisem; projeví se to u vysílání přes DMA, kde `STATR` nikdo nečte.
+4. **Fáze generátoru rychlosti** (B2): emulátor začne start bit takt po zápisu, čip nejspíš čeká na generátor (A-039).
+5. **Utišený režim `RWU`** (E1): emulátor ho tiše ignoruje a bajty přijímá.
+
+### A. Registry a příznaky
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | Hodnoty po resetu; které bity každý registr drží (i rezervované `CTLR2` 4 a 7); zápis bajtem a půlslovem | podle TRM, `CTLR2` drží 15 bitů | zápis 0xFFFFFFFF a čtení zpět, s `UE` = 0 |
+| A2 | Přístup bez hodin `USART1EN`; reset přes RCC uprostřed rámce | varování `W-CLK`; reset hned | |
+| A3 | Co smaže `TC`: zápis 0; zápis `DATAR` po čtení `STATR`; zápis `DATAR` bez čtení; zápis přes DMA | každý zápis `DATAR` | čtyři varianty zvlášť; `TC` čtený během rámce |
+| A4 | Zápis do `STATR`: 1 do všech bitů, 0 do `TXE`, `IDLE`, `ORE`, `FE`, `NE`, `PE` | jen `TC`, `RXNE`, `LBD`, `CTS` se mažou nulou | |
+| A5 | Mazání chyb a `IDLE` dvojicí `STATR` → `DATAR`: stačí čtení `DATAR`? opačné pořadí? příznak, který přijde mezi oběma čteními? počítá se čtení `DATAR` přes DMA? | jen v pořadí `STATR`, `DATAR`; nový příznak sled zruší; DMA se počítá | vynucené `FE` a `ORE` |
+| A6 | `UE` 1 → 0 → 1: co se stane s příznaky, s rozdělaným rámcem a s bajtem, který čeká | příznaky jako po resetu, rámec doběhne | |
+| A7 | `BRR` = 0, 1 až 15 a 16; zápis `BRR` uprostřed rámce | 0 nevysílá; 1 až 15 bere doslova; platí od dalšího rámce | |
+
+### B. Vysílač
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | Klidový rámec po `TE` = 1: zdrží první bajt? jak dlouho (8 a 9 bitů)? nastaví `TC`? stane se to znovu po `TE` 0 → 1? | **není** | zápis `DATAR` hned po `TE` a dlouho po něm |
+| B2 | Doba od zápisu `DATAR` do start bitu: závisí na fázi generátoru? od čeho se fáze počítá (`UE`, `TE`, zápis `BRR`)? | 1 takt | zápis posouvaný po taktu přes celý bit, hrana záchytem |
+| B3 | Délky jednotlivých bitů pro `BRR` 16, 17, 39, 417, 5000; jsou bity s neceločíselným dělením stejně dlouhé? | přesně `BRR` taktů | záchyt všech hran bajtu 0x55 |
+| B4 | Okamžik `TXE` (po zápisu do volného i obsazeného vysílače) a `TC` (proti konci stop bitu) | `TXE` se start bitem, `TC` s koncem stop bitu | `STATR` čtený takt po taktu |
+| B5 | Zápis `DATAR`, když `TXE` = 0: přepíše čekající bajt? | přepíše | tři zápisy za sebou |
+| B6 | Délka stop bitů 0,5 / 1 / 1,5 / 2; navazují rámce bez mezery? | podle TRM, bez mezery | záchyt hran dvou bajtů |
+| B7 | Slovo 9 bitů, parita sudá a lichá; co pošle 8. a 9. bit `DATAR` s paritou a bez ní | parita nahradí poslední bit | tvar rámce |
+| B8 | Zápis `DATAR` při `UE` = 0 nebo `TE` = 0: ztratí se, nebo se odešle po zapnutí? změní `TXE` a `TC`? | ignoruje se | |
+| B9 | Úroveň pinu TX jako alternativní funkce: `UE` = 0, `TE` = 0, bez hodin, `TE` vypnuté během rámce | vždy 1 | `level()` z `probe.h` (pozná plovoucí pin) |
+| B10 | `SBK`: délka přerušení, stop bit za ním, kdy se bit smaže, `SBK` během rámce, s čekajícím bajtem a držený | rámec nul; `SBK` během rámce nahradí příští bajt | |
+| B11 | Změna `M`, `PCE`, `PS`, `STOP` uprostřed rámce: platí hned, nebo od dalšího? | od dalšího | |
+
+### C. Přijímač
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | **Kde se vzorkuje bit** (A-017): které z 16 vzorků rozhodují a kdy přesně | vzorky 8, 9, 10; většina | jedna hrana posouvaná po taktu, pro každý bit zvlášť; hranice změny hodnoty a `NE` |
+| C2 | Start bit: nejkratší puls, který spustí příjem; co se stane po falešném startu; mřížka vzorků proti hraně; hlásí se `NE` ve start bitu? | přesná hrana, rozhodnou 3 vzorky | pulsy délky 1 takt až 1 bit |
+| C3 | Okamžik `RXNE` od hrany start bitu | 9 + 10/16 bitu (slovo 8) | `STATR` takt po taktu |
+| C4 | Tolerance rychlosti: největší odchylka bez chyby, pro 8 a 9 bitů a `BRR` s dělením a bez (TRM: aspoň 3 %) | vyplývá z C1 | rámce s prodlouženým a zkráceným bitem; ověření C1 |
+| C5 | `FE`: nízký stop bit; nastaví se i `RXNE`? co když linka zůstane dole (hlásí se další rámce)? | `FE` i `RXNE`; další rámec až po hraně | |
+| C6 | Stop bity 0,5 / 1,5 / 2 v příjmu: který se kontroluje, kdy přijde `RXNE` | vždy první | |
+| C7 | `ORE`: zůstane starý bajt? kdy se nastaví? co vrátí druhé čtení `DATAR`? | starý zůstane, nový se ztratí | |
+| C8 | Parita: je paritní bit v `DATAR`? `PE` současně s `RXNE`? | **bit se odstraní**; současně | bajty s dobrou a špatnou paritou |
+| C9 | `IDLE`: kdy přesně po posledním bajtu (8 a 9 bitů); nastaví se po zapnutí `RE` bez předchozího bajtu; podruhé bez nového bajtu? | rámec po konci stop bitu; jen po bajtu, jednou | |
+| C10 | `RE` zapnuté při nízké lince nebo uprostřed rámce; `RE` vypnuté uprostřed rámce | čeká na hranu; rozdělaný rámec se zahodí | |
+| C11 | Platí C1, C3, C5 a C9 i v plném duplexu? | stejný přijímač | PD6 se slabým pullem, pomalu |
+
+### D. Přerušení a DMA
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | Který příznak žádá o přerušení s kterým povolením; `ORE` s `RXNEIE`; `FE` / `NE` / `ORE` s `EIE` bez `DMAR` | TRM tab. 12-1; `EIE` jen s `DMAR` | matice příznak × povolení |
+| D2 | Je žádost úrovňová (po návratu znovu)? | ano | obsluha, která příznak nemaže |
+| D3 | DMA vysílání: první žádost hned po `DMAT`; mezery mezi bajty; `TC` na konci; `DMAT` vypnutý a zapnutý | žádost = `TXE` | záchyt hran, `CNTR` |
+| D4 | DMA příjem: smaže `RXNE`; pozdní čtení a `ORE`; `IDLE` s kruhovým bufferem | žádost = `RXNE` | podle `usart_dma_rx_circular` |
+| D5 | Zapomene se žádost DMA, když se `DMAT` / `DMAR` vypne dřív, než ji kanál obslouží? | ano (úroveň) | u časovačů a ADC žádost na čipu čeká (A-026) |
+
+Zpoždění od příznaku do přenosu DMA a do obsluhy přerušení se zapíše, ale emulátor se podle něj teď neupraví: patří k Q1, Q3 a Q7 v [ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md).
+
+### E. Další režimy
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | `RWU`: probuzení klidem linky a adresou (`WAKE`, `ADD`); nastavují se v utišení `RXNE`, `IDLE` a chyby? kdy `RWU` nejde zapsat (TRM 12.10.4, pozn. 1 a 2)? | **tiše ignorováno**, bajty se přijmou | rámce na PC0 |
+| E2 | Poloviční duplex `HDSEL`: budí se pin v klidu, nebo se pustí? slyší přijímač vlastní vysílání? zůstane pin RX bez vlivu? | nepodporováno (`W-USART`) | PC0 jako push-pull i otevřený kolektor |
+| E3 | Synchronní režim, výstup CK: klidová úroveň, počet a poloha hran pro `CPOL`, `CPHA`, `LBCL`, slovo 8 a 9 | nepodporováno | PD4, záchyt hran |
+| E4 | CTS: zdrží další rámec, nebo i rozdělaný? `CTS` příznak při obou hranách? s `CTSE` = 0? | nepodporováno | PC3 ovládaný programem, TX na PD0 |
+| E5 | LIN: délka přerušení se `SBK` a `LINEN` (13 bitů?); `LBD` po 10 a 11 bitech, jeho okamžik, spolu s `FE` a `RXNE` | `LBD` jen při rámci samých nul; `SBK` bez 13 bitů | vysílání PC0, příjem PD6 slabým pullem |
+| E6 | IrDA a čipová karta: drží se bity registrů? tvar impulsů na TX (3/16 bitu?) | nepodporováno | viz P4 |
+
+### Otázky pro zadavatele
+
+- **P4 (rozsah dalších režimů):** co z oddílu E má emulátor po měření opravdu umět?
+  - (a) **doporučuji:** `RWU`, poloviční duplex, CK, CTS a LIN změřit a emulovat; u IrDA a čipové karty jen ověřit registry a nechat varování `W-USART`;
+  - (b) všechno včetně IrDA a čipové karty;
+  - (c) jen `RWU` a poloviční duplex, u ostatního nechat varování.
+  - Důvod pro (a): IrDA a čipová karta potřebují hardware, který není (Q-027), a ch32fun pro ně nemá příklad pro tento čip. Poloviční duplex je nutný v každém případě, bez něj by emulátor sondu přijímače nespustil.
+
+Ostatní podle rozhodnutí k oddílu 1: dvě sondy (`probe_usart_a`: A, B, D a vysílací část E; `probe_usart_b`: C a přijímací část E), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. V `docs/USART.md` a A-039 se přitom opraví i zastaralé věty (DMA je emulované od M12, `NE` se ve start bitu hlásí).
