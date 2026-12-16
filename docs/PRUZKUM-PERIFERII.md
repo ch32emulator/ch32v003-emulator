@@ -30,7 +30,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
-| 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | soupis schválen 2026-12-16, měří se |
+| 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
@@ -607,7 +607,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 3: dvě sondy (`probe_gpio_a`: A, B
 
 ## 5. RCC, hodiny, SysTick a MCO: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-16 („Ano, všude (a)“: P10 a, P11 a, P12 a), měří se.**
+**Stav: hotovo 2026-12-16, výsledky na konci oddílu.** Schváleno zadavatelem 2026-12-16 („Ano, všude (a)“: P10 a, P11 a, P12 a).
 
 Zdroje: TRM kap. 3 (RCC), 6.5.4 (SysTick), 17 (EXTEN), datasheet tab. 3-9 až 3-12, `packages/core/src/peripherals/rcc.ts`, `systick.ts`, `mco.ts`, `lsi.ts`, `exten.ts`, A-028, A-031, A-032, A-047, Q-005, ch32fun `SystemInit` (`ch32fun.c:2160–2245`), příklady `hsitrim`, `mco_clock_output`, `sysclk_config`, `external_crystal`, `systick_irq`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
 
@@ -732,3 +732,27 @@ Zdroje: TRM kap. 3 (RCC), 6.5.4 (SysTick), 17 (EXTEN), datasheet tab. 3-9 až 3-
   - Důvod pro (a): program, který na čipu zamrzne, nesmí v emulátoru projít. Kdyby čip zápis také ignoroval, není co rozhodovat.
 
 Ostatní podle rozhodnutí k oddílům 1 až 4: dvě sondy (`probe_rcc_a`: A, B, C; `probe_rcc_b`: D, E, F), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Option bytes se nemění. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Časování CPU se nemění; kdyby něco z B4 nebo E1 posunulo už změřené časy, neupraví se nic a rozhodne zadavatel.
+
+### Výsledky (2026-12-16)
+
+- **Záznamy:** `calibration/2026-12-16/probe-rcc-{a,b}-<UID>.log`, v každém souboru dva běhy za sebou. Všechny řádky jsou ve všech bězích a na obou deskách stejné kromě `val.…` (kmitočty, doby náběhu, fáze děličky /8, napětí). C5 je zvlášť v `probe-rcc-clock-<UID>.log`.
+- **Chování čipu** je popsané v [RCC.md](RCC.md), rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-034; předpoklady A-028, A-031, A-032 a A-047 jsou ověřené (co ne, je u nich napsáno), Q-005 uzavřená.
+- **P10 (a) se povedlo:** HSE si hodiny z TIM1 CH2 přečte z téhož pinu PA1, s `HSEBYP` i bez něj, od 1 do 12 MHz. D4 až D7 jsou změřené; D8 a přechod z HSE na HSI (část D6) jen s omezením: časovač, který hodiny dělá, stojí s HCLK.
+- **P12:** přes `SW`, `HSION`, `PLLON` a `PLLSRC` si program hodiny zastavit nemůže, emulátor takový zápis ignoruje dál. Zastaví je `PWRRST` a ztráta HSE bez CSS; to dělá i emulátor (`W-RCC-STOP`).
+- **Deset očekávaných rozdílů:** potvrdilo se šest: přerušení RCC (1), `SW` čeká na zdroj (2), SysTick je úroveň (3), `EXTEN_CTR` po resetu (9, ale 0x40, ne 0xA00), doba PLL (10) a zápis bajtu u SysTicku (5, jenže se ztratí; u RCC platí jen ten bajt). `LSIRDY` mizí hned jako v emulátoru (4), `AHBPCENR` je po resetu 4 (6) a `SRAMEN` nedělá nic ani na čipu (7). `HSICAL` (8) se dál liší, rozhoduje jen o tom, co program přečte.
+- **Co nikdo nečekal:** `PWRRST` zastaví čip; DMA ve spánku stojí; `CNT` a `CMP` přežijí reset; `HSERDY` čeká 1,024 ms; příznaky připravenosti vzniknou jen s povoleným přerušením; PLL je zdvojovač s krátkými pulzy; CSS nebrzdí TIM1; bit 15 `EXTEN_CTR` je zámek do vypnutí napájení.
+- **Emulátor** po opravě vypíše obě sondy stejně jako čip (`packages/core/test/rcc-chip.test.ts`), první sondu bez výjimky, druhou až na tyto řádky:
+
+| Řádek b | Proč zůstal |
+|---|---|
+| `css.sys-hse`, `css.sys-pll` | Čip zůstane stát i s `CSSON`, protože se s HCLK zastaví i hodiny pro HSE. Emulátor se drží TRM; ověří to dvě desky ([ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md)). |
+| `mco.hse`, `mco.shape.*`, `mco.on.*`, `mco.off` | HSE emulátoru je z nastavení desky, ne z pinu PA1, jeho fáze tedy není fáze čipu; výstup PLL je obdélník, na čipu krátké pulzy. |
+| `mco.code`, `mco.sysclk` | Pin bez budiče drží na čipu náboj (P7 a); kmitočet od poloviny HCLK výš emulátor vzorkuje s časem zaokrouhleným na 1 ns; ADC nevidí strmost hrany. |
+| `hse.pins.1` | OSC_OUT (PA2) ukazuje obrácenou úroveň PA1, jen když oscilátor běží bez krystalu. |
+| `val.sw.cost.*`, `val.css.time`, `val.mco.swing.*`, `val.pll.dead-hse`, `val.first` | Doba přepnutí hodin (0,1 µs), doba CSS (1 až 2 µs), strmost pinu, pulzy PLL, hodnoty jednoho kusu. |
+
+- **Časování:** žádný už změřený čas se nepohnul (`calibration-chip.test.ts`, `sleep-chip.test.ts` beze změny). `CNTIF` je na čipu vidět o takt později, než ho emulátor dával; žádost o přerušení ale zůstala, kde byla, protože parametry `irq.*` jsou měřené od `CNT` = `CMP`. Cena přepnutí hodin (B4) je v tabulce „Vrátit se při změně časování“ ([ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md)).
+- **P11 v praxi:** losované LSI mění i výsledky sérií se `standalone`: firmware s IWDG a malou rezervou teď selže u víc semínek než dřív (`firmware/wdg_margin`, `apps/cli/test/cli.test.ts`). To je záměr.
+- **Nezměřeno a proč:** krystal (není); CSS, když z HSE běží SYSCLK (viz výš); náběh HSI a `HSIRDYF` (HSI se nedá vypnout, dokud z něj čip běží); `LDOTRIM`, `LKUPEN`, bity 8 až 11 `EXTEN_CTR` (zákaz, sousedi `LDOTRIM`); přesný kmitočet MCO od HCLK výš; DMA ve spánku bez programátoru; CH32V00x (není čip).
+- **Jedna nehoda:** předběžná verze sondy zapsala do `EXTEN_CTR` bajt 4 na adresu +2. Čip bajt rozkopíroval, a tím se na pár µs nastavil `LDOTRIM`, na který se sahat nemělo, na obou deskách (`probe-rcc-exten15.log`). Hned další zápis ho vrátil na 0. Konečná sonda píše do `EXTEN_CTR` jen slova.
+- **Poučení pro další sondy:** (1) Než případ zastaví hodiny, počkej, až programátor přečte poslední znaky, a po resetu mu dej 0,5 s, jinak je opakuje nebo ztratí; totéž při HCLK pod 1 MHz a po změně `HSITRIM`. (2) Stav z první instrukce po resetu chytá `probe_common/startup_rcc.S`, výsledky přežijí v posledních 192 bajtech SRAM (`rcc.h`, `struct keep`). (3) LSI stojí na TIM1 (`TIM1_IREMAP`) jako nezávislé hodiny, ale má-li běžet IWDG, nejde vypnout. (4) `Delay_Us` používá SysTick: v případech, které ho mění, čekej na `nop`. (5) Zápis bajtu do neznámého registru může trefit zakázaný bit: registry s takovými bity piš jen po slovech. (6) Po `minichlink -t -f` se deska A ozvala až po dvojím `minichlink -3`.

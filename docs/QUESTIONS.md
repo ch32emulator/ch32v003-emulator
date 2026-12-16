@@ -15,6 +15,25 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-034: RCC, hodiny, SysTick a MCO se na čipu chovají jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_rcc_a` a `probe_rcc_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 3, 6.5.4 a 17 (podrobnosti `docs/RCC.md`):
+  1. `RCC_APB1PRSTR.PWRRST` (TRM 3.4.5 „Reset module“) zastaví hodiny celého čipu; pomůže jen reset.
+  2. `AHBPCENR` je po resetu 4 (TRM 0x14) a `EXTEN_CTR` 0x40 (TRM 0xA00).
+  3. Systémový reset nevynuluje `CNT` a `CMP` SysTicku (TRM 3.2.2: všechny registry).
+  4. DMA ve spánku jádra stojí, `SRAMEN` na tom nic nemění (TRM 2.3: ve spánku běží všechny periferie; 3.4.6).
+  5. `HSERDY` přijde po 24 576 taktech HSI (1,024 ms), ne po 6 taktech HSE, a `HSEBYP` se dá zapsat i při `HSEON` = 1 (TRM 3.4.1). `LSIRDY` a `HSERDY` po vypnutí zmizí hned, ne za 3 a 6 taktů.
+  6. Příznaky připravenosti v `INTR` vzniknou, jen když je povolené jejich přerušení (TRM 3.4.3 to neříká).
+  7. Ztráta HSE s `CSSON` nevyvolá brzdu TIM1 (TRM 3.3.6 ji slibuje). Bez `CSSON` zůstane `HSERDY` 1.
+  8. Přepnutí `SW` na nepřipravený zdroj se provede samo, až je připravený; TRM 3.3.5.1 ho jen zakazuje.
+  9. Zápis bajtu a půlslova do SysTicku se ztratí (TRM mlčí). Přerušení SysTick je úroveň.
+  10. „PLL“ je zdvojovač bez doby zachycení; na MCO dává krátké pulzy, ne střídu 50 %.
+  11. `EXTEN_CTR` bit 15, v TRM rezervovaný, po zápisu 1 vydrží až do vypnutí napájení a zamkne bity zesilovače.
+- **Potvrzené TRM proti dřívějšímu emulátoru:** přerušení RCC (vektor 19) existuje; `SWIE` a perioda `CMP` + 1 beze změny; čip si hodiny přes `HSION`, `PLLON` a `PLLSRC` zastavit nenechá.
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip. CH32V00x zůstává postaru.
+- **Dopad na firmware:** PWR neresetovat přes RCC; s DMA na pozadí nespat (`wfi`); `CNT` po resetu nebrat jako 0; čekat na `HSERDY` déle než 1 ms; registry SysTicku psát po slovech; obsluha SysTick a RCC musí smazat příznak; na brzdu TIM1 od CSS se nespoléhat.
+
 ### Q-033: GPIO, AFIO a EXTI se na čipu chovají jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_gpio_a` a `probe_gpio_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 6.4 a 7 (podrobnosti `docs/GPIO.md`):
@@ -286,10 +305,10 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (SystemInit i `blink` fungují stejně; mění se jen délka úvodní části startu a časová osa do první změny frekvence).
 
 ### Q-005: Doba zachycení PLL
-- **Stav:** otevřená (neblokuje)
-- **Kontext:** datasheet doby náběhu HSI (10 µs), HSE (≤ 2 ms) a LSI (80 µs) uvádí, **dobu zachycení PLL ne**. Použito 100 µs (odhad, A-028) s rozsahem 20–200 µs pro režim variací.
-- **Možnosti:** ponechat odhad, nebo změřit (`SysTick` mezi zápisem `PLLON` a `PLLRDY`; přidám případ do kalibračního firmwaru při dalším rozšíření).
-- **Doporučení:** změřit v etapě 2 kalibračního firmwaru (M6).
+- **Stav:** zodpovězená měřením 2026-12-16 (dva kusy, `RCCPROBE pll.on*`, `val.pll.*`)
+- **Kontext:** datasheet doby náběhu HSI (10 µs), HSE (≤ 2 ms) a LSI (80 µs) uvádí, dobu zachycení PLL ne. Emulátor měl odhad 100 µs (A-028) s rozsahem 20–200 µs pro režim variací.
+- **Výsledek:** `PLLRDY` přijde **5 taktů HSI (0,2 µs)** po `PLLON` a čte se o 2 takty HCLK později, ve všech pokusech stejně, poprvé i po hned opakovaném zapnutí, s `HSITRIM` 0 i 31. Kmitočet je správný hned od přepnutí. „PLL“ je zdvojovač kmitočtu (Q-034 bod 10), zachycovat nemá co.
+- **V emulátoru:** CH32V003 200 ns, variace 168–208 ns; CH32V00x neměřeno, zůstává 100 µs a 20–200 µs.
 - **Blokuje:** nic.
 
 ### Q-006: `debugprintfdemo` v profilu `standalone` visí na `DebugPrintfBufferFree()`

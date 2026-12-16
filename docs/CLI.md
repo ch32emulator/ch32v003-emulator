@@ -65,7 +65,7 @@ Výsledek série **nezávisí na `--jobs` ani na pořadí dokončení**: běh je
 
 ## Semínka, profily a variace
 
-`standalone` (§6.8) zapíná variace: skutečné HSI každého čipu v rozsahu datasheetu, dobu náběhu PLL, rozptyl latencí přerušení a synchronizace vstupů (`tolerance` z tabulky časování) a vzor RAM podle semínka. Co se vylosovalo, je v `repeat.md` a v hlášení každého běhu (`drawn`). Jednotlivé položky jdou vypnout v `board.json` (`"variations": { "items": { "hsi": false } }`).
+`standalone` (§6.8) zapíná variace: skutečné HSI a LSI každého čipu v rozsahu datasheetu, dobu náběhu PLL, rozptyl latencí přerušení a synchronizace vstupů (`tolerance` z tabulky časování) a vzor RAM podle semínka. Co se vylosovalo, je v `repeat.md` a v hlášení každého běhu (`drawn`). Jednotlivé položky jdou vypnout v `board.json` (`"variations": { "items": { "hsi": false } }`).
 
 ## `race_demo` a CI
 

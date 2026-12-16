@@ -41,7 +41,7 @@ Obsah hlavního okna je komponenta **`EmulatorView.vue`** (lišta desky, deska, 
 - **Panel čipu v okamžiku zastavení**: registry, disassembly, **zdrojový řádek** (DWARF, M7) a konzole se ukazují **pro každý čip ve stejném okamžiku** (řezu) zastavení desky; hlavička panelu ukazuje čas čipu a jeho GDB port.
 - **Logický analyzátor** (`LogicAnalyzer.vue`): výběr sítí **všech čipů** (zaškrtávátka), společná **časová osa desky**, kurzor v okamžiku zastavení (nebo klik), data z historií budičů **do potvrzeného času**; volitelný **dekodér UART** (8N1, rychlost) nad vybranou sítí.
 - **Log varování** filtrovatelný podle čipu (výběr nad tabulkou).
-- **Vylosované hodnoty** režimu variací (HSI čipů, semínko vzoru RAM) jsou v rozbalovacím bloku lišty (`profile standalone`); selhání z `apps/cli` se otevře přes **Open board…** (`docs/CLI.md`, `docs/GDB.md`).
+- **Vylosované hodnoty** režimu variací (HSI a LSI čipů, semínko vzoru RAM) jsou v rozbalovacím bloku lišty (`profile standalone`); selhání z `apps/cli` se otevře přes **Open board…** (`docs/CLI.md`, `docs/GDB.md`).
 
 ### Kontrolní seznam ručního ověření M10 (zapsat výsledek do `docs/QUESTIONS.md`, Q-010)
 
