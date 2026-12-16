@@ -27,7 +27,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 |---|---|---|---|---|
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
-| 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | soupis otázek v oddílu 2, čeká na schválení zadavatelem |
+| 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | soupis otázek v oddílu 2 schválený 2026-12-16 |
 | 3 | ADC | A-024 | U2B `ADC` | |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
@@ -165,7 +165,7 @@ Sloupec **Emulátor** říká, co emulátor dělá dnes a podle čeho; **Jak** j
 
 ## 2. USART1: soupis otázek
 
-**Stav: čeká na schválení zadavatelem (2026-12-16). Nic není naprogramované ani změřené.**
+**Stav: schváleno zadavatelem 2026-12-16 s rozsahem P4 (a). Zatím nic není naprogramované ani změřené.**
 
 Zdroje: TRM kap. 12, 7.3.2.1 (mapování), tab. 8-2 (DMA), `packages/core/src/peripherals/usart.ts`, `docs/USART.md`, A-017, A-039, `examples/uart_tx_dma` a `usart_dma_rx_circular` z ch32fun. Kde TRM mlčí, je jako vzor možného chování uvedený USART z STM32F1 (stejné registry); je to domněnka, ne zdroj.
 
@@ -260,10 +260,10 @@ Zpoždění od příznaku do přenosu DMA a do obsluhy přerušení se zapíše,
 | E5 | LIN: délka přerušení se `SBK` a `LINEN` (13 bitů?); `LBD` po 10 a 11 bitech, jeho okamžik, spolu s `FE` a `RXNE` | `LBD` jen při rámci samých nul; `SBK` bez 13 bitů | vysílání PC0, příjem PD6 slabým pullem |
 | E6 | IrDA a čipová karta: drží se bity registrů? tvar impulsů na TX (3/16 bitu?) | nepodporováno | viz P4 |
 
-### Otázky pro zadavatele
+### Rozhodnutí k soupisu (zadavatel 2026-12-16: „Ano, schvaluji (a)“)
 
 - **P4 (rozsah dalších režimů):** co z oddílu E má emulátor po měření opravdu umět?
-  - (a) **doporučuji:** `RWU`, poloviční duplex, CK, CTS a LIN změřit a emulovat; u IrDA a čipové karty jen ověřit registry a nechat varování `W-USART`;
+  - (a) **schváleno:** `RWU`, poloviční duplex, CK, CTS a LIN změřit a emulovat; u IrDA a čipové karty jen ověřit registry a nechat varování `W-USART`;
   - (b) všechno včetně IrDA a čipové karty;
   - (c) jen `RWU` a poloviční duplex, u ostatního nechat varování.
   - Důvod pro (a): IrDA a čipová karta potřebují hardware, který není (Q-027), a ch32fun pro ně nemá příklad pro tento čip. Poloviční duplex je nutný v každém případě, bez něj by emulátor sondu přijímače nespustil.
