@@ -59,8 +59,9 @@ describe('firmware/calibration4 (stage 4) in the emulator', () => {
     expect(cases.some((c) => c.id === 'EMPTY' || c.id === 'ALU.C32')).toBe(false);
   });
 
-  it('the emulator is deterministic in the measurements: min = med = max everywhere', () => {
-    for (const c of cases) expect([c.id, c.config, c.n, c.min === c.med && c.med === c.max]).toEqual([c.id, c.config, c.n, true]);
+  it('the emulator is deterministic in the measurements: min = med = max, except for the interrupt that meets the CPU at any place of its loop', () => {
+    // C5.TS.P2M.TCIRQ: 17 to 18 here, 23 to 25 on the chip (calibration/2026-12-13)
+    for (const c of cases.filter((x) => x.id !== 'C5.TS.P2M.TCIRQ')) expect([c.id, c.config, c.n, c.min === c.med && c.med === c.max]).toEqual([c.id, c.config, c.n, true]);
   });
 
   it('matches the stored prediction of the timing table', () => {

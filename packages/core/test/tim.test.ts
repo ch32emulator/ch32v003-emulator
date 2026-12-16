@@ -74,15 +74,17 @@ function wave(r: Rig, pin: string, t0 = 0, t1?: number, chip = 0): Array<[number
 const gen = (id: string, initial: 0 | 1, es: Array<[number, number]>): ComponentSpec => ({ id, type: 'generator', waveform: { kind: 'edges', initial, edges: es.map(([tNs, level]) => ({ tNs, level })) } });
 
 describe('registers (TRM 10.4, 11.4)', () => {
-  it('reset values 0; the clock gate warns; 16-bit fields keep their bits, reserved bits read 0', () => {
+  it('reset values 0, ATRLR 0xFFFF (measured, A-040); the clock gate warns; 16-bit fields keep their bits, reserved bits read 0', () => {
     const r = rig();
-    for (const o of [CTLR1, CTLR2, SMCFGR, DMAINTENR, INTFR, CHCTLR1, CHCTLR2, CCER, CNT, PSC, ATRLR, RPTCR, CH1CVR, CH4CVR, BDTR]) expect(r.pk(TIM1, o), o.toString(16)).toBe(0);
+    for (const o of [CTLR1, CTLR2, SMCFGR, DMAINTENR, INTFR, CHCTLR1, CHCTLR2, CCER, CNT, PSC, RPTCR, CH1CVR, CH4CVR, BDTR]) expect(r.pk(TIM1, o), o.toString(16)).toBe(0);
+    expect(r.pk(TIM1, ATRLR)).toBe(0xffff);
+    expect(r.pk(TIM2, ATRLR)).toBe(0xffff);
     r.w(TIM1, ATRLR, 0x12345);
     expect(r.pk(TIM1, ATRLR)).toBe(0x2345);
     r.w(TIM1, RPTCR, 0x1ff);
     expect(r.pk(TIM1, RPTCR)).toBe(0xff);
     r.w(TIM1, CTLR1, 0xffffffff);
-    expect(r.pk(TIM1, CTLR1)).toBe(0xc3ff);
+    expect(r.pk(TIM1, CTLR1)).toBe(0xf3ff);
     r.w(TIM2, RPTCR, 0xff); // TIM2 has neither a repetition counter nor BDTR
     expect(r.pk(TIM2, RPTCR)).toBe(0);
     r.w(TIM2, BDTR, 0xffff);
@@ -175,20 +177,24 @@ describe('counter and update event (TRM 10.2.3)', () => {
     expect(r.r(TIM1, CNT)).toBe(0);
   });
 
-  it('down-counting: UG loads ARR, CNT counts down, the underflow reloads ARR with UIF', () => {
+  it('down-counting: UG of a running counter loads ARR one cycle later, CNT counts down, the underflow reloads ARR with UIF', () => {
     const r = rig();
     r.w(TIM1, ATRLR, 9);
     r.w(TIM1, CTLR1, DIR);
     r.w(TIM1, SWEVGR, 1);
-    expect(r.r(TIM1, CNT)).toBe(9);
-    r.w(TIM1, INTFR, 0);
+    expect(r.pk(TIM1, CNT)).toBe(0); // a stopped counter keeps CNT (measured, A-040)
+    r.w(TIM1, CNT, 5);
     r.w(TIM1, CTLR1, DIR | CEN);
-    const t0 = r.now();
+    r.w(TIM1, SWEVGR, 1);
+    const t0 = r.now() + 1;
+    r.run(2);
+    expect(r.pk(TIM1, CNT)).toBe(9 - (r.now() - t0));
+    r.w(TIM1, INTFR, 0);
     r.run(4);
-    expect(r.r(TIM1, CNT)).toBe(9 - (r.now() - t0));
+    expect(r.pk(TIM1, CNT)).toBe(9 - (r.now() - t0));
     r.run(20);
     expect(r.pk(TIM1, INTFR) & UIF).toBe(UIF);
-    expect(r.r(TIM1, CNT)).toBe((9 - (r.now() - t0) % 10 + 10) % 10);
+    expect(r.pk(TIM1, CNT)).toBe((9 - (r.now() - t0) % 10 + 10) % 10);
   });
 
   it('center-aligned mode: 0 … ARR … 1, period 2·ARR, update at both turns', () => {
@@ -198,7 +204,7 @@ describe('counter and update event (TRM 10.2.3)', () => {
     r.w(TIM1, CTLR1, CEN | (3 << 5));
     const t0 = r.now();
     const seen: number[] = [];
-    for (let i = 0; i < 12; i++) { r.run(1); seen.push(r.r(TIM1, CNT)); }
+    for (let i = 0; i < 12; i++) { r.run(1); seen.push(r.pk(TIM1, CNT)); }
     const period = 10;
     const expected = (n: number): number => { const k = n % period; return k <= 5 ? k : period - k; };
     seen.forEach((v, i) => expect(v, `step ${i}`).toBe(expected(r.now() - 12 + i + 1 - t0)));
@@ -219,7 +225,7 @@ describe('counter and update event (TRM 10.2.3)', () => {
     expect(r.r(TIM1, INTFR) & UIF).toBe(UIF);
   });
 
-  it('a write to CNT moves the counter; the prescaler restarts', () => {
+  it('a write to CNT moves the counter; the prescaler goes on; a read shows the state of the cycle before it (measured, A-040)', () => {
     const r = rig();
     r.w(TIM1, ATRLR, 0xffff);
     r.w(TIM1, SWEVGR, 1);
@@ -228,7 +234,16 @@ describe('counter and update event (TRM 10.2.3)', () => {
     r.w(TIM1, CNT, 1000);
     const t = r.now();
     r.run(5);
-    expect(r.r(TIM1, CNT)).toBe(1000 + (r.now() - t));
+    expect(r.pk(TIM1, CNT)).toBe(1000 + (r.now() - t));
+    expect(r.r(TIM1, CNT)).toBe(1000 + (r.now() - t) - 1);
+    r.w(TIM1, PSC, 9);
+    r.w(TIM1, SWEVGR, 1);
+    r.run(7); // 1 cycle to the UG, 6 of the first step of 10
+    r.w(TIM1, CNT, 50);
+    r.run(3);
+    expect(r.pk(TIM1, CNT)).toBe(50);
+    r.run(1);
+    expect(r.pk(TIM1, CNT)).toBe(51);
   });
 
   it('interrupts: UIF ∧ UIE requests TIM1_UP (35) and again after mret while the flag is set; TIM2 has a single line (38)', () => {
@@ -331,6 +346,9 @@ describe('PWM and compare outputs (TRM 10.3.2–10.3.7)', () => {
 
   it('center-aligned PWM: the pulse is symmetric around the middle of the period', () => {
     const r = pwm1(0, 1, 20);
+    r.w(TIM1, CTLR1, CEN | (1 << 5));
+    expect(r.pk(TIM1, CTLR1)).toBe(CEN); // CMS does not change while the counter runs (measured, A-040)
+    r.w(TIM1, CTLR1, 0);
     r.w(TIM1, CTLR1, CEN | (1 << 5));
     r.run(1000);
     const w = wave(r, 'PD2').filter(([, l], i, a) => i === 0 || a[i - 1]![1] !== l);
@@ -438,11 +456,9 @@ describe('PWM and compare outputs (TRM 10.3.2–10.3.7)', () => {
     const mainFalls = main.filter(([c, l]) => l === 0 && c > 0).map(([c]) => c);
     const compRises = risesOf(comp);
     const compFalls = comp.filter(([c, l]) => l === 0 && c > 0).map(([c]) => c);
-    // the first period is not reliable: OC1REF rose when CCR1 was written (the counter was stopped, MOE = 0), before the dead time
-    // was in effect; from the second period on every rising edge is delayed
-    expect(mainRises.slice(0, 3)).toEqual([112, 212, 312]); // OC1REF rises at 100, 200, 300: the output 12 cycles later
+    expect(mainRises.slice(0, 3)).toEqual([12, 112, 212]); // OC1REF rises with CEN and at 100, 200: the output 12 cycles later
     expect(mainFalls.slice(0, 3)).toEqual([50, 150, 250]); // and falls with OC1REF
-    expect(compFalls.slice(0, 3)).toEqual([100, 200, 300]); // OC1N falls with OC1REF's rise
+    expect(compFalls.slice(0, 2)).toEqual([100, 200]); // OC1N falls with OC1REF's rise
     expect(compRises.slice(0, 3)).toEqual([62, 162, 262]); // and rises DT after OC1REF fell
   });
 

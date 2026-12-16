@@ -47,12 +47,14 @@ export class Gpio extends Peripheral32 {
   private lockReadPhase = 0;
   /** Output level requested by an alternate-function peripheral per pin (−1: none, set by M7/M11 peripherals). */
   private readonly afLevel = new Int8Array(8).fill(-1);
-  /** Weak level (−1: none) of a peripheral whose output is disabled: it gives way to `afLevel`; TIM pins idle low (A-040). */
+  /** Weak level (−1: none) of a peripheral whose output is disabled: it gives way to `afLevel`; TIM1 pins idle low (A-040). */
   private readonly afIdle = new Int8Array(8).fill(-1);
   private readonly drivers: Array<PinDriver | null> = new Array<PinDriver | null>(8).fill(null);
   private readonly nets: Array<Net | null> = new Array<Net | null>(8).fill(null);
   /** Called after a pin of this port changed what it drives (EXTI watches the chip's own pins too, §6.4). */
   onPinChange: (() => void) | null = null;
+  /** Called after the mode of a pin was written, also when the pin drives the same as before (the MCO waits for its pin to become an output). */
+  onPinMode: (() => void) | null = null;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -134,7 +136,7 @@ export class Gpio extends Peripheral32 {
 
   /**
    * A peripheral that owns pin `i` but does not drive its output now sets the level an alternate-function pin has then (−1: none). The alternate
-   * function mux outputs this level (0 for timers, STM32F1 RM) unless another peripheral drives the pin (`setAfLevel`).
+   * function mux outputs this level (0 for TIM1, measured, A-040) unless another peripheral drives the pin (`setAfLevel`).
    */
   setAfIdle(i: number, level: -1 | 0 | 1 | typeof AF_HIGH_Z, timeNs?: number): void {
     this.afIdle[i] = level;
@@ -144,6 +146,11 @@ export class Gpio extends Peripheral32 {
   /** Level an alternate-function peripheral currently requests on pin `i` (−1: none). */
   afLevelOf(i: number): number {
     return this.afLevel[i]!;
+  }
+
+  /** The idle level set for pin `i` (−1: none). */
+  afIdleOf(i: number): number {
+    return this.afIdle[i]!;
   }
 
   /** Recompute and record the driver state of the pins in `mask` at the key of the current access (§6.2). */
@@ -289,6 +296,7 @@ export class Gpio extends Peripheral32 {
         this.cfglr = next | 0;
         if (!changed) break;
         this.commit(changed);
+        this.onPinMode?.();
         const { erc } = this.ctx;
         if (erc !== null) for (let i = 0; i < 8; i++) if ((changed & (1 << i)) !== 0 && this.drivers[i]) erc.pinConfigured(this.port, i);
         break;

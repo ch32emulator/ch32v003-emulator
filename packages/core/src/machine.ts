@@ -142,8 +142,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour. */
-export const MACHINE_STATE_VERSION = 4;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs. */
+export const MACHINE_STATE_VERSION = 5;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -389,6 +389,7 @@ export class Machine {
     this.tim3 = chip.peripherals.some((d) => d.type === 'sltm') ? one('sltm', (d) => new Sltm(ctx, d)) : null;
     this.tim1.peer = this.tim2;
     this.tim2.peer = this.tim1;
+    this.rcc.gateListeners.push(() => { this.tim1.onClockGate(); this.tim2.onClockGate(); });
     this.dma = one('dma', (d) => new Dma(ctx, this.pfic, d));
     this.adc = one('adc', (d) => new Adc(ctx, this.pfic, d, () => this.rcc.cfgr0Value));
     this.iwdg = one('iwdg', (d) => new Iwdg(ctx, d));
@@ -443,7 +444,7 @@ export class Machine {
         const map = Object.keys(TimDma).map(channel); // by `TimDma` source
         const unit = def.params['unit']!;
         const source = dmaSourceTimer(unit);
-        p.onDmaRequest = (src) => { const c = map[src]!; if (c >= 0) this.dma.request(c, source); };
+        p.onDmaRequest = (src, cycle) => { const c = map[src]!; if (c >= 0) this.dma.request(c, source, cycle); };
         p.onDmaDrop = () => this.dma.dropRequests(source);
         p.onTrigger = (src, cycle) => this.adc.onTimerTrigger(unit, src, cycle);
       }
@@ -478,6 +479,7 @@ export class Machine {
     };
     const beforeMco = receivers.filter((u) => !(u instanceof Tim));
     for (const g of this.ports) {
+      g.onPinMode = () => this.mco.refresh(); // the pin may have become the MCO output without a change of what it drives
       g.onPinChange = () => {
         for (const u of beforeMco) u.onLocalChange();
         this.mco.refresh(); // its pin may have become (or stopped being) the MCO output

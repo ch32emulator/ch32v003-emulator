@@ -151,6 +151,8 @@ describe('a Machine of every part', () => {
     expect(m.bus.read(0x40021014, 4)).toBe(4); // RCC_HBPCENR
     expect(m.bus.read(0x40007000, 4)).toBe(0x408); // PWR_CTLR
     expect(m.bus.read(0x40023800, 4)).toBe(0x40); // EXTEN_CTR
+    m.bus.write(0x40021018, 4, 1 << 11); // the clocks of the timers: without them a read gives the last value read (A-040)
+    m.bus.write(0x4002101c, 4, 1);
     expect(m.bus.read(0x40012c2c, 4)).toBe(0xffff); // TIM1_ATRLR
     expect(m.bus.read(0x40000000 + 0x2c, 4)).toBe(0xffff); // TIM2_ATRLR
   });

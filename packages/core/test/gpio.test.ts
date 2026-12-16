@@ -117,9 +117,13 @@ describe('pin modes drive the net (TRM 7.2.6–7.2.8)', () => {
     expect(state(m, 'PD6')).toBe(Drive.LOW);
   });
 
-  it('an alternate-function pin of a timer idles low while its output is off, and gives way to a peripheral that drives it (M11)', () => {
+  it('an alternate-function pin of TIM1 idles low while its output is off and gives way to a peripheral that drives it; it floats without the clock, like the pins of TIM2 (A-040, measured)', () => {
     const m = chip();
-    w32(m, GPIOD + CFGLR, (0x44444444 & ~0xf) | 0b1001); // PD0 = TIM1_CH1N
+    w32(m, GPIOD + CFGLR, (0x44444444 & ~0xf000f) | 0b1001 | (0b1001 << 16)); // PD0 = TIM1_CH1N, PD4 = TIM2_CH1
+    expect(state(m, 'PD0')).toBe(Drive.Z);
+    w32(m, 0x4002101c, 1); // TIM2
+    w32(m, 0x40021018, (1 << 11) | (1 << 5)); // TIM1, GPIOD
+    expect(state(m, 'PD4')).toBe(Drive.Z);
     expect(state(m, 'PD0')).toBe(Drive.LOW);
     expect(warned(m, 'W-GPIO-AF')).toBe(false);
     m.gpio.D.setAfLevel(0, 1);

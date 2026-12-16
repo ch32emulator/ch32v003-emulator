@@ -97,6 +97,9 @@ export class Rcc extends Peripheral32 {
   /** Peripheral reset registers written (APB2PRSTR / APB1PRSTR value): a set bit holds the peripheral in reset (TRM 3.4.4, 3.4.5). */
   readonly resetListeners: Array<(apb2: number, apb1: number) => void> = [];
 
+  /** The clock enable bits of the peripherals on APB1 and APB2 were written (the timers stand and release their pins without a clock). */
+  readonly gateListeners: Array<() => void> = [];
+
   /** RCC_CFGR0 (ADCPRE for the ADC). */
   get cfgr0Value(): number {
     return this.cfgr0;
@@ -355,8 +358,8 @@ export class Rcc extends Peripheral32 {
         for (const f of this.resetListeners) f(0, this.apb1prstr);
         return;
       case 0x14: this.ahbpcenr = value & 0x5; return; // DMA1EN, SRAMEN (TRM 3.4.6)
-      case 0x18: this.apb2pcenr = value & (this.v00x ? 0x00007a3d : 0x00005a35); return;
-      case 0x1c: this.apb1pcenr = value & (this.v00x ? 0x10200805 : 0x10200801); return;
+      case 0x18: this.apb2pcenr = value & (this.v00x ? 0x00007a3d : 0x00005a35); for (const f of this.gateListeners) f(); return;
+      case 0x1c: this.apb1pcenr = value & (this.v00x ? 0x10200805 : 0x10200801); for (const f of this.gateListeners) f(); return;
       case 0x24: {
         if (value & (1 << 24)) this.rstsckr &= 0x03ffffff; // RMVF clears the reset flags
         const lsion = this.lsiForced ? 1 : value & 1; // the LSI cannot be turned off while the IWDG runs (TRM 3.3.5.3)

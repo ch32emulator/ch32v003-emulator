@@ -98,10 +98,10 @@ export class Dma extends Peripheral32 {
 
   // ---------------------------------------------------------------- requests
 
-  /** The peripheral `source` requests one transfer of channel `ch` (0…6). */
-  request(ch: number, source: number): void {
+  /** The peripheral `source` requests one transfer of channel `ch` (0…6), at `cycle` (of its event, which may lie within the instruction under way). */
+  request(ch: number, source: number, cycle = this.ctx.cpu.cycles): void {
     this.pending[ch] = this.pending[ch]! | source;
-    this.arm();
+    this.arm(cycle);
   }
 
   /** The peripheral `source` was reset: its requests that nobody served are gone. */
@@ -130,11 +130,11 @@ export class Dma extends Peripheral32 {
   }
 
   /** Schedule the next transfer when some channel is ready. */
-  private arm(): void {
+  private arm(from = this.ctx.cpu.cycles): void {
     const s = this.ctx.sched;
     s.cancel(EventKind.DMA_RUN);
     if (!this.anyReady()) return;
-    const t = Math.max(this.busyUntil, this.ctx.cpu.cycles);
+    const t = Math.max(this.busyUntil, from);
     s.schedule(t, EventKind.DMA_RUN);
   }
 
