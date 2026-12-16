@@ -18,9 +18,10 @@ Sémantický lookahead je **funkce stavu periferie** (`sensitiveInputs()`); 0 je
 |---|---|---|
 | EXTI, pin s povolenou hranou | 0 (příznak o `sync.exti` taktů po hraně, probuzení ihned) | TRM 6.4, 6.5.1 (EXTI), A-010, A-036 |
 | USART RX vypnutý | žádný vstup | TRM 12 (CTLR1.RE) |
-| USART RX bez asynchronního odběratele (žádné `RXNEIE`, `PEIE`, `IDLEIE`, `LBDIE`, `DMAR`) | ∞: změnu linky vidí jen čtení `STATR`/`DATAR` (pravidlo 1) | TRM 12.5 |
-| USART RX, čeká na start bit | `(1 + délka slova)` bitů při nejvyšší možné frekvenci (48 MHz + tolerance), tj. do zápisu `RXNE` | TRM 12.3.2, 12.10.1; A-017 |
-| USART RX, uvnitř rámce | `notBefore` = okamžik vzorku stop bitu, pak 0 | TRM 12.3.2 |
+| USART RX bez asynchronního odběratele (žádné `RXNEIE`, `PEIE`, `IDLEIE`, `LBDIE`, `DMAR`) | ∞: změnu linky vidí jen čtení `STATR`/`DATAR` (pravidlo 1) | TRM 12.10 |
+| USART RX, čeká na start bit | `(1 + délka slova)` bitů při nejvyšší možné frekvenci (48 MHz + tolerance), tj. do zápisu `PE` na konci slova (`RXNE` přijde o stop bit později) | A-017, `docs/USART.md` |
+| USART RX, uvnitř rámce | `notBefore` = kontrola start bitu (tick 9), potom konec slova, pak 0 | A-017 |
+| USART CTS (`CTSE`) | 0, když je `CTSIE` nebo něco čeká na odeslání, jinak ∞ | TRM 12.10.6; A-039 |
 | USART RX, `IDLEIE` a otevřené okno | 0 s `notBefore` = konec okna: IDLE reaguje na **nepřítomnost** hrany | TRM 12.10.1 |
 | GPIO čtené jen dotazováním | neomezuje horizont (pravidlo 1) | TRM 7 |
 | Generátor, tlačítko, pull-up | nemají citlivý vstup; `E` = ∞ (generátor), konec dávky (tlačítko, vstupy z UI) | §6.4, §6.6 |

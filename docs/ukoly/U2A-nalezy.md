@@ -219,12 +219,15 @@ Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4)
 
 ### Vrátit se při změně časování (zadavatel 2026-12-16)
 
-Vstup do přerušení a zpoždění DMA je časování, o kterém ještě není rozhodnuto (Q1, Q3 a Q7). Až se bude model časování revidovat nebo měnit, patří sem i dva rozdíly z průzkumu TIM1 a TIM2 (`calibration/2026-12-16/`), které test `packages/core/test/tim-chip.test.ts` zatím vyjímá v tabulce `DIFFERENT`:
+Vstup do přerušení a zpoždění DMA je časování, o kterém ještě není rozhodnuto (Q1, Q3 a Q7). Až se bude model časování revidovat nebo měnit, patří sem i rozdíly z průzkumu TIM1, TIM2 a USART1 (`calibration/2026-12-16/`), které testy `packages/core/test/tim-chip.test.ts` a `usart-chip.test.ts` zatím vyjímají v tabulce `DIFFERENT`:
 
 | Řádek sondy | Co je jinak | Otázka |
 |---|---|---|
 | `irq.latency` (`probe_tim_a`) | počet taktů od přetečení časovače do obsluhy; na čipu závisí i na umístění obsluhy ve flash | Q1, Q3 |
 | `dma.latency` (`probe_tim_a`) | od žádosti časovače do čtení DMA: čip 3 takty, model 0 | Q7 |
+| `dma.sr` (`probe_usart_a`) | od `TXE` do zápisu `DATAR` přes DMA: čip 7 taktů ze zdroje ve flash (a 5 ze SRAM, předběžné běhy), model 0 | Q7 |
+| `dma.sr` (`probe_usart_b`) | od `RXNE` do jeho smazání čtením DMA: čip 4 takty, model 0 | Q7 |
+| `dma.sram` (`probe_usart_a`) | přenos čtoucí SRAM **nezdrží** kód běžící ze SRAM (čip 0 taktů, model `dma.cpu.stall` = 1; kód při tom na data v SRAM nesahá): část měření, které u Q6 chybělo, podporuje možnost a) | Q6 |
 
 Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky.
 

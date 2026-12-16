@@ -27,7 +27,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 |---|---|---|---|---|
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
 | 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
-| 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | soupis otázek v oddílu 2 schválený 2026-12-16 |
+| 2 | USART1 (na jedné desce: přijímač v polovičním duplexu na PC0) | A-017, A-039 | U3 `USART_TX`, `USART_SAMPLE`, `USART_IDLE` | **hotovo** 2026-12-16 (`probe_usart_a`, `probe_usart_b`, desky A i B), výsledky na konci oddílu 2 |
 | 3 | ADC | A-024 | U2B `ADC` | |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | |
@@ -165,7 +165,7 @@ Sloupec **Emulátor** říká, co emulátor dělá dnes a podle čeho; **Jak** j
 
 ## 2. USART1: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-16 s rozsahem P4 (a). Zatím nic není naprogramované ani změřené.**
+**Stav: schváleno zadavatelem 2026-12-16 s rozsahem P4 (a), změřeno a přeneseno týž den, výsledky na konci oddílu.**
 
 Zdroje: TRM kap. 12, 7.3.2.1 (mapování), tab. 8-2 (DMA), `packages/core/src/peripherals/usart.ts`, `docs/USART.md`, A-017, A-039, `examples/uart_tx_dma` a `usart_dma_rx_circular` z ch32fun. Kde TRM mlčí, je jako vzor možného chování uvedený USART z STM32F1 (stejné registry); je to domněnka, ne zdroj.
 
@@ -269,3 +269,23 @@ Zpoždění od příznaku do přenosu DMA a do obsluhy přerušení se zapíše,
   - Důvod pro (a): IrDA a čipová karta potřebují hardware, který není (Q-027), a ch32fun pro ně nemá příklad pro tento čip. Poloviční duplex je nutný v každém případě, bez něj by emulátor sondu přijímače nespustil.
 
 Ostatní podle rozhodnutí k oddílu 1: dvě sondy (`probe_usart_a`: A, B, D a vysílací část E; `probe_usart_b`: C a přijímací část E), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. V `docs/USART.md` a A-039 se přitom opraví i zastaralé věty (DMA je emulované od M12, `NE` se ve start bitu hlásí).
+
+### Výsledky (2026-12-16)
+
+- **Záznamy:** `calibration/2026-12-16/probe-usart-{a,b}-<UID>.log`. Na každé desce dva běhy, všechny shodné, desky se liší jen UID.
+- **Chování čipu** je popsané v [USART.md](USART.md), rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-031; předpoklady A-017 a A-039 jsou ověřené.
+- **Pět očekávaných rozdílů se potvrdilo všech pět:** klidový rámec po `TE`, paritní bit v `DATAR`, `TC` nemazaný samotným zápisem, start bit na hranici generátoru, utišený režim `RWU`.
+- **Co nikdo nečekal:** bit z neshodných vzorků není většina (C1); `RXNE` přijde až na konci stop bitu (C3); `IDLE` má i s `M` = 1 jen 10 bitů (C9); `BRR` < 16 vysílá jako 16 (A7); zápis do `DATAR` bez `TE` se neztratí (B8); příznak `CTS` nejde smazat (A4, E4); s `LINEN` se bajty přijímají až po přerušení (E5); TX před prvním bitem plove (B9).
+- **Emulátor** po přestavbě vypíše obě sondy stejně jako čip (`packages/core/test/usart-chip.test.ts`) až na vyjmenované řádky:
+
+| Řádek | Proč zůstal |
+|---|---|
+| a `dma.sr`, b `dma.sr` (D3, D4) | Žádost → přenos DMA trvá na čipu 4 až 7 taktů, v modelu 0. Patří ke Q7. |
+| a `dma.sram` | Přenos čtoucí SRAM na čipu nezdrží kód ze SRAM, model ho zdrží o takt (`dma.cpu.stall` = 1). Patří ke Q6. |
+| a `ck.re1`, `ck.re2`, `ck.ue-off`, `levels` (B9, E3) | Na čipu plovoucí pin drží náboj; model náboj nemá a plovoucí pin čte jako 0. |
+| a `irda`, `irda.lp`, `smartcard`, `smartcard.sr` (E6) | IrDA a čipová karta se neemulují (P4 a), posílá se obyčejný rámec. |
+
+- **Nezměřeno a proč:** RTS (PC2 a PC7 jsou vyhrazené) a příjem dat v synchronním režimu; změna `M`, `PCE`, `STOP` a `BRR` uprostřed přijímaného rámce (v soupisu nebyla); hledání přerušení LIN na pinu RX během polovičního duplexu (při zkouškách s plovoucím PC1 se `LBD` objevoval nahodile, se slabým pull-upem ne); CH32V00x (není čip). Příjem mezi dvěma čipy s různými hodinami je v bodě 9 pořadí.
+- **Okrajový případ, který emulátor nemá:** `SBK` nastavené a smazané hned po sobě těsně před hranicí bitu pošlo na čipu jen 9 nul místo 10 (předběžný běh, v konečné sondě není).
+- **Vedlejší opravy:** reset USART1 přes `RCC_APB2PRSTR` v popisu CH32V003 chyběl, emulátor ho ignoroval. Žádosti USART o DMA teď čekají na kanál jako u časovačů.
+- **Poučení pro další sondy:** (1) Případ zapsaný jako seznam kroků (`Q(...)` v `firmware/probe_common/usart.h`) je krátký a dá se snadno obměňovat; hodí se i pro ADC. (2) Vstupy periferie na vyhrazených pinech drž slabým pullem, plovoucí PC1 a PC6 dávaly nahodilé příznaky. (3) Sekvence má registry jen na pět různých hodnot, šestá stojí 2 takty navíc a posune výsledek. (4) DMA v případu časuj tak, aby o výsledku nerozhodovalo jeho zpoždění. (5) Nejdřív pusť krátké pokusy a konečnou sondu sestav až z toho, co ukážou. (6) Hrubší krok s dohledáním změny zkrátí sondu v emulátoru asi na polovinu beze změny výsledku.

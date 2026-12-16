@@ -270,19 +270,31 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Ověření na HW:** `CAL IRQ.SW.*`, `IRQ.RET.*`, `IRQ.PHASE.*`, `IRQ.TICK.*`, `IRQ.EXTI.*` (kalibrace etapa 2), `CAL EXC.*`, `J3.*`, `J4.PFIC.*`, `C4.RT.*` (etapa 4).
 - **Výsledek ověření:** **struktura upravena podle měření a se souhlasem zadavatele** (2026-12-13, `docs/ANALYZA-Q024.md` J3, J4): vstup nezávisí na oblasti obsluhy (fetch obsluhy běží souběžně), HPE souběžně se čtením tabulky (+8), návrat s HPE +8, žádost přijatelná 3 takty po příchodu. Všech 22 případů `IRQ.SW.*`, `IRQ.RET.*`, `IRQ.EXTI.*` sedí kromě `IRQ.RET.DIRECT.RAM.HPE` (o 1 takt) a `IRQ.PHASE.ALU` (o 1 takt pod rozptylem čipu); `irq.wake` přepočítán na 23. Rozptyl podle rozpracované instrukce je na čipu 12–14 taktů, nemodeluje se.
 
-### A-017: Vzorkování a dekódování USART RX (zjednodušení oproti TRM)
-- **Popis:** TRM kap. 12 neuvádí, ve kterých z 16 vzorků za bit rozhoduje přijímač, jak se detekuje start bit, ani kdy přesně se nastaví `IDLE` a `NE`.
-- **Zvolené chování:** RX se dekóduje z **historie sítě** (ZADANI.md §6.4): start bit = první sestupná hrana po zapnutí přijímače (přesně), tři vzorky každého bitu v 8/16, 9/16, 10/16 v taktech přijímače, většina, neshoda → `NE`; rámec končí u vzorku stop bitu (`RXNE` nebo `ORE`, `FE`, `PE`); `IDLE` o jeden rámec (10, s `M` 11 dob bitu) po konci posledního stop bitu, jen po přijatém rámci a jen když nepřišla hrana. Podrobně a se sémantickým lookaheadem jako funkcí stavu: `docs/USART.md`.
-- **Zdroj nejistoty:** TRM kap. 12.3 (tolerance ≥ 3 %), chování srovnatelných USART; polohu vzorků a okamžik `IDLE` TRM nedává.
-- **Ověření na HW:** `HWCHECK.USART_SAMPLE` (M16: rámce s postupně posouvanou dobou bitu, kde se objeví první `FE`/`NE`), `HWCHECK.USART_IDLE` (okamžik `IDLE` po stop bitu).
-- **Výsledek ověření:** neověřeno (do M16)
+### A-017: Přijímač USART: vzorkování, start bit, příznaky
+- **Popis:** TRM kap. 12 neuvádí, ve kterých z 16 vzorků za bit rozhoduje přijímač, jak se detekuje start bit, ani kdy přesně se nastaví `RXNE`, `PE`, `IDLE`, `NE` a `LBD`. Do 2026-12-16 se emulátor řídil domněnkami podle STM32F1.
+- **Zvolené chování (změřeno na čipu, emulátor se jím řídí):** podrobně s názvy případů sondy v [USART.md](USART.md), oddíl „Přijímač“. RX se dekóduje z **historie sítě** (ZADANI.md §6.4). Nejdůležitější:
+  - start bit = tři ticky vysoko a jeden nízko; kontrolují ho vzorky 2, 4, 6 a 7, 8, 9 (z každé trojice smí být vysoko jeden, pak `NE`);
+  - bit rozhodují vzorky 6, 7, 8; při neshodě `NE` a hodnota `s8 ^ (s7 & ~s6)`, **ne většina**;
+  - `RXNE`, `ORE`, `FE`, `NE` na konci stop bitu, `PE` na konci slova; paritní bit zůstává v `DATAR`; `ORE` potlačí `FE` nového bajtu;
+  - `IDLE` 10 bitů a 10 ticků po konci stop bitu, i s `M` = 1;
+  - po `UE` se čeká celý bit generátoru, než se začne hledat start bit.
+- **Zdroj nejistoty:** TRM kap. 12.2, 12.3, 12.10. Na jedné desce se měřilo v polovičním duplexu na PC0 (hrany z GPIO, přesně na takt) a v plném duplexu na PD6 jen slabým pullem (100 µs na bit, výsledky stejné).
+- **Ověření na HW:** `USARTPROBE` (`firmware/probe_usart_b`).
+- **Výsledek ověření:** **změřeno a přeneseno** 2026-12-16 (desky A i B, na každé dva běhy, všechny shodné; `calibration/2026-12-16/`, test `usart-chip.test.ts`). Neměřeno: změna `M`, `PCE`, `STOP` a `BRR` uprostřed přijímaného rámce, hledání přerušení na RX během polovičního duplexu, CH32V00x. Příjem mezi dvěma čipy s různými hodinami zůstává na propojení desek.
 
-### A-039: USART vysílač a nepodporované režimy
-- **Popis:** TRM neuvádí fázi generátoru přenosové rychlosti vůči zápisu do `DATAR`, klidovou úroveň TX při vypnutém USART ani chování nepodporovaných režimů.
-- **Zvolené chování:** doba bitu je přesně `BRR` taktů HCLK; zápis do `DATAR` při volném posuvném registru začne start bit o 1 takt později (skutečný čip čeká na další takt generátoru, ≤ 1 bit); TX pin ve režimu alternativní funkce je v klidu vysoko i při vypnutém USART; zápis do `DATAR` bez `UE`/`TE` se ignoruje s varováním `W-USART`; synchronní režim (CK), LIN, chytrá karta, IrDA, hardwarové řízení toku (CTS, RTS), jednodrátový režim a DMA se neemulují (varování `W-USART`). Přerušení USART je úrovňové (`flag ∧ enable`).
-- **Zdroj nejistoty:** TRM kap. 12; vlastní rozhodnutí.
-- **Ověření na HW:** `HWCHECK.USART_TX` (M16: čas od zápisu `DATAR` do start bitu na logickém analyzátoru / SysTick).
-- **Výsledek ověření:** neověřeno (do M16)
+### A-039: USART: vysílač, generátor rychlosti a další režimy
+- **Popis:** TRM neuvádí fázi generátoru přenosové rychlosti vůči zápisu do `DATAR`, rozložení zlomku, úroveň TX při vypnutém vysílači ani podrobnosti dalších režimů.
+- **Zvolené chování (změřeno na čipu, emulátor se jím řídí):** podrobně v [USART.md](USART.md). Nejdůležitější:
+  - rámec začíná na hranici bitu generátoru, který běží od zapnutí (až o bit později než zápis); po `TE` se pošle klidový rámec;
+  - `BRR` < 16 se chová jako 16; zlomek prodlužuje ticky v pevném pořadí;
+  - zápis `DATAR` bez `UE` nebo `TE` počká na zapnutí; `TC` smaže jen dvojice čtení `STATR` a zápis `DATAR`, nebo zápis 0;
+  - TX plove, dokud vysílač neudělal první bit, a po vypnutí;
+  - `CTS` zápisem smazat nejde, zápis 0 ho nastaví;
+  - žádost o DMA čeká na kanál jako u časovačů (A-026).
+  `RWU`, poloviční duplex, CK, CTS a LIN se emulují (P4 a). IrDA, čipová karta a RTS ne (varování `W-USART`), registry se drží. Přerušení USART je úrovňové (`flag ∧ enable`).
+- **Zdroj nejistoty:** TRM kap. 12.
+- **Ověření na HW:** `USARTPROBE` (`firmware/probe_usart_a`, LIN a poloviční duplex `probe_usart_b`).
+- **Výsledek ověření:** **změřeno a přeneseno** 2026-12-16 (desky A i B, na každé dva běhy, všechny shodné). Neměřitelné na jedné desce: RTS (PC2, PC7 vyhrazené) a příjem dat v synchronním režimu. Zpoždění žádosti o DMA (4 až 7 taktů) zůstává na Q7.
 
 
 ### A-040: Časovače TIM1/TIM2: čítač, zpoždění, filtr, výstupy

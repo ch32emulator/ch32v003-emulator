@@ -15,6 +15,22 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-031: USART1 se na čipu chová jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_usart_a` a `probe_usart_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 12 (podrobnosti `docs/USART.md`):
+  1. Příznak `CTS` nejde programem smazat; zápis 0 ho naopak nastaví (TRM 12.10.1: RW0, „cleared by software“). Zruší ho jen reset periferie.
+  2. `IDLE` přijde po 10 bitech klidu i s devítibitovým slovem (TRM 12.2: klidový rámec má 10 nebo 11 bitů).
+  3. `LBD` se nastavuje i bez `LINEN` (TRM 12.10.5: detekci zapíná `LINEN`).
+  4. S `LINEN` přijímač ignoruje bajty, dokud nepřijde přerušení. TRM o tom mlčí.
+  5. `FE` se při `ORE` nenastaví, `PE` a `NE` ano. TRM o tom mlčí.
+  6. Přerušení s `LINEN` má 13 nul (TRM 12.2: 10 nebo 11).
+  7. `BRR` menší než 16 (i 0) vysílá rychlostí pro 16. TRM hodnotu nezakazuje ani nepopisuje.
+  8. Při neshodě tří vzorků bitu nerozhoduje většina. TRM o hlasování nemluví, ale program, který s ním počítá jako u STM32, se při šumu zachová jinak.
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip.
+- **Dopad na firmware:** první bajt po zapnutí `TE` přijde o 11 bitů později než dosud v emulátoru a každý bajt začíná na hranici bitu; `TC` po samotném zápisu `DATAR` zůstane nastavený, takže čekání na konec vysílání přes DMA skončí hned, když nikdo předtím nečetl `STATR`; s paritou je v `DATAR` i paritní bit.
+- **Blokuje:** nic.
+
 ### Q-030: TIM1 a TIM2 se na čipu chovají jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_tim_a` a `probe_tim_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 10 a 11 (podrobnosti `docs/TIM.md`):

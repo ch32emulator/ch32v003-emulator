@@ -1,45 +1,103 @@
-# USART1: model, vzorkování a lookahead (M7)
+# USART1: model, vzorkování a lookahead (M7, podle čipu od M16)
 
-Zdroj: TRM kap. 12 (`USART1`, 0x40013800), kap. 7.3.2 (`AFIO_PCFR1`), ZADANI.md §6.4, §8.2. Implementace: `packages/core/src/peripherals/usart.ts`, testy `usart.test.ts`, `usart-firmware.test.ts`. Předpoklady: A-017 (vzorkování RX), A-039 (vysílač, nepodporované režimy).
+Zdroj: TRM kap. 12 (`USART1`, 0x40013800), kap. 7.3.2 (`AFIO_PCFR1`), ZADANI.md §6.4, §8.2. Implementace: `packages/core/src/peripherals/usart.ts`. Chování je od 2026-12-16 **změřené na dvou čipech CH32V003** (`firmware/probe_usart_a`, `probe_usart_b`, `calibration/2026-12-16/probe-usart-*.log`) a emulátor se jím řídí. Předpoklady: A-017 (přijímač), A-039 (vysílač a další režimy); rozpory s TRM: Q-031 v [QUESTIONS.md](QUESTIONS.md). USART2 čipů CH32V00x je druhá instance téže třídy; tam chování měřené není.
+
+Jména v závorkách jsou řádky sond (a = `probe_usart_a`, b = `probe_usart_b`). `c` = takt zápisu, `T` = začátek bitu vysílače, takt = cyklus HCLK.
 
 ## Registry
 
-`STATR` +0 (reset `0xC0` = TXE, TC), `DATAR` +4, `BRR` +8, `CTLR1` +0xC, `CTLR2` +0x10, `CTLR3` +0x14, `GPR` +0x18. Čtení `STATR` a `DATAR` je **přerušitelné čtení** (§5.4): závisí na dekódování sítě RX, takže při zaostávajícím budiči sítě čip vrátí `needSync`.
+`STATR` +0 (reset `0xC0` = TXE, TC), `DATAR` +4, `BRR` +8, `CTLR1` +0xC, `CTLR2` +0x10, `CTLR3` +0x14, `GPR` +0x18. `CTLR2` nemá bity 4 a 7 (a `regs.ones`). Bajt se zapíše do obou polovin 16bitového registru, na kterékoli ze čtyř adres (a `regs.byte`). Bez hodin se zápisy ztrácejí, čtení vrací naposled přečtenou hodnotu a rozdělaný rámec stojí (a `clock-off`). Reset přes `RCC_APB2PRSTR` platí hned, i uprostřed rámce (a `reset-in-frame`); do 2026-12-16 ho emulátor u CH32V003 neznal (chyběl v popisu čipu).
 
-Mapování pinů (`AFIO_PCFR1` USART1_RM1 bit 21, USART1_RM bit 2, TRM 7.3.2.1): 0 = TX PD5 / RX PD6, 1 = PD0 / PD1, 2 = PD6 / PD5, 3 = PC0 / PC1. TX pin je budič alternativní funkce (`Gpio.setAfLevel`, klidová úroveň 1), RX čte síť pinu, ať je pin v jakémkoli režimu GPIO (TX a RX téhož čipu na jedné síti dávají smyčku).
+Mapování pinů (`AFIO_PCFR1` USART1_RM1 bit 21, USART1_RM bit 2, TRM 7.3.2.1):
+
+| Mapování | TX | RX | CTS | CK |
+|---|---|---|---|---|
+| 0 | PD5 | PD6 | PD3 | PD4 |
+| 1 | PD0 | PD1 | PC3 | PD7 |
+| 2 | PD6 | PD5 | PC6 | PD7 |
+| 3 | PC0 | PC1 | PC6 | PC5 |
+
+RX, CTS a v polovičním duplexu i TX se čtou ze sítě pinu, ať je pin v jakémkoli režimu GPIO.
+
+## Generátor rychlosti
+
+Jeden generátor dělá **ticky** pro vysílač i přijímač: 16 ticků je bit, tedy přesně `BRR` taktů. Běží, když je `UE` a aspoň jedno z `TE`, `RE`.
+
+- **`BRR` < 16** (celá část 0) se chová jako 16 (a `brr-small`).
+- **Zlomek `f` = `BRR[3:0]`** prodlouží o takt prvních `f` ticků z pořadí 16, 8, 12, 4, 14, 6, 10, 2, 15, 7, 11, 3, 13, 5, 9 (a `parts.0` až `parts.15`). Délka bitu je proto vždy stejná (a `bits.*`), v bitu se posouvají jen vzorky a CK.
+- **Start:** tick 0 je 2 takty po zápisu, který generátor spustil. Na čase zápisu `BRR` nezáleží (a `start.*`).
+- **Vypnutí** generátor zastaví a zapnutí pokračuje ze stejného místa (`TE`, `RE` 2 takty po zápisu, `UE` 3; a `te-off-on`, `ue-off-on`).
+- **Zápis `BRR` za běhu** platí hned: rozdělaný tick začne 3 takty po zápisu znovu s novou délkou, počet zbylých ticků bitu zůstane (a `mid.brr-up`, `mid.brr-down`).
 
 ## Vysílač
 
-Doba bitu je přesně **BRR cyklů HCLK** (TRM 12.3: baud = `fPCLK2 / (16 · USARTDIV)`, `BRR = 16 · USARTDIV`). Rámec: start (0), slovo (8 bitů, 9 s `M`; při `PCE` je poslední bit slova paritní, tedy 7 resp. 8 datových bitů), stop bity (`STOP`: 1, 0,5, 2, 1,5). Každý přechod je událost plánovače (data, ne closures), výstup do sítě se zapisuje s časem události, ne instrukce. Zápis do `DATAR` při volném posuvném registru začne rámec o takt později (A-039), při obsazeném čeká bajt v datovém registru a navazuje bez mezery. `TXE` se nastaví v okamžiku, kdy bajt přejde do posuvného registru, `TC` na konci rámce, když je i `TXE`; zápis do `DATAR` smaže `TC`. `SBK` odešle rámec nul.
+Všechno se děje na hranicích bitů generátoru.
+
+- **Klidový rámec:** po `TE` 0 → 1 trvá do první hranice celý bit, pak se pošle 10 jedniček (11 s `M`) a teprve potom první bajt, celkem 11 nebo 12 bitů (a `start.ue-te`, `start.m9`). `TC` klidový rámec nenastaví (a `tc.idle-frame`). Po `UE` 0 → 1 se neposílá (a `ue-off-on`).
+- **Začátek rámce:** první hranice `T` ≥ `c` + 2 od zápisu `DATAR`, tedy až o bit později (a `phase`). Bajt, který už čeká, naváže bez mezery. `TXE` se nastaví v `T`, `TC` na konci stop bitu, když nic nečeká (a `sr.one`, `sr.two`).
+- **`TC` maže zápis 0, nebo čtení `STATR` a potom zápis `DATAR`** (i přes DMA). Zápis sám ho nechá (a `tc.*`).
+- **Zápis do `DATAR` při `TXE` = 0** čekající bajt přepíše (a `overwrite`). Zápis při `UE` = 0 nebo `TE` = 0 se neztratí, bajt počká na zapnutí (a `dr-early`).
+- **Formát:** parita (`PCE`, `PS`) se vezme se začátkem rámce; `M` platí až do konce 8. datového bitu a `STOP` do konce rámce (a `mid.until`, `mid.stop`). Když se `M` smaže během 9. bitu, rámec už neskončí (a `mid.m-lost`).
+- **Přerušení (`SBK`):** 10 nul (11 s `M`, 13 s `LINEN`), pak stop bity podle `STOP`. Jde před čekajícím bajtem; `SBK` se smaže takt po začátku stop bitu a do jeho konce ho nejde znovu nastavit (a `sbk.*`). Musí být nastavené do `T` − 3.
+- **`TE` = 0** pustí pin za takt a rozdělaný rámec zahodí, čekající bajt zůstane. **`UE` = 0** nechá rámec dokončit, další bajt se ještě načte do posuvného registru a odešle se po zapnutí (a `te-off-*`, `ue-off-*`).
+- **Pin TX** budí až od první hranice po zapnutí; předtím, po `TE` = 0 a po `UE` = 0 plove, nebo má úroveň jiné periferie na témže pinu (a `levels`).
 
 ## Přijímač: dekódování z historie (A-017)
 
-Přijímač **nikdy nečte instrukcemi CPU**, odvozuje události z historie sítě RX (ZADANI.md §6.4 pravidlo 4), stejně jako EXTI:
+Přijímač **nikdy nečte instrukcemi CPU**, odvozuje události z historie sítě (ZADANI.md §6.4 pravidlo 4), stejně jako EXTI. Tick vidí pin, jak byl před 4 takty.
 
-1. **Hledání start bitu:** první sestupná hrana sítě od zapnutí přijímače (`UE ∧ RE`, `BRR ≠ 0`). Nalezne se z historie budičů přesně (v ns), plánuje se událost na další známou změnu sítě nebo na konec úseku, kde jsou historie ostatních budičů úplné.
-2. **Vzorkování:** od hrany se každý bit vzorkuje **třikrát**, v 8/16, 9/16 a 10/16 doby bitu, **v taktech přijímače** (`⌊(16 k + j) · BRR / 16⌋` taktů od hrany). Většina rozhoduje, neshoda (`2:1`) nastaví `NE`. Odchylka frekvence mezi odesílatelem a přijímačem se tak projeví sama (rozdílné HSI v konfiguraci čipu), bez umělého modelu chyby. Start bit, který ve svých vzorcích není nízký, není rámec (krátký šum): hledání pokračuje.
-3. **Konec rámce** je u vzorku stop bitu (10/16 stop bitu). V tu chvíli se nastaví `RXNE` (nebo `ORE`, pokud `RXNE` ještě platí: datový registr si ponechá starou hodnotu), `FE` (stop bit nízký), `NE`, `PE` (parita celého slova podle `PS`). Přijímač je volný a nový start bit se hledá od tohoto okamžiku.
-4. **Čtení:** čtení `STATR` a pak `DATAR` maže `PE`, `FE`, `NE`, `ORE`, `IDLE`; čtení `DATAR` maže `RXNE`; `RXNE` jde smazat i zápisem 0.
-5. **IDLE:** nastaví se **přesně o jeden rámec (10 doby bitu, 11 s `M`) po konci posledního stop bitu**, pokud mezitím nepřišla sestupná hrana (další start bit); nenastaví se znovu, dokud nepřijde další rámec (TRM: „nebude nastaveno znovu, dokud není nastaven RXNE“), a na volné lince po zapnutí vůbec (nejdřív musí přijít rámec).
+1. **Start bit:** tři ticky vysoko a čtvrtý nízko (b `on`, `on.low`, `false-start`). Tím tickem (0) začíná rámec. Z ticků 2, 4, 6 a z ticků 7, 8, 9 smí být vysoko nejvýš jeden, jinak start neplatí; jeden znamená `NE` (b `glitch.start`).
+2. **Bity** rozhodují vzorky 6, 7 a 8 (b `rise`, `fall`). Když se neshodnou, nastaví se `NE` a hodnota **není většina**, ale `s8 ^ (s7 & ~s6)` (b `glitch.low`, `glitch.high`):
 
-Zjednodušení proti TRM (A-017): start bit se detekuje na přesné hraně (ne na mřížce 16× vzorkovacích hodin přijímače, odchylka ≤ 1/16 bitu); vzorky 8, 9, 10 z 16 jsou pevné (TRM neuvádí, které z nich); u 0,5 a 1,5 stop bitu se vzorkuje první stop bit; šum (`NE`) se u start bitu nehlásí; CTS/RTS, CK, LIN, chytrá karta, IrDA, jednodrátový polovičně duplexní režim a DMA se neemulují (varování `W-USART`; DMA v M12).
+   | s6 s7 s8 | 000 | 001 | 010 | 011 | 100 | 101 | 110 | 111 |
+   |---|---|---|---|---|---|---|---|---|
+   | bit | 0 | 1 | 1 | 0 | 0 | 1 | 0 | 1 |
 
-## Přerušení
+3. **Stop bit:** s 1 a 2 stop bity se kontroluje první, s 1,5 vzorky 16–18 za koncem slova, s 0,5 se nekontroluje vůbec (b `stop.rise`, `stop.next`).
+4. **`RXNE`** (nebo `ORE`), `FE`, `NE` přijdou **na konci stop bitu**, tedy 10 bitů po začátku rámce; s 0,5 a 1,5 stop bity po nich, se 2 po prvním (b `when.byte`, `stop.when`). `PE` přijde už takt po konci slova (b `when.pe`).
+5. **`DATAR` obsahuje i paritní bit** (b `word`).
+6. **`ORE`:** starý bajt zůstane, nový se ztratí; `PE` a `NE` nového se nastaví, `FE` ne (b `overrun`).
+7. **Mazání:** `RXNE` čtením `DATAR` nebo zápisem 0; `PE`, `FE`, `NE`, `ORE`, `IDLE` čtením `STATR` a kdykoli potom `DATAR`, i když příznak přišel až mezi nimi (b `clear.*`).
+8. **Další start bit** se hledá už od 3. ticku stop bitu (tři vysoké, pak hrana), s 1,5 a 2 stop bity později (b `next-start`, `stop.next`). Nízká linka po chybném rámci nový rámec nezačne (b `when.low`).
+9. **`IDLE`:** bity klidu se vzorkují stejně jako data a počítají se od konce stop bitu; příznak přijde po 10 bitech a 10 ticích, **i s `M` = 1** (b `when.byte9`). Jen jednou po přijatém bajtu; falešný start ho neposune (b `idle.*`). Bit, který vyjde 0, počítání vrátí na začátek (b `idle.sample`).
+10. **Zapnutí:** po `UE` se čeká na první hranici bitu generátoru, teprve pak se hledá start bit (b `on.16`, `on.160`, `on.ue-again`). Po `RE` při běžícím generátoru hned (b `on.re-again`). Vypnutí rozdělaný rámec zahodí (b `off`).
 
-IRQ 32, **úrovňový požadavek**: `TXE·TXEIE | TC·TCIE | (RXNE | ORE)·RXNEIE | IDLE·IDLEIE | PE·PEIE | LBD·LBDIE | (FE|NE|ORE)·EIE·DMAR`. Po `mret` se požadavek zopakuje, dokud příznak platí.
+**Tolerance rychlosti** (b `rate`): pro bajty 0x55 a 0x00 bit kratší o 5 % a delší o 4,4 % (slovo 8), o 4,4 % a 3,8 % (slovo 9) projde bez chyby; TRM slibuje 3 %.
 
-## Sémantický lookahead RX jako funkce stavu (ZADANI.md §6.4)
+## Další režimy
 
-`Usart.sensitiveInputs()` vrací pro síť RX seznam položek `{ netId, source, lookaheadNs, notBeforeNs }`. Plánovač M9 omezí čip horizontem `max(notBeforeNs, E + lookaheadNs)` pro každou položku (E = nejdřívější možná změna budiče). **Nejdřív se rozhodne, co může reagovat bez čtení CPU** (rozhodující pro pravidlo 2): přerušení (`RXNEIE`, `PEIE`, `IDLEIE`, `LBDIE`, `EIE` s `DMAR`) a DMA. Příznak, který čte CPU dotazováním, spadá pod **pravidlo 1** (přerušitelné čtení `STATR`/`DATAR`, `L = 0`) a horizont neomezuje.
+- **`RWU`:** nastavit jde až po prvním přijatém bajtu, v adresním režimu jen s `RXNE` = 0 (b `rwu.before`, `address.*`). V utišení se nenastaví nic. Klid linky ho zruší v okamžiku, kdy by přišel `IDLE`, ale `IDLE` nenastaví. S `WAKE`: bajt s nejvyšším datovým bitem (bez parity) je adresa; cizí utiší (i sama, bez zápisu `RWU`), vlastní (`ADD`) probudí a přijme se.
+- **Poloviční duplex (`HDSEL`):** přijímač poslouchá pin TX, ten budí jen během rámce, jinak plove. Vlastní vysílání přijímač neslyší (b `half-duplex.own`).
+- **Hodiny CK (`CLKEN`):** jeden impuls na datový bit, poslední jen s `LBCL`; hrany takt před hranami TX. `CPHA` = 1: první hrana na začátku bitu, 0: uprostřed. Start a stop bit ani přerušení impuls nemají (a `ck.*`). Se samotným `RE` budí CK 0 bez ohledu na `CPOL`.
+- **CTS (`CTSE`):** rozhoduje úroveň nejpozději 4 takty před hranicí; rozdělaný rámec dojede, další bajt i přerušení čekají. Klidový rámec ne (a `cts.*`). Příznak `CTS` nastaví každá hrana 4 takty po ní. **Smazat ho jde jen resetem periferie; zápis 0 ho naopak nastaví** (a `statr.write`, `cts.clear`).
+- **LIN:** `LBD` přijde, když linka po 10 nebo 11 nulách (`LBDL`) zase stoupne, o tick později; i bez `LINEN` (b `lin.*`). S `LINEN` se bajty přijímají jen po přerušení. V polovičním duplexu `LINEN` vrací přijímač na pin RX a přerušení se hledá jen tam.
+- **Neemulováno (`W-USART`):** IrDA, čipová karta a RTS (P4 a). Registry se drží; pošle se obyčejný rámec. Co dělá čip, je v řádcích `irda` (impuls 3/16 bitu za nulu, v úsporném režimu 3 × `PSC` taktů) a `smartcard`.
 
-| Stav přijímače | Položky |
+## Přerušení a DMA
+
+IRQ 32, **úrovňový požadavek**: `TXE·TXEIE | TC·TCIE | (RXNE | ORE)·RXNEIE | IDLE·IDLEIE | PE·PEIE | LBD·LBDIE | CTS·CTSIE | (FE|NE|ORE)·EIE·DMAR`. Platí i s `UE` = 0 (a `irq.*`, b `irq.*`). Po `mret` se požadavek zopakuje, dokud příznak platí.
+
+DMA: `TXE` s `DMAT` (a `TE`) a `RXNE` s `DMAR` vytvoří **žádost, která čeká na svůj kanál** jako u časovačů (A-026), i když se mezitím povolení nebo příznak smaže (a, b `dma.wait`). Pozor po `dma.wait-read`: kanál zapnutý později přenese starý bajt. Zpoždění žádosti (4 až 7 taktů) emulátor nemá (Q7 v [ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md)).
+
+## Sémantický lookahead jako funkce stavu (ZADANI.md §6.4)
+
+`Usart.sensitiveInputs()` vrací seznam položek `{ netId, source, lookaheadNs, notBeforeNs }`. Plánovač M9 omezí čip horizontem `max(notBeforeNs, E + lookaheadNs)` pro každou položku (E = nejdřívější možná změna budiče). Příznak, který čte CPU dotazováním, spadá pod **pravidlo 1** (přerušitelné čtení `STATR`, `DATAR` a u utišeného přijímače `CTLR1`) a horizont neomezuje.
+
+| Stav | Položky |
 |---|---|
-| vypnutý (`UE = 0` nebo `RE = 0`, nebo `BRR = 0`) | žádná |
-| zapnutý, žádný asynchronní odběratel příznaků | jedna položka, `lookaheadNs = ∞`, `notBeforeNs = 0` (jen čtení CPU) |
-| čeká na start bit, `RXNEIE`/`PEIE`/DMA | `lookaheadNs = ⌊(1 + slovo) · BRR · 10⁹ / 50 MHz⌋`: hrana v čase `t` se projeví nejdřív jako `RXNE`/`ORE`/`FE`/`NE`/`PE` o `1 + slovo` bitů později (dolní mez s nejrychlejším taktem 50 MHz); `notBeforeNs = 0` |
-| čeká na start bit, `LBDIE` s `LINEN` | totéž s 10 / 11 bity (`LBDL`): LBD se detekuje po 10 / 11 nízkých bitech |
-| přijímá rámec (hrana už byla) | `lookaheadNs = 0`, `notBeforeNs` = okamžik vzorku stop bitu: před ním se nemůže nic projevit, ať linka dělá cokoli |
-| `IDLEIE`, okno IDLE otevřené | **další položka** `USART1.RX.IDLE`: `lookaheadNs = 0`, `notBeforeNs` = konec okna. IDLE reaguje na **nepřítomnost** hrany: čip smí za konec okna jen tehdy, je-li historie sítě platná do konce okna |
-| `IDLEIE`, okno není otevřené (zatím žádný rámec) | jen položka čekání na start bit (IDLE potřebuje nejdřív rámec) |
+| přijímač vypnutý | žádná |
+| zapnutý, žádný asynchronní odběratel příznaků (`RXNEIE`, `PEIE`, `IDLEIE`, `LBDIE`, `DMAR`) | `lookaheadNs = ∞` (jen čtení CPU) |
+| čeká na start bit | `⌊(1 + slovo) · BRR · 10⁹ / 50 MHz⌋`: nejdřív přijde `PE` na konci slova |
+| kontroluje start bit / přijímá rámec | `lookaheadNs = 0`, `notBeforeNs` = tick 9 / konec slova |
+| `IDLEIE`, po bajtu, linka vysoko | **další položka** `USART1.RX.IDLE`: `notBeforeNs` = okamžik `IDLE`; reaguje na **nepřítomnost** hrany |
+| `CTSE` | `USART1.CTS`: 0, když je `CTSIE` nebo něco čeká na odeslání, jinak ∞ |
 
-Příznaky, které by mohly reagovat dřív než `RXNE`, byly projité: **IDLE** (nepřítomnost hrany, výše), **LBD** (10/11 nízkých bitů, později než `RXNE` rámce se samými nulami nemůže nastat dřív než po `1 + slovo` bitech), **NE, FE, ORE, PE** (vznikají ve stejném okamžiku jako `RXNE`, u vzorku stop bitu), **TC, TXE** (patří vysílači, závisí na vlastních událostech čipu), **CTS** (neemuluje se). Přerušitelné čtení `STATR`/`DATAR` hlídá `firstInvalid(síť, čas čtení)` (pravidlo 1, `L = 0`).
+Události, které vzorkují síť (`USART_RX_DONE`, `USART_RX_FLAG` a hranice vysílače s `CTSE`), mají navíc kontrolu `setSyncCheck`: neproběhnou dřív, než ostatní budiče sítě dopíšou historii.
+
+## Testy
+
+`usart.test.ts` (registry, rámce, příjem z generátoru, `IDLE`, tolerance, lookahead, snímky), `usart-firmware.test.ts` (příklady ch32fun), `usart-multi.test.ts` (dva čipy, DMA, CTS a `IDLE`: kauzální = lockstep), `v00x-usart2.test.ts`, **`usart-chip.test.ts`** (sondy proti záznamu obou desek, řádek po řádku; výjimky jsou v něm vyjmenované s důvodem).
+
+## Neměřeno
+
+Příjem skutečných dat v synchronním režimu a RTS (na jedné desce nejdou), RX na PD5 a PC1 s daty, přesné zpoždění hran na PD6 (jen slabý pull), chování při změně `M`, `PCE`, `STOP` nebo `BRR` uprostřed přijímaného rámce (emulátor bere nové hodnoty pro bity, které ještě nerozhodl), hledání přerušení LIN na pinu RX během polovičního duplexu (emulátor ho nedělá), čipy CH32V00x.
