@@ -217,6 +217,17 @@ Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4)
 | Q7 | Start DMA | a) nové parametry (první přenos +6 nebo 3 takty od žádosti, `TCIF` +2); b) nechat | a), spolu s opravou chování 1 a 2. |
 | Q8 | `fetch.sram.enter` a `fetch.depth` | rozhodnout až po Q1 | dnes nerozhodnuto, data jsou v B2 a tabulce `FETCH.AFTERSLOW`. |
 
+### Vrátit se při změně časování (zadavatel 2026-12-16)
+
+Vstup do přerušení a zpoždění DMA je časování, o kterém ještě není rozhodnuto (Q1, Q3 a Q7). Až se bude model časování revidovat nebo měnit, patří sem i dva rozdíly z průzkumu TIM1 a TIM2 (`calibration/2026-12-16/`), které test `packages/core/test/tim-chip.test.ts` zatím vyjímá v tabulce `DIFFERENT`:
+
+| Řádek sondy | Co je jinak | Otázka |
+|---|---|---|
+| `irq.latency` (`probe_tim_a`) | počet taktů od přetečení časovače do obsluhy; na čipu závisí i na umístění obsluhy ve flash | Q1, Q3 |
+| `dma.latency` (`probe_tim_a`) | od žádosti časovače do čtení DMA: čip 3 takty, model 0 | Q7 |
+
+Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky.
+
 Otázky k postupu: opravy chování 1, 2, 4 a 5 jsou hotové. Bod 3 (Q5) zůstává.
 
 ## Poznámky
