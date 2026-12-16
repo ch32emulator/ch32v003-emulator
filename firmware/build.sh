@@ -149,7 +149,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = calibration3 ]; then build_own calibration3 
 if [ "$WHAT" = all ] || [ "$WHAT" = calibration4 ]; then build_own calibration4 calibration4; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = dma_probe ]; then build_own dma_probe dma_probe; fi
 # the probes of the peripherals (docs/PRUZKUM-PERIFERII.md); probe_common/probe.h is shared
-for own in probe_tim_a probe_tim_b probe_usart_a probe_usart_b probe_adc_a probe_adc_b probe_gpio_a probe_gpio_b; do
+for own in probe_tim_a probe_tim_b probe_usart_a probe_usart_b probe_adc_a probe_adc_b probe_gpio_a probe_gpio_b probe_rcc_a probe_rcc_b; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi

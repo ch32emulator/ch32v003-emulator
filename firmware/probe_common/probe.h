@@ -71,6 +71,9 @@ __attribute__((unused)) static char level(int p) { return level_(p, AF_); }
 #ifndef SEQ_A0_SIZE
 #define SEQ_A0_SIZE 0x400
 #endif
+#ifndef SEQ_A2 /* a2 */
+#define SEQ_A2 GPIOC_BASE
+#endif
 #ifndef SEQ_MAX /* instructions of a sequence */
 #define SEQ_MAX 110
 #endif
@@ -89,7 +92,13 @@ static void op_(uint32_t i) { if (nbody_ < SEQ_MAX) body_[nbody_++] = i; }
 static int base_(uint32_t a, int *off) {
 	if (a >= SEQ_A0_LOW && a < SEQ_A0 + SEQ_A0_SIZE) { *off = (int)(a - SEQ_A0); return 10; }
 	if (a < TIM2_BASE + 0x400) { *off = (int)(a - TIM2_BASE); return 11; }
-	*off = (int)(a - GPIOC_BASE);
+	if (a - SEQ_A2 + 0x800 >= 0x1000) { /* out of reach: the address is loaded into tp (one cycle before the access) */
+		uint32_t hi = (a + 0x800) & 0xfffff000;
+		op_(hi | 4u << 7 | 0x37);
+		*off = (int)(a - hi);
+		return 4;
+	}
+	*off = (int)(a - SEQ_A2);
 	return 12;
 }
 static void j_start(void) { nbody_ = nval_ = nread_ = 0; }
@@ -125,7 +134,7 @@ static int li_(int n, int rd, uint32_t v) {
 static void j_build(void) {
 	int n = li_(0, 10, SEQ_A0);
 	n = li_(n, 11, TIM2_BASE);
-	n = li_(n, 12, GPIOC_BASE);
+	n = li_(n, 12, SEQ_A2);
 	for (int k = 0; k < SEQ_VALS; k++) n = li_(n, vreg_[k], val_[k]);
 	for (int k = 0; k < nbody_; k++) code_[n++] = body_[k];
 	n = li_(n, 10, (uint32_t)r);
