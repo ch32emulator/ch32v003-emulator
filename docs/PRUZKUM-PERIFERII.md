@@ -26,7 +26,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | # | Periferie | Předpoklady | Ze zrušených úkolů | Stav |
 |---|---|---|---|---|
 | – | DMA1 | A-026 | | **hotovo** 2026-12-14 (`dma_probe`, deska A) |
-| 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | soupis níže schválen 2026-12-16, měří se |
+| 1 | TIM1, TIM2 | A-040, A-041 | U2B `TIM_FILTER`, `TIM_ENCODER`, `TIM_BREAK` | **hotovo** 2026-12-16 (`probe_tim_a`, `probe_tim_b`, desky A i B), výsledky na konci oddílu 1 |
 | 2 | USART1 (na jedné desce: smyčka TX → RX na stejném pinu) | A-017, A-039 | U3 `USART_TX`, část `USART_SAMPLE`, `USART_IDLE` | |
 | 3 | ADC | A-024 | U2B `ADC` | |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | |
@@ -143,3 +143,20 @@ Sloupec **Emulátor** říká, co emulátor dělá dnes a podle čeho; **Jak** j
 - **P1 (break):** navrženo měřit na jedné desce bez propojení, BKIN (PC2) budit slabým pull-upem a pull-downem GPIO. Měřit **před** propojením desek: zapojení je i potom bezpečné, ale vnější pull-up 5,1 kΩ na PC1 a PC2 by vnitřní pull-down přetlačil a vstup by nešel stáhnout do 0. Slabý pull mění úroveň pomalu, takže polarita, příznaky a `MOE` se zjistí, přesné zpoždění v taktech od hrany BKIN ne; to zůstane v `ASSUMPTIONS.md` jako neměřené.
 - **P2 (rozsah):** schváleno. Dvě sondy, `probe_tim_a` (A, B, C, H) a `probe_tim_b` (D, E, F, G), jedna oprava emulátoru za obě. I1 nepovinně.
 - **P3 (desky):** schváleno. Každá sonda hned na obou deskách, na každé dva běhy.
+
+### Výsledky (2026-12-16)
+
+- **Záznamy:** `calibration/2026-12-16/probe-tim-{a,b}-<UID>.log`. Na každé desce dva běhy, všechny shodné, desky se liší jen UID.
+- **Chování čipu** je popsané v [TIM.md](TIM.md), oddíl „Co dělá čip“; rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-030; předpoklady A-040 a A-041 jsou ověřené.
+- **Emulátor** po opravě vypíše obě sondy stejně jako čip (`packages/core/test/tim-chip.test.ts`) až na čtyři vyjmenované případy:
+
+| Řádek | Proč zůstal |
+|---|---|
+| `irq.latency` (B4) | Časování CPU (vstup do obsluhy z flash), ne časovač: čísla se změnila i na čipu, když linker obsluhu posunul. Patří k Q1 a Q3 v [ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md). |
+| `dma.latency` (H3) | Žádost → čtení DMA trvá na čipu 3 takty, v modelu 0. Patří ke Q7, o které zadavatel ještě nerozhodl. |
+| `off-pins`, `off-pins.gpio` (C5) | Na čipu plovoucí pin drží náboj; model náboj nemá a plovoucí pin čte jako 0. Které piny plovou, emulátor ví (`gpio.test.ts`). |
+
+- **Nezměřeno a proč:** zpoždění breaku v taktech (BKIN jen se slabým pullem, P1); `CH3N` (PD1) a TIM2 `CH4` (PD7), zakázané piny, a `ETR` na PC5, vyhrazený pin (ETR se měřil na PD4); chování při zastavení debuggerem (I1, nepovinné); CH32V00x (není čip). Zbylé odhady jsou vyjmenované v A-040.
+- **Vedlejší opravy:** DMA čte registr časovače v čase přenosu, ne na hranici instrukce (krok čtení `TIM2->CNT` vyšel 6 taktů jako na čipu, `C5.TS.M2M.STEP`); předpověď etapy 4 (`emulator-protocol4.log`) se tím změnila. `MCO` se zapne i tehdy, když pin změnou režimu nezmění, co budí (dosud to zakrývala falešná klidová úroveň vypnutého časovače).
+- **Poučení pro další sondy:** (1) Sekvence přístupů generovaná do SRAM (`firmware/probe_common/probe.h`) dá výsledek takt po taktu a nezávisí na překladači; použij ji znovu. (2) První verze měřila výstupy při `CEN` = 0 a nic neodlišila, protože čip referenci ve stoje nepřepočítává: u každého statického případu měj i variantu s běžícím čítačem. (3) Případ, ve kterém něco běží, nesmí přes výpis řádku pokračovat, jinak závisí na rychlosti terminálu. (4) Čtení `CHxCVR` maže příznak: nejdřív příznak, pak hodnotu.
+- **Programátory:** při prvním nahrávání přestaly oba LinkE přes USB/IP odpovídat (`urb->status -104`, ještě před zápisem do flash). USB reset z VM nepomohl, Windows pak odmítal nové připojení (`Device busy (exported)`); fungovaly až po opětovném připojení. Příčina není známá. Výpis 375 řádků potom trval asi 10 s.

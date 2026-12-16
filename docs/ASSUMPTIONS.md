@@ -285,19 +285,37 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Výsledek ověření:** neověřeno (do M16)
 
 
-### A-040: Časovače TIM1/TIM2: začátek čítání, vstupní synchronizátor, filtr, vypnutý výstup
-- **Popis:** TRM kap. 10 a 11 neuvádějí, v kterém taktu po zápisu `CEN` se čítač poprvé posune, o kolik taktů je vstup `TIx`/`ETR`/`BKIN` zpožděn proti hraně na pinu, jak přesně pracuje digitální filtr (`ICxF`, `ETF`) a na jaké úrovni je pin vypnutého výstupu.
-- **Zvolené chování:** čítač se posune o jeden krok po `PSC + 1` taktech HCLK od zápisu `CEN` (a od každého zápisu `CNT`, aktualizace s novým `PSC`); hrana na vstupu se projeví v časovači o 2 takty později (dva klopné obvody synchronizátoru) + čas filtru; filtr jen zpožďuje hrany o N vzorků, **krátké pulsy nepotlačuje** (varování `W-TIM`); výstup, který není zapnutý (`CCxE`/`CCxNE`) a pin kanálu v aktuálním mapování, má jako alternativní funkce **slabou klidovou úroveň 0** (`Gpio.setAfIdle`: STM32F1 RM; ustoupí periferii, která pin budí, např. USART TX na stejném pinu), pin starého mapování po přemapování plove (jak uvádí komentář `tim2_pwm_remap`). Příznaky a změny výstupů při souběhu aktualizace a porovnání v témže taktu: nejdřív aktualizace (`UEV`, nahrání stínových registrů), pak porovnání s novými hodnotami. Přerušení jsou úrovňová (`flag ∧ enable`, znovu po `mret`).
-- **Zdroj nejistoty:** TRM kap. 10.2, 10.3, 11.2, 11.3 (blokové schéma bez časování); chování STM32F1 (stejný model registrů) jako vodítko.
-- **Ověření na HW:** kalibrační firmware etapa 3 (M12): zpoždění záchytu od hrany, perioda a fáze PWM vůči zápisu `CEN`; `HWCHECK.TIM_FILTER` (M16).
-- **Výsledek ověření:** neověřeno (do M16)
+### A-040: Časovače TIM1/TIM2: čítač, zpoždění, filtr, výstupy
+- **Popis:** TRM kap. 10 a 11 neuvádějí, ve kterém taktu se co projeví (start čítače, zápis registru za běhu, příznaky, vstupy), jak přesně pracuje digitální filtr a na jaké úrovni je pin vypnutého výstupu. Do 2026-12-16 se emulátor řídil časovači STM32F1.
+- **Zvolené chování (změřeno na čipu, emulátor se jím řídí):** podrobně s názvy případů sondy v [TIM.md](TIM.md), oddíl „Co dělá čip“. Nejdůležitější odlišnosti od STM32F1 a TRM:
+  - `ATRLR` je po resetu 0xFFFF; `ATRLR` = 0 čítač zastaví bez jakéhokoli příznaku.
+  - Předdělička drží fázi při zastavení i při zápisu `CNT`; vynuluje ji `UG` a aktualizace.
+  - `UG` zastaveného čítače `CNT` nevynuluje (registry nahraje, `UIF` nastaví); u běžícího působí o takt později a s `OPM` ho zastaví.
+  - Výstupní reference `OCxREF` se přepočítá jen s tikem čítače, při zápisu `CEN` a při `UG` běžícího čítače. Zápis režimu (i vynuceného) nebo `CHxCVR` při `CEN` = 0 na pinu nic neudělá.
+  - `CCxIF` přijde takt po shodě; `CHxCVR` větší než `ATRLR` příznak nastaví na konci každé periody (výstup nezmění).
+  - `CMS` se za běhu nedá změnit, `DIR` se dá psát jen v hranovém režimu; středové čítání od hodnoty ≥ `ATRLR` pokračuje nahoru.
+  - Filtr chce N **po sobě jdoucích** stejných vzorků, krátké pulsy potlačí. Bity `OCxM` výstupního kanálu zároveň filtrují jeho pin pro sousední kanál.
+  - Pin vypnutého výstupu: TIM1 drží 0 (s `OSSR` neaktivní úroveň, s `MOE` = 0 `OISx`), TIM2 plove; bez hodin plovou všechny.
+  - Zápis bajtu se zapíše do obou polovin registru; bez hodin se zápisy ztrácejí a čtení vrací naposled přečtenou hodnotu.
+- **Odhady, které zbyly:** vstupní synchronizátor je dál 2 takty (součet od hrany k výsledku je změřený, dělení na synchronizátor a zpracování ne); čítání nahoru přes 0xFFFF ve středovém režimu; pořadí předděličky `ETPS` a filtru `ETF`; `MSM` v hradlovaném režimu (změřeno jen spuštění a reset); TIM1 a TIM2 na CH32V00x používají totéž bez měření.
+- **Zdroj nejistoty:** TRM kap. 10.2, 10.3, 11.2, 11.3 (blokové schéma bez časování).
+- **Ověření na HW:** `TIMPROBE` (`firmware/probe_tim_a`, `firmware/probe_tim_b`).
+- **Výsledek ověření:** **změřeno a přeneseno** 2026-12-16 (desky A i B, na každé dva běhy, všechny shodné; `calibration/2026-12-16/`, test `tim-chip.test.ts`). Neměřeno na pinech PC5 (`ETR`), PD1 (`CH3N`) a PD7 (`TIM2_CH4`).
 
-### A-041: Časovače TIM1/TIM2: kódování enkodéru, podřízené režimy, break, klidové úrovně
-- **Popis:** tabulku směrů enkodéru (TRM tab. 10-1) text manuálu uvádí jen neúplně, chování podřízených režimů (reset, hradlování, spuštění, externí hodiny), break a klidové úrovně `OISx`/`OSSI` TRM popisuje stručně.
-- **Zvolené chování:** tabulky a chování podle časovačů STM32F1 (stejné registry a stejný popis v TRM): enkodér režim 1/2/3 (`SMS` = 001/010/011), `TS`: `ITR0..3`, `TI1F_ED`, `TI1FP1`, `TI2FP2`, `ETRF`; break je úrovňový (`BKE`, `BKP`): `MOE` se vynuluje, `BIF` nastaví a `MOE` jde nastavit, až když vstup přestane být aktivní (nebo `AOE` při další aktualizaci); s `MOE = 0` je výstup 0, s `OSSI = 1` na klidové úrovni `OISx`/`OISxN`; mrtvá doba zpožďuje náběžnou hranu výstupu jen když jsou zapnuté `CCxE` i `CCxNE`. Nepodporováno (varování `W-TIM`): `TI1S`, `CCPC`/`CCUS`/`COMG` (předdefinované řídicí bity), `OSSR`, `LOCK`, DMA burst (`DMACFGR`), nulování `OCxREF` z `ETR` (`OCxCE`), `CAPLVL`, `TMR_CAP_OV_EN` (rozšíření CH32). **Softwarové události (změřeno, liší se od STM32F1):** `CCxG` u výstupního kanálu nenastaví příznak ani nevyvolá žádost o DMA (nezávisle na `CCxE`, režimu výstupu a `CEN`); u vstupního kanálu zachytí čítač, nastaví `CCxIF` a vyvolá žádost. `TG` nastaví `TIF` vždy, žádost o DMA jen při `CEN` = 1. Výstupní reference se při `CCxG` mění jako u STM32F1 (neměřeno); `COMG` a `BG` podle STM32F1.
-- **Zdroj nejistoty:** TRM tab. 10-1, kap. 10.3.6–10.3.9, 10.4; STM32F1 RM kap. 14, 15.
-- **Ověření na HW:** `HWCHECK.TIM_ENCODER` (M16: posloupnost hran na dvou pinech a stav `CNT`), `HWCHECK.TIM_BREAK`, `DMAPROBE …-cc1g`, `…-cc2g`, `…-tg` (`firmware/dma_probe`).
-- **Výsledek ověření:** softwarové události `CC1G`, `CC2G` a `TG` změřeny 2026-12-14 (deska A, dva shodné běhy, TIM1 a TIM2) a přeneseny, test `dma-chip.test.ts`; ostatní neověřeno.
+### A-041: Časovače TIM1/TIM2: enkodér, podřízené režimy, break, klidové úrovně, softwarové události
+- **Popis:** tabulku směrů enkodéru (TRM tab. 10-1) text manuálu uvádí jen neúplně, tabulka `ITRx` (10-2) je v něm rozpadlá a chování podřízených režimů, breaku, `COM`, `LOCK` a klidových úrovní TRM popisuje stručně.
+- **Zvolené chování (změřeno na čipu, emulátor se jím řídí):** podrobně v [TIM.md](TIM.md). Enkodér a `ITRx` (TIM2 → TIM1 `ITR1`, TIM1 → TIM2 `ITR0`) jako STM32F1. Odlišnosti a doplnění:
+  - `TRGO` je u `MMS` = 001 a 100–111 úroveň (hradluje po celou dobu), jinak puls jednoho taktu; k druhému časovači jde 2 takty.
+  - Enkodér: předdělička platí, `DIR` sleduje i hrany, které se v režimu 1 a 2 nepočítají; obě hrany v jednom taktu nezmění nic.
+  - Podřízený reset zastaveného čítače nemaže `CNT` a nenastaví `TIF`. `MSM` zdrží podřízený časovač o 3 takty.
+  - Break: `BIF` se nedá smazat, dokud je vstup aktivní; `MOE` také nejde nastavit. `OSSI` nemá na výstup vliv: s `MOE` = 0 jsou na pinech vždy `OISx` / `OISxN`, a kdyby byly aktivní oba, neaktivní úrovně.
+  - `LOCK` se bere z **prvního** zápisu `BDTR` po resetu, i když je v něm 0.
+  - Mrtvá doba podle TRM, jen 1 takt se prodlouží na 2.
+  - `CCxG` výstupního kanálu nedělá nic (příznak, DMA ani výstup); `TG` nastaví `TIF` vždy, žádost o DMA jen při `CEN` = 1.
+  - `CCxNP` u vstupu nic nedělá (záchyt obou hran není); `TMR_CAP_OV_EN` dá 0xFFFF prvnímu záchytu každého kanálu po aktualizaci; u `CAPLVL` se žádný účinek nenašel (`W-TIM`).
+- **Zdroj nejistoty:** TRM tab. 10-1, 10-2, kap. 10.3.6–10.3.10, 10.4. **Break na pinu:** `BKIN` je na PC2 a budil se jen slabým pull-upem a pull-downem, jeho zpoždění v taktech proto změřené není (použije se vstupní synchronizátor); přepnutí polarity `BKP` působí do 2 taktů.
+- **Ověření na HW:** `TIMPROBE` (`firmware/probe_tim_b`), `DMAPROBE …-cc1g`, `…-cc2g`, `…-tg` (`firmware/dma_probe`).
+- **Výsledek ověření:** **změřeno a přeneseno** 2026-12-16 (desky A i B, shodné běhy, test `tim-chip.test.ts`); softwarové události 2026-12-14 (`dma-chip.test.ts`).
 
 ### A-024: ADC: převod napětí na kód, doba převodu, vnitřní kanály, kalibrace
 - **Popis:** TRM kap. 9 neuvádí přesnost, nelinearitu ani šum převodu; dobu převodu uvádí jako `vzorkování + 11` taktů ADCCLK, vnitřní kanály jen jmény.

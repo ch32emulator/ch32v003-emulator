@@ -15,6 +15,21 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-030: TIM1 a TIM2 se na čipu chovají jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_tim_a` a `probe_tim_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 10 a 11 (podrobnosti `docs/TIM.md`):
+  1. `ATRLR` je po resetu 0xFFFF (TRM: 0).
+  2. `UG` zastaveného čítače nevynuluje `CNT` (TRM 10.4.6: vynuluje).
+  3. `CC1G` výstupního kanálu nenastaví `CC1IF` (TRM 10.4.6: nastaví; známo od 2026-12-14).
+  4. Vynucený režim `OCxM` = 100 / 101 se při `CEN` = 0 na pinu neprojeví (TRM 10.3.3: výstup je programový, nezávislý na porovnání).
+  5. `OSSI` na výstup nemá vliv: s `MOE` = 0 jsou na pinech vždy klidové úrovně (TRM 10.4.18: bez `OSSI` je výstup vypnutý).
+  6. `CAPLVL` úroveň do bitu 16 `CHxCVR` nedal ani při záchytu jedné hrany, ani s `CC1P` = `CC1NP` = 1 (TRM 10.4.1); režim „obou hran“, o kterém TRM mluví, se nepodařilo zapnout.
+  7. `LOCK` se uzamkne prvním zápisem `BDTR`, i když je v něm 0 (TRM: „lze zapsat jednou po resetu“, bez upřesnění).
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip.
+- **Dopad na firmware:** kdo spoléhá na body 2 a 4 (nulování `UG` před startem, vynucený výstup se stojícím čítačem), uvidí v emulátoru totéž co na čipu.
+- **Blokuje:** nic.
+
 ### Q-029: TRM říká, že registry běžícího kanálu DMA zapsat nejde, čip je zapsat nechá
 - **Stav:** zodpovězená měřením 2026-12-13 (přeneseno chování čipu, zadavatel na vědomí)
 - **Kontext:** TRM kap. 8.2.1 (poznámka) a 8.2.2: `PADDR`, `MADDR`, `CNTR` a bity `DIR`, `CIRC`, `PINC`, `MINC` lze psát jen s vypnutým kanálem. Na čipu (`firmware/dma_probe`, deska A) zápis `CNTR`, `PADDR` a `MADDR` při `EN` = 1 platí a projeví se v dalších přenosech. Spoléhá na to `examples/tim1_capture_dma` (A-026). Bity v `CFGR` se neměřily (emulátor jejich zápis přijímá).
