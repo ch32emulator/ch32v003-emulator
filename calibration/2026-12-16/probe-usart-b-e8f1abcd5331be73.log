@@ -1,0 +1,186 @@
+USARTPROBE uid=e8f1abcd5331be73
+USARTPROBE rise.16 1=c0/0 7=e4/ff 8=e0/ff 21=e4/fe 22=e4/ff 23=e0/fe 37=e4/fc 38=e4/fe 39=e0/fc 53=e4/f8 54=e4/fc 55=e0/f8 69=e4/f0 70=e4/f8 71=e0/f0 85=e4/e0 86=e4/f0 87=e0/e0 101=e4/c0 102=e4/e0
+USARTPROBE + 103=e0/c0 106=f0/c0 117=f4/80 118=f4/c0 119=f0/80 133=f4/0 134=f4/80 135=f0/0 149=f6/0 150=f4/0 151=f2/0
+USARTPROBE fall.16 1=e2/0 5=e6/0 7=e2/1 21=e6/1 23=e2/3 37=e6/3 39=e2/7 53=e6/7 55=e2/f 69=e6/f 71=e2/1f 85=e6/1f 87=e2/3f 101=e6/3f 103=e2/7f 117=e6/7f 119=e2/ff 132=ea/ff 133=ee/ff 135=e8/ff
+USARTPROBE +
+USARTPROBE align.rxne.16 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 
+USARTPROBE align.bit0.16 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 
+USARTPROBE rise.39 1=c0/0 19=e4/ff 21=e0/ff 53=e4/fe 55=e4/ff 58=e0/fe 92=e4/fc 94=e4/fe 97=e0/fc 131=e4/f8 133=e4/fc 136=e0/f8 170=e4/f0 172=e4/f8 175=e0/f0 209=e4/e0 211=e4/f0 214=e0/e0 248=e4/c0
+USARTPROBE + 250=e4/e0 253=e0/c0 259=f0/c0 287=f4/80 289=f4/c0 292=f0/80 326=f4/0 328=f4/80 331=f0/0 365=f6/0 367=f4/0 370=f2/0
+USARTPROBE fall.39 1=e2/0 14=e6/0 19=e2/1 53=e6/1 58=e2/3 92=e6/3 97=e2/7 131=e6/7 136=e2/f 170=e6/f 175=e2/1f 209=e6/1f 214=e2/3f 248=e6/3f 253=e2/7f 287=e6/7f 292=e2/ff 323=ea/ff 326=ee/ff 331=e8/ff
+USARTPROBE +
+USARTPROBE align.rxne.39 2 3 2 4 3 2 3 2 4 3 2 3 2 4 3 2 3 2 4 3 2 3 2 4 
+USARTPROBE align.bit0.39 19 20 19 21 20 19 20 19 21 20 19 20 19 21 20 19 20 19 20 19 18 19 18 20 
+USARTPROBE rise.160 1=c0/0 85=e4/ff 95=e0/ff 225=e4/fe 235=e4/ff 245=e0/fe 385=e4/fc 395=e4/fe 405=e0/fc 545=e4/f8 555=e4/fc 565=e0/f8 705=e4/f0 715=e4/f8 725=e0/f0 865=e4/e0 875=e4/f0 885=e0/e0
+USARTPROBE + 1025=e4/c0 1035=e4/e0 1045=e0/c0 1066=f0/c0 1185=f4/80 1195=f4/c0 1205=f0/80 1345=f4/0 1355=f4/80 1365=f0/0 1505=f6/0 1515=f4/0 1525=f2/0
+USARTPROBE fall.160 1=e2/0 65=e6/0 85=e2/1 225=e6/1 245=e2/3 385=e6/3 405=e2/7 545=e6/7 565=e2/f 705=e6/f 725=e2/1f 865=e6/1f 885=e2/3f 1025=e6/3f 1045=e2/7f 1185=e6/7f 1205=e2/ff 1335=ea/ff 1345=ee/ff
+USARTPROBE + 1365=e8/ff
+USARTPROBE align.rxne.160 8 7 6 5 4 3 2 11 10 9 8 7 6 5 4 3 2 11 10 9 8 7 6 5 
+USARTPROBE align.bit0.160 85 84 83 82 81 80 79 88 87 86 85 84 83 82 81 80 79 88 87 86 85 84 83 82 
+USARTPROBE rise.167 1=c0/0 88=e4/ff 99=e0/ff 234=e4/fe 245=e4/ff 255=e0/fe 401=e4/fc 412=e4/fe 422=e0/fc 568=e4/f8 579=e4/fc 589=e0/f8 735=e4/f0 746=e4/f8 756=e0/f0 902=e4/e0 913=e4/f0 923=e0/e0
+USARTPROBE + 1069=e4/c0 1080=e4/e0 1090=e0/c0 1112=f0/c0 1236=f4/80 1247=f4/c0 1257=f0/80 1403=f4/0 1414=f4/80 1424=f0/0 1570=f6/0 1581=f4/0 1591=f2/0
+USARTPROBE fall.167 1=e2/0 67=e6/0 88=e2/1 234=e6/1 255=e2/3 401=e6/3 422=e2/7 568=e6/7 589=e2/f 735=e6/f 756=e2/1f 902=e6/1f 923=e2/3f 1069=e6/3f 1090=e2/7f 1236=e6/7f 1257=e2/ff 1393=ea/ff 1403=ee/ff
+USARTPROBE + 1424=e8/ff
+USARTPROBE align.rxne.167 8 7 6 5 4 3 2 11 10 9 8 7 6 5 4 3 2 11 10 9 8 7 6 5 
+USARTPROBE align.bit0.167 88 87 86 85 84 83 82 92 91 90 89 88 87 86 85 84 83 92 91 90 89 88 87 86 
+USARTPROBE glitch.start.10 1=e0/ff 15=e4/ff 25=e0/ff 35=e4/ff 45=e0/ff 55=e4/ff 95=e0/ff 
+USARTPROBE glitch.low.10 1=e0/fe 55=e4/fe 65=e4/ff 85=e0/fe 
+USARTPROBE glitch.high.10 1=e0/ff 55=e4/fe 65=e4/ff 75=e4/fe 85=e0/ff 
+USARTPROBE glitch.start.20 1=e0/ff 5=e4/ff 65=c0/0 85=e4/ff 95=e0/ff 
+USARTPROBE glitch.low.20 1=e0/fe 45=e4/fe 75=e4/ff 85=e0/fe 
+USARTPROBE glitch.high.20 1=e0/ff 45=e4/fe 55=e4/ff 65=e4/fe 85=e0/ff 
+USARTPROBE glitch.start.30 1=e0/ff 5=e4/ff 15=c0/0 25=e4/ff 35=c0/0 45=e4/ff 55=c0/0 85=e4/ff 95=e0/ff 
+USARTPROBE glitch.low.30 1=e0/fe 35=e4/fe 55=e0/ff 65=e4/fe 75=e4/ff 85=e0/fe 
+USARTPROBE glitch.high.30 1=e0/ff 35=e4/fe 45=e4/ff 55=e0/fe 65=e4/fe 85=e0/ff 
+USARTPROBE false-start.2 1=e0/ff
+USARTPROBE false-start.10 1=e0/ff 15=e4/ff 35=c0/0 65=e0/ff
+USARTPROBE false-start.18 1=e0/ff 7=e4/ff 27=c0/0 57=e0/ff
+USARTPROBE false-start.26 1=e4/ff 19=c0/0 49=e0/ff
+USARTPROBE false-start.34 1=e0/ff 11=e4/ff 31=c0/0 61=e0/ff
+USARTPROBE false-start.42 1=e0/ff 3=e4/ff 23=c0/0 53=e0/ff
+USARTPROBE false-start.50 1=e0/ff 15=e4/fe 25=e4/ff 35=c0/0 65=e0/ff
+USARTPROBE false-start.58 1=e0/ff 7=e4/fe 17=e4/ff 27=c0/0 57=e0/ff
+USARTPROBE next-start.0 1=f2/0 55=ea/0 65=ee/0 85=e8/0
+USARTPROBE next-start.10 1=f2/0 45=ea/0 55=ee/0 75=e8/0
+USARTPROBE next-start.20 1=f2/0 35=ea/0 45=ee/0 65=e8/0
+USARTPROBE next-start.30 1=f2/0 25=ea/0 35=ee/0 55=e8/0
+USARTPROBE next-start.40 1=f2/0 25=ee/0 45=e8/0
+USARTPROBE next-start.50 1=f2/0 15=f6/0 25=ee/0 35=e8/0
+USARTPROBE stop.next.0 1=f2/0 55=ea/0 65=ee/0 85=e8/0
+USARTPROBE stop.rise.0 1400=e0/0 1505=e6/0 1515=e4/0 1525=e2/0
+USARTPROBE stop.when.0 0=c0 18=e0 188=f0
+USARTPROBE stop.next.1 1=f0/0 25=f8/0
+USARTPROBE stop.rise.1 1400=e0/0
+USARTPROBE stop.when.1 0=c0 10=e0 172=f0
+USARTPROBE stop.next.2 1=f2/0 65=f6/0 85=f0/0 215=e8/0
+USARTPROBE stop.rise.2 1400=e0/0 1505=e6/0 1515=e4/0 1525=e2/0
+USARTPROBE stop.when.2 0=c0 18=e0 204=f0
+USARTPROBE stop.next.3 1=f0/0 5=f6/0 15=f4/0 25=f2/0 135=ea/0 165=ee/0 185=e8/0
+USARTPROBE stop.rise.3 1400=e0/0 1605=e6/0 1615=e4/0 1625=e2/0
+USARTPROBE stop.when.3 0=c0 26=e0 188=f0
+USARTPROBE when.byte 0=c0 4=e0 174=f0
+USARTPROBE when.byte9 0=c0 4=e0 174=f0
+USARTPROBE when.pe 0=c0 19=c1 34=e1 204=f1
+USARTPROBE when.pe9 0=c0 19=c1 34=e1 204=f1
+USARTPROBE when.pe-160 1129 1288 
+USARTPROBE when.low 0=c0 162=e2
+USARTPROBE when.low-high 0=e2 174=f2
+USARTPROBE when.ore 0=e0 2=e8 172=f8
+USARTPROBE overrun.fe e8/55
+USARTPROBE overrun.ne ec/ff
+USARTPROBE overrun.pe e9/55
+USARTPROBE word e0/87 e0/187 e0/87 e0/87 e1/7 e1/87 e0/7 e1/187 e0/87 
+USARTPROBE clear.0 f2/0/c0 f2/0/c0 d2/0/c0 c0/0/c0 d2/0/c0 92/0/80 32/0/0 
+USARTPROBE clear.1 d0/55/c0 d0/55/c0 d0/55/c0 c0/55/c0 d0/55/c0 90/55/80 10/55/0 
+USARTPROBE clear.2 e8/55/c0 e8/55/c0 c8/55/c0 c0/55/c0 c8/55/c0 88/55/80 28/55/0 
+USARTPROBE clear.3 f8/55/c0 f8/55/c0 d8/55/c0 c0/55/c0 d8/55/c0 98/55/80 38/55/0 
+USARTPROBE clear.flag-behind-sr e0/55/c0
+USARTPROBE clear.dr-write-between f0/55/0
+USARTPROBE idle.no-frame 0=c0
+USARTPROBE idle.align.160 3148 3147 3146 3145 3144 3143 3142 3151 3150 3149 3148 
+USARTPROBE idle.align.167 3292 3291 3290 3289 3288 3287 3286 3296 3295 3294 3293 
+USARTPROBE idle.again 0=c0
+USARTPROBE idle.glitch 0=e0 87=f0
+USARTPROBE idle.sample.10 0110011111111111111111111111111001
+USARTPROBE idle.sample.30 0000011111111111111111111110011000
+USARTPROBE idle.mute-160 0=2006 1642=2004
+USARTPROBE idle.mute-160.sr 0=c0 3402=d0
+USARTPROBE idle.second-frame 0=d8
+USARTPROBE idle.re-off 169 166 163 176 173 170 167 
+USARTPROBE idle.ue-off 183 180 177 190 187 184 181 
+USARTPROBE on.16 1=c0/0 15=e0/ff
+USARTPROBE on.low.16 1=e0/ff
+USARTPROBE on.re-again.160 1=e0/ff
+USARTPROBE on.re-again.165 1=e0/ff
+USARTPROBE on.re-again.1610 1=e0/ff
+USARTPROBE on.re-again.1615 1=e0/ff
+USARTPROBE on.ue-again.160 1=c0/0 10=e0/ff
+USARTPROBE on.ue-again.165 1=c0/0 5=e0/ff
+USARTPROBE on.ue-again.1610 1=e0/ff
+USARTPROBE on.ue-again.1615 1=c0/0 11=e0/ff
+USARTPROBE on.160 1=c0/0 177=e0/ff
+USARTPROBE on.low.160 1=c0/0 25=e0/ff
+USARTPROBE on.re-again.1600 1=c0/0 13=e0/ff
+USARTPROBE on.re-again.1605 1=c0/0 13=e0/ff
+USARTPROBE on.re-again.16010 1=c0/0 13=e0/ff
+USARTPROBE on.re-again.16015 1=c0/0 13=e0/ff
+USARTPROBE on.ue-again.1600 1=c0/0 172=e0/ff
+USARTPROBE on.ue-again.1605 1=c0/0 122=e0/ff
+USARTPROBE on.ue-again.16010 1=c0/0 72=e0/ff
+USARTPROBE on.ue-again.16015 1=c0/0 22=e0/ff
+USARTPROBE on.ue-long 1=c0/0 177=e0/ff
+USARTPROBE off.re 1=c0/0 159=e2/0
+USARTPROBE off.ue 1=c0/0 157=e2/0
+USARTPROBE rate.1600 152 167 152 167 145 175 
+USARTPROBE rate.1601 153 166 152 167 153 166 
+USARTPROBE rate.1670 159 175 159 175 153 182 
+USARTPROBE rate.1671 160 174 159 175 160 174 
+USARTPROBE full-duplex e0/55/d0 e0/0/d0 e0/ff/d0 e2/81/d0 
+USARTPROBE irq.0 3 0 0 0 0 
+USARTPROBE irq.1 3 0 0 0 3 
+USARTPROBE irq.2 3 0 0 0 3 
+USARTPROBE irq.3 3 0 3 0 0 
+USARTPROBE irq.4 3 3 0 0 0 
+USARTPROBE dma.0 2 d0 11 22 33 0 0
+USARTPROBE dma.1 0 f0 11 22 0 0 0
+USARTPROBE dma.2 1 d0 33 22 0 0 0
+USARTPROBE dma.3 3 d8 11 33 0 0 0
+USARTPROBE dma.sr 0=c0 4=e0 8=c0
+USARTPROBE dma.clears-idle d0/c0
+USARTPROBE dma.wait 4 d0 55 11 0 0 0
+USARTPROBE dma.wait-read 4 d0 55 0 0 0 0
+USARTPROBE rwu.before 0=2004
+USARTPROBE rwu.before.sr 0=c0
+USARTPROBE rwu.with-re 0=2004
+USARTPROBE rwu.with-re.sr 0=c0 4=e0
+USARTPROBE rwu.in-byte 0=2004
+USARTPROBE rwu.in-byte.sr 0=e0
+USARTPROBE rwu.idle 0=2006 148=2004
+USARTPROBE rwu.idle.sr 0=c0 324=d0
+USARTPROBE rwu.rxne 0=2006 150=2004
+USARTPROBE rwu.rxne.sr 0=e0 326=f0
+USARTPROBE rwu.after-idle 0=2006 144=2004
+USARTPROBE rwu.after-idle.sr 0=d0
+USARTPROBE rwu.bytes 0=2006 172=2004
+USARTPROBE rwu.bytes.sr 0=c0 348=d0
+USARTPROBE rwu.next-byte 0=2004
+USARTPROBE rwu.next-byte.sr 0=c0 4=e0
+USARTPROBE rwu.cleared 0=2004
+USARTPROBE rwu.cleared.sr 0=c0 4=e0
+USARTPROBE address.0 2804 f0 22
+USARTPROBE address.1 2806 c0 0 2806 c0 0
+USARTPROBE address.2 2804 f0 85 2804 f8 85
+USARTPROBE address.3 2804 f0 f5 2804 f8 f5
+USARTPROBE address.4 2804 f0 22 2804 f8 22
+USARTPROBE address.5 2806 c0 0 2806 c0 0
+USARTPROBE address.6 2804 f0 85 2804 f8 85
+USARTPROBE address.7 2806 c0 11
+USARTPROBE address.8 2804 f0 85
+USARTPROBE address.9 2804 f8 11
+USARTPROBE address.10 3804 f0 84
+USARTPROBE address.11 3806 c0 0
+USARTPROBE address.12 3804 f0 1f5
+USARTPROBE address.13 2c04 f0 84
+USARTPROBE address.14 2c06 c0 0
+USARTPROBE address.15 2c04 f1 45
+USARTPROBE address.16 3c06 c0 0
+USARTPROBE address.17 3c04 f0 104
+USARTPROBE address.when 0=2804 16=2806
+USARTPROBE address.when.sr 0=c0
+USARTPROBE half-duplex.own c0/0/e2
+USARTPROBE full-duplex.own c0/0
+USARTPROBE lin.0 43500=c0/e0/f0 45300=c0/1e6/1f6 45750=c0/e4/f4 46200=1c0/1e2/1f2 47550=1e2/1e2/1f2
+USARTPROBE lin.low.0 e2
+USARTPROBE lin.1 43500=c0/c0/c0 45300=c0/1c0/1c0 45750=c0/c0/c0 46200=1c0/1c0/1c0
+USARTPROBE lin.low.1 c0
+USARTPROBE lin.2 43500=c0/c0/c0 43950=c0/e0/f0 45300=c0/e6/f6 45750=c0/e4/f4 46200=c0/e2/f2 47550=e2/e2/f2 50250=e2/1e2/1f2 50700=1e2/1e2/1f2
+USARTPROBE lin.low.2 e2
+USARTPROBE lin.3 43500=c0/c0/c0 50250=c0/1c0/1c0 50700=1c0/1c0/1c0
+USARTPROBE lin.low.3 c0
+USARTPROBE lin.when 50=c0 650=1c0
+USARTPROBE lin.byte c0/0
+USARTPROBE lin.break-byte 1e0/55
+USARTPROBE lin.clear 1c0/1c0/c0
+USARTPROBE lin.half-duplex c0/0
+USARTPROBE lin.irq 3 1e2
+USARTPROBE.END
