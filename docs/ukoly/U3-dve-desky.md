@@ -44,7 +44,7 @@ Názvy pinů podle potisku desky. Výchozí mapování bez remapování: USART1 
 
 ## Z průzkumu na jedné desce: nezapomenout (zadavatel 2026-12-16)
 
-Tohle se při průzkumu USART1, ADC, GPIO a RCC (`docs/PRUZKUM-PERIFERII.md` oddíly 2 až 5) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
+Tohle se při průzkumu USART1, ADC, GPIO, RCC a PWR (`docs/PRUZKUM-PERIFERII.md` oddíly 2 až 5 a 7) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
 
 | Co | Proč ne na jedné desce | Návrh (ověřit před psaním sondy) |
 |---|---|---|
@@ -56,6 +56,9 @@ Tohle se při průzkumu USART1, ADC, GPIO a RCC (`docs/PRUZKUM-PERIFERII.md` odd
 | **spoušť ADC z pinu v analogovém režimu** (PD3, PA2) | totéž | potřebuje drát na PD3 nebo PA2, v dnešním zapojení není; emulátor ji pouští dál |
 | **CSS, když z HSE běží SYSCLK** (přímo a přes PLL): přejde čip na HSI, kdy přijde NMI? | hodiny pro HSE dělá TIM1 téhož čipu, zastaví se tedy spolu s HCLK a čip zůstane stát i s `CSSON` (`css.sys-*` v `probe_rcc_b`) | drát z PC4 desky A (MCO = HSI, 24 MHz, nebo výstup časovače 4 až 8 MHz) na PA1 desky B; deska A hodiny vypne, deska B je pod IWDG. Drát v dnešním zapojení není, po měření ho odpojit |
 | **MCO a PLL z HSE**: kmitočet od HCLK výš a délka pulzů zdvojovače | vlastní čip vzorkuje pin nejvýš na HCLK | týž drát obráceně: MCO desky B čte deska A, nebo logický analyzátor |
+| **probuzení ze standby hranou na pinu**: přesná doba od hrany do první instrukce a jestli hrana v okně zastavení hodin (724 až 727 taktů HSI po `wfi`) čip zasekne jako žádost SysTicku | na jedné desce umí hranu ve standby udělat jen pin, který se sám vybije, a kdy to přijde, nikdo neví (`wake.pin.*` v `probe_pwr_b`) | drát 5 (PC2–PC2) nebo jiný volný: deska B hrany posouvá po 0,1 µs proti usnutí desky A a čeká na její odpověď na jiném pinu; čeká se 247 µs |
+| **příjem USARTu, SPI a I2C do čipu ve standby**: co přijde po probuzení, když znak začal, zatímco hodiny stály | chybí protistrana | dráty 2 a 3 (USART), 6 a 4 (SPI): deska B vysílá, deska A usne uprostřed znaku; čeká se, že přijímač pokračuje ve vzorkování od místa, kde stál |
+| **I2C ve standby**: drží spící čip SCL v 0, když usne během natahování hodin? | vyhrazené piny PC1 a PC2 | dráty 5 a 6: deska A jako slave usne po `ADDR` |
 | **klidové úrovně SCK, MOSI a MISO** vypnutého SPI (s hodinami a bez nich) | vyhrazené piny, nesmí se přepnout do alternativní funkce | před propojením ostatních vodičů jako `z.silent` v `probe_gpio_a`; NSS na PC0 je změřené |
 
 ## Hotovo, když

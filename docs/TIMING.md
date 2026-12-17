@@ -36,6 +36,7 @@ návrat (mret)       =  exec.mret + ctrl.flush + irq.hpe.pop (jen když byl vstu
 probuzení ze spánku =  první okamžik usnutí + wake.first + k · wake.period [HSI], který najde podmínku (žádost, událost)
                      + wake.start [HSI] + irq.wake [HCLK]   (k první akci jádra; instrukční model: hned)
                        žádost do wake.hang [HCLK] po usnutí: jádro se zasekne (A-037); do wake.near [HSI]: běží wake.near.start [HSI] + irq.wake po usnutí
+probuzení ze standby =  žádost + wake.standby [HSI] + irq.wake [HCLK]   (bez mřížky; instrukční model: hned; docs/PWR.md, P18 a)
 hrana → příznak EXTI =  sync.exti                           (od taktu hrany, A-010)
 ```
 
@@ -52,6 +53,7 @@ Vstup je každý jednotlivý způsob v tabulce `mtvec`: **jednotný vstup** (MOD
 | `irq.pend.delay` | neodvozuje se (`SYNC.NOPS.SW` = 1 říká jen, že je to 3 nebo 4 takty); 3 posune okno `W-SLEEP-HANG` na naměřené |
 | `irq.hpe.pop` | `R(TABLE_ABS.FLASH.HPE) − R(TABLE_ABS.FLASH)` (kontrola s `DIRECT.RAM`) |
 | `irq.wake`, `wake.*` | z `CAL` se neodvozují (jedna délka spánku nestačí, import to hlásí); změřeno `firmware/wake_edge`: poslední a první doba spánku kolem hran mřížky na 48, 24, 8 a 3 MHz. `IRQ.TICK.WFI` je kontrola (čip 2776, emulátor 2772). `wake.hang`, `wake.near`, `wake.near.start`: `firmware/wake_window`, žádost posouvaná po 1 taktu kolem `wfi` na 48, 24 a 8 MHz |
+| `wake.standby` | z `CAL` se neodvozuje; změřeno `firmware/probe_pwr_b` (`val.wake.*`): perioda AWU minus doba od první instrukce po probuzení do další události. Jen tabulky jádra V2A; tabulce změřené dřív než 2026-12-17 ho emulátor doplní z dodávané |
 | `sync.exti` | `E(IRQ.EXTI.TABLE_ABS.FLASH) − E(TABLE_ABS.FLASH)` (obě žádosti čekají `irq.pend.delay`, rozdíl je synchronizátor; `SYNC.NOPS.EXTI` je kontrola) |
 | `sync.gpio.indr` | `exec.store + data.apb.store + k`, kde `k` je první počet `nop` mezi zápisem do `BSHR` a čtením `INDR`, pro který `SYNC.GPIO.INDR.K<k>` vidí novou úroveň; `k = 0` znamená „neurčeno“ (viditelné hned za zápisem) |
 

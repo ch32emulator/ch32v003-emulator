@@ -39,7 +39,7 @@ Schéma a kontrola jsou v `chips/chip.ts` (`validateChip`): **chybějící i nez
 
 Soubor popisu může mít nejvyšší klíč `dies`: jméno die → jen to, co je vlastní (`memory`, `ports`, `signals`, `electrical`, `clock`, `timingTable`, `defaultPart`, povinně `ref`). Zbytek souboru je společný základ (u `ch32v00x.chip.json` die CH32V002). `splitDies` z něj udělá jeden běžný popis na die (`family` = jméno die); `chips/index.ts` je pak ověří stejným `validateChip`. Periferie a pouzdra s polem `dies: ["CH32V005", …]` patří jen uvedeným die; pouzdro, které se u jednotlivých die liší, se píše vícekrát s klíčem `TSSOP20@CH32V002,CH32V004` (za `@` jsou die, jméno pouzdra je před ním). Díl uvádí `die`. Pole `supported: false` u periferie říká, že ji popis zná, ale build ji ještě neemuluje: v mapě je (`Unsupported`), přístup je varování `W-UNSUPPORTED` (čte 0) nebo v přísném režimu access fault.
 
-Hodnota `variant` říká, ve kterém chování je periferie: `v003` = jako CH32V003, `v00x` = podle RM CH32V00x (RCC, FLASH, AFIO, ADC, PWR, EXTEN) nebo model z doby před měřením CH32V003 (GPIO, EXTI); rozdíly jsou v [V00X.md](V00X.md). Parametr `atrlr` u časovače je reset hodnota `ATRLR`.
+Hodnota `variant` říká, ve kterém chování je periferie: `v003` = jako CH32V003, `v00x` = podle RM CH32V00x (RCC, FLASH, AFIO, ADC, PWR, IWDG, WWDG, EXTEN) nebo model z doby před měřením CH32V003 (GPIO, EXTI); rozdíly jsou v [V00X.md](V00X.md). Parametr `atrlr` u časovače je reset hodnota `ATRLR`.
 
 ## Jak přidat čip
 

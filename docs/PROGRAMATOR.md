@@ -20,6 +20,7 @@ Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454d
 | Po odpojení bez vypnutí napájení zůstane v `DMDATA0` jiná hodnota (u nás 0xFFFFFF07) než po studeném startu. | změřeno | testovat po vypnutí napájení |
 | Vypnutí napájení (`-t`, `-f`) se tiše neprovede, když předchozí `minichlink` skončil násilně. Po čistém konci stačí 1 s. | změřeno 5 pokusy; příčina neznámá | nejdřív `minichlink -i`, pak `-t -f`; ověřit podle obsahu RAM |
 | `minichlink -3` se k čipu připojí dřív, než ho zapne. `-k3` ho zapne bez ladění. | zdroj `minichlink.c` (`skip_startup`), změřeno | na studený start `-k3` |
+| Po sérii krátkých resetů od watchdogu (desítky za sekundu) přestane terminál číst, i když čip běží dál a výpis posílá. | změřeno 2026-12-17 (`firmware/probe_pwr_a`), opakovaně | výsledky nechat v SRAM a vypsat je až nově spuštěnému `minichlink -T`, který čip restartuje |
 | Po standby přestane ladicí port odpovídat, i když čip běží dál. Terminál pak donekonečna opakuje poslední znaky. | změřeno | reset (`minichlink -T` / `-i`), výsledky do flash |
 | Když se hodiny čipu zastaví nebo HCLK klesne pod asi 1 MHz uprostřed výpisu, terminál donekonečna opakuje poslední znaky (i stovky kB) a část dalšího řádku se ztratí. | změřeno 2026-12-16 (`firmware/probe_rcc_*`) | před takovým krokem počkat na `DebugPrintfBufferFree()` a 20 ms, po něm asi 0,5 s |
 | Po vypnutí a zapnutí napájení (`-t -f`, `-k3`) se deska A neozvala ani `-i`, ani `-w`. | stalo se jednou, 2026-12-16 | dvakrát `minichlink -3`, pak hned nahrát (`minichlink -3 -w … flash -b`) |
@@ -28,7 +29,7 @@ Sepsáno 2026-12-12 po měření na CH32V003F4P6 (druhý kus, UID `db0dabcd-454d
 | Po nahrání nejde dosáhnout nejnižší spotřeby ve standby, dokud se nevypne napájení. Podle jednoho měření stačí vynulovat `dmactive` v `dmcontrol`. | jen jiní: [ch32fun #233](https://github.com/cnlohr/ch32fun/issues/233), [Arduino fórum](https://forum.arduino.cc/t/ch32v003p4-sleep-and-wakeup/1290315); my spotřebu neměřili | vypnout a zapnout napájení |
 | Ladění přes GDB v `minichlink` je nestabilní. | jen jiní: [ch32fun #246](https://github.com/cnlohr/ch32fun/issues/246) | – |
 
-Standby s hodinami: v obou případech (po nahrání i po studeném startu) se SysTick ve standby zastavil a čip se probudil časovačem AWU, takže samotný přechod programátor nerozbil.
+Standby s hodinami: v obou případech (po nahrání i po studeném startu) se SysTick ve standby zastavil a čip se probudil časovačem AWU, takže samotný přechod programátor nerozbil. Přesné měření z 2026-12-17 to potvrzuje na obou deskách: doba probuzení ze standby (247 µs), zastavené časovače i stojící DMA ve spánku vyjdou s aktivním ladicím modulem a po studeném startu bez něj stejně (`firmware/probe_pwr_b`, `val.attached` a `val.cold`, [PWR.md](PWR.md)).
 
 ## Co programátor **nezpůsobuje**: pomalé probuzení z `wfi`
 
@@ -86,7 +87,8 @@ Stejné zaseknutí, ale okno je **celá doba obsluhy** přerušení, po které m
 
 ### Co s tím ve firmwaru
 
-- Kde přerušení může přijít kdykoli, **zapni watchdog** (IWDG), nebo čekej ve smyčce místo spánku.
+- Kde přerušení může přijít kdykoli, **zapni watchdog** (IWDG), nebo čekej ve smyčce místo spánku. IWDG před `0xCCCC` nakrm klíčem `0xAAAA`, jinak první doba neodpovídá `RLDR` ([PWR.md](PWR.md)).
+- Standby (`SLEEPDEEP` a `PDDS`) má stejné okno při usnutí a druhé, úzké, asi 30 µs potom, když se zastavují hodiny ([PWR.md](PWR.md)).
 - Kde se ví, kdy přerušení přijde, stačí, aby to nebylo přesně při usínání (naše ukázky pro více čipů).
 - S MIE = 0 spi přes WFE + `SEVONPEND` (past 1). Totéž nastavuje i [ovladač přerušení WCH v Zephyru](https://codex.ac6.fr/Zephyr/xref/Zephyr-latest/drivers/interrupt_controller/intc_wch_pfic.c).
 

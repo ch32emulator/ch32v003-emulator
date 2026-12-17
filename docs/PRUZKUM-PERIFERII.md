@@ -32,7 +32,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
-| 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | soupis schválen 2026-12-17, měří se |
+| 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | **hotovo** 2026-12-17 (`probe_pwr_a`, `probe_pwr_b`, desky A i B), výsledky na konci oddílu 7 |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
@@ -914,7 +914,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 5: dvě sondy (`probe_flash_a`: A, 
 
 ## 7. PWR, standby, AWU a watchdogy: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-17 („Ano, všude (a)“: P17 a, P18 a), měří se.**
+**Stav: schváleno zadavatelem 2026-12-17 („Ano, všude (a)“: P17 a, P18 a), změřeno týž den, výsledky na konci oddílu.** Sloupec Emulátor popisuje stav před opravou.
 
 Zdroje: TRM V1.3 kap. 2 (PWR), 4 (IWDG) a 5 (WWDG), datasheet tab. 3-4, 3-8, 3-12 a 3-13, `packages/core/src/peripherals/pwr.ts`, `watchdog.ts`, `rcc.ts` (`enterStandby`), `exti.ts` (čáry 8 a 9), `cpu/cpu.ts` (`standby`), A-011, A-037, A-046, `docs/PROGRAMATOR.md`, `ch32v003hw.h`, příklady `standby_autowake`, `standby_btn`, `iwdg`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
 
@@ -1030,3 +1030,24 @@ Zdroje: TRM V1.3 kap. 2 (PWR), 4 (IWDG) a 5 (WWDG), datasheet tab. 3-4, 3-8, 3-1
   - Důvod pro (a): nic už změřeného neposune a u programů na baterii rozhoduje o tom, jestli stihnou reagovat.
 
 Ostatní podle rozhodnutí k oddílům 1 až 6: dvě sondy (`probe_pwr_a`: A, B, C; `probe_pwr_b`: D a E), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Na konci zůstane na deskách neškodný firmware. Při opravě se v komentářích `watchdog.ts` a v panelu Peripherals (`regmap.ts`) opraví čísla kapitol TRM (dnes 14 a 15, v TRM V1.3 jsou to 4 a 5).
+
+### Výsledky (2026-12-17)
+
+- **Záznamy:** `calibration/2026-12-17/probe-pwr-{a,b}-<UID>.log`, v každém souboru dva běhy za sebou. Obě sondy mají čtyři části (`probe_pwr_a1` až `a4`, `b1` až `b4`). Řádky bez `val.` jsou na obou deskách a ve všech bězích stejné až na ty, o kterých rozhoduje kmitočet LSI nebo napájení (`awu.first`, `iwdg.upd`, `pvd.level`) a na hodnoty na hraně měření (o jednu hranu LSI).
+- **Chování čipu** je popsané v [PWR.md](PWR.md), rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-036. Předpoklad A-046 je ověřený, A-037 doplněný o standby.
+- **P17 (a): měření ji potvrdilo.** TIM1, TIM2, SysTick, USART, ADC, SPI, WWDG i DMA ve standby stojí a po probuzení pokračují od stejné hodnoty. Emulátor dělá totéž v obou modelech časování a v obou plánovačích, s krokem zpět i s relací uloženou uprostřed standby (`pwr-multi.test.ts`).
+- **P18 (a):** probuzení trvá 5930 taktů HSI (247 µs) na obou deskách, ať byl HCLK 48, 24 nebo 8 MHz. Je to nový parametr `wake.standby` tabulky `ch32v003` (verze 1.1.0). Parametry `wake.*` z 2026-12-12 se nezměnily a instrukční model se probudí hned. Doby, za které čip do standby dojde (24 a 30 µs po `wfi`), jsou konstanty periferie v `pwr.ts`.
+- **Devět očekávaných rozdílů:** potvrdilo se všech devět. U čítače WWDG (3) ještě jinak, než se čekalo: s `WDGA` = 0 nejen neběží volně, ale stojí. Totéž u bodu 8: AWU není výjimka a probouzí jen jako každá jiná čára.
+- **Co nikdo nečekal:**
+  - `SLEEPDEEP` bez `PDDS` čip resetuje, bez příznaku. Stačí k tomu zapomenout `PWREN`.
+  - `0xCCCC` nespustí IWDG s `RLDR`, ale s 0xFFF. Týká se to i příkladu `iwdg` z ch32fun.
+  - Příznak, který zůstal v `EXTI_INTFR`, zabrání zastavení hodin. Čára s `INTENR` bez PFIC hodiny rozběhne, ale jádro neprobudí.
+  - Prvních 30 µs po `wfi` čip ještě spí jen obyčejně, a na konci té doby má druhé okno, ve kterém ho žádost zasekne.
+  - Registry PWR a WWDG bez hodin zápis zahodí.
+- **Emulátor** po opravě vypíše obě sondy stejně jako čip (`packages/core/test/pwr-chip.test.ts`) až na vyjmenované řádky, všechny jsou s důvodem v testu a v [PWR.md](PWR.md), oddíl „Co emulátor nedělá“. Cestou se opravila i chyba z bodu 5: TIM1 nepočítal LSI, které se zapnulo až po nastavení časovače.
+- **Časování CPU** se nepohnulo.
+- **Nezměřeno a proč:** skutečné prahy PVD a spotřeba (napájí programátor, není měřák); `USER` bit 1 = 1 (option bytes se neměnily); I2C ve standby (vyhrazené piny); hrana na pinu s přesným časem a příjem do spícího čipu (dvě desky, [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md)); CH32V00x (není čip).
+- **Nehody a odchylky od postupu:** čip se ani jednou nezasekl natrvalo. Případ bez LSI, který ho mohl uspat, probudil vybíjející se pin na obou deskách a napájení se vypínalo jen kvůli skupině E. Option bytes zůstaly tovární. Pravidlo „nejdřív v emulátoru“ jsem nedodržel u několika mezilehlých verzí při ladění (malé úpravy, na desku A šly rovnou, jedna i na desku B); měly tytéž zápisy jako verze, které emulátorem prošly, a záznamy z nich nejsou.
+- **Poučení pro další sondy:** (1) Po sérii krátkých resetů přestane programátor číst výpis. Výsledky nech v SRAM a vypiš je až nově připojenému terminálu. (2) Značka ve flash, kterou maže jen nahrání celého obrazu 16 KB, spolehlivě odliší nový běh od restartu přes `minichlink -i`. (3) Pojistka z IWDG potřebuje `0xAAAA`, jinak čeká 4096 dílků místo nastavené doby. (4) Doby v doméně LSI počítej hranami LSI na TIM1 (`TIM1_IREMAP`), ne v taktech: výsledky jsou pak celá čísla stejná na obou deskách. (5) Reset bez příznaku v `RSTSCKR` existuje, sonda ho musí umět ohlásit zvlášť.
+
+---

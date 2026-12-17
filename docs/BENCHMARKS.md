@@ -291,3 +291,16 @@ Horká smyčka má místo velikosti flash proměnnou `flashSpan`, která je při
 | kalibrovaný | 16 bit | 25 až 27 MIPS | 19 až 25 MIPS |
 
 **Past při měření:** u kalibrovaného modelu a 16bitové formy rozhoduje vzájemné zarovnání typovaných polí v paměti. Samotný benchmark dává 19 až 20 MIPS, i se starým souborem smyčky; když se před ním alokuje pole navíc, dává 23 až 25 (starý strom 25 až 26). Skutečná cena změny je tedy nejvýš několik procent.
+
+## M16: standby, který zastaví hodiny (2026-12-17)
+
+Horká smyčka CPU se nezměnila, přibyla jedna podmínka v `Cpu.service` (událost mohla posunout osu cyklů) a jedna v `Scheduler.runDue`. Srovnání s `57e6548`, střídavě tři běhy `dispatch.bench.ts`:
+
+| Model | Forma | Dřív | Teď |
+|---|---|---|---|
+| instrukční | 32 bit | 48 až 49 MIPS | 48 až 49 MIPS |
+| instrukční | 16 bit | 56 MIPS | 56 až 57 MIPS |
+| kalibrovaný | 32 bit | 16 MIPS | 16 MIPS |
+| kalibrovaný | 16 bit | 25 MIPS | 24 až 25 MIPS |
+
+Desky s 1 až 20 čipy (`bench:board causal`, jeden běh) dávají stejné počty úseků a časy v mezích šumu.

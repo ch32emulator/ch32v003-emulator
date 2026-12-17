@@ -15,6 +15,25 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-036: PWR, standby, AWU a watchdogy se na čipu chovají jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-17 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_pwr_a` a `probe_pwr_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 2, 4 a 5 a datasheetem tab. 3-13 (podrobnosti `docs/PWR.md`):
+  1. `wfi` se `SLEEPDEEP` bez `PDDS` čip hned resetuje a v `RSTSCKR` není žádný příznak. TRM tab. 2-1 a 2.4.1 říkají, že `PDDS` = 0 je obyčejný spánek. Reset zapíná bit 1 v `USER` = 0 (tovární hodnota; `OB_STOP_RST` v hlavičce SDK, v TRM vyhrazený).
+  2. Událost AWU sama čip ze standby neprobudí (TRM 2.3.3 ji uvádí zvlášť). Musí projít čárou 9 EXTI a jádro na ni musí čekat stejně jako ve spánku. Přerušení čáry, které není povolené v PFIC, jen rozběhne hodiny.
+  3. Příznak, který čeká v `EXTI_INTFR` už před usnutím, zabrání zastavení hodin. TRM o tom mlčí.
+  4. Probuzení trvá 247 µs, datasheet má typicky 200 µs.
+  5. `RLDR` standby nevynuluje (poznámka TRM 4.3.3).
+  6. `0xCCCC` nenačte `RLDR`: čítač IWDG začne od 0xFFF. TRM 4.2.1 uvádí pořadí nastavení bez `0xAAAA` a dobu (`RLDR` + 1) dílků.
+  7. `PVU` a `RVU` zmizí druhou hranou LSI po zápisu (TRM 4.3.4: až 5 period), `PSCR` se mezitím čte nově.
+  8. Čítač WWDG s `WDGA` = 0 stojí (TRM 5.2.1: běží pořád).
+  9. Zápis do `WWDG_CTLR` nenuluje předděličku, první dílek po nakrmení je kratší. TRM to neříká.
+  10. Registry PWR potřebují `PWREN`, zápis bez něj se ztratí. TRM to neříká a příklad `standby_btn` z ch32fun hodiny nezapíná.
+- **Potvrzené TRM proti dřívějšímu emulátoru:** ve standby stojí všechny hodiny kromě LSI; perioda AWU je (`AWUWR` + 1) dílků; `EWIF` se nastaví i bez `EWI` a `EWI` jde vypnout jen resetem; bez `WWDGEN` WWDG stojí; `PVD0` má hysterezi i při změně `PLS`.
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip. CH32V00x zůstává postaru.
+- **Dopad na firmware:** pravidla na začátku `docs/PWR.md`.
+- **Blokuje:** nic.
+
 ### Q-035: FLASH a option bytes se na čipu chovají jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-17 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_flash_a` a `probe_flash_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 16 a datasheetem tab. 3-14 (podrobnosti `docs/FLASH.md`):
