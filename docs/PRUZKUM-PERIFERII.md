@@ -32,7 +32,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
-| 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | soupis v oddílu 7 čeká na schválení (P17, P18) |
+| 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | soupis schválen 2026-12-17, měří se |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
@@ -914,7 +914,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 5: dvě sondy (`probe_flash_a`: A, 
 
 ## 7. PWR, standby, AWU a watchdogy: soupis otázek
 
-**Stav: soupis čeká na schválení zadavatelem (2026-12-17), neměřeno.** Rozhodnout je potřeba P17 a P18 na konci oddílu.
+**Stav: schváleno zadavatelem 2026-12-17 („Ano, všude (a)“: P17 a, P18 a), měří se.**
 
 Zdroje: TRM V1.3 kap. 2 (PWR), 4 (IWDG) a 5 (WWDG), datasheet tab. 3-4, 3-8, 3-12 a 3-13, `packages/core/src/peripherals/pwr.ts`, `watchdog.ts`, `rcc.ts` (`enterStandby`), `exti.ts` (čáry 8 a 9), `cpu/cpu.ts` (`standby`), A-011, A-037, A-046, `docs/PROGRAMATOR.md`, `ch32v003hw.h`, příklady `standby_autowake`, `standby_btn`, `iwdg`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
 
@@ -1018,14 +1018,14 @@ Zdroje: TRM V1.3 kap. 2 (PWR), 4 (IWDG) a 5 (WWDG), datasheet tab. 3-4, 3-8, 3-1
 | E1 | Platí D1 a D3 i po studeném startu, kdy se programátor k čipu nepřipojil? | nerozlišuje | vypnutí napájení, `minichlink -k3`, výsledky do flash jako `wake_probe` |
 | E2 | Stojí DMA ve spánku i tehdy (zbylo z oddílu 5)? | stojí | totéž |
 
-### Rozhodnutí k soupisu (čeká na zadavatele)
+### Rozhodnutí k soupisu (zadavatel 2026-12-17: „Ano, všude (a)“)
 
 - **P17 (periferie ve standby):** když D3 potvrdí, že se periferie zastaví, co s tím v emulátoru?
-  - (a) **doporučuji:** udělat to jako čip. Časovače, SysTick, USART, ADC, SPI, I2C a WWDG se zastaví a po probuzení pokračují tam, kde byly; běží jen LSI, IWDG, AWU a EXTI. Varování `W-PWR-STANDBY` zůstane;
+  - (a) **schváleno:** udělat to jako čip. Časovače, SysTick, USART, ADC, SPI, I2C a WWDG se zastaví a po probuzení pokračují tam, kde byly; běží jen LSI, IWDG, AWU a EXTI. Varování `W-PWR-STANDBY` zůstane;
   - (b) nechat dnešní varování, periferie poběží dál.
   - Důvod pro (a): program, který měří čas časovačem přes standby nebo při něm vysílá, dnes v emulátoru projde a na čipu ne. Je to ale největší zásah z celého oddílu, týká se i desek s více čipy a kroku zpět.
-- **P18 (doba probuzení ze standby):** je to časování, o kterém rozhoduješ ty. Model spánku (`wake.*`) se nezmění v žádné variantě.
-  - (a) **doporučuji:** změřenou dobu přidat jako nový parametr do kalibrovaného modelu. Instrukční model se probudí hned, stejně jako dnes ze spánku;
+- **P18 (doba probuzení ze standby):** je to časování, o kterém rozhoduje zadavatel. Model spánku (`wake.*`) se nezmění v žádné variantě.
+  - (a) **schváleno:** změřenou dobu přidat jako nový parametr do kalibrovaného modelu. Instrukční model se probudí hned, stejně jako dnes ze spánku;
   - (b) jen ji zapsat mezi věci, ke kterým se vrátíme při revizi časování.
   - Důvod pro (a): nic už změřeného neposune a u programů na baterii rozhoduje o tom, jestli stihnou reagovat.
 
