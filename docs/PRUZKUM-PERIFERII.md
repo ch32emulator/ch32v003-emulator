@@ -31,7 +31,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
-| 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | |
+| 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | soupis otázek v oddílu 6, čeká na schválení (P13 až P16) |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
@@ -756,3 +756,133 @@ Ostatní podle rozhodnutí k oddílům 1 až 4: dvě sondy (`probe_rcc_a`: A, B,
 - **Nezměřeno a proč:** krystal (není); CSS, když z HSE běží SYSCLK (viz výš); náběh HSI a `HSIRDYF` (HSI se nedá vypnout, dokud z něj čip běží); `LDOTRIM`, `LKUPEN`, bity 8 až 11 `EXTEN_CTR` (zákaz, sousedi `LDOTRIM`); přesný kmitočet MCO od HCLK výš; DMA ve spánku bez programátoru; CH32V00x (není čip).
 - **Jedna nehoda:** předběžná verze sondy zapsala do `EXTEN_CTR` bajt 4 na adresu +2. Čip bajt rozkopíroval, a tím se na pár µs nastavil `LDOTRIM`, na který se sahat nemělo, na obou deskách (`probe-rcc-exten15.log`). Hned další zápis ho vrátil na 0. Konečná sonda píše do `EXTEN_CTR` jen slova.
 - **Poučení pro další sondy:** (1) Než případ zastaví hodiny, počkej, až programátor přečte poslední znaky, a po resetu mu dej 0,5 s, jinak je opakuje nebo ztratí; totéž při HCLK pod 1 MHz a po změně `HSITRIM`. (2) Stav z první instrukce po resetu chytá `probe_common/startup_rcc.S`, výsledky přežijí v posledních 192 bajtech SRAM (`rcc.h`, `struct keep`). (3) LSI stojí na TIM1 (`TIM1_IREMAP`) jako nezávislé hodiny, ale má-li běžet IWDG, nejde vypnout. (4) `Delay_Us` používá SysTick: v případech, které ho mění, čekej na `nop`. (5) Zápis bajtu do neznámého registru může trefit zakázaný bit: registry s takovými bity piš jen po slovech. (6) Po `minichlink -t -f` se deska A ozvala až po dvojím `minichlink -3`.
+
+---
+
+## 6. FLASH a option bytes: soupis otázek
+
+**Stav: čeká na schválení zadavatelem.** Rozhodnout je potřeba P13 až P16 na konci oddílu.
+
+Zdroje: TRM kap. 16, datasheet tab. 3-14 a 3-15, `packages/core/src/peripherals/flashreg.ts`, `optionbytes.ts`, `packages/core/src/bus/bus.ts`, A-025, A-045, Q-015, `ch32v003hw.h`, příklady `flashtest`, `optionbytes`, `optiondata`, `bootload`, `minichlink.c`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
+
+**Už změřeno** a neopakuje se: tovární `USER` = 0xF5, `RDPR` = 0xA5 a `FLASH_OBR` = 0x03FFFFD4; po zapnutí napájení proběhne tovární bootloader, po ostatních resetech ne (`docs/PROGRAMATOR.md`); doby čtení a zápisu `FLASH_ACTLR` a čtení dat z flash (etapy 1 až 4). Rychlé mazání a programování stránky používá `firmware/wake_probe` a na čipu funguje, doby ale nikdo neměřil.
+
+### Jak měřit
+
+| Co | Jak |
+|---|---|
+| kam se píše | poslední dva sektory, 0x08003800 až 0x08003FFF. Sonda se musí vejít pod ně (14 KB). |
+| co dělá čip během operace | kód v SRAM, vektory přerušení také v SRAM. Pro srovnání tentýž kód ve flash. |
+| doba operace | SysTick od `STRT` (nebo od zápisu do flash) do `BSY` = 0; TIM2 vedle toho ukáže, jestli periferie běží dál |
+| výjimka při zakázaném přístupu | obsluha výjimky zapíše `mcause`, `mepc` a `mtval` a pokračuje dalším případem |
+| mazání celé flash | poslední případ, ze SRAM. Smaže i sondu, výsledek proto vypíše krátký kód v SRAM. Před druhým během se sonda nahraje znovu. |
+| stav po resetu | číslo případu a výsledky v SRAM za resetem, jako v `probe_rcc_a` |
+
+**Opotřebení.** Datasheet zaručuje 10 000 cyklů. Žádná stránka se za jeden běh nesmaže víc než stokrát a opakovaná měření se střídají po stránkách. Mazání celé flash a option bytes proběhnou nejvýš v desítkách cyklů.
+
+**Co se měřit nebude:**
+- **Zapnutí ochrany čtení** (`RDPR` jiné než 0xA5) a její zrušení: smaže flash, pravidlo zadavatele.
+- **Zápis do oblasti bootloaderu** 0x1FFFF000. Čip ho po odemčení dovolí (píše tam `minichlink` i příklad `bootload`) a tovární bootloader by se tím zničil.
+- `RST_MODE`: zapne reset na PD7 (NRST), na který se nesahá.
+- `LATENCY` = 0 nad 24 MHz; programování při VDD mimo napájení z programátoru; programování s vypnutým HSI (jen z HSE, krystal není).
+- Výpadek napájení během zápisu a životnost.
+
+### Kde už teď čekám rozdíl
+
+1. **Doby operací** (C1): emulátor má 100 µs na půlslovo, 1 ms na stránku a 10 ms na mazání celé flash, všechno odhady. Datasheet uvádí pro všechny čtyři operace stejně 2,4 až 3,1 ms. Programování po půlslovech je tedy na čipu asi třicetkrát pomalejší než v emulátoru.
+2. **Jádro při operaci nestojí** (C2): v emulátoru program ve flash běží dál a může čekat na `BSY`. Na čipu nejspíš stojí, dokud operace neskončí (naznačuje to komentář ve `flashtest`), a přerušení se o tu dobu zpozdí. Viz P14.
+3. **Přerušení FLASH (vektor 18) chybí** (D1): `EOPIE` a `ERRIE` se ukládají, přerušení ale nikdo nevyvolá.
+4. **Špatný klíč** (A3): podle TRM zamkne řadič až do resetu a vyvolá chybu sběrnice. V emulátoru jde odemknutí hned zopakovat.
+5. **Zápis jinak než po půlslovech** při `PG` (B2): podle TRM chyba sběrnice. V emulátoru se zápis ignoruje s varováním.
+6. **Zápis do registrů při `BSY` = 1** (A5): TRM ho zakazuje, emulátor ho přijme a nová operace tu předchozí zruší.
+7. **`BUFLOAD`** (B5): v emulátoru nedělá nic, slovo je v bufferu už po zápisu. Program, který na `BUFLOAD` zapomene, tak v emulátoru projde. Podle `minichlink` je na V003 nutný po každém slově.
+8. **`STRT`** (A6) se v emulátoru čte vždy 0, podle TRM je 1 až do konce operace.
+9. **Systémová flash** (F2): emulátor ji má jen ke čtení a samé 0xFF.
+
+### A. Registry a odemykání
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | Hodnoty po resetu a které bity drží `ACTLR`, `STATR`, `CTLR` a `ADDR`; čte se `ADDR` zpátky? co vrátí registry klíčů? | `STATR` 0x8000, `CTLR` 0x8080, `ADDR` se čte; klíče 0 | zápis vzorů při HCLK do 24 MHz, bez `STRT` |
+| A2 | Zápis bajtu a půlslova do `CTLR`, `ADDR` a `ACTLR` | změní jen zapsanou část | všechny čtyři adresy, bez režimů mazání |
+| A3 | Špatný klíč, klíče v opačném pořadí, KEY1 dvakrát, jiný zápis mezi klíči: zůstane zámek do resetu, přijde výjimka? Totéž `MODEKEYR` a `OBKEYR` | odemknutí jde hned zopakovat, bez výjimky | každý případ za vlastním resetem |
+| A4 | Zámky proti sobě: zápis `CTLR` při `LOCK` = 1; zůstane `FLOCK` odemčený po novém zamčení `LOCK`? jde rychlý režim bez `MODEKEYR`? | zápis se ignoruje; ano; ne | |
+| A5 | Zápis `CTLR`, `ADDR`, `STATR`, klíčů a dat do flash při `BSY` = 1: ignoruje se, počká, nebo přijde výjimka? | přijme se, nová operace zruší předchozí | ze SRAM během mazání stránky |
+| A6 | `STRT` během operace, `EOP` a jeho mazání (zápis 1, další operace), `EOP` po neúspěšné operaci | `STRT` se čte 0; jen zápisem 1; nenastaví se | čtení po taktu |
+
+### B. Programování a mazání
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | Půlslovo přes už naprogramované: součin (AND), odmítnutí, nebo přepis? Nastaví se nějaký příznak? | AND, bez chyby | vzory 0x5AA5 přes 0xFF00, zápis 0x0000, tatáž hodnota |
+| B2 | `PG` a zápis bajtu nebo slova: výjimka? zapíše se něco? | nic, varování | `mcause`, `mepc`, obsah |
+| B3 | Zápis do flash bez `PG` a se zamčeným řadičem: ignoruje se, nebo výjimka? | nic, varování | |
+| B4 | Zápis a `ADDR` přes zrcadlo 0x00000000 místo 0x08000000 | stejné | `minichlink` tvrdí, že přes 0 psát nejde |
+| B5 | Rychlé programování: slovo bez `BUFLOAD`; méně než 16 slov; slovo dvakrát; pořadí na přeskáčku; vynechaný `BUFRST`; slova z jiné stránky, než je `ADDR` | `BUFLOAD` nemá vliv; nezapsaná slova zůstanou; zápis slova přepíše i `ADDR`, platí poslední hodnota | jedna stránka na případ, obsah i sousední stránky |
+| B6 | Rychlé programování přes neprázdnou stránku | AND | |
+| B7 | `FTER` a `PER` s `ADDR` uprostřed bloku: co přesně se smaže? | zarovná se dolů na 64 B a 1 KB | vzor v okolních stránkách |
+| B8 | Víc režimů najednou (`FTER` + `FTPG`, `PER` + `PG`), `STRT` bez režimu, `ADDR` mimo flash | `FTER` má přednost; nic; nic s varováním | bez kombinací s `MER` a `OBER` |
+| B9 | `MER`: smaže i option bytes? jde spustit bez `ADDR`? | jen hlavní flash; ano | poslední případ sondy |
+
+### C. Doby a běh jádra
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | Doba půlslova, `BUFRST`, `BUFLOAD`, stránky, `FTER`, `PER` a `MER`; závisí na HCLK nebo na `HSITRIM`? | 100 µs, 0, 0, 1 ms, 3 ms, 3 ms, 10 ms, **odhady**; nezávisí | ze SRAM, 20 opakování, HCLK 48, 24 a 8 MHz |
+| C2 | **Stojí jádro, když při operaci běží z flash?** Od kterého taktu a do kdy, běží SysTick a časovače dál? | běží dál | týž kód ve flash a v SRAM |
+| C3 | Kód v SRAM čte data z flash při `BSY` = 1: čeká, nebo dostane nesmysl? | přečte hned nový obsah | z jiné i ze stejné stránky |
+| C4 | Přerušení během operace: obsluha v SRAM přijde hned? obsluha nebo tabulka vektorů ve flash až po konci? | hned | TIM2 uprostřed mazání |
+| C5 | `wfi` při `BSY` = 1 a DMA, které čte z flash během operace | běží | |
+| C6 | Kdy je vidět nový obsah: při startu, nebo na konci? Provede se stará, už načtená instrukce za zápisem? | při startu; nová | čtení po taktu; přepis funkce ve flash |
+| C7 | Softwarový reset uprostřed mazání: dokončí se, co zůstane ve stránce? | stránka je už smazaná, `BSY` 0 | reset ze SRAM 0,5 až 2,5 ms po `STRT` |
+
+### D. Přerušení FLASH
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | `EOPIE`: vyvolá konec operace přerušení 18? je to úroveň příznaku `EOP`? přijde i po `BUFRST` a `BUFLOAD`, a při pozdějším povolení? | **nikdy** | počet vstupů do obsluhy v SRAM |
+| D2 | `ERRIE` a chyba zápisu do chráněné oblasti | **nikdy** | jen s P13 (a) |
+
+### E. Option bytes
+
+Všechno kromě E1 závisí na P13.
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | Celý blok 64 B a `OBR`, `WPR` po resetu; co je za adresou +0x10 | zbytek bloku 0xFF | jen čtení |
+| E2 | `OBER`: doba, obsah po smazání, drží `OBR` a `WPR` do resetu staré hodnoty? | 3 ms; 0xFF; ano | hned za mazáním se zapíše `RDPR` |
+| E3 | `OBPG`: potřebuje `STRT` (TRM ho chce, příklady ho nepíšou)? ignoruje horní bajt? přepis už zapsané hodnoty | ne; ano; AND | na `Data0`, `Data1` |
+| E4 | Dvojice bez správné inverze: `OBERR` a hodnota v `OBR` | `OBERR` = 1, pole má výchozí hodnotu | smazané `Data1`, nikdy `RDPR` |
+| E5 | Platí změna po softwarovém resetu, nebo až po vypnutí napájení (TRM říká obojí)? | po každém resetu | |
+| E6 | **Polarita `STANDBY_RST`** (Q-015, TRM proti SDK): probudí se standby s 0 a s 1 resetem, nebo pokračuje? | 0 = reset (podle SDK) | AWU, obsah SRAM a `RSTSCKR` |
+| E7 | `IWDG_SW` = 0: po jakých resetech watchdog běží a s jakou periodou? `START_MODE` = 0: co ukáže `RSTSCKR` po zapnutí? | po všech, 128 ms při 128 kHz; `PORRSTF` a `PINRSTF` | `RSTSCKR`, SysTick |
+| E8 | `WRPR`: co udělá `PG`, `FTPG`, `FTER`, `PER` a `MER` na chráněném sektoru? přijde `WRPRTERR`, `EOP`, výjimka? | `WRPRTERR` hned; `MER` projde | poslední sektor |
+
+### F. Oblast bootloaderu
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| F1 | `BOOT_MODEKEYR`: odemkne `STATR.LOCK`? drží `MODE` a co ho vrátí: reset, zamčení, vypnutí napájení? | ano; jen vypnutí napájení | zápis `MODE` a hned zpátky 0, žádný reset s `MODE` = 1 |
+| F2 | Jde systémová flash číst za běhu programu? | samé 0xFF | jen součet a počet neprázdných slov, obsah se neukládá |
+
+### K rozhodnutí
+
+- **P13 (změny option bytes):** pravidla je dovolují jen se svolením a `WRPR` zakazují. Řadič přitom umí smazat jen celý blok, takže při každé změně je na pár milisekund smazaný i `RDPR`. Kdyby přesně v té chvíli vypadlo napájení, čip by se zapnul s ochranou čtení. Podle TRM 16.5.4 ji jde zrušit (`minichlink -p`), jen se přitom smaže flash. Přijít není o co, firmware je v repozitáři.
+  - (a) **doporučuji:** povolit `Data0`, `Data1`, bity 0, 2 a 5 v `USER` a ve `WRPR` jen ochranu posledního 1 KB. `RDPR` se po každém smazání zapíše jako první a vždy 0xA5. Sonda si před resetem ověří, že tam je, a na konci vrátí tovární hodnoty. Začne deska A, B až po jejím úspěšném konci;
+  - (b) totéž bez `WRPR`. Ochrana zápisu (E8, D2) zůstane podle TRM neověřená;
+  - (c) option bytes jen číst. Neověřené zůstane E2 až E8, i polarita `STANDBY_RST`.
+  - Důvod pro (a): mazání bloku nese stejné riziko v (a) i (b) a ochrana posledního sektoru nic dalšího neohrozí. Polarita `STANDBY_RST` rozhoduje, jestli se program po standby restartuje.
+- **P14 (jádro stojí během zápisu do flash):** když C2 potvrdí, že čip při operaci spuštěné z flash stojí, co s tím v emulátoru?
+  - (a) **doporučuji:** udělat to jako čip v obou modelech časování. Jádro běžící z flash se na 2 až 3 ms zastaví, periferie běží dál, přerušení počkají;
+  - (b) jen varování, jádro poběží dál jako dnes.
+  - Důvod pro (a): ztracené znaky USARTu a zmeškaná přerušení při ukládání nastavení jsou častá chyba a v emulátoru teď nejsou vidět. Modelu časování instrukcí (Q1 až Q8) se to netýká.
+- **P15 (bootloader):**
+  - (a) **doporučuji:** měřit jen registry a čitelnost (F1, F2). Emulátor bude po resetu s `MODE` = 1 dál čekat s varováním `W-BOOT`;
+  - (b) navíc čip do bootloaderu opravdu poslat a zjistit, kterým resetem se tam dostane a kterým zpátky. Tovární bootloader nejspíš obsluhuje USART na PD5 a PD6, tedy na vyhrazených pinech.
+  - Důvod pro (a): s vlastním bootloaderem emulátor stejně pracovat neumí a vyhrazené piny zůstanou v klidu.
+- **P16 (doby zápisu v režimu variací):**
+  - (a) **doporučuji:** výchozí hodnoty budou změřené a režim variací je bude losovat v mezích datasheetu 2,4 až 3,1 ms, stejně jako LSI (P11 a);
+  - (b) jen nahradit odhady změřenými hodnotami.
+  - Důvod pro (a): program, který čeká pevnou dobu místo na `BSY`, se tak pozná. Změřené doby mimo tyto meze rozsah rozšíří.
+
+Ostatní podle rozhodnutí k oddílům 1 až 5: dvě sondy (`probe_flash_a`: A, B, C, D1 a F; `probe_flash_b`: E a D2), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Při opravě dostane zápis do flash z debuggeru vlastní číslo předpokladu: A-025 je teď v `ASSUMPTIONS.md` dvakrát.
