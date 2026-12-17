@@ -347,9 +347,19 @@ export class Gpio extends Peripheral32 {
   }
 
   /** Interruptible read (§5.4): INDR needs every other driver of the pins' nets to have reached this instruction. */
-  syncCheck(offset: number, _width: number, bus: Bus): boolean {
-    if ((offset & ~3) !== 0x08) return false;
+  syncCheck(offset: number, _width: number, _bus: Bus): boolean {
+    return (offset & ~3) === 0x08 && this.behind();
+  }
+
+  /** Does anything but this chip drive a net of this port? */
+  shared(): boolean {
+    return this.nets.some((net) => net !== null && net.external);
+  }
+
+  /** Is another driver of a net of this port behind the current access? Sets the sync request of the bus; pure. */
+  behind(): boolean {
     const ctx = this.ctx;
+    const { bus } = ctx;
     const t = ctx.keyTimeNs();
     const seq = ctx.netSeq.value;
     for (let i = 0; i < 8; i++) {

@@ -584,6 +584,12 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     return false;
   }
 
+  /** CTLR1 switches the slave on and off, and a master with the hardware NSS looks at it; DATAR of a slave depends on its selection up to now (docs/CAUSAL.md rule 5). */
+  touchesInputs(offset: number): boolean {
+    const o = offset & ~3;
+    return o === 0x00 || (o === 0x0c && this.dOn === 1);
+  }
+
   private checkClock(): void {
     if (this.ctx.clockOn(this.def)) return; // SPI1EN (TRM 3.4.7)
     this.ctx.warn('W-CLK', 'SPI1 accessed while its clock is disabled (RCC_APB2PCENR.SPI1EN)');

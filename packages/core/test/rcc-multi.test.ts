@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { Board } from '../src/board/board';
 import type { Machine } from '../src/machine';
-import { addi, bne, jal, li, lw, sw, wordsToBytes } from './helpers/asm';
+import { addi, bne, jal, li, sw, wordsToBytes } from './helpers/asm';
 import { diffBoards } from './helpers/compare';
 
 const RCC = 0x40021000, EXTI = 0x40010400, GPIOC = 0x40011000, GPIOD = 0x40011400, TIM1 = 0x40012c00, TIM2 = 0x40000000, IWDG = 0x40003000, STK = 0xe000f000, AFIO = 0x40010000;
@@ -18,14 +18,13 @@ const watch = [
   ...put(TIM2, [[0x2c, 0xffff], [0x18, 1], [0x20, 1], [0x08, 0x57], [0, 1]]),
 ];
 /**
- * a: watchdog of 25 · 4 cycles of the LSI (0.86 ms), clocks, SysTick; PLL and SW = PLL in one go; 150 pulses on PC0; the stop. It watches b only in its first life (SRAM is 0 then): the clock
- * stops with receivers at work, but none is switched on in the middle of a batch (the level a receiver starts with may then be an old one, a known fault of the causal scheduler).
+ * a: watchdog of 25 · 4 cycles of the LSI (0.86 ms), clocks, SysTick, the receivers; PLL and SW = PLL in one go; 150 pulses on PC0; the stop. Behind every reset the receivers are switched on
+ * in the middle of a batch, and the clock stops while they are at work.
  */
 const programA = [
   ...put(IWDG, [[0, 0x5555], [8, 24], [0, 0xcccc]]),
   ...put(RCC, [[0x18, (1 << 5) | (1 << 4) | 1], [0x1c, 1]]),
-  ...li(8, 0x20000000), lw(5, 8, 0), bne(5, 0, 4 + 4 * watch.length), ...watch,
-  ...li(8, 0x20000000), ...li(9, 1), sw(9, 8, 0),
+  ...watch,
   ...put(RCC, [[0, 0x01000083], [4, (5 << 24) | 2]]),
   ...put(GPIOC, [[0, 0x444b4443]]),
   ...put(STK, [[0, 5]]),

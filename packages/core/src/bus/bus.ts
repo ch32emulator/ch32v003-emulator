@@ -23,6 +23,14 @@ if (new Uint8Array(new Uint32Array([1]).buffer)[0] !== 1) {
   throw new Error('big-endian host is not supported');
 }
 
+/** What the bus has to know about the input nets of the chip (`Peripheral.touchesInputs`); the machine connects it. */
+export interface BusInputs {
+  /** Is another driver of one of the nets behind the time of the current access? Sets `bus.syncNetId` and `bus.syncTimeNs`; pure. */
+  behind(): boolean;
+  /** A write changed what the chip reacts to: the horizons of the board have to be computed again. */
+  changed(): void;
+}
+
 export class Bus {
   readonly flashBuf: ArrayBuffer;
   readonly flash8: Uint8Array;
@@ -58,6 +66,9 @@ export class Bus {
    * so a disabled hook costs nothing.
    */
   watch: ((addr: number, width: number, write: boolean, value: number) => void) | null = null;
+
+  /** The input nets of the chip (null: a bus without a machine). */
+  inputs: BusInputs | null = null;
 
   private readonly periph: Peripheral[] = [];
 
@@ -133,9 +144,25 @@ export class Bus {
     return this.unmapped(addr, width, false);
   }
 
-  write(addr: number, width: number, value: number): void {
+  /** Does a store have to wait for the other drivers of the input nets (`Peripheral.touchesInputs`)? Pure. */
+  writeWaits(addr: number, width: number, value: number): boolean {
+    const p = this.findPeripheral(addr);
+    return p !== null && p.touchesInputs?.(addr - p.base, width, value) === true && this.inputs !== null && this.inputs.behind();
+  }
+
+  /**
+   * Write `width` bytes at a naturally aligned address. `master`: a store of the CPU or of the DMA; it may have to wait (`NEED_SYNC`, nothing is written) and may end the slice of the board.
+   * A write from outside (debugger, test) never does: it comes when the chips stand at a cut.
+   */
+  write(addr: number, width: number, value: number, master = false): void {
     this.status = BusStatus.OK;
-    if (this.watch) this.watch(addr, width, true, value);
+    if (this.watch) {
+      if (master && this.writeWaits(addr, width, value)) { // a watchpoint sees the store once, when it is executed
+        this.status = BusStatus.NEED_SYNC;
+        return;
+      }
+      this.watch(addr, width, true, value);
+    }
     const ro = ramOffset(this.mem, addr);
     if (ro >= 0) {
       this.writeRam(ro, width, value);
@@ -153,9 +180,15 @@ export class Bus {
     const p = this.findPeripheral(addr);
     if (p) {
       const off = addr - p.base;
+      const inputs = master && p.touchesInputs !== undefined && p.touchesInputs(off, width, value) ? this.inputs : null;
+      if (inputs !== null && inputs.behind()) {
+        this.status = BusStatus.NEED_SYNC;
+        return;
+      }
       if (width === 4) p.write32(off, value | 0);
       else if (width === 2) p.write16(off, value & 0xffff);
       else p.write8(off, value & 0xff);
+      if (inputs !== null) inputs.changed();
       return;
     }
     this.unmapped(addr, width, true);

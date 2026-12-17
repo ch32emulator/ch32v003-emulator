@@ -472,6 +472,13 @@ export class Adc extends Peripheral32 {
 
   // ------------------------------------------------------------------- bus
 
+  /** CTLR2 with a trigger from a pin (EXTSEL or JEXTSEL = 110, now or before; a narrow write goes to all parts): the line starts with the level of the pin (docs/CAUSAL.md rule 5). */
+  touchesInputs(offset: number, width: number, value: number): boolean {
+    if ((offset & ~3) !== 0x08) return false;
+    const pin = (v: number): boolean => ((v >>> 17) & 7) === SEL_PIN || ((v >>> 12) & 7) === SEL_PIN;
+    return width < 4 || pin(value) || pin(this.ctlr2);
+  }
+
   private checkClock(): void {
     if (this.clk) return;
     this.ctx.warn('W-CLK', 'ADC1 accessed while its clock is disabled (RCC_APB2PCENR.ADC1EN)');

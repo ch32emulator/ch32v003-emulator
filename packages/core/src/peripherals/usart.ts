@@ -1182,6 +1182,17 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     return r === 0 && this.ctsNetId >= 0 && behind(this.ctsNet());
   }
 
+  /**
+   * Writes that start, move or stop the receiver or the watch of CTS, or that judge what they have seen up to now (STATR clears flags): docs/CAUSAL.md rule 5.
+   * A transmitter alone does not wait. (A byte is written to both halves of the register, RE is in the low one.)
+   */
+  touchesInputs(offset: number, _width: number, value: number): boolean {
+    const r = offset & ~3;
+    if (r === 0x14) return true;
+    if (r === 0x04 || r > 0x14) return false;
+    return this.rx !== Rx.OFF || this.ctsNetId >= 0 || (r === 0x0c && (value & RE) !== 0);
+  }
+
   private checkClock(): void {
     if (this.clk) return; // USARTxEN (TRM 3.4.7)
     this.ctx.warn('W-CLK', `${this.name} accessed while its clock is disabled (RCC_${this.def.clock?.bus ?? 'APB2'}PCENR.${this.name}EN)`);

@@ -1166,6 +1166,12 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     return false;
   }
 
+  /** CTLR1 and the own addresses switch the bus monitor on and off; DATAR depends on what it has seen up to now (docs/CAUSAL.md rule 5). */
+  touchesInputs(offset: number): boolean {
+    const o = offset & ~3;
+    return o === 0x00 || o === 0x08 || o === 0x0c || (o === 0x10 && this.dOn === 1);
+  }
+
   private checkClock(): void {
     if (this.ctx.clockOn(this.def)) return; // I2C1EN (TRM 3.4.8)
     this.ctx.warn('W-CLK', 'I2C1 accessed while its clock is disabled (RCC_APB1PCENR.I2C1EN)');

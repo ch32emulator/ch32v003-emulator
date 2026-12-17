@@ -60,6 +60,18 @@ describe.each(SCENARIOS)('causal = lockstep: $name', (s) => {
   }, 180_000);
 });
 
+describe('a batch longer than the run up to the first frame (Q-016): the receiver is switched on by a chip that is far ahead', () => {
+  it.each([3, 10])('uart_ping, batch %i ms', (ms) => {
+    const s = SCENARIOS[0]!;
+    const run = (scheduler: 'lockstep' | 'causal'): MultiBoard => {
+      const mb = make(s, { scheduler, batchNs: ms * MS });
+      mb.board.runUntilTime(8_347_104);
+      return mb;
+    };
+    same(run('lockstep'), run('causal'), s);
+  }, 60_000);
+});
+
 describe('the scheduler can be switched between two runs of the same board (the UI does it while the board stands)', () => {
   const s = SCENARIOS[0]!;
   it.each([

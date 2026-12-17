@@ -1377,8 +1377,7 @@ export class Board {
 
   /**
    * Run to `cut` without stopping (chips that halt are resumed like the user's Continue does); leave the board in the canonical state of the cut.
-   * The run goes in segments of at most one batch, the way the board ran live: the causal scheduler gives a different result from the
-   * lockstep reference when one call spans several milliseconds on `uart_ping` (Q-016), a replay must not depend on that.
+   * The run goes in segments of at most one batch, the way the board ran live (the result does not depend on it, docs/CAUSAL.md).
    */
   private runSilentTo(cut: Cut, hits: Array<{ index: number; timeNs: number }> | null): void {
     this.dropPhase();

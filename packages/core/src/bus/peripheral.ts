@@ -23,6 +23,12 @@ export interface Peripheral extends Stateful {
    * history is not yet valid at the time of this access. It MUST NOT change any state.
    */
   syncCheck?(offset: number, width: number, bus: Bus): boolean;
+  /**
+   * Optional (ZADANI.md §6.4, docs/CAUSAL.md rule 5): does the effect of this write depend on the input nets of the chip up to now? It does when it switches on, moves or changes something that
+   * reacts to a net without a read (EXTI, a timer input, a serial receiver, a trigger pin): the level it starts with and the edges before the write must be known. Such a write of the CPU or of
+   * the DMA waits until the other drivers have come so far, and the slice ends behind it. Too often `true` is only slow. It MUST NOT change any state.
+   */
+  touchesInputs?(offset: number, width: number, value: number): boolean;
   reset(): void;
   // `visitState` (Stateful): the state as named, typed fields for snapshots (ZADANI.md §5.2 bod 7, §7.1, snapshot/state.ts)
 }

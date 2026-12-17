@@ -361,6 +361,11 @@ export class Machine {
       },
     };
 
+    this.bus.inputs = {
+      behind: () => this.ports.some((g) => g.behind()),
+      changed: () => { if (this.ports.some((g) => g.shared())) this.ctx.endSlice(); }, // nobody else drives a pin: no horizon to compute
+    };
+
     // ---- the peripherals of the description, in an order in which each one finds what it needs
     const built = new Map<PeriphDesc, Unit>();
     const build = <T extends Unit>(type: string, make: (def: PeriphDesc) => T): T[] => {

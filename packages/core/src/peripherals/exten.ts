@@ -39,6 +39,10 @@ export class Exten extends Peripheral32 {
   get value(): number {
     return this.ctr >>> 0;
   }
+  /** The amplifier looks at its inputs when it is switched on (docs/CAUSAL.md rule 5). */
+  touchesInputs(off: number): boolean {
+    return off === 0;
+  }
   peek32(off: number): number {
     return off === 0 ? this.ctr >>> 0 : 0;
   }

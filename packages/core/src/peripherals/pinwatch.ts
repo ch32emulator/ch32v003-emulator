@@ -77,18 +77,18 @@ export class PinWatch implements SensitiveSource, Stateful {
     ctx.sched.cancel(EventKind.PIN_PLAN);
     if (this.used === 0) return;
     let want = Infinity;
-    let known = false;
+    let ready = false;
     for (let i = 0; i < SLOTS; i++) {
       const net = this.net(i);
       if (net === null) continue;
       const change = ctx.nets.nextChange(net, this.scanNs[i]!);
       const covered = ctx.nets.coveredUntil(net, ctx.index);
       const t = change < covered ? change : covered;
-      if (t < want) { want = t; known = change === t; } else if (t === want && change === t) known = true;
+      if (t < want) { want = t; ready = change < covered; } else if (t === want && change < covered) ready = true;
     }
     if (want === Infinity) return;
     const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
-    if (cycle <= ctx.cpu.cycles && !known) return;
+    if (cycle <= ctx.cpu.cycles && !ready) return;
     ctx.sched.schedule(cycle, EventKind.PIN_PLAN);
   }
 

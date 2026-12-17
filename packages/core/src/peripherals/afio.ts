@@ -88,6 +88,12 @@ export class Afio extends Peripheral32 {
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
   }
 
+  /** The mapping and EXTICR move the inputs of the receivers to other pins (docs/CAUSAL.md rule 5). */
+  touchesInputs(off: number): boolean {
+    const o = off & ~3;
+    return o === this.pcfrOff || o === 0x08;
+  }
+
   peek32(off: number): number {
     const o = off & ~3;
     if (o === this.pcfrOff) return this.pcfr1 >>> 0;

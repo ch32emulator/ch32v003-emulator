@@ -379,8 +379,12 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         } else {
           cpu.pc = pc;
           cpu.cycles = cycles;
-          bus.write(a >>> 0, 1, regs[rs2A[ci]!]! & 0xff);
+          bus.write(a >>> 0, 1, regs[rs2A[ci]!]! & 0xff, true);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // the store depends on input nets whose other drivers are behind: not executed, like a load that waits
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.STORE_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -411,8 +415,12 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         } else {
           cpu.pc = pc;
           cpu.cycles = cycles;
-          bus.write(a >>> 0, 2, regs[rs2A[ci]!]! & 0xffff);
+          bus.write(a >>> 0, 2, regs[rs2A[ci]!]! & 0xffff, true);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // the store depends on input nets whose other drivers are behind: not executed, like a load that waits
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.STORE_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
@@ -444,8 +452,12 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         } else {
           cpu.pc = pc;
           cpu.cycles = cycles;
-          bus.write(a >>> 0, 4, regs[rs2A[ci]!]!);
+          bus.write(a >>> 0, 4, regs[rs2A[ci]!]!, true);
           if (bus.status !== BusStatus.OK) {
+            if (bus.status === BusStatus.NEED_SYNC) {
+              // the store depends on input nets whose other drivers are behind: not executed, like a load that waits
+              return StopReason.NEED_SYNC;
+            }
             cpu.raise(Cause.STORE_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;

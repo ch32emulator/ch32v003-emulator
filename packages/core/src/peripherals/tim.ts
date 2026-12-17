@@ -1228,6 +1228,7 @@ export class Tim extends Peripheral32 implements SensitiveSource {
     const ctx = this.ctx;
     ctx.sched.cancel(this.planKind);
     let want = Infinity;
+    let ready = false;
     for (let i = 0; i < INPUTS; i++) {
       if (this.inNet[i]! < 0) continue;
       const net = this.netOf(i);
@@ -1235,21 +1236,12 @@ export class Tim extends Peripheral32 implements SensitiveSource {
       const known = ctx.nets.nextChange(net, this.inScan[i]!);
       const covered = ctx.nets.coveredUntil(net, ctx.index);
       const t = known < covered ? known : covered;
-      if (t < want) want = t;
+      if (t < want) { want = t; ready = known < covered; } else if (t === want && known < covered) ready = true;
     }
     if (want === Infinity) return;
     const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
-    if (cycle <= ctx.cpu.cycles && !this.knownBefore(want)) return;
+    if (cycle <= ctx.cpu.cycles && !ready) return;
     ctx.sched.schedule(cycle, this.planKind);
-  }
-
-  private knownBefore(want: number): boolean {
-    for (let i = 0; i < INPUTS; i++) {
-      if (this.inNet[i]! < 0) continue;
-      const net = this.netOf(i);
-      if (net !== null && this.ctx.nets.nextChange(net, this.inScan[i]!) === want) return true;
-    }
-    return false;
   }
 
   private onPlan(cycle: number): void {
@@ -1304,6 +1296,13 @@ export class Tim extends Peripheral32 implements SensitiveSource {
   }
 
   // ------------------------------------------------------------------- bus
+
+  /** CTLR2, SMCFGR, CHCTLRx, CCER, BDTR (also by way of DMAADR) choose the inputs that are watched (docs/CAUSAL.md rule 5). */
+  touchesInputs(off: number): boolean {
+    let r = off & ~3;
+    if (r === 0x4c) r = this.burstReg(this.ctx.busTimeNs === null ? 0 : this.burst);
+    return r === 0x04 || r === 0x08 || r === 0x18 || r === 0x1c || r === 0x20 || r === 0x44;
+  }
 
   /** Cycle of the access: of the transfer when the DMA is the master, not of the instruction under way. */
   private accessCycle(): number {

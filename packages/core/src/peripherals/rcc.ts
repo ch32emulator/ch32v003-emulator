@@ -474,6 +474,12 @@ export class Rcc extends Peripheral32 {
 
   // ------------------------------------------------------------ registers
 
+  /** The resets and the clocks of the peripherals: one that gets its clock back goes on listening, the reset of AFIO moves the lines of EXTI (docs/CAUSAL.md rule 5). */
+  touchesInputs(off: number): boolean {
+    const o = off & ~3;
+    return o === 0x0c || o === 0x10 || o === 0x18 || o === 0x1c;
+  }
+
   peek32(off: number): number {
     switch (off) {
       case 0x00: return this.ctlr >>> 0;

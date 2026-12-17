@@ -151,6 +151,7 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     const ctx = this.ctx;
     ctx.sched.cancel(EventKind.EXTI_PLAN);
     let want = Infinity;
+    let ready = false;
     for (let line = 0; line < 8; line++) {
       if (this.level[line]! < 0) continue;
       const net = this.lineNet(line);
@@ -159,14 +160,15 @@ export class Exti extends Peripheral32 implements SensitiveSource {
       const covered = ctx.nets.coveredUntil(net, ctx.index);
       // look at the first known change; when none is known before the covered range ends, look again where it ends
       const t = known < covered ? known : covered;
-      if (t < want) want = t;
+      if (t < want) { want = t; ready = known < covered; } else if (t === want && known < covered) ready = true;
     }
     if (want === Infinity) return;
     // all instructions that start before time `want` have executed when the cycle after its first cycle is reached
     const cycle = ctx.time.firstCycleAtOrAfter(want) + 1;
     // waiting for coverage that cannot arrive during this run (the chip has gone past it with its last instruction): the next
-    // run starts with `onRunStart`, which looks again; scheduling it now would repeat the same event for ever
-    if (cycle <= ctx.cpu.cycles && !this.knownBefore(want)) return;
+    // run starts with `onRunStart`, which looks again; scheduling it now would repeat the same event for ever. A change exactly at the end
+    // of the covered range is such a case too: `advance` takes only what lies before the end, the other driver may still change the net there.
+    if (cycle <= ctx.cpu.cycles && !ready) return;
     ctx.sched.schedule(cycle, EventKind.EXTI_PLAN);
   }
 
@@ -185,16 +187,6 @@ export class Exti extends Peripheral32 implements SensitiveSource {
       if (c < Infinity) m = Math.min(m, this.ctx.time.timeOf(this.ctx.time.firstCycleAtOrAfter(c) + 1));
     }
     return m;
-  }
-
-  /** Is `want` the time of a known change (so that looking at it makes progress)? */
-  private knownBefore(want: number): boolean {
-    for (let line = 0; line < 8; line++) {
-      if (this.level[line]! < 0) continue;
-      const net = this.lineNet(line);
-      if (net !== null && this.ctx.nets.nextChange(net, this.scanNs[line]!) === want) return true;
-    }
-    return false;
   }
 
   private onPlan(cycle: number): void {
@@ -338,6 +330,11 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     if (this.ctx.clockOn(this.def)) return; // CH32V003: no gate in the description; CH32V00x: AFIOEN gates the AFIO and EXTI registers alike (TRM 3.4.7)
     this.ctx.warn('W-CLK', 'EXTI accessed while the AFIO clock is disabled (RCC_APB2PCENR.AFIOEN)');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
+  }
+
+  /** INTENR, EVENR, RTENR, FTENR: a line may be switched on (docs/CAUSAL.md rule 5). */
+  touchesInputs(off: number): boolean {
+    return off < 0x10;
   }
 
   peek32(off: number): number {
