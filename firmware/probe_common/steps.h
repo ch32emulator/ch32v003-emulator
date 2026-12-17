@@ -5,7 +5,7 @@
 
 /* name of a case with a number behind it */
 static char nm_[28];
-static const char *nm(const char *s, int v) {
+__attribute__((unused)) static const char *nm(const char *s, int v) {
 	int n = 0, d = 1;
 	while (*s) nm_[n++] = *s++;
 	while (d * 10 <= v) d *= 10;

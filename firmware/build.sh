@@ -159,6 +159,12 @@ fi
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_flash_b ]; then
   for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_flash_b probe_flash_b "probe_flash_b$part"; done
 fi
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_pwr_a ]; then
+  for part in "1 600" "2 3c0" "3 4a0" "4 500"; do set -- $part; EXTRA_CFLAGS="-DPART=$1 -DKEEP_AT=0x20000$2" build_own probe_pwr_a probe_pwr_a "probe_pwr_a$1"; done
+fi
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_pwr_b ]; then
+  for part in "1 400" "2 400" "3 3c0" "4 600"; do set -- $part; EXTRA_CFLAGS="-DPART=$1 -DKEEP_AT=0x20000$2" build_own probe_pwr_b probe_pwr_b "probe_pwr_b$1"; done
+fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 # j4m6_pins: one source, with and without a conflict on the shared pin 8 of the CH32V003J4M6 (M20)
