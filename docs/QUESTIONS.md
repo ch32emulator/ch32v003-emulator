@@ -223,10 +223,11 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic.
 
 ### Q-016: Kauzální plánovač dává u dlouhého volání jiný výsledek než lockstep (nalezeno v M15)
-- **Stav:** otevřená (neblokuje M15; přehrávání ho obchází)
-- **Kontext:** `Board` s `uart_ping` (dva čipy, `scheduler: causal`) a délkou dávky `batchNs` 3 ms nebo 10 ms dá po 8,347 ms **jiný stav** než lockstep nebo kauzální s dávkou 1 ms / 100 µs (čip A usne po prvním kole, historie `chip0.PD5` končí v 2,2 ms; B má nevyřízené přerušení). To porušuje §13 „nezávislost výsledku na plánování“ (délka dávky). Živé dávky mají 1 ms (výchozí) a méně, proto se to v aplikaci neprojevilo; objevilo se, když jsem přehrával záznam jedním dlouhým voláním. Reprodukce: skript v `PREDANI.md` (F6): dvě desky `uart_ping`, `batchNs` 1 ms a 10 ms, `runUntilTime(8 347 104)`, `describeBoard`.
+- **Stav:** vyřešená 2026-12-17 opravou plánovače (možnost b)
+- **Kontext:** `Board` s `uart_ping` (dva čipy, `scheduler: causal`) a délkou dávky `batchNs` 3 ms nebo 10 ms dá po 8,347 ms **jiný stav** než lockstep nebo kauzální s dávkou 1 ms / 100 µs (čip A usne po prvním kole, historie `chip0.PD5` končí v 2,2 ms; B má nevyřízené přerušení). To porušuje §13 „nezávislost výsledku na plánování“ (délka dávky). Živé dávky mají 1 ms (výchozí) a méně, proto se to v aplikaci neprojevilo; objevilo se, když jsem přehrával záznam jedním dlouhým voláním. Reprodukce: dvě desky `uart_ping`, `batchNs` 1 ms a 10 ms, `runUntilTime(8 347 104)`, `describeBoard`.
 - **Možnosti:** (a) nechat a přehrávat po dávkách (stav M15: `Board.runSilentTo` dělí běh na úseky `batchNs`, test „a replay is the run“); (b) opravit plánovač (vlastní úkol: příčina je pravděpodobně v odvození událostí z historie USART RX / horizontů při dlouhém úseku, `docs/CAUSAL.md`); (c) zakázat `batchNs` > 1 ms.
 - **Doporučení:** (a) teď, (b) jako samostatný úkol před F7 (kalibrace běží na krátkých dávkách, nepostiženo).
+- **Příčina a oprava:** čip, který ještě nic nesledoval, předběhl souseda o víc, než trvá rámec, zapnul přijímač USART s úrovní ze staré historie a běžel dál bez horizontu. Totéž platilo pro všechny přijímače. Zápis, který přijímač zapíná, teď počká na ostatní budiče a ukončí úsek ([CAUSAL.md](CAUSAL.md) pravidlo 5). Test `causal-vs-lockstep.test.ts` (dávky 3 a 10 ms) a `receiver-start-multi.test.ts`. Přehrávání jde po dávkách dál.
 - **Blokuje:** nic.
 
 ### Q-015: Polarita `STANDBY_RST`, tovární option bytes a `FLASH_STATR` na skutečném čipu (M14)

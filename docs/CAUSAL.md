@@ -9,6 +9,22 @@ Kód: `packages/core/src/board/causal.ts` (horizonty a plánovač), `board/board
 2. **Citlivé vstupy omezují předbíhání (horizont).** `H(X) = min přes citlivé vstupy s čipu X max(notBefore(s), E(budič s) + lookahead(s))`. `E` je nejdřívější možná změna výstupu: běžící čip = jeho klíč; **spící čip = min(jeho vlastní nejbližší událost, jeho vlastní horizont)**; zastavený čip = ∞. `H` a `E` se počítají **najednou přes celou desku** (`computeHorizons`: nejkratší cesty, Bellman–Ford, nejvýš N+1 kol). Události, které se jen „dívají do historie“ (`EXTI_PLAN`, `USART_RX_PLAN`, `PIN_PLAN`, …), do „vlastních událostí“ nepatří, jinak by spící čekající čipy honily jeden druhého po taktu. Do `E` spícího čipu patří **záznam hrany v historii, na který se čip ještě nepodíval** (`Machine.unscannedNs()`): takový čip má práci v čase hrany.
 3. **Pořadí.** Běží čip s nejmenším potenciálním časem `min(klíč, E)`, do `min(horizont, konec dávky)`. Navíc se úsek zkrátí, dokud čip „dluží“ pohled na zaznamenanou hranu (po něm se horizonty spočítají znovu: začal příjem rámce).
 4. **Čipy se ovlivňují jen přes historii budičů.** Přijímače (EXTI, USART RX) si odvozují události samy z historie, **jen do rozsahu, který ostatní budiče už dopsaly** (`NetSet.coveredUntil`); události, jejichž klíč není před koncem úseku (`cutEvents`), se nevykonají.
+5. **Zápis, který závisí na vstupech, čeká na budiče jako čtení.** Dokud čip nic nesleduje, nemá horizont a smí předběhnout souseda o celou dávku. Když pak zapne přijímač (EXTI, vstup časovače, USART RX, …), potřebuje znát výchozí úroveň sítě a hrany před zápisem, ale soused tam ještě nedošel. Periferie takové zápisy hlásí metodou `touchesInputs(offset, šířka, hodnota)`; `Bus.write` z CPU a z DMA potom:
+   - vrátí `needSync`, když je některý cizí budič sítí na pinech čipu pozadu (nic se nezapíše, instrukce nebo přenos DMA se zopakuje),
+   - po provedení ukončí úsek (`ChipContext.endSlice`), aby se horizonty spočítaly už s novým vstupem.
+
+   V lockstepu se nečeká nikdy (čip, který běží, má nejmenší klíč), jeho výsledky se proto nemění. Zápisy zvenku (debugger, testy na hranici dávky) nečekají. Zbytečné `true` jen zdržuje, chybějící změní výsledek.
+
+   | Periferie | Zápisy, které čekají |
+   |---|---|
+   | EXTI | `INTENR`, `EVENR`, `RTENR`, `FTENR` |
+   | AFIO, RCC | `PCFR1`, `EXTICR`; `APBxPCENR`, `APBxPRSTR` (periferie po návratu hodin poslouchá dál) |
+   | TIM1, TIM2 | `CTLR2`, `SMCFGR`, `CHCTLRx`, `CCER`, `BDTR`, i přes `DMAADR` |
+   | USART | `CTLR3`; `STATR`, `BRR`, `CTLR1`, `CTLR2`, když přijímač nebo CTS poslouchá nebo ho zápis zapíná (samotný vysílač nečeká) |
+   | I2C, SPI | `CTLR1`, vlastní adresy; `DATAR`, když poslouchá slave |
+   | ADC, OPA CH32V003 | `CTLR2` se spouští z pinu; `EXTEN_CTR` |
+
+**Pohled přesně na konci pokrytí.** Přijímač zpracuje jen změny **před** koncem rozsahu, který ostatní budiče dopsaly (v okamžiku konce se síť ještě může změnit znovu). Známá změna přesně na konci proto není postup: když už čip její takt minul, `plan` pohled nenaplánuje a podívá se znovu na začátku dalšího úseku (`onRunStart`). Plánovat ho do minulosti by se opakovalo bez konce.
 
 ## Lookahead existujících citlivých vstupů
 
@@ -46,6 +62,7 @@ Krok čipu (`Board.step`) v kauzálním režimu: provede se instrukce čipu a zb
 | `causal-align.test.ts` | zastavení = stav lockstep reference v řezu; vyhrává nejdřívější zastavení; krok s breakpointem jiného čipu; zápis do paměti za zastavení; nezávislost na plánování (seedované volby čipu a délky úseků, jiné dávky); práh 5× |
 | `lockstep-halt.test.ts` | totéž pro oba plánovače (opakované zastavení a pokračování, stovky cyklů) |
 | `variations.test.ts` | losování nezávisí na délce úseků |
+| `receiver-start-multi.test.ts` | pravidlo 5: čip napřed zapne uprostřed dávky každý z přijímačů (i přes DMA, AFIO a hodiny v RCC), oba modely časování, různé dávky a čekání; změna přesně na konci pokrytí |
 
 ## Jak nová periferie přidá svůj lookahead
 
@@ -53,7 +70,8 @@ Periferie, která reaguje na síť bez čtení CPU (TIM záchyt, I2C/SPI slave, 
 
 1. metodu `sensitiveInputs(): readonly SensitiveInput[]` (`nets/sensitive.ts`): síť, lookahead v ns jako **dolní mez** podle aktuálního stavu a `notBeforeNs`, kdy se nejdřív může cokoli projevit; připojí ji do `Machine.sensitiveInputs()`,
 2. metodu `unscannedNs()` (čas pohledu na zaznamenanou, ale nezpracovanou změnu sítě) do `Machine.unscannedNs()` a `settle(toNs)` (kanonický stav v řezu), pokud si odvozuje události z historie,
-3. test „kauzální = lockstep“ na desce, kde vstup budí jiný čip nebo součástka (`causal-vs-lockstep.test.ts`).
+3. metodu `touchesInputs(offset, šířka, hodnota)` pro zápisy, které vstup zapnou, přesunou nebo na něm závisí (pravidlo 5); v `plan` plánuj pohled do minulosti jen pro změnu **před** koncem pokrytí,
+4. test „kauzální = lockstep“ na desce, kde vstup budí jiný čip nebo součástka (`causal-vs-lockstep.test.ts`), a případ v `receiver-start-multi.test.ts`.
 
 Plánovač, horizonty a zarovnání se nemění.
 

@@ -42,7 +42,7 @@ Deska stojí mezi operacemi vždy v **řezu** (§6.2): na hranici dávky `(T, �
 
 ## Přehrání (tiché)
 
-`replayTo(kontrolní bod, cíl)`: obnova bodu → po úsecích **jedné dávky** běh do řezu (dávka je kvůli [Q-016](QUESTIONS.md): kauzální plánovač dává u dlouhého volání jiný výsledek než lockstep) → u každého vstupu běh do jeho řezu, `applyEntry`, dál → řez cíle (`normalizeAtCut`). Přehrání **nezastavuje** (breakpointy jsou potlačené příznakem `Cpu.bpSuppress`, jinak se projdou jako Continue), nic nezapisuje do deníku, výstup konzole, který už UI dostalo, se **nepřehrává podruhé** (`deliveredNs`). Výsledek je stav, který měla deska v tom řezu při běhu vpřed (test: shoda `describeBoard` včetně historií sítí).
+`replayTo(kontrolní bod, cíl)`: obnova bodu → po úsecích **jedné dávky** běh do řezu (zavedeno kvůli chybě plánovače [Q-016](QUESTIONS.md), od 2026-12-17 opravené) → u každého vstupu běh do jeho řezu, `applyEntry`, dál → řez cíle (`normalizeAtCut`). Přehrání **nezastavuje** (breakpointy jsou potlačené příznakem `Cpu.bpSuppress`, jinak se projdou jako Continue), nic nezapisuje do deníku, výstup konzole, který už UI dostalo, se **nepřehrává podruhé** (`deliveredNs`). Výsledek je stav, který měla deska v tom řezu při běhu vpřed (test: shoda `describeBoard` včetně historií sítí).
 
 ## Operace
 
@@ -84,6 +84,6 @@ DAP má `supportsStepBack`, požadavky `stepBack` a `reverseContinue`. Čtení z
 - **Řádkový Step Back ve VS Code (Native Debug) a `reverse-step` / `reverse-next` v GDB přes dlouhou smyčku trvají prakticky neomezeně dlouho** (rozhodnutí zadavatele 2026-12-06: ponecháno jako omezení). GDB skládá řádkový krok zpět z jednotlivých `bs` (instrukcí) a končí, až se dostane na jiný řádek. Před řádkem za `Delay_Ms(250)` je to smyčka `while( ((int32_t)( SysTick->CNT - targend )) < 0 );` (`ch32fun.c:1890`), asi 4,5 milionu instrukcí; jeden `bs` stál v M15 40–45 ms (obnova kontrolního bodu a přehrání), tedy dny. **Od M19 stojí ≈ 0,9 ms**: 3000 `bs` přes `Delay_Ms` (0,15 ms emulovaného času) trvá 2,6 s místo 163 s (63×). Celá prodleva 250 ms je pořád víc než hodina, omezení proto platí dál. Čip při tom není zacyklený, jen se vrací smyčkou. Obejití: **Reverse / `reverse-continue`** k breakpointu, breakpoint před `Delay_Ms`, nebo přesný `-exec reverse-stepi`; rozjetý krok jde zastavit Pause / Stop ve VS Code. Tlačítko **Step back** v emulátoru (F8) vrací jednu instrukci a omezení se ho netýká. Stub nepozná řádkový krok od `reverse-stepi` (oba jsou `bs`), takže jej nelze zrychlit přeskočením smyčky bez ztráty přesnosti `reverse-stepi`.
 
 - Pokud se **volba kroku** čipu v minulosti rozhodne jinak než při běhu (spící čip: krok skončí na hranici dávky, `W-STEP-SLEEP`), je hranice kroků jiná než u běhu vpřed; `reverse-stepi` spícího čipu vrací **k instrukci, kterou usnul**, ne o „prázdný krok“ (A-048).
-- Kauzální plánovač: viz Q-016 (délka volání ≥ 3 ms dává jiný výsledek než lockstep); přehrání proto jde po dávkách.
+- Přehrání jde po dávkách jako běh vpřed (zavedeno kvůli Q-016, ta je od 2026-12-17 opravená).
 - Vpřed v minulosti s čekajícími vstupy: lockstep ve stopovém řezu (pomalejší).
 - Stav `bpSkipPc` (přeskočení breakpointu při Continue) není zárukou: po návratu na zásah je čip zastaven a Continue ho přeskočí.
