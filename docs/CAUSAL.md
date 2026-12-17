@@ -76,6 +76,12 @@ Periferie, která reaguje na síť bez čtení CPU (TIM záchyt, I2C/SPI slave, 
 
 Plánovač, horizonty a zarovnání se nemění.
 
+## Jádro, které čeká na flash (CH32V003)
+
+Během operace řadiče FLASH jádro z flash nečte a stojí ([FLASH.md](FLASH.md)). Pro plánovač je to spící čip (`CpuState.SLEEP` s `cpu.flashWait`): před vlastní událostí (`FLASH_READY`) nic neudělá, jeho periferie ale běží a jejich události ho omezují jako jindy. Probudí ho jen konec operace, přerušení ne. Nic dalšího plánovač nepotřebuje, kauzální = lockstep hlídá `flash-multi.test.ts`.
+
+**Krok** čipu, který na flash čeká, končí až za první instrukcí po operaci. `Machine.step` desce vrátí `flashWait`, deska nechá běžet ostatní čipy a zkusí to znovu. Konec dávky takový krok neukončí (na rozdíl od `wfi`, `W-STEP-SLEEP`).
+
 ## Součástky s chováním: tažené shluky (Q-013, M13)
 
 Zařízení na I2C / SPI a další součástky s chováním (§6.1) nejsou uzly, které by plánovače desky spouštěly. Součástka nemá CPU a nikdy nemusí spekulativně předbíhat: její výstup je určen historiemi jejích vstupů a jejími vlastními událostmi. Proto se **dopočítává na požádání** (PDES řízená poptávkou):

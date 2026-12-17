@@ -31,7 +31,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
-| 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | soupis schválen 2026-12-17, měří se |
+| 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
@@ -761,7 +761,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 4: dvě sondy (`probe_rcc_a`: A, B,
 
 ## 6. FLASH a option bytes: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-17 („Ano, všude (a)“: P13 a, P14 a, P15 a, P16 a), měří se.**
+**Stav: hotovo 2026-12-17, výsledky na konci oddílu.** Schváleno zadavatelem 2026-12-17 („Ano, všude (a)“: P13 a, P14 a, P15 a, P16 a).
 
 Zdroje: TRM kap. 16, datasheet tab. 3-14 a 3-15, `packages/core/src/peripherals/flashreg.ts`, `optionbytes.ts`, `packages/core/src/bus/bus.ts`, A-025, A-045, Q-015, `ch32v003hw.h`, příklady `flashtest`, `optionbytes`, `optiondata`, `bootload`, `minichlink.c`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
 
@@ -886,3 +886,26 @@ Všechno kromě E1 závisí na P13.
   - Důvod pro (a): program, který čeká pevnou dobu místo na `BSY`, se tak pozná. Změřené doby mimo tyto meze rozsah rozšíří.
 
 Ostatní podle rozhodnutí k oddílům 1 až 5: dvě sondy (`probe_flash_a`: A, B, C, D1 a F; `probe_flash_b`: E a D2), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Při opravě dostane zápis do flash z debuggeru vlastní číslo předpokladu: A-025 je teď v `ASSUMPTIONS.md` dvakrát.
+
+### Výsledky (2026-12-17)
+
+- **Záznamy:** `calibration/2026-12-17/probe-flash-{a,b}-<UID>.log`, v každém souboru dva běhy za sebou. `probe_flash_a` se pod testovací sektory nevejde najednou, proto má čtyři části (`probe_flash_a1` až `a4`), `probe_flash_b` dvě. Všechny řádky jsou ve všech bězích a na obou deskách stejné kromě `val.…`, kalibrace HSI v `RCC_CTLR` a bitu `OBERR`, který na čipu zůstal z běhu předtím.
+- **Chování čipu** je popsané v [FLASH.md](FLASH.md), rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-035. Předpoklady A-025 a A-045 jsou ověřené (co ne, je u nich napsáno), Q-015 uzavřená. Zápis do flash z debuggeru má nové číslo A-058.
+- **P13 (a):** option bytes se měnily jen v povoleném rozsahu, na konci mají obě desky tovární hodnoty (výpis `calibration/2026-12-17/probe-flash-options.txt`, čtený po vypnutí napájení). Polaritu `STANDBY_RST` rozhodlo měření ve prospěch SDK: 1 = bez resetu.
+- **P14 (a):** čip potvrdil, že jádro běžící z flash během operace stojí, a emulátor to dělá v obou modelech časování a plánovačích. Stojí i přerušení.
+- **P15 (a):** `MODE` šlo odemknout, zapsat a vrátit. Bootloader jde číst a po všech měřeních má stejný součet jako na začátku.
+- **P16 (a):** výchozí doby jsou změřené, režim variací losuje 2,4 až 3,13 ms (horní mez rozšířená o naměřených 3,125 ms).
+- **Devět očekávaných rozdílů:** potvrdilo se osm: doby (1), stojící jádro (2), přerušení 18 (3), zámek po špatném klíči (4, ale bez výjimky), zápis během `BSY` (6), `BUFLOAD` (7), `STRT` (8, čte se 1 jen 0,8 µs) a obsah systémové flash (9, v emulátoru zůstává 0xFF). Zápis bajtu nebo slova při `PG` (5) čip ignoruje stejně jako emulátor.
+- **Co nikdo nečekal:**
+  - Program v SRAM, který sáhne na flash do 1 µs po `BSY` = 0, zasekne čip do resetu. Totéž udělá vymazání `FTER` během mazání, a to i z programu ve flash, když přijde hned za `STRT`.
+  - Řadič počítá takty HSI a `PER` maže 16 stránek po sobě, trvá tedy 50 ms.
+  - Půlslovo zastaví jádro i při běhu ze SRAM.
+  - Bit režimu a `STRT` v jednom zápisu nespustí nic.
+  - `OBERR` vydrží do vypnutí napájení.
+  - Reset při vstupu do standby nenechá příznak.
+- **Emulátor** po opravě vypíše obě sondy stejně jako čip (`packages/core/test/flash-chip.test.ts`) až na vyjmenované řádky, všechny jsou s důvodem v testu a v [FLASH.md](FLASH.md), oddíl „Co emulátor nedělá“.
+- **Časování CPU** se nepohnulo. Doba přenosu DMA z flash je v tabulce „Vrátit se při změně časování“ ([ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md)).
+- **Nad rámec soupisu:** nenahraná flash má v emulátoru 0xFF, dřív měla 0.
+- **Nezměřeno a proč:** ochrana čtení, `RST_MODE` a reset do bootloaderu (zákaz); reset uprostřed programování (jádro při něm stojí); CH32V00x (není čip). Na dvě desky z této periferie nezbývá nic.
+- **Jedna nehoda:** po měření ukázal kontrolní `minichlink -i` na desce B tovární hodnoty, jenže čip restartoval do nahrané sondy `probe_flash_b2` a ta začala znovu: `USER` zůstal asi půl hodiny 0xD5 (`START_MODE` = 0, v povoleném rozsahu, `RDPR` v pořádku). Odhalil to test, který porovnává záznamy (`read.option`). Blok je obnovený a dva běhy části a3 na desce B změřené znovu. Sonda b2 teď po skončení zapíše značku a znovu se nerozběhne.
+- **Poučení pro další sondy:** (1) Případ, který může čip zaseknout, dej do vlastní fáze s IWDG, výsledky nech v SRAM a reset pusť přímo ze SRAM. Vypíše je až další start. (2) Když se výsledek vypisuje až po resetu, pozná se podle počtu hotových kroků i to, kde přesně se čip zasekl. (3) `minichlink -i` čip restartuje a sondu spustí znovu. Sonda, která mění trvalý stav, proto musí poznat, že už skončila, a na konci má na desce zůstat neškodný firmware. (4) Testovací oblast nejdřív naplň, jinak výpis závisí na tom, co v ní zbylo. (5) Kratší meze čekání než 50 ms vydávají `PER` za zaseknutí.

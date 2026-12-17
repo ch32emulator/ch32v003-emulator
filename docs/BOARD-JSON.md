@@ -86,7 +86,7 @@ Tlačítko a vynucení pinu (`setButton`, `setPin`) dostanou čas **nejbližší
 
 ## Režim variací (`variations`, §6.8)
 
-Profil `standalone` zapíná všechny položky, `dev` žádnou. `"variations": true | false` přepíše profil, `"items"` jednotlivé položky (`hsi`, `hse`, `lsi`, `pllStartup`, `hseStartup`, `irqLatency`, `inputSync`, `debugHost`, `ram`; neuvedené zůstávají podle profilu), `"hsiRange"` volí rozsah HSI z datasheetu: `room` (0…70 °C, −1,2 … +1,6 %) nebo `full` (−40…85 °C, ±2,2 %). Kmitočet LSI (`lsi`) se losuje od 100 do 150 kHz. Rozsahy a zdroje: A-028. Vše se losuje z `seed` desky bezstavově (`draw`), takže stejné semínko je stejný běh; `Board.drawn` a `apps/cli` vypisují, co se vylosovalo (HSI, LSI a případně HSE každého čipu, semínko vzoru RAM).
+Profil `standalone` zapíná všechny položky, `dev` žádnou. `"variations": true | false` přepíše profil, `"items"` jednotlivé položky (`hsi`, `hse`, `lsi`, `pllStartup`, `hseStartup`, `irqLatency`, `inputSync`, `debugHost`, `ram`, `flash`; neuvedené zůstávají podle profilu), `"hsiRange"` volí rozsah HSI z datasheetu: `room` (0…70 °C, −1,2 … +1,6 %) nebo `full` (−40…85 °C, ±2,2 %). Kmitočet LSI (`lsi`) se losuje od 100 do 150 kHz, doby mazání a programování flash (`flash`, jen CH32V003) od 2,4 do 3,13 ms. Rozsahy a zdroje: A-028. Vše se losuje z `seed` desky bezstavově (`draw`), takže stejné semínko je stejný běh; `Board.drawn` a `apps/cli` vypisují, co se vylosovalo (HSI, LSI, doby flash a případně HSE každého čipu, semínko vzoru RAM).
 
 
 ## Záznam pro ladění pozpátku (`reverse`, M15)

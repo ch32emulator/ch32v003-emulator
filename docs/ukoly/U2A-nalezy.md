@@ -232,8 +232,9 @@ Vstup do přerušení (Q1, Q3), zdržení CPU přenosem DMA (Q6) a zpoždění D
 | `dma.sram` (`probe_usart_a`) | přenos čtoucí SRAM **nezdrží** kód běžící ze SRAM (čip 0 taktů, model `dma.cpu.stall` = 1; kód při tom na data v SRAM nesahá): část měření, které u Q6 chybělo, podporuje možnost a) | Q6 |
 | `val.sw.cost.*` (`probe_rcc_a`) | přepnutí SYSCLK HSI → PLL → HSI stojí asi 0,1 µs za dvojici (čip ztratí asi 2,4 taktu HSI), změna `HPRE` nic; model přepne hned | nová, zadavatel |
 | `stk.*.sr` (`probe_rcc_b`) | `CNTIF` je vidět o takt později než `CNT` = `CMP`; emulátor to dělá, ale žádost o přerušení posílá dál v taktu shody, protože od ní jsou měřené `irq.*`. Skutečná žádost vzniká asi s příznakem: při revizi vstupu do přerušení zvážit posun o takt s `irq.pend.delay` o 1 menším | Q1, Q3 |
+| `val.dma.1` (`probe_flash_a3`) | čtyři přenosy DMA paměť → paměť od povolení kanálu do `TCIF`, kód běží ze SRAM: čip 52 taktů z flash a 43 ze SRAM (`val.dma.2`), model 35 v obou případech | Q7 |
 
-Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky. Průzkum GPIO, AFIO a EXTI (`gpio-chip.test.ts`) žádný časový rozdíl nenechal, průzkum RCC (`rcc-chip.test.ts`) dva poslední řádky tabulky.
+Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky. Průzkum GPIO, AFIO a EXTI (`gpio-chip.test.ts`) žádný časový rozdíl nenechal, průzkum RCC (`rcc-chip.test.ts`) řádky `val.sw.cost.*` a `stk.*.sr`, průzkum FLASH (`flash-chip.test.ts`) poslední řádek tabulky. Zastavení jádra během operace FLASH (P14 a) do modelu časování nepatří a žádný už změřený čas neposunulo.
 
 Otázky k postupu: opravy chování 1, 2, 4 a 5 jsou hotové. Bod 3 (Q5) je hotový od 2026-12-16.
 

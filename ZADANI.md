@@ -828,7 +828,7 @@ Každá periferie musí mít:
 
 - **IWDG** (LSI 128 kHz, klíče, předdělička, reset čipu) a **WWDG** (okno, early wakeup přerušení). Při zastavení desky debuggerem stojí s deskou (A-011).
 - **PWR**: sleep, standby (SLEEPDEEP), probuzení z AWU (LSI, `AWUCSR`/`AWUWR`/`AWUPSC`) a z EXTI, PVD (úroveň napájení z konfigurace čipu, výchozí bez poklesu).
-- **FLASH**: odemknutí klíči, mazání (rychlé po stránkách 64 B, standardní podle TRM; velikosti ověř) a celé flash, standardní a rychlé programování, option bytes (`OB_BASE`), zámky, režim bootu (systémová flash na aliasu 0x0: bootloader se neemuluje, jen se namapuje obsah 0xFF nebo poskytnutý obraz → A-025). Programování zneplatňuje cache (5.6) a zvyšuje generaci flash.
+- **FLASH**: odemknutí klíči, mazání (rychlé po stránkách 64 B, standardní podle TRM; velikosti ověř) a celé flash, standardní a rychlé programování, option bytes (`OB_BASE`), zámky, režim bootu (systémová flash na aliasu 0x0: bootloader se neemuluje, jen se namapuje obsah 0xFF nebo poskytnutý obraz → A-058). Programování zneplatňuje cache (5.6) a zvyšuje generaci flash.
 - **RCC úplně** (8.1): HSE, CSS, MCO na pin, reset příznaky.
 - **Loader:** Intel HEX a raw BIN (adresa z konfigurace).
 - Příklady: `iwdg`, `standby_autowake`, `standby_btn`, `flashtest`, `optionbytes`, `optiondata`, `external_crystal`, `mco_clock_output`, `hsitrim`, `sysclk_config`.
@@ -876,7 +876,7 @@ Zdroje: **CH32V00X Reference Manual** (V1.6, https://ch32-riscv-ug.github.io/CH3
 ### 10.1 Debug API čipu (`core/debug`)
 
 - `readRegisters()` / `writeRegister(i, v)` (x0–x15, pc, vybrané CSR)
-- `readMemory(addr, len)` / `writeMemory(addr, bytes)`. Čtení jde přes `peek` (5.4), bez vedlejších efektů u periferií. **Zápis do flash** (uživatelská i alias 0x0) je z debuggeru povolený jen za zastavení: zapíše přímo do pole flash (bez FLASH periferie, jako programátor), zneplatní cache, zvýší generaci flash a jde do deníku (7.1) → A-025. Ostatní zápisy také do deníku.
+- `readMemory(addr, len)` / `writeMemory(addr, bytes)`. Čtení jde přes `peek` (5.4), bez vedlejších efektů u periferií. **Zápis do flash** (uživatelská i alias 0x0) je z debuggeru povolený jen za zastavení: zapíše přímo do pole flash (bez FLASH periferie, jako programátor), zneplatní cache, zvýší generaci flash a jde do deníku (7.1) → A-058. Ostatní zápisy také do deníku.
 - `addBreakpoint(addr)` / `removeBreakpoint(addr)` (příznak v cache dekódovaných instrukcí). Počet breakpointů není omezen. Na skutečném čipu se breakpointy emulují přepisem flash (trigger modul QingKe V2 „temporarily not supported“, debug manuál), v emulátoru je to jen příznak.
 - `resetChip({ halt })`: reset čipu (jako SYSRESET), volitelně zastavení před první instrukcí (pro `monitor reset halt`).
 - Watchpointy později (háček na sběrnici).
@@ -955,7 +955,7 @@ Zdroje: **CH32V00X Reference Manual** (V1.6, https://ch32-riscv-ug.github.io/CH3
   22. A-022 přístup k debug CSR (`dcsr`, `dpc`, `dscratch0/1`) z M-módu,
   23. A-023 kódování a sémantika XW (zdroj LLVM, ne manuál),
   24. A-024 ADC: převod napětí na kód (lineární, bez šumu a nelinearit), interní kanály,
-  25. A-025 zápis do flash z debuggeru a obsah systémové flash / bootloaderu,
+  25. A-025 doby a chování řadiče FLASH (zápis do flash z debuggeru a obsah systémové flash / bootloaderu: A-058),
   26. A-026 zdržení CPU přenosy DMA (v instrukčním modelu žádné, v kalibrovaném podle tabulky),
   27. A-027 obsah SRAM a registrů po zapnutí a po resetu (zachování při SYSRESET, watchdogu a standby),
   28. A-028 rozsahy variací (6.8) a jejich zdroje.

@@ -15,6 +15,25 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-035: FLASH a option bytes se na čipu chovají jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-17 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_flash_a` a `probe_flash_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 16 a datasheetem tab. 3-14 (podrobnosti `docs/FLASH.md`):
+  1. Špatný klíč, zápis bajtu nebo slova při `PG` ani zápis při zámku nevyvolají výjimku (TRM 16.4.2 a 16.4.3: chyba sběrnice). Zámek po špatném klíči do resetu platí jen pro `KEYR`, ne pro `MODEKEYR` (TRM 16.4.5).
+  2. `STRT` se čte jako 1 jen asi 0,8 µs, ne až do konce operace (TRM 16.3.5).
+  3. `STRT` zapsaný spolu s bitem režimu nespustí nic. TRM má dva kroky, důsledek neříká.
+  4. `ADDR` jde číst (TRM: jen zápis) a reset ho nevynuluje.
+  5. Programování a mazání přes zrcadlo na adrese 0 nefunguje. TRM o tom mlčí.
+  6. `PER` trvá 50 ms a `MER` 3,38 ms; mazání stránky 3,125 ms je těsně nad mezí datasheetu 3,1 ms.
+  7. Programování option bytes nepotřebuje `STRT` (TRM 16.5.2).
+  8. Option bytes se načtou každým systémovým resetem (TRM 16.5; kap. 16.5.4 chce vypnutí napájení). `OBERR` ale zůstane až do vypnutí napájení.
+  9. `STANDBY_RST`: 0 = reset, 1 = bez resetu, obráceně než TRM 16.5 (Q-015). Reset nenechá v `RSTSCKR` žádný příznak, ani `LPWRRSTF` (TRM 3.4.9).
+  10. Po zapnutí bez bootloaderu (`START_MODE` = 0) je v `RSTSCKR` jen `PORRSTF`.
+  11. Vymazání `FTER` během mazání zasekne čip do resetu, i z programu ve flash, když přijde jednou ze dvou instrukcí hned za `STRT`. Totéž udělá program v SRAM, který sáhne na flash do 1 µs po `BSY` = 0. TRM o tom mlčí.
+- **Potvrzené TRM proti dřívějšímu emulátoru:** přerušení 18 existuje; špatný klíč zamkne řadič do resetu; `BUFLOAD` je nutný po každém slově; registry se během operace nedají měnit.
+- **Možnosti:** (a) chovat se jako čip; (b) chovat se podle TRM.
+- **Doporučení:** (a), provedeno: emulátor má zrcadlit čip. CH32V00x zůstává postaru.
+- **Dopad na firmware:** pravidla na začátku `docs/FLASH.md`.
+
 ### Q-034: RCC, hodiny, SysTick a MCO se na čipu chovají jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-16 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_rcc_a` a `probe_rcc_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 3, 6.5.4 a 17 (podrobnosti `docs/RCC.md`):
@@ -231,7 +250,8 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic.
 
 ### Q-015: Polarita `STANDBY_RST`, tovární option bytes a `FLASH_STATR` na skutečném čipu (M14)
-- **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3)
+- **Stav:** zodpovězená měřením 2026-12-17 (`firmware/probe_flash_b`, desky A i B)
+- **Výsledek:** platí SDK a ch32fun: s bitem `STANDBY_RST` = 1 program po standby pokračuje, s 0 se čip resetuje už při vstupu (i bez zdroje probuzení), SRAM zůstane a `RSTSCKR` neukáže žádný příznak. Tovární `USER` 0xF5, `RDPR` 0xA5, data 0xFF, `WRPR` samé 1, `FLASH_OBR` 0x03FFFFD4, `FLASH_STATR` 0x8000. Emulátor se tím řídí (A-045, `docs/FLASH.md`).
 - **Kontext:** TRM kap. 16.5 a SDK / ch32fun se v polaritě `STANDBY_RST` (USER bit 2) rozcházejí: TRM „1 = low-power reset zapnut“, `ch32v003hw.h:3233–3235` (`OB_STDBY_NoRST = 0x0004`) a příklad `optionbytes` „1 = bez resetu“. Emulátor jde podle SDK (výchozí bit = 1 → standby nic neresetuje, příklady `standby_autowake` a `standby_btn` jsou pak funkční). Dále: tovární obsah option bytes a hodnoty `FLASH_OBR` / `FLASH_STATR` po resetu (A-045: `OBR` = 0x03FFFF7C, `STATR` = 0x8000).
 - **Možnosti:** (a) změřit na čipu (do 10 minut): `printf` z `FLASH->OBR`, `FLASH->STATR`, `OB->USER`, `OB->RDPR`, `OB->Data0`; potom firmware `standby_autowake` (probudí se se zachovaným `counter`, nebo restartem se zprávou „low power example“?); (b) ponechat SDK a ověřit v M16.
 - **Doporučení:** (a), údaje se zapíšou do A-045 a `docs/CALIBRATION.md`.

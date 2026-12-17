@@ -278,3 +278,16 @@ Měřeno 2026-12-13 na vývojovém stroji (Ubuntu 26.04 v Hyper-V, Node 22), `pn
 | kalibrovaný 16 bit | 21–22 MIPS | 21–23 MIPS |
 
 Rozdíl je pod rozptylem stroje (běhy téhož kódu se liší až o 15 %). Nová práce v horké smyčce: zápis `fs[SEQ_OFF] = −1` u provedeného skoku (J1), počet slov kódu, která instrukce začíná, a násobení u přístupu do SRAM a flash (J2), porovnání oblasti u `jalr`; zpoždění žádostí (J4) a vstup do přerušení (J3) jsou mimo horkou smyčku.
+
+## M16: jádro čekající na flash (2026-12-17)
+
+Horká smyčka má místo velikosti flash proměnnou `flashSpan`, která je při zavřené flash 0 ([FLASH.md](FLASH.md)). Smyčka z `dispatch.bench.ts`, srovnání s `f9a1e73` na stroji s dalšími spuštěnými programy:
+
+| Model | Forma | Dřív | Teď |
+|---|---|---|---|
+| instrukční | 32 bit | 47 až 51 MIPS | 50 až 51 MIPS |
+| instrukční | 16 bit | 57 až 63 MIPS | 58 až 60 MIPS |
+| kalibrovaný | 32 bit | 16 až 18 MIPS | 16 až 17 MIPS |
+| kalibrovaný | 16 bit | 25 až 27 MIPS | 19 až 25 MIPS |
+
+**Past při měření:** u kalibrovaného modelu a 16bitové formy rozhoduje vzájemné zarovnání typovaných polí v paměti. Samotný benchmark dává 19 až 20 MIPS, i se starým souborem smyčky; když se před ním alokuje pole navíc, dává 23 až 25 (starý strom 25 až 26). Skutečná cena změny je tedy nejvýš několik procent.
