@@ -1,0 +1,19 @@
+# Option bytes of both boards at the end of the FLASH survey: minichlink -i, then FLASH_OBR and FLASH_WPR (0x4002201c, 0x40022020), behind a power cycle; firmware/printf_probe is loaded
+## programmer 7DBE8F06035B
+Read protection: disabled
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: e8f1abcd
+R32_ESIG_UNIID2: 5331be73
+OBR WPR    : 03ffffd4 ffffffff
+## programmer 69618F06EEFE
+Read protection: disabled
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: db0dabcd
+R32_ESIG_UNIID2: 454dbe73
+OBR WPR    : 03ffffd4 ffffffff

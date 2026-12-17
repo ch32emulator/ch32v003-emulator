@@ -322,6 +322,17 @@ static void p_core(int a) { /* a: place * 6 + operation, each behind its own res
 	FR(CTLR) = 0;
 }
 #define NCORE 28
+/* The program in the flash starts the erase and clears CTLR n instructions of 32 bits later: the prefetcher may have that store already (what FTER = 0 does then: busy.ctlr0) */
+#define CLR(name, nops) __attribute__((naked, noinline, used, aligned(16))) static void name(uint32_t a, uint32_t v) { \
+	asm volatile(".option push\n .option norvc\n .option norelax\n sw a1, 0(a0)\n .rept " #nops "\n nop\n .endr\n sw zero, 0(a0)\n .rept 8\n nop\n .endr\n ret\n .option pop"); }
+CLR(clr0, 0) CLR(clr1, 1) CLR(clr2, 2) CLR(clr3, 3)
+static void p_clear(int a) {
+	static void (*const f[])(uint32_t, uint32_t) = { clr0, clr1, clr2, clr3 }; static const char *const n[] = { "clear.0", "clear.1", "clear.2", "clear.3" };
+	unlock(); full(0); fresh(1); fresh(2); fresh(3); FR(ADDR) = PAGE(0); FR(CTLR) = FTER; K->name = n[a]; K->after = 1; flush();
+	f[a]((uint32_t)&FR(CTLR), FTER | STRT);
+	uint32_t s = FR(STATR); id(n[a]); HS(s); HS(FR(CTLR)); map(0, 0); E();
+}
+
 /* C3: code in the SRAM reads the flash, the option bytes while an erase runs */
 static void p_read(int a) {
 	if (a == 0) CASE("read.other", START, DR(64), RS, DR(68), RS);
@@ -517,7 +528,7 @@ static const phase_t ph[] = {
 #elif PART == 2
 	{ p_busy, NBUSY, 10 }, { p_prog, 1, 80 }, { p_mixed, NMIXED, 10 }, { p_fast, NFAST, 10 }, { p_map, NMAP, 10 }, { p_sum, 1, 0 },
 #elif PART == 3
-	{ p_time, 5, 80 }, { p_core, NCORE, 10 }, { p_read, NREAD, 10 }, { p_irq, 8, 10 }, { p_sleep, 8, 10 }, { p_fetch, 1, 80 }, { p_cut, NCUT + 5, 0 }, { p_sum, 1, 0 },
+	{ p_time, 5, 80 }, { p_core, NCORE, 10 }, { p_clear, 4, 10 }, { p_read, NREAD, 10 }, { p_irq, 8, 10 }, { p_sleep, 8, 10 }, { p_fetch, 1, 80 }, { p_cut, NCUT + 5, 0 }, { p_sum, 1, 0 },
 #else
 	{ p_int, NINT, 10 }, { p_boot, 2, 0 },
 #endif

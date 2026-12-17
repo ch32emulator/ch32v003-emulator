@@ -137,7 +137,7 @@ int main(void) {
 }
 #else
 // ------------------------------------------------------------------------------------------------ START_MODE, STANDBY_RST
-/* The results lie in the pages 0 to 4, programmed by half words: word 0 is the mark. The state of the run behind a reset of its own is in K->phase. */
+/* The results lie in the pages 0 to 4 (page 5: the run is over), programmed by half words: word 0 is the mark. The state of the run behind a reset of its own is in K->phase. */
 #define MARK 0x1234
 #define SIGN 0xc01db007u /* in the SRAM while the bench is to switch the power off */
 static void rec(int p, int i, uint32_t v) { unlock(); FR(CTLR) = PG; volatile uint16_t *h = (volatile uint16_t *)(PAGE(p) + 4 * (uint32_t)i); if ((uint16_t)v != 0xffff) { h[0] = (uint16_t)v; busy(); } if (v >> 16 != 0xffff) { h[1] = (uint16_t)(v >> 16); busy(); } FR(CTLR) = 0; FR(STATR) = 0x30; }
@@ -182,11 +182,14 @@ int main(void) {
 	if (user == 0xd5 && !has(0) && K->out[10] != SIGN) { for (int i = 0; i < 6; i++) rec(0, i + 1, i == 0 ? rst : i == 1 ? CAP->f[3] : i == 2 ? CAP->f[OBR / 4] : i == 3 ? CAP->ctlr : i == 4 ? OBW[0] : 0); rec(0, 0, MARK); idle(); }
 	for (volatile uint32_t i = 0; i < 16000000; i++) {} /* about 3 s: the programmer gets hold of the chip */
 	id("uid"); line_[len_ - 1] = '='; H(ESIG->UNIID1); H(ESIG->UNIID2); E();
+	/* A start behind the end (minichlink -i restarts the chip) must not begin again and leave USER = 0xd5 behind: page 5 says that the run is over until the bench writes a whole image of 16 KB. */
+	if (has(5)) { obline("ob.over"); S(PROBE_NAME ".OVER"); E(); idle(); }
 	if (has(3)) {
 		show("power.mode0", 0, 5); show("standby.user-f5", 1, 5); show("standby.user-f1", 2, 5); if (has(4)) show("standby.no-awu", 4, 5); show("factory", 3, 6);
 		if (!ob_isfactory()) { ob_factory(0); obline("restored"); }
 		unlock(); for (int p = 0; p < 5; p++) fresh(p);
-		obline("ob.end"); S(PROBE_NAME ".END"); E(); idle();
+		obline("ob.end"); if (ob_isfactory()) rec(5, 0, MARK);
+		S(PROBE_NAME ".END"); E(); idle();
 	}
 	if (user == 0xd5 && has(0)) {
 		ob_factory(0); obline("power.restored"); S(PROBE_NAME ".STANDBY"); E(); flush(); Delay_Ms(500);

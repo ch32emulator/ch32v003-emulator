@@ -235,23 +235,23 @@ FLASHPROBE val.strt.kept 150056 115
 FLASHPROBE boot.end b80e3c4f 480 
 FLASHPROBE.END
 FLASHPROBE uid=db0dabcd454dbe73
-FLASHPROBE val.time.48.fter 150043 150043 150043 150043 
-FLASHPROBE val.time.48.fter-blank 150049 150043 150043 150049 
+FLASHPROBE val.time.48.fter 150049 150043 150043 150049 
+FLASHPROBE val.time.48.fter-blank 150043 150043 150043 150043 
 FLASHPROBE val.time.48.bufrst 109 109 109 109 
-FLASHPROBE val.time.48.bufload 169 169 169 169 
+FLASHPROBE val.time.48.bufload 175 169 175 175 
 FLASHPROBE val.time.48.ftpg 134179 134179 134179 134179 
-FLASHPROBE val.time.48.pg 134431 134431 134434 134434 
-FLASHPROBE val.time.48.pg-zero 134431 134431 134432 134432 
-FLASHPROBE val.time.48.per 2400176 2400174 2400174 2400176 
+FLASHPROBE val.time.48.pg 134432 134430 134430 134432 
+FLASHPROBE val.time.48.pg-zero 134434 134430 134430 134434 
+FLASHPROBE val.time.48.per 2400177 2400177 2400178 2400178 
 FLASHPROBE time.check 48 ................................ 
-FLASHPROBE val.time.24.fter 75037 75037 75037 75037 
-FLASHPROBE val.time.24.fter-blank 75043 75037 75037 75043 
+FLASHPROBE val.time.24.fter 75043 75037 75037 75043 
+FLASHPROBE val.time.24.fter-blank 75037 75037 75037 75037 
 FLASHPROBE val.time.24.bufrst 67 67 67 67 
 FLASHPROBE val.time.24.bufload 97 97 97 97 
-FLASHPROBE val.time.24.ftpg 67105 67105 67105 67105 
-FLASHPROBE val.time.24.pg 67237 67237 67237 67237 
-FLASHPROBE val.time.24.pg-zero 67235 67235 67235 67235 
-FLASHPROBE val.time.24.per 1200241 1200240 1200240 1200241 
+FLASHPROBE val.time.24.ftpg 67099 67099 67099 67099 
+FLASHPROBE val.time.24.pg 67236 67236 67236 67236 
+FLASHPROBE val.time.24.pg-zero 67235 67235 67236 67236 
+FLASHPROBE val.time.24.per 1200240 1200240 1200241 1200241 
 FLASHPROBE time.check 24 ................................ 
 FLASHPROBE val.time.8.fter 25051 25051 25051 25051 
 FLASHPROBE val.time.8.fter-blank 25051 25051 25051 25051 
@@ -262,23 +262,23 @@ FLASHPROBE val.time.8.pg 22447 22447 22447 22447
 FLASHPROBE val.time.8.pg-zero 22447 22447 22447 22447 
 FLASHPROBE val.time.8.per 400506 400506 400506 400506 
 FLASHPROBE time.check 8 ................................ 
-FLASHPROBE val.time.trim0.fter 75037 75037 75037 75037 
-FLASHPROBE val.time.trim0.fter-blank 75037 75037 75037 75043 
+FLASHPROBE val.time.trim0.fter 75043 75037 75037 75043 
+FLASHPROBE val.time.trim0.fter-blank 75043 75043 75043 75043 
 FLASHPROBE val.time.trim0.bufrst 67 67 67 67 
 FLASHPROBE val.time.trim0.bufload 97 97 97 97 
-FLASHPROBE val.time.trim0.ftpg 67105 67105 67105 67105 
-FLASHPROBE val.time.trim0.pg 67236 67236 67237 67237 
-FLASHPROBE val.time.trim0.pg-zero 67235 67235 67235 67235 
-FLASHPROBE val.time.trim0.per 1200239 1200239 1200240 1200240 
+FLASHPROBE val.time.trim0.ftpg 67099 67099 67099 67099 
+FLASHPROBE val.time.trim0.pg 67236 67236 67236 67236 
+FLASHPROBE val.time.trim0.pg-zero 67236 67236 67236 67236 
+FLASHPROBE val.time.trim0.per 1200240 1200240 1200241 1200241 
 FLASHPROBE time.check trim0 ................................ 
-FLASHPROBE val.time.trim31.fter 75037 75037 75037 75037 
-FLASHPROBE val.time.trim31.fter-blank 75043 75037 75037 75043 
+FLASHPROBE val.time.trim31.fter 75043 75037 75037 75043 
+FLASHPROBE val.time.trim31.fter-blank 75037 75037 75037 75037 
 FLASHPROBE val.time.trim31.bufrst 67 67 67 67 
 FLASHPROBE val.time.trim31.bufload 97 97 97 97 
-FLASHPROBE val.time.trim31.ftpg 67105 67105 67105 67105 
-FLASHPROBE val.time.trim31.pg 67237 67237 67237 67237 
-FLASHPROBE val.time.trim31.pg-zero 67235 67235 67235 67235 
-FLASHPROBE val.time.trim31.per 1200240 1200240 1200240 1200240 
+FLASHPROBE val.time.trim31.ftpg 67099 67099 67099 67099 
+FLASHPROBE val.time.trim31.pg 67235 67235 67236 67236 
+FLASHPROBE val.time.trim31.pg-zero 67235 67235 67236 67236 
+FLASHPROBE val.time.trim31.per 1200239 1200239 1200241 1200241 
 FLASHPROBE time.check trim31 ................................ 
 FLASHPROBE core.none.ram 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.ram 4 2 2 2 2 2 2 2 8020 
@@ -288,59 +288,63 @@ FLASHPROBE core.ftpg.ram 4 2 2 2 2 2 2 2 8020
 FLASHPROBE core.per.ram 4 2 2 2 2 2 2 2 8020 
 FLASHPROBE core.none.flash0 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.flash0 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.fter.flash0 150083 
-FLASHPROBE core.bufrst.flash0 4 2 144 2 2 2 2 2 8020 
-FLASHPROBE core.bufload.flash0 4 2 207 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash0 150081 
+FLASHPROBE core.bufrst.flash0 4 2 148 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash0 4 2 206 2 2 2 2 2 8020 
 FLASHPROBE core.ftpg.flash0 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.ftpg.flash0 134216 
+FLASHPROBE val.core.ftpg.flash0 134215 
 FLASHPROBE core.per.flash0 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.per.flash0 2400170 
+FLASHPROBE val.core.per.flash0 2400173 
 FLASHPROBE core.pg.flash0 ~ 2 2 2 2 2 2 2 8020 
-FLASHPROBE val.core.pg.flash0 134428 
+FLASHPROBE val.core.pg.flash0 134426 
 FLASHPROBE core.none.flash1 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.flash1 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.fter.flash1 150079 
-FLASHPROBE core.bufrst.flash1 4 2 148 2 2 2 2 2 8020 
-FLASHPROBE core.bufload.flash1 4 2 205 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash1 150081 
+FLASHPROBE core.bufrst.flash1 4 2 146 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash1 4 2 204 2 2 2 2 2 8020 
 FLASHPROBE core.ftpg.flash1 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.ftpg.flash1 134214 
+FLASHPROBE val.core.ftpg.flash1 134219 
 FLASHPROBE core.per.flash1 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.per.flash1 2400168 
+FLASHPROBE val.core.per.flash1 2400171 
 FLASHPROBE core.pg.flash1 ~ 2 2 2 2 2 2 2 8020 
-FLASHPROBE val.core.pg.flash1 134426 
+FLASHPROBE val.core.pg.flash1 134424 
 FLASHPROBE core.none.flash2 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.flash2 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.fter.flash2 150081 
-FLASHPROBE core.bufrst.flash2 4 2 146 2 2 2 2 2 8020 
-FLASHPROBE core.bufload.flash2 4 2 209 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash2 150079 
+FLASHPROBE core.bufrst.flash2 4 2 144 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash2 4 2 208 2 2 2 2 2 8020 
 FLASHPROBE core.ftpg.flash2 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.ftpg.flash2 134218 
+FLASHPROBE val.core.ftpg.flash2 134217 
 FLASHPROBE core.per.flash2 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.per.flash2 2400172 
+FLASHPROBE val.core.per.flash2 2400169 
 FLASHPROBE core.pg.flash2 ~ 2 2 2 2 2 2 2 8020 
-FLASHPROBE val.core.pg.flash2 134424 
+FLASHPROBE val.core.pg.flash2 134428 
+FLASHPROBE clear.0 stop F. ................ 
+FLASHPROBE clear.1 stop F. ................ 
+FLASHPROBE clear.2 8020 0 . 
+FLASHPROBE clear.3 8020 0 . 
 FLASHPROBE read.other 201~ 8020 202 8020 .F ................ 
 FLASHPROBE val.read.other 150058 
 FLASHPROBE read.same ffffffff~ 8020 ffffffff 8020 .F ................ 
 FLASHPROBE val.read.same 150058 
 FLASHPROBE read.late ffffffff~ 8020 .F ................ 
-FLASHPROBE val.read.late 54022 
+FLASHPROBE val.read.late 54025 
 FLASHPROBE read.mirror 201~ 8020 .F ................ 
-FLASHPROBE val.read.mirror 150058 
+FLASHPROBE val.read.mirror 150054 
 FLASHPROBE read.option af55aa5~ 8020 .F ................ 
 FLASHPROBE val.read.option 150132 
 FLASHPROBE read.byte 2~ 8020 .F ................ 
-FLASHPROBE val.read.byte 150062 
+FLASHPROBE val.read.byte 150058 
 FLASHPROBE read.pg w~ 1234 8020 w~ 201 8020 FF ................ <12341234,............... 
-FLASHPROBE val.read.pg 134444 134444 
+FLASHPROBE val.read.pg 134448 134444 
 FLASHPROBE irq.ram 1 8001 n
 FLASHPROBE val.irq.ram 16 
 FLASHPROBE irq.table 1 8020 l
-FLASHPROBE val.irq.table 6097 
+FLASHPROBE val.irq.table 6098 
 FLASHPROBE irq.handler 1 8020 l
-FLASHPROBE val.irq.handler 6090 
+FLASHPROBE val.irq.handler 6091 
 FLASHPROBE irq.main 1 8020 l
-FLASHPROBE val.irq.main 6098 
+FLASHPROBE val.irq.main 6099 
 FLASHPROBE irq.ram.idle 1 8000 n
 FLASHPROBE val.irq.ram.idle 16 
 FLASHPROBE irq.table.idle 1 8000 n
@@ -350,39 +354,39 @@ FLASHPROBE val.irq.handler.idle 18
 FLASHPROBE irq.main.idle 1 8000 n
 FLASHPROBE val.irq.main.idle 18 
 FLASHPROBE wfi.0 1 8020 8020 . 
-FLASHPROBE val.wfi.0 150134 150149 
+FLASHPROBE val.wfi.0 150137 150152 
 FLASHPROBE wfi.1 1 8020 8020 . 
-FLASHPROBE val.wfi.1 150136 150151 
+FLASHPROBE val.wfi.1 150133 150148 
 FLASHPROBE wfi.2 1 8020 8020 . 
-FLASHPROBE val.wfi.2 386024 386039 
+FLASHPROBE val.wfi.2 386027 386042 
 FLASHPROBE wfi.3 1 8000 8000 F 
-FLASHPROBE val.wfi.3 50225 50240 
+FLASHPROBE val.wfi.3 50228 50243 
 FLASHPROBE dma.0 201 8020 l .F 
-FLASHPROBE val.dma.0 150112 150128 
+FLASHPROBE val.dma.0 150114 150130 
 FLASHPROBE dma.1 201 8000 n FF 
 FLASHPROBE val.dma.1 52 68 
 FLASHPROBE dma.2 201 8001 n .F 
-FLASHPROBE val.dma.2 43 150035 
+FLASHPROBE val.dma.2 43 150029 
 FLASHPROBE dma.stalled y
 FLASHPROBE val.dma.stalled 31 31 
 FLASHPROBE fetch 10 1 10 1 00 1 00 1 00 1 00 1 00 1 00 1 
-FLASHPROBE val.cut.erase.1 8000 8080 8003800 91 ================ 
-FLASHPROBE val.cut.erase.5 8000 8080 8003800 283 ================ 
-FLASHPROBE val.cut.erase.10 8000 8080 8003800 523 ================ 
-FLASHPROBE val.cut.erase.20 8000 8080 8003800 1003 ================ 
-FLASHPROBE val.cut.erase.50 8000 8080 8003800 2443 <0,<0,<0,<0,<4,<0,<0,<8,<0,<0,<0,<0,<8,<8,<0,<0, 
-FLASHPROBE val.cut.erase.100 8000 8080 8003800 4843 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.150 8000 8080 8003800 7243 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.200 8000 8080 8003800 9643 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.300 8000 8080 8003800 14443 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.500 8000 8080 8003800 24043 ................ 
-FLASHPROBE val.cut.erase.1000 8000 8080 8003800 48043 ................ 
-FLASHPROBE val.cut.erase.2000 8000 8080 8003800 96043 ................ 
-FLASHPROBE val.cut.erase.3000 8000 8080 8003800 144043 ................ 
-FLASHPROBE val.cut.pg.1 8000 8080 8003840 134477 ffff1234 
-FLASHPROBE val.cut.pg.5 8000 8080 8003844 134477 ffff1234 
-FLASHPROBE val.cut.pg.10 8000 8080 8003848 134477 ffff1234 
-FLASHPROBE val.cut.pg.20 8000 8080 800384c 134479 ffff1234 
+FLASHPROBE val.cut.erase.1 8000 8080 8003800 90 ================ 
+FLASHPROBE val.cut.erase.5 8000 8080 8003800 282 ================ 
+FLASHPROBE val.cut.erase.10 8000 8080 8003800 522 ================ 
+FLASHPROBE val.cut.erase.20 8000 8080 8003800 1002 ================ 
+FLASHPROBE val.cut.erase.50 8000 8080 8003800 2442 <0,<0,<100,<0,<5,<0,<0,<8,<0,<0,<2,<0,<8,<8,<0,<0, 
+FLASHPROBE val.cut.erase.100 8000 8080 8003800 4842 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.150 8000 8080 8003800 7242 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.200 8000 8080 8003800 9642 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.300 8000 8080 8003800 14442 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.500 8000 8080 8003800 24042 ................ 
+FLASHPROBE val.cut.erase.1000 8000 8080 8003800 48042 ................ 
+FLASHPROBE val.cut.erase.2000 8000 8080 8003800 96042 ................ 
+FLASHPROBE val.cut.erase.3000 8000 8080 8003800 144042 ................ 
+FLASHPROBE val.cut.pg.1 8000 8080 8003840 134474 ffff1234 
+FLASHPROBE val.cut.pg.5 8000 8080 8003844 134476 ffff1234 
+FLASHPROBE val.cut.pg.10 8000 8080 8003848 134476 ffff1234 
+FLASHPROBE val.cut.pg.20 8000 8080 800384c 134476 ffff1234 
 FLASHPROBE boot.end b80e3c4f 480 
 FLASHPROBE.END
 FLASHPROBE uid=db0dabcd454dbe73
@@ -646,23 +650,23 @@ FLASHPROBE val.strt.kept 150056 115
 FLASHPROBE boot.end b80e3c4f 480 
 FLASHPROBE.END
 FLASHPROBE uid=db0dabcd454dbe73
-FLASHPROBE val.time.48.fter 150043 150043 150043 150043 
-FLASHPROBE val.time.48.fter-blank 150049 150043 150043 150049 
+FLASHPROBE val.time.48.fter 150049 150043 150043 150049 
+FLASHPROBE val.time.48.fter-blank 150043 150043 150043 150043 
 FLASHPROBE val.time.48.bufrst 109 109 109 109 
 FLASHPROBE val.time.48.bufload 169 169 169 169 
 FLASHPROBE val.time.48.ftpg 134179 134179 134179 134179 
-FLASHPROBE val.time.48.pg 134433 134433 134434 134434 
-FLASHPROBE val.time.48.pg-zero 134429 134429 134432 134432 
-FLASHPROBE val.time.48.per 2400174 2400174 2400174 2400174 
+FLASHPROBE val.time.48.pg 134430 134430 134430 134430 
+FLASHPROBE val.time.48.pg-zero 134432 134430 134430 134432 
+FLASHPROBE val.time.48.per 2400175 2400175 2400178 2400178 
 FLASHPROBE time.check 48 ................................ 
-FLASHPROBE val.time.24.fter 75037 75037 75037 75037 
-FLASHPROBE val.time.24.fter-blank 75037 75037 75037 75043 
+FLASHPROBE val.time.24.fter 75043 75037 75037 75043 
+FLASHPROBE val.time.24.fter-blank 75043 75043 75043 75043 
 FLASHPROBE val.time.24.bufrst 67 67 67 67 
 FLASHPROBE val.time.24.bufload 97 97 97 97 
-FLASHPROBE val.time.24.ftpg 67105 67105 67105 67105 
-FLASHPROBE val.time.24.pg 67236 67236 67237 67237 
-FLASHPROBE val.time.24.pg-zero 67235 67235 67235 67235 
-FLASHPROBE val.time.24.per 1200240 1200240 1200240 1200240 
+FLASHPROBE val.time.24.ftpg 67099 67099 67099 67099 
+FLASHPROBE val.time.24.pg 67236 67236 67236 67236 
+FLASHPROBE val.time.24.pg-zero 67235 67235 67236 67236 
+FLASHPROBE val.time.24.per 1200241 1200241 1200241 1200241 
 FLASHPROBE time.check 24 ................................ 
 FLASHPROBE val.time.8.fter 25051 25051 25051 25051 
 FLASHPROBE val.time.8.fter-blank 25051 25051 25051 25051 
@@ -673,23 +677,23 @@ FLASHPROBE val.time.8.pg 22447 22447 22447 22447
 FLASHPROBE val.time.8.pg-zero 22447 22447 22447 22447 
 FLASHPROBE val.time.8.per 400506 400506 400506 400506 
 FLASHPROBE time.check 8 ................................ 
-FLASHPROBE val.time.trim0.fter 75037 75037 75037 75037 
-FLASHPROBE val.time.trim0.fter-blank 75037 75037 75037 75043 
+FLASHPROBE val.time.trim0.fter 75043 75037 75037 75043 
+FLASHPROBE val.time.trim0.fter-blank 75037 75037 75037 75037 
 FLASHPROBE val.time.trim0.bufrst 67 67 67 67 
 FLASHPROBE val.time.trim0.bufload 97 97 97 97 
-FLASHPROBE val.time.trim0.ftpg 67105 67105 67105 67105 
-FLASHPROBE val.time.trim0.pg 67237 67237 67237 67237 
-FLASHPROBE val.time.trim0.pg-zero 67236 67235 67235 67236 
-FLASHPROBE val.time.trim0.per 1200240 1200240 1200240 1200240 
+FLASHPROBE val.time.trim0.ftpg 67099 67099 67099 67099 
+FLASHPROBE val.time.trim0.pg 67237 67236 67236 67237 
+FLASHPROBE val.time.trim0.pg-zero 67237 67236 67236 67237 
+FLASHPROBE val.time.trim0.per 1200240 1200240 1200241 1200241 
 FLASHPROBE time.check trim0 ................................ 
-FLASHPROBE val.time.trim31.fter 75037 75037 75037 75037 
-FLASHPROBE val.time.trim31.fter-blank 75043 75037 75037 75043 
+FLASHPROBE val.time.trim31.fter 75043 75037 75037 75043 
+FLASHPROBE val.time.trim31.fter-blank 75037 75037 75037 75037 
 FLASHPROBE val.time.trim31.bufrst 67 67 67 67 
 FLASHPROBE val.time.trim31.bufload 97 97 97 97 
-FLASHPROBE val.time.trim31.ftpg 67105 67105 67105 67105 
-FLASHPROBE val.time.trim31.pg 67236 67236 67237 67237 
-FLASHPROBE val.time.trim31.pg-zero 67236 67235 67235 67236 
-FLASHPROBE val.time.trim31.per 1200240 1200240 1200240 1200240 
+FLASHPROBE val.time.trim31.ftpg 67099 67099 67099 67099 
+FLASHPROBE val.time.trim31.pg 67235 67235 67236 67236 
+FLASHPROBE val.time.trim31.pg-zero 67236 67236 67236 67236 
+FLASHPROBE val.time.trim31.per 1200240 1200240 1200241 1200241 
 FLASHPROBE time.check trim31 ................................ 
 FLASHPROBE core.none.ram 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.ram 4 2 2 2 2 2 2 2 8020 
@@ -699,59 +703,63 @@ FLASHPROBE core.ftpg.ram 4 2 2 2 2 2 2 2 8020
 FLASHPROBE core.per.ram 4 2 2 2 2 2 2 2 8020 
 FLASHPROBE core.none.flash0 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.flash0 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.fter.flash0 150083 
-FLASHPROBE core.bufrst.flash0 4 2 144 2 2 2 2 2 8020 
-FLASHPROBE core.bufload.flash0 4 2 207 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash0 150079 
+FLASHPROBE core.bufrst.flash0 4 2 148 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash0 4 2 206 2 2 2 2 2 8020 
 FLASHPROBE core.ftpg.flash0 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.ftpg.flash0 134216 
+FLASHPROBE val.core.ftpg.flash0 134215 
 FLASHPROBE core.per.flash0 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.per.flash0 2400170 
+FLASHPROBE val.core.per.flash0 2400173 
 FLASHPROBE core.pg.flash0 ~ 2 2 2 2 2 2 2 8020 
-FLASHPROBE val.core.pg.flash0 134428 
+FLASHPROBE val.core.pg.flash0 134426 
 FLASHPROBE core.none.flash1 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.flash1 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.fter.flash1 150079 
-FLASHPROBE core.bufrst.flash1 4 2 148 2 2 2 2 2 8020 
-FLASHPROBE core.bufload.flash1 4 2 205 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash1 150081 
+FLASHPROBE core.bufrst.flash1 4 2 146 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash1 4 2 204 2 2 2 2 2 8020 
 FLASHPROBE core.ftpg.flash1 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.ftpg.flash1 134214 
+FLASHPROBE val.core.ftpg.flash1 134219 
 FLASHPROBE core.per.flash1 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.per.flash1 2400168 
+FLASHPROBE val.core.per.flash1 2400171 
 FLASHPROBE core.pg.flash1 ~ 2 2 2 2 2 2 2 8020 
-FLASHPROBE val.core.pg.flash1 134426 
+FLASHPROBE val.core.pg.flash1 134424 
 FLASHPROBE core.none.flash2 4 2 2 2 2 2 2 2 8000 
 FLASHPROBE core.fter.flash2 4 2 ~ 2 2 2 2 2 8020 
 FLASHPROBE val.core.fter.flash2 150081 
-FLASHPROBE core.bufrst.flash2 4 2 146 2 2 2 2 2 8020 
-FLASHPROBE core.bufload.flash2 4 2 209 2 2 2 2 2 8020 
+FLASHPROBE core.bufrst.flash2 4 2 144 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash2 4 2 208 2 2 2 2 2 8020 
 FLASHPROBE core.ftpg.flash2 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.ftpg.flash2 134218 
+FLASHPROBE val.core.ftpg.flash2 134217 
 FLASHPROBE core.per.flash2 4 2 ~ 2 2 2 2 2 8020 
-FLASHPROBE val.core.per.flash2 2400172 
+FLASHPROBE val.core.per.flash2 2400169 
 FLASHPROBE core.pg.flash2 ~ 2 2 2 2 2 2 2 8020 
-FLASHPROBE val.core.pg.flash2 134424 
+FLASHPROBE val.core.pg.flash2 134428 
+FLASHPROBE clear.0 stop F. ................ 
+FLASHPROBE clear.1 stop F. ................ 
+FLASHPROBE clear.2 8020 0 . 
+FLASHPROBE clear.3 8020 0 . 
 FLASHPROBE read.other 201~ 8020 202 8020 .F ................ 
 FLASHPROBE val.read.other 150058 
 FLASHPROBE read.same ffffffff~ 8020 ffffffff 8020 .F ................ 
 FLASHPROBE val.read.same 150058 
 FLASHPROBE read.late ffffffff~ 8020 .F ................ 
-FLASHPROBE val.read.late 54022 
+FLASHPROBE val.read.late 54025 
 FLASHPROBE read.mirror 201~ 8020 .F ................ 
-FLASHPROBE val.read.mirror 150058 
+FLASHPROBE val.read.mirror 150054 
 FLASHPROBE read.option af55aa5~ 8020 .F ................ 
 FLASHPROBE val.read.option 150132 
 FLASHPROBE read.byte 2~ 8020 .F ................ 
-FLASHPROBE val.read.byte 150062 
+FLASHPROBE val.read.byte 150058 
 FLASHPROBE read.pg w~ 1234 8020 w~ 201 8020 FF ................ <12341234,............... 
-FLASHPROBE val.read.pg 134444 134444 
+FLASHPROBE val.read.pg 134448 134444 
 FLASHPROBE irq.ram 1 8001 n
 FLASHPROBE val.irq.ram 16 
 FLASHPROBE irq.table 1 8020 l
-FLASHPROBE val.irq.table 6097 
+FLASHPROBE val.irq.table 6096 
 FLASHPROBE irq.handler 1 8020 l
-FLASHPROBE val.irq.handler 6090 
+FLASHPROBE val.irq.handler 6091 
 FLASHPROBE irq.main 1 8020 l
-FLASHPROBE val.irq.main 6098 
+FLASHPROBE val.irq.main 6099 
 FLASHPROBE irq.ram.idle 1 8000 n
 FLASHPROBE val.irq.ram.idle 16 
 FLASHPROBE irq.table.idle 1 8000 n
@@ -761,39 +769,39 @@ FLASHPROBE val.irq.handler.idle 18
 FLASHPROBE irq.main.idle 1 8000 n
 FLASHPROBE val.irq.main.idle 18 
 FLASHPROBE wfi.0 1 8020 8020 . 
-FLASHPROBE val.wfi.0 150138 150153 
+FLASHPROBE val.wfi.0 150133 150148 
 FLASHPROBE wfi.1 1 8020 8020 . 
-FLASHPROBE val.wfi.1 150136 150151 
+FLASHPROBE val.wfi.1 150135 150150 
 FLASHPROBE wfi.2 1 8020 8020 . 
-FLASHPROBE val.wfi.2 386026 386041 
+FLASHPROBE val.wfi.2 386027 386042 
 FLASHPROBE wfi.3 1 8000 8000 F 
-FLASHPROBE val.wfi.3 50225 50240 
+FLASHPROBE val.wfi.3 50228 50243 
 FLASHPROBE dma.0 201 8020 l .F 
-FLASHPROBE val.dma.0 150112 150128 
+FLASHPROBE val.dma.0 150114 150130 
 FLASHPROBE dma.1 201 8000 n FF 
 FLASHPROBE val.dma.1 52 68 
 FLASHPROBE dma.2 201 8001 n .F 
-FLASHPROBE val.dma.2 43 150029 
+FLASHPROBE val.dma.2 43 150035 
 FLASHPROBE dma.stalled y
 FLASHPROBE val.dma.stalled 31 31 
 FLASHPROBE fetch 10 1 10 1 00 1 00 1 00 1 00 1 00 1 00 1 
-FLASHPROBE val.cut.erase.1 8000 8080 8003800 91 ================ 
-FLASHPROBE val.cut.erase.5 8000 8080 8003800 283 ================ 
-FLASHPROBE val.cut.erase.10 8000 8080 8003800 523 ================ 
-FLASHPROBE val.cut.erase.20 8000 8080 8003800 1003 ================ 
-FLASHPROBE val.cut.erase.50 8000 8080 8003800 2443 <0,<0,<100,<0,<4,<0,<0,<8,<0,<100,<2,<0,<8,<0,<0,<0, 
-FLASHPROBE val.cut.erase.100 8000 8080 8003800 4843 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.150 8000 8080 8003800 7243 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.200 8000 8080 8003800 9643 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.300 8000 8080 8003800 14443 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
-FLASHPROBE val.cut.erase.500 8000 8080 8003800 24043 ................ 
-FLASHPROBE val.cut.erase.1000 8000 8080 8003800 48043 ................ 
-FLASHPROBE val.cut.erase.2000 8000 8080 8003800 96043 ................ 
-FLASHPROBE val.cut.erase.3000 8000 8080 8003800 144043 ................ 
-FLASHPROBE val.cut.pg.1 8000 8080 8003840 134477 ffff1234 
-FLASHPROBE val.cut.pg.5 8000 8080 8003844 134479 ffff1234 
-FLASHPROBE val.cut.pg.10 8000 8080 8003848 134477 ffff1234 
-FLASHPROBE val.cut.pg.20 8000 8080 800384c 134477 ffff1234 
+FLASHPROBE val.cut.erase.1 8000 8080 8003800 90 ================ 
+FLASHPROBE val.cut.erase.5 8000 8080 8003800 282 ================ 
+FLASHPROBE val.cut.erase.10 8000 8080 8003800 522 ================ 
+FLASHPROBE val.cut.erase.20 8000 8080 8003800 1002 ================ 
+FLASHPROBE val.cut.erase.50 8000 8080 8003800 2442 <0,<0,<100,<0,<5,<0,<0,<8,<0,<100,<2,<0,<8,<8,<0,<100, 
+FLASHPROBE val.cut.erase.100 8000 8080 8003800 4842 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.150 8000 8080 8003800 7242 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.200 8000 8080 8003800 9642 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.300 8000 8080 8003800 14442 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.500 8000 8080 8003800 24042 ................ 
+FLASHPROBE val.cut.erase.1000 8000 8080 8003800 48042 ................ 
+FLASHPROBE val.cut.erase.2000 8000 8080 8003800 96042 ................ 
+FLASHPROBE val.cut.erase.3000 8000 8080 8003800 144042 ................ 
+FLASHPROBE val.cut.pg.1 8000 8080 8003840 134474 ffff1234 
+FLASHPROBE val.cut.pg.5 8000 8080 8003844 134476 ffff1234 
+FLASHPROBE val.cut.pg.10 8000 8080 8003848 134474 ffff1234 
+FLASHPROBE val.cut.pg.20 8000 8080 800384c 134476 ffff1234 
 FLASHPROBE boot.end b80e3c4f 480 
 FLASHPROBE.END
 FLASHPROBE uid=db0dabcd454dbe73
