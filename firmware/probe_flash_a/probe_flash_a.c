@@ -52,7 +52,8 @@ static void p_regs(int a) {
 	E();
 	unlock();
 	id("hold.addr"); for (int i = 0; i < 5; i++) { FR(ADDR) = pat[i]; HS(FR(ADDR)); } E();
-	id("hold.other"); HS(FR(KEYR)); HS(FR(OBKEYR)); HS(FR(0x18)); HS(FR(MODEKEYR)); HS(FR(BOOTKEYR)); for (int o = 0x2c; o < 0x40; o += 4) HS(FR(o)); E();
+	id("hold.other"); HS(FR(KEYR)); HS(FR(OBKEYR)); HS(FR(0x18)); HS(FR(MODEKEYR)); HS(FR(BOOTKEYR)); for (int o = 0x30; o < 0x40; o += 4) HS(FR(o)); E();
+	id("val.hold.2c"); HS(FR(0x2c)); E(); /* differs from chip to chip */
 	/* each bit of CTLR alone, STRT, LOCK and FLOCK left out: the bits that hold, then those with another result; STATR behind each */
 	uint32_t m = 0; id("hold.ctlr");
 	for (int b = 0; b < 32; b++) if (b != 6 && b != 7 && b != 15) {
@@ -87,7 +88,7 @@ static void p_key(int a) {
 	static const st s16[] = { W(BOOTKEYR, KEY1), W(BOOTKEYR, NOKEY), RS, KEYS(BOOTKEYR), RS, KEYS(KEYR), RC, { 0 } };
 	static const st s17[] = { KEYS(KEYR), KEYS(KEYR), RC, KEYS(MODEKEYR), KEYS(MODEKEYR), RC, { 0 } };
 	static const st s18[] = { W(KEYR, KEY1), W(ACTLR, 1), W(KEYR, KEY2), RC, { 0 } };
-	static const st s19[] = { W(KEYR, KEY1), RS, RC, DR(0), W(KEYR, KEY2), RC, { 0 } };
+	static const st s19[] = { W(KEYR, KEY1), RS, RC, { RW, OPT, 0, 0 }, W(KEYR, KEY2), RC, { 0 } };
 	static const st s20[] = { W(KEYR, KEY1), W(MODEKEYR, KEY1), W(KEYR, KEY2), RC, KEYS(KEYR), RC, { 0 } };
 	static const st s21[] = { W(KEYR, KEY1), W(CTLR, 0), W(KEYR, KEY2), RC, { 0 } };
 	static const st s22[] = { KEYS(KEYR), W(MODEKEYR, KEY1), AT(1), W(MODEKEYR, KEY2), RC, KEYS(MODEKEYR), RC, { 0 } };
@@ -108,10 +109,10 @@ static void p_lock(int a) {
 	SL("lock.flock-with", W(CTLR, FTER | FLOCK), RC, W(CTLR, FTPG), RC, KEYS(MODEKEYR), RC, W(CTLR, 0), RC);
 	SL("lock.obwre", KEYS(OBKEYR), RC, W(CTLR, PG), RC, W(CTLR, OBWRE), RC, KEYS(OBKEYR), RC, W(CTLR, OBWRE | LOCK), RC, KEYS(KEYR), RC, W(CTLR, 0));
 	unlock(); full(1); fresh(2); FR(CTLR) = FLOCK;
-	SC("flock.erase", AT(1), OP(FTER), RS, RC, BSY, RS, RC, W(CTLR, 0)); map(0, 3); E(); times_();
+	SC("flock.erase", AT(1), OP(FTER), RS, RC, BSY, RS, RC, W(CTLR, 0)); map(1, 2); E(); times_();
 	SC("flock.prog", W(CTLR, FTPG), W(CTLR, FTPG | BRST), BSY, DW(128, 0x1234), W(CTLR, FTPG | LOAD), BSY, AT(2), W(CTLR, FTPG | STRT), RS, RC, BSY, RS, W(CTLR, 0)); words(2); E(); times_();
 	FR(STATR) = 0x30; unlock(); full(1); FR(CTLR) = LOCK;
-	SC("locked.erase", AT(1), OP(FTER), RS, RC, BSY, RS, RC); map(0, 3); E();
+	SC("locked.erase", AT(1), OP(FTER), RS, RC, BSY, RS, RC); map(1, 2); E();
 }
 
 /* A6: STATR and CTLR in the accesses right behind STRT, then the first value with BSY = 0 and CTLR behind it */
@@ -176,9 +177,9 @@ static void p_busy(int a) {
 	if (a == 22) CASE("busy.fter-ftpg", START, T_(48000), W(CTLR, FTER | FTPG | EOPIE), RC, RS, BSY, RS, RC);
 	if (a == 23) CASE("busy.late0", START, T_(144000), W(CTLR, 0), RC, RS, T_(480000), RS, DR(64));
 	if (a == 24) CASE("busy.flock", START, T_(48000), W(CTLR, FTER | FLOCK), RC, RS, BSY, RS, RC);
-	if (a == 25) CASE("busy.per", AT(0), OP(PER), RS, RC, T_(160000), RS, RC, DR(1024), RS, RC);
-	if (a == 26) CASE("busy.per-clear", AT(0), OP(PER), T_(200000), W(CTLR, 0), RC, T_(2400000), RS, DR(1024), RS);
-	if (a == 27) CASE("busy.per-late", AT(0), OP(PER), T_(2000000), W(CTLR, 0), RC, DR(1024), RS);
+	if (a == 25) CASE("busy.per", AT(0), OP(PER), RS, RC, T_(160000), RS, RC, DR(64), RS, RC);
+	if (a == 26) CASE("busy.per-clear", AT(0), OP(PER), T_(200000), W(CTLR, 0), RC, T_(2400000), RS, DR(64), RS);
+	if (a == 27) CASE("busy.per-late", AT(0), OP(PER), T_(2000000), W(CTLR, 0), RC, DR(64), RS);
 }
 #define NBUSY 28
 
@@ -400,24 +401,28 @@ static void p_fetch(int a) {
 /* C7: a software reset `us` behind the start of the erase of page 0 */
 RAMFN static void chop(uint32_t c_, uint32_t cyc) { volatile uint32_t *cnt = &SysTick->CNT; uint32_t t = *cnt; FR(CTLR) = c_; while (*cnt - t < cyc) {} NVIC->CFGR = 0xbeef0080; while (1) {} }
 RAMFN static void choph(uint32_t a, uint32_t v, uint32_t cyc) { volatile uint32_t *cnt = &SysTick->CNT; uint32_t t = *cnt; *(volatile uint16_t *)a = (uint16_t)v; while (*cnt - t < cyc) {} NVIC->CFGR = 0xbeef0080; while (1) {} }
-static const uint16_t cuts[] = { 1, 50, 500, 1000, 1500, 2000, 2500 };
-static void p_cut(int a) { /* 0 to 6 erase, 7 to 10 program a half word; the next phase prints */
+static const uint16_t cuts[] = { 1, 5, 10, 20, 50, 100, 150, 200, 300, 500, 1000, 2000, 3000 };
+#define NCUT 13 /* erases; behind them the first four again with a half word */
+static void p_cut(int a) { /* the next phase prints */
 	if (a) {
 		int b = a - 1; unlock();
-		S(PROBE_NAME " val.cut."); S(b < 7 ? "erase." : "pg."); DS(b < 7 ? cuts[b] : cuts[b - 7]); HS(CAP->f[STATR / 4]); HS(CAP->f[CTLR / 4]); HS(CAP->f[ADDR / 4]); DS(CAP->cnt - K->out[0]); if (b < 7) words(0); else HS(CELL(1, b - 7)); E();
+		S(PROBE_NAME " val.cut."); S(b < NCUT ? "erase." : "pg."); DS(b < NCUT ? cuts[b] : cuts[b - NCUT]); HS(CAP->f[STATR / 4]); HS(CAP->f[CTLR / 4]); HS(CAP->f[ADDR / 4]); DS(CAP->cnt - K->out[0]); if (b < NCUT) words(0); else HS(CELL(1, b - NCUT)); E();
 	}
-	if (a == 11) { fresh(0); fresh(1); return; }
-	unlock(); full(0); if (a == 7) fresh(1);
+	if (a == NCUT + 4) { fresh(0); fresh(1); return; }
+	unlock(); full(0); if (a == NCUT) fresh(1);
 	if (!ob_ok() || (FR(STATR) & 0x4000)) die("cut");
-	FR(ADDR) = PAGE(0); FR(CTLR) = a < 7 ? FTER : PG; flush(); Delay_Ms(3); K->done = RETURNED;
+	FR(ADDR) = PAGE(0); FR(CTLR) = a < NCUT ? FTER : PG; flush(); Delay_Ms(3); K->done = RETURNED;
 	K->out[0] = SysTick->CNT;
-	if (a < 7) chop(FTER | STRT, 48u * cuts[a]); else choph(PAGE(1) + 4 * (uint32_t)(a - 7), 0x1234, 48u * cuts[a - 7]);
+	if (a < NCUT) chop(FTER | STRT, 48u * cuts[a]); else choph(PAGE(1) + 4 * (uint32_t)(a - NCUT), 0x1234, 48u * cuts[a - NCUT]);
 }
 
 #else
 // ------------------------------------------------------------------------------------------------ D1: the interrupt of the controller
 static void arm_(int max, int clear, int on) { FR(CTLR) = 0; FR(STATR) = 0x30; irq_n = 0; irq_statr = 0; irq_max = (uint32_t)max; irq_clear = (uint32_t)clear; NVIC->IPRR[0] = 1u << FLASH_IRQn; if (on) NVIC->IENR[0] = 1u << FLASH_IRQn; }
 #define IRQ(name, max, clear, ...) do { unlock(); full(0); arm_(max, clear, 1); SC(name, __VA_ARGS__, T_(100)); S("/ "); DS(irq_n); HS(irq_statr); HS(NVIC->IPR[0] >> FLASH_IRQn & 1); NVIC->IRER[0] = 1u << FLASH_IRQn; E(); } while (0)
+RAMFN static void hang_int(uint32_t c_) { volatile uint32_t *cnt = &SysTick->CNT; uint32_t t = *cnt; FR(CTLR) = c_; while (*cnt - t < 480000) {} }
+/* the same handler in the flash: it begins right behind the end of the operation */
+__attribute__((interrupt, used, noinline)) static void flash_isr(void) { irq_n++; irq_statr = FLASH->STATR; FLASH->STATR = 0x30; }
 static void p_int(int a) {
 	if (a == 0) IRQ("int.erase", 9, 1, AT(0), OP(FTER | EOPIE), RS, BSY, SPIN, RS);
 	if (a == 1) IRQ("int.level", 9, 0, AT(0), OP(FTER | EOPIE), BSY, SPIN, RS);
@@ -434,8 +439,11 @@ static void p_int(int a) {
 	/* the end of the operation wakes the core */
 	if (a == 10) { unlock(); full(0); arm_(9, 1, 1); FR(ADDR) = PAGE(0); FR(CTLR) = FTER | EOPIE; K->name = "int.wfi"; uint32_t o[4]; tim2_1ms(48000); NVIC_DisableIRQ(TIM2_IRQn); sleep_(FTER | EOPIE | STRT, o); NVIC->IRER[0] = 1u << FLASH_IRQn; TIM2->CTLR1 = 0; TIM2->DMAINTENR = 0; FR(CTLR) = 0; FR(STATR) = 0x30;
 	id("int.wfi"); DS(irq_n); HS(o[1]); E(); id("val.int.wfi"); DS(o[0]); DS(o[2]); E(); }
+	if (a == 11) { /* the vector in the SRAM names the handler in the flash while the program waits in the SRAM */
+		unlock(); full(0); arm_(9, 1, 1); vec_[18] = (uint32_t)flash_isr; K->name = "int.isr-flash"; FR(ADDR) = PAGE(0); FR(CTLR) = FTER | EOPIE; hang_int(FTER | EOPIE | STRT);
+		NVIC->IRER[0] = 1u << FLASH_IRQn; FR(CTLR) = 0; id("int.isr-flash"); DS(irq_n); HS(irq_statr); E(); }
 }
-#define NINT 11
+#define NINT 12
 
 // ------------------------------------------------------------------------------------------------ F: the boot loader area (P15 a: registers and the sum only; MODE = 1 lasts a few cycles)
 /* MODE = 1 from the SRAM with the interrupts off; is the mirror at 0 still the main flash? (the probe is linked there) */
@@ -509,7 +517,7 @@ static const phase_t ph[] = {
 #elif PART == 2
 	{ p_busy, NBUSY, 10 }, { p_prog, 1, 80 }, { p_mixed, NMIXED, 10 }, { p_fast, NFAST, 10 }, { p_map, NMAP, 10 }, { p_sum, 1, 0 },
 #elif PART == 3
-	{ p_time, 5, 80 }, { p_core, NCORE, 10 }, { p_read, NREAD, 10 }, { p_irq, 8, 10 }, { p_sleep, 8, 10 }, { p_fetch, 1, 80 }, { p_cut, 12, 0 }, { p_sum, 1, 0 },
+	{ p_time, 5, 80 }, { p_core, NCORE, 10 }, { p_read, NREAD, 10 }, { p_irq, 8, 10 }, { p_sleep, 8, 10 }, { p_fetch, 1, 80 }, { p_cut, NCUT + 5, 0 }, { p_sum, 1, 0 },
 #else
 	{ p_int, NINT, 10 }, { p_boot, 2, 0 },
 #endif
