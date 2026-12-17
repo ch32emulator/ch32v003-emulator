@@ -124,6 +124,21 @@ export class PinWatch implements SensitiveSource, Stateful {
     if (this.used > 0) this.plan();
   }
 
+  /** The clocks run again at `t` (the standby): what happened meanwhile was not seen, a level that is another one now is an edge. */
+  onClockRestart(t: number): void {
+    if (this.used === 0) return;
+    for (let i = 0; i < SLOTS; i++) {
+      const net = this.net(i);
+      if (net === null) continue;
+      this.scanNs[i] = t;
+      const level = this.ctx.nets.levelBefore(net, t);
+      if (level === this.level[i]) continue;
+      this.level[i] = level;
+      this.onEdge[i]?.(level, this.ctx.cpu.cycles, t);
+    }
+    this.plan();
+  }
+
   sensitiveInputs(): readonly SensitiveInput[] {
     if (this.used === 0) return NONE;
     const out: SensitiveInput[] = [];

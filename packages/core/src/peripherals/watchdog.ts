@@ -1,18 +1,30 @@
-// IWDG (TRM chapter 14) and WWDG (chapter 15); ZADANI.md §8.6, A-011.
+// IWDG (TRM chapter 4) and WWDG (TRM chapter 5) of the CH32V003; ZADANI.md §8.6, A-011. As measured on two chips 2026-12-17 (docs/PWR.md; lines of firmware/probe_pwr_a, PA, in
+// calibration/2026-12-17/). The CH32V00x has not been measured and keeps the former model (watchdog-v00x.ts).
 //
-// IWDG (APB1, 0x40003000): CTLR (key register) +0: 0x5555 opens the write access to PSCR and RLDR, 0xAAAA reloads the counter, 0xCCCC starts the watchdog; PSCR +4 (3 bits, divider
-// 4 · 2^PR, PR = 7 acts like 6: /256), RLDR +8 (12 bits), STATR +0xC (PVU 0, RVU 1: an update of PSCR / RLDR is under way, they clear after 3 LSI cycles). The clock is the LSI (`clock.lsiHz`,
-// nominal 128 kHz, TRM 3.2.3), independent of HCLK. The counter is not ticked: the expiry time is a point of board time `deadlineNs = reload time + (RLDR + 1) · 4 · 2^PR / LSI` and one event
-// of the chip scheduler resets the chip then (SYSRESET with the IWDGRSTF flag, A-027: SRAM survives). Because board time stands while the board is stopped (A-011) the watchdog stands with
-// it; a change of HCLK moves the event to the cycle of the same instant. The watchdog cannot be stopped once started (only a reset does).
+// IWDG (APB1, 0x40003000): CTLR (keys) +0: 0x5555 opens the write access to PSCR and RLDR, every other key closes it, 0xAAAA loads the counter, 0xCCCC starts the watchdog; PSCR +4 (3 bits,
+// divider 4 · 2^PR, PR = 7 acts like 6), RLDR +8 (12 bits), STATR +0xC (PVU 0, RVU 1). Everything behind the registers happens at rising edges of the LSI (`LsiSignal.count`), independent of
+// HCLK; `f` is the number of the last edge before the access:
+//  - a new PSCR or RLDR is in force at edge f + 2 and its flag in STATR falls then; with the LSI off it waits (PA iwdg.upd.*, iwdg.nolsi). RLDR reads its old value until then, PSCR the new one
+//    (PA iwdg.upd.twice). A new PSCR starts the prescaler anew, whatever its value (PA iwdg.live.4, .12 to .14);
+//  - 0xCCCC starts the prescaler at edge f + 1 and the counter with the value of the reset, 0xFFF, NOT with RLDR (PA iwdg.order.0 to .2, iwdg.live.0). Once more it does nothing, it does not
+//    feed (PA iwdg.live.7, .11);
+//  - 0xAAAA loads the counter at edge f + 3 (PA iwdg.late.*) with what RLDR holds then (PA iwdg.live.15 to .17), also before 0xCCCC (PA iwdg.order.3, iwdg.live.17); the prescaler runs on;
+//  - every turn of the prescaler takes one from the counter, the one that finds it 0 resets the chip: RLDR + 1 turns from a start with 0xAAAA before it (PA iwdg.period), between RLDR and
+//    RLDR + 1 turns behind a feed.
+// The counter is not ticked: the edge of the reset follows from the state and one event of the chip scheduler resets the chip then (SYSRESET with the IWDGRSTF flag, A-027: SRAM survives).
+// Because board time stands while the board is stopped (A-011) the watchdog stands with it. It cannot be stopped once started (only a reset does) and runs on in the standby (PB dog.*).
 //
-// WWDG (APB1, 0x40002C00): CTLR +0 (T[6:0] counter, WDGA 7), CFGR +4 (W[6:0] window, WDGTB[8:7], EWI 9), STATR +8 (EWIF 0). The counter decrements every 4096 · 2^WDGTB cycles of
-// PCLK1 (= HCLK) and is a function of the cycle counter (T at the cycle `base`); the chip is reset when T[6] falls (the counter goes from 0x40 to 0x3F) while WDGA is set, or when CTLR is
-// written with WDGA set while the counter is still above the window (T[6:0] > W: refreshed too early). The early wake-up interrupt (EWI, IRQ 16) is requested when the counter reaches 0x40.
+// WWDG (APB1, 0x40002C00): CTLR +0 (T[6:0] counter, WDGA 7), CFGR +4 (W[6:0] window, WDGTB[8:7], EWI 9), STATR +8 (EWIF 0). With WDGA = 0 the counter stands, against TRM 5.2.1 (PA
+// wwdg.dec.off, wwdg.stands). From the write that sets WDGA a prescaler of 15 bits counts HCLK to 4096 · 2^WDGTB and takes one from T; a write of T or WDGTB does not touch it, so the first step
+// behind a feed is a shorter one (PA wwdg.dec.*), and a WDGTB whose end has been passed goes round the 15 bits (PA wwdg.tb.*). Without RCC_APB1PCENR.WWDGEN everything stands (PA
+// wwdg.clock.*), writes are lost and a read returns what the last access found (PA wwdg.noclock). The chip is reset when T[6] falls, or when CTLR is written while T is above W (PA
+// wwdg.window, wwdg.cycle). EWIF is set by the step to 0x40 (not by a write of 0x40) whether EWI is set or not; EWI can only be set, and the interrupt 16 is a level (PA wwdg.ewi.*). WWDGRST in
+// RCC_APB1PRSTR switches a running watchdog off (PA wwdg.rst).
 import { BusStatus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
+import type { LsiSignal } from './lsi';
 import type { Pfic } from './pfic';
 import type { StateArchive } from '../snapshot/state';
 import type { PeriphDesc } from '../chips/chip';
@@ -20,59 +32,104 @@ import type { PeriphDesc } from '../chips/chip';
 const KEY_UNLOCK = 0x5555;
 const KEY_RELOAD = 0xaaaa;
 const KEY_START = 0xcccc;
+const RLDR_RESET = 0xfff;
+/** Edges of the LSI from the last one before the access: the new register, the load of the counter at the earliest. */
+const UPDATE_EDGES = 2;
+const LOAD_EDGES = 3;
+const NONE = -1;
 
 export class Iwdg extends Peripheral32 {
   readonly name: string;
   readonly base: number;
   readonly size: number;
   private pscr = 0;
-  private rldr = 0xfff;
-  private statr = 0;
+  private rldr = RLDR_RESET;
+  /** What is in force behind the LSI: the divider, the reload value. */
+  private div = 4;
+  private reload = RLDR_RESET;
+  /** Edges at which a new PSCR and RLDR come into force (NONE: no update under way). */
+  private pscrAt = NONE;
+  private rldrAt = NONE;
   private unlocked = false;
   private running = false;
-  private deadlineNs = Infinity;
-  private updAt = -1;
+  /** The turns of the prescaler end at edges `ref + k · div`; the counter behind edge `ref`. */
+  private ref = 0;
+  private counter = RLDR_RESET;
+  /** Edges at which the counter is loaded: the next one and the last one (several feeds can be on their way). */
+  private loadAt = NONE;
+  private loadLast = NONE;
   /** The watchdog starts (key 0xCCCC, or by hardware at a reset): the LSI is forced on (M14, TRM 3.3.5.3). */
   onStart: ((atReset: boolean) => void) | null = null;
 
   constructor(
     private readonly ctx: ChipContext,
     def: PeriphDesc,
-    /** Frequency of the LSI of the chip (`clock.lsiHz`). */
-    private readonly lsiHz: number,
+    private readonly lsi: LsiSignal,
   ) {
     super();
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
     ctx.sched.setHandler(EventKind.IWDG_EXPIRE, () => this.onExpire());
-    ctx.sched.setHandler(EventKind.IWDG_UPD, () => { this.statr = 0; });
-  }
-
-  /** Divider of the prescaler (TRM 14.4.2: PR = 7 behaves like 6). */
-  private divider(): number {
-    return 4 << Math.min(this.pscr & 7, 6);
-  }
-
-  /** Timeout of one full count in ns: (RLDR + 1) · divider / LSI. */
-  timeoutNs(): number {
-    return Math.round(((this.rldr + 1) * this.divider() * 1e9) / this.lsiHz);
+    ctx.sched.setHandler(EventKind.IWDG_UPD, () => { this.sync(this.next()); this.plan(); });
+    lsi.listeners.push(() => this.plan());
   }
 
   get active(): boolean {
     return this.running;
   }
 
-  private reload(): void {
-    this.deadlineNs = this.ctx.keyTimeNs() + this.timeoutNs();
-    this.plan();
+  /** The last edge before this access; behind a stopped LSI the first edge is lost (PA iwdg.order.0, .4, .8, iwdg.nolsi). */
+  private edge(): number {
+    return this.lsi.count(this.ctx.keyTimeNs()) + (this.lsi.running ? 0 : 1);
+  }
+
+  /** The next edge at which something written comes into force (Infinity: nothing is on its way). */
+  private next(): number {
+    let m = Infinity;
+    for (const x of [this.pscrAt, this.rldrAt, this.loadAt]) if (x !== NONE && x < m) m = x;
+    return m;
+  }
+
+  /** Bring the state to edge `e`: what comes into force at or before it and the turns of the prescaler that end at or before it. */
+  private sync(e: number): void {
+    for (let u = this.next(); u <= e; u = this.next()) {
+      if (u === this.pscrAt) {
+        this.advance(u); // a turn that ends with this edge still counts (PA iwdg.live.4)
+        this.pscrAt = NONE;
+        this.div = 4 << Math.min(this.pscr, 6);
+        this.ref = u; // the prescaler begins anew
+      } else this.advance(u - 1);
+      if (u === this.rldrAt) {
+        this.rldrAt = NONE;
+        this.reload = this.rldr;
+      }
+      if (u === this.loadAt) {
+        this.counter = this.reload;
+        this.loadAt = this.loadLast > u ? this.loadLast : NONE;
+      }
+    }
+    this.advance(e);
+  }
+
+  private advance(e: number): void {
+    if (!this.running || e < this.ref + this.div) return;
+    const turns = Math.floor((e - this.ref) / this.div);
+    this.ref += turns * this.div;
+    this.counter -= turns;
   }
 
   private plan(): void {
-    const s = this.ctx.sched;
-    s.cancel(EventKind.IWDG_EXPIRE);
-    if (!this.running || this.deadlineNs === Infinity) return;
-    s.schedule(this.ctx.time.firstCycleAtOrAfter(this.deadlineNs), EventKind.IWDG_EXPIRE);
+    const { sched, time, cpu } = this.ctx;
+    sched.cancel(EventKind.IWDG_EXPIRE);
+    sched.cancel(EventKind.IWDG_UPD);
+    if (!this.lsi.running) return;
+    const at = (e: number, kind: number): void => sched.schedule(Math.max(time.firstCycleAtOrAfter(this.lsi.timeOfEdge(e)), cpu.cycles), kind);
+    const u = this.next();
+    if (u !== Infinity) at(u, EventKind.IWDG_UPD);
+    if (!this.running) return;
+    const reset = this.ref + (this.counter + 1) * this.div;
+    if (reset < u) at(reset, EventKind.IWDG_EXPIRE);
   }
 
   onClockChange(): void {
@@ -87,8 +144,8 @@ export class Iwdg extends Peripheral32 {
   peek32(off: number): number {
     switch (off & ~3) {
       case 0x04: return this.pscr;
-      case 0x08: return this.rldr;
-      case 0x0c: return this.statr;
+      case 0x08: return this.rldrAt !== NONE ? this.reload : this.rldr;
+      case 0x0c: return (this.pscrAt !== NONE ? 1 : 0) | (this.rldrAt !== NONE ? 2 : 0);
       default: return 0;
     }
   }
@@ -97,51 +154,67 @@ export class Iwdg extends Peripheral32 {
     return this.peek32(off);
   }
 
+  override write8(off: number, value: number): void {
+    this.write32(off, Math.imul(value & 0xff, 0x0101));
+  }
+  override write16(off: number, value: number): void {
+    this.write32(off, value);
+  }
+
   write32(off: number, value: number): void {
     const v = value & 0xffff;
+    const f = this.edge();
+    if (this.lsi.running) this.sync(f);
     switch (off & ~3) {
       case 0x00:
-        if (v === KEY_UNLOCK) this.unlocked = true;
-        else if (v === KEY_RELOAD) { this.unlocked = false; if (this.running) this.reload(); }
-        else if (v === KEY_START) { this.unlocked = false; this.startNow(); }
-        else this.unlocked = false;
+        this.unlocked = v === KEY_UNLOCK;
+        if (v === KEY_RELOAD) {
+          this.loadLast = f + LOAD_EDGES;
+          if (this.loadAt === NONE) this.loadAt = this.loadLast;
+        } else if (v === KEY_START) this.startNow(f);
         break;
       case 0x04:
-        if (this.unlocked) { this.pscr = v & 7; this.update(1); }
+        if (!this.unlocked) return;
+        this.pscr = v & 7;
+        this.pscrAt = f + UPDATE_EDGES;
         break;
       case 0x08:
-        if (this.unlocked) { this.rldr = v & 0xfff; this.update(2); }
+        if (!this.unlocked) return;
+        this.rldr = v & 0xfff;
+        this.rldrAt = f + UPDATE_EDGES;
         break;
-      default: break;
+      default:
+        return;
     }
+    this.plan();
   }
 
   /** The watchdog runs from now on and cannot be stopped (only a reset does). */
-  private startNow(atReset = false): void {
+  private startNow(f: number, atReset = false): void {
+    if (this.running) return;
+    if (!atReset && this.loadAt === NONE && this.rldr !== RLDR_RESET) {
+      this.ctx.warn('W-IWDG-START', 'IWDG started with 0xCCCC but without 0xAAAA: the first period is 4096 counts, RLDR is loaded only by the key 0xAAAA; see docs/PWR.md');
+    }
     this.running = true;
+    this.ref = f + 1;
     this.onStart?.(atReset);
-    this.reload();
   }
 
   /** IWDG_SW = 0 in the option bytes: the watchdog starts by itself at the reset (TRM 16.5, M14). */
   startHardware(): void {
-    this.startNow(true);
-  }
-
-  /** PVU / RVU are set while the new value crosses into the LSI domain: 3 LSI cycles (TRM 14.4.4). */
-  private update(flag: number): void {
-    this.statr |= flag;
-    this.ctx.sched.cancel(EventKind.IWDG_UPD);
-    this.ctx.sched.schedule(this.ctx.cycleAfterNs(Math.round((3 * 1e9) / this.lsiHz)), EventKind.IWDG_UPD);
+    this.startNow(this.edge(), true);
+    this.plan();
   }
 
   reset(): void {
     this.pscr = 0;
-    this.rldr = 0xfff;
-    this.statr = 0;
+    this.rldr = this.reload = RLDR_RESET;
+    this.div = 4;
+    this.pscrAt = this.rldrAt = this.loadAt = this.loadLast = NONE;
     this.unlocked = false;
     this.running = false;
-    this.deadlineNs = Infinity;
+    this.ref = 0;
+    this.counter = RLDR_RESET;
     this.ctx.sched.cancel(EventKind.IWDG_EXPIRE);
     this.ctx.sched.cancel(EventKind.IWDG_UPD);
   }
@@ -149,24 +222,45 @@ export class Iwdg extends Peripheral32 {
   visitState(a: StateArchive): void {
     this.pscr = a.num('pscr', this.pscr);
     this.rldr = a.num('rldr', this.rldr);
-    this.statr = a.num('statr', this.statr);
-    this.deadlineNs = a.num('deadlineNs', this.deadlineNs);
-    this.updAt = a.num('updAt', this.updAt);
+    this.div = a.num('div', this.div);
+    this.reload = a.num('reload', this.reload);
+    this.pscrAt = a.num('pscrAt', this.pscrAt);
+    this.rldrAt = a.num('rldrAt', this.rldrAt);
     this.unlocked = a.bool('unlocked', this.unlocked);
     this.running = a.bool('running', this.running);
+    this.ref = a.num('ref', this.ref);
+    this.counter = a.num('counter', this.counter);
+    this.loadAt = a.num('loadAt', this.loadAt);
+    this.loadLast = a.num('loadLast', this.loadLast);
   }
 }
+
+const WDGA = 0x80;
+const EWI = 0x200;
+const EWIF = 1;
+/** The prescaler of the WWDG goes round at 2^15 (PA wwdg.tb.3-0). */
+const WWDG_PRESCALER = 0x8000;
+/** Cycles from the store, or from the step, until the chip is reset (PA wwdg.cycle): T[6] = 0 is seen one cycle later than a write outside the window. */
+const RESET_T6 = 2;
+const RESET_WINDOW = 2;
+
+const enum Step { COUNT = 0, RESET = 1 }
 
 export class Wwdg extends Peripheral32 {
   readonly name: string;
   readonly base: number;
   readonly size: number;
+  /** T[6:0] and WDGA; T is the counter at cycle `at`. */
   private ctlr = 0x7f;
   private cfgr = 0x7f;
   private statr = 0;
-  /** Cycle at which the counter had the value T (bits 6:0 of `ctlr`). */
-  private baseCycle = 0;
+  /** The prescaler had counted `pre` at cycle `at`. It runs while WDGA is set and the module has its clock. */
+  private at = 0;
+  private pre = 0;
+  private clocked = false;
   private irqHigh = 0;
+  /** What a read without WWDGEN returns: the value of the last access. */
+  private latch = 0x7f;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -177,63 +271,76 @@ export class Wwdg extends Peripheral32 {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
-    ctx.sched.setHandler(EventKind.WWDG_STEP, (cycle) => this.onStep(cycle));
+    ctx.sched.setHandler(EventKind.WWDG_STEP, (cycle, what) => this.onStep(cycle, what));
   }
 
-  /** Cycles per decrement of the counter: 4096 · 2^WDGTB (TRM 15.2). */
+  /** Cycles per decrement of the counter: 4096 · 2^WDGTB (TRM 5.2.1). */
   private stepCycles(): number {
     return 4096 << ((this.cfgr >>> 7) & 3);
   }
 
-  /** The counter T[6:0] at `cycle`. */
-  private counterAt(cycle: number): number {
-    const t = this.ctlr & 0x7f;
-    const dec = Math.floor((cycle - this.baseCycle) / this.stepCycles());
-    return Math.max(0, t - dec);
+  private counts(): boolean {
+    return this.clocked && (this.ctlr & WDGA) !== 0;
   }
 
-  private enabled(): boolean {
-    return (this.ctlr & 0x80) !== 0;
+  /** Cycles from `at` to the next decrement. */
+  private first(): number {
+    const step = this.stepCycles();
+    return this.pre < step ? step - this.pre : WWDG_PRESCALER - this.pre + step;
   }
 
-  /** Plan the next step: the early wake-up at T = 0x40 (EWI) and the reset at 0x3F. */
+  /** The counter T[6:0] at `cycle`; with `keep` the state moves there. */
+  private counterAt(cycle: number, keep = false): number {
+    let t = this.ctlr & 0x7f;
+    let pre = this.pre;
+    const n = cycle - this.at;
+    if (this.counts() && n > 0) {
+      const first = this.first();
+      if (n < first) pre = (pre + n) % WWDG_PRESCALER;
+      else {
+        const step = this.stepCycles();
+        t = (t - 1 - Math.floor((n - first) / step)) & 0x7f;
+        pre = (n - first) % step;
+      }
+    }
+    if (keep && n > 0) {
+      this.ctlr = (this.ctlr & WDGA) | t;
+      this.pre = pre;
+      this.at = cycle;
+    }
+    return t;
+  }
+
+  /** The next decrement that does something: to 0x40 (EWIF) or to 0x3F (reset). */
   private plan(): void {
     const s = this.ctx.sched;
-    s.cancel(EventKind.WWDG_STEP);
-    if (!this.enabled()) return;
+    s.cancel(EventKind.WWDG_STEP, Step.COUNT);
+    if (!this.counts()) return;
     const t = this.ctlr & 0x7f;
-    const step = this.stepCycles();
-    // the counter is T at baseCycle: it equals 0x40 after (T − 0x40) steps and 0x3F one step later
-    const toEwi = t > 0x40 ? (t - 0x40) * step : t === 0x40 ? 0 : -1;
-    const toReset = (t - 0x3f) * step;
-    const next = (this.cfgr & 0x200) !== 0 && toEwi > 0 ? toEwi : toReset;
-    if (t < 0x40) { s.schedule(this.ctx.cpu.cycles, EventKind.WWDG_STEP); return; } // the counter is already below 0x40: reset at once
-    s.schedule(this.baseCycle + next, EventKind.WWDG_STEP);
+    if (t < 0x40) return; // the reset is on its way
+    s.schedule(this.at + this.first() + Math.max(0, t - 0x41) * this.stepCycles(), EventKind.WWDG_STEP, Step.COUNT);
   }
 
-  onClockChange(): void {
-    // the counter counts cycles of HCLK: a change of the frequency does not change the plan in cycles
-  }
-
-  private onStep(cycle: number): void {
-    const t = this.counterAt(cycle);
-    if (t <= 0x3f) {
-      this.ctx.warn('W-WWDG', 'WWDG expired: the chip is reset (WWDGRSTF)');
+  private onStep(cycle: number, what: number): void {
+    if (what === Step.RESET) {
       this.ctx.requestReset('wwdg');
       return;
     }
-    if (t === 0x40 && (this.cfgr & 0x200) !== 0 && (this.statr & 1) === 0) {
-      this.statr |= 1; // EWIF
+    const t = this.counterAt(cycle, true);
+    if (t === 0x40) {
+      this.statr |= EWIF;
       this.updateIrq();
-      // the reset follows one step later
-      this.ctx.sched.schedule(cycle + this.stepCycles(), EventKind.WWDG_STEP);
-      return;
-    }
-    this.plan();
+      this.plan();
+    } else if (t < 0x40) this.expire('WWDG expired: the chip is reset (WWDGRSTF)', cycle + RESET_T6);
+  }
+
+  private expire(why: string, cycle: number): void {
+    this.ctx.warn('W-WWDG', why);
+    this.ctx.sched.schedule(cycle, EventKind.WWDG_STEP, Step.RESET);
   }
 
   private updateIrq(): void {
-    const h = (this.statr & 1) !== 0 && (this.cfgr & 0x200) !== 0 ? 1 : 0;
+    const h = (this.statr & EWIF) !== 0 && (this.cfgr & EWI) !== 0 ? 1 : 0;
     if (h === 1 && this.irqHigh === 0) this.pfic.setPending(this.def.irq['GLOBAL']!);
     this.irqHigh = h;
   }
@@ -244,15 +351,26 @@ export class Wwdg extends Peripheral32 {
     this.updateIrq();
   }
 
-  private checkClock(): void {
-    if (this.ctx.clockOn(this.def)) return;
-    this.ctx.warn('W-CLK', 'WWDG accessed while its clock is disabled (RCC_APB1PCENR.WWDGEN)');
+  /** WWDGEN was written: without the clock the counter and its prescaler stand. */
+  onClockGate(): void {
+    const on = this.ctx.clockOn(this.def);
+    if (on === this.clocked) return;
+    this.counterAt(this.ctx.cpu.cycles, true);
+    this.at = this.ctx.cpu.cycles;
+    this.clocked = on;
+    this.plan();
+  }
+
+  private checkClock(): boolean {
+    if (this.clocked) return true;
+    this.ctx.warn('W-CLK', 'WWDG accessed while its clock is disabled (RCC_APB1PCENR.WWDGEN): a write is lost');
     if (this.ctx.strict) this.ctx.bus.status = BusStatus.FAULT;
+    return false;
   }
 
   peek32(off: number): number {
     switch (off & ~3) {
-      case 0x00: return (this.ctlr & 0x80) | this.counterAt(this.ctx.cpu.cycles);
+      case 0x00: return (this.ctlr & WDGA) | this.counterAt(this.ctx.cpu.cycles);
       case 0x04: return this.cfgr;
       case 0x08: return this.statr;
       default: return 0;
@@ -260,48 +378,61 @@ export class Wwdg extends Peripheral32 {
   }
 
   read32(off: number): number {
-    this.checkClock();
-    return this.peek32(off);
+    if (this.checkClock()) this.latch = this.peek32(off);
+    return this.latch;
+  }
+
+  override write8(off: number, value: number): void {
+    this.write32(off, Math.imul(value & 0xff, 0x01010101));
+  }
+  override write16(off: number, value: number): void {
+    this.write32(off, Math.imul(value & 0xffff, 0x00010001));
   }
 
   write32(off: number, value: number): void {
-    this.checkClock();
+    if (!this.checkClock()) return;
     const v = value >>> 0;
-    const cycle = this.ctx.cpu.cycles;
+    const { cycles } = this.ctx.cpu;
     switch (off & ~3) {
       case 0x00: {
-        const wasOn = this.enabled();
-        const on = wasOn || (v & 0x80) !== 0; // WDGA can be set by software, cleared only by a reset
-        // a refresh while the counter is above the window is an error (TRM 15.2: reset), with WDGA set
-        if (on && wasOn && this.counterAt(cycle) > (this.cfgr & 0x7f)) {
-          this.ctx.warn('W-WWDG', 'WWDG refreshed while the counter is above the window: the chip is reset (WWDGRSTF)');
-          this.ctx.requestReset('wwdg');
-          return;
+        const wasOn = (this.ctlr & WDGA) !== 0;
+        const t = this.counterAt(cycles + 1, true);
+        if (!wasOn) {
+          this.at = cycles + 1; // the prescaler starts with WDGA, one cycle behind the store
+          this.pre = 0;
         }
-        this.ctlr = (on ? 0x80 : 0) | (v & 0x7f);
-        this.baseCycle = cycle;
+        // WDGA can be set by software, cleared only by a reset; the write that sets it has no window
+        const on = wasOn || (v & WDGA) !== 0;
+        this.ctlr = (on ? WDGA : 0) | (v & 0x7f);
+        if (wasOn && t > (this.cfgr & 0x7f)) this.expire('WWDG refreshed while the counter is above the window: the chip is reset (WWDGRSTF)', cycles + RESET_WINDOW);
+        else if (on && (v & 0x40) === 0) this.expire('WWDG: CTLR written with T[6] = 0: the chip is reset (WWDGRSTF)', cycles + 1 + RESET_T6);
         this.plan();
         break;
       }
       case 0x04:
-        this.cfgr = v & 0x3ff;
+        this.counterAt(cycles + 1, true);
+        this.cfgr = (v & 0x3ff) | (this.cfgr & EWI);
         this.updateIrq();
         this.plan();
         break;
       case 0x08:
-        this.statr &= v | ~1; // EWIF clears by writing 0
+        this.statr &= v; // EWIF clears by writing 0
         this.updateIrq();
         break;
       default: break;
     }
+    this.latch = this.peek32(off);
   }
 
   reset(): void {
     this.ctlr = 0x7f;
     this.cfgr = 0x7f;
     this.statr = 0;
-    this.baseCycle = this.ctx.cpu.cycles;
+    this.at = this.ctx.cpu.cycles;
+    this.pre = 0;
+    this.clocked = this.ctx.clockOn(this.def);
     this.irqHigh = 0;
+    this.latch = 0x7f;
     this.ctx.sched.cancel(EventKind.WWDG_STEP);
   }
 
@@ -309,7 +440,10 @@ export class Wwdg extends Peripheral32 {
     this.ctlr = a.num('ctlr', this.ctlr);
     this.cfgr = a.num('cfgr', this.cfgr);
     this.statr = a.num('statr', this.statr);
-    this.baseCycle = a.num('baseCycle', this.baseCycle);
+    this.at = a.num('at', this.at);
+    this.pre = a.num('pre', this.pre);
+    this.clocked = a.bool('clocked', this.clocked);
     this.irqHigh = a.u8('irqHigh', this.irqHigh);
+    this.latch = a.num('latch', this.latch);
   }
 }

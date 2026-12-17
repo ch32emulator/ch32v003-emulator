@@ -132,4 +132,6 @@ export const EventKind = {
   RCC_STOP: 41,
   /** FLASH of the CH32V003: the array can be read again, a moment behind the end of an operation (docs/FLASH.md). */
   FLASH_READY: 42,
+  /** PWR of the CH32V003: the clocks stop a moment after the core fell asleep (the standby, docs/PWR.md). */
+  PWR_STANDBY: 43,
 } as const;

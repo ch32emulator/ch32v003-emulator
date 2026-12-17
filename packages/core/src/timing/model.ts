@@ -24,6 +24,8 @@ export interface WakeGrid {
   readonly first: number;
   readonly period: number;
   readonly start: number;
+  /** HSI cycles from the request to the running core when the chip is in the standby (0: a core without the parameter). */
+  readonly standby: number;
 }
 
 export interface TimingModel extends Stateful {
@@ -263,7 +265,7 @@ export class CalibratedTimingModel implements TimingModel {
     this.irqWakeCycles = v.value('irq.wake');
     this.irqPendDelay = v.value('irq.pend.delay');
     this.sramEnterCycles = v.value('fetch.sram.enter');
-    this.wakeGrid = { hang: v.value('wake.hang'), near: v.value('wake.near'), nearStart: v.value('wake.near.start'), first: v.value('wake.first'), period: v.value('wake.period'), start: v.value('wake.start') };
+    this.wakeGrid = { hang: v.value('wake.hang'), near: v.value('wake.near'), nearStart: v.value('wake.near.start'), first: v.value('wake.first'), period: v.value('wake.period'), start: v.value('wake.start'), standby: table.header.core === 'V2A' ? v.value('wake.standby') : 0 };
     if (this.wakeGrid.period < 1) throw new Error('wake.period must be at least 1');
     this.extiSyncCycles = v.value('sync.exti');
     this.dmaTransferCycles = v.value('dma.transfer');

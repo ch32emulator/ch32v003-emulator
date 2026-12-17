@@ -162,10 +162,12 @@ export class Cpu {
   hangHook: (() => void) | null = null;
   /**
    * The PWR peripheral calls this when the core goes to sleep (`wfi`, sleep on exit): SLEEPDEEP with PDDS is standby (M14, TRM 2.3.3).
-   * It sets `standby` when the core really enters it.
+   * CH32V00x: it sets `standby` when the core really enters it. CH32V003: the core sleeps as usual, the clocks stop later (`Machine.stopClocks`).
    */
   sleepHook: (() => void) | null = null;
-  /** The core is in standby: only the sources of `standbyWake` (EXTI event / interrupt, AWU) wake it, not pending interrupts of other peripherals. */
+  /** The clocks of the chip stand (the standby of the CH32V003, `Machine.stopClocks`): nothing wakes the core before they run again. */
+  noClock = false;
+  /** CH32V00x: the core is in standby: only the sources of `standbyWake` (EXTI event / interrupt, AWU) wake it, not pending interrupts of other peripherals. */
   standby = false;
   standbyWake = false;
   /**
@@ -350,6 +352,7 @@ export class Cpu {
         this.sched.runDue(this.cycles < this.eventLimit ? this.cycles : this.eventLimit - 1);
         // an event of a peripheral samples a net whose other drivers are behind: the chip waits (§6.4 pravidlo 1)
         if (this.sched.blocked) return StopReason.NEED_SYNC;
+        if (this.runLimit !== limit) continue; // an event gave the cycles another meaning (HCLK, the clocks of a standby)
       }
       if (this.state === CpuState.SLEEP) {
         // the standby has a wake-up of its own (`standbyWake`), it does not follow the moments of the sleep
@@ -395,7 +398,7 @@ export class Cpu {
    * register. SEVONPEND turns a new pending interrupt into an event, so it helps a WFE only.
    */
   private wakeRequest(): boolean {
-    if (this.hung) return false;
+    if (this.hung || this.noClock) return false;
     return (this.irqPending && this.mie !== 0) || (this.eventLatch && this.sleepWfe);
   }
 

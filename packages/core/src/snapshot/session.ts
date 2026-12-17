@@ -6,7 +6,7 @@
 // This module is the format: types, validation, errors. The board builds and applies it (`Board.exportSession`, `Board.importSession`).
 
 export const SESSION_FORMAT = 'ch32v003-session';
-export const SESSION_FORMAT_VERSION = 13;
+export const SESSION_FORMAT_VERSION = 14;
 
 /** A session cannot be used: a wrong file, another version, other firmware or another timing table than the recording had. */
 export class SessionError extends Error {

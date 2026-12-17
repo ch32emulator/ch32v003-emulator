@@ -1139,10 +1139,34 @@ export class Tim extends Peripheral32 implements SensitiveSource {
       this.dropEdges(i);
       this.inLevel[i] = this.fOut[i] = this.signal(i);
     }
-    const cycle = ctx.time.firstCycleAtOrAfter(t);
-    for (const i of moved) if (i > 0 && this.needed(i)) this.feed(i, cycle, this.rawLevel[i]!);
-    if ((fresh & 1) === 0 && moved.some((i) => i < (this.xor ? 3 : 1)) && this.needed(0) && this.signal(0) !== was) this.feed(0, cycle, this.signal(0));
+    this.feedMoved(moved, t, (fresh & 1) === 0, was);
     this.plan();
+  }
+
+  /** The raw levels of the inputs `moved` are other ones from board time `t` on without an edge in the history of a net. `was`: the signal of TI1 before. */
+  private feedMoved(moved: readonly number[], t: number, ti1: boolean, was: number): void {
+    const cycle = this.ctx.time.firstCycleAtOrAfter(t);
+    for (const i of moved) if (i > 0 && this.needed(i)) this.feed(i, cycle, this.rawLevel[i]!);
+    if (ti1 && moved.some((i) => i < (this.xor ? 3 : 1)) && this.needed(0) && this.signal(0) !== was) this.feed(0, cycle, this.signal(0));
+  }
+
+  /** The clocks run again at `t` (the standby): what happened meanwhile was not seen, a level that is another one now is an edge. */
+  onClockRestart(t: number): void {
+    if (!this.anyWatched()) return;
+    const was = this.signal(0);
+    const moved: number[] = [];
+    for (let i = 0; i < INPUTS; i++) {
+      const net = this.netOf(i);
+      if (net === null) continue;
+      this.inScan[i] = t;
+      const level = this.ctx.nets.levelBefore(net, t);
+      if (level === this.rawLevel[i]) continue;
+      this.rawLevel[i] = level;
+      moved.push(i);
+    }
+    this.feedMoved(moved, t, true, was);
+    this.plan();
+    this.replan();
   }
 
   /** Forget the edges of `input` on their way through the filter and the synchronizer. */

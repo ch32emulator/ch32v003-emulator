@@ -139,8 +139,9 @@ describe('rule nowatchdogreset (M14)', () => {
     // the program waits 99 ms by its HSI, the watchdog times out after 3200 · 4 cycles of the LSI (100 ms at 128 kHz; P11 a: the LSI is drawn as well): what is left in ms
     const margin = (seed: number): number => 12_800_000 / drawLsiHz(seed, 0) - (99 * 24_000_000) / drawHsiHz(seed, 0, 'room', 24_000_000);
     const failing = res.filter((o) => !o.ok).map((o) => o.seed);
-    const expectedFail = seeds.filter((s) => margin(s) < -0.02); // (a few µs of the loop aside)
-    const expectedPass = seeds.filter((s) => margin(s) > 0.02);
+    // (aside: a few µs of the loop, the 3 edges of the LSI until a feed is in force and the part of a turn of the prescaler behind it, docs/PWR.md: up to 0.06 ms)
+    const expectedFail = seeds.filter((s) => margin(s) < -0.02);
+    const expectedPass = seeds.filter((s) => margin(s) > 0.07);
     expect(expectedFail.length).toBeGreaterThan(20);
     expect(expectedPass.length).toBeGreaterThan(40);
     expect(expectedFail.length + expectedPass.length).toBeGreaterThan(95);

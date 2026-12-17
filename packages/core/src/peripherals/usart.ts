@@ -640,6 +640,17 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.ctsScanNs = upTo;
   }
 
+  /** The clocks run again at `t` (the standby). The receiver samples the line at its ticks, which went on from where they stood; CTS is another edge when its level is another one now. */
+  onClockRestart(t: number): void {
+    if (this.ctsNetId >= 0) {
+      const level = this.ctx.nets.levelBefore(this.ctsNet()!, t);
+      this.ctsScanNs = t;
+      if (level !== this.ctsLevel) this.ctx.sched.schedule(this.ctx.cpu.cycles + SYNC, this.k.rxFlag, FlagEv.SET, CTS);
+      this.ctsLevel = level;
+    }
+    this.plan();
+  }
+
   // --------------------------------------------------------------- receiver
 
   private rxActive(): boolean {

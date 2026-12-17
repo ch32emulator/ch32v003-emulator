@@ -1168,12 +1168,12 @@ export class Board {
 
   private takeCheckpoint(): void {
     this.checkpoints.push(this.captureBoard());
-    this.chips.forEach((c, i) => (this.checkpointCycles[i] = c.cpu.cycles));
+    this.checkpointNs = this.time;
   }
 
-  /** Cycle counters of the chips at the last checkpoint taken or restored. */
-  private readonly checkpointCycles: number[] = [];
-  private readonly asleepSinceCheckpoint = (): boolean => this.chips.every((c, i) => c.cpu.state === CpuState.SLEEP && c.cpu.sleepSince < this.checkpointCycles[i]!);
+  /** Board time of the last checkpoint taken or restored (the cycles of a chip are counted back behind a standby). */
+  private checkpointNs = 0;
+  private readonly asleepSinceCheckpoint = (): boolean => this.chips.every((c) => c.cpu.state === CpuState.SLEEP && c.time.timeOf(c.cpu.sleepSince) < this.checkpointNs);
 
   /**
    * A checkpoint outside the list a little before the cut where the reverse debugging works now: consecutive reverse steps (a line step
@@ -1290,7 +1290,7 @@ export class Board {
     this.time = t;
     this.cut = cp.cut;
     this.journalPos = cp.journalLen;
-    this.chips.forEach((c, i) => (this.checkpointCycles[i] = c.cpu.cycles));
+    this.checkpointNs = this.time;
   }
 
   // ----------------------------------------------------------------- inputs

@@ -22,7 +22,7 @@ const watch = [
  * in the middle of a batch, and the clock stops while they are at work.
  */
 const programA = [
-  ...put(IWDG, [[0, 0x5555], [8, 24], [0, 0xcccc]]),
+  ...put(IWDG, [[0, 0x5555], [8, 24], [0, 0xaaaa], [0, 0xcccc]]),
   ...put(RCC, [[0x18, (1 << 5) | (1 << 4) | 1], [0x1c, 1]]),
   ...watch,
   ...put(RCC, [[0, 0x01000083], [4, (5 << 24) | 2]]),

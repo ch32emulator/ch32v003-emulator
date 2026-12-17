@@ -127,6 +127,7 @@ describe('RCC (ZADANI.md §8.1, TRM chapter 3)', () => {
     expect(m.rcc.stopped).toBe(false);
     w32(m, 0x4000_3000, 0x5555);
     w32(m, 0x4000_3008, 99); // 100 · 4 / 128 kHz = 3.1 ms
+    w32(m, 0x4000_3000, 0xaaaa);
     w32(m, 0x4000_3000, 0xcccc);
     w32(m, RCC + 0x10, 1 << 28);
     m.runUntilNs(m.timeNs + 10_000);

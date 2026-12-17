@@ -107,7 +107,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
   private dOn = 0;
   private scanNs = 0;
   private sck = 0;
-  private nss = 1;
+  private nss: 0 | 1 = 1;
   private sel = false;
   private sEdge = 0;
   private sTx = 0;
@@ -428,26 +428,39 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     const keys: Array<[number, number, number]> = [];
     for (const n of this.watched()) ctx.nets.forEachChange(n, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-    for (const [t, i, s] of keys) {
-      const c = (ctx.nets.read(sck, t, i, s + 1) & 1) as 0 | 1;
-      const n = soft ? this.nss : ((ctx.nets.read(nss, t, i, s + 1) & 1) as 0 | 1);
-      if (n !== this.nss) {
-        this.nss = n;
-        if (n === 0 && !this.sel) {
-          this.sel = true;
-          this.select(t);
-        } else if (n === 1 && this.sel) {
-          this.sel = false;
-          this.sEdge = 0;
-          this.act(t, K.MISO_BIT, 255);
-        }
-      }
-      if (c !== this.sck) {
-        this.sck = c;
-        if (this.sel) this.slaveEdge(t, i, s);
+    for (const [t, i, s] of keys) this.lines(t, i, s, (ctx.nets.read(sck, t, i, s + 1) & 1) as 0 | 1, soft ? this.nss : ((ctx.nets.read(nss, t, i, s + 1) & 1) as 0 | 1));
+    this.scanNs = toNs;
+  }
+
+  /** SCK and NSS have the levels `c` and `n` behind the key (t, i, s). */
+  private lines(t: number, i: number, s: number, c: 0 | 1, n: 0 | 1): void {
+    if (n !== this.nss) {
+      this.nss = n;
+      if (n === 0 && !this.sel) {
+        this.sel = true;
+        this.select(t);
+      } else if (n === 1 && this.sel) {
+        this.sel = false;
+        this.sEdge = 0;
+        this.act(t, K.MISO_BIT, 255);
       }
     }
-    this.scanNs = toNs;
+    if (c !== this.sck) {
+      this.sck = c;
+      if (this.sel) this.slaveEdge(t, i, s);
+    }
+  }
+
+  /** The clocks run again at `t` (the standby): what happened meanwhile was not seen, a level that is another one now is an edge. */
+  onClockRestart(t: number): void {
+    if (this.dOn === 0) return;
+    const { nets } = this.ctx;
+    if (this.dFresh) this.advance(t, false);
+    else {
+      this.scanNs = t;
+      this.lines(t, -1, -1, nets.levelBefore(this.net(SCK), t), (this.ctlr1 & SSM) !== 0 ? this.nss : nets.levelBefore(this.net(NSS), t));
+    }
+    this.plan();
   }
 
   private act(t: number, kind: number, arg: number): void {
@@ -784,7 +797,7 @@ export class Spi extends Peripheral32 implements SensitiveSource {
     this.sRx = a.num('sRx', this.sRx);
     this.dOn = a.i8('dOn', this.dOn);
     this.sck = a.i8('sck', this.sck);
-    this.nss = a.i8('nss', this.nss);
+    this.nss = a.i8('nss', this.nss) as 0 | 1;
     this.sEdge = a.i8('sEdge', this.sEdge);
     this.sBits = a.i8('sBits', this.sBits);
     this.sel = a.bool('sel', this.sel);

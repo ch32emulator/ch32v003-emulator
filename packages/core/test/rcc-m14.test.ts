@@ -278,6 +278,7 @@ describe('the frequency of the LSI of a chip (clock.lsiHz, P11 a)', () => {
       // the auto-wakeup: 64 counts of the LSI / 2 make an edge of EXTI line 9
       c.w(0x40010400, 1 << 9);
       c.w(0x40010408, 1 << 9);
+      c.w(RCC + 0x1c, 1 << 28); // PWREN
       c.w(0x4000700c, 63);
       c.w(0x40007010, 2);
       c.w(0x40007008, 2);
@@ -288,20 +289,21 @@ describe('the frequency of the LSI of a chip (clock.lsiHz, P11 a)', () => {
       c.w(0x40012c20, 1);
       c.w(0x40012c08, 0x57);
       c.w(0x40012c00, 1);
-      const awuNs = (128 * 1e9) / lsiHz;
+      const awuNs = (128 * 1e9) / lsiHz; // from the next edge of the LSI on
       c.run(awuNs - 5 * US);
       expect(c.pk(0x40010414)).toBe(0);
-      c.run(10 * US);
+      c.run(5 * US + 1e9 / lsiHz + 1000);
       expect(c.pk(0x40010414)).toBe(1 << 9);
-      c.run(10 * MS - awuNs - 5 * US);
+      c.run(10 * MS - awuNs - 1e9 / lsiHz - 1000);
       expect(Math.abs(c.pk(0x40012c24) - lsiHz / 100)).toBeLessThanOrEqual(1);
       // the watchdog: 250 · 4 cycles
       c.w(0x40003000, 0x5555);
       c.w(0x40003008, 249);
+      c.w(0x40003000, 0xaaaa);
       c.w(0x40003000, 0xcccc);
       c.run((1000 * 1e9) / lsiHz - 10 * US);
       expect(c.m.resetCounts['watchdog']).toBe(0);
-      c.run(20 * US);
+      c.run(10 * US + 3e9 / lsiHz);
       expect(c.m.resetCounts['watchdog']).toBe(1);
     }
   });

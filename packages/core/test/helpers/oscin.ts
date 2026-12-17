@@ -15,11 +15,11 @@ export function oscIn(m: Machine): number {
   return Math.round(m.rcc.hclkHz() / (((r(TIM1 + 0x28) & 0xffff) + 1) * ((r(TIM1 + 0x2c) & 0xffff) + 1)));
 }
 
-/** Run the board to `ns`; while the pin or the HSE is in use the bench looks each microsecond, otherwise each 50 µs. */
+/** Run the board to `ns`; while the pin or the HSE is in use the bench looks each microsecond, otherwise each 50 µs, and each 5 ms while the chip stands. */
 export function runWithOscIn(board: Board, m: Machine, ns: number): string {
   while (board.timeNs < ns) {
     const busy = !m.rcc.stopped && ((m.bus.peek(RCC, 4) & (1 << 16)) !== 0 || oscIn(m) !== 0);
-    const r = board.runUntilTime(Math.min(ns, board.timeNs + (busy ? 1000 : 50_000)));
+    const r = board.runUntilTime(Math.min(ns, board.timeNs + (busy ? 1000 : m.rcc.stopped ? 5_000_000 : 50_000)));
     if (r.reason !== 'batch') return r.reason;
     m.rcc.setHseInput(oscIn(m));
   }

@@ -34,9 +34,19 @@ describe('examples/standby_autowake (auto-wakeup, standby)', () => {
 });
 
 describe('examples/standby_btn (wake-up by an EXTI event)', () => {
-  it('a falling edge on PD2 wakes the chip; the 5 ms delay after the wake-up is part of the program', () => {
+  it('the original writes PWR_CTLR without RCC_APB1PCENR.PWREN: PDDS is lost and the chip is reset at every wfe, also without a button (measured, PWRPROBE half.4)', () => {
+    const b = one('standby_btn_fast.elf');
+    b.board.runUntilTime(50 * MS);
+    expect(wakes(b.text('A'))).toBe(0);
+    expect(b.text('A').split('low power example').length - 1).toBeGreaterThan(4);
+    expect(b.board.chip('A').resetCounts['lowpower']).toBeGreaterThan(4);
+    const ids = b.board.warnings().map((w) => w.id);
+    for (const id of ['W-CLK', 'W-PWR-RESET']) expect(ids).toContain(id);
+  }, 120_000);
+
+  it('with the clock of the PWR on a falling edge on PD2 wakes the chip; the 5 ms delay after the wake-up is part of the program', () => {
     const gen = { id: 'g', type: 'generator', waveform: { kind: 'edges', initial: 1, edges: [{ tNs: 60 * MS, level: 0 }, { tNs: 61 * MS, level: 1 }, { tNs: 90 * MS, level: 0 }, { tNs: 91 * MS, level: 1 }] } };
-    const b = one('standby_btn_fast.elf', [{ id: 'BTN', pins: ['A.PD2', 'g.out'] }], { components: [gen] });
+    const b = one('standby_btn_clock.elf', [{ id: 'BTN', pins: ['A.PD2', 'g.out'] }], { components: [gen] });
     b.board.runUntilTime(50 * MS);
     expect(wakes(b.text('A'))).toBe(0); // asleep (standby): nothing happens without an edge
     b.board.runUntilTime(80 * MS);
@@ -46,7 +56,7 @@ describe('examples/standby_btn (wake-up by an EXTI event)', () => {
   }, 120_000);
 
   it('another chip as the button (multi/pin_pulser): the sleeping chip wakes at every falling edge; causal = lockstep for any batch length and with variations', () => {
-    const mk = (cfg: Partial<BoardConfig>): MultiBoard => multiBoard([{ id: 'A', elf: 'standby_btn_fast.elf' }, { id: 'B', elf: 'pin_pulser.elf' }], [{ id: 'BTN', pins: ['A.PD2', 'B.PD2'] }], cfg);
+    const mk = (cfg: Partial<BoardConfig>): MultiBoard => multiBoard([{ id: 'A', elf: 'standby_btn_clock.elf' }, { id: 'B', elf: 'pin_pulser.elf' }], [{ id: 'BTN', pins: ['A.PD2', 'B.PD2'] }], cfg);
     const l = mk({ scheduler: 'lockstep' });
     l.board.runUntilTime(55 * MS);
     expect(wakes(l.text('A'))).toBe(2); // falling edges at ≈ 22 and 44 ms (the first one comes after A has settled into standby)

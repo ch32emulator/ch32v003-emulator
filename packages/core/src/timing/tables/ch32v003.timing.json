@@ -1,9 +1,9 @@
 {
   "formatVersion": 2,
   "header": {
-    "version": "1.0.0",
-    "date": "2026-12-13",
-    "origin": "measured on two CH32V003F4P6 (2026-12-12, calibration/2026-12-12/, four logs, the same numbers on both pieces) with the model extension J1-J5 approved by the requester on 2026-12-13 (docs/ANALYZA-Q024.md, docs/TIMING.md); parameters without a measurement keep their source (estimate / published)",
+    "version": "1.1.0",
+    "date": "2026-12-17",
+    "origin": "measured on two CH32V003F4P6 (2026-12-12, calibration/2026-12-12/, four logs, the same numbers on both pieces) with the model extension J1-J5 approved by the requester on 2026-12-13 (docs/ANALYZA-Q024.md, docs/TIMING.md); wake.standby added from the measurement of 2026-12-17 (docs/PWR.md, approved by the requester as P18 a); parameters without a measurement keep their source (estimate / published)",
     "chipUid": null,
     "calibrationFirmware": "1.0.2, 2.1.0, 3.0.0",
     "protocols": 4,
@@ -391,6 +391,13 @@
       "source": "measured",
       "ref": "shortest latency (the request just in time) at 48, 24, 8 and 3 MHz, the part that does not follow HCLK; firmware/wake_edge on a CH32V003F4P6, calibration/2026-12-12/wake_edge-db0dabcd.log (docs/PROGRAMATOR.md, A-037)",
       "tolerance": 2
+    },
+    {
+      "id": "wake.standby",
+      "value": 5930,
+      "source": "measured",
+      "ref": "from the event of the AWU to the first instruction behind the wfe, the part that does not follow HCLK: the same at 48, 24 and 8 MHz, from flash and SRAM, after 0.3 to 9 ms of standby, with and without the debug module; firmware/probe_pwr_b on two CH32V003F4P6, calibration/2026-12-17/probe-pwr-b-*.log, val.wake.* (docs/PWR.md, P18 a)",
+      "tolerance": 20
     },
     {
       "id": "sync.exti",

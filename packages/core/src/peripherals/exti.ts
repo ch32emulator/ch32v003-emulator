@@ -69,6 +69,8 @@ export class Exti extends Peripheral32 implements SensitiveSource {
   /** Port by its code in AFIO_EXTICR (a code without a port is reserved). */
   private readonly portOfCode: ReadonlyMap<number, PortName>;
   private readonly v00x: boolean;
+  /** A flag (or only an event) came: it starts the clocks of a CH32V003 in standby (set by `Pwr`). */
+  wake: ((flag: boolean) => void) | null = null;
   /** Net of every line for every port code, `8 * code + line` (the schedulers ask for it all the time). */
   private readonly netOfLine: ReadonlyArray<Net | null>;
 
@@ -259,14 +261,21 @@ export class Exti extends Peripheral32 implements SensitiveSource {
     const bit = 1 << line;
     // a clear that came behind the edge took the flag with it (PB window.clear)
     const cleared = !this.v00x && this.clearAt[line]! >= 0 && cycle <= this.clearAt[line]! + this.ctx.cpu.getTimingModel().extiSyncCycles;
-    if (((this.intenr & bit) !== 0 || (how & ENABLED) !== 0) && !cleared) {
+    const flag = ((this.intenr & bit) !== 0 || (how & ENABLED) !== 0) && !cleared;
+    if (this.wake !== null && (flag || ((how & EVENT) !== 0 && (this.evenr & bit) !== 0))) this.wake(flag); // first: the cycles of the chip may be counted back
+    if (flag) {
       this.intfr |= bit;
       this.updateIrq();
     }
     if ((how & EVENT) === 0) return;
     if ((this.evenr & bit) !== 0) this.pfic.signalEvent();
-    // an enabled interrupt or event line wakes the standby (TRM 2.3.3): pending interrupts of other peripherals do not
+    // CH32V00x: an enabled interrupt or event line wakes the standby (TRM 2.3.3), pending interrupts of other peripherals do not
     if (((this.intenr | this.evenr) & bit) !== 0 && this.ctx.cpu.standby) this.ctx.cpu.standbyWake = true;
+  }
+
+  /** Is any flag set (INTFR)? */
+  get flagged(): boolean {
+    return this.intfr !== 0;
   }
 
   /** The lines in `mask` rise by software: at once, or on the CH32V003 behind the synchronizer like an edge of a pin. */

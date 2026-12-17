@@ -23,7 +23,7 @@ describe('timing table schema (ZADANI.md §5.11.2)', () => {
     const t = defaultTimingTable('ch32v00x');
     expect(t.header.core).toBe('V2C');
     expect(new Set(t.params.map((p) => p.id))).toEqual(new Set(paramsOfCore('V2C')));
-    expect(paramsOfCore('V2C').size).toBe(TIMING_PARAM_IDS.size);
+    expect([...TIMING_PARAM_IDS].filter((id) => !paramsOfCore('V2C').has(id))).toEqual(['wake.standby']); // the standby of the CH32V003 (P18 a)
     for (const p of t.params) expect(p.source, p.id).toBe('estimate');
     expect(t.params.find((p) => p.id === 'exec.mul.c32')?.value).toBe(1);
   });

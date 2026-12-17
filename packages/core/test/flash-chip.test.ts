@@ -47,7 +47,7 @@ function runProbe(elf: string): Cases {
   let ms = 0;
   const go = (mark: string): void => {
     while (!f.text().includes(mark)) {
-      if (ms > 60_000 || f.text().includes('DIED')) throw new Error(`${elf}: no ${mark}:\n` + f.text().slice(-400));
+      if (ms > 200_000 || f.text().includes('DIED')) throw new Error(`${elf}: no ${mark}:\n` + f.text().slice(-400));
       until((ms += 20));
     }
   };

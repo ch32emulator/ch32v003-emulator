@@ -140,9 +140,9 @@ const ADC_MAP: PeriphRegs = {
 };
 
 const IWDG_MAP: PeriphRegs = {
-  type: 'iwdg', trm: '14 IWDG',
+  type: 'iwdg', trm: '4 IWDG',
   regs: [
-    r32('CTLR', 0x00, [f('KEY', 0, 16)], 'write only: 0x5555 unlock, 0xAAAA reload, 0xCCCC start'),
+    r32('CTLR', 0x00, [f('KEY', 0, 16)], 'write only: 0x5555 unlock, 0xAAAA load RLDR, 0xCCCC start (from 0xFFF without 0xAAAA before)'),
     r32('PSCR', 0x04, [f('PR', 0, 3, { 0: '/4', 1: '/8', 2: '/16', 3: '/32', 4: '/64', 5: '/128', 6: '/256', 7: '/256' })]),
     r32('RLDR', 0x08, [f('RL', 0, 12)]),
     r32('STATR', 0x0c, [f('PVU', 0), f('RVU', 1)]),
@@ -150,7 +150,7 @@ const IWDG_MAP: PeriphRegs = {
 };
 
 const WWDG_MAP: PeriphRegs = {
-  type: 'wwdg', trm: '15 WWDG',
+  type: 'wwdg', trm: '5 WWDG',
   regs: [
     r32('CTLR', 0x00, [f('T', 0, 7), f('WDGA', 7)]),
     r32('CFGR', 0x04, [f('W', 0, 7), f('WDGTB', 7, 2, { 0: '/1', 1: '/2', 2: '/4', 3: '/8' }), f('EWI', 9)]),
@@ -173,7 +173,7 @@ const FLASH_MAP: PeriphRegs = {
 const PWR_MAP: PeriphRegs = {
   type: 'pwr', variant: 'v003', trm: '2 PWR',
   regs: [
-    r32('CTLR', 0x00, [f('PDDS', 1, 1, { 0: 'sleep', 1: 'standby' }), f('PVDE', 4), f('PLS', 5, 3, { 0: '2.85 / 2.7 V', 1: '3.05 / 2.9 V', 2: '3.3 / 3.15 V', 3: '3.5 / 3.3 V', 4: '3.7 / 3.5 V', 5: '3.9 / 3.7 V', 6: '4.1 / 3.9 V', 7: '4.4 / 4.2 V' })]),
+    r32('CTLR', 0x00, [f('PDDS', 1, 1, { 0: 'stop (a wfi with SLEEPDEEP resets the chip)', 1: 'standby' }), f('PVDE', 4), f('PLS', 5, 3, { 0: '2.85 / 2.7 V', 1: '3.05 / 2.9 V', 2: '3.3 / 3.15 V', 3: '3.5 / 3.3 V', 4: '3.7 / 3.5 V', 5: '3.9 / 3.7 V', 6: '4.1 / 3.9 V', 7: '4.4 / 4.2 V' })]),
     r32('CSR', 0x04, [f('PVD0', 2, 1, { 0: 'VDD above', 1: 'VDD below' })]),
     r32('AWUCSR', 0x08, [f('AWUEN', 1)]),
     r32('AWUWR', 0x0c, [f('AWUWR', 0, 6)]),

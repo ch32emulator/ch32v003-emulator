@@ -1,4 +1,4 @@
-// M14: IWDG and WWDG (TRM chapters 14, 15; ZADANI.md §8.6, A-011), the HEX / BIN loader and examples/iwdg.
+// M14: IWDG and WWDG (TRM chapters 4, 5; docs/PWR.md; ZADANI.md §8.6, A-011), the HEX / BIN loader and examples/iwdg.
 import { describe, expect, it } from 'vitest';
 import { Machine } from '../src/machine';
 import { binSegment, ImageError, parseIntelHex, toIntelHex } from '../src/loader/image';
@@ -12,17 +12,20 @@ const RSTSCKR = RCC + 0x24;
 const IWDGRSTF = 1 << 29;
 const WWDGRSTF = 1 << 30;
 
-describe('IWDG (TRM 14)', () => {
+describe('IWDG (TRM 4)', () => {
   const start = (r: ReturnType<typeof makeRig>, pr: number, reload: number): void => {
     r.w(IWDG, 0x5555);
     r.w(IWDG + 4, pr);
     r.w(IWDG, 0x5555);
     r.w(IWDG + 8, reload);
+    r.w(IWDG, 0xaaaa); // 0xCCCC alone would begin with 4096 counts
     r.w(IWDG, 0xcccc);
   };
 
-  it('the registers need the key 0x5555; STATR shows PVU / RVU for 3 LSI cycles; PR = 7 acts like 6', () => {
+  it('the registers need the key 0x5555; STATR shows PVU / RVU until the second edge of the LSI, RLDR reads its old value so long', () => {
     const r = makeRig();
+    r.w(RSTSCKR, 1);
+    r.run(1000); // the LSI runs
     r.w(IWDG + 4, 3);
     expect(r.pk(IWDG + 4)).toBe(0);
     r.w(IWDG, 0x5555);
@@ -30,9 +33,10 @@ describe('IWDG (TRM 14)', () => {
     r.w(IWDG, 0x5555);
     r.w(IWDG + 8, 0x1234);
     expect(r.pk(IWDG + 4)).toBe(3);
-    expect(r.pk(IWDG + 8)).toBe(0x234);
+    expect(r.pk(IWDG + 8)).toBe(0xfff);
     expect(r.pk(IWDG + 12)).toBe(3);
-    r.run(600); // 3 LSI cycles = 23.4 µs = 469 cycles at 20 MHz
+    r.run(330); // 2 periods of the LSI = 312 cycles at 20 MHz
+    expect(r.pk(IWDG + 8)).toBe(0x234);
     expect(r.pk(IWDG + 12)).toBe(0);
   });
 
@@ -78,6 +82,18 @@ describe('IWDG (TRM 14)', () => {
     expect(c.pk(RSTSCKR) & IWDGRSTF).toBe(IWDGRSTF); // 4 ms in board time whatever the clock is
   });
 
+  it('0xCCCC without 0xAAAA starts with 4096 counts whatever RLDR holds, and warns (PWRPROBE iwdg.order)', () => {
+    const r = makeRig();
+    r.w(IWDG, 0x5555);
+    r.w(IWDG + 8, 127);
+    r.w(IWDG, 0xcccc);
+    expect(r.m.warnings.records.some((w) => w.id === 'W-IWDG-START')).toBe(true);
+    r.run(2_540_000); // 127 ms
+    expect(r.pk(RSTSCKR) & IWDGRSTF).toBe(0);
+    r.run(40_000); // 4096 · 4 / 128 kHz = 128 ms
+    expect(r.pk(RSTSCKR) & IWDGRSTF).toBe(IWDGRSTF);
+  });
+
   it('snapshot in the middle: identical continuation', () => {
     const mk = () => {
       const r = makeRig();
@@ -97,7 +113,7 @@ describe('IWDG (TRM 14)', () => {
   });
 });
 
-describe('WWDG (TRM 15)', () => {
+describe('WWDG (TRM 5)', () => {
   const setup = (cfgr: number, ctlr: number): ReturnType<typeof makeRig> => {
     const r = makeRig();
     r.w(RCC + 0x1c, 1 << 11); // WWDGEN
@@ -120,15 +136,15 @@ describe('WWDG (TRM 15)', () => {
 
   it('refresh in the window keeps it alive; a refresh above the window (T > W) resets the chip', () => {
     const r = setup(0x50, 0x80 | 0x7f); // W = 0x50
-    r.run(8 * step);
+    r.run(8 * step + 2);
     expect(r.pk(WWDG) & 0x7f).toBe(0x77);
     r.w(WWDG, 0x80 | 0x7f); // too early: T = 0x77 > W
     r.run(10);
     expect(r.pk(RSTSCKR) & WWDGRSTF).toBe(WWDGRSTF);
     const k = setup(0x50, 0x80 | 0x7f);
-    k.run((0x7f - 0x4f) * step); // T = 0x4f ≤ W = 0x50
+    k.run((0x7f - 0x4f) * step + 2); // T = 0x4f ≤ W = 0x50
     expect(k.pk(WWDG) & 0x7f).toBe(0x4f);
-    k.w(WWDG, 0x80 | 0x7f);
+    k.w(WWDG, 0x80 | 0x7f); // (the next step comes when the running one ends: the prescaler goes on)
     k.run(10);
     expect(k.pk(RSTSCKR) & WWDGRSTF).toBe(0);
     expect(k.pk(WWDG) & 0x7f).toBe(0x7f);

@@ -64,6 +64,8 @@ export class Scheduler {
 
   /** The clock of the chip stands: only events of these kinds are taken (null: all). `reset` ends it. */
   only: readonly number[] | null = null;
+  /** The cycles of the chip were counted back (`Machine.startClocks`) by the event that is running: `runDue` must not go on with the cycle it was called with. */
+  private moved = false;
 
   schedule(cycle: number, kind: number, targetId = 0, payload = 0): void {
     if (this.only !== null && !this.only.includes(kind)) return;
@@ -78,7 +80,7 @@ export class Scheduler {
     while (i > 0) {
       const parent = (i - 1) >> 1;
       if (!this.less(i, parent)) break;
-      this.swap(i, parent);
+      this.exchange(i, parent);
       i = parent;
     }
     this.nextCycle = this.cycleA[0]!;
@@ -116,6 +118,7 @@ export class Scheduler {
   /** Execute all events with `cycle <= now` in (cycle, insertion) order. */
   runDue(now: number): void {
     this.blocked = false;
+    this.moved = false;
     while (this.n > 0 && this.cycleA[0]! <= now) {
       const cycle = this.cycleA[0]!;
       const kind = this.kindA[0]!;
@@ -136,8 +139,61 @@ export class Scheduler {
       } finally {
         this.runningCycle = Infinity;
       }
+      if (this.moved) break;
     }
     this.nextCycle = this.n > 0 ? this.cycleA[0]! : Infinity;
+  }
+
+  /**
+   * The clocks stop (the standby, docs/PWR.md): every event except those of `kinds`, which need no HCLK, goes to `held` and only those kinds are taken from now on. `thaw` brings the others
+   * back at their cycles, with the events that came meanwhile moved by `shift` cycles.
+   */
+  freeze(kinds: readonly number[], held: Scheduler): void {
+    held.n = 0;
+    held.seq = this.seq;
+    let w = 0;
+    for (let r = 0; r < this.n; r++) {
+      if (kinds.includes(this.kindA[r]!)) {
+        if (w !== r) this.copy(r, w);
+        w++;
+      } else held.take(this, r);
+    }
+    this.n = w;
+    this.only = kinds;
+    this.heapify();
+    held.heapify();
+  }
+
+  thaw(held: Scheduler, shift: number): void {
+    for (let i = 0; i < this.n; i++) this.cycleA[i] = this.cycleA[i]! + shift;
+    for (let i = 0; i < held.n; i++) this.take(held, i);
+    held.n = 0;
+    held.nextCycle = Infinity;
+    this.only = null;
+    this.moved = true;
+    if (this.runningCycle !== Infinity) this.runningCycle += shift;
+    this.heapify();
+  }
+
+  /** Append event `i` of `from` as it is (the caller heapifies). */
+  private take(from: Scheduler, i: number): void {
+    if (this.n === this.cap) this.grow();
+    const k = this.n++;
+    this.cycleA[k] = from.cycleA[i]!;
+    this.orderA[k] = from.orderA[i]!;
+    this.kindA[k] = from.kindA[i]!;
+    this.targetA[k] = from.targetA[i]!;
+    this.payloadA[k] = from.payloadA[i]!;
+  }
+
+  /** Exchange the queues of two schedulers (a debugger looks at a chip whose clocks stand, `Machine.withStoppedClocks`). */
+  swap(other: Scheduler): void {
+    const q = ['n', 'cap', 'cycleA', 'orderA', 'kindA', 'targetA', 'payloadA', 'only', 'nextCycle'] as const;
+    const pick = (x: Scheduler): Partial<Scheduler> => Object.fromEntries(q.map((k) => [k, x[k]]));
+    const mine = pick(this);
+    Object.assign(this, pick(other));
+    Object.assign(other, mine);
+    this.seq = other.seq = Math.max(this.seq, other.seq);
   }
 
   reset(): void {
@@ -186,7 +242,7 @@ export class Scheduler {
     return ca < cb || (ca === cb && this.orderA[a]! < this.orderA[b]!);
   }
 
-  private swap(a: number, b: number): void {
+  private exchange(a: number, b: number): void {
     const c = this.cycleA[a]!;
     this.cycleA[a] = this.cycleA[b]!;
     this.cycleA[b] = c;
@@ -233,7 +289,7 @@ export class Scheduler {
       if (l < n && this.less(l, m)) m = l;
       if (r < n && this.less(r, m)) m = r;
       if (m === i) return;
-      this.swap(i, m);
+      this.exchange(i, m);
       i = m;
     }
   }

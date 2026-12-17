@@ -764,24 +764,37 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     nets.forEachChange(scl, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     nets.forEachChange(sda, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-    for (const [t, i, s] of keys) {
-      const c = (nets.read(scl, t, i, s + 1) & 1) as 0 | 1;
-      const d = (nets.read(sda, t, i, s + 1) & 1) as 0 | 1;
-      if (c === this.scl && d === this.sda) continue;
-      const pc = this.scl;
-      const pd = this.sda;
-      this.scl = c;
-      this.sda = d;
-      if (pc === 1 && c === 1) {
-        // START / STOP made by this chip's own master (the change has the chip's index) are not for the slave
-        if (pd === 1 && d === 0) this.onStartSeen(t, i === ctx.index);
-        else if (pd === 0 && d === 1) this.onStopSeen(t, i === ctx.index);
-      } else if (pc !== c) {
-        if (c === 1) this.onSclRise(t, d);
-        else this.onSclFall(t);
-      }
-    }
+    for (const [t, i, s] of keys) this.lines(t, i === ctx.index, (nets.read(scl, t, i, s + 1) & 1) as 0 | 1, (nets.read(sda, t, i, s + 1) & 1) as 0 | 1);
     this.scanNs = toNs;
+  }
+
+  /** SCL and SDA have the levels `c` and `d` from `t` on; `own`: this chip made the change. */
+  private lines(t: number, own: boolean, c: 0 | 1, d: 0 | 1): void {
+    if (c === this.scl && d === this.sda) return;
+    const pc = this.scl;
+    const pd = this.sda;
+    this.scl = c;
+    this.sda = d;
+    if (pc === 1 && c === 1) {
+      // START / STOP made by this chip's own master (the change has the chip's index) are not for the slave
+      if (pd === 1 && d === 0) this.onStartSeen(t, own);
+      else if (pd === 0 && d === 1) this.onStopSeen(t, own);
+    } else if (pc !== c) {
+      if (c === 1) this.onSclRise(t, d);
+      else this.onSclFall(t);
+    }
+  }
+
+  /** The clocks run again at `t` (the standby): what happened meanwhile was not seen, a level that is another one now is an edge. */
+  onClockRestart(t: number): void {
+    if (this.dOn === 0) return;
+    const { nets } = this.ctx;
+    if (this.dFresh) this.advance(t, false);
+    else {
+      this.scanNs = t;
+      this.lines(t, false, nets.levelBefore(this.netOf(0), t), nets.levelBefore(this.netOf(1), t));
+    }
+    this.plan();
   }
 
   /** Schedule action `a` a synchronizer delay after the edge at board time `t`. */

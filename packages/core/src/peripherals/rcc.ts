@@ -119,6 +119,8 @@ export class Rcc extends Peripheral32 {
   private hseClock: boolean;
   /** The clock of the chip stands (P12 a): the core and the peripherals stop, only a reset helps. */
   stopped = false;
+  /** The clocks stand in the standby (the state is `Machine.standing`). */
+  standing = false;
   /** The request levels the PFIC knows about: 1 a ready flag, 2 CSSF. */
   private irqHigh = 0;
   /** The machine stops the chip (`Machine.stopClock`). */
@@ -206,7 +208,7 @@ export class Rcc extends Peripheral32 {
 
   /** Frequency of the MCO output in Hz (0: none; the HSE counts only while it is running; the PLL output is the doubled PLL input, TRM 3.3.5.4). */
   mcoHz(): number {
-    if (this.stopped) return 0;
+    if (this.stopped || this.standing) return 0;
     switch (this.mcoSource) {
       case 4: return this.sysclkHz();
       case 5: return (this.ctlr & HSIRDY) !== 0 ? this.hsiFreq() : 0;
@@ -221,13 +223,22 @@ export class Rcc extends Peripheral32 {
     return ((this.cfgr0 >>> 16) & 1) === 0 || this.hseClock;
   }
 
+  /** The clocks of the chip stopped or run again (the standby): what the MCO shows follows. */
+  clockSwitched(): void {
+    this.rescheduleStartups(); // of the LSI: real time
+    this.mcoChanged();
+  }
+
   private mcoChanged(): void {
     for (const f of this.mcoListeners) f();
   }
 
-  /** The standby stops the HSE and the PLL (HSEON, PLLON cleared by hardware) and the system clock is the HSI from the wake-up on (TRM 2.3.3, 3.4.1, 3.4.2). */
+  /**
+   * The standby stops the HSE and the PLL (HSEON, PLLON cleared by hardware; on the CH32V003 HSEBYP too, PWRPROBE rcc.5) and the system clock is the HSI from the wake-up on (TRM 2.3.3, 3.4.1,
+   * 3.4.2; PWRPROBE rcc.*: HPRE, HSITRIM, PLLSRC, MCO, CSSON, ADCPRE and the latency of the flash stay).
+   */
   enterStandby(): void {
-    this.ctlr = (this.ctlr & ~(HSEON | HSERDY | PLLON | PLLRDY)) | HSION | HSIRDY;
+    this.ctlr = (this.ctlr & ~(HSEON | HSERDY | PLLON | PLLRDY | (this.v00x ? 0 : HSEBYP))) | HSION | HSIRDY;
     for (const w of ['hse', 'pll'] as const) {
       this.readyAt[w] = NOT_PENDING;
       this.ctx.sched.cancel(this.kindOf(w));

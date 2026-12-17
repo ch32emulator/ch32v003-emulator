@@ -1491,7 +1491,7 @@
       "key": "iwdg",
       "base": "0x40003000",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "ref": "ch32x00xhw.h:662; RM CH32V00x chapter 4"
     },
     {
@@ -1500,7 +1500,7 @@
       "key": "wwdg",
       "base": "0x40002c00",
       "size": 1024,
-      "variant": "v003",
+      "variant": "v00x",
       "irq": {
         "GLOBAL": "WWDG"
       },

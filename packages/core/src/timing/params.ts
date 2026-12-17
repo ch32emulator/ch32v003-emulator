@@ -7,6 +7,8 @@ export interface ParamInfo {
   readonly doc: string;
   /** Only a table of this core has the parameter (`header.core`, ZADANI.md §5.11.6); a table of another core must not have it. */
   readonly core?: string;
+  /** A table measured before the model had the parameter is still good: it takes the value of the shipped table (`withShippedDefaults`). */
+  readonly optional?: true;
 }
 
 const p = (id: string, doc: string): ParamInfo => ({ id, doc });
@@ -82,6 +84,8 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('wake.first', 'HSI cycles from falling asleep to the first moment at which the core looks for a wake-up condition'),
   p('wake.period', 'HSI cycles between two such moments'),
   p('wake.start', 'HSI cycles from the moment that found a wake-up condition until the core runs again'),
+  // Standby of the CH32V003 (P18 a, measured 2026-12-17, docs/PWR.md): no grid of moments, always the same time
+  { id: 'wake.standby', doc: 'HSI cycles from the request that wakes the chip from the standby until the core runs again', core: 'V2A', optional: true },
   // §5.11.1 bod 6: inputs (M6)
   p('sync.exti', 'cycles between a change of the level on a pin and the setting of the EXTI flag'),
   // §5.11.1 bod 7: DMA (M12, A-026)

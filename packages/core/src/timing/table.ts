@@ -1,6 +1,6 @@
 // Timing parameter table: schema, validation, fingerprint (ZADANI.md §5.11.2).
 import { fingerprint } from '../util/hash';
-import { TIMING_PARAM_IDS, paramsOfCore } from './params';
+import { TIMING_PARAMS, TIMING_PARAM_IDS, paramsOfCore } from './params';
 
 export type ParamSource = 'measured' | 'published' | 'estimate';
 
@@ -97,7 +97,7 @@ export function validateTimingTable(data: unknown): TimingTable {
     ...(h['valid'] !== undefined ? { valid: flag(h['valid'], 'header.valid') } : {}),
   };
   const known = paramsOfCore(header.core);
-  if (header.core !== 'V2A' && known.size === paramsOfCore('V2A').size) throw new TimingTableError(`header.core "${header.core}" is not a core with parameters of its own (V2A, V2C)`);
+  if (!TIMING_PARAMS.some((x) => x.core === header.core)) throw new TimingTableError(`header.core "${header.core}" is not a core with parameters of its own (V2A, V2C)`);
   const raw = data['params'];
   if (!Array.isArray(raw)) throw new TimingTableError('params must be an array');
   const seen = new Set<string>();
@@ -134,8 +134,8 @@ export function validateTimingTable(data: unknown): TimingTable {
     };
     params.push(param);
   }
-  for (const id of known) {
-    if (!seen.has(id)) throw new TimingTableError(`missing parameter "${id}"`);
+  for (const { id, optional } of TIMING_PARAMS) {
+    if (known.has(id) && !seen.has(id) && optional !== true) throw new TimingTableError(`missing parameter "${id}"`);
   }
   return { formatVersion: 2, header, params };
 }

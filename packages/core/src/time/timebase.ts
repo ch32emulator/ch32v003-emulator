@@ -109,6 +109,8 @@ export class TimeBase {
       return seg.startCycle;
     }
     let c = seg.startCycle + Math.ceil(((t - seg.startTimeNs) * seg.freqHz) / 1e9);
+    // a time at which the clock stood (`stand`): the next cycle is the first one behind it
+    if (lo < s.length - 1 && c > s[lo + 1]!.startCycle) c = s[lo + 1]!.startCycle;
     // The estimate is within a cycle or two (double rounding); fix it exactly.
     while (this.timeOf(c) < t) c++;
     while (c > seg.startCycle && this.timeOf(c - 1) >= t) c--;
@@ -129,6 +131,26 @@ export class TimeBase {
     const startTimeNs = c === cur.startCycle ? cur.startTimeNs : this.timeOf(c);
     if (c === cur.startCycle) this.segs[this.segs.length - 1] = { startCycle: c, startTimeNs, freqHz };
     else this.segs.push({ startCycle: c, startTimeNs, freqHz });
+  }
+
+  /**
+   * The clock stands at cycle `c` (the standby, docs/PWR.md): the current segment begins at that cycle and at board time `timeNs`. While it stands the owner counts with another frequency from
+   * `c` on; when the clock runs again the segment begins anew at the later time and there is a gap between the cycle before and `c`.
+   */
+  stand(c: number, timeNs: number, freqHz: number): void {
+    TimeBase.checkFreq(freqHz);
+    const cur = this.current;
+    if (c < cur.startCycle || timeNs < cur.startTimeNs) throw new RangeError('the clock stands before the start of the current segment');
+    this.flat = null;
+    const seg = { startCycle: c, startTimeNs: timeNs, freqHz };
+    if (c === cur.startCycle) this.segs[this.segs.length - 1] = seg;
+    else this.segs.push(seg);
+  }
+
+  /** The current segment begins at `timeNs` after all (`Machine.withStoppedClocks` looked at it from a later time). */
+  restand(timeNs: number): void {
+    this.segs[this.segs.length - 1] = { ...this.current, startTimeNs: timeNs };
+    this.flat = null;
   }
 
   /** Drop segments that end before `cycle` (history is only needed back to the oldest snapshot). */

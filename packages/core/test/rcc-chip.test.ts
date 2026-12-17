@@ -35,7 +35,7 @@ const exact = (c: Cases): Cases => new Map([...c].filter(([name]) => !isValue(na
 
 function runProbe(elf: string): Cases {
   const f = firmwareBoard([elf], { chip: { clock: { hseStartupNs: 1000 } } }); // an external clock has no start-up time of a crystal
-  for (let ms = 20; ms <= 20_000; ms += 20) {
+  for (let ms = 20; ms <= 200_000; ms += 20) { // the guards of the probe start the IWDG without the key 0xAAAA: a chip that stands does so for 8 s (docs/PWR.md)
     expect(runWithOscIn(f.board, f.board.chips[0]!, ms * MS)).toBe('batch');
     if (f.text().includes('RCCPROBE.END')) return runs(f.text())[0]!;
   }

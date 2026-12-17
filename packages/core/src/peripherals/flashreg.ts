@@ -154,6 +154,11 @@ export class FlashRegs implements Peripheral {
     return (this.loaded.user & 1) === 0;
   }
 
+  /** USER bit 1 = 0 (the SDK's `OB_STOP_RST`, the factory setting): `wfi` with SLEEPDEEP but without PDDS resets the chip (PWRPROBE half.2 to half.4, docs/PWR.md). */
+  get stopReset(): boolean {
+    return (this.loaded.user & 2) === 0;
+  }
+
   /** USER bit 2 = 0 (the SDK's `OB_STDBY_RST`): the entry into the standby resets the chip; with 1 the program goes on behind the wake-up (`standby.*`, Q-015; the TRM says the opposite). */
   get standbyReset(): boolean {
     return (this.loaded.user & 4) === 0;

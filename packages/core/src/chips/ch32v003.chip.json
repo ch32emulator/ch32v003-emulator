@@ -203,6 +203,7 @@
       "base": "0x40007000",
       "size": 1024,
       "variant": "v003",
+      "clock": {"bus": "APB1", "bit": 28},
       "reset": {"bus": "APB1", "bit": 28},
       "ref": "ch32v003hw.h:537; TRM chapter 2; reset TRM 3.4.5"
     },

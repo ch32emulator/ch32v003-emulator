@@ -1,6 +1,7 @@
 import { validateTimingTable } from './table';
 import type { TimingTable } from './table';
 import { partOf } from '../chips';
+import { TIMING_PARAMS } from './params';
 import raw from './tables/ch32v003.timing.json';
 import rawV00x from './tables/ch32v00x.timing.json';
 
@@ -19,4 +20,12 @@ export function defaultTimingTable(name: string = partOf().chip.timingTable): Ti
   const t = TABLES[name];
   if (t === undefined) throw new Error(`unknown timing table "${name}" (known: ${Object.keys(TABLES).join(', ')})`);
   return validateTimingTable(t);
+}
+
+/** A custom table of the chip family whose shipped table is `name`, completed with the parameters that are newer than it (`ParamInfo.optional`). */
+export function withShippedDefaults(table: TimingTable, name: string): TimingTable {
+  const missing = TIMING_PARAMS.filter((p) => p.optional === true && (p.core === undefined || p.core === table.header.core) && !table.params.some((x) => x.id === p.id));
+  if (missing.length === 0) return table;
+  const shipped = defaultTimingTable(name).params;
+  return { ...table, params: [...table.params, ...missing.map((p) => shipped.find((x) => x.id === p.id)!)] };
 }

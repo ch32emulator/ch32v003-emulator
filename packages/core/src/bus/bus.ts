@@ -74,6 +74,9 @@ export class Bus {
    */
   watch: ((addr: number, width: number, write: boolean, value: number) => void) | null = null;
 
+  /** The clocks of the chip stand (the standby of the CH32V003): an access from outside looks at the peripherals through this (`Machine.withStoppedClocks`); null: they run. */
+  standing: (<T>(p: Peripheral, f: () => T) => T) | null = null;
+
   /** The input nets of the chip (null: a bus without a machine). */
   inputs: BusInputs | null = null;
 
@@ -154,7 +157,8 @@ export class Bus {
         this.status = BusStatus.NEED_SYNC;
         return 0;
       }
-      return (width === 4 ? p.read32(off) : width === 2 ? p.read16(off) : p.read8(off)) >>> 0;
+      const read = (): number => (width === 4 ? p.read32(off) : width === 2 ? p.read16(off) : p.read8(off)) >>> 0;
+      return this.standing === null ? read() : this.standing(p, read);
     }
     return this.unmapped(addr, width, false);
   }
@@ -206,13 +210,18 @@ export class Bus {
         this.status = BusStatus.NEED_SYNC;
         return;
       }
-      if (width === 4) p.write32(off, value | 0);
-      else if (width === 2) p.write16(off, value & 0xffff);
-      else p.write8(off, value & 0xff);
+      if (this.standing !== null) this.standing(p, () => this.store(p, off, width, value));
+      else this.store(p, off, width, value);
       if (inputs !== null) inputs.changed();
       return;
     }
     this.unmapped(addr, width, true);
+  }
+
+  private store(p: Peripheral, off: number, width: number, value: number): void {
+    if (width === 4) p.write32(off, value | 0);
+    else if (width === 2) p.write16(off, value & 0xffff);
+    else p.write8(off, value & 0xff);
   }
 
   /** Debugger read without side effects (ZADANI.md §10.1). Never faults: 0 when unmapped. */
@@ -224,7 +233,8 @@ export class Bus {
     const p = this.findPeripheral(addr);
     if (!p) return 0;
     const off = addr - p.base;
-    return (width === 4 ? p.peek32(off) : width === 2 ? p.peek16(off) : p.peek8(off)) >>> 0;
+    const peek = (): number => (width === 4 ? p.peek32(off) : width === 2 ? p.peek16(off) : p.peek8(off)) >>> 0;
+    return this.standing === null ? peek() : this.standing(p, peek);
   }
 
   /** Byte-wise peek of an arbitrary range (alignment-free), for debugger and UI. */

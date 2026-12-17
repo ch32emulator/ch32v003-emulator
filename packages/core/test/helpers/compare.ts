@@ -1,5 +1,6 @@
 // Comparison of two runs of a board (causal vs. lockstep, different slicing): the first difference, not just "not equal".
 import type { Board } from '../../src/board/board';
+import type { SchedulerState } from '../../src/scheduler/scheduler';
 
 export function describeBoard(b: Board): Record<string, string> {
   const out: Record<string, string> = {};
@@ -17,8 +18,11 @@ export function describeBoard(b: Board): Record<string, string> {
     const s = c.saveState();
     out[`chip ${c.config.chipId} peripherals`] = JSON.stringify(s.peripherals, (k, v) => (k === 'histories' ? undefined : v));
     // the insertion counters of the scheduler are internal ordinals: compare the events in their order
-    const ev = s.sched.cycle.map((cy, i) => [cy, s.sched.order[i]!, s.sched.kind[i]!, s.sched.target[i]!, s.sched.payload[i]!] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    out[`chip ${c.config.chipId} sched`] = JSON.stringify(ev.map(([cy, , k, t, p]) => [cy, k, t, p]));
+    const queue = (q: SchedulerState): number[][] =>
+      q.cycle.map((cy, i) => [cy, q.order[i]!, q.kind[i]!, q.target[i]!, q.payload[i]!] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([cy, , k, t, p]) => [cy, k, t, p]);
+    // and the clocks that stand in a standby with the events that wait for them
+    const { held, ...stopped } = s.stopped as unknown as { held: SchedulerState };
+    out[`chip ${c.config.chipId} sched`] = JSON.stringify([queue(s.sched), stopped, queue(held), s.time.at(-1)]);
   });
   return out;
 }
