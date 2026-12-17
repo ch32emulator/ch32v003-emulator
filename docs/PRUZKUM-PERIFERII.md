@@ -31,7 +31,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 3 | ADC | A-024, část A-057 | U2B `ADC` | **hotovo** 2026-12-16 (`probe_adc_a`, `probe_adc_b`, desky A i B), výsledky na konci oddílu 3 |
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
-| 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | soupis otázek v oddílu 6, čeká na schválení (P13 až P16) |
+| 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | soupis schválen 2026-12-17, měří se |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
@@ -761,7 +761,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 4: dvě sondy (`probe_rcc_a`: A, B,
 
 ## 6. FLASH a option bytes: soupis otázek
 
-**Stav: čeká na schválení zadavatelem.** Rozhodnout je potřeba P13 až P16 na konci oddílu.
+**Stav: schváleno zadavatelem 2026-12-17 („Ano, všude (a)“: P13 a, P14 a, P15 a, P16 a), měří se.**
 
 Zdroje: TRM kap. 16, datasheet tab. 3-14 a 3-15, `packages/core/src/peripherals/flashreg.ts`, `optionbytes.ts`, `packages/core/src/bus/bus.ts`, A-025, A-045, Q-015, `ch32v003hw.h`, příklady `flashtest`, `optionbytes`, `optiondata`, `bootload`, `minichlink.c`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
 
@@ -865,23 +865,23 @@ Všechno kromě E1 závisí na P13.
 | F1 | `BOOT_MODEKEYR`: odemkne `STATR.LOCK`? drží `MODE` a co ho vrátí: reset, zamčení, vypnutí napájení? | ano; jen vypnutí napájení | zápis `MODE` a hned zpátky 0, žádný reset s `MODE` = 1 |
 | F2 | Jde systémová flash číst za běhu programu? | samé 0xFF | jen součet a počet neprázdných slov, obsah se neukládá |
 
-### K rozhodnutí
+### Rozhodnutí k soupisu (zadavatel 2026-12-17: „Ano, všude (a)“)
 
 - **P13 (změny option bytes):** pravidla je dovolují jen se svolením a `WRPR` zakazují. Řadič přitom umí smazat jen celý blok, takže při každé změně je na pár milisekund smazaný i `RDPR`. Kdyby přesně v té chvíli vypadlo napájení, čip by se zapnul s ochranou čtení. Podle TRM 16.5.4 ji jde zrušit (`minichlink -p`), jen se přitom smaže flash. Přijít není o co, firmware je v repozitáři.
-  - (a) **doporučuji:** povolit `Data0`, `Data1`, bity 0, 2 a 5 v `USER` a ve `WRPR` jen ochranu posledního 1 KB. `RDPR` se po každém smazání zapíše jako první a vždy 0xA5. Sonda si před resetem ověří, že tam je, a na konci vrátí tovární hodnoty. Začne deska A, B až po jejím úspěšném konci;
+  - (a) **schváleno:** povolit `Data0`, `Data1`, bity 0, 2 a 5 v `USER` a ve `WRPR` jen ochranu posledního 1 KB. `RDPR` se po každém smazání zapíše jako první a vždy 0xA5. Sonda si před resetem ověří, že tam je, a na konci vrátí tovární hodnoty. Začne deska A, B až po jejím úspěšném konci;
   - (b) totéž bez `WRPR`. Ochrana zápisu (E8, D2) zůstane podle TRM neověřená;
   - (c) option bytes jen číst. Neověřené zůstane E2 až E8, i polarita `STANDBY_RST`.
   - Důvod pro (a): mazání bloku nese stejné riziko v (a) i (b) a ochrana posledního sektoru nic dalšího neohrozí. Polarita `STANDBY_RST` rozhoduje, jestli se program po standby restartuje.
 - **P14 (jádro stojí během zápisu do flash):** když C2 potvrdí, že čip při operaci spuštěné z flash stojí, co s tím v emulátoru?
-  - (a) **doporučuji:** udělat to jako čip v obou modelech časování. Jádro běžící z flash se na 2 až 3 ms zastaví, periferie běží dál, přerušení počkají;
+  - (a) **schváleno:** udělat to jako čip v obou modelech časování. Jádro běžící z flash se na 2 až 3 ms zastaví, periferie běží dál, přerušení počkají;
   - (b) jen varování, jádro poběží dál jako dnes.
   - Důvod pro (a): ztracené znaky USARTu a zmeškaná přerušení při ukládání nastavení jsou častá chyba a v emulátoru teď nejsou vidět. Modelu časování instrukcí (Q1 až Q8) se to netýká.
 - **P15 (bootloader):**
-  - (a) **doporučuji:** měřit jen registry a čitelnost (F1, F2). Emulátor bude po resetu s `MODE` = 1 dál čekat s varováním `W-BOOT`;
+  - (a) **schváleno:** měřit jen registry a čitelnost (F1, F2). Emulátor bude po resetu s `MODE` = 1 dál čekat s varováním `W-BOOT`;
   - (b) navíc čip do bootloaderu opravdu poslat a zjistit, kterým resetem se tam dostane a kterým zpátky. Tovární bootloader nejspíš obsluhuje USART na PD5 a PD6, tedy na vyhrazených pinech.
   - Důvod pro (a): s vlastním bootloaderem emulátor stejně pracovat neumí a vyhrazené piny zůstanou v klidu.
 - **P16 (doby zápisu v režimu variací):**
-  - (a) **doporučuji:** výchozí hodnoty budou změřené a režim variací je bude losovat v mezích datasheetu 2,4 až 3,1 ms, stejně jako LSI (P11 a);
+  - (a) **schváleno:** výchozí hodnoty budou změřené a režim variací je bude losovat v mezích datasheetu 2,4 až 3,1 ms, stejně jako LSI (P11 a);
   - (b) jen nahradit odhady změřenými hodnotami.
   - Důvod pro (a): program, který čeká pevnou dobu místo na `BSY`, se tak pozná. Změřené doby mimo tyto meze rozsah rozšíří.
 
