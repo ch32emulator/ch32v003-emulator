@@ -33,7 +33,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | **hotovo** 2026-12-17 (`probe_pwr_a`, `probe_pwr_b`, desky A i B), výsledky na konci oddílu 7 |
-| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
+| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | soupis napsaný 2026-12-17 (oddíl 8), **čeká na schválení** (P19 až P22) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
 
@@ -1049,5 +1049,129 @@ Ostatní podle rozhodnutí k oddílům 1 až 6: dvě sondy (`probe_pwr_a`: A, B,
 - **Nezměřeno a proč:** skutečné prahy PVD a spotřeba (napájí programátor, není měřák); `USER` bit 1 = 1 (option bytes se neměnily); I2C ve standby (vyhrazené piny); hrana na pinu s přesným časem a příjem do spícího čipu (dvě desky, [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md)); CH32V00x (není čip).
 - **Nehody a odchylky od postupu:** čip se ani jednou nezasekl natrvalo. Případ bez LSI, který ho mohl uspat, probudil vybíjející se pin na obou deskách a napájení se vypínalo jen kvůli skupině E. Option bytes zůstaly tovární. Pravidlo „nejdřív v emulátoru“ jsem nedodržel u několika mezilehlých verzí při ladění (malé úpravy, na desku A šly rovnou, jedna i na desku B); měly tytéž zápisy jako verze, které emulátorem prošly, a záznamy z nich nejsou.
 - **Poučení pro další sondy:** (1) Po sérii krátkých resetů přestane programátor číst výpis. Výsledky nech v SRAM a vypiš je až nově připojenému terminálu. (2) Značka ve flash, kterou maže jen nahrání celého obrazu 16 KB, spolehlivě odliší nový běh od restartu přes `minichlink -i`. (3) Pojistka z IWDG potřebuje `0xAAAA`, jinak čeká 4096 dílků místo nastavené doby. (4) Doby v doméně LSI počítej hranami LSI na TIM1 (`TIM1_IREMAP`), ne v taktech: výsledky jsou pak celá čísla stejná na obou deskách. (5) Reset bez příznaku v `RSTSCKR` existuje, sonda ho musí umět ohlásit zvlášť.
+
+---
+
+## 8. Jádro, výjimky, ladicí modul a stav po zapnutí: soupis otázek
+
+**Stav: čeká na schválení zadavatelem (rozhodnutí P19 až P22 na konci oddílu). Zatím se nic neměří.**
+
+Zdroje: manuál QingKe V2 V1.1 kap. 2 (výjimky), 3 (PFIC), 5 (spánek) a 6 (ladění), TRM V1.3 kap. 17 a 18, `packages/core/src/cpu/cpu.ts`, `cpu/csr.ts`, `cpu/decode.ts`, `bus/bus.ts`, `peripherals/pfic.ts`, `debugmod.ts`, `exten.ts`, `machine.ts` (`powerOn`, `resetChip`), předpoklady A-005, A-008, A-018, A-020, A-022, A-027, A-030, A-034, A-035, A-037, `docs/PROGRAMATOR.md`, `ch32fun.h`. Sloupec **Emulátor** vychází ze čtení kódu. Očekávané rozdíly 1 až 6 a 8 jsou na straně emulátoru navíc vyzkoušené krátkým programem (2026-12-17); sonda v něm zatím neběžela.
+
+**Už změřeno** (etapy 1 až 3 a předchozí oddíly) a neopakuje se:
+- nezarovnaný přístup (4 a 6), nelegální instrukce (2), `ecall` (11), `mtval` vždy 0, všech 4096 CSR čitelných bez výjimky, `fence.i` jako prázdná instrukce, instrukce XW, `mret` a `MPIE`;
+- které bity drží `mstatus`, `mtvec` a `INTSYSCR`; čtyři způsoby vstupu do obsluhy; rámec HPE, skrytá kopie `mepc` a `mcause`, tři úrovně;
+- vnořování ve třech variantách a jeden případ prahu `ITHRESDR` (`hpe_test`);
+- `lw` a `sw` na 0x50000000: čte se 0, bez výjimky;
+- spánek, jeho mřížka a zaseknutí; `RCC_*` po resetu; SRAM reset přežije;
+- `DMDATA0/1` bez programátoru; `EXTEN_CTR` je po resetu **0x40**, tedy `LKUPEN` = 1 (oddíl 5).
+
+### Jak měřit na jedné desce
+
+| Co | Jak |
+|---|---|
+| instrukce | sonda složí kód v SRAM, spustí ho s vlastní obsluhou výjimek a vypíše `mcause`, posun `mepc` a změněné registry |
+| případy, které čip zaseknou nebo resetují | běží pod IWDG (s `0xAAAA`), značka a počítadlo v SRAM; výsledek vypíše až další start |
+| stav po resetu | vlastní začátek programu uloží x1 až x15 a CSR dřív, než na ně sáhne (vzor `startup_pwr.S`) |
+| studený start | `minichlink -ktf`, 4 s, `-k3`; výsledek do flash, vypíše se při dalším připojení (vzor `wake_probe`) |
+| zastavené jádro | programátor jádro zastaví bez resetu a znovu rozběhne; program zapisuje čítače do SRAM pořád dokola a po rozběhu vypíše skok. Že to `minichlink` umí bez restartu čipu, se musí nejdřív ověřit (`-A`, `-e`, nebo jeden dlouhý server `-G`). |
+
+**Pojistka.** Sonda začíná několika sekundami čekání, aby šel čip znovu nahrát. Piny nebudí žádné.
+
+**Co se měřit nebude:**
+- Option bytes a ochrana čtení. Reset přes NRST (PD7, zakázaný).
+- `LDOTRIM` a bit 15 `EXTEN_CTR`.
+- Breakpointy a krokování přes programátor: emulátor má vlastní GDB server, jehož chování určuje zadání (A-033).
+- Takty instrukcí a vstupu do přerušení (Q1 až Q8): sem patří jen to, **co a v jakém pořadí** se stane.
+
+### Kde už teď čekám rozdíl
+
+1. **Výjimka v obsluze výjimky (lockup)** (D1): `LKUPEN` je po resetu zapnutý a podle TRM čip při zablokování jádra resetuje. Emulátor bit jen ukládá a ve výjimkách se točí pořád dokola.
+2. **NMI při vypnutých přerušeních** (C4): „nemaskovatelné“ přerušení v emulátoru na `MIE` = 0 čeká jako každé jiné.
+3. **Událost po přerušení** (C8): po spánku ukončeném přerušením se další `WFE` na čipu vrátí hned (změřeno v oddílu 4), v emulátoru usne.
+4. **Neexistující přerušení** (C1): emulátor má všech 256. Čip má zdroje jen do čísla 38, bity nad nimi se nejspíš čtou 0.
+5. **Výjimka v PFIC** (C3): emulátor počítá v `GISR` a `IACTR` jen přerušení. Že běží obsluha výjimky, v nich vidět není.
+6. **Kód přepsaný těsně před provedením** (A4): emulátor provede vždy nový. Čip má další slova už načtená, a provede tedy nejspíš starý.
+7. **`ebreak` s připojeným programátorem** (B3): `dcsr` na čipu má `ebreakm` = 0, takže `ebreak` nejspíš vyvolá výjimku 3 i s terminálem. Emulátor v profilu `dev` zastaví desku. To je záměr ze zadání (§5.9) a zůstane tak. Měření jen potvrdí, co čeká uživatele na desce.
+8. **Skok mimo paměť programu** (B1): emulátor vyvolá výjimku 1 všude mimo flash a SRAM. Čip tam datové čtení přejde bez výjimky, u instrukcí to nevíme. Systémová flash s bootloaderem spustitelná je.
+
+### A. Instrukce
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | **Všechny 16bitové kódy**: které jsou nelegální a které nic nedělají (rezervované tvary RVC, registry x16 až x31, HINT)? | podle specifikace a A-023 | projde se 49 152 kódů kromě skoků a přístupů do paměti, ty zvlášť výběrem; seznam se porovná s dekodérem |
+| A2 | 32bitové kódy: rezervované `funct3` a `funct7`, opkódy `A`, `M`, `F` a vlastní (custom) | výjimka 2 | jeden zástupce na každou kombinaci opkódu, `funct3` a `funct7` |
+| A3 | Instrukce `SYSTEM`: `dret`, `sret`, `uret`, `sfence.vma`, `wfi` s nenulovým `rd` nebo `rs1` | výjimka 2 | `mcause` |
+| A4 | **Zápis do vlastního kódu v SRAM**: kolik instrukcí za `sw` se provede ještě postaru? pomůže `fence`, `fence.i`, skok? | žádná, nový kód platí hned | přepsaná instrukce 0 až 8 míst za zápisem, zarovnaná i ne |
+| A5 | CSR: které bity drží `mepc`, `mcause`, `mscratch` a 0x7C0? zápis do CSR jen pro čtení | `mepc` bez bitu 0, ostatní všechny; bez výjimky | zápis vzorů |
+
+### B. Výjimky a přístup mimo paměť
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | **Skok na nespustitelnou adresu** (A-030): 0x50000000, registry GPIO, za konec flash (0x4000, 0x08004000) a SRAM (0x20000800), systémová flash, option bytes | výjimka 1, `mepc` = cílová adresa; v systémové flash také | `mcause`, `mepc`, návratová adresa v `ra`; do systémové flash se skočí jen na jednu instrukci, kterou sonda předem přečte |
+| B2 | 32bitová instrukce přes konec flash a SRAM | výjimka 1 | poslední půlslovo SRAM |
+| B3 | `ebreak` a `c.ebreak` s programátorem i po studeném startu bez něj; `mepc` | v profilu `dev` zastaví, v `standalone` výjimka 3 | |
+| B4 | **Čtení a zápis mimo paměť**: konec flash a SRAM (zrcadlí se?), díry mezi periferiemi, oblast jádra 0xE000xxxx, 0xFFFFFFFC. Vznikne někdy výjimka 5 nebo 7? | čte 0, zápis nic, varování | hodnota a `mcause`; zápis jen tam, kde nehrozí jiný registr |
+| B5 | Výjimka dřív, než program nastaví `mtvec` | skočí na 0, program začne znovu bez resetu | počítadlo startů a `RSTSCKR` |
+| B6 | Výjimka v obsluze přerušení a přerušení v obsluze výjimky, s `INESTEN` i bez; kdo poběží dřív, když přijdou naráz | podle A-034, A-035 | pořadí značek |
+| B7 | HPE se špatným `SP`: nezarovnaný, mimo SRAM; co dělá `EABIEN` | zápis mimo se ztratí, po návratu jsou registry 0; nezarovnaný `SP` se neohlásí; `EABIEN` nic | rámec v SRAM, stav po návratu |
+
+### C. PFIC
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | Které bity drží `ISR`, `IPR`, `IPRIOR`, `ITHRESDR`, `VTFIDR`, `VTFADDRR`, `SCTLR`? existují kanály VTF 2 a 3? | 256 přerušení, horní dva bity priority, dva kanály | zápis jedniček, čtení |
+| C2 | Co vrací registry jen pro zápis (`IENR`, `IRER`, `IPSR`, `IPRR`, `CFGR`); zápis bajtu a půlslova | 0; zápis části platí | `NVIC_*` z ch32fun proti přímému zápisu |
+| C3 | `GISR` a `IACTR` v obsluze přerušení, výjimky a ve druhé úrovni; `GPENDSTA` u nepovoleného přerušení | výjimka se nepočítá; nepovolené ano | čtení v obsluze |
+| C4 | **NMI (2) a EXC (3) vyvolané přes `IPSR`**: přijdou s `MIE` = 0? v obsluze přerušení, výjimky a v druhé úrovni? jaký je `mcause`? | čekají na `MIE`; 0x80000002 a 0x80000003 | vypnuté `MIE`, pořadí značek |
+| C5 | Práh `ITHRESDR`: všechny kombinace se čtyřmi prioritami; platí i pro běžící obsluhu a probouzení ze spánku (zbylo z A-037)? | neobslouží prioritu ≥ práh; spící jádro neprobudí | matice 4 × 4, `wfi` pod IWDG |
+| C6 | **Vypnutí přerušení**: může obsluha začít ještě po `csrc mstatus`, po zápisu `IRER`, `INTENR` periferie nebo prahu? a kolik instrukcí se provede po zapnutí `MIE`? | po vypnutí nikdy | žádost posouvaná po taktu, `mepc`; viz P20 |
+| C7 | Priorita změněná za běhu obsluhy; přerušení s vyšší prioritou, které přijde během vstupu do obsluhy nižší (late arrival), a navazující obsluhy (tail-chaining): pořadí a obsah registrů | platí hned; obsluhy jdou za sebou, každá s vlastním uložením registrů | TIM2 proti SysTicku po taktu, `mepc`, registry na začátku obsluhy |
+| C8 | **Událost pro `WFE`**: nechá ji po sobě každé přerušení, i bez spánku? výjimka? `mret` bez obsluhy? | žádné | `WFE` hned po každém případu |
+| C9 | `wfi` uvnitř obsluhy: probudí ho přerušení stejné nebo nižší priority, které teď nejde obsloužit? | ne, čip spí dál | pod IWDG |
+| C10 | VTF: kanál pro výjimku (číslo 3), dva kanály se stejným číslem, kanál s `mtvec` = 0 | pro výjimku neplatí; první vyhrává; platí | která obsluha běžela |
+| C11 | `PFIC_CFGR` s `KEY1` a `KEY2` | nic | registry před a po; reset je vrátí |
+
+### D. Lockup, reset a zapnutí
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | **Lockup**: co ho vyvolá (výjimka v obsluze výjimky, ve třetí úrovni, vektor do prázdna)? resetuje čip? zůstane `LKUPRST` a příznak v `RSTSCKR`? | nezná ho, výjimky běží dokola | počítadlo startů, `EXTEN_CTR` a `RSTSCKR` na první instrukci |
+| D2 | Totéž s `LKUPEN` = 0: čip stojí, nebo se točí ve výjimkách? obslouží NMI? | točí se | podle P19, pod IWDG |
+| D3 | **Registry x1 až x15 a CSR po resetu** (softwarový, IWDG, lockup): co se zachová? | x1 až x15 zůstanou, CSR 0 | hodnoty nastavené těsně před resetem |
+| D4 | Kolik instrukcí proběhne po zápisu `SYSRESET`; totéž s čekajícím přerušením | žádná | počítadlo za zápisem |
+| D5 | `DMDATA0/1` po resetu (A-020), s programátorem | zachovají se | známá hodnota v `DMDATA1` |
+| D6 | **Studený start** (A-027): x1 až x15, CSR, `RSTSCKR`, `EXTEN_CTR`, SRAM; co je pokaždé stejné a co náhodné | registry a SRAM losované, `RSTSCKR` podle `START_MODE` | obě desky, pět zapnutí |
+
+### E. Ladicí modul
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | **Doba odpovědi hostitele** (A-018): od zápisu `DMDATA0` do potvrzení | 64 taktů (1,3 µs), ve variacích až jednotky ms | SysTick, 100 vzorků |
+| E2 | `DMDATA0/1`: zápis bajtu a půlslova, čtení `DMSTATUS_SENTINEL`, ostatní adresy 0xE00000xx | část slova se zapíše; 0 | `DMDATA1` a čekání na potvrzení |
+| E3 | `DBGMCU_CR` (0x7C0): které bity drží, zachová se po resetu? platí bity 0, 1, 4, 5 z TRM, nebo 8, 9, 12, 13 z hlavičky SDK? | drží všechny, nic nedělají | zápis vzorů, pak E4 |
+| E4 | **Co běží při zastaveném jádře**: SysTick, TIM1, TIM2, IWDG, WWDG, DMA, s bity `DBGMCU_CR` i bez nich | stojí celá deska (A-011, záměr) | zastavení programátorem, skok čítačů; viz P21 |
+
+### Rozhodnutí k soupisu (čeká na zadavatele)
+
+- **P19 (zápis `LKUPEN`):** při průzkumu RCC byl tento bit zakázaný, protože sousedí s `LDOTRIM`. Pro D2 je potřeba ho vypnout.
+  - (a) **doporučuji:** povolit změnu jen bitu 6, ostatní bity se zapíšou tak, jak se přečetly. Reset ho vrátí na 1;
+  - (b) nevypínat, změří se jen chování se zapnutým hlídáním.
+  - Důvod pro (a): hlavička SDK bit zná a bez D2 nebude jasné, co se stane programu, který hlídání vypne.
+- **P20 (přerušení po jeho vypnutí):** když C6 ukáže, že obsluha na čipu může začít ještě po instrukci, která přerušení vypnula, co s tím v emulátoru?
+  - (a) **doporučuji:** přenést jen toto pořadí, protože na něm stojí každá kritická sekce. Počty taktů zůstanou a dopíšou se k věcím pro revizi časování (Q1, Q3);
+  - (b) nechat všechno na revizi časování a zatím jen popsat.
+  - Důvod pro (a): je to chyba, kterou program na desce udělá jednou za hodně běhů. Právě takovou má emulátor ukázat.
+- **P21 (zastavené jádro a `DBGMCU_CR`):** v emulátoru se při ladění zastaví čas celé desky (A-011).
+  - (a) **doporučuji:** nechat to tak. Skutečné chování změřit, popsat v `PROGRAMATOR.md` a v emulátoru opravit jen to, které bity registr drží;
+  - (b) při zastavení nechat běžet periferie, které na čipu běží.
+  - Důvod pro (a): zastavený čas je pro ladění více čipů a krok zpět výhoda, (b) by ji zrušilo.
+- **P22 (kód přepsaný těsně před provedením):** když A4 potvrdí, že čip provede starou instrukci:
+  - (a) **doporučuji:** emulátor na takový zápis upozorní varováním, ale provede dál novou instrukci;
+  - (b) provést starou jako čip.
+  - Důvod pro (a): v běžném firmwaru se to nestává (kód se do SRAM kopíruje dávno před spuštěním), a (b) by zasáhlo do nejrychlejší smyčky emulátoru.
+
+Ostatní podle rozhodnutí k oddílům 1 až 7: dvě sondy (`probe_core_a`: A, B, C; `probe_core_b`: D a E), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Kde se čip liší od manuálu, řídí se emulátor čipem. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Na konci zůstane na deskách neškodný firmware.
 
 ---
