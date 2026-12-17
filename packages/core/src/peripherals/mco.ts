@@ -141,9 +141,9 @@ export class ClockDriver implements NetDriver {
   }
 
   trim(beforeNs: number): void {
-    // keep the segment in force at `beforeNs` and everything after it
+    // keep the segment in force just before `beforeNs` and everything after it
     let keep = 0;
-    for (let i = 0; i < this.segments.length; i++) if (this.segments[i]!.t0 <= beforeNs) keep = i;
+    for (let i = 0; i < this.segments.length; i++) if (this.segments[i]!.t0 < beforeNs) keep = i;
     if (keep > 0) this.segments.splice(0, keep);
   }
 }

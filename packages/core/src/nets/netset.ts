@@ -42,6 +42,24 @@ export class InputNet extends Net {
   }
 }
 
+/**
+ * How far back a run that goes on from a cut still reads the histories (§6.3: what is older than the oldest time still needed may be dropped).
+ * It is earlier than the cut: a synchronizer sees a pin a few cycles later, a receiver decides the bits of a word when the word is over.
+ */
+export interface HistoryNeeds {
+  /** Every net from this board time on. */
+  readonly fromNs: number;
+  /** Nets that are needed from an earlier time: net id, time, net id, time, … */
+  readonly nets: readonly number[];
+}
+
+/** The time from which the history of net `id` is needed. */
+export function neededFrom(needs: HistoryNeeds, id: number): number {
+  let t = needs.fromNs;
+  for (let k = 0; k < needs.nets.length; k += 2) if (needs.nets[k] === id && needs.nets[k + 1]! < t) t = needs.nets[k + 1]!;
+  return t;
+}
+
 export interface NetSetConfig {
   /** Level read from a net that nobody drives (A-015). */
   floatingLevel?: 0 | 1;
@@ -294,15 +312,23 @@ export class NetSet {
 
   /** Everything that keeps a history of its own: the drivers of the nets and the gates of the inputs. */
   private *stored(): Generator<NetDriver> {
-    for (const n of this.nets) {
-      yield* n.drivers;
-      for (const i of n.inputs) yield i.gate;
-    }
+    for (const n of this.nets) yield* this.storedOf(n);
+  }
+  private *storedOf(n: Net): Generator<NetDriver> {
+    yield* n.drivers;
+    for (const i of n.inputs) yield i.gate;
   }
 
-  /** Memory limit (§6.3): no driver keeps more than `max` changes. */
-  limitHistory(max: number): void {
-    for (const d of this.stored()) d.limit?.(max);
+  /** Memory limit (§6.3): no driver keeps more than `max` changes, except those that the run still reads (`needs`, asked only when there are too many). */
+  limitHistory(max: number, needs?: () => HistoryNeeds): void {
+    let known: HistoryNeeds | undefined;
+    for (const n of this.nets) {
+      for (const d of this.storedOf(n)) {
+        if ((historyOf(d)?.length ?? 0) <= max) continue;
+        known ??= needs?.();
+        d.limit?.(max, known === undefined ? Infinity : neededFrom(known, n.id));
+      }
+    }
   }
 
   /** Chip `source` is restored to `t` (§7.2, §7.4): its changes before `t` are valid, the ones up to `futureNs` stay stored (`History.moveTo`). */
@@ -322,9 +348,12 @@ export class NetSet {
     return k;
   }
 
-  /** Drop history older than `beforeNs` in every driver (§6.3 cleanup). */
-  trim(beforeNs: number): void {
-    for (const d of this.stored()) d.trim(beforeNs);
+  /** Drop the history that nobody needs (§6.3 cleanup). */
+  trim(needs: HistoryNeeds): void {
+    for (const n of this.nets) {
+      const t = neededFrom(needs, n.id);
+      for (const d of this.storedOf(n)) d.trim(t);
+    }
   }
 }
 

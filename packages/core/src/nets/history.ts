@@ -142,11 +142,14 @@ export class History {
     return k;
   }
 
-  /** Keep at most `max` changes: when there are more, the oldest ones are dropped down to half of `max` (amortized, §6.3 cleanup limit). */
-  limit(max: number): number {
+  /**
+   * Keep at most `max` changes: when there are more, the oldest ones are dropped down to half of `max` (amortized, §6.3 cleanup limit), but none
+   * at or after `neededNs`, which somebody still reads.
+   */
+  limit(max: number, neededNs = Infinity): number {
     if (this.n <= max) return 0;
-    const drop = this.n - (max >> 1);
-    this.dropFirst(drop);
+    const drop = Math.min(this.n - (max >> 1), this.lowerBound(neededNs, -1, -1));
+    if (drop > 0) this.dropFirst(drop);
     return drop;
   }
 

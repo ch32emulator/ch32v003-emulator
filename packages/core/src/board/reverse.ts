@@ -3,6 +3,7 @@
 import type { WarningRecord } from '../assumptions';
 import type { LoadedElf } from '../loader/elf';
 import type { ChipImage } from '../machine';
+import type { HistoryNeeds } from '../nets/netset';
 import type { StateImage } from '../snapshot/pages';
 import type { Cut } from './lockstep';
 
@@ -27,8 +28,8 @@ export const SLEEP_INTERVAL_NS = 10_000_000;
 export const DEFAULT_CHECKPOINT_BUDGET_BYTES = 64 * 1024 * 1024;
 /** Size of one entry of a net history: key (time 8, index 4, order 8) and state 1 byte (`History`). */
 export const HISTORY_ENTRY_BYTES = 21;
-/** Memory of a checkpoint besides its pages and tables (objects and arrays, measured on the heap, docs/BENCHMARKS.md). */
-export const CHECKPOINT_OVERHEAD_BYTES = 280;
+/** Memory of a checkpoint besides its pages and tables (objects and arrays, measured on the heap, docs/BENCHMARKS.md; 90 of it are `needs`). */
+export const CHECKPOINT_OVERHEAD_BYTES = 370;
 export const CHIP_IMAGE_OVERHEAD_BYTES = 110;
 
 export interface ReverseConfig {
@@ -50,6 +51,8 @@ export interface Checkpoint {
   readonly cut: Cut;
   /** Entries of the input journal applied up to here. */
   readonly journalLen: number;
+  /** How far back before the cut a run from here still reads the histories of the nets: they are kept so far for the oldest checkpoint. */
+  readonly needs: HistoryNeeds;
   /** Chips WITHOUT pin histories (they are truncated on restore). */
   readonly chips: readonly ChipImage[];
   readonly clusters: readonly StateImage[];

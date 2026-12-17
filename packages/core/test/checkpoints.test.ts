@@ -51,7 +51,7 @@ describe('a restored checkpoint is the forward run', () => {
           ref.runUntilTime(t * MS);
           states.set(t * MS, noState(ref));
         }
-        const b = mk({ intervalNs: MS, ...(small ? { budgetBytes: 34_000 * ref.chips.length } : {}) });
+        const b = mk({ intervalNs: MS, ...(small ? { budgetBytes: 30_000 * ref.chips.length } : {}) });
         b.runUntilTime(until * MS);
         b.halt();
         const cuts = b.checkpointCuts().filter((c) => c.timeNs > 0);

@@ -183,7 +183,15 @@ interface Hooks {
   settle(toNs: number): void;
 }
 
+/**
+ * The synchronizers show a pin as it was a few cycles ago (`sync.gpio.indr`, `sync.exti` with the tolerance of the variation mode, the USART; up to 8 cycles),
+ * and an event inside an instruction comes with its own, earlier cycle: so far back every net is still read (`Machine.historyNeeds`).
+ */
+const RECENT_CYCLES = 64;
+
 interface Receiver {
+  /** Nets it still reads from a time before the cut where it was settled (`HistoryNeeds`), see `Usart.historyNeeds`; without it: none. */
+  historyNeeds?(cycle: number, stoodNs: number, nowNs: number, out: number[]): void;
   onRunStart(): void;
   onLocalChange(): void;
   settle(toNs: number): void;
@@ -1016,6 +1024,23 @@ export class Machine {
     let t = Math.min(this.exti.unscannedNs(), this.usart.unscannedNs(), this.i2c.unscannedNs(), this.spi.unscannedNs(), this.tim1.unscannedNs(), this.tim2.unscannedNs(), this.pinWatch.unscannedNs());
     for (const u of this.moreReceivers) t = Math.min(t, u.unscannedNs());
     return t;
+  }
+
+  /**
+   * How far back the chip still reads the histories when it goes on from the cut at `cutNs`, where it is settled: it returns the time for every net and adds
+   * the nets it needs from an earlier time to `out` (`HistoryNeeds`). `settle` has brought EXTI, the timers, SPI, I2C and the watched pins up to the cut; the
+   * USART decides a bit, and the ADC a conversion, only later.
+   */
+  historyNeeds(cutNs: number, out: number[]): number {
+    const cycle = Math.min(this.cpu.cycles, this.time.firstCycleAtOrAfter(cutNs));
+    const recent = this.time.timeOf(Math.max(0, cycle - RECENT_CYCLES));
+    if (this.rcc.stopped) return recent; // the peripherals have no clock before a reset
+    const { on, cycle: stoodCycle, ns: stoodNs } = this.stopped;
+    const hclk = on ? Math.min(cycle, stoodCycle) : cycle;
+    for (const u of [this.usart, ...this.moreReceivers] as readonly Receiver[]) u.historyNeeds?.(hclk, on ? stoodNs : Infinity, cutNs, out);
+    this.adc.historyNeeds(hclk, out);
+    // (the core runs again long after the clocks: it does not look at a time before the standby)
+    return on ? Math.max(recent, Math.min(stoodNs, cutNs)) : recent;
   }
 
   /**

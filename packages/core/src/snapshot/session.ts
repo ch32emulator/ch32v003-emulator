@@ -6,7 +6,7 @@
 // This module is the format: types, validation, errors. The board builds and applies it (`Board.exportSession`, `Board.importSession`).
 
 export const SESSION_FORMAT = 'ch32v003-session';
-export const SESSION_FORMAT_VERSION = 14;
+export const SESSION_FORMAT_VERSION = 15;
 
 /** A session cannot be used: a wrong file, another version, other firmware or another timing table than the recording had. */
 export class SessionError extends Error {
@@ -50,8 +50,10 @@ export interface SessionFile {
   readonly start: {
     readonly cut: { readonly timeNs: number; readonly index: number };
     readonly state: unknown;
-    /** State of the net drivers before the start (the history before it is not in the file): `"net:driver"` → drive state. */
+    /** State of the net drivers before the start, before the first of `changes` (the history before it is not in the file): `"net:driver"` → drive state. */
     readonly bases: Readonly<Record<string, number>>;
+    /** Changes shortly before the start that a receiver still reads (a character under way): `"net:driver"` → time, index, order, drive state, time, … */
+    readonly changes: Readonly<Record<string, readonly number[]>>;
   };
   /** Inputs after the start, in order (`encodeValue`); each says the cut where it applies (`timeNs`, `cutIndex`, §7.1). */
   readonly journal: readonly unknown[];
@@ -70,7 +72,7 @@ export function checkSession(data: unknown): SessionFile {
   for (const k of ['config', 'chips', 'start', 'journal', 'end'] as const) if (d[k] === undefined) throw new SessionError(`session file is incomplete: "${k}" is missing`);
   if (!Array.isArray(d.chips) || !Array.isArray(d.journal)) throw new SessionError('session file is damaged: "chips" and "journal" must be lists');
   const start = d.start as Record<string, unknown>;
-  if (typeof start !== 'object' || start === null || start.cut === undefined || start.state === undefined) throw new SessionError('session file is damaged: "start" has no cut or state');
+  if (typeof start !== 'object' || start === null || start.cut === undefined || start.state === undefined || start.bases === undefined || start.changes === undefined) throw new SessionError('session file is damaged: "start" has no cut, state or drivers');
   return data as SessionFile;
 }
 

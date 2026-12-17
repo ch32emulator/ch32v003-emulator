@@ -39,8 +39,8 @@ export abstract class HistoryDriver implements NetDriver {
   trim(beforeNs: number): void {
     this.history.trim(beforeNs);
   }
-  limit(max: number): void {
-    this.history.limit(max);
+  limit(max: number, neededNs: number): void {
+    this.history.limit(max, neededNs);
   }
   saveState(): HistoryState {
     return this.history.saveState();

@@ -30,6 +30,7 @@ import type { PinWatch } from './pinwatch';
 import type { ChipContext } from './context';
 import type { Afio } from './afio';
 import type { Dma } from './dma';
+import { convertedNets } from './opa';
 import type { OpaSource } from './opa';
 import type { Pfic } from './pfic';
 import type { PeriphDesc } from '../chips/chip';
@@ -229,6 +230,13 @@ export class Adc extends Peripheral32 {
     if (out !== null && out[0] === port && out[1] === pin) return this.opa!.outputVolts(t); // the pin of the OPA output carries its voltage
     const net = this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
     return this.ctx.nets.analogVolts(net, t, vdd, this.ctx.index, this.ctx.netSeq.value);
+  }
+
+  /** A conversion under way looks at its pin when it is done, at the time its sampling ended (`finish`): the nets it reads, from its beginning on (`HistoryNeeds`). */
+  historyNeeds(cycle: number, out: number[]): void {
+    if (this.slot === Slot.FREE) return;
+    const t = this.ctx.time.timeOf(Math.min(cycle, this.slotStart));
+    for (const n of convertedNets(this.ctx, this.def.pins[`IN${this.slotCh & 15}`]?.[0] ?? null, this.opa)) out.push(n.id, t);
   }
 
   private code(volts: number): number {

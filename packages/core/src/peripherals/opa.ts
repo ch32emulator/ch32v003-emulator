@@ -28,6 +28,16 @@ export interface OpaSource {
   outputPin(): readonly [string, number] | null;
   /** Output voltage at board time `t`. */
   outputVolts(t: number): number;
+  /** Every pin the output voltage may depend on. */
+  readonly inputPins: ReadonlyArray<readonly [string, number]>;
+}
+
+/** The nets that a conversion of the ADC on the pin `pin` (null: an internal channel) reads: its own and, behind the output of the OPA, those of the amplifier. */
+export function convertedNets(ctx: ChipContext, pin: readonly [string, number] | null, opa: OpaSource | null): Net[] {
+  const pins = pin === null ? [] : [pin];
+  const out = opa?.outputPin() ?? null;
+  if (opa !== null && (pin === null || (out !== null && out[0] === pin[0] && out[1] === pin[1]))) pins.push(...opa.inputPins);
+  return pins.map(([port, k]) => ctx.nets.assignedNet(ctx.index, `P${port}${k}`)).filter((n) => n !== undefined);
 }
 
 const KEY1 = 0x45670123;
@@ -77,6 +87,8 @@ export class Opa extends Peripheral32 implements OpaSource {
     const net = this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`);
     return this.ctx.nets.analogVolts(net, t, this.ctx.vdd, this.ctx.index, this.ctx.netSeq.value);
   }
+
+  readonly inputPins = [...OPA_P, ['A', 1], ['D', 0], ['A', 4]] as const;
 
   private clamp(v: number): number {
     return v < 0 ? 0 : v > this.ctx.vdd ? this.ctx.vdd : v;
@@ -220,6 +232,8 @@ export class Opa extends Peripheral32 implements OpaSource {
  * The inputs are watched like those of EXTI (`PinWatch`); the voltage of an analog source has no edges and is looked at when a run of the chip starts (`refresh`, as for the other comparators).
  */
 export class ExtenOpa implements OpaSource {
+  readonly inputPins = [['A', 1], ['A', 2], ['D', 0], ['D', 7]] as const;
+
   constructor(
     private readonly ctx: ChipContext,
     private readonly exten: Exten,

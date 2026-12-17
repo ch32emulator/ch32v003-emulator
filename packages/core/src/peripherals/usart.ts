@@ -89,6 +89,8 @@ const MAX_HCLK_HZ = 50_000_000;
 const EXTRA = [16, 8, 12, 4, 14, 6, 10, 2, 15, 7, 11, 3, 13, 5, 9, 1] as const;
 /** A tick sees the pin as it was this many cycles before (PB align.rxne, PA cts.go, cts.flag). */
 const SYNC = 4;
+/** Cycles of three bits of the slowest rate (BRR has 16 bits): how far back the samples lie that are still to be taken (`historyNeeds`). */
+const REACH = 3 * 0x10000;
 /** A bit from its samples 6, 7, 8 (index s6 s7 s8): s8 ^ (s7 & ~s6). Two against one is NOT decided by the majority (PB glitch.low, glitch.high). */
 const BIT_OF = 0b1010_0110;
 /** No tick (ticks before the first one of the generator are negative). */
@@ -1034,6 +1036,42 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       if (c < Infinity) m = Math.min(m, ctx.time.timeOf(ctx.time.firstCycleAtOrAfter(c) + 1));
     }
     return m;
+  }
+  /**
+   * How far back the receiver still reads the histories (`HistoryNeeds`): `out` gets net ids and times. `cycle` is the cycle where the clock of the peripheral
+   * stands; `stoodNs` is the board time at which HCLK stopped in a standby (Infinity: it runs), `nowNs` the present.
+   *
+   * A frame is sampled when it is over (`collect`), the start bit at its ninth tick, a break up to 21 ticks later, the bits of the idle line when its time is up.
+   * The samples that are not taken yet lie up to `REACH` behind the present also when BRR is written meanwhile: the ticks that are over then move back.
+   */
+  historyNeeds(cycle: number, stoodNs: number, nowNs: number, out: number[]): void {
+    const { time, nets } = this.ctx;
+    const cts = (this.ctlr3 & CTSE) !== 0 ? this.ctsNet() : null;
+    if (cts !== null) out.push(cts.id, time.timeOf(Math.max(0, cycle - 2 * SYNC)));
+    const net = this.rxNet();
+    if (net === null || (!this.clk && this.rx === Rx.OFF && this.genPos === 0)) return;
+    const standing = stoodNs !== Infinity;
+    // (a receiver that only waits samples nothing from before a standby: the history need not grow while it lasts)
+    let from = standing && (this.rx === Rx.OFF || this.rx === Rx.WAIT) ? Infinity : time.timeOf(Math.max(0, cycle - REACH));
+    const tick = (n: number): void => {
+      from = Math.min(from, this.seenNs(this.tickTime(n)));
+    };
+    if (this.rx === Rx.START) tick(this.rxNext);
+    else if (this.rx === Rx.FRAME) tick(this.zeroN + 16 * Math.min(this.rxNext, 9));
+    else if (this.rx === Rx.WAIT) {
+      // the first change that no tick has seen; in a standby the last one, they are all seen by the first tick behind it
+      const c = nets.nextChange(net, this.scanNs);
+      from = Math.min(from, c >= stoodNs && c < Infinity ? Math.max(c, nets.lastChange(net, nowNs)) : c);
+    }
+    if ((this.rx === Rx.WAIT || this.rx === Rx.START) && this.lowFrom !== NONE) {
+      // `settleIdle` goes back to the last bit that reads 0, at most to the first one it counts
+      const first = Math.max(this.idleBit, this.bitOf(this.lowFrom));
+      let i = this.bitOf(this.lastTick(cycle) - 8);
+      if (this.lowTo !== NONE) i = Math.min(i, this.bitOf(this.lowTo));
+      while (i > first && ((BIT_OF >>> this.samples(this.zeroN + 16 * i)) & 1) !== 0) i--;
+      tick(this.zeroN + 16 * Math.max(i, first));
+    }
+    if (from < Infinity) out.push(net.id, from);
   }
   /** The chip's own pins changed (its TX, a GPIO on the same net): look again. */
   onLocalChange(): void {

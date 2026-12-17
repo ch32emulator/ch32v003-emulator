@@ -259,7 +259,7 @@ describe('NetSet: waveform, duty, cleanup', () => {
 
   it('the history can be cleaned and limited without changing later values', () => {
     const { ns, net, d } = clock();
-    ns.trim(250);
+    ns.trim({ fromNs: 250, nets: [] });
     expect(d.history.length).toBe(2);
     expect(lvl(ns.read(net, 260, 5, 0))).toBe(0);
     expect(lvl(ns.read(net, 350, 5, 0))).toBe(1);

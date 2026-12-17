@@ -30,6 +30,6 @@ export interface NetDriver {
   forEachChange(t0: number, t1: number, f: (t: number, index: number, seq: number) => void): void;
   /** Drop history before `beforeNs`. */
   trim(beforeNs: number): void;
-  /** Keep at most `max` changes (memory limit, §6.3). */
-  limit?(max: number): void;
+  /** Keep at most `max` changes (memory limit, §6.3), but every one at or after `neededNs`. */
+  limit?(max: number, neededNs: number): void;
 }

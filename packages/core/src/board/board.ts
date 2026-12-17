@@ -22,8 +22,9 @@ import { ChipImage, Machine } from '../machine';
 import type { MachineConfig, MachineSnapshot } from '../machine';
 import { BoundaryDriver } from '../nets/drivers';
 import { Drive } from '../nets/history';
-import { NetSet, historyOf } from '../nets/netset';
-import type { Net } from '../nets/netset';
+import type { History } from '../nets/history';
+import { NetSet, historyOf, neededFrom } from '../nets/netset';
+import type { HistoryNeeds, Net } from '../nets/netset';
 import type { PinMode } from '../peripherals/gpio';
 import { partNames, partOf } from '../chips';
 import { runCausal } from './causal';
@@ -943,6 +944,12 @@ export class Board {
     return d;
   }
 
+  /** The same by its key `chip.PD3`. */
+  private stimulusOf(key: string): BoundaryDriver {
+    const dot = key.indexOf('.');
+    return this.stimulus(this.chip(key.slice(0, dot)), key.slice(dot + 1));
+  }
+
   private driveStimulus(chip: Machine, pin: string, drive: PinDrive): void {
     this.stimulus(chip, pin).set(this.time, drive === 'z' ? Drive.Z : drive === '0' ? Drive.LOW : Drive.HIGH);
   }
@@ -1156,7 +1163,7 @@ export class Board {
   /** After a batch or a step ended: a checkpoint when it is due (at a batch boundary, §7.1) and the memory limits. */
   private retain(): void {
     if (this.reverseCfg === null) {
-      this.nets.limitHistory(this.historyMax);
+      this.nets.limitHistory(this.historyMax, this.historyNeeds);
       return;
     }
     if (this.replaying || this.cut.index !== -1) return;
@@ -1165,6 +1172,15 @@ export class Board {
     this.takeCheckpoint();
     this.enforceBudget();
   }
+
+  /** How far back the run that goes on from the cut where the board stands still reads the histories; what it does must not depend on the memory limits. */
+  private readonly historyNeeds = (): HistoryNeeds => {
+    const nets: number[] = [];
+    let fromNs = this.time;
+    for (const c of this.chips) fromNs = Math.min(fromNs, c.historyNeeds(this.time, nets));
+    for (const k of this.clusters) fromNs = Math.min(fromNs, k.doneNs);
+    return { fromNs, nets };
+  };
 
   private takeCheckpoint(): void {
     this.checkpoints.push(this.captureBoard());
@@ -1194,6 +1210,7 @@ export class Board {
     return {
       cut: this.cut,
       journalLen: this.journalPos,
+      needs: this.historyNeeds(),
       chips: this.chips.map((c) => c.capture(this.snap)),
       clusters: this.clusters.map((k) => k.capture(this.snap)),
       parts: this.partsImager.capture(this.snap),
@@ -1248,7 +1265,7 @@ export class Board {
 
   /**
    * Memory budget (§7.1): the older checkpoints get sparser, then the oldest go; the net histories are kept back to the oldest checkpoint
-   * only. It frees a little more than it must, so that it does not run at every checkpoint of a full recording.
+   * only, and as far before it as a run from there still reads them. It frees a little more than it must, so that it does not run at every checkpoint of a full recording.
    */
   private enforceBudget(): void {
     const budget = this.reverseCfg!.budgetBytes;
@@ -1262,7 +1279,7 @@ export class Board {
       // histories that take most of the budget get shorter only when the recording starts later
       if (hist > points || !list.thin()) {
         list.dropOldest(Math.max(1, list.length >> 3));
-        this.nets.trim(list.oldest!.cut.timeNs); // histories older than the oldest checkpoint are of no use to a replay
+        this.nets.trim(list.oldest!.needs); // older histories are of no use to a replay, nor to the run that goes on
       }
     }
   }
@@ -1277,10 +1294,7 @@ export class Board {
       this.nets.moveSource(i, t, this.hwCut.timeNs);
     });
     // a stimulus of the checkpoint that this board has not created yet (a session starts on a new board), in the order they were made
-    for (const key of cp.stimuli) {
-      const dot = key.indexOf('.');
-      if (!this.stimuli.has(key)) this.stimulus(this.chip(key.slice(0, dot)), key.slice(dot + 1));
-    }
+    for (const key of cp.stimuli) this.stimulusOf(key);
     this.componentWarnings.restoreShape(cp.partWarnings);
     this.partsImager.restore(this.snap, cp.parts);
     this.clusters.forEach((k, n) => k.restore(this.snap, cp.clusters[n]!, t, this.hwCut.timeNs));
@@ -1687,16 +1701,24 @@ export class Board {
       return { id: this.chipIdOf(i), part: chip.part.name, firmware: fw, timing: { model: chip.timing.kind, tableHash: chip.timing.tableHash }, stateLayout: chip.stateLayout() };
     });
     const bases: Record<string, number> = {};
+    const changes: Record<string, number[]> = {};
     for (const net of this.nets.nets) {
+      const from = neededFrom(cp.needs, net.id);
       const base = (d: NetDriver, key: string): void => {
-        const st = historyOf(d)?.stateBefore(cp.cut.timeNs) ?? Drive.Z;
+        const h = historyOf(d);
+        if (h === undefined) return;
+        const st = h.stateBefore(from);
         if (st !== Drive.Z) bases[`${net.id}:${key}`] = st;
+        const recent: number[] = [];
+        h.forEachBetween(from, cp.cut.timeNs, (t, i, s, state) => recent.push(t, i, s, state));
+        if (recent.length > 0) changes[`${net.id}:${key}`] = recent;
       };
       net.drivers.forEach((d, k) => base(d, String(k)));
       net.inputs.forEach((x, k) => base(x.gate, `i${k}`)); // the gates of the inputs of the pins
     }
     const image = (x: StateImage): Uint8Array => x.table.toBytes(x.length);
     const body: SessionStart = {
+      needs: cp.needs,
       chips: cp.chips.map((c, i) => ({ ram: c.ram.toBytes(this.chips[i]!.bus.ram8.length), flash: c.flash.toBytes(this.chips[i]!.bus.flash8.length), state: image(c.state), warnings: c.warnings })),
       clusters: cp.clusters.map(image),
       parts: image(cp.parts),
@@ -1710,7 +1732,7 @@ export class Board {
       writtenBy: 'ch32v003 emulator (M20)',
       config: encodeValue(this.configData),
       chips,
-      start: { cut: { timeNs: cp.cut.timeNs, index: cp.cut.index }, state: encodeValue(body), bases },
+      start: { cut: { timeNs: cp.cut.timeNs, index: cp.cut.index }, state: encodeValue(body), bases, changes },
       journal: this.journal.slice(cp.journalLen).map((e) => encodeValue(e)),
       end: { timeNs: this.hwCut.timeNs, index: this.hwCut.index },
     };
@@ -1771,14 +1793,19 @@ export class Board {
     session.chips.forEach((sc, i) => {
       if (sc.firmware.source === 'flash' && sha256Hex(body.chips[i]!.flash) !== sc.firmware.sha256) throw new SessionError(`chip "${sc.id}": the flash image of the session does not match its fingerprint (the file is damaged)`);
     });
-    // the state of the drivers before the start (not driving where the session says nothing), then the start itself
+    for (const key of body.stimuli) this.stimulusOf(key);
+    // the state of the drivers before the start (not driving where the session says nothing) and their last changes, then the start itself
     for (const net of this.nets.nets) for (const d of [...net.drivers, ...net.inputs.map((x) => x.gate)]) historyOf(d)?.setBase(Drive.Z);
-    for (const [key, st] of Object.entries(session.start.bases)) {
+    const historyAt = (key: string): History | undefined => {
       const [netId, k] = key.split(':') as [string, string];
       const net = this.nets.nets[Number(netId)];
       const d = k.startsWith('i') ? net?.inputs[Number(k.slice(1))]?.gate : net?.drivers[Number(k)];
-      const h = d === undefined ? undefined : historyOf(d);
-      h?.setBase(st);
+      return d === undefined ? undefined : historyOf(d);
+    };
+    for (const [key, st] of Object.entries(session.start.bases)) historyAt(key)?.setBase(st);
+    for (const [key, recent] of Object.entries(session.start.changes)) {
+      const h = historyAt(key);
+      for (let k = 0; k < recent.length; k += 4) h?.append(recent[k]!, recent[k + 1]!, recent[k + 2]!, recent[k + 3]!);
     }
     const cut: Cut = { timeNs: session.start.cut.timeNs, index: session.start.cut.index };
     const { store } = this.snap;
@@ -1786,6 +1813,7 @@ export class Board {
     const cp: Checkpoint = {
       cut,
       journalLen: 0,
+      needs: body.needs,
       chips: body.chips.map((c, i) => new ChipImage(this.chips[i]!.part.name, PageTable.fromBytes(store, c.ram), PageTable.fromBytes(store, c.flash), image(c.state), c.warnings)),
       clusters: body.clusters.map(image),
       parts: image(body.parts),
@@ -1798,9 +1826,9 @@ export class Board {
     for (const e of session.journal) this.journal.push(decodeValue(e as Parameters<typeof decodeValue>[0]) as JournalEntry);
     this.setNear(null);
     this.checkpoints.clear();
+    this.hwCut = { timeNs: session.end.timeNs, index: session.end.index }; // (what the histories hold before it stays)
     this.restoreCheckpoint(cp);
     this.checkpoints.push(cp);
-    this.hwCut = { timeNs: session.end.timeNs, index: session.end.index };
     this.deliveredNs = cut.timeNs; // the output of the recording is new to this board
   }
 
@@ -1872,6 +1900,7 @@ function batchEndFor(cut: Cut): number {
 
 /** `start.state` of a session file: the packed state of the board (§7.4, docs/SESSION.md). */
 interface SessionStart {
+  readonly needs: HistoryNeeds;
   readonly chips: ReadonlyArray<{ readonly ram: Uint8Array; readonly flash: Uint8Array; readonly state: Uint8Array; readonly warnings: readonly WarningRecord[] }>;
   readonly clusters: readonly Uint8Array[];
   readonly parts: Uint8Array;

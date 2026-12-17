@@ -19,6 +19,7 @@ import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Dma } from './dma';
+import { convertedNets } from './opa';
 import type { OpaSource } from './opa';
 import { TOUCH_TAU_UNTOUCHED } from '../components/touchpad';
 import type { Pfic } from './pfic';
@@ -190,6 +191,13 @@ export class AdcV00x extends Peripheral32 {
     const tau = (net === null ? null : this.ctx.nets.touchTauCycles(net, t)) ?? TOUCH_TAU_UNTOUCHED;
     const c = Math.round((this.tkChg / (this.tkChg + tau)) * this.maxCode);
     return c < 0 ? 0 : c > this.maxCode ? this.maxCode : c;
+  }
+
+  /** A conversion under way looks at its pin when it is done, at the time its sampling ended (`onDone`): the nets it reads, from its beginning on (`HistoryNeeds`). */
+  historyNeeds(cycle: number, out: number[]): void {
+    if (this.busy === 0) return;
+    const t = this.ctx.time.timeOf(Math.min(cycle, this.startCycle));
+    for (const n of convertedNets(this.ctx, this.def.pins[`IN${this.convChannel}`]?.[0] ?? null, this.opa)) out.push(n.id, t);
   }
 
   private code(volts: number): number {
