@@ -9,11 +9,12 @@ volatile uint32_t g_loops;
 int main()
 {
 	SystemInit();
-	// IWDG: key 0x5555 opens PSCR and RLDR (divider 4, reload 3199), 0xCCCC starts it (TRM 14.4)
+	// IWDG: key 0x5555 opens PSCR and RLDR (divider 4, reload 3199), 0xAAAA loads RLDR (0xCCCC alone would begin with 4096 counts, docs/PWR.md), 0xCCCC starts it (TRM 4.3)
 	IWDG->CTLR = 0x5555;
 	IWDG->PSCR = 0;
 	IWDG->CTLR = 0x5555;
 	IWDG->RLDR = 3199;
+	IWDG->CTLR = 0xAAAA;
 	IWDG->CTLR = 0xCCCC;
 	for ( ;; )
 	{

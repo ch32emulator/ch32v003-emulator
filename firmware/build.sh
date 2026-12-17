@@ -248,6 +248,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = iwdg_fast ]; then build_variant iwdg iwdg_fa
 # standby_*_fast: the original with the 5 s "time to reprogram" shortened to 5 ms; the auto-wakeup of standby_autowake with the prescaler 64 (a wake-up every 32 ms instead of 2 s)
 if [ "$WHAT" = all ] || [ "$WHAT" = standby_autowake_fast ]; then build_variant standby_autowake standby_autowake_fast 's/Delay_Ms(5000)/Delay_Ms(5)/;s/PWR_AWU_Prescaler_4096/PWR_AWU_Prescaler_64/'; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = standby_btn_fast ]; then build_variant standby_btn standby_btn_fast 's/Delay_Ms(5000)/Delay_Ms(5)/g;s/Delay_Ms(\t5000)/Delay_Ms(5)/'; fi
+# standby_btn_clock: the same with the clock of the PWR on. The original forgets it: on the chip PDDS is then not written and every wfe is a reset (docs/PWR.md)
+if [ "$WHAT" = all ] || [ "$WHAT" = standby_btn_clock ]; then build_variant standby_btn standby_btn_clock 's/Delay_Ms(5000)/Delay_Ms(5)/g;s/Delay_Ms(\t5000)/Delay_Ms(5)/;s/PWR->CTLR |= PWR_CTLR_PDDS;/RCC->APB1PCENR |= RCC_APB1Periph_PWR; PWR->CTLR |= PWR_CTLR_PDDS;/'; fi
 # mco_clock_output_fast: the original with the 5 s per MCO setting shortened to 20 ms
 if [ "$WHAT" = all ] || [ "$WHAT" = mco_clock_output_fast ]; then build_variant mco_clock_output mco_clock_output_fast 's/Delay_Ms(5000)/Delay_Ms(20)/'; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = vector_free_table_irq_vtf ]; then build_variant vector_free_table_irq vector_free_table_irq_vtf 's/^#define TEST_VTF 0/#define TEST_VTF 1/'; fi
