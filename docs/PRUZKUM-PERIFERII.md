@@ -32,7 +32,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 4 | GPIO, AFIO, EXTI | A-010, A-015, A-036 | U2B `FLOAT` | **hotovo** 2026-12-16 (`probe_gpio_a`, `probe_gpio_b`, desky A i B), výsledky na konci oddílu 4 |
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
-| 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | |
+| 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | soupis v oddílu 7 čeká na schválení (P17, P18) |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | z oddílu 4 sem patří událost, která zůstane po přerušení (`sleep.after-irq`, A-037) |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
@@ -909,3 +909,124 @@ Ostatní podle rozhodnutí k oddílům 1 až 5: dvě sondy (`probe_flash_a`: A, 
 - **Nezměřeno a proč:** ochrana čtení, `RST_MODE` a reset do bootloaderu (zákaz); reset uprostřed programování (jádro při něm stojí); CH32V00x (není čip). Na dvě desky z této periferie nezbývá nic.
 - **Jedna nehoda:** po měření ukázal kontrolní `minichlink -i` na desce B tovární hodnoty, jenže čip restartoval do nahrané sondy `probe_flash_b2` a ta začala znovu: `USER` zůstal asi půl hodiny 0xD5 (`START_MODE` = 0, v povoleném rozsahu, `RDPR` v pořádku). Odhalil to test, který porovnává záznamy (`read.option`). Blok je obnovený a dva běhy části a3 na desce B změřené znovu. Sonda b2 teď po skončení zapíše značku a znovu se nerozběhne.
 - **Poučení pro další sondy:** (1) Případ, který může čip zaseknout, dej do vlastní fáze s IWDG, výsledky nech v SRAM a reset pusť přímo ze SRAM. Vypíše je až další start. (2) Když se výsledek vypisuje až po resetu, pozná se podle počtu hotových kroků i to, kde přesně se čip zasekl. (3) `minichlink -i` čip restartuje a sondu spustí znovu. Sonda, která mění trvalý stav, proto musí poznat, že už skončila, a na konci má na desce zůstat neškodný firmware. (4) Testovací oblast nejdřív naplň, jinak výpis závisí na tom, co v ní zbylo. (5) Kratší meze čekání než 50 ms vydávají `PER` za zaseknutí.
+
+---
+
+## 7. PWR, standby, AWU a watchdogy: soupis otázek
+
+**Stav: soupis čeká na schválení zadavatelem (2026-12-17), neměřeno.** Rozhodnout je potřeba P17 a P18 na konci oddílu.
+
+Zdroje: TRM V1.3 kap. 2 (PWR), 4 (IWDG) a 5 (WWDG), datasheet tab. 3-4, 3-8, 3-12 a 3-13, `packages/core/src/peripherals/pwr.ts`, `watchdog.ts`, `rcc.ts` (`enterStandby`), `exti.ts` (čáry 8 a 9), `cpu/cpu.ts` (`standby`), A-011, A-037, A-046, `docs/PROGRAMATOR.md`, `ch32v003hw.h`, příklady `standby_autowake`, `standby_btn`, `iwdg`. Sloupec **Emulátor** vychází ze čtení kódu, sonda v něm zatím neběžela.
+
+**Už změřeno** a neopakuje se:
+- `STANDBY_RST` a `IWDG_SW` (oddíl 6, Q-015); `PWRRST` přes RCC zastaví hodiny čipu (oddíl 5);
+- příznaky `IWDGRSTF` a `WWDGRSTF` v `RSTSCKR`, SRAM reset přežije (`firmware/wake_edge`);
+- spánek bez standby: probuzení, zaseknutí, WFE a `wfi` (`docs/PROGRAMATOR.md`), události EXTI ve spánku (oddíl 4); DMA ve spánku stojí (oddíl 5);
+- LSI 117,9 kHz (A) a 123,3 kHz (B);
+- jedno standby s AWU na 64 ms (`firmware/wake_probe`, deska B): program pokračuje za `WFE`, hodiny jsou HSI, `PLLON` = 0 a SysTick ve standby stál.
+
+### Jak měřit na jedné desce
+
+| Co | Jak |
+|---|---|
+| výsledky ze standby | po standby programátor s čipem nemluví, výsledky proto čekají v SRAM a vypíše je až start po resetu od programátoru |
+| **doba probuzení ze standby** | za běhu se změří perioda AWU. Po probuzení se měří, za jak dlouho přijde další událost AWU; co do periody chybí, je doba probuzení. LSI kolísá asi o 1 %, při periodě 1 ms je to chyba kolem 10 µs. |
+| **hrana na pinu ve standby** bez drátu | pin nabitý na 1 a odpojený sám spadne do 0 za sekundy (oddíl 4: PA1 asi 1,3 s, PD4 asi 8 s, jediná hrana). Kdy přesně, se neví, zjistí se tedy jen, jestli čip probudí. |
+| PVD | napájení je pevné, mění se práh `PLS`. `VDD` se zjistí z ADC přes vnitřní referenci. |
+| perioda watchdogu | program zapisuje SysTick do SRAM pořád dokola, poslední hodnota po resetu je okamžik resetu |
+| čítač WWDG | čtení `CTLR` po taktu proti SysTicku |
+
+**Pojistka.** Každý případ se standby nebo WWDG běží pod IWDG. Kde IWDG nejde použít (D7, standby s vypnutým LSI), může čip spát, dokud se nevypne napájení přes programátor. Sonda začíná několika sekundami čekání, aby šel čip znovu nahrát.
+
+**Co se měřit nebude:**
+- Option bytes: zůstanou tovární, všechno potřebné je změřené.
+- Změna napájecího napětí a tedy skutečné prahy PVD, hystereze, POR a PDR (napájí programátor); spotřeba (není měřák).
+- Reset přes NRST (PD7, zakázaný).
+- Přesná doba od hrany na pinu do probuzení a příjem USARTu, SPI a I2C do spícího čipu: potřebuje druhou desku, přejde do [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md).
+- Zastavení watchdogů při ladění (`DBGMCU_CR`): bod 8. V emulátoru stojí při zastavení celá deska (A-011, záměr).
+
+### Kde už teď čekám rozdíl
+
+1. **Periferie ve standby běží dál** (D3): časovače, SysTick, USART, ADC, SPI, I2C i WWDG v emulátoru pokračují a emulátor jen varuje (DMA už stojí, stejně jako ve spánku). Podle TRM se jim hodiny zastaví, u SysTicku je to změřené. Viz P17.
+2. **Probuzení ze standby** (D1) trvá v emulátoru 14 taktů. Datasheet uvádí 200 µs a staré měření naznačuje asi 0,3 ms (SysTick napočítal mezi usnutím a další instrukcí 7434 taktů HSI). Viz P18.
+3. **Čítač WWDG** (C2): v emulátoru začíná každým zápisem `CTLR` nový dílek 4096 taktů. Podle TRM je čítač volně běžící, první dílek je tedy nejspíš kratší a watchdog zasáhne až o dílek dřív.
+4. **WWDG bez `EWI`** (C4): podle TRM se `EWIF` nastaví vždy, v emulátoru jen se zapnutým přerušením. A `EWI` jde podle TRM vypnout jen resetem, v emulátoru i zápisem.
+5. **WWDG bez hodin** (C5): podle TRM se vypnutím `WWDGEN` zastaví. V emulátoru čítá dál a čip resetuje.
+6. **`WDGTB` změněný za běhu** (C3): emulátor přepočítá novou děličkou i čas, který už uběhl.
+7. **IWDG bez LSI** (B2): změna `PSCR` a `RLDR` se přenáší do domény LSI. Když LSI neběží, `PVU` a `RVU` nejspíš zůstanou stát. V emulátoru zmizí po 3 periodách vždy. Rozhoduje to, s jakou periodou watchdog začne, když se konfiguruje před spuštěním jako v příkladu `iwdg`.
+8. **Co standby probudí** (D2): v emulátoru stačí povolená čára EXTI, i když není povolené přerušení v PFIC a program spí přes `wfi`. Ve spánku událost `wfi` neprobudí.
+9. **Perioda AWU** (A3): v emulátoru je první událost po `AWUWR` + 1 dílcích a další vždy po 64. Stejně dobře může být každá po `AWUWR` + 1. Dosud se zkoušelo jen okno 63, kde obojí vychází stejně.
+
+### A. Registry PWR, AWU a PVD
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | Které bity registry drží, zápis bajtu a půlslova; čtou se a píšou bez `PWREN`? | bity podle TRM; změní jen zapsanou část; hodiny nepotřebují | zápis vzorů s `PWREN` i bez něj |
+| A2 | Předděličky: poměr všech 16 kódů `AWUPSC` | podle TRM | SysTick mezi událostmi, kódy 14 a 15 s malým oknem |
+| A3 | **První událost a perioda** pro `AWUWR` 0, 1, 3, 31, 63 | `AWUWR` + 1, pak 64 | `EXTI_INTFR` čáry 9, zápis `AWUEN` v různé fázi LSI |
+| A4 | Zápis `AWUWR` a `AWUPSC` za běhu, `AWUEN` vypnutý a zapnutý: začne čítač znovu? | ano | posun další události |
+| A5 | AWU s LSI vypnutým, vypnutým za běhu a zapnutým až po `AWUEN`; zapne `AWUEN` LSI sám? | bez LSI při `AWUEN` nečítá a **nerozběhne se ani potom**; vypnutí za běhu ho **nezastaví**; nezapne | `LSIRDY`, `INTFR` |
+| A6 | Čára 9: na kterou hranu přijde příznak, jak dlouhý je pulz? přijde při obou hranách dvakrát? | na kteroukoli, jednou | `RTENR` a `FTENR` zvlášť i spolu, mazání hned po příznaku |
+| A7 | Přerušení 21 a 17 (AWU, PVD): obsluha, příznak, událost bez přerušení | jako EXTI | počet vstupů |
+| A8 | PVD: `PVD0` pro všech 8 prahů; kterou hranou se přechod hlásí na čáře 8; je hrana i při vypnutí `PVDE`? | 1 = pod prahem; růst = pokles napětí; **při vypnutí ne** | změna `PLS` a `PVDE` při pevném `VDD` |
+| A9 | Za jak dlouho po `PVDE` a `PLS` je `PVD0` platný? | hned | čtení po taktu |
+
+### B. IWDG
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | Registry: drží bity podle TRM, `CTLR` se čte 0, zápis bajtu; zamkne znovu jakýkoli jiný klíč? jde po jednom `0x5555` zapsat obojí? | ano; 0; ano; ano | |
+| B2 | **`PVU` a `RVU`**: doba, chování s vypnutým LSI; co se čte a co udělá druhý zápis, dokud stojí (TRM: neplatné) | 3 periody LSI, i bez LSI; čte se nová hodnota, zápis platí | čtení `STATR` proti SysTicku, LSI zapnutý i vypnutý |
+| B3 | **Perioda**: `RLDR` + 1, nebo `RLDR` dílků? pro `RLDR` 0, 1, 10 a všechny `PR`; kolísá o fázi děličky? | přesně `RLDR` + 1, od zápisu | poslední zapsaný SysTick, proti LSI na TIM1 |
+| B4 | První perioda po pořadí z ch32fun (`PSCR`, `RLDR`, hned `0xCCCC`) proti `0xAAAA` před spuštěním a čekání na `STATR` = 0 | stejná, nová | `RLDR` malé, aby stará hodnota 0xFFF byla poznat |
+| B5 | `PSCR` a `RLDR` zapsané za běhu: platí hned, nebo až po `0xAAAA`? `0xCCCC` podruhé nakrmí? | až po krmení; ano | |
+| B6 | Rychlé krmení: `0xAAAA` pořád dokola a jednou těsně před koncem | každé platí hned | |
+| B7 | Co z IWDG nuluje reset (`PSCR`, `RLDR`, běžící `PVU`); zastaví ho softwarový reset? | všechno; ano | stav na první instrukci po resetu |
+
+### C. WWDG
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | Registry po resetu, držené bity, zápis bajtu; zápis a čtení bez `WWDGEN`; `WWDGRST` přes RCC za běhu (podle TRM vypne) | podle TRM; s varováním projde; vypne | |
+| C2 | **Čítač**: běží i s `WDGA` = 0 a přeteče z 0 na 0x7F? běží předdělička volně, nebo ji nuluje zápis? | běží, **zastaví se na 0**; **nuluje ji každý zápis** | `CTLR` po taktu, zápis posouvaný po 512 taktech |
+| C3 | `WDGTB` za běhu: kdy platí? | **přepočítá i minulost** | změna uprostřed dílku |
+| C4 | **`EWIF` a přerušení 16**: nastaví se bez `EWI`? úroveň, nebo hrana? jde smazat, dokud je čítač 0x40? jde `EWI` vypnout? přijde při zápisu `T` = 0x40? | **jen s `EWI`**; úroveň; ano; **ano**; ne | počet vstupů, `STATR` |
+| C5 | **Vypnutí `WWDGEN`** za běhu a nové zapnutí | **čítá dál** | |
+| C6 | Okno: reset při `T` > `W`, nebo už při rovnosti? platí pro zápis, který teprve zapíná `WDGA`? a s `W` < 0x40? | `T` > `W`; ne; reset | jeden zápis na případ, po resetu `RSTSCKR` |
+| C7 | Reset při přechodu 0x40 → 0x3F: kolik taktů; zápis s `T6` = 0; zapnutí `WDGA` bez `T`, když čítač doběhl pod 0x40 | hned | poslední zapsaný SysTick |
+| C8 | Běží WWDG ve spánku a probudí přerušení `EWI` spící jádro? | ano | `wfi`, obsluha nakrmí |
+
+### D. Standby
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | **Doba probuzení**: závisí na HCLK před usnutím, `HPRE`, `LATENCY`, délce standby? rozběhne se SysTick dřív než jádro? | 14 taktů; ne | AWU, popis výš |
+| D2 | **Co probudí**: AWU bez povolené čáry 9; čára jen v `EVENR`, jen v `INTENR`, s povolením v PFIC i bez něj; `wfi` i `WFE`; MIE 0 a 1 | AWU vždy, jinak povolená čára | všechny kombinace s AWU, výběr s padajícím pinem |
+| D3 | **Periferie přes standby**: stojí čítače TIM1, TIM2 a SysTick a pokračují od stejné hodnoty? co rozvysílaný znak USARTu (vysílač na PC0), běžící převod ADC, přenos DMA, WWDG? | **běží dál**, jen DMA stojí | hodnoty před a po |
+| D4 | RCC po probuzení: `HPRE`, `PLLSRC`, `HSITRIM`, `CSSON`, `LATENCY`, MCO; jde PLL hned zapnout? | `SW` a PLL pryč, ostatní zůstane | `CTLR`, `CFGR0`, `ACTLR` hned za `WFE` |
+| D5 | **Událost těsně kolem usnutí**: zasekne se čip jako ve spánku? Totéž přerušení, které už čeká, a `SLEEPONEXIT` | probudí se, nezasekne; čekající přerušení jiné periferie počká | SysTick a TIM2 posouvané po taktu přes `wfi`, jako `wake_race`; pull proti nabitému pinu |
+| D6 | Po probuzení: běží nejdřív obsluha? zůstane událost pro další WFE? jde hned spát znovu? | ano; ne; ano | pořadí značek v SRAM, smyčka jako `standby_autowake` |
+| D7 | LSI ve standby: běží AWU s `LSION` = 1; bez LSI čip spí; IWDG čítá dál a resetuje; vynuluje standby `RLDR` (poznámka v TRM 4.3.3)? | ano; ano; ano; ne | `RSTSCKR`, perioda po probuzení |
+| D8 | Piny: drží výstup GPIO, PWM zastavené uprostřed a pull? | GPIO ano; **PWM kmitá dál** | úroveň hned po probuzení, hrana zachycená EXTI |
+| D9 | `SLEEPDEEP` bez `PDDS` a `PDDS` bez `SLEEPDEEP`: obyčejný spánek? | ano, první s varováním | doba spánku proti mřížce 603 taktů HSI |
+| D10 | Usnutí během mazání flash (program v SRAM): počká standby na konec? | počká | obsah stránky a doba |
+
+### E. Bez ladicího modulu
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | Platí D1 a D3 i po studeném startu, kdy se programátor k čipu nepřipojil? | nerozlišuje | vypnutí napájení, `minichlink -k3`, výsledky do flash jako `wake_probe` |
+| E2 | Stojí DMA ve spánku i tehdy (zbylo z oddílu 5)? | stojí | totéž |
+
+### Rozhodnutí k soupisu (čeká na zadavatele)
+
+- **P17 (periferie ve standby):** když D3 potvrdí, že se periferie zastaví, co s tím v emulátoru?
+  - (a) **doporučuji:** udělat to jako čip. Časovače, SysTick, USART, ADC, SPI, I2C a WWDG se zastaví a po probuzení pokračují tam, kde byly; běží jen LSI, IWDG, AWU a EXTI. Varování `W-PWR-STANDBY` zůstane;
+  - (b) nechat dnešní varování, periferie poběží dál.
+  - Důvod pro (a): program, který měří čas časovačem přes standby nebo při něm vysílá, dnes v emulátoru projde a na čipu ne. Je to ale největší zásah z celého oddílu, týká se i desek s více čipy a kroku zpět.
+- **P18 (doba probuzení ze standby):** je to časování, o kterém rozhoduješ ty. Model spánku (`wake.*`) se nezmění v žádné variantě.
+  - (a) **doporučuji:** změřenou dobu přidat jako nový parametr do kalibrovaného modelu. Instrukční model se probudí hned, stejně jako dnes ze spánku;
+  - (b) jen ji zapsat mezi věci, ke kterým se vrátíme při revizi časování.
+  - Důvod pro (a): nic už změřeného neposune a u programů na baterii rozhoduje o tom, jestli stihnou reagovat.
+
+Ostatní podle rozhodnutí k oddílům 1 až 6: dvě sondy (`probe_pwr_a`: A, B, C; `probe_pwr_b`: D a E), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Na konci zůstane na deskách neškodný firmware. Při opravě se v komentářích `watchdog.ts` a v panelu Peripherals (`regmap.ts`) opraví čísla kapitol TRM (dnes 14 a 15, v TRM V1.3 jsou to 4 a 5).
