@@ -135,6 +135,7 @@ Větev `f9` lokálního klonu `~/ch32v003` (z `f8`/`m18`). Tagy **`m19`** (kompa
 ## Pasti F9
 
 - **Stav se popisuje jen ve `visitState`**; načtení stavu nesmí nic budit ani psát do historií. Nový zápis do `ram8` / `flash8` musí zneplatnit cache instrukcí, resp. zavolat `markRange`.
+- **Zkrácení historií nesmí změnit běh:** kdo čte historii i před řez, hlásí to v `historyNeeds` (`Machine`, USART, ADC); historie se zkracují podle nejstaršího bodu a jeho `needs` (oprava 2026-12-17, relace formát 15, `retention-forward.test.ts`).
 - **Historie sítí si při návratu nechává zaznamenanou budoucnost** (`History.moveTo`); zahodí ji `forgetFuture` při vstupu v minulosti.
 - **Pořadí seznamů v konstruktoru `Machine`** rozhoduje o pořadí událostí ve stejném taktu.
 - **Cesta plánovače** (`progressNs`, `unscannedNs`, `sensitiveInputs`, `Exti.lineNet`) je horká: žádné mapy ani smyčky přes různé třídy (měření v BENCHMARKS.md, M20). Po změně pusť `bench:board causal`.

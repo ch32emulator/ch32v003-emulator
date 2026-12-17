@@ -17,9 +17,23 @@ Snímek desky na hranici dávky (řez `(T, −∞)`). **Je samostatný a úplný
 - Bod dál nese délku deníku, odkaz na načtené ELF a firmware a seznam varování (sdílený, dokud nepřibude nové).
 - Stejné snímky používá zarovnání při zastavení (§7.2): vrácený čip se obnoví z obrazu na začátku dávky.
 
-**Historie sítí nejsou v bodu**: jsou jedna, souvislá, a uchovávají se zpět k nejstaršímu bodu. Při návratu se platnost historie posune na čas bodu, ale **zaznamenaná budoucnost v ní zůstane** (`History.moveTo`, `n` platných a `m` uložených změn). Běh vpřed ji jen znovu potvrzuje a skok vpřed na pozdější bod ji celou zase zplatní. Vstup v minulosti ji zahodí (`forgetFuture`, §7.3).
+**Historie sítí nejsou v bodu**: jsou jedna, souvislá, a uchovávají se zpět k nejstaršímu bodu **a před něj tak daleko, jak je běh z toho bodu ještě čte** (níže). Při návratu se platnost historie posune na čas bodu, ale **zaznamenaná budoucnost v ní zůstane** (`History.moveTo`, `n` platných a `m` uložených změn). Běh vpřed ji jen znovu potvrzuje a skok vpřed na pozdější bod ji celou zase zplatní. Vstup v minulosti ji zahodí (`forgetFuture`, §7.3).
 
 > **Oprava chyby z M15.** Do M19 se historie při návratu ořízly. Po skoku zpět a pak vpřed na pozdější kontrolní bod v nich chyběly hrany mezi oběma časy, deska měla špatné úrovně sítí a pokračovala jinak než původní běh (`uart_ping`: po okruhu 7 ms → 1 ms → 7 ms zbyly na síti AB 3 změny z 27). Druhá oprava: obnova stavu časovače zapisovala klidovou úroveň do historie pinů a skok zpět mohl skončit výjimkou „history keys must not decrease“.
+
+**Kam až běh čte zpět** (`Board.historyNeeds`, v bodu pole `needs`; opraveno 2026-12-17). Řez není hranice, za kterou se do historie nikdo nepodívá:
+
+| kdo | co čte zpětně |
+|---|---|
+| každý čip | vstupní synchronizátory (INDR, EXTI, USART) a události uvnitř instrukce: posledních 64 taktů na všech sítích |
+| USART, RX | bity znaku až na jeho konci, start bit, break, bity klidové linky; vždy aspoň tři bity nejpomalejší rychlosti, protože zápis `BRR` posune i ticky, které už proběhly |
+| USART, CTS | synchronizátor, také přes standby |
+| ADC | piny převodu, který právě běží (hodnota se bere až na konci převodu k času konce vzorkování) |
+| EXTI, TIM, SPI, I2C, `PinWatch`, shluky součástek | nic, `settle` a `advanceTo` je v řezu dočtou až k němu |
+
+Historie se proto zkracují podle `needs` nejstaršího bodu, ne podle jeho času. Stejné pravidlo platí pro `netHistoryMaxEntries` (deska bez záznamu) a relace nese poslední změny před svým startem (`start.changes`, [SESSION.md](SESSION.md)). Čip, který usne do standby uprostřed znaku nebo převodu, drží historii **té jedné sítě** po celý standby, i když to přesáhne rozpočet: správný výsledek má přednost.
+
+> **Opravená chyba.** Historie se zkracovaly k času nejstaršího bodu. Když rozpočet nechal jen nejnovější bod, zmizely hrany znaku, který byl právě na cestě, a přijímač dostal jiný bajt (`uart_ping` mezi 6. a 7. ms: `g` místo `d`). Totéž potkalo relaci uloženou uprostřed znaku. Test `retention-forward.test.ts`.
 
 **Rozestup.** První bod vzniká při prvním běhu nebo kroku (ne při vytvoření desky: testy a hostitelé ELF načítají až po něm), další na hranicích dávek:
 

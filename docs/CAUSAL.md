@@ -71,6 +71,7 @@ Periferie, která reaguje na síť bez čtení CPU (TIM záchyt, I2C/SPI slave, 
 
 1. metodu `sensitiveInputs(): readonly SensitiveInput[]` (`nets/sensitive.ts`): síť, lookahead v ns jako **dolní mez** podle aktuálního stavu a `notBeforeNs`, kdy se nejdřív může cokoli projevit; připojí ji do `Machine.sensitiveInputs()`,
 2. metodu `unscannedNs()` (čas pohledu na zaznamenanou, ale nezpracovanou změnu sítě) do `Machine.unscannedNs()` a `settle(toNs)` (kanonický stav v řezu), pokud si odvozuje události z historie,
+   čte-li po řezu ještě změny **před** ním (USART rozhoduje bity až na konci znaku), i metodu `historyNeeds()`, jinak mu je paměťový limit historií smaže ([REVERSE.md](REVERSE.md)),
 3. metodu `touchesInputs(offset, šířka, hodnota)` pro zápisy, které vstup zapnou, přesunou nebo na něm závisí (pravidlo 5); v `plan` plánuj pohled do minulosti jen pro změnu **před** koncem pokrytí,
 4. test „kauzální = lockstep“ na desce, kde vstup budí jiný čip nebo součástka (`causal-vs-lockstep.test.ts`), a případ v `receiver-start-multi.test.ts`.
 
