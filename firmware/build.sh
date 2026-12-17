@@ -152,6 +152,13 @@ if [ "$WHAT" = all ] || [ "$WHAT" = dma_probe ]; then build_own dma_probe dma_pr
 for own in probe_tim_a probe_tim_b probe_usart_a probe_usart_b probe_adc_a probe_adc_b probe_gpio_a probe_gpio_b probe_rcc_a probe_rcc_b; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
+# probe_flash_a: one source in four parts, they have to stay below the last two sectors of the flash
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_flash_a ]; then
+  for part in 1 2 3 4; do EXTRA_CFLAGS=-DPART=$part build_own probe_flash_a probe_flash_a "probe_flash_a$part"; done
+fi
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_flash_b ]; then
+  for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_flash_b probe_flash_b "probe_flash_b$part"; done
+fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 # j4m6_pins: one source, with and without a conflict on the shared pin 8 of the CH32V003J4M6 (M20)

@@ -7,7 +7,10 @@
 #include <stdint.h>
 
 // ------------------------------------------------------------------------------------------------ output
-static char line_[220];
+#ifndef LINE_MAX_ /* characters of a line */
+#define LINE_MAX_ 220
+#endif
+static char line_[LINE_MAX_];
 static int len_;
 static void C(char c) { if (len_ < (int)sizeof(line_) - 1) line_[len_++] = c; }
 static void S(const char *s) { while (*s) C(*s++); }
@@ -43,7 +46,7 @@ static void pin(int p, int cfg) {
 static void set(int p, int v) { port_(p)->BSHR = v ? 1u << (p & 15) : 0x10000u << (p & 15); }
 static int get(int p) { return (port_(p)->INDR >> (p & 15)) & 1; }
 static const uint8_t free_pins[] = { PD_(2), PA_(1), PC_(3), PC_(4), PD_(0), PA_(2), PD_(4), PD_(3), PC_(0) };
-static void pins_off(void) { for (unsigned i = 0; i < sizeof(free_pins); i++) pin(free_pins[i], FLOAT_); }
+__attribute__((unused)) static void pins_off(void) { for (unsigned i = 0; i < sizeof(free_pins); i++) pin(free_pins[i], FLOAT_); }
 
 /* Who drives a pin whose mode is the alternate function: the pin is charged through its own GPIO output first, then given to the
  * peripheral. The same level as the charge both times: nobody (z). */
