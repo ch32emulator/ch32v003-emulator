@@ -195,3 +195,31 @@ describe('slicing of the chips by the scheduler (preparation for M9)', () => {
     expect(run(cap)).toBe(run(undefined));
   }, 180_000);
 });
+
+describe('times of the FLASH (P16 a)', () => {
+  const FLASH = 0x40022000, FTER = 1 << 17;
+  /** Board time of a page erase, to 10 µs. */
+  const eraseNs = (cfg: ConstructorParameters<typeof Board>[0]): number => {
+    const b = new Board(cfg);
+    const m = b.chips[0]!;
+    m.bus.writeFlashDirect(0, Uint8Array.of(0x6f, 0, 0, 0)); // j .
+    for (const [o, v] of [[4, 0x45670123], [4, 0xcdef89ab], [0x24, 0x45670123], [0x24, 0xcdef89ab], [0x10, FTER], [0x14, 0x08003f00], [0x10, FTER | 0x40]] as const) m.bus.write(FLASH + o, 4, v);
+    const t0 = b.timeNs;
+    while ((m.bus.peek(FLASH + 0x0c, 4) & 1) !== 0) b.runUntilTime(b.timeNs + 10_000);
+    return b.timeNs - t0;
+  };
+
+  it('without variations an erase takes the measured 3.125 ms, with them what the chip has drawn between 2.4 and 3.13 ms', () => {
+    expect(Math.abs(eraseNs({ chips: [{}] }) - 3_125_000)).toBeLessThan(20_000);
+    const seen = new Set<number>();
+    for (const seed of [1, 2, 3, 4]) {
+      const cfg = { chips: [{}], seed, variations: { enabled: false, items: { flash: true } } };
+      const [erase] = new Board(cfg).drawn[0]!.flashMs!;
+      expect(erase).toBeGreaterThanOrEqual(2.4);
+      expect(erase).toBeLessThanOrEqual(3.13);
+      expect(Math.abs(eraseNs(cfg) - erase * 1e6)).toBeLessThan(20_000);
+      seen.add(erase);
+    }
+    expect(seen.size).toBe(4);
+  });
+});
