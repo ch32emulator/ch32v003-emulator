@@ -1,0 +1,19 @@
+# Option bytes of both boards at the end of the PWR survey: minichlink -i and the 16 bytes at 0x1FFFF800 read back; the flash holds firmware/printf_probe (read back and compared)
+## programmer 7DBE8F06035B
+Read protection: disabled
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: e8f1abcd
+R32_ESIG_UNIID2: 5331be73
+0x1FFFF800 : a55af50aff00ff00ff00ff00ff00ff00
+## programmer 69618F06EEFE
+Read protection: disabled
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: db0dabcd
+R32_ESIG_UNIID2: 454dbe73
+0x1FFFF800 : a55af50aff00ff00ff00ff00ff00ff00
