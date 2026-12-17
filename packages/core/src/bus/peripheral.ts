@@ -17,6 +17,8 @@ export interface Peripheral extends Stateful {
   peek8(offset: number): number;
   peek16(offset: number): number;
   peek32(offset: number): number;
+  /** The block lies in the flash array (option bytes, system flash, chip information): a read waits while the controller works (CH32V003, `read.option`). */
+  readonly inFlash?: true;
   /**
    * Optional interruptible-read hook (ZADANI.md §5.4, §6.4): called before `read*`. Return true,
    * after setting `bus.syncNetId` / `bus.syncTimeNs`, when the value depends on a net whose

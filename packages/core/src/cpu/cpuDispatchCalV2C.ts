@@ -39,8 +39,9 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
   const fl16 = bus.flash16;
   const fl32 = bus.flash32;
   // sizes of this chip (the description, ZADANI.md §5.13); the base addresses 0x08000000 and 0x20000000 are the same for the whole core family
-  const flashSize = fl8.length;
-  const ramEntry = cache.flashEntries;
+  const ramEntry = cache.flashEntries; // (the cache index is the halfword offset: an instruction below it is in the flash)
+  // 0 while the flash does not answer (docs/FLASH.md): fetches and loads then take the slow path; `service` runs whenever it changes
+  let flashSpan = bus.flashClosed !== 0 ? 0 : fl8.length;
   // With a watch hook active all SRAM accesses use the slow path (zero fast-path span).
   const span = bus.watch ? 0 : ram8.length;
   // timing model: fetch stalls and data-access wait states (ZADANI.md §5.11.1)
@@ -73,22 +74,25 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
       cycles = cpu.cycles;
       if (r >= 0) return r;
       stopAt = cpu.stopAt;
+      flashSpan = bus.flashClosed !== 0 ? 0 : fl8.length;
     }
 
     // --- locate the cache entry of the instruction at pc
     let ci: number;
-    if (pc < flashSize) ci = pc >> 1;
-    else if (((pc - 0x08000000) >>> 0) < flashSize) ci = (pc - 0x08000000) >> 1;
+    if (pc < flashSpan) ci = pc >> 1;
+    else if (((pc - 0x08000000) >>> 0) < flashSpan) ci = (pc - 0x08000000) >> 1;
     else if (((pc - 0x20000000) >>> 0) < ram8.length) ci = ramEntry + ((pc - 0x20000000) >> 1);
     else {
-      // not executable (A-030)
       cpu.pc = pc;
       cpu.cycles = cycles;
-      cpu.raise(Cause.INSN_ACCESS, pc);
-      pc = cpu.pc;
-      cycles = cpu.cycles;
-      stopAt = cpu.calcStop();
-      continue;
+      ci = cpu.fetchClosed(pc);
+      if (ci < 0) {
+        if (ci === -2) cpu.raise(Cause.INSN_ACCESS, pc); // not executable (A-030)
+        pc = cpu.pc;
+        cycles = cpu.cycles;
+        stopAt = cpu.calcStop();
+        continue;
+      }
     }
 
     let opv = opA[ci]!;
@@ -150,7 +154,7 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
       let fetched = false;
       if (lastWord < w1) {
         fetched = true;
-        const wordCycles = off >= flashSize ? model.sramWordCycles : fetchFlashWord;
+        const wordCycles = ci >= ramEntry ? model.sramWordCycles : fetchFlashWord;
         do {
           const next = lastWord + 1;
           const freeWord = next - fetchDepth;
@@ -189,6 +193,7 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
           cycles = cpu.cycles;
           if (r >= 0) return r;
           stopAt = cpu.stopAt;
+          flashSpan = bus.flashClosed !== 0 ? 0 : fl8.length;
           continue;
         }
         cycles = s0;
@@ -198,7 +203,7 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         for (let k = consumed; k < wn; k++) consumeRing[k & FETCH_RING_MASK] = s0;
         fs[FS.CONSUMED] = wn;
         // the code words this instruction starts, by memory (J2)
-        if (off >= flashSize) codeSram = wn - consumed;
+        if (ci >= ramEntry) codeSram = wn - consumed;
         else codeFlash = wn - consumed;
       } else if (redirect) fs[FS.CONSUMED] = consumed;
       fs[FS.SEQ_OFF] = off + len;
@@ -233,7 +238,7 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         next = t;
         fs[FS.SEQ_OFF] = -1;
         // a jump from flash into SRAM costs more (calibrated model, ANALYZA-Q024 J1)
-        if (((t - 0x20000000) >>> 0) < ram8.length && (ci << 1) < flashSize) cyc += sramEnter;
+        if (((t - 0x20000000) >>> 0) < ram8.length && ci < ramEntry) cyc += sramEnter;
         break;
       }
       case 5: // BEQ
@@ -288,11 +293,11 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
           v = (ram8[ro]! << 24) >> 24;
           cyc += dSramLoad + codeSram * dSramLoadSame;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = (fl8[a]! << 24) >> 24;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = (fl8[(a - 0x08000000) | 0]! << 24) >> 24;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
@@ -307,7 +312,10 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
               fs[FS.SEQ_OFF] = ci << 1;
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              fs[FS.SEQ_OFF] = ci << 1;
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -337,11 +345,11 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
           v = (ram16[ro >> 1]! << 16) >> 16;
           cyc += dSramLoad + codeSram * dSramLoadSame;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = (fl16[a >> 1]! << 16) >> 16;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = (fl16[((a - 0x08000000) | 0) >> 1]! << 16) >> 16;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
@@ -356,7 +364,10 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
               fs[FS.SEQ_OFF] = ci << 1;
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              fs[FS.SEQ_OFF] = ci << 1;
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -386,11 +397,11 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
           v = ram32[ro >> 2]! | 0;
           cyc += dSramLoad + codeSram * dSramLoadSame;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = fl32[a >> 2]! | 0;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl32[((a - 0x08000000) | 0) >> 2]! | 0;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
@@ -405,7 +416,10 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
               fs[FS.SEQ_OFF] = ci << 1;
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              fs[FS.SEQ_OFF] = ci << 1;
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -426,11 +440,11 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
           v = ram8[ro]!;
           cyc += dSramLoad + codeSram * dSramLoadSame;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = fl8[a]!;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl8[(a - 0x08000000) | 0]!;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
@@ -445,7 +459,10 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
               fs[FS.SEQ_OFF] = ci << 1;
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              fs[FS.SEQ_OFF] = ci << 1;
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -474,11 +491,11 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
           v = ram16[ro >> 1]!;
           cyc += dSramLoad + codeSram * dSramLoadSame;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = fl16[a >> 1]!;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl16[((a - 0x08000000) | 0) >> 1]!;
           cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
@@ -493,7 +510,10 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
               fs[FS.SEQ_OFF] = ci << 1;
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              fs[FS.SEQ_OFF] = ci << 1;
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();

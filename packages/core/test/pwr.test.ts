@@ -109,12 +109,12 @@ describe('standby (TRM 2.3.3)', () => {
     expect(r.board.warnings().some((x) => x.id === 'W-PWR-STOP')).toBe(true);
   });
 
-  it('the option byte STANDBY_RST (USER bit 2 = 0): entering standby is a system reset with LPWRRSTF instead; the default does not reset', () => {
+  it('the option byte STANDBY_RST (USER bit 2 = 0): entering standby is a system reset that leaves no flag (measured, standby.user-f1); the default does not reset', () => {
     const r = rig({ optionBytes: { user: 0x1b } });
     standby(r);
     r.run(500 * US);
     expect(r.m.resetCounts['lowpower']).toBeGreaterThanOrEqual(1);
-    expect(r.pk(RCC + 0x24) >>> 31).toBe(1); // LPWRRSTF
+    expect(r.pk(RCC + 0x24) >>> 31).toBe(0); // no LPWRRSTF
     expect(r.m.cpu.standby).toBe(false);
     const d = rig();
     standby(d);

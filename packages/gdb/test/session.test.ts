@@ -139,7 +139,7 @@ describe('registers and memory', () => {
     expect((await t.ask('m0,ffff')).length).toBeLessThanOrEqual(0x1000);
   });
 
-  it('flash is written like a programmer while the chip is halted (A-025), and the cache is invalidated', async () => {
+  it('flash is written like a programmer while the chip is halted (A-058), and the cache is invalidated', async () => {
     const t = open();
     const gen = t.board.chip('chip0').bus.flashGeneration;
     expect(await t.ask('M100,4:13000000')).toBe('OK');

@@ -46,12 +46,12 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-041', title: 'TIM1/TIM2: encoder, slave modes, break, LOCK and idle levels as measured; estimated: the delay of BKIN; CAPLVL has no effect', hwCase: 'TIMPROBE (firmware/probe_tim_b)' },
   { id: 'A-024', title: 'ADC of the CH32V003 as measured (time, groups, triggers, calibration, watchdog); the converter itself is ideal: code = round(V / VDD · 1023)', hwCase: 'ADCPROBE (firmware/probe_adc_a, probe_adc_b)' },
   { id: 'A-026', title: 'DMA: transfer time, CPU stall, registers and pulse requests as measured', hwCase: 'CAL.DMA.* (stage 3)' },
-  { id: 'A-025', title: 'FLASH: programming / erase times, unlock sequences, program = AND, option bytes and protection not emulated', hwCase: 'CAL.FLASH.* (M16)' },
+  { id: 'A-025', title: 'FLASH: times, unlock sequences, the core stands while the flash works; CH32V003 measured (docs/FLASH.md), CH32V00x estimates', hwCase: 'FLASHPROBE (firmware/probe_flash_a)' },
   { id: 'A-039', title: 'USART transmitter, rate generator, CK, CTS, LIN, half duplex and mute mode as measured; not emulated: IrDA, smart card, RTS', hwCase: 'USARTPROBE (firmware/probe_usart_a, probe_usart_b)' },
   { id: 'A-038', title: 'Interrupt entry / return timing (irq.* parameters) fitted to the published pin-to-pin latency', hwCase: 'CAL.IRQ.*' },
   { id: 'A-030', title: 'Fetch from a non-executable address raises instruction access fault (exception 1)', hwCase: 'HWCHECK.FETCHFAULT' },
   { id: 'A-042', title: 'I2C1: SCL periods from CCR like the STM32F1, 3-cycle input synchronizer, sampling at the rising edge, flags and stretching of the STM32F1, prefetched byte dropped at START / STOP, bus monitor only when addressable', hwCase: 'HWCHECK.I2C (M16)' },
-  { id: 'A-045', title: 'Option bytes (blok s inverzními kódy, načtení při resetu), ochrana proti zápisu, boot režim a systémová flash; STANDBY_RST polarita podle SDK, tovární OBR a STATR', hwCase: 'HWCHECK.OPTIONBYTES (M16)' },
+  { id: 'A-045', title: 'Option bytes (blok s inverzními kódy, načtení při resetu), ochrana proti zápisu, boot režim a systémová flash; STANDBY_RST polarita podle SDK, tovární OBR a STATR', hwCase: 'FLASHPROBE (firmware/probe_flash_b)' },
   { id: 'A-046', title: 'PWR: standby (probudí jen EXTI a AWU, periferie se nezastavují), AWU (okno + 1 dílků, pak 64), PVD s hysterezí, PWR bez kontroly hodin', hwCase: 'HWCHECK.STANDBY (M16)' },
   { id: 'A-047', title: 'MCO jako funkce času, CSS (selhání HSE z desky, NMI), HSERDY po 24 576 taktech HSI, zastavené hodiny čipu, LSI vynucené IWDG, variace HSE (frekvence, náběh)', hwCase: 'RCCPROBE hse.*, css.*, mco.*, pwrrst.* (measured; CSS with SYSCLK = HSE not)' },
   { id: 'A-048', title: 'Reverse debugging: input journal kept whole, a step back of a sleeping chip returns to the wfi it fell asleep with, later hit = larger chip index, silent replay delivers no output twice', hwCase: 'none (emulator function)' },
@@ -65,6 +65,7 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-055', title: 'Touch key unit: the pad is an RC element, V = VDD · tCHG / (tCHG + τ) with τ = 30 cycles untouched, 90 touched; TKEY_DISCHG starts the conversion', hwCase: 'HWCHECK.TKEY (needs a CH32V006)' },
   { id: 'A-056', title: 'TIM3 (streamlined timer): counts HCLK, matches of CH1/CH2 trigger the ADC, CH3/CH4 request the DMA, no slave modes', hwCase: 'HWCHECK.TIM3 (needs a CH32V006)' },
   { id: 'A-057', title: 'OPA, CMP1 and CMP2 as ideal elements (PGA gain, follower or open loop, VBCMP, hysteresis ±24 mV); OPA of the CH32V003 (EXTEN_CTR) as a comparator measured', hwCase: 'HWCHECK.OPA (needs a CH32V006 / V007); ADCPROBE opa.* (firmware/probe_adc_b)' },
+  { id: 'A-058', title: 'Flash writes of the debugger go straight into the array, only while the chip is halted; contents of the system flash', hwCase: 'none (convention of the emulator)' },
   { id: 'A-043', title: 'I2C / SPI device models: hold time, reaction 1 ns, 24C02 write committed at STOP, SSD1306 subset (no scrolling)', hwCase: 'HWCHECK.I2C_DEVICES (M16)' },
 ];
 

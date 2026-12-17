@@ -22,7 +22,7 @@ describe('RCC (ZADANI.md §8.1, TRM chapter 3)', () => {
     expect(r32(m, RCC + 0x14)).toBe(4); // measured, the TRM says 0x14 (Q-034)
     expect(r32(m, RCC + 0x24) >>> 0).toBe(0x10000000);
     const direct = new Machine({ optionBytes: { user: 0xd5 } }); // START_MODE = 0: straight into the user flash
-    expect(r32(direct, RCC + 0x24) >>> 0).toBe(0x0c000000);
+    expect(r32(direct, RCC + 0x24) >>> 0).toBe(0x08000000); // PORRSTF alone (measured, FLASHPROBE power.mode0)
     expect(m.rcc.hclkHz()).toBe(8_000_000);
   });
 

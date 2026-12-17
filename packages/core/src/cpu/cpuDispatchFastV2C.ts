@@ -38,8 +38,9 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
   const fl16 = bus.flash16;
   const fl32 = bus.flash32;
   // sizes of this chip (the description, ZADANI.md §5.13); the base addresses 0x08000000 and 0x20000000 are the same for the whole core family
-  const flashSize = fl8.length;
-  const ramEntry = cache.flashEntries;
+  const ramEntry = cache.flashEntries; // (the cache index is the halfword offset: an instruction below it is in the flash)
+  // 0 while the flash does not answer (docs/FLASH.md): fetches and loads then take the slow path; `service` runs whenever it changes
+  let flashSpan = bus.flashClosed !== 0 ? 0 : fl8.length;
   // With a watch hook active all SRAM accesses use the slow path (zero fast-path span).
   const span = bus.watch ? 0 : ram8.length;
 
@@ -56,22 +57,25 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
       cycles = cpu.cycles;
       if (r >= 0) return r;
       stopAt = cpu.stopAt;
+      flashSpan = bus.flashClosed !== 0 ? 0 : fl8.length;
     }
 
     // --- locate the cache entry of the instruction at pc
     let ci: number;
-    if (pc < flashSize) ci = pc >> 1;
-    else if (((pc - 0x08000000) >>> 0) < flashSize) ci = (pc - 0x08000000) >> 1;
+    if (pc < flashSpan) ci = pc >> 1;
+    else if (((pc - 0x08000000) >>> 0) < flashSpan) ci = (pc - 0x08000000) >> 1;
     else if (((pc - 0x20000000) >>> 0) < ram8.length) ci = ramEntry + ((pc - 0x20000000) >> 1);
     else {
-      // not executable (A-030)
       cpu.pc = pc;
       cpu.cycles = cycles;
-      cpu.raise(Cause.INSN_ACCESS, pc);
-      pc = cpu.pc;
-      cycles = cpu.cycles;
-      stopAt = cpu.calcStop();
-      continue;
+      ci = cpu.fetchClosed(pc);
+      if (ci < 0) {
+        if (ci === -2) cpu.raise(Cause.INSN_ACCESS, pc); // not executable (A-030)
+        pc = cpu.pc;
+        cycles = cpu.cycles;
+        stopAt = cpu.calcStop();
+        continue;
+      }
     }
 
     let opv = opA[ci]!;
@@ -171,10 +175,10 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         if (ro < span) {
           v = (ram8[ro]! << 24) >> 24;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = (fl8[a]! << 24) >> 24;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = (fl8[(a - 0x08000000) | 0]! << 24) >> 24;
         }
         else {
@@ -187,7 +191,9 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
               // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -215,10 +221,10 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         if (ro < span) {
           v = (ram16[ro >> 1]! << 16) >> 16;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = (fl16[a >> 1]! << 16) >> 16;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = (fl16[((a - 0x08000000) | 0) >> 1]! << 16) >> 16;
         }
         else {
@@ -231,7 +237,9 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
               // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -259,10 +267,10 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         if (ro < span) {
           v = ram32[ro >> 2]! | 0;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = fl32[a >> 2]! | 0;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl32[((a - 0x08000000) | 0) >> 2]! | 0;
         }
         else {
@@ -275,7 +283,9 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
               // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -294,10 +304,10 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         if (ro < span) {
           v = ram8[ro]!;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = fl8[a]!;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl8[(a - 0x08000000) | 0]!;
         }
         else {
@@ -310,7 +320,9 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
               // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();
@@ -337,10 +349,10 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
         if (ro < span) {
           v = ram16[ro >> 1]!;
         }
-        else if ((a >>> 0) < flashSize) {
+        else if ((a >>> 0) < flashSpan) {
           v = fl16[a >> 1]!;
         }
-        else if (((a - 0x08000000) >>> 0) < flashSize) {
+        else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl16[((a - 0x08000000) | 0) >> 1]!;
         }
         else {
@@ -353,7 +365,9 @@ export function runFastV2C(cpu: Cpu, _limit: number): number {
               // sequel of itself when it is repeated (otherwise the repetition would count as a redirect: two cycles more)
               return StopReason.NEED_SYNC;
             }
-            cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
+            if (bus.status === BusStatus.WAIT) {
+              cpu.waitFlash(true); // the load is repeated when the flash answers again
+            } else cpu.raise(Cause.LOAD_ACCESS, a >>> 0);
             pc = cpu.pc;
             cycles = cpu.cycles;
             stopAt = cpu.calcStop();

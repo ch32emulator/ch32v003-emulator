@@ -188,7 +188,12 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
       if (m === stepChip && chip.cpu.state === CpuState.SLEEP && eff[m]! + 1 < limit) limit = eff[m]! + 1;
       if (m === stepChip && chip.cpu.state !== CpuState.SLEEP) {
         opts.beforeRun?.(m, Infinity);
-        const result = chip.step();
+        const result = chip.step(undefined, true);
+        if (result.reason === 'flashWait') { // asleep now: it wakes up like a sleeping stepper
+          keys[m] = keyOf(m);
+          blocked.fill(0);
+          continue;
+        }
         chip.runDueEvents();
         return { kind: 'stepped', chip: m, result };
       }

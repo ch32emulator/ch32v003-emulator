@@ -5,6 +5,7 @@ import { Peripheral32 } from '../bus/peripheral';
 import type { PeriphDesc } from '../chips/chip';
 
 export class Esig extends Peripheral32 {
+  readonly inFlash = true;
   readonly name: string;
   readonly base: number;
   readonly size: number;

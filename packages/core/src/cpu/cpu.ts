@@ -168,6 +168,22 @@ export class Cpu {
   /** The core is in standby: only the sources of `standbyWake` (EXTI event / interrupt, AWU) wake it, not pending interrupts of other peripherals. */
   standby = false;
   standbyWake = false;
+  /**
+   * The flash does not answer (CH32V003, `Bus.flashClosed`, docs/FLASH.md): the core stands (state `SLEEP`) until it does. Unlike a sleep nothing else ends it and no interrupt is taken before.
+   * With `hung` it stands until a reset.
+   */
+  flashWait = false;
+  /** The instruction under way ends with such a wait: a half word store that programs, a `wfi`, an entry through a vector table in the flash. */
+  private flashHold = false;
+  /** A `wfi` waits for the flash: the core falls asleep only then (`wfi.*`). */
+  private flashSleep = false;
+  /** The answer of the flash changed: the hot loop has to pass `service` and look at it again. */
+  private flashChanged = false;
+  /** The next instruction and the end of the code words the prefetcher had when the flash was closed: they are still executed (`core.*`); −1: none. */
+  private prefetchPc = -1;
+  private prefetchEnd = 0;
+  /** The core touched the flash in the moment behind an operation and stopped (a warning of the machine). */
+  flashHangHook: (() => void) | null = null;
   /** Number of interrupt entries so far and the PC of the last one (single-stepping counts entry + first instruction as one step). */
   irqEntries = 0;
   irqEntryPc = -1;
@@ -268,6 +284,9 @@ export class Cpu {
     this.bpSkipPc = -1;
     this.resumeSleep = false;
     this.stallPc = -1;
+    this.flashWait = this.flashHold = this.flashSleep = false;
+    this.flashChanged = true;
+    this.prefetchPc = -1;
     this.timing.resetFetch();
     // dbgmcuCr and the debug CSRs are not reset (debug module state, A-020 is analogous).
   }
@@ -304,7 +323,7 @@ export class Cpu {
 
   /** `stopAt` for the hot loop: −1 forces a visit of `service` (interrupt takeable). */
   calcStop(): number {
-    if (this.state !== CpuState.RUNNING || (this.irqPending && this.mie !== 0)) return -1;
+    if (this.flashChanged || this.state !== CpuState.RUNNING || (this.irqPending && this.mie !== 0)) return -1;
     const next = this.sched.nextCycle;
     return next < this.runLimit ? next : this.runLimit;
   }
@@ -318,6 +337,15 @@ export class Cpu {
       // (read every time: a peripheral may end the slice of the board early, `ChipContext.endSlice`)
       const limit = this.runLimit;
       if (this.state === CpuState.HALTED) return StopReason.HALTED;
+      this.flashChanged = false;
+      if (this.flashHold) {
+        this.flashHold = false;
+        if (this.bus.flashClosed !== 0) this.waitFlash(false);
+        else if (this.flashSleep) { // (the operation ended while a debugger held the core)
+          this.flashSleep = false;
+          this.wfi();
+        }
+      }
       if (this.cycles >= this.sched.nextCycle) {
         this.sched.runDue(this.cycles < this.eventLimit ? this.cycles : this.eventLimit - 1);
         // an event of a peripheral samples a net whose other drivers are behind: the chip waits (§6.4 pravidlo 1)
@@ -325,7 +353,7 @@ export class Cpu {
       }
       if (this.state === CpuState.SLEEP) {
         // the standby has a wake-up of its own (`standbyWake`), it does not follow the moments of the sleep
-        if (this.planWake !== null && this.wakeAt < 0 && !this.standby && this.wakeRequest()) {
+        if (this.planWake !== null && this.wakeAt < 0 && !this.standby && !this.flashWait && this.wakeRequest()) {
           this.wakeAt = this.planWake();
           if (this.wakeAt < 0) this.hang();
         }
@@ -378,6 +406,7 @@ export class Cpu {
 
   /** Does the sleeping core continue now? (`planWake`: a request alone is not enough, its moment must have come.) */
   wakeCondition(): boolean {
+    if (this.flashWait) return false;
     if (this.standby) return this.standbyWake;
     return this.wakeAt >= 0 ? this.wakeNow : this.wakeRequest();
   }
@@ -392,11 +421,87 @@ export class Cpu {
       this.eventLatch = false;
       return;
     }
+    if (this.bus.flashClosed !== 0) { // the core cannot fall asleep before the flash has finished
+      this.flashSleep = this.flashHold = true;
+      return;
+    }
     this.sleepWfe = this.wfiToWfe;
     if (this.wakeRequest()) return;
     this.state = CpuState.SLEEP;
     this.sleepSince = this.cycles;
     this.sleepHook?.();
+  }
+
+  // --------------------------------------------------------------- flash
+
+  /**
+   * The flash is closed by the store under way (docs/FLASH.md). `fromCpu`: the core executes it and goes on with the two code words behind it that the prefetcher has already (measured with
+   * 32-bit instructions, `core.*`). `hold`: the store itself waits for the end of the operation.
+   */
+  flashCloses(fromCpu: boolean, hold: boolean): void {
+    this.flashChanged = true;
+    if (hold) this.flashHold = true;
+    this.prefetchPc = -1;
+    if (!fromCpu || hold) return;
+    const next = this.pc + ((this.bus.peek(this.pc, 2) & 3) === 3 ? 4 : 2);
+    this.prefetchPc = next;
+    this.prefetchEnd = ((next + 3) & ~3) + 8;
+  }
+
+  /** The flash answers again. */
+  flashOpens(): void {
+    this.flashChanged = true;
+    this.prefetchPc = -1;
+    if (!this.flashWait || this.hung) return;
+    this.flashWait = false;
+    const halted = this.state === CpuState.HALTED; // a debugger halted the core while it waited
+    this.state = CpuState.RUNNING;
+    if (this.flashSleep) {
+      this.flashSleep = false;
+      this.wfi();
+    }
+    if (halted) {
+      this.resumeSleep = (this.state as number) === CpuState.SLEEP;
+      this.state = CpuState.HALTED;
+    }
+  }
+
+  /** The core stands until the flash answers. `access`: it wants to read the flash now, which stops it for good in the moment behind an operation (`gap.*`). */
+  waitFlash(access: boolean): void {
+    this.flashWait = true;
+    this.state = CpuState.SLEEP;
+    this.sleepSince = this.cycles;
+    if (this.bus.flashClosed === 3 || (access && this.bus.flashClosed === 2)) {
+      this.hung = true;
+      if (this.bus.flashClosed === 2) this.flashHangHook?.();
+    }
+  }
+
+  private vectorFromClosedFlash(): void {
+    this.flashHold = this.flashChanged = true;
+    if (this.bus.flashClosed === 2) {
+      this.flashHold = false;
+      this.waitFlash(true);
+    }
+  }
+
+  /**
+   * The hot loop finds no code at `pc`: the flash is closed, or the address is not executable. Returns the cache index of an instruction that the prefetcher still has, −1 when the core waits
+   * for the flash, −2 when the address is not executable.
+   */
+  fetchClosed(pc: number): number {
+    const off = this.bus.flashClosed === 0 ? -1 : flashOffset(this.bus.mem, pc);
+    if (off < 0) return -2;
+    if (pc === this.prefetchPc) {
+      const end = pc + ((this.bus.flash16[off >> 1]! & 3) === 3 ? 4 : 2);
+      if (end <= this.prefetchEnd) {
+        this.prefetchPc = end;
+        return off >> 1;
+      }
+    }
+    this.prefetchPc = -1;
+    this.waitFlash(true);
+    return -1;
   }
 
   private takeInterrupt(): void {
@@ -436,6 +541,7 @@ export class Cpu {
     this.mppop = this.mpop;
     this.mpop = 0;
     if (this.state === CpuState.SLEEP) this.state = CpuState.RUNNING;
+    this.prefetchPc = -1;
     const t = this.timing;
     const hpe = (this.intsyscr & INTSYSCR_HWSTKEN) !== 0;
     if (hpe) {
@@ -461,7 +567,9 @@ export class Cpu {
           this.pc = entry; // MODE1 = 0: the entry holds an instruction
         } else {
           // MODE1 = 1: the entry holds the absolute address of the handler.
-          this.pc = (this.bus.read(entry, 4) & ~1) >>> 0;
+          const closed = this.bus.flashClosed !== 0 && flashOffset(this.bus.mem, entry) >= 0;
+          this.pc = ((closed ? this.bus.peek(entry, 4) : this.bus.read(entry, 4)) & ~1) >>> 0;
+          if (closed) this.vectorFromClosedFlash();
           vectorRead = true;
         }
       }
@@ -842,6 +950,12 @@ export class Cpu {
     this.wakeAt = a.num('wakeAt', this.wakeAt);
     this.wakeNow = a.bool('wakeNow', this.wakeNow);
     this.hung = a.bool('hung', this.hung);
+    this.flashWait = a.bool('flashWait', this.flashWait);
+    this.flashHold = a.bool('flashHold', this.flashHold);
+    this.flashSleep = a.bool('flashSleep', this.flashSleep);
+    this.prefetchPc = a.num('prefetchPc', this.prefetchPc);
+    this.prefetchEnd = a.num('prefetchEnd', this.prefetchPc >= 0 || a.loading ? this.prefetchEnd : 0);
+    if (a.loading) this.flashChanged = true;
     this.resumeSleep = a.bool('resumeSleep', this.resumeSleep);
     this.eventLatch = a.bool('eventLatch', this.eventLatch);
     this.sleepWfe = a.bool('sleepWfe', this.sleepWfe);

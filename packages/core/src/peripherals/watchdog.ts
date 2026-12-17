@@ -33,7 +33,7 @@ export class Iwdg extends Peripheral32 {
   private deadlineNs = Infinity;
   private updAt = -1;
   /** The watchdog starts (key 0xCCCC, or by hardware at a reset): the LSI is forced on (M14, TRM 3.3.5.3). */
-  onStart: (() => void) | null = null;
+  onStart: ((atReset: boolean) => void) | null = null;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -117,15 +117,15 @@ export class Iwdg extends Peripheral32 {
   }
 
   /** The watchdog runs from now on and cannot be stopped (only a reset does). */
-  private startNow(): void {
+  private startNow(atReset = false): void {
     this.running = true;
-    this.onStart?.();
+    this.onStart?.(atReset);
     this.reload();
   }
 
   /** IWDG_SW = 0 in the option bytes: the watchdog starts by itself at the reset (TRM 16.5, M14). */
   startHardware(): void {
-    this.startNow();
+    this.startNow(true);
   }
 
   /** PVU / RVU are set while the new value crosses into the LSI domain: 3 LSI cycles (TRM 14.4.4). */

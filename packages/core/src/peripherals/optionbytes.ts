@@ -3,7 +3,7 @@
 // The option bytes live in the information block at `OB_BASE` 0x1FFFF800 (64 B, `OB_TypeDef` ch32v003hw.h:193–201). Every setting is a byte with its inverse code
 // byte next to it (TRM table 16-4, little endian words): 0x800: RDPR, nRDPR, USER, nUSER · 0x804: Data0, nData0, Data1, nData1 · 0x808: WRPR0, nWRPR0, WRPR1, nWRPR1 ·
 // 0x80C: WRPR2, nWRPR2, WRPR3, nWRPR3. The flash controller programs a halfword: it keeps the low byte and writes its inverse into the high byte (TRM 16.5.2). Erased
-// (0xFF, 0xFF) a pair does not match, which makes the loaded copy invalid (OBERR). The controller loads the bytes into its registers (FLASH_OBR, FLASH_WPR) at every
+// (0xFF, 0xFF) a pair counts as 0xFF on the CH32V003 (`ob.pair`); a pair that does not match gives the default and OBERR. The controller loads the bytes into its registers (FLASH_OBR, FLASH_WPR) at every
 // system reset (`load`): what the firmware writes takes effect at the next reset. USER (ch32v003hw.h:3226–3249): bit 0 IWDG_SW (0: the IWDG starts by itself), bit 1 STOP_RST,
 // bit 2 STANDBY_RST (the ch32fun naming `OB_STDBY_NoRST = 0x0004`: 1 = no reset, A-045), bits 4:3 RST_MODE (PD7 as reset: 11 = off), bit 5 START_MODE (1 = power-on through the boot loader).
 // The block is non-volatile: it survives resets and power cycles and is part of the snapshot of the chip.
@@ -43,7 +43,10 @@ export class OptionBytes implements Peripheral {
   readonly name: string;
   readonly base: number;
   readonly size: number;
+  readonly inFlash = true;
   private readonly bytes: Uint8Array;
+  /** CH32V003: an erased pair (0xFF, 0xFF) is the value 0xFF and no error (`ob.pair`); the CH32V00x has not been measured. */
+  erasedIsValid = false;
   /** Programming goes through the flash controller (it checks the unlock state): set by `FlashRegs`. */
   program: ((off: number, value: number, width: number) => void) | null = null;
 
@@ -75,6 +78,7 @@ export class OptionBytes implements Peripheral {
     let error = false;
     const get = (at: number, dflt: number): number => {
       const v = this.bytes[at]!;
+      if (this.erasedIsValid && (v & this.bytes[at + 1]!) === 0xff) return v;
       if (((v ^ this.bytes[at + 1]!) & 0xff) !== 0xff) {
         error = true;
         return dflt;
@@ -148,6 +152,7 @@ export class OptionBytes implements Peripheral {
  * is not emulated.
  */
 export class SystemFlash implements Peripheral {
+  readonly inFlash = true;
   readonly name: string;
   readonly base: number;
   readonly size: number;

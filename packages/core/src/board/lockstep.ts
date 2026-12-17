@@ -155,7 +155,11 @@ export function runLockstep(chips: readonly Machine[], cutOrEnd: Cut | number, o
       if (m === stepChip && chip.cpu.state === CpuState.SLEEP && mt + 1 < limit) limit = mt + 1; // a sleeping stepper wakes up, nothing more
       if (m === stepChip && chip.cpu.state !== CpuState.SLEEP) {
         // one instruction; the chip stays halted (reason STEP) until the board lets it go
-        const result = chip.step();
+        const result = chip.step(undefined, true);
+        if (result.reason === 'flashWait') { // asleep now: it wakes up like a sleeping stepper
+          keys[m] = keyOf(m);
+          continue;
+        }
         chip.runDueEvents();
         return { kind: 'stepped', chip: m, result };
       }

@@ -127,7 +127,7 @@ describe('controller of a board of two chips', () => {
     const s = pingBoard({ profile: 'standalone', seed: 5 });
     const drawn = s.c.boardState().drawn!;
     expect(drawn).toHaveLength(2);
-    expect(drawn[0]).toMatch(/^A: HSI [\d ]+ Hz \([+-]\d+\.\d\d %\), LSI [\d ]+ Hz \([+-]\d+\.\d %\), RAM pattern seed 5$/);
+    expect(drawn[0]).toMatch(/^A: HSI [\d ]+ Hz \([+-]\d+\.\d\d %\), LSI [\d ]+ Hz \([+-]\d+\.\d %\), flash [23]\.\d\d \/ [23]\.\d\d \/ [23]\.\d\d ms, RAM pattern seed 5$/);
   });
 });
 

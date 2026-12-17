@@ -90,7 +90,7 @@ export class ChipDebug {
 
   /**
    * Write memory like a debugger: SRAM directly, flash like a programmer (allowed only while the chip is
-   * halted, A-025), everything else through the bus at the natural width so peripheral side effects happen.
+   * halted, A-058), everything else through the bus at the natural width so peripheral side effects happen.
    */
   writeMemory(addr: number, bytes: Uint8Array): void {
     addr >>>= 0;

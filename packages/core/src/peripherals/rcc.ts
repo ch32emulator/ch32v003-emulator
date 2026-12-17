@@ -110,6 +110,8 @@ export class Rcc extends Peripheral32 {
   private hclk = 0;
   /** The IWDG is running: the LSI is forced on and cannot be turned off (TRM 3.3.5.3). */
   private lsiForced = false;
+  /** Was the LSI running when the reset came? (used during the reset only) */
+  private lsiRan = false;
   /** CH32V003: SWS reads its former value up to this cycle (`sw.up.sws`: the read right behind the write of SW). */
   private swsOld = 0;
   private swsAt = 0;
@@ -159,19 +161,20 @@ export class Rcc extends Peripheral32 {
   /**
    * Power-on reset. With the option byte START_MODE = 1 (the factory state) the boot loader runs first and starts the user program with
    * a software reset: the program finds SFTRSTF alone and cannot tell a power-on from a software reset (measured, docs/PROGRAMATOR.md,
-   * A-045). Without the boot loader: PINRSTF | PORRSTF (TRM 3.4.9).
+   * A-045). Without the boot loader: PORRSTF alone (measured, `power.mode0`; the CH32V00x keeps PINRSTF | PORRSTF of TRM 3.4.9).
    */
   powerOn(viaBootLoader = false): void {
     this.resetRegs();
-    this.rstsckr = viaBootLoader ? 0x10000000 : 0x0c000000;
+    this.rstsckr = viaBootLoader ? 0x10000000 : this.v00x ? 0x0c000000 : 1 << 27;
     this.applyHclk();
   }
 
   /** Chip reset (SYSRESET, watchdog, low-power management): registers to reset values, the reset source flag is set. */
   reset(source: 'software' | 'watchdog' | 'wwdg' | 'pin' | 'lowpower' = 'software'): void {
     const flags = this.rstsckr & 0xfc000000;
+    this.lsiRan = this.lsiReady;
     this.resetRegs();
-    const flag = source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : source === 'wwdg' ? 0x40000000 : source === 'lowpower' ? 0x80000000 : 0x04000000;
+    const flag = source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : source === 'wwdg' ? 0x40000000 : source === 'lowpower' ? (this.v00x ? 0x80000000 : 0) : 0x04000000; // the reset at the entry into the standby leaves no flag (`standby.user-f1`)
     this.rstsckr = (flags | flag) >>> 0;
     this.applyHclk();
     for (const f of this.mcoListeners) f();
@@ -182,12 +185,13 @@ export class Rcc extends Peripheral32 {
     return (this.rstsckr & 2) !== 0;
   }
 
-  /** The IWDG started: the LSI is on and stays on until a reset (TRM 3.3.5.3). */
-  forceLsi(): void {
+  /** The IWDG started: the LSI is on and stays on until a reset (TRM 3.3.5.3). `atReset`: by the option byte IWDG_SW; an LSI that ran before the reset never stopped (`iwdg.reset.iwdg`). */
+  forceLsi(atReset = false): void {
     this.lsiForced = true;
     if (!this.v00x) {
       // LSION keeps what the program wrote, LSIRDY shows the oscillator (hold.rstsckr with the watchdog running)
-      if (!this.lsiReady && this.readyAt.lsi === NOT_PENDING) this.startup('lsi', this.clock.lsiStartupNs);
+      if (atReset && this.lsiRan) this.rstsckr |= 2;
+      else if (!this.lsiReady && this.readyAt.lsi === NOT_PENDING) this.startup('lsi', this.clock.lsiStartupNs);
     } else if ((this.rstsckr & 1) === 0) {
       this.rstsckr |= 1;
       this.startup('lsi', this.clock.lsiStartupNs);

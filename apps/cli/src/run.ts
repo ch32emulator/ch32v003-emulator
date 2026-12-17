@@ -1,6 +1,6 @@
 // One run of a board (ZADANI.md §6.9): build the board from data, run it to the time, evaluate the rules, measure.
 import { readFileSync } from 'node:fs';
-import { Board, specToBoardConfig } from '@ch32v003/core';
+import { Board, flashText, specToBoardConfig } from '@ch32v003/core';
 import type { BoardSpec } from '@ch32v003/core';
 import type { Params } from './boardSource';
 import { RuleError, RunWatch, compare, deadlineOf, evaluate, monitorable, parseMetric, parseRule } from './rules';
@@ -61,7 +61,7 @@ export function formatDrawn(board: Board): string[] {
     const fmt = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const pct = (d.hsiDeviationPpm / 10_000).toFixed(2);
     const hse = d.hseHz !== undefined ? `, HSE ${fmt(d.hseHz)} Hz (${d.hseDeviationPpm! >= 0 ? '+' : ''}${d.hseDeviationPpm} ppm)` : '';
-    return `${d.chipId}: HSI ${fmt(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${pct} %), LSI ${fmt(d.lsiHz)} Hz (${d.lsiDeviationPpm >= 0 ? '+' : ''}${(d.lsiDeviationPpm / 10_000).toFixed(1)} %)${hse}, RAM pattern seed ${d.ramSeed}`;
+    return `${d.chipId}: HSI ${fmt(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${pct} %), LSI ${fmt(d.lsiHz)} Hz (${d.lsiDeviationPpm >= 0 ? '+' : ''}${(d.lsiDeviationPpm / 10_000).toFixed(1)} %)${hse}${flashText(d)}, RAM pattern seed ${d.ramSeed}`;
   });
 }
 

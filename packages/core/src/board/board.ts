@@ -45,6 +45,7 @@ import { SESSION_FORMAT, SESSION_FORMAT_VERSION, SessionError, checkSession } fr
 import type { SessionChip, SessionFile } from '../snapshot/session';
 import { sha256Hex } from '../util/sha256';
 import { HSE_TOLERANCE_PPM, drawHseHz, drawLsiHz, drawHsiHz, resolveVariations } from './variations';
+import { FlashRegs } from '../peripherals/flashreg';
 import type { ResolvedVariations, VariationsSpec } from './variations';
 import type { ProfileName } from './profiles';
 import { utf8Encode } from '../util/utf8';
@@ -92,6 +93,9 @@ export interface BoardSnapshot {
   readonly stimuli: Record<string, unknown>;
 }
 
+/** ", flash 2.81 / 2.95 / 2.60 ms": the drawn times of `DrawnValues.flashMs`, or nothing. */
+export const flashText = (d: DrawnValues): string => (d.flashMs !== undefined ? `, flash ${d.flashMs.map((t) => t.toFixed(2)).join(' / ')} ms` : '');
+
 /** The values the variation mode drew at power-on, for the log of the UI and of `apps/cli` (§6.8). */
 export interface DrawnValues {
   readonly chipId: string;
@@ -103,6 +107,8 @@ export interface DrawnValues {
   /** HSE of the chip in Hz when the variation of the crystal is on (§6.8, M14); absent otherwise. */
   readonly hseHz?: number;
   readonly hseDeviationPpm?: number;
+  /** Times of a page erase, a page and a half word of the FLASH in ms, when their variation is on (P16 a; CH32V003 only). */
+  readonly flashMs?: readonly [erase: number, page: number, halfword: number];
   readonly ramSeed: number;
 }
 
@@ -338,6 +344,7 @@ export class Board {
         lsiHz: machine.rcc.clock.lsiHz,
         lsiDeviationPpm: Math.round(((machine.rcc.clock.lsiHz - lsiNominal) * 1e6) / lsiNominal),
         ...(hseDrawn ? { hseHz, hseDeviationPpm: Math.round(((hseHz - hseNominal) * 1e6) / hseNominal) } : {}),
+        ...(this.variations.items.flash && machine.flashRegs instanceof FlashRegs ? { flashMs: [machine.vary.flashNs('erase', 0) / 1e6, machine.vary.flashNs('page', 0) / 1e6, machine.vary.flashNs('halfword', 0) / 1e6] as const } : {}),
         ramSeed: machine.config.ramSeed ?? 0,
       });
       return machine;
@@ -736,7 +743,13 @@ export class Board {
     // causal scheduler could let another chip run ahead and stop at a later key before the step. After the step the causal scheduler
     // brings the others to the cut of the next instruction of the stepped chip.
     this.dropPhase();
-    const out = this.runStepPhase1(end, idx);
+    let out = this.runStepPhase1(end, idx);
+    // a wait for the flash (an erase takes 3 ms, docs/FLASH.md) belongs to the step: the board goes on until it is over
+    while (out.kind === 'end' && chip.cpu.flashWait && !chip.cpu.hung) {
+      end += Math.max(this.batchNs, 100_000);
+      this.nets.batchEndNs = end;
+      out = this.runStepPhase1(end, idx);
+    }
     if (out.kind === 'halted' && out.chip !== idx) return this.finishBatch(out, end, true); // another chip stops the board first: the step stays pending
     this.pendingStep = null;
     if (out.kind === 'timeRange') return this.finishBatch(out, end);
@@ -937,7 +950,7 @@ export class Board {
   /** The values the variation mode drew, as text lines for the log of the UI (§6.8). */
   drawnLines(): string[] {
     const hz = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    return this.drawn.map((d) => `${d.chipId}: HSI ${hz(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${(d.hsiDeviationPpm / 10_000).toFixed(2)} %), LSI ${hz(d.lsiHz)} Hz (${d.lsiDeviationPpm >= 0 ? '+' : ''}${(d.lsiDeviationPpm / 10_000).toFixed(1)} %)${d.hseHz !== undefined ? `, HSE ${hz(d.hseHz)} Hz (${d.hseDeviationPpm! >= 0 ? '+' : ''}${d.hseDeviationPpm} ppm)` : ''}, RAM pattern seed ${d.ramSeed}`);
+    return this.drawn.map((d) => `${d.chipId}: HSI ${hz(d.hsiHz)} Hz (${d.hsiDeviationPpm >= 0 ? '+' : ''}${(d.hsiDeviationPpm / 10_000).toFixed(2)} %), LSI ${hz(d.lsiHz)} Hz (${d.lsiDeviationPpm >= 0 ? '+' : ''}${(d.lsiDeviationPpm / 10_000).toFixed(1)} %)${d.hseHz !== undefined ? `, HSE ${hz(d.hseHz)} Hz (${d.hseDeviationPpm! >= 0 ? '+' : ''}${d.hseDeviationPpm} ppm)` : ''}${flashText(d)}, RAM pattern seed ${d.ramSeed}`);
   }
 
   /** The nets with their members (`chip.PD5`, `component.terminal`), for the board view and the logic analyzer. */

@@ -137,6 +137,7 @@ describe('dirty pages', () => {
       const prog = new Uint8Array(Uint32Array.of(0x00940023, 0x00941123, 0x00942223, 0x0000006f).buffer);
       m.bus.writeFlashDirect(0x3f00, prog);
       m.bus.writeFlashDirect(0x3f20, new Uint8Array(Uint32Array.of(0x00942223, 0x00440067).buffer)); // sw x9, 4(x8); jr 4(x8)
+      m.bus.writeFlashDirect(0x100, new Uint8Array(0x3300)); // something to erase
       m.bus.writeFlashDirect(0x3400, new Uint8Array(0x800).fill(0xff)); // an erased area for the programming
       r.w(0x40021014, 5); // DMA1EN | SRAMEN
       for (const k of [0x45670123, 0xcdef89ab]) r.w(FLASH + 4, k);

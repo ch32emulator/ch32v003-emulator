@@ -14,6 +14,8 @@ export const BusStatus = {
   FAULT: 1,
   /** A peripheral read must wait for the board to synchronize; nothing has been read or changed (ZADANI.md §5.4). */
   NEED_SYNC: 2,
+  /** The flash does not answer (an operation of its controller runs): nothing has been read, the CPU waits and repeats the load (docs/FLASH.md). */
+  WAIT: 3,
 } as const;
 
 // Typed-array views are host-endian; the emulator relies on little-endian hosts
@@ -56,6 +58,11 @@ export class Bus {
   /** Set together with `NEED_SYNC`: the net whose history is not yet valid and the board time of the access. */
   syncNetId = -1;
   syncTimeNs = 0;
+  /**
+   * The flash array cannot be read (set by the FLASH controller of the CH32V003): 0 open, 1 an operation runs and an access waits for its end, 2 the moment behind the end in which an access
+   * stops the core until a reset, 3 nothing reads it any more until a reset. The debugger (`peek`) sees the contents all the same.
+   */
+  flashClosed = 0;
   /** Bumped whenever flash contents change (ZADANI.md §5.6, §7.1). */
   flashGeneration = 0;
   /** A store to the flash: the FLASH controller (M14) takes it when a programming mode is on (returns true); otherwise the store is ignored with a warning. */
@@ -129,10 +136,18 @@ export class Bus {
     const ro = ramOffset(this.mem, addr);
     if (ro >= 0) return this.readRam(ro, width);
     const fo = flashOffset(this.mem, addr);
-    if (fo >= 0) return this.readFlash(fo, width);
+    if (fo >= 0) {
+      if (this.flashClosed === 0) return this.readFlash(fo, width);
+      this.status = BusStatus.WAIT;
+      return 0;
+    }
     const p = this.findPeripheral(addr);
     if (p) {
       const off = addr - p.base;
+      if (this.flashClosed !== 0 && p.inFlash === true) {
+        this.status = BusStatus.WAIT;
+        return 0;
+      }
       // Interruptible read (ZADANI.md §5.4): the peripheral decides BEFORE any side effect
       // whether the board has to synchronize first. Only this slow path pays for it.
       if (p.syncCheck !== undefined && p.syncCheck(off, width, this)) {
@@ -250,7 +265,7 @@ export class Bus {
 
   /**
    * Write into flash like a programmer / debugger does (no FLASH peripheral,
-   * ZADANI.md §10.1, A-025): invalidates the cache and bumps the generation.
+   * ZADANI.md §10.1, A-058): invalidates the cache and bumps the generation.
    * `off` is relative to the start of the flash.
    */
   writeFlashDirect(off: number, bytes: Uint8Array): void {

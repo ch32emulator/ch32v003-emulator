@@ -112,7 +112,7 @@ describe('erasing and programming the option bytes (TRM 16.5.1–16.5.3)', () =>
     expect(c.pk(CTLR) & OBWRE).toBe(0);
   });
 
-  it('OBER + STRT erases the 64 B block (all 0xFF, the pairs no longer match); OBPG programs a halfword: the low byte, the controller writes the inverse; a reset loads the new values', () => {
+  it('OBER + STRT erases the 64 B block (all 0xFF); OBPG programs a halfword: the low byte, the controller writes the inverse; a reset loads the new values', () => {
     const c = chip();
     unlockFlash(c);
     unlockOb(c);
@@ -139,8 +139,8 @@ describe('erasing and programming the option bytes (TRM 16.5.1–16.5.3)', () =>
     expect(c.pk(OBR) & 1).toBe(0); // still the loaded copy of the last reset
     expect((c.pk(OBR) >>> 10) & 0xff).toBe(0xff);
     c.m.resetChip();
-    // WRPR1..3 were erased (0xFF with 0xFF: not a valid pair) → OBERR, and those fields come back as their defaults
-    expect(c.pk(OBR) & 1).toBe(1);
+    // WRPR1..3 were left erased: 0xFF with 0xFF counts as 0xFF and is no error (FLASHPROBE ob.pair)
+    expect(c.pk(OBR) & 1).toBe(0);
     expect((c.pk(OBR) >>> 2) & 0x3f).toBe(0x2f);
     expect((c.pk(OBR) >>> 10) & 0xff).toBe(0x77);
     expect((c.pk(OBR) >>> 18) & 0xff).toBe(0x88);
@@ -162,6 +162,23 @@ describe('erasing and programming the option bytes (TRM 16.5.1–16.5.3)', () =>
     c.run(MS);
     expect(c.m.optionBytes.byte(4)).toBe(0x03);
     expect(c.board.warnings().some((x) => x.id === 'W-FLASH' && /halfword/.test(x.message))).toBe(true);
+  });
+
+  it('a pair that does not match its inverse gives the default and OBERR, which stays until the power is switched off, also behind a right block (measured, ob.twice.reset)', () => {
+    const c = chip();
+    unlockFlash(c);
+    unlockOb(c);
+    c.w(CTLR, OBWRE | OBPG);
+    c.h(OB + 4, 0x0f); // the factory has 0xFF, 0x00 there: 0x0F with the inverse 0x00
+    settle(c);
+    c.m.resetChip();
+    expect(c.pk(OBR) & 1).toBe(1);
+    expect((c.pk(OBR) >>> 10) & 0xff).toBe(0xff);
+    c.m.optionBytes.factory();
+    c.m.resetChip();
+    expect(c.pk(OBR) & 1).toBe(1);
+    c.m.powerOn();
+    expect(c.pk(OBR)).toBe(0x03ffffd4);
   });
 
   it('the option bytes are non-volatile: they survive a reset, a power cycle and a snapshot', () => {
@@ -188,7 +205,7 @@ describe('write and read protection (TRM 16.2.2, 16.5.4, A-045)', () => {
   const FLASH_PG = (c: C, off: number, v: number): void => {
     c.w(CTLR, PG);
     c.h(0x0800_0000 + off, v);
-    c.run(MS);
+    c.run(4 * MS);
   };
 
   it('a write protected 1 KB sector rejects programming and page erase with WRPRTERR; the other sectors and the mass erase work', () => {
@@ -273,7 +290,7 @@ describe('the settings of USER: IWDG_SW, START_MODE', () => {
     expect(c.pk(RCC + 0x24) >>> 24).toBe(0x30); // the flags add up
     expect(c.m.cpu.state).toBe(CpuState.RUNNING);
     const d = chip({ user: 0xd5 }); // START_MODE = 0
-    expect(d.pk(RCC + 0x24) >>> 24).toBe(0x0c);
+    expect(d.pk(RCC + 0x24) >>> 24).toBe(0x08); // PORRSTF alone (power.mode0)
   });
 
   it('FLASH_STATR.MODE chooses the boot loader for the next SOFTWARE reset once BOOT_MODEKEYR unlocked the zone; a power-on clears it', () => {

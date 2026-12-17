@@ -29,6 +29,8 @@ export const Purpose = {
   /** What the debug registers read without a programmer (A-019). */
   debugRegs: 11,
   lsi: 12,
+  /** Times of the FLASH operations of a chip (key: the kind). */
+  flash: 13,
 } as const;
 export type PurposeId = (typeof Purpose)[keyof typeof Purpose];
 

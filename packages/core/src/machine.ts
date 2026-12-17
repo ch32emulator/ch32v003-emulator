@@ -34,6 +34,7 @@ import type { Ports } from './peripherals/gpio';
 import { NetSet } from './nets/netset';
 import type { SensitiveInput } from './nets/sensitive';
 import { FlashRegs } from './peripherals/flashreg';
+import { FlashRegsV00x } from './peripherals/flashreg-v00x';
 import { Pfic } from './peripherals/pfic';
 import { Rcc } from './peripherals/rcc';
 import type { ClockConfig } from './peripherals/rcc';
@@ -108,7 +109,7 @@ export interface MachineConfig {
   /** Delay of the emulated debug host in chip cycles (ZADANI.md §8.1, A-018). */
   debugHostDelayCycles?: number;
   /** Variation mode of this chip (ZADANI.md §6.8): the items that are on (HSI and RAM are applied when the board is built). */
-  variations?: { readonly pllStartup?: boolean; readonly hseStartup?: boolean; readonly irqLatency?: boolean; readonly inputSync?: boolean; readonly debugHost?: boolean };
+  variations?: { readonly pllStartup?: boolean; readonly hseStartup?: boolean; readonly irqLatency?: boolean; readonly inputSync?: boolean; readonly debugHost?: boolean; readonly flash?: boolean };
 }
 
 export type RunResult =
@@ -116,6 +117,8 @@ export type RunResult =
   | { readonly reason: 'halted'; readonly haltReason: number }
   | { readonly reason: 'sleepingForever' }
   | { readonly reason: 'needSync'; readonly netId: number; readonly timeNs: number }
+  /** A step on a board: the instruction cannot start, the core waits for the flash (docs/FLASH.md); the board runs on until it does and tries again. */
+  | { readonly reason: 'flashWait' }
   | { readonly reason: 'timeRange'; readonly message: string };
 
 /** Readable, self-contained state of a chip (tests, debugging). The snapshots of a board are `ChipImage`s. */
@@ -145,8 +148,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC, version 7 that of the GPIO, AFIO and EXTI, version 8 that of the RCC and the SysTick. */
-export const MACHINE_STATE_VERSION = 9;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC, version 7 that of the GPIO, AFIO and EXTI, version 8 that of the RCC and the SysTick, version 9 that of the FLASH. */
+export const MACHINE_STATE_VERSION = 10;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -203,7 +206,7 @@ export class Machine {
   /** Where the timing table of the chip comes from (for the windows, §5.11.6); null with the instruction model. */
   readonly timingInfo: TimingInfo | null;
   readonly rcc: Rcc;
-  readonly flashRegs: FlashRegs;
+  readonly flashRegs: FlashRegs | FlashRegsV00x;
   readonly systick: SysTick | SysTickV00x;
   readonly pfic: Pfic;
   readonly debugmod: DebugModule;
@@ -303,6 +306,7 @@ export class Machine {
       irqLatency: v.irqLatency === true,
       inputSync: v.inputSync === true,
       debugHost: v.debugHost === true,
+      flash: v.flash === true,
       irqTolerance: this.timing.irqTolerance,
       inputSyncTolerance: this.timing.inputSyncTolerance,
       extiSyncTolerance: this.timing.extiSyncTolerance,
@@ -383,7 +387,7 @@ export class Machine {
     this.systick = one('systick', (d): SysTick | SysTickV00x => (d.variant === 'v00x' ? new SysTickV00x(ctx, d, this.pfic) : new SysTick(ctx, d, this.pfic)));
     this.rcc = one('rcc', (d) => new Rcc(ctx, d, clock));
     this.optionBytes = one('optionbytes', (d) => new OptionBytes(d, config.optionBytes));
-    this.flashRegs = one('flash', (d) => new FlashRegs(ctx, d, this.optionBytes));
+    this.flashRegs = one('flash', (d): FlashRegs | FlashRegsV00x => (d.variant === 'v00x' ? new FlashRegsV00x(ctx, d, this.optionBytes) : new FlashRegs(ctx, d, this.optionBytes, this.pfic, () => this.rcc.hsiFreq())));
     this.ports = build('gpio', (d) => {
       const g = new Gpio(ctx, d);
       ports[g.port] = g;
@@ -406,7 +410,7 @@ export class Machine {
     this.pinWatch = new PinWatch(ctx);
     this.adc = one('adc', (d): Adc | AdcV00x => (d.variant === 'v00x' ? new AdcV00x(ctx, this.pfic, d, () => this.rcc.cfgr0Value) : new Adc(ctx, this.pfic, this.afio, this.pinWatch, d, () => this.rcc.cfgr0Value)));
     this.iwdg = one('iwdg', (d) => new Iwdg(ctx, d, clock.lsiHz));
-    this.iwdg.onStart = () => this.rcc.forceLsi();
+    this.iwdg.onStart = (atReset) => this.rcc.forceLsi(atReset);
     this.rcc.pfic = this.pfic;
     this.rcc.onStop = () => this.stopClock();
     this.pwr = one('pwr', (d) => new Pwr(ctx, d, this.pfic, this.exti, this.rcc, this.flashRegs, () => this.runningPeripherals()));
@@ -482,8 +486,8 @@ export class Machine {
     // who is told what, in a fixed order: it decides the order of events planned for the same cycle
     const having = <K extends keyof Hooks>(hook: K, types: readonly string[]): Array<Pick<Hooks, K>> =>
       types.flatMap((type) => units.filter((u) => u.def.type === type).map((u) => u.p as unknown as Pick<Hooks, K>).filter((p) => p[hook] !== undefined));
-    this.onClock = [...having('onClockChange', ['exti', 'iwdg', 'wwdg', 'usart', 'i2c', 'spi', 'pwr', 'tim']), this.pinWatch];
-    const onReturn = having('onInterruptReturn', ['exti', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc', 'wwdg', 'systick', 'rcc']);
+    this.onClock = [...having('onClockChange', ['exti', 'iwdg', 'wwdg', 'usart', 'i2c', 'spi', 'pwr', 'tim', 'flash']), this.pinWatch];
+    const onReturn = having('onInterruptReturn', ['exti', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc', 'wwdg', 'systick', 'rcc', 'flash']);
     const receivers = having('settle', ['exti', 'usart', 'i2c', 'spi', 'tim']) as unknown as Receiver[];
     const named: readonly unknown[] = [this.exti, this.usart, this.i2c, this.spi, this.tim1, this.tim2];
     this.moreReceivers = receivers.filter((u) => !named.includes(u));
@@ -500,6 +504,7 @@ export class Machine {
       this.exti.onInterruptReturn(n);
       this.systick.onPendingCleared(n);
       this.rcc.onInterruptReturn(n);
+      if (this.flashRegs instanceof FlashRegs) this.flashRegs.onInterruptReturn(n);
     };
     this.cpu.mretHook = (n) => {
       const sleep = this.pfic.onMret(n);
@@ -529,6 +534,9 @@ export class Machine {
     this.cpu.hangHook = () =>
       this.ctx.warn('W-SLEEP-HANG', 'the interrupt came exactly while the core was falling asleep: the chip hangs and only a reset (a watchdog) helps; see docs/PROGRAMATOR.md');
     this.cpu.wakeHook = () => this.dma.onWake();
+    this.cpu.flashHangHook = () =>
+      this.ctx.warn('W-FLASH-HANG', 'the core read the flash (an instruction, a vector or data) less than 1 µs after the end of an operation of the FLASH controller: the chip hangs and only a reset helps. Code in the SRAM has to wait a little behind BSY = 0; see docs/FLASH.md');
+    if (this.flashRegs instanceof FlashRegs) this.flashRegs.onReady = () => this.dma.onFlashReady();
     this.sched.setHandler(EventKind.CPU_WAKE, () => { this.cpu.wakeNow = true; });
     this.cpu.recomputeHook = () => this.pfic.recompute();
 
@@ -933,8 +941,9 @@ export class Machine {
    * Execute exactly one instruction (an interrupt entry plus the first instruction of its handler counts
    * as one step) and halt with `HaltReason.STEP`. A sleeping chip first idles until a wake-up condition
    * arises; if none comes within `maxIdleNs` of chip time it stops where it is with a warning (ZADANI.md §10.4).
+   * A wait for the flash ends by itself, however long it takes; on a board (`onBoard`) the other chips run meanwhile.
    */
-  step(maxIdleNs = 1_000_000): RunResult {
+  step(maxIdleNs = 1_000_000, onBoard = false): RunResult {
     const cpu = this.cpu;
     if (cpu.state === CpuState.HALTED) cpu.resume();
     const idleLimit = this.time.firstCycleAtOrAfter(this.timeNs + maxIdleNs);
@@ -950,7 +959,7 @@ export class Machine {
           this.warnings.warn('W-STEP-SLEEP', 'step: the sleeping chip has no event that could wake it', this.config.chipId, cpu.pc);
           return { reason: 'halted', haltReason: HaltReason.STEP };
         }
-        if (next >= idleLimit) {
+        if (next >= idleLimit && (!cpu.flashWait || cpu.hung)) {
           cpu.halt(HaltReason.STEP);
           this.warnings.warn('W-STEP-SLEEP', 'step: the sleeping chip did not wake up within the idle limit', this.config.chipId, cpu.pc);
           return { reason: 'halted', haltReason: HaltReason.STEP };
@@ -959,6 +968,7 @@ export class Machine {
       }
       const r = this.runUntil(limit);
       if (r.reason !== 'limit') return r; // breakpoint-free halt (ebreak), needSync, …
+      if (onBoard && cpu.flashWait && cpu.pc === pc0 && cpu.irqEntries === entries) return { reason: 'flashWait' };
       if (cpu.stallStart > 0) {
         // the instruction is still waiting for its fetch: let it start (cycle `stallStart`) and run it
         const start = cpu.stallStart;

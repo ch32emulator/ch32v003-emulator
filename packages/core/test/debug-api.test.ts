@@ -39,7 +39,7 @@ describe('ChipDebug: registers and memory', () => {
     // unaligned write into a peripheral register goes through the bus at natural widths (SysTick CMP)
     m.debug.writeMemory(0xe000f010, Uint8Array.of(0x78, 0x56, 0x34, 0x12));
     expect(m.bus.peek(0xe000f010, 4)).toBe(0x12345678);
-    // flash: refused while the chip runs, programmed like a programmer when halted (A-025)
+    // flash: refused while the chip runs, programmed like a programmer when halted (A-058)
     expect(() => m.debug.writeMemory(0x08000100, Uint8Array.of(0x13, 0, 0, 0))).toThrow(/halted/);
     m.debug.halt();
     const gen = m.bus.flashGeneration;

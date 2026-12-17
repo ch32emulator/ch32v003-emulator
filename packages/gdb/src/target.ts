@@ -25,7 +25,7 @@ export interface GdbTarget {
   readRegister(index: number): number;
   writeRegister(index: number, value: number): void;
   readMemory(addr: number, len: number): Uint8Array;
-  /** Throws on a failure (flash while running, …); flash writes go to the journal (A-025). */
+  /** Throws on a failure (flash while running, …); flash writes go to the journal (A-058). */
   writeMemory(addr: number, bytes: Uint8Array): void;
   setBreakpoint(addr: number): void;
   clearBreakpoint(addr: number): void;

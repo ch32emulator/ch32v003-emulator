@@ -26,7 +26,7 @@
 // A transfer waits for the other chips like an instruction (`waits`, docs/CAUSAL.md rules 1 and 5): when it reads a register whose value depends on a net that another chip has not written
 // up to the time of the transfer (GPIOx_INDR, the flags and the data of a receiver), or writes one that depends on the input nets.
 import { BusStatus } from '../bus/bus';
-import { ramOffset } from '../bus/memmap';
+import { flashOffset, ramOffset } from '../bus/memmap';
 import { CpuState } from '../cpu/cpu';
 import { Peripheral32 } from '../bus/peripheral';
 import { EventKind } from './context';
@@ -152,11 +152,24 @@ export class Dma extends Peripheral32 {
   }
 
   private asleep(): boolean {
-    return this.sleeps && this.ctx.cpu.state === CpuState.SLEEP;
+    return this.sleeps && this.ctx.cpu.state === CpuState.SLEEP && !this.ctx.cpu.flashWait; // a core that waits for the flash does not stop the DMA (`dma.stalled`)
   }
 
   /** The core woke up: the requests that wait are served. */
   onWake(): void {
+    this.arm();
+  }
+
+  /** The next transfer reads the flash while its controller works: it waits (CH32V003, `dma.*`). */
+  private flashBlocks(ch: number): boolean {
+    const { bus } = this.ctx;
+    if (bus.flashClosed === 0) return false;
+    const c = this.cfgr[ch]!;
+    return flashOffset(bus.mem, (c & (MEM2MEM | DIR)) === DIR ? this.curM[ch]! : this.curP[ch]!) >= 0;
+  }
+
+  /** The flash answers again. */
+  onFlashReady(): void {
     this.arm();
   }
 
@@ -176,7 +189,7 @@ export class Dma extends Peripheral32 {
   private waits(cycle: number): boolean {
     if (this.asleep()) return false;
     const ch = this.next();
-    if (ch < 0) return false;
+    if (ch < 0 || this.flashBlocks(ch)) return false;
     const { ctx } = this;
     const c = this.cfgr[ch]!;
     const fromMem = (c & (MEM2MEM | DIR)) === DIR;
@@ -197,7 +210,7 @@ export class Dma extends Peripheral32 {
   private run(cycle: number): void {
     if (this.asleep()) return; // the core fell asleep before the transfer
     const best = this.next();
-    if (best < 0) return;
+    if (best < 0 || this.flashBlocks(best)) return;
     const usedSram = this.transfer(best, cycle);
     const tm = this.ctx.cpu.getTimingModel();
     this.busyUntil = cycle + Math.max(1, tm.dmaTransferCycles);

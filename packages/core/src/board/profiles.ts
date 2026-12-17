@@ -37,7 +37,7 @@ export function applyProfile(profile: ProfileName, chip: MachineConfig, boardSee
     ramSeed: ramFromBoard ? boardSeed : 0,
     timing: { model: 'calibrated' },
     ...(variations !== undefined
-      ? { variations: { pllStartup: variations.items.pllStartup, hseStartup: variations.items.hseStartup, irqLatency: variations.items.irqLatency, inputSync: variations.items.inputSync, debugHost: variations.items.debugHost } }
+      ? { variations: { pllStartup: variations.items.pllStartup, hseStartup: variations.items.hseStartup, irqLatency: variations.items.irqLatency, inputSync: variations.items.inputSync, debugHost: variations.items.debugHost, flash: variations.items.flash } }
       : {}),
     ...chip,
   };

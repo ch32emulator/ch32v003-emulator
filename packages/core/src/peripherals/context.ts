@@ -130,4 +130,6 @@ export const EventKind = {
   PIN_PLAN: 40,
   /** RCC of the CH32V003: the reset of the PWR stops the clock of the chip (docs/RCC.md). */
   RCC_STOP: 41,
+  /** FLASH of the CH32V003: the array can be read again, a moment behind the end of an operation (docs/FLASH.md). */
+  FLASH_READY: 42,
 } as const;

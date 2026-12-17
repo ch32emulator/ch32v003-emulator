@@ -98,6 +98,7 @@
       "base": "0x40022000",
       "size": 1024,
       "variant": "v003",
+      "irq": {"GLOBAL": "FLASH"},
       "ref": "ch32v003hw.h:559; TRM chapter 16"
     },
     {

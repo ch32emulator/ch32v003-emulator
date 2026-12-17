@@ -4,7 +4,7 @@
 // computes nominally and never leave the documented ranges (A-028).
 import { Purpose, draw, drawRange } from '../random/draw';
 
-export const VARIATION_ITEMS = ['hsi', 'hse', 'lsi', 'pllStartup', 'hseStartup', 'irqLatency', 'inputSync', 'debugHost', 'ram'] as const;
+export const VARIATION_ITEMS = ['hsi', 'hse', 'lsi', 'pllStartup', 'hseStartup', 'irqLatency', 'inputSync', 'debugHost', 'ram', 'flash'] as const;
 export type VariationItem = (typeof VARIATION_ITEMS)[number];
 
 /** Range of the HSI deviation, datasheet V1.1 table 3-11: 0…70 °C −1.2…+1.6 %, −40…85 °C ±2.2 % (A-028). */
@@ -20,6 +20,13 @@ export const PLL_STARTUP_RANGE_V003_NS: readonly [number, number] = [168, 208];
 export const HSE_STARTUP_RANGE_NS: readonly [number, number] = [500_000, 2_000_000];
 /** Default tolerance of a crystal in ppm (`clock.hseTolerancePpm` of the chip): the HSE frequency is drawn within ±this (A-028, A-047). */
 export const HSE_TOLERANCE_PPM = 50;
+/**
+ * Times of an erase (64 B), of a page and of a half word: datasheet V1.1 table 3-14, 2.4 to 3.1 ms for each of them, widened by the 3.125 ms two chips need for an erase (P16 a). One draw per
+ * chip and kind: a program that waits a fixed time instead of for BSY shows itself.
+ */
+export const FLASH_RANGE_NS: readonly [number, number] = [2_400_000, 3_130_000];
+export type FlashTime = 'erase' | 'page' | 'halfword';
+const FLASH_KEY: Readonly<Record<FlashTime, number>> = { erase: 0, page: 1, halfword: 2 };
 /** Delay of the emulated debug host: from the nominal tens of cycles to about a millisecond like minichlink (A-018, A-028). */
 export const DEBUG_HOST_RANGE_NS: readonly [number, number] = [1_000, 1_000_000];
 
@@ -73,6 +80,7 @@ export interface ChipVariationConfig {
   readonly irqLatency: boolean;
   readonly inputSync: boolean;
   readonly debugHost: boolean;
+  readonly flash: boolean;
   /** `tolerance` of the timing table parameters (§5.11.2): the range ±tol of the latencies (cycles). */
   readonly irqTolerance: number;
   readonly inputSyncTolerance: number;
@@ -95,6 +103,12 @@ export class ChipVariations {
     if (!this.cfg.hseStartup) return nominalNs;
     const lo = Math.max(HSE_STARTUP_RANGE_NS[0], minNs);
     return drawRange(this.cfg.seed, this.cfg.index, Purpose.hseStartup, keyNs, lo, Math.max(lo, Math.min(HSE_STARTUP_RANGE_NS[1], nominalNs)));
+  }
+
+  /** Time of a FLASH operation of this chip: the measured one, or the chip's own draw. */
+  flashNs(kind: FlashTime, nominalNs: number): number {
+    if (!this.cfg.flash) return nominalNs;
+    return drawRange(this.cfg.seed, this.cfg.index, Purpose.flash, FLASH_KEY[kind], FLASH_RANGE_NS[0], FLASH_RANGE_NS[1]);
   }
 
   /** Extra cycles (−tol … +tol) of an entry into an interrupt taken before the instruction with key `keyNs`. */
@@ -133,7 +147,7 @@ export class ChipVariations {
   }
 
   get active(): boolean {
-    return this.cfg.pllStartup || this.cfg.hseStartup || this.cfg.irqLatency || this.cfg.inputSync || this.cfg.debugHost;
+    return this.cfg.pllStartup || this.cfg.hseStartup || this.cfg.irqLatency || this.cfg.inputSync || this.cfg.debugHost || this.cfg.flash;
   }
 }
 

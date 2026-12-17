@@ -17,7 +17,7 @@ function pingBoard(seed: number, extra: Partial<BoardConfig> = {}): ReturnType<t
 
 describe('profiles (§6.8)', () => {
   it('dev: no variations, RAM pattern of seed 0; standalone: variations on, RAM pattern of the board seed', () => {
-    expect(resolveVariations(false).items).toEqual({ hsi: false, hse: false, lsi: false, pllStartup: false, hseStartup: false, irqLatency: false, inputSync: false, debugHost: false, ram: false });
+    expect(resolveVariations(false).items).toEqual({ hsi: false, hse: false, lsi: false, pllStartup: false, hseStartup: false, irqLatency: false, inputSync: false, debugHost: false, ram: false, flash: false });
     expect(Object.values(resolveVariations(true).items).every(Boolean)).toBe(true);
     const dev = new Board({ chips: [{}, {}], seed: 77 });
     expect(dev.drawn.map((d) => d.hsiHz)).toEqual([24_000_000, 24_000_000]);

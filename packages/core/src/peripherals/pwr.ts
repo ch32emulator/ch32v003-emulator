@@ -21,6 +21,7 @@ import { EventKind } from './context';
 import type { ChipContext } from './context';
 import type { Exti } from './exti';
 import type { FlashRegs } from './flashreg';
+import type { FlashRegsV00x } from './flashreg-v00x';
 import type { Pfic } from './pfic';
 import type { Rcc } from './rcc';
 import type { StateArchive } from '../snapshot/state';
@@ -74,7 +75,7 @@ export class Pwr extends Peripheral32 {
     private readonly pfic: Pfic,
     private readonly exti: Exti,
     private readonly rcc: Rcc,
-    private readonly flash: FlashRegs,
+    private readonly flash: FlashRegs | FlashRegsV00x,
     /** Registers whose bits tell that a peripheral is running (checked at the entry of the standby for the warning). */
     private readonly activity: () => string[],
   ) {
@@ -100,7 +101,7 @@ export class Pwr extends Peripheral32 {
     }
     if (this.flash.standbyReset) {
       // the low-power management reset: a system reset instead of the standby (TRM 3.2.2)
-      this.ctx.warn('W-PWR-RESET', 'standby entered with the option byte STANDBY_RST: the chip is reset (RSTSCKR.LPWRRSTF)');
+      this.ctx.warn('W-PWR-RESET', 'standby entered with the option byte STANDBY_RST: the chip is reset (RSTSCKR shows no flag of it on the CH32V003)');
       this.ctx.requestReset('lowpower');
       return;
     }
