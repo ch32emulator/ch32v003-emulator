@@ -308,10 +308,10 @@ export class Gpio extends Peripheral32 {
 
   // ------------------------------------------------------- input data reg
 
-  /** INDR as the firmware sees it at the current access (delayed by the input synchronizer, A-010). */
+  /** INDR as the firmware sees it at the current access (delayed by the input synchronizer, A-010); a transfer of the DMA has a time of its own, also inside an instruction. */
   private indr(report: boolean): number {
     const ctx = this.ctx;
-    const cycles = ctx.cpu.cycles;
+    const cycles = ctx.busTimeNs !== null ? ctx.time.firstCycleAtOrAfter(ctx.busTimeNs) : ctx.cpu.cycles;
     const sync = ctx.cpu.getTimingModel().inputSyncCycles;
     const t = ctx.time.timeOf(cycles > sync ? cycles - sync : 0);
     const vary = ctx.vary.inputSyncActive;

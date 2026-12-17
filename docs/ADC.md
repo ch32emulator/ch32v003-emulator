@@ -79,7 +79,7 @@ Zesilovač budí PD4 v každém vstupním režimu pinu, i s pullem (b `opa.adc.*
 
 ## Lookahead ADC
 
-ADC vzorkuje síť ve vlastních událostech, takže sám nic neomezuje. Citlivým vstupem je pin spouště (když je vybraný) a vstupy zapnutého zesilovače, oboje sleduje `PinWatch` stejně jako EXTI. **Omezení:** čtení **digitální** úrovně sítě buzené jiným čipem (bez analogového zdroje) potřebuje platnou historii toho čipu; jako u DMA čtení `INDR` se použije historie, která tam je (A-026), takže pro automatické testy kauzální = lockstep používej analogový zdroj (vzor `test/adc-multi.test.ts`).
+ADC vzorkuje síť ve vlastních událostech, takže sám nic neomezuje. Citlivým vstupem je pin spouště (když je vybraný) a vstupy zapnutého zesilovače, oboje sleduje `PinWatch` stejně jako EXTI. **Omezení:** čtení **digitální** úrovně sítě buzené jiným čipem (bez analogového zdroje) potřebuje platnou historii toho čipu; použije se historie, která tam je (A-026), takže pro automatické testy kauzální = lockstep používej analogový zdroj (vzor `test/adc-multi.test.ts`).
 
 ## DMA1
 

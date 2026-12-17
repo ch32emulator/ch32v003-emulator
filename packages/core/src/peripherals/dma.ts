@@ -23,9 +23,8 @@
 // target is and whatever RCC_AHBPCENR.SRAMEN says. Of the requests of 2 ms only the last one is left when the core wakes up. The manual lets the peripherals run on in the sleep (TRM 2.3).
 // The CH32V00x (variant `v00x`, not measured) transfers in the sleep as before.
 //
-// Limitation (A-026): a DMA read of a peripheral register whose value depends on the history of a net that another chip has not yet written (GPIOx_INDR)
-// cannot wait for that chip: the value of the history that is there is used (the CPU would wait with `needSync`).
-// A transfer that WRITES a register that depends on the input nets (`Peripheral.touchesInputs`, docs/CAUSAL.md rule 5) does wait (`waits`).
+// A transfer waits for the other chips like an instruction (`waits`, docs/CAUSAL.md rules 1 and 5): when it reads a register whose value depends on a net that another chip has not written
+// up to the time of the transfer (GPIOx_INDR, the flags and the data of a receiver), or writes one that depends on the input nets.
 import { BusStatus } from '../bus/bus';
 import { ramOffset } from '../bus/memmap';
 import { CpuState } from '../cpu/cpu';
@@ -173,7 +172,7 @@ export class Dma extends Peripheral32 {
     return best;
   }
 
-  /** Does the next transfer write a register that depends on the input nets (docs/CAUSAL.md rule 5) while another driver is behind? A sync check: no state is changed. */
+  /** Does the next transfer read or write a register that depends on nets whose other drivers are behind (docs/CAUSAL.md rules 1 and 5)? A sync check: no state is changed. */
   private waits(cycle: number): boolean {
     if (this.asleep()) return false;
     const ch = this.next();
@@ -181,12 +180,14 @@ export class Dma extends Peripheral32 {
     const { ctx } = this;
     const c = this.cfgr[ch]!;
     const fromMem = (c & (MEM2MEM | DIR)) === DIR;
+    const source = fromMem ? this.curM[ch]! : this.curP[ch]!;
     const target = fromMem ? this.curP[ch]! : this.curM[ch]!;
-    if (ramOffset(ctx.bus.mem, target) >= 0) return false;
-    const size = 1 << ((c >>> (fromMem ? 8 : 10)) & 3);
+    const { bus } = ctx;
+    const sourceSize = 1 << ((c >>> (fromMem ? 10 : 8)) & 3);
     ctx.busTimeNs = ctx.time.timeOf(cycle);
     try {
-      return ctx.bus.writeWaits(target, size, ctx.bus.peek(fromMem ? this.curM[ch]! : this.curP[ch]!, 1 << ((c >>> (fromMem ? 10 : 8)) & 3)));
+      if (ramOffset(bus.mem, source) < 0 && bus.readWaits(source, sourceSize)) return true;
+      return ramOffset(bus.mem, target) < 0 && bus.writeWaits(target, 1 << ((c >>> (fromMem ? 8 : 10)) & 3), bus.peek(source, sourceSize));
     } finally {
       ctx.busTimeNs = null;
     }
@@ -228,7 +229,6 @@ export class Dma extends Peripheral32 {
       const v = bus.read(srcAddr, srcSize);
       if (bus.status === BusStatus.FAULT) fault = true;
       else {
-        // a read that has to wait for another chip (INDR) is a limitation (see the header): the history that is there is used
         bus.write(dstAddr, dstSize, srcSize === 4 && dstSize < 4 ? v & (dstSize === 2 ? 0xffff : 0xff) : v, true);
         if (bus.status === BusStatus.FAULT) fault = true;
       }

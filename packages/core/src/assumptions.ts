@@ -45,7 +45,7 @@ const defs: readonly AssumptionInfo[] = [
   { id: 'A-040', title: 'TIM1/TIM2: counter, delays, filter and outputs as measured; estimated: the share of the input synchronizer (2 cycles), the CH32V00x', hwCase: 'TIMPROBE (firmware/probe_tim_a, probe_tim_b)' },
   { id: 'A-041', title: 'TIM1/TIM2: encoder, slave modes, break, LOCK and idle levels as measured; estimated: the delay of BKIN; CAPLVL has no effect', hwCase: 'TIMPROBE (firmware/probe_tim_b)' },
   { id: 'A-024', title: 'ADC of the CH32V003 as measured (time, groups, triggers, calibration, watchdog); the converter itself is ideal: code = round(V / VDD · 1023)', hwCase: 'ADCPROBE (firmware/probe_adc_a, probe_adc_b)' },
-  { id: 'A-026', title: 'DMA: transfer time, CPU stall, registers and pulse requests as measured, DMA reads of INDR from a lagging chip', hwCase: 'CAL.DMA.* (stage 3)' },
+  { id: 'A-026', title: 'DMA: transfer time, CPU stall, registers and pulse requests as measured', hwCase: 'CAL.DMA.* (stage 3)' },
   { id: 'A-025', title: 'FLASH: programming / erase times, unlock sequences, program = AND, option bytes and protection not emulated', hwCase: 'CAL.FLASH.* (M16)' },
   { id: 'A-039', title: 'USART transmitter, rate generator, CK, CTS, LIN, half duplex and mute mode as measured; not emulated: IrDA, smart card, RTS', hwCase: 'USARTPROBE (firmware/probe_usart_a, probe_usart_b)' },
   { id: 'A-038', title: 'Interrupt entry / return timing (irq.* parameters) fitted to the published pin-to-pin latency', hwCase: 'CAL.IRQ.*' },

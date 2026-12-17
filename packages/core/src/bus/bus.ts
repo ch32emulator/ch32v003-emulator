@@ -144,6 +144,12 @@ export class Bus {
     return this.unmapped(addr, width, false);
   }
 
+  /** Does a read have to wait for other drivers (`Peripheral.syncCheck`)? Pure. */
+  readWaits(addr: number, width: number): boolean {
+    const p = this.findPeripheral(addr);
+    return p !== null && p.syncCheck?.(addr - p.base, width, this) === true;
+  }
+
   /** Does a store have to wait for the other drivers of the input nets (`Peripheral.touchesInputs`)? Pure. */
   writeWaits(addr: number, width: number, value: number): boolean {
     const p = this.findPeripheral(addr);

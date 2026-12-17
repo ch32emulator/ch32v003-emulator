@@ -5,7 +5,7 @@ Kód: `packages/core/src/board/causal.ts` (horizonty a plánovač), `board/board
 ## Pravidla
 
 0. **Postup je zaručený.** Čip s nejmenším „potenciálním časem činnosti“ smí vždy vykonat aspoň to, co začíná v tomto čase (`eff[i] + 1`), a navíc to, co by mu dal lockstep. V nejhorším případě se plánovač zúží na lockstep a nikdy neuvízne (`causal: … waits for another one` = chyba plánovače, hlídá test).
-1. **Čtení sítě čeká na budiče.** Přerušitelné čtení CPU (`INDR`, `STATR`/`DATAR` USARTu) vrátí `needSync`, instrukce se nevykoná a čip nechá doběhnout ty, kteří mají menší klíč. Po `needSync` je čip „blokovaný“, dokud se jiný čip nehne.
+1. **Čtení sítě čeká na budiče.** Přerušitelné čtení CPU (`INDR`, `STATR`/`DATAR` USARTu) vrátí `needSync`, instrukce se nevykoná a čip nechá doběhnout ty, kteří mají menší klíč. Stejně čeká přenos DMA, který takový registr čte (`Dma.waits`, kontrola události `DMA_RUN`). Po `needSync` je čip „blokovaný“, dokud se jiný čip nehne.
 2. **Citlivé vstupy omezují předbíhání (horizont).** `H(X) = min přes citlivé vstupy s čipu X max(notBefore(s), E(budič s) + lookahead(s))`. `E` je nejdřívější možná změna výstupu: běžící čip = jeho klíč; **spící čip = min(jeho vlastní nejbližší událost, jeho vlastní horizont)**; zastavený čip = ∞. `H` a `E` se počítají **najednou přes celou desku** (`computeHorizons`: nejkratší cesty, Bellman–Ford, nejvýš N+1 kol). Události, které se jen „dívají do historie“ (`EXTI_PLAN`, `USART_RX_PLAN`, `PIN_PLAN`, …), do „vlastních událostí“ nepatří, jinak by spící čekající čipy honily jeden druhého po taktu. Do `E` spícího čipu patří **záznam hrany v historii, na který se čip ještě nepodíval** (`Machine.unscannedNs()`): takový čip má práci v čase hrany.
 3. **Pořadí.** Běží čip s nejmenším potenciálním časem `min(klíč, E)`, do `min(horizont, konec dávky)`. Navíc se úsek zkrátí, dokud čip „dluží“ pohled na zaznamenanou hranu (po něm se horizonty spočítají znovu: začal příjem rámce).
 4. **Čipy se ovlivňují jen přes historii budičů.** Přijímače (EXTI, USART RX) si odvozují události samy z historie, **jen do rozsahu, který ostatní budiče už dopsaly** (`NetSet.coveredUntil`); události, jejichž klíč není před koncem úseku (`cutEvents`), se nevykonají.
@@ -63,6 +63,7 @@ Krok čipu (`Board.step`) v kauzálním režimu: provede se instrukce čipu a zb
 | `lockstep-halt.test.ts` | totéž pro oba plánovače (opakované zastavení a pokračování, stovky cyklů) |
 | `variations.test.ts` | losování nezávisí na délce úseků |
 | `receiver-start-multi.test.ts` | pravidlo 5: čip napřed zapne uprostřed dávky každý z přijímačů (i přes DMA, AFIO a hodiny v RCC), oba modely časování, různé dávky a čekání; změna přesně na konci pokrytí |
+| `dma-multi.test.ts` | DMA čte `INDR` pinu buzeného jiným čipem, CPU běží, spí (CH32V006) nebo vstupuje do přerušení |
 
 ## Jak nová periferie přidá svůj lookahead
 
