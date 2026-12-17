@@ -1,0 +1,152 @@
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE ob.reset 3ffffd5 ffffffff 8000 10000000 
+FLASHPROBE ob.block af55aa5 ff00ff ff00ff ff00ff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff 
+FLASHPROBE boot.sum b80e3c4f 480 
+FLASHPROBE ob.erase af55aa5 ffffffff ff00ff ff00ff ffffffff 8020 8020 0 0 
+FLASHPROBE val.ob.erase 150093 134429 
+FLASHPROBE ob.erase.ram af55aa5 ffffffff ff00ff ff00ff ffffffff 8020 8020 0 0 
+FLASHPROBE val.ob.erase.ram 150044 134436 
+FLASHPROBE ob.pair 3ffffd5 ffffffff 8000 10000000 
+FLASHPROBE ob.nomode 8000 ffffffff 
+FLASHPROBE ob.plain 210 w~ 8020 ffff0cf3 w~ 8020 ffff08c2 
+FLASHPROBE val.ob.plain 134444 134496 134448 134500 
+FLASHPROBE ob.strt 8020 w~ 8020 210 58a708c2 
+FLASHPROBE val.ob.strt 134446 134498 
+FLASHPROBE ob.byte 8000 ffffffff 
+FLASHPROBE val.ob.byte 79 
+FLASHPROBE ob.byte-high 8000 ffffffff 
+FLASHPROBE val.ob.byte-high 79 
+FLASHPROBE ob.word 8000 ffffffff 
+FLASHPROBE val.ob.word 68 
+FLASHPROBE ob.mode-pg 8000 ffffffff 
+FLASHPROBE val.ob.mode-pg 77 
+FLASHPROBE ob.locked 0 8000 ffffffff 
+FLASHPROBE ob.twice w~ w~ 8020 cb3408c2 
+FLASHPROBE val.ob.twice 134448 134500 134447 134499 
+FLASHPROBE ob.twice.reset d3ffd5 ffffffff 8000 10000000 
+FLASHPROBE ob.data af55aa5 cb34ed12 ff00ff ff00ff d3ffd5 ffffffff 
+FLASHPROBE ob.data.reset d04bd5 ffffffff 8000 10000000 
+FLASHPROBE ob.data2 af55aa5 ff0000ff ff00ff ff00ff d04bd5 ffffffff 
+FLASHPROBE ob.data2.reset 3ffd5 ffffffff 8000 10000000 
+FLASHPROBE iwdg.set bf45aa5 ff00ff ff00ff ff00ff 3ffd5 ffffffff 
+FLASHPROBE iwdg.reset.soft 3ffffd1 ffffffff 8000 10000000 
+FLASHPROBE iwdg.lsi 2 
+FLASHPROBE iwdg.reset.iwdg 3ffffd1 ffffffff 8000 20000002 
+FLASHPROBE iwdg.lsi 2 
+FLASHPROBE val.iwdg.time 6753883 
+FLASHPROBE iwdg.restored af55aa5 ff00ff ff00ff ff00ff 3ffffd1 ffffffff 
+FLASHPROBE wp.set af55aa5 ff00ff 807f00ff ff00ff 3ffffd5 ffffffff 
+FLASHPROBE wp.reset 3ffffd5 ffff7fff 8000 10000000 
+FLASHPROBE wp.pg 8010 8010 1 w~ 8030 .?F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.pg 124 134446 134498 
+FLASHPROBE wp.fter 8010 20000 8010 20000 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.fter 162 
+FLASHPROBE wp.per 8010 2 8010 2 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.per 162 
+FLASHPROBE wp.ftpg 8020 8030 8030 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.ftpg 116 176 115 
+FLASHPROBE wp.after 8010 8030 8020 8000 ................FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.after 68 150056 
+FLASHPROBE wp.clear 8010 8010 8010 8000 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.clear 68 
+FLASHPROBE wp.same 8010 8010 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.same 77 
+FLASHPROBE wp.int 8000 / 1 8010 0 
+FLASHPROBE wp.int-level 8010 / 9 8010 1 
+FLASHPROBE wp.int-eopie 8010 / 0 0 0 
+FLASHPROBE wp.int-later 8000 / 1 8010 0 
+FLASHPROBE wp.int-pg 8000 / 1 8010 0 
+FLASHPROBE wp.int-bufrst 8000 / 1 8020 0 
+FLASHPROBE wp.mer 00008001 00008020 00000000 00000000 00000000 0af55aa5 ffff7fff 00000001 0af55aa5 00ff00ff 00ff00ff 00ff00ff 
+FLASHPROBE val.wp.mer 000279f3 
+FLASHPROBE.END
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE power.set 2ad55aa5 ff00ff ff00ff ff00ff 3ffffd5 ffffffff 
+FLASHPROBE.POWER
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE power.restored af55aa5 ff00ff ff00ff ff00ff 3ffff54 ffffffff 
+FLASHPROBE.STANDBY
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE power.mode0 8000000 8000 3ffff54 5883 2ad55aa5 
+FLASHPROBE standby.user-f5 1 0 0 8000 3ffff54 
+FLASHPROBE standby.user-f1 2 0 5883 8000 3ffffc4 
+FLASHPROBE standby.no-awu 2 0 5883 8000 3ffffc4 
+FLASHPROBE factory 3ffffd4 ffffffff af55aa5 ff00ff ff00ff ff00ff 
+FLASHPROBE ob.end af55aa5 ff00ff ff00ff ff00ff 3ffffd4 ffffffff 
+FLASHPROBE.END
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE ob.reset 3ffffd4 ffffffff 8000 10000000 
+FLASHPROBE ob.block af55aa5 ff00ff ff00ff ff00ff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff 
+FLASHPROBE boot.sum b80e3c4f 480 
+FLASHPROBE ob.erase af55aa5 ffffffff ff00ff ff00ff ffffffff 8020 8020 0 0 
+FLASHPROBE val.ob.erase 150097 134429 
+FLASHPROBE ob.erase.ram af55aa5 ffffffff ff00ff ff00ff ffffffff 8020 8020 0 0 
+FLASHPROBE val.ob.erase.ram 150050 134432 
+FLASHPROBE ob.pair 3ffffd4 ffffffff 8000 10000000 
+FLASHPROBE ob.nomode 8000 ffffffff 
+FLASHPROBE ob.plain 210 w~ 8020 ffff0cf3 w~ 8020 ffff08c2 
+FLASHPROBE val.ob.plain 134446 134498 134448 134500 
+FLASHPROBE ob.strt 8020 w~ 8020 210 58a708c2 
+FLASHPROBE val.ob.strt 134448 134500 
+FLASHPROBE ob.byte 8000 ffffffff 
+FLASHPROBE val.ob.byte 79 
+FLASHPROBE ob.byte-high 8000 ffffffff 
+FLASHPROBE val.ob.byte-high 79 
+FLASHPROBE ob.word 8000 ffffffff 
+FLASHPROBE val.ob.word 68 
+FLASHPROBE ob.mode-pg 8000 ffffffff 
+FLASHPROBE val.ob.mode-pg 77 
+FLASHPROBE ob.locked 0 8000 ffffffff 
+FLASHPROBE ob.twice w~ w~ 8020 cb3408c2 
+FLASHPROBE val.ob.twice 134448 134500 134447 134499 
+FLASHPROBE ob.twice.reset d3ffd5 ffffffff 8000 10000000 
+FLASHPROBE ob.data af55aa5 cb34ed12 ff00ff ff00ff d3ffd5 ffffffff 
+FLASHPROBE ob.data.reset d04bd5 ffffffff 8000 10000000 
+FLASHPROBE ob.data2 af55aa5 ff0000ff ff00ff ff00ff d04bd5 ffffffff 
+FLASHPROBE ob.data2.reset 3ffd5 ffffffff 8000 10000000 
+FLASHPROBE iwdg.set bf45aa5 ff00ff ff00ff ff00ff 3ffd5 ffffffff 
+FLASHPROBE iwdg.reset.soft 3ffffd1 ffffffff 8000 10000000 
+FLASHPROBE iwdg.lsi 2 
+FLASHPROBE iwdg.reset.iwdg 3ffffd1 ffffffff 8000 20000002 
+FLASHPROBE iwdg.lsi 2 
+FLASHPROBE val.iwdg.time 6752743 
+FLASHPROBE iwdg.restored af55aa5 ff00ff ff00ff ff00ff 3ffffd1 ffffffff 
+FLASHPROBE wp.set af55aa5 ff00ff 807f00ff ff00ff 3ffffd5 ffffffff 
+FLASHPROBE wp.reset 3ffffd5 ffff7fff 8000 10000000 
+FLASHPROBE wp.pg 8010 8010 1 w~ 8030 .?F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.pg 124 134444 134496 
+FLASHPROBE wp.fter 8010 20000 8010 20000 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.fter 162 
+FLASHPROBE wp.per 8010 2 8010 2 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.per 162 
+FLASHPROBE wp.ftpg 8020 8030 8030 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.ftpg 116 176 115 
+FLASHPROBE wp.after 8010 8030 8020 8000 ................FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.after 68 150056 
+FLASHPROBE wp.clear 8010 8010 8010 8000 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.clear 68 
+FLASHPROBE wp.same 8010 8010 ..F.............FFFF..FFFFFFFFFF 
+FLASHPROBE val.wp.same 77 
+FLASHPROBE wp.int 8000 / 1 8010 0 
+FLASHPROBE wp.int-level 8010 / 9 8010 1 
+FLASHPROBE wp.int-eopie 8010 / 0 0 0 
+FLASHPROBE wp.int-later 8000 / 1 8010 0 
+FLASHPROBE wp.int-pg 8000 / 1 8010 0 
+FLASHPROBE wp.int-bufrst 8000 / 1 8020 0 
+FLASHPROBE wp.mer 00008001 00008020 00000000 00000000 00000000 0af55aa5 ffff7fff 00000001 0af55aa5 00ff00ff 00ff00ff 00ff00ff 
+FLASHPROBE val.wp.mer 000279f3 
+FLASHPROBE.END
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE power.set 2ad55aa5 ff00ff ff00ff ff00ff 3ffffd5 ffffffff 
+FLASHPROBE.POWER
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE power.restored af55aa5 ff00ff ff00ff ff00ff 3ffff54 ffffffff 
+FLASHPROBE.STANDBY
+FLASHPROBE uid=e8f1abcd5331be73
+FLASHPROBE power.mode0 8000000 8000 3ffff54 5883 2ad55aa5 
+FLASHPROBE standby.user-f5 1 0 0 8000 3ffff54 
+FLASHPROBE standby.user-f1 2 0 5883 8000 3ffffc4 
+FLASHPROBE standby.no-awu 2 0 5883 8000 3ffffc4 
+FLASHPROBE factory 3ffffd4 ffffffff af55aa5 ff00ff ff00ff ff00ff 
+FLASHPROBE ob.end af55aa5 ff00ff ff00ff ff00ff 3ffffd4 ffffffff 
+FLASHPROBE.END

@@ -1,0 +1,822 @@
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE val.first 0 0 0 8000 8080 80029c0 0 3ffffd4 ffffffff 0 0 
+FLASHPROBE boot.sum b80e3c4f 480 
+FLASHPROBE reset.before 8020 1601 
+FLASHPROBE reset.after 0 0 0 8000 8080 8003fc0 0 3ffffd4 ffffffff 0 0 
+FLASHPROBE hold.actlr 3 0 1 2 1 
+FLASHPROBE w.actlr 1 1 1 1 1 1 
+FLASHPROBE hold.addr ffffffff 0 55555555 aaaaaaaa 8003800 
+FLASHPROBE hold.other 0 0 0 0 0 103 30 0 2 
+FLASHPROBE val.hold.2c 13421808 
+FLASHPROBE hold.ctlr 31407 
+FLASHPROBE w.ctlr 11001 11001 11001 11001 11001 11001 
+FLASHPROBE w.ctlr.over 11001 11001 11001 11001 11001 11001 
+FLASHPROBE w.addr 12121212 12121212 12121212 12121212 38123812 38123812 
+FLASHPROBE w.statr 8000 8000 8000 8000 8000 8000 
+FLASHPROBE hold.statr 8000 8000 8000 8000 
+FLASHPROBE key.wrong 8080 8080 
+FLASHPROBE key.second 8080 8080 
+FLASHPROBE key.order 8080 8080 
+FLASHPROBE key.first-twice 8080 8080 
+FLASHPROBE key.mixed 8080 8080 
+FLASHPROBE key.between-addr 8080 
+FLASHPROBE key.open 8000 8000 8000 
+FLASHPROBE mode.wrong 8000 0 
+FLASHPROBE mode.second 8000 0 
+FLASHPROBE mode.open 0 0 0 
+FLASHPROBE ob.wrong 8000 8200 
+FLASHPROBE ob.second 8000 8200 
+FLASHPROBE ob.locked 8080 8000 8200 
+FLASHPROBE mode.locked 8080 8000 0 
+FLASHPROBE key.others 8080 8080 8080 
+FLASHPROBE boot.wrong 8000 0 
+FLASHPROBE boot.second 8000 0 8000 
+FLASHPROBE key.again 8000 0 
+FLASHPROBE key.between-actlr 8080 
+FLASHPROBE key.between-read 8000 8080 af55aa5 8000 
+FLASHPROBE key.between-mode 8080 8080 
+FLASHPROBE key.between-ctlr 8080 
+FLASHPROBE mode.between 8000 0 
+FLASHPROBE lock.write 8080 8080 8080 8080 
+FLASHPROBE lock.addr 8003840 8003880 
+FLASHPROBE lock.again 0 80 0 8000 0 
+FLASHPROBE lock.with 81 81 1 0 
+FLASHPROBE lock.flock-with 28000 28000 20000 0 
+FLASHPROBE lock.obwre 200 1 0 200 280 200 
+FLASHPROBE flock.erase 8000 8000 8000 8000 F. 
+FLASHPROBE val.flock.erase 166 
+FLASHPROBE flock.prog 8000 8000 8000 ................ 
+FLASHPROBE val.flock.prog 70 70 166 
+FLASHPROBE locked.erase 8000 80 8000 80 F. 
+FLASHPROBE eop.erase 8001 20040 8001 20040 8020 20000 
+FLASHPROBE eop.bufrst 8001 90000 8001 90000 8020 10000 
+FLASHPROBE eop.bufload 8001 50000 8001 50000 8020 10000 
+FLASHPROBE eop.prog 8001 10040 8001 10040 8020 10000 
+FLASHPROBE eop.clear 8020 8020 8000 8000 
+FLASHPROBE val.eop.clear 150058 70 
+FLASHPROBE eop.stays 8020 8021 8020 
+FLASHPROBE val.eop.stays 150046 150046 
+FLASHPROBE eop.nothing 8000 0 8000 0 
+FLASHPROBE val.eop.nothing 166 
+FLASHPROBE eop.nothing-pg 8000 1 8000 1 0 
+FLASHPROBE val.eop.nothing-pg 166 
+FLASHPROBE val.strt 38 38 44 38 
+FLASHPROBE gap.erase-read 0 stop 
+FLASHPROBE gap.erase-read 8 stop 
+FLASHPROBE gap.erase-read 18 stop 
+FLASHPROBE gap.erase-read 20 stop 
+FLASHPROBE gap.erase-read 28 stop 
+FLASHPROBE gap.erase-read 2c 1 
+FLASHPROBE gap.erase-read 30 1 
+FLASHPROBE gap.erase-read 34 1 
+FLASHPROBE gap.erase-read 38 1 
+FLASHPROBE gap.erase-read 3c 1 
+FLASHPROBE gap.erase-read 40 1 
+FLASHPROBE gap.bufrst-store 0 1 
+FLASHPROBE gap.bufrst-store 8 1 
+FLASHPROBE gap.bufrst-store 18 1 
+FLASHPROBE gap.bufrst-store 20 1 
+FLASHPROBE gap.bufrst-store 28 1 
+FLASHPROBE gap.bufrst-store 2c 1 
+FLASHPROBE gap.bufrst-store 30 1 
+FLASHPROBE gap.bufrst-store 34 1 
+FLASHPROBE gap.bufrst-store 38 1 
+FLASHPROBE gap.bufrst-store 3c 1 
+FLASHPROBE gap.bufrst-store 40 1 
+FLASHPROBE gap.bufrst-read 0 stop 
+FLASHPROBE gap.bufrst-read 8 stop 
+FLASHPROBE gap.bufrst-read 18 stop 
+FLASHPROBE gap.bufrst-read 20 stop 
+FLASHPROBE gap.bufrst-read 28 1 
+FLASHPROBE gap.bufrst-read 2c 1 
+FLASHPROBE gap.bufrst-read 30 1 
+FLASHPROBE gap.bufrst-read 34 1 
+FLASHPROBE gap.bufrst-read 38 1 
+FLASHPROBE gap.bufrst-read 3c 1 
+FLASHPROBE gap.bufrst-read 40 1 
+FLASHPROBE boot.end b80e3c4f 480 
+FLASHPROBE.END
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE busy.none 8001 20000 8001 20000 8020 20000 .F ................ 
+FLASHPROBE val.busy.none 150048 
+FLASHPROBE busy.ctlr0 0 8001 8001 8001 0 stop .F ................ 
+FLASHPROBE busy.ctlr0-now 0 8001 8001 8001 20000 stop .F ................ 
+FLASHPROBE busy.ctlr 0 8001 8001 0 8001 stop .F ................ 
+FLASHPROBE busy.addr 8003800 8001 8003800 .F ................ 
+FLASHPROBE val.busy.addr 101982 
+FLASHPROBE busy.addr-now 8003800 8001 8003800 .F ................ 
+FLASHPROBE val.busy.addr-now 150006 
+FLASHPROBE busy.strt 20000 8020 20000 .F ................ 
+FLASHPROBE val.busy.strt 101983 
+FLASHPROBE busy.strt-other 20000 8020 8003800 .F ................ 
+FLASHPROBE val.busy.strt-other 101935 
+FLASHPROBE busy.statr 8020 8021 8001 8020 .F ................ 
+FLASHPROBE val.busy.statr 150056 101935 
+FLASHPROBE busy.lock 20080 8001 20080 8020 20000 .F ................ 
+FLASHPROBE val.busy.lock 101982 
+FLASHPROBE busy.keys 20000 20000 .F ................ 
+FLASHPROBE val.busy.keys 149935 
+FLASHPROBE busy.actlr 1 8001 8020 .F ................ 
+FLASHPROBE val.busy.actlr 150006 
+FLASHPROBE busy.store 8001 8020 .F ................ 
+FLASHPROBE val.busy.store 101980 
+FLASHPROBE busy.storew 8001 8020 .F ................ 
+FLASHPROBE val.busy.storew 101983 
+FLASHPROBE busy.pg-store 0 8001 BSY8001 .F ................ 
+FLASHPROBE val.busy.pg-store 4000016 
+FLASHPROBE busy.pg-three w~ w~ 8020 w~ 8020 FF <22221111,<ffff3333,.............. 
+FLASHPROBE val.busy.pg-three 134449 134446 134447 134499 
+FLASHPROBE busy.pg-ctlr0 w~ 0 8020 8020 FF <ffff1111,............... 
+FLASHPROBE val.busy.pg-ctlr0 134449 162 
+FLASHPROBE busy.prog-read w~ 1111 ffff 8020 1111 FF <ffff1111,............... 
+FLASHPROBE val.busy.prog-read 134445 134658 
+FLASHPROBE busy.badkey 20000 20000 20000 .F ................ 
+FLASHPROBE val.busy.badkey 101983 
+FLASHPROBE busy.per-ctlr0 2 8001 8020 2 .. ................ 
+FLASHPROBE val.busy.per-ctlr0 2352066 
+FLASHPROBE busy.per-mode 10002 8001 8020 10002 .. ................ 
+FLASHPROBE val.busy.per-mode 2352066 
+FLASHPROBE busy.ftpg-ctlr0 0 8021 8020 201 FF <1234,............... 
+FLASHPROBE val.busy.ftpg-ctlr0 116 176 
+FLASHPROBE busy.fter-ftpg 30000 8001 8020 30000 .F ................ 
+FLASHPROBE val.busy.fter-ftpg 101982 
+FLASHPROBE busy.late0 0 8001 8001 stop .F ................ 
+FLASHPROBE busy.flock 28000 8001 8020 28000 .F ................ 
+FLASHPROBE val.busy.flock 101982 
+FLASHPROBE busy.per 8001 2 8001 2 ffffffff~ 8020 2 .. ................ 
+FLASHPROBE val.busy.per 2239927 
+FLASHPROBE busy.per-clear 2 8020 ffffffff 8020 .. ................ 
+FLASHPROBE busy.per-late 2 ffffffff~ 8020 .. ................ 
+FLASHPROBE val.busy.per-late 400028 
+FLASHPROBE pg.and w~ 8020 ff00 w~ 8020 5a00 w~ 8020 0 <ffff0000,............... 
+FLASHPROBE val.pg.and 134448 134500 134445 134497 134445 134497 
+FLASHPROBE pg.same w~ w~ 8020 1234 w~ 8020 1234 w~ 8020 <ffff0000,.,ffff1234,............. 
+FLASHPROBE val.pg.same 134447 134499 134447 134499 134445 134497 134445 
+FLASHPROBE pg.byte 8000 8000 1 ................ 
+FLASHPROBE val.pg.byte 79 79 
+FLASHPROBE pg.word 8000 1 w~ 8020 ..........,ffff4321,..... 
+FLASHPROBE val.pg.word 68 134444 134496 
+FLASHPROBE store.locked 8000 8000 8000 ................ 
+FLASHPROBE store.nomode 8000 8000 8000 ................ 
+FLASHPROBE store.per 8000 8000 8000 8000 ................ 
+FLASHPROBE pg.mirror 8000 38c0 w~ 8020 80038c4 .,ffff5678,.............. 
+FLASHPROBE val.pg.mirror 77 134447 134499 
+FLASHPROBE pg.strt 8000 w~ 8020 w~ 8020 1 .,ffff5678,<ffff1234,<ffff5678,............ 
+FLASHPROBE val.pg.strt 134449 134501 134448 134500 
+FLASHPROBE pg.eopie w~ 8020 401 .,ffff5678,<ffff1234,<ffff5678,<ffff1234,........... 
+FLASHPROBE val.pg.eopie 134449 134501 
+FLASHPROBE pg.fast-half stop .. ................ 
+FLASHPROBE pg.fast-word 8000 10001 ffffffff .. ................ 
+FLASHPROBE val.pg.fast-word 68 
+FLASHPROBE ftpg.half 8020 <ffff1234,............... . .?.. 
+FLASHPROBE val.ftpg.half 116 176 134192 
+FLASHPROBE ftpg.byte 8020 .,ffff5656,.............. . .?.. 
+FLASHPROBE val.ftpg.byte 116 176 134192 
+FLASHPROBE pg.eopie-two w~ w~ 8020 1001 .. <56781234,............... 
+FLASHPROBE val.pg.eopie-two 134447 134446 
+FLASHPROBE ftpg.read ffffffff ffffffff 8020 <77,............... . .?.. 
+FLASHPROBE val.ftpg.read 116 176 134192 
+FLASHPROBE fp.full 800393c 8020 8020 8003900 1 0 ================ . .F.. 
+FLASHPROBE fp.noload 800393c 8020 8020 8003900 1 0 ................ . .... 
+FLASHPROBE fp.loadlast 800393c 8020 8020 8003900 1 0 ...............= . .?.. 
+FLASHPROBE fp.load4 800393c 8020 8020 8003900 1 0 ...=...=...=...= . .?.. 
+FLASHPROBE fp.noload3 800390c 8020 8020 8003900 1 0 ===............. . .?.. 
+FLASHPROBE fp.first4 800390c 8020 8020 8003900 1 0 ====............ . .?.. 
+FLASHPROBE fp.mid4 800391c 8020 8020 8003900 1 0 ....====........ . .?.. 
+FLASHPROBE fp.twice 8003900 8020 8020 8003900 1 0 ==,50503,............. . .?.. 
+FLASHPROBE fp.twice-load 8003900 8020 8020 8003900 1 0 <20501,<40502,.............. . .?.. 
+FLASHPROBE fp.down 8003900 8020 8020 8003900 1 0 <100501,<f0502,<e0503,<d0504,<c0505,<b0506,<a0507,<90508,<80509,<7050a,<6050b,<5050c,<4050d,<3050e,<2050f,<10510, . .?.. 
+FLASHPROBE fp.mixed 800392c 8020 8020 8003900 1 0 <20501,<60502,<90503,<40504,<b0505,<10506,<d0507,<70508,<f0509,<3050a,<c050b,<10050c,<8050d,<e050e,<5050f,<a0510, . .?.. 
+FLASHPROBE fp.norst 800390c 8020 8020 8003900 1 0 <55,<55,<1,<4,<55,<55,<55,<55,<55,<55,<55,<55,<55,<55,<55,<55, . .?.. 
+FLASHPROBE fp.nowait 8003934 8020 8020 8003900 1 0 =...=........=.. . .?.. 
+FLASHPROBE fp.empty 8003900 8020 8020 8003900 1 0 ................ . .... 
+FLASHPROBE fp.other 800393c 8020 8020 8003940 1 0 ................ <501,<502,<503,<504,<505,<506,<507,<508,<509,<50a,<50b,<50c,<50d,<50e,<50f,<510, ..?. 
+FLASHPROBE fp.cross 800395c 8020 8020 8003900 1 0 <90601,<a0602,<b0603,<c0604,<d0605,<e0606,<f0607,<100608,<10509,<2050a,<3050b,<4050c,<5050d,<6050e,<7050f,<80510, . .?.. 
+FLASHPROBE fp.cross5 800395c 8020 8020 8003940 1 0 ................ <90601,<a0602,<b0603,<c0604,<d0605,<e0606,<f0607,<100608,<10509,<2050a,<3050b,<4050c,<5050d,<6050e,<7050f,<80510, ..?. 
+FLASHPROBE fp.mid 800393c 8020 8020 8003914 1 0 ================ . .F.. 
+FLASHPROBE fp.end 800393c 8020 8020 800393f 1 0 ================ . .F.. 
+FLASHPROBE fp.noaddr 800393c 8020 8020 800393c 1 0 ================ . .F.. 
+FLASHPROBE fp.over 800393c 8020 8020 8003900 1 0 ================ . .F.. 
+FLASHPROBE fp.over-order 800393c 8020 8020 8003900 1 0 ================ . .F.. 
+FLASHPROBE fp.norst-fresh 8003904 8020 8020 8003900 1 0 <10501,<20502,.............. . .?.. 
+FLASHPROBE fter.start 8020 FFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.start 150056 
+FLASHPROBE fter.mid 8020 FFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.mid 150056 
+FLASHPROBE fter.end 8020 FFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.end 150056 
+FLASHPROBE fter.mirror 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.mirror 68 
+FLASHPROBE per.start 8001 2001~ 8020 2 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.per.start 2240066 
+FLASHPROBE per.mid 8001 2001~ 8020 2 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.per.mid 2240066 
+FLASHPROBE per.end 8001 2001~ 8020 2 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.per.end 2240066 
+FLASHPROBE per.second 8001 ffffffff~ 8020 2 FFFFFFFFFFFFFFFF................ 
+FLASHPROBE val.per.second 2240066 
+FLASHPROBE both.fter-ftpg 8020 FFF?FFFFFFFFFFFFFFFFFFFFFFFFFFFF ================ <1,<2,<3,<4,<5,<6,<7,<8,<9,<a,<b,<c,<d,<e,<f,<10, 
+FLASHPROBE val.both.fter-ftpg 14936 
+FLASHPROBE both.fter-per 8020 .FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF ................ ================ 
+FLASHPROBE val.both.fter-per 150056 
+FLASHPROBE both.per-pg 8001 2001~ 8020 3 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.both.per-pg 2240066 
+FLASHPROBE both.per-ftpg 8020 2001 8020 10002 ?FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF <1,<2,<3,<4,<5,<6,<7,<8,<9,<a,<b,<c,<d,<e,<f,<10, ================ 
+FLASHPROBE strt.none 0 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.none 115 
+FLASHPROBE strt.pg 1 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.pg 115 
+FLASHPROBE strt.first 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.first 68 
+FLASHPROBE addr.beyond 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.addr.beyond 68 
+FLASHPROBE strt.kept 20000 20000 8020 FFF.FFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.kept 150056 115 
+FLASHPROBE boot.end b80e3c4f 480 
+FLASHPROBE.END
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE val.time.48.fter 150043 150043 150043 150043 
+FLASHPROBE val.time.48.fter-blank 150049 150043 150043 150049 
+FLASHPROBE val.time.48.bufrst 109 109 109 109 
+FLASHPROBE val.time.48.bufload 169 169 169 169 
+FLASHPROBE val.time.48.ftpg 134179 134179 134179 134179 
+FLASHPROBE val.time.48.pg 134431 134431 134434 134434 
+FLASHPROBE val.time.48.pg-zero 134431 134431 134432 134432 
+FLASHPROBE val.time.48.per 2400176 2400174 2400174 2400176 
+FLASHPROBE time.check 48 ................................ 
+FLASHPROBE val.time.24.fter 75037 75037 75037 75037 
+FLASHPROBE val.time.24.fter-blank 75043 75037 75037 75043 
+FLASHPROBE val.time.24.bufrst 67 67 67 67 
+FLASHPROBE val.time.24.bufload 97 97 97 97 
+FLASHPROBE val.time.24.ftpg 67105 67105 67105 67105 
+FLASHPROBE val.time.24.pg 67237 67237 67237 67237 
+FLASHPROBE val.time.24.pg-zero 67235 67235 67235 67235 
+FLASHPROBE val.time.24.per 1200241 1200240 1200240 1200241 
+FLASHPROBE time.check 24 ................................ 
+FLASHPROBE val.time.8.fter 25051 25051 25051 25051 
+FLASHPROBE val.time.8.fter-blank 25051 25051 25051 25051 
+FLASHPROBE val.time.8.bufrst 37 37 37 37 
+FLASHPROBE val.time.8.bufload 49 49 49 49 
+FLASHPROBE val.time.8.ftpg 22393 22393 22393 22393 
+FLASHPROBE val.time.8.pg 22447 22447 22447 22447 
+FLASHPROBE val.time.8.pg-zero 22447 22447 22447 22447 
+FLASHPROBE val.time.8.per 400506 400506 400506 400506 
+FLASHPROBE time.check 8 ................................ 
+FLASHPROBE val.time.trim0.fter 75037 75037 75037 75037 
+FLASHPROBE val.time.trim0.fter-blank 75037 75037 75037 75043 
+FLASHPROBE val.time.trim0.bufrst 67 67 67 67 
+FLASHPROBE val.time.trim0.bufload 97 97 97 97 
+FLASHPROBE val.time.trim0.ftpg 67105 67105 67105 67105 
+FLASHPROBE val.time.trim0.pg 67236 67236 67237 67237 
+FLASHPROBE val.time.trim0.pg-zero 67235 67235 67235 67235 
+FLASHPROBE val.time.trim0.per 1200239 1200239 1200240 1200240 
+FLASHPROBE time.check trim0 ................................ 
+FLASHPROBE val.time.trim31.fter 75037 75037 75037 75037 
+FLASHPROBE val.time.trim31.fter-blank 75043 75037 75037 75043 
+FLASHPROBE val.time.trim31.bufrst 67 67 67 67 
+FLASHPROBE val.time.trim31.bufload 97 97 97 97 
+FLASHPROBE val.time.trim31.ftpg 67105 67105 67105 67105 
+FLASHPROBE val.time.trim31.pg 67237 67237 67237 67237 
+FLASHPROBE val.time.trim31.pg-zero 67235 67235 67235 67235 
+FLASHPROBE val.time.trim31.per 1200240 1200240 1200240 1200240 
+FLASHPROBE time.check trim31 ................................ 
+FLASHPROBE core.none.ram 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.bufrst.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.per.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.none.flash0 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.flash0 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash0 150083 
+FLASHPROBE core.bufrst.flash0 4 2 144 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash0 4 2 207 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.flash0 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.ftpg.flash0 134216 
+FLASHPROBE core.per.flash0 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.per.flash0 2400170 
+FLASHPROBE core.pg.flash0 ~ 2 2 2 2 2 2 2 8020 
+FLASHPROBE val.core.pg.flash0 134428 
+FLASHPROBE core.none.flash1 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.flash1 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash1 150079 
+FLASHPROBE core.bufrst.flash1 4 2 148 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash1 4 2 205 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.flash1 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.ftpg.flash1 134214 
+FLASHPROBE core.per.flash1 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.per.flash1 2400168 
+FLASHPROBE core.pg.flash1 ~ 2 2 2 2 2 2 2 8020 
+FLASHPROBE val.core.pg.flash1 134426 
+FLASHPROBE core.none.flash2 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.flash2 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash2 150081 
+FLASHPROBE core.bufrst.flash2 4 2 146 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash2 4 2 209 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.flash2 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.ftpg.flash2 134218 
+FLASHPROBE core.per.flash2 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.per.flash2 2400172 
+FLASHPROBE core.pg.flash2 ~ 2 2 2 2 2 2 2 8020 
+FLASHPROBE val.core.pg.flash2 134424 
+FLASHPROBE read.other 201~ 8020 202 8020 .F ................ 
+FLASHPROBE val.read.other 150058 
+FLASHPROBE read.same ffffffff~ 8020 ffffffff 8020 .F ................ 
+FLASHPROBE val.read.same 150058 
+FLASHPROBE read.late ffffffff~ 8020 .F ................ 
+FLASHPROBE val.read.late 54022 
+FLASHPROBE read.mirror 201~ 8020 .F ................ 
+FLASHPROBE val.read.mirror 150058 
+FLASHPROBE read.option af55aa5~ 8020 .F ................ 
+FLASHPROBE val.read.option 150132 
+FLASHPROBE read.byte 2~ 8020 .F ................ 
+FLASHPROBE val.read.byte 150062 
+FLASHPROBE read.pg w~ 1234 8020 w~ 201 8020 FF ................ <12341234,............... 
+FLASHPROBE val.read.pg 134444 134444 
+FLASHPROBE irq.ram 1 8001 n
+FLASHPROBE val.irq.ram 16 
+FLASHPROBE irq.table 1 8020 l
+FLASHPROBE val.irq.table 6097 
+FLASHPROBE irq.handler 1 8020 l
+FLASHPROBE val.irq.handler 6090 
+FLASHPROBE irq.main 1 8020 l
+FLASHPROBE val.irq.main 6098 
+FLASHPROBE irq.ram.idle 1 8000 n
+FLASHPROBE val.irq.ram.idle 16 
+FLASHPROBE irq.table.idle 1 8000 n
+FLASHPROBE val.irq.table.idle 19 
+FLASHPROBE irq.handler.idle 1 8000 n
+FLASHPROBE val.irq.handler.idle 18 
+FLASHPROBE irq.main.idle 1 8000 n
+FLASHPROBE val.irq.main.idle 18 
+FLASHPROBE wfi.0 1 8020 8020 . 
+FLASHPROBE val.wfi.0 150134 150149 
+FLASHPROBE wfi.1 1 8020 8020 . 
+FLASHPROBE val.wfi.1 150136 150151 
+FLASHPROBE wfi.2 1 8020 8020 . 
+FLASHPROBE val.wfi.2 386024 386039 
+FLASHPROBE wfi.3 1 8000 8000 F 
+FLASHPROBE val.wfi.3 50225 50240 
+FLASHPROBE dma.0 201 8020 l .F 
+FLASHPROBE val.dma.0 150112 150128 
+FLASHPROBE dma.1 201 8000 n FF 
+FLASHPROBE val.dma.1 52 68 
+FLASHPROBE dma.2 201 8001 n .F 
+FLASHPROBE val.dma.2 43 150035 
+FLASHPROBE dma.stalled y
+FLASHPROBE val.dma.stalled 31 31 
+FLASHPROBE fetch 10 1 10 1 00 1 00 1 00 1 00 1 00 1 00 1 
+FLASHPROBE val.cut.erase.1 8000 8080 8003800 91 ================ 
+FLASHPROBE val.cut.erase.5 8000 8080 8003800 283 ================ 
+FLASHPROBE val.cut.erase.10 8000 8080 8003800 523 ================ 
+FLASHPROBE val.cut.erase.20 8000 8080 8003800 1003 ================ 
+FLASHPROBE val.cut.erase.50 8000 8080 8003800 2443 <0,<0,<0,<0,<4,<0,<0,<8,<0,<0,<0,<0,<8,<8,<0,<0, 
+FLASHPROBE val.cut.erase.100 8000 8080 8003800 4843 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.150 8000 8080 8003800 7243 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.200 8000 8080 8003800 9643 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.300 8000 8080 8003800 14443 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.500 8000 8080 8003800 24043 ................ 
+FLASHPROBE val.cut.erase.1000 8000 8080 8003800 48043 ................ 
+FLASHPROBE val.cut.erase.2000 8000 8080 8003800 96043 ................ 
+FLASHPROBE val.cut.erase.3000 8000 8080 8003800 144043 ................ 
+FLASHPROBE val.cut.pg.1 8000 8080 8003840 134477 ffff1234 
+FLASHPROBE val.cut.pg.5 8000 8080 8003844 134477 ffff1234 
+FLASHPROBE val.cut.pg.10 8000 8080 8003848 134477 ffff1234 
+FLASHPROBE val.cut.pg.20 8000 8080 800384c 134479 ffff1234 
+FLASHPROBE boot.end b80e3c4f 480 
+FLASHPROBE.END
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE int.erase 8001 8000 / 1 8020 0 
+FLASHPROBE int.level 8020 / 9 8020 1 
+FLASHPROBE int.off 8020 / 0 0 0 
+FLASHPROBE int.later 8020 8000 / 1 8020 0 
+FLASHPROBE int.errie 8020 / 0 0 0 
+FLASHPROBE int.pg w~ 8000 / 1 8020 0 
+FLASHPROBE int.bufrst 8000 / 1 8020 0 
+FLASHPROBE int.bufload 8020 8000 / 2 8020 0 
+FLASHPROBE int.pend 1 1 1 
+FLASHPROBE int.iprr 1 8020 0 
+FLASHPROBE int.wfi 1 8000 
+FLASHPROBE val.int.wfi 150145 150161 
+FLASHPROBE int.isr-flash stop 
+FLASHPROBE boot.locked 8000 1 8000 
+FLASHPROBE boot.keys 8000 0 8080 0 8000 0 
+FLASHPROBE boot.mode 4000 1 0 
+FLASHPROBE boot.reset 8000 
+FLASHPROBE boot.sum2 b80e3c4f 480 
+FLASHPROBE mer.poll 00008001 00000044 00008020 00000000 0af55aa5 00ff00ff 00ff00ff 00ff00ff 
+FLASHPROBE val.mer.poll 000279f1 
+FLASHPROBE mer.read 00008001 00000044 00008020 00000000 0af55aa5 00ff00ff 00ff00ff 00ff00ff 
+FLASHPROBE val.mer.read 00027a17 
+FLASHPROBE.END
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE val.first 0 0 0 8000 8080 80029c0 0 3ffffd4 ffffffff 0 0 
+FLASHPROBE boot.sum b80e3c4f 480 
+FLASHPROBE reset.before 8020 1601 
+FLASHPROBE reset.after 0 0 0 8000 8080 8003fc0 0 3ffffd4 ffffffff 0 0 
+FLASHPROBE hold.actlr 3 0 1 2 1 
+FLASHPROBE w.actlr 1 1 1 1 1 1 
+FLASHPROBE hold.addr ffffffff 0 55555555 aaaaaaaa 8003800 
+FLASHPROBE hold.other 0 0 0 0 0 103 30 0 2 
+FLASHPROBE val.hold.2c 13421808 
+FLASHPROBE hold.ctlr 31407 
+FLASHPROBE w.ctlr 11001 11001 11001 11001 11001 11001 
+FLASHPROBE w.ctlr.over 11001 11001 11001 11001 11001 11001 
+FLASHPROBE w.addr 12121212 12121212 12121212 12121212 38123812 38123812 
+FLASHPROBE w.statr 8000 8000 8000 8000 8000 8000 
+FLASHPROBE hold.statr 8000 8000 8000 8000 
+FLASHPROBE key.wrong 8080 8080 
+FLASHPROBE key.second 8080 8080 
+FLASHPROBE key.order 8080 8080 
+FLASHPROBE key.first-twice 8080 8080 
+FLASHPROBE key.mixed 8080 8080 
+FLASHPROBE key.between-addr 8080 
+FLASHPROBE key.open 8000 8000 8000 
+FLASHPROBE mode.wrong 8000 0 
+FLASHPROBE mode.second 8000 0 
+FLASHPROBE mode.open 0 0 0 
+FLASHPROBE ob.wrong 8000 8200 
+FLASHPROBE ob.second 8000 8200 
+FLASHPROBE ob.locked 8080 8000 8200 
+FLASHPROBE mode.locked 8080 8000 0 
+FLASHPROBE key.others 8080 8080 8080 
+FLASHPROBE boot.wrong 8000 0 
+FLASHPROBE boot.second 8000 0 8000 
+FLASHPROBE key.again 8000 0 
+FLASHPROBE key.between-actlr 8080 
+FLASHPROBE key.between-read 8000 8080 af55aa5 8000 
+FLASHPROBE key.between-mode 8080 8080 
+FLASHPROBE key.between-ctlr 8080 
+FLASHPROBE mode.between 8000 0 
+FLASHPROBE lock.write 8080 8080 8080 8080 
+FLASHPROBE lock.addr 8003840 8003880 
+FLASHPROBE lock.again 0 80 0 8000 0 
+FLASHPROBE lock.with 81 81 1 0 
+FLASHPROBE lock.flock-with 28000 28000 20000 0 
+FLASHPROBE lock.obwre 200 1 0 200 280 200 
+FLASHPROBE flock.erase 8000 8000 8000 8000 F. 
+FLASHPROBE val.flock.erase 166 
+FLASHPROBE flock.prog 8000 8000 8000 ................ 
+FLASHPROBE val.flock.prog 70 70 166 
+FLASHPROBE locked.erase 8000 80 8000 80 F. 
+FLASHPROBE eop.erase 8001 20040 8001 20040 8020 20000 
+FLASHPROBE eop.bufrst 8001 90000 8001 90000 8020 10000 
+FLASHPROBE eop.bufload 8001 50000 8001 50000 8020 10000 
+FLASHPROBE eop.prog 8001 10040 8001 10040 8020 10000 
+FLASHPROBE eop.clear 8020 8020 8000 8000 
+FLASHPROBE val.eop.clear 150058 70 
+FLASHPROBE eop.stays 8020 8021 8020 
+FLASHPROBE val.eop.stays 150046 150046 
+FLASHPROBE eop.nothing 8000 0 8000 0 
+FLASHPROBE val.eop.nothing 166 
+FLASHPROBE eop.nothing-pg 8000 1 8000 1 0 
+FLASHPROBE val.eop.nothing-pg 166 
+FLASHPROBE val.strt 38 38 44 38 
+FLASHPROBE gap.erase-read 0 stop 
+FLASHPROBE gap.erase-read 8 stop 
+FLASHPROBE gap.erase-read 18 stop 
+FLASHPROBE gap.erase-read 20 stop 
+FLASHPROBE gap.erase-read 28 stop 
+FLASHPROBE gap.erase-read 2c 1 
+FLASHPROBE gap.erase-read 30 1 
+FLASHPROBE gap.erase-read 34 1 
+FLASHPROBE gap.erase-read 38 1 
+FLASHPROBE gap.erase-read 3c 1 
+FLASHPROBE gap.erase-read 40 1 
+FLASHPROBE gap.bufrst-store 0 1 
+FLASHPROBE gap.bufrst-store 8 1 
+FLASHPROBE gap.bufrst-store 18 1 
+FLASHPROBE gap.bufrst-store 20 1 
+FLASHPROBE gap.bufrst-store 28 1 
+FLASHPROBE gap.bufrst-store 2c 1 
+FLASHPROBE gap.bufrst-store 30 1 
+FLASHPROBE gap.bufrst-store 34 1 
+FLASHPROBE gap.bufrst-store 38 1 
+FLASHPROBE gap.bufrst-store 3c 1 
+FLASHPROBE gap.bufrst-store 40 1 
+FLASHPROBE gap.bufrst-read 0 stop 
+FLASHPROBE gap.bufrst-read 8 stop 
+FLASHPROBE gap.bufrst-read 18 stop 
+FLASHPROBE gap.bufrst-read 20 stop 
+FLASHPROBE gap.bufrst-read 28 1 
+FLASHPROBE gap.bufrst-read 2c 1 
+FLASHPROBE gap.bufrst-read 30 1 
+FLASHPROBE gap.bufrst-read 34 1 
+FLASHPROBE gap.bufrst-read 38 1 
+FLASHPROBE gap.bufrst-read 3c 1 
+FLASHPROBE gap.bufrst-read 40 1 
+FLASHPROBE boot.end b80e3c4f 480 
+FLASHPROBE.END
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE busy.none 8001 20000 8001 20000 8020 20000 .F ................ 
+FLASHPROBE val.busy.none 150048 
+FLASHPROBE busy.ctlr0 0 8001 8001 8001 0 stop .F ................ 
+FLASHPROBE busy.ctlr0-now 0 8001 8001 8001 20000 stop .F ................ 
+FLASHPROBE busy.ctlr 0 8001 8001 0 8001 stop .F ................ 
+FLASHPROBE busy.addr 8003800 8001 8003800 .F ................ 
+FLASHPROBE val.busy.addr 101982 
+FLASHPROBE busy.addr-now 8003800 8001 8003800 .F ................ 
+FLASHPROBE val.busy.addr-now 150006 
+FLASHPROBE busy.strt 20000 8020 20000 .F ................ 
+FLASHPROBE val.busy.strt 101983 
+FLASHPROBE busy.strt-other 20000 8020 8003800 .F ................ 
+FLASHPROBE val.busy.strt-other 101935 
+FLASHPROBE busy.statr 8020 8021 8001 8020 .F ................ 
+FLASHPROBE val.busy.statr 150056 101935 
+FLASHPROBE busy.lock 20080 8001 20080 8020 20000 .F ................ 
+FLASHPROBE val.busy.lock 101982 
+FLASHPROBE busy.keys 20000 20000 .F ................ 
+FLASHPROBE val.busy.keys 149935 
+FLASHPROBE busy.actlr 1 8001 8020 .F ................ 
+FLASHPROBE val.busy.actlr 150006 
+FLASHPROBE busy.store 8001 8020 .F ................ 
+FLASHPROBE val.busy.store 101980 
+FLASHPROBE busy.storew 8001 8020 .F ................ 
+FLASHPROBE val.busy.storew 101983 
+FLASHPROBE busy.pg-store 0 8001 BSY8001 .F ................ 
+FLASHPROBE val.busy.pg-store 4000016 
+FLASHPROBE busy.pg-three w~ w~ 8020 w~ 8020 FF <22221111,<ffff3333,.............. 
+FLASHPROBE val.busy.pg-three 134449 134446 134447 134499 
+FLASHPROBE busy.pg-ctlr0 w~ 0 8020 8020 FF <ffff1111,............... 
+FLASHPROBE val.busy.pg-ctlr0 134449 162 
+FLASHPROBE busy.prog-read w~ 1111 ffff 8020 1111 FF <ffff1111,............... 
+FLASHPROBE val.busy.prog-read 134445 134658 
+FLASHPROBE busy.badkey 20000 20000 20000 .F ................ 
+FLASHPROBE val.busy.badkey 101983 
+FLASHPROBE busy.per-ctlr0 2 8001 8020 2 .. ................ 
+FLASHPROBE val.busy.per-ctlr0 2352066 
+FLASHPROBE busy.per-mode 10002 8001 8020 10002 .. ................ 
+FLASHPROBE val.busy.per-mode 2352066 
+FLASHPROBE busy.ftpg-ctlr0 0 8021 8020 201 FF <1234,............... 
+FLASHPROBE val.busy.ftpg-ctlr0 116 176 
+FLASHPROBE busy.fter-ftpg 30000 8001 8020 30000 .F ................ 
+FLASHPROBE val.busy.fter-ftpg 101982 
+FLASHPROBE busy.late0 0 8001 8001 stop .F ................ 
+FLASHPROBE busy.flock 28000 8001 8020 28000 .F ................ 
+FLASHPROBE val.busy.flock 101982 
+FLASHPROBE busy.per 8001 2 8001 2 ffffffff~ 8020 2 .. ................ 
+FLASHPROBE val.busy.per 2239927 
+FLASHPROBE busy.per-clear 2 8020 ffffffff 8020 .. ................ 
+FLASHPROBE busy.per-late 2 ffffffff~ 8020 .. ................ 
+FLASHPROBE val.busy.per-late 400028 
+FLASHPROBE pg.and w~ 8020 ff00 w~ 8020 5a00 w~ 8020 0 <ffff0000,............... 
+FLASHPROBE val.pg.and 134448 134500 134445 134497 134445 134497 
+FLASHPROBE pg.same w~ w~ 8020 1234 w~ 8020 1234 w~ 8020 <ffff0000,.,ffff1234,............. 
+FLASHPROBE val.pg.same 134449 134501 134447 134499 134445 134497 134445 
+FLASHPROBE pg.byte 8000 8000 1 ................ 
+FLASHPROBE val.pg.byte 79 79 
+FLASHPROBE pg.word 8000 1 w~ 8020 ..........,ffff4321,..... 
+FLASHPROBE val.pg.word 68 134448 134500 
+FLASHPROBE store.locked 8000 8000 8000 ................ 
+FLASHPROBE store.nomode 8000 8000 8000 ................ 
+FLASHPROBE store.per 8000 8000 8000 8000 ................ 
+FLASHPROBE pg.mirror 8000 38c0 w~ 8020 80038c4 .,ffff5678,.............. 
+FLASHPROBE val.pg.mirror 77 134445 134497 
+FLASHPROBE pg.strt 8000 w~ 8020 w~ 8020 1 .,ffff5678,<ffff1234,<ffff5678,............ 
+FLASHPROBE val.pg.strt 134445 134497 134448 134500 
+FLASHPROBE pg.eopie w~ 8020 401 .,ffff5678,<ffff1234,<ffff5678,<ffff1234,........... 
+FLASHPROBE val.pg.eopie 134447 134499 
+FLASHPROBE pg.fast-half stop .. ................ 
+FLASHPROBE pg.fast-word 8000 10001 ffffffff .. ................ 
+FLASHPROBE val.pg.fast-word 68 
+FLASHPROBE ftpg.half 8020 <ffff1234,............... . .?.. 
+FLASHPROBE val.ftpg.half 116 176 134192 
+FLASHPROBE ftpg.byte 8020 .,ffff5656,.............. . .?.. 
+FLASHPROBE val.ftpg.byte 116 176 134192 
+FLASHPROBE pg.eopie-two w~ w~ 8020 1001 .. <56781234,............... 
+FLASHPROBE val.pg.eopie-two 134447 134446 
+FLASHPROBE ftpg.read ffffffff ffffffff 8020 <77,............... . .?.. 
+FLASHPROBE val.ftpg.read 116 176 134192 
+FLASHPROBE fp.full 800393c 8020 8020 8003900 1 0 ================ . .F.. 
+FLASHPROBE fp.noload 800393c 8020 8020 8003900 1 0 ................ . .... 
+FLASHPROBE fp.loadlast 800393c 8020 8020 8003900 1 0 ...............= . .?.. 
+FLASHPROBE fp.load4 800393c 8020 8020 8003900 1 0 ...=...=...=...= . .?.. 
+FLASHPROBE fp.noload3 800390c 8020 8020 8003900 1 0 ===............. . .?.. 
+FLASHPROBE fp.first4 800390c 8020 8020 8003900 1 0 ====............ . .?.. 
+FLASHPROBE fp.mid4 800391c 8020 8020 8003900 1 0 ....====........ . .?.. 
+FLASHPROBE fp.twice 8003900 8020 8020 8003900 1 0 ==,50503,............. . .?.. 
+FLASHPROBE fp.twice-load 8003900 8020 8020 8003900 1 0 <20501,<40502,.............. . .?.. 
+FLASHPROBE fp.down 8003900 8020 8020 8003900 1 0 <100501,<f0502,<e0503,<d0504,<c0505,<b0506,<a0507,<90508,<80509,<7050a,<6050b,<5050c,<4050d,<3050e,<2050f,<10510, . .?.. 
+FLASHPROBE fp.mixed 800392c 8020 8020 8003900 1 0 <20501,<60502,<90503,<40504,<b0505,<10506,<d0507,<70508,<f0509,<3050a,<c050b,<10050c,<8050d,<e050e,<5050f,<a0510, . .?.. 
+FLASHPROBE fp.norst 800390c 8020 8020 8003900 1 0 <55,<55,<1,<4,<55,<55,<55,<55,<55,<55,<55,<55,<55,<55,<55,<55, . .?.. 
+FLASHPROBE fp.nowait 8003934 8020 8020 8003900 1 0 =...=........=.. . .?.. 
+FLASHPROBE fp.empty 8003900 8020 8020 8003900 1 0 ................ . .... 
+FLASHPROBE fp.other 800393c 8020 8020 8003940 1 0 ................ <501,<502,<503,<504,<505,<506,<507,<508,<509,<50a,<50b,<50c,<50d,<50e,<50f,<510, ..?. 
+FLASHPROBE fp.cross 800395c 8020 8020 8003900 1 0 <90601,<a0602,<b0603,<c0604,<d0605,<e0606,<f0607,<100608,<10509,<2050a,<3050b,<4050c,<5050d,<6050e,<7050f,<80510, . .?.. 
+FLASHPROBE fp.cross5 800395c 8020 8020 8003940 1 0 ................ <90601,<a0602,<b0603,<c0604,<d0605,<e0606,<f0607,<100608,<10509,<2050a,<3050b,<4050c,<5050d,<6050e,<7050f,<80510, ..?. 
+FLASHPROBE fp.mid 800393c 8020 8020 8003914 1 0 ================ . .F.. 
+FLASHPROBE fp.end 800393c 8020 8020 800393f 1 0 ================ . .F.. 
+FLASHPROBE fp.noaddr 800393c 8020 8020 800393c 1 0 ================ . .F.. 
+FLASHPROBE fp.over 800393c 8020 8020 8003900 1 0 ================ . .F.. 
+FLASHPROBE fp.over-order 800393c 8020 8020 8003900 1 0 ================ . .F.. 
+FLASHPROBE fp.norst-fresh 8003904 8020 8020 8003900 1 0 <10501,<20502,.............. . .?.. 
+FLASHPROBE fter.start 8020 FFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.start 150056 
+FLASHPROBE fter.mid 8020 FFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.mid 150056 
+FLASHPROBE fter.end 8020 FFFFFFFFF.FFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.end 150056 
+FLASHPROBE fter.mirror 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.fter.mirror 68 
+FLASHPROBE per.start 8001 2001~ 8020 2 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.per.start 2240066 
+FLASHPROBE per.mid 8001 2001~ 8020 2 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.per.mid 2240066 
+FLASHPROBE per.end 8001 2001~ 8020 2 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.per.end 2240066 
+FLASHPROBE per.second 8001 ffffffff~ 8020 2 FFFFFFFFFFFFFFFF................ 
+FLASHPROBE val.per.second 2240066 
+FLASHPROBE both.fter-ftpg 8020 FFF?FFFFFFFFFFFFFFFFFFFFFFFFFFFF ================ <1,<2,<3,<4,<5,<6,<7,<8,<9,<a,<b,<c,<d,<e,<f,<10, 
+FLASHPROBE val.both.fter-ftpg 14936 
+FLASHPROBE both.fter-per 8020 .FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF ................ ================ 
+FLASHPROBE val.both.fter-per 150056 
+FLASHPROBE both.per-pg 8001 2001~ 8020 3 ................FFFFFFFFFFFFFFFF 
+FLASHPROBE val.both.per-pg 2240066 
+FLASHPROBE both.per-ftpg 8020 2001 8020 10002 ?FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF <1,<2,<3,<4,<5,<6,<7,<8,<9,<a,<b,<c,<d,<e,<f,<10, ================ 
+FLASHPROBE strt.none 0 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.none 115 
+FLASHPROBE strt.pg 1 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.pg 115 
+FLASHPROBE strt.first 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.first 68 
+FLASHPROBE addr.beyond 8000 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.addr.beyond 68 
+FLASHPROBE strt.kept 20000 20000 8020 FFF.FFFFFFFFFFFFFFFFFFFFFFFFFFFF 
+FLASHPROBE val.strt.kept 150056 115 
+FLASHPROBE boot.end b80e3c4f 480 
+FLASHPROBE.END
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE val.time.48.fter 150043 150043 150043 150043 
+FLASHPROBE val.time.48.fter-blank 150049 150043 150043 150049 
+FLASHPROBE val.time.48.bufrst 109 109 109 109 
+FLASHPROBE val.time.48.bufload 169 169 169 169 
+FLASHPROBE val.time.48.ftpg 134179 134179 134179 134179 
+FLASHPROBE val.time.48.pg 134433 134433 134434 134434 
+FLASHPROBE val.time.48.pg-zero 134429 134429 134432 134432 
+FLASHPROBE val.time.48.per 2400174 2400174 2400174 2400174 
+FLASHPROBE time.check 48 ................................ 
+FLASHPROBE val.time.24.fter 75037 75037 75037 75037 
+FLASHPROBE val.time.24.fter-blank 75037 75037 75037 75043 
+FLASHPROBE val.time.24.bufrst 67 67 67 67 
+FLASHPROBE val.time.24.bufload 97 97 97 97 
+FLASHPROBE val.time.24.ftpg 67105 67105 67105 67105 
+FLASHPROBE val.time.24.pg 67236 67236 67237 67237 
+FLASHPROBE val.time.24.pg-zero 67235 67235 67235 67235 
+FLASHPROBE val.time.24.per 1200240 1200240 1200240 1200240 
+FLASHPROBE time.check 24 ................................ 
+FLASHPROBE val.time.8.fter 25051 25051 25051 25051 
+FLASHPROBE val.time.8.fter-blank 25051 25051 25051 25051 
+FLASHPROBE val.time.8.bufrst 37 37 37 37 
+FLASHPROBE val.time.8.bufload 49 49 49 49 
+FLASHPROBE val.time.8.ftpg 22393 22393 22393 22393 
+FLASHPROBE val.time.8.pg 22447 22447 22447 22447 
+FLASHPROBE val.time.8.pg-zero 22447 22447 22447 22447 
+FLASHPROBE val.time.8.per 400506 400506 400506 400506 
+FLASHPROBE time.check 8 ................................ 
+FLASHPROBE val.time.trim0.fter 75037 75037 75037 75037 
+FLASHPROBE val.time.trim0.fter-blank 75037 75037 75037 75043 
+FLASHPROBE val.time.trim0.bufrst 67 67 67 67 
+FLASHPROBE val.time.trim0.bufload 97 97 97 97 
+FLASHPROBE val.time.trim0.ftpg 67105 67105 67105 67105 
+FLASHPROBE val.time.trim0.pg 67237 67237 67237 67237 
+FLASHPROBE val.time.trim0.pg-zero 67236 67235 67235 67236 
+FLASHPROBE val.time.trim0.per 1200240 1200240 1200240 1200240 
+FLASHPROBE time.check trim0 ................................ 
+FLASHPROBE val.time.trim31.fter 75037 75037 75037 75037 
+FLASHPROBE val.time.trim31.fter-blank 75043 75037 75037 75043 
+FLASHPROBE val.time.trim31.bufrst 67 67 67 67 
+FLASHPROBE val.time.trim31.bufload 97 97 97 97 
+FLASHPROBE val.time.trim31.ftpg 67105 67105 67105 67105 
+FLASHPROBE val.time.trim31.pg 67236 67236 67237 67237 
+FLASHPROBE val.time.trim31.pg-zero 67236 67235 67235 67236 
+FLASHPROBE val.time.trim31.per 1200240 1200240 1200240 1200240 
+FLASHPROBE time.check trim31 ................................ 
+FLASHPROBE core.none.ram 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.bufrst.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.per.ram 4 2 2 2 2 2 2 2 8020 
+FLASHPROBE core.none.flash0 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.flash0 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash0 150083 
+FLASHPROBE core.bufrst.flash0 4 2 144 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash0 4 2 207 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.flash0 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.ftpg.flash0 134216 
+FLASHPROBE core.per.flash0 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.per.flash0 2400170 
+FLASHPROBE core.pg.flash0 ~ 2 2 2 2 2 2 2 8020 
+FLASHPROBE val.core.pg.flash0 134428 
+FLASHPROBE core.none.flash1 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.flash1 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash1 150079 
+FLASHPROBE core.bufrst.flash1 4 2 148 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash1 4 2 205 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.flash1 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.ftpg.flash1 134214 
+FLASHPROBE core.per.flash1 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.per.flash1 2400168 
+FLASHPROBE core.pg.flash1 ~ 2 2 2 2 2 2 2 8020 
+FLASHPROBE val.core.pg.flash1 134426 
+FLASHPROBE core.none.flash2 4 2 2 2 2 2 2 2 8000 
+FLASHPROBE core.fter.flash2 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.fter.flash2 150081 
+FLASHPROBE core.bufrst.flash2 4 2 146 2 2 2 2 2 8020 
+FLASHPROBE core.bufload.flash2 4 2 209 2 2 2 2 2 8020 
+FLASHPROBE core.ftpg.flash2 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.ftpg.flash2 134218 
+FLASHPROBE core.per.flash2 4 2 ~ 2 2 2 2 2 8020 
+FLASHPROBE val.core.per.flash2 2400172 
+FLASHPROBE core.pg.flash2 ~ 2 2 2 2 2 2 2 8020 
+FLASHPROBE val.core.pg.flash2 134424 
+FLASHPROBE read.other 201~ 8020 202 8020 .F ................ 
+FLASHPROBE val.read.other 150058 
+FLASHPROBE read.same ffffffff~ 8020 ffffffff 8020 .F ................ 
+FLASHPROBE val.read.same 150058 
+FLASHPROBE read.late ffffffff~ 8020 .F ................ 
+FLASHPROBE val.read.late 54022 
+FLASHPROBE read.mirror 201~ 8020 .F ................ 
+FLASHPROBE val.read.mirror 150058 
+FLASHPROBE read.option af55aa5~ 8020 .F ................ 
+FLASHPROBE val.read.option 150132 
+FLASHPROBE read.byte 2~ 8020 .F ................ 
+FLASHPROBE val.read.byte 150062 
+FLASHPROBE read.pg w~ 1234 8020 w~ 201 8020 FF ................ <12341234,............... 
+FLASHPROBE val.read.pg 134444 134444 
+FLASHPROBE irq.ram 1 8001 n
+FLASHPROBE val.irq.ram 16 
+FLASHPROBE irq.table 1 8020 l
+FLASHPROBE val.irq.table 6097 
+FLASHPROBE irq.handler 1 8020 l
+FLASHPROBE val.irq.handler 6090 
+FLASHPROBE irq.main 1 8020 l
+FLASHPROBE val.irq.main 6098 
+FLASHPROBE irq.ram.idle 1 8000 n
+FLASHPROBE val.irq.ram.idle 16 
+FLASHPROBE irq.table.idle 1 8000 n
+FLASHPROBE val.irq.table.idle 19 
+FLASHPROBE irq.handler.idle 1 8000 n
+FLASHPROBE val.irq.handler.idle 18 
+FLASHPROBE irq.main.idle 1 8000 n
+FLASHPROBE val.irq.main.idle 18 
+FLASHPROBE wfi.0 1 8020 8020 . 
+FLASHPROBE val.wfi.0 150138 150153 
+FLASHPROBE wfi.1 1 8020 8020 . 
+FLASHPROBE val.wfi.1 150136 150151 
+FLASHPROBE wfi.2 1 8020 8020 . 
+FLASHPROBE val.wfi.2 386026 386041 
+FLASHPROBE wfi.3 1 8000 8000 F 
+FLASHPROBE val.wfi.3 50225 50240 
+FLASHPROBE dma.0 201 8020 l .F 
+FLASHPROBE val.dma.0 150112 150128 
+FLASHPROBE dma.1 201 8000 n FF 
+FLASHPROBE val.dma.1 52 68 
+FLASHPROBE dma.2 201 8001 n .F 
+FLASHPROBE val.dma.2 43 150029 
+FLASHPROBE dma.stalled y
+FLASHPROBE val.dma.stalled 31 31 
+FLASHPROBE fetch 10 1 10 1 00 1 00 1 00 1 00 1 00 1 00 1 
+FLASHPROBE val.cut.erase.1 8000 8080 8003800 91 ================ 
+FLASHPROBE val.cut.erase.5 8000 8080 8003800 283 ================ 
+FLASHPROBE val.cut.erase.10 8000 8080 8003800 523 ================ 
+FLASHPROBE val.cut.erase.20 8000 8080 8003800 1003 ================ 
+FLASHPROBE val.cut.erase.50 8000 8080 8003800 2443 <0,<0,<100,<0,<4,<0,<0,<8,<0,<100,<2,<0,<8,<0,<0,<0, 
+FLASHPROBE val.cut.erase.100 8000 8080 8003800 4843 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.150 8000 8080 8003800 7243 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.200 8000 8080 8003800 9643 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.300 8000 8080 8003800 14443 <0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0,<0, 
+FLASHPROBE val.cut.erase.500 8000 8080 8003800 24043 ................ 
+FLASHPROBE val.cut.erase.1000 8000 8080 8003800 48043 ................ 
+FLASHPROBE val.cut.erase.2000 8000 8080 8003800 96043 ................ 
+FLASHPROBE val.cut.erase.3000 8000 8080 8003800 144043 ................ 
+FLASHPROBE val.cut.pg.1 8000 8080 8003840 134477 ffff1234 
+FLASHPROBE val.cut.pg.5 8000 8080 8003844 134479 ffff1234 
+FLASHPROBE val.cut.pg.10 8000 8080 8003848 134477 ffff1234 
+FLASHPROBE val.cut.pg.20 8000 8080 800384c 134477 ffff1234 
+FLASHPROBE boot.end b80e3c4f 480 
+FLASHPROBE.END
+FLASHPROBE uid=db0dabcd454dbe73
+FLASHPROBE int.erase 8001 8000 / 1 8020 0 
+FLASHPROBE int.level 8020 / 9 8020 1 
+FLASHPROBE int.off 8020 / 0 0 0 
+FLASHPROBE int.later 8020 8000 / 1 8020 0 
+FLASHPROBE int.errie 8020 / 0 0 0 
+FLASHPROBE int.pg w~ 8000 / 1 8020 0 
+FLASHPROBE int.bufrst 8000 / 1 8020 0 
+FLASHPROBE int.bufload 8020 8000 / 2 8020 0 
+FLASHPROBE int.pend 1 1 1 
+FLASHPROBE int.iprr 1 8020 0 
+FLASHPROBE int.wfi 1 8000 
+FLASHPROBE val.int.wfi 150145 150161 
+FLASHPROBE int.isr-flash stop 
+FLASHPROBE boot.locked 8000 1 8000 
+FLASHPROBE boot.keys 8000 0 8080 0 8000 0 
+FLASHPROBE boot.mode 4000 1 0 
+FLASHPROBE boot.reset 8000 
+FLASHPROBE boot.sum2 b80e3c4f 480 
+FLASHPROBE mer.poll 00008001 00000044 00008020 00000000 0af55aa5 00ff00ff 00ff00ff 00ff00ff 
+FLASHPROBE val.mer.poll 000279f1 
+FLASHPROBE mer.read 00008001 00000044 00008020 00000000 0af55aa5 00ff00ff 00ff00ff 00ff00ff 
+FLASHPROBE val.mer.read 00027a13 
+FLASHPROBE.END
