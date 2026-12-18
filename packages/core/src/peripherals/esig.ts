@@ -24,11 +24,11 @@ export class Esig extends Peripheral32 {
 
   peek32(off: number): number {
     switch (off) {
-      case 0x00: return this.flashKb & 0xffff; // FLACAP (RES1 reads 0)
+      case 0x00: return (0xffff0000 | (this.flashKb & 0xffff)) >>> 0; // FLACAP; the half word above it reads 0xffff on the chip (probe_core_a b4.sysend)
       case 0x08: return this.uid[0] >>> 0;
       case 0x0c: return this.uid[1] >>> 0;
       case 0x10: return this.uid[2] >>> 0;
-      default: return 0;
+      default: return 0xffffffff; // erased words of the information block (probe_core_a b4.sysend)
     }
   }
   read32(off: number): number {

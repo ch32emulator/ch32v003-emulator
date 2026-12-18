@@ -90,9 +90,50 @@ export interface PackageDesc {
   readonly pins: readonly PackagePin[];
 }
 
+/**
+ * What the core of a chip does where the manual is silent or wrong, as measured (docs/CORE.md, docs/PRUZKUM-PERIFERII.md 8). A chip without it keeps the behaviour of the manual
+ * (CH32V00x: not measured).
+ */
+export interface CoreMeasured {
+  /** The bits of mcause that exist (CH32V003: bit 31 and the code in bits 7:0). */
+  readonly mcauseMask: number;
+  readonly dpcMask: number;
+  /** dcsr as the program reads it (writes from the machine mode are lost): without a debugger, and once a debugger halted the core. */
+  readonly dcsr: number;
+  readonly dcsrAttached: number;
+  /** ecall, ebreak, mret and wfi ignore the fields rd and rs1. */
+  readonly systemIgnoresRegs: boolean;
+  /** A reset keeps mscratch, mepc and mcause (it clears mstatus, mtvec and INTSYSCR). */
+  readonly resetKeepsTrapCsrs: boolean;
+  /** The NMI is taken with MIE = 0 and preempts every handler (a third level). */
+  readonly nmiUnmaskable: boolean;
+  /** A running exception handler counts in GISR and IACTR (as interrupt 3). */
+  readonly pficSeesExceptions: boolean;
+  /** Every entry into a handler sets the event register of WFE. */
+  readonly trapSetsEvent: boolean;
+  /** An exception in an exception handler locks the core: a reset (LKUPEN) or a stop. */
+  readonly lockup: boolean;
+  /** Code is fetched from every address a load can read; only `busFaults` raise the access fault. */
+  readonly fetchAnywhere: boolean;
+  /** Address ranges [from, to) where a fetch, a load or a store raises the access fault 1, 5 or 7. */
+  readonly busFaults: readonly Range[];
+  /** The stack frame of HPE wraps inside the SRAM for every address 0x2xxxxxxx. */
+  readonly hpeWrap: boolean;
+  /** The registers HPE stacks with INTSYSCR.EABIEN, from N−4 down. */
+  readonly hpeEabi: readonly number[];
+  /** Only the interrupts of `interrupts.numbers` exist in the PFIC. */
+  readonly pficOnlyListed: boolean;
+  readonly vtfIdMask: number;
+  readonly vtfAddrMask: number;
+  /** Two VTF channels with the same number: the core jumps to the OR of both addresses. */
+  readonly vtfSameIdOr: boolean;
+  /** An interrupt can still be taken a little after the store that disables it in the PFIC (IRER, ITHRESDR): P20 a. */
+  readonly irqDisableLinger: boolean;
+}
+
 export interface ChipDesc {
   readonly family: string;
-  readonly core: { readonly name: string; readonly extensions: readonly string[]; readonly registers: number; readonly misa: number; readonly marchid: number; readonly mimpid: number };
+  readonly core: { readonly name: string; readonly extensions: readonly string[]; readonly registers: number; readonly misa: number; readonly marchid: number; readonly mimpid: number; readonly measured: CoreMeasured | null };
   readonly memory: MemoryMap;
   readonly irq: Readonly<Record<string, number>>;
   /** Existing pins by port, in the order of the description. */
@@ -227,13 +268,34 @@ function mergeObj(a: Obj, b: Obj): Obj {
   return out;
 }
 
+function flag(v: unknown, what: string): boolean {
+  if (typeof v !== 'boolean') throw new ChipDescError(`${what} must be true or false`);
+  return v;
+}
+function measured(v: unknown): CoreMeasured {
+  const m = obj(v, 'core.measured', 'mcauseMask dpcMask dcsr dcsrAttached systemIgnoresRegs resetKeepsTrapCsrs nmiUnmaskable pficSeesExceptions trapSetsEvent lockup fetchAnywhere busFaults hpeWrap hpeEabi pficOnlyListed vtfIdMask vtfAddrMask vtfSameIdOr irqDisableLinger ref');
+  str(m['ref'], 'core.measured.ref');
+  const w = (k: string): number => hex(m[k], `core.measured.${k}`);
+  const f = (k: string): boolean => flag(m[k], `core.measured.${k}`);
+  if (!Array.isArray(m['busFaults'])) throw new ChipDescError('core.measured.busFaults must be a list');
+  if (!Array.isArray(m['hpeEabi'])) throw new ChipDescError('core.measured.hpeEabi must be a list');
+  return {
+    mcauseMask: w('mcauseMask'), dpcMask: w('dpcMask'), dcsr: w('dcsr'), dcsrAttached: w('dcsrAttached'),
+    systemIgnoresRegs: f('systemIgnoresRegs'), resetKeepsTrapCsrs: f('resetKeepsTrapCsrs'), nmiUnmaskable: f('nmiUnmaskable'), pficSeesExceptions: f('pficSeesExceptions'),
+    trapSetsEvent: f('trapSetsEvent'), lockup: f('lockup'), fetchAnywhere: f('fetchAnywhere'),
+    busFaults: (m['busFaults'] as unknown[]).map((r, i) => range(r, `core.measured.busFaults[${i}]`)),
+    hpeWrap: f('hpeWrap'), hpeEabi: (m['hpeEabi'] as unknown[]).map((r, i) => num(r, `core.measured.hpeEabi[${i}]`)),
+    pficOnlyListed: f('pficOnlyListed'), vtfIdMask: w('vtfIdMask'), vtfAddrMask: w('vtfAddrMask'), vtfSameIdOr: f('vtfSameIdOr'), irqDisableLinger: f('irqDisableLinger'),
+  };
+}
+
 /** Validate untrusted data; every section must name its source (`ref`). */
 export function validateChip(data: unknown): ChipDesc {
   const d = obj(data, 'root', 'formatVersion family core memory regions interrupts ports signals peripherals clock timingTable electrical packages parts defaultPart');
   if (d['formatVersion'] !== 1) throw new ChipDescError(`unsupported formatVersion ${String(d['formatVersion'])} (expected 1)`);
   const family = str(d['family'], 'family');
 
-  const core = obj(d['core'], 'core', 'name isa misa marchid mimpid ref');
+  const core = obj(d['core'], 'core', 'name isa misa marchid mimpid ref measured?');
   str(core['ref'], 'core.ref');
   const isa = obj(core['isa'], 'core.isa', 'base extensions');
   if (isa['base'] !== 'rv32e' && isa['base'] !== 'rv32i') throw new ChipDescError('core.isa.base must be rv32e or rv32i');
@@ -347,7 +409,7 @@ export function validateChip(data: unknown): ChipDesc {
 
   return {
     family,
-    core: { name: str(core['name'], 'core.name'), extensions: (isa['extensions'] as unknown[]).map((x) => str(x, 'core.isa.extensions')), registers: isa['base'] === 'rv32e' ? 16 : 32, misa: hex(core['misa'], 'core.misa'), marchid: hex(core['marchid'], 'core.marchid'), mimpid: hex(core['mimpid'], 'core.mimpid') },
+    core: { name: str(core['name'], 'core.name'), extensions: (isa['extensions'] as unknown[]).map((x) => str(x, 'core.isa.extensions')), registers: isa['base'] === 'rv32e' ? 16 : 32, misa: hex(core['misa'], 'core.misa'), marchid: hex(core['marchid'], 'core.marchid'), mimpid: hex(core['mimpid'], 'core.mimpid'), measured: core['measured'] === undefined ? null : measured(core['measured']) },
     memory: {
       flash: { base: hex(fl['base'], 'memory.flash.base'), alias: hex(fl['alias'], 'memory.flash.alias'), size: fl['size'] as number, pageSize: num(fl['pageSize'], 'memory.flash.pageSize'), sectorSize: num(fl['sectorSize'], 'memory.flash.sectorSize') },
       sram: { base: hex(ram['base'], 'memory.sram.base'), size: ram['size'] as number },

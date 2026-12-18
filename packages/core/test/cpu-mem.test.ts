@@ -180,14 +180,15 @@ describe('unmapped addresses (A-008)', () => {
     expect(rig2.cpu.mcause).toBe(Cause.STORE_ACCESS);
   });
 
-  it('fetch from a non-executable address raises instruction access fault (A-030)', () => {
-    const rig = makeRig({ haltOnEbreak: true });
-    loadWords(rig.bus, 0, [...li(14, 0x400), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, 0x5000_0000), encode(Op.JALR, 0, 15, 0, 0)]);
-    loadWords(rig.bus, 0x400, [ebreak()]);
-    rig.cpu.runUntil(1000);
-    expect(rig.cpu.mcause).toBe(Cause.INSN_ACCESS);
-    expect(rig.cpu.faultValue).toBe(0x5000_0000);
-    expect(rig.cpu.mepc).toBe(0x5000_0000);
+  it('fetch where the bus faults raises instruction access fault; elsewhere the CH32V003 executes what it reads (A-030, docs/CORE.md)', () => {
+    for (const [to, cause] of [[0x2000_0800, Cause.INSN_ACCESS], [0x0000_4000, Cause.INSN_ACCESS], [0x5000_0000, Cause.ILLEGAL]] as const) {
+      const rig = makeRig({ haltOnEbreak: true });
+      loadWords(rig.bus, 0, [...li(14, 0x400), encode(Op.CSRRW, 0, 14, 0, 0x305), ...li(15, to), encode(Op.JALR, 0, 15, 0, 0)]);
+      loadWords(rig.bus, 0x400, [ebreak()]);
+      rig.cpu.runUntil(1000);
+      expect(rig.cpu.mcause, to.toString(16)).toBe(cause); // 0x50000000 reads 0: an illegal instruction there
+      expect(rig.cpu.mepc).toBe(to);
+    }
   });
 });
 

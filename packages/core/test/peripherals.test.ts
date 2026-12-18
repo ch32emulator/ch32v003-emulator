@@ -293,8 +293,10 @@ describe('PFIC (QingKe V2 manual chapter 3)', () => {
     m.bus.write(PFIC + 0x400 + 14, 1, 0x40); // SW priority 1
     expect(m.bus.read(PFIC + 0x400 + 12, 1)).toBe(0x80);
     expect(m.bus.read(PFIC + 0x400 + 12, 4) >>> 0).toBe(0x00400080); // bytes 12..15: SysTick 0x80, SW 0x40
-    m.bus.write(PFIC + 0x400 + 13, 1, 0xff); // [5:0] fixed to 0
-    expect(m.bus.read(PFIC + 0x400 + 13, 1)).toBe(0xc0);
+    m.bus.write(PFIC + 0x400 + 16, 1, 0xff); // [5:0] fixed to 0
+    expect(m.bus.read(PFIC + 0x400 + 16, 1)).toBe(0xc0);
+    m.bus.write(PFIC + 0x400 + 13, 1, 0xff); // interrupt 13 does not exist on the CH32V003 (probe_core_a c1)
+    expect(m.bus.read(PFIC + 0x400 + 13, 1)).toBe(0);
     w32(m, PFIC + 0x100, 1 << 12 | 1 << 14);
     w32(m, PFIC + 0x200, 1 << 12 | 1 << 14);
     expect(m.cpu.irqNumber).toBe(14);

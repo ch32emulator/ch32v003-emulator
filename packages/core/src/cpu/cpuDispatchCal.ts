@@ -536,6 +536,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
+          if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 1, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path
           if (ro > 0) opA[e - 1] = 0;
         } else {
           cpu.pc = pc;
@@ -578,6 +579,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
+          if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 2, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path
           if (ro > 0) opA[e - 1] = 0;
         } else {
           cpu.pc = pc;
@@ -620,6 +622,7 @@ export function runCal(cpu: Cpu, _limit: number): number {
           cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
+          if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 4, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path
           opA[e + 1] = 0;
           if (ro > 0) opA[e - 1] = 0;
         } else {

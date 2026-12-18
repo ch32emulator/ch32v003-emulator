@@ -172,11 +172,12 @@ export class Rcc extends Peripheral32 {
   }
 
   /** Chip reset (SYSRESET, watchdog, low-power management): registers to reset values, the reset source flag is set. */
-  reset(source: 'software' | 'watchdog' | 'wwdg' | 'pin' | 'lowpower' = 'software'): void {
+  reset(source: 'software' | 'watchdog' | 'wwdg' | 'pin' | 'lowpower' | 'lockup' = 'software'): void {
     const flags = this.rstsckr & 0xfc000000;
     this.lsiRan = this.lsiReady;
     this.resetRegs();
-    const flag = source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : source === 'wwdg' ? 0x40000000 : source === 'lowpower' ? (this.v00x ? 0x80000000 : 0) : 0x04000000; // the reset at the entry into the standby leaves no flag (`standby.user-f1`)
+    // the lockup leaves no flag either, only LKUPRST in EXTEN_CTR (probe_core_b d1)
+    const flag = source === 'software' ? 0x10000000 : source === 'watchdog' ? 0x20000000 : source === 'wwdg' ? 0x40000000 : source === 'lowpower' ? (this.v00x ? 0x80000000 : 0) : source === 'lockup' ? 0 : 0x04000000; // the reset at the entry into the standby leaves no flag (`standby.user-f1`)
     this.rstsckr = (flags | flag) >>> 0;
     this.applyHclk();
     for (const f of this.mcoListeners) f();

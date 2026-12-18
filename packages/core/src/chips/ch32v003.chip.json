@@ -7,7 +7,29 @@
     "misa": "0x40800014",
     "marchid": "0xdc68d841",
     "mimpid": "0xdc688001",
-    "ref": "datasheet 1.4.1; ch32fun.mk:76-77 (-march=rv32ec); QingKe V2 manual chapter 7 (misa, marchid, mimpid: reset values of table 7-4, confirmed by HWCHECK.IDREGS); XW: LLVM RISCVInstrInfoXwch.td, A-023"
+    "ref": "datasheet 1.4.1; ch32fun.mk:76-77 (-march=rv32ec); QingKe V2 manual chapter 7 (misa, marchid, mimpid: reset values of table 7-4, confirmed by HWCHECK.IDREGS); XW: LLVM RISCVInstrInfoXwch.td, A-023",
+    "measured": {
+      "mcauseMask": "0x800000ff",
+      "dpcMask": "0xfffffffe",
+      "dcsr": "0x40000003",
+      "dcsrAttached": "0x400000c3",
+      "systemIgnoresRegs": true,
+      "resetKeepsTrapCsrs": true,
+      "nmiUnmaskable": true,
+      "pficSeesExceptions": true,
+      "trapSetsEvent": true,
+      "lockup": true,
+      "fetchAnywhere": true,
+      "busFaults": [["0x00004000", "0x08000000"], ["0x08004000", "0x1ffff000"], ["0x1ffff780", "0x1ffff7c0"], ["0x1ffff840", "0x20000000"], ["0x20000800", "0x30000000"], ["0xe0001000", "0xe000e000"], ["0xe0010000", "0xe0100000"]],
+      "hpeWrap": true,
+      "hpeEabi": [1, 5, 10, 11, 12, 13, 15],
+      "pficOnlyListed": true,
+      "vtfIdMask": "0x0000003f",
+      "vtfAddrMask": "0xf00fffff",
+      "vtfSameIdOr": true,
+      "irqDisableLinger": true,
+      "ref": "docs/CORE.md; firmware/probe_core_a, probe_core_b; calibration/2026-12-18/probe-core-*.log (docs/PRUZKUM-PERIFERII.md 8)"
+    }
   },
   "memory": {
     "flash": {

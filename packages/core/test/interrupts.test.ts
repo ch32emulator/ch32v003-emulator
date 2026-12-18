@@ -449,9 +449,10 @@ describe('PFIC registers (manual 3.1)', () => {
 
   it('ISR / IPR are read-only mirrors of the enable and pending bits; IENR / IRER / IPSR / IPRR read 0 and work on bytes and halfwords', () => {
     const m = chip();
-    m.bus.write(PFIC + 0x100, 1, 0x10); // byte write to IENR: IRQ 4
+    m.bus.write(PFIC + 0x100, 1, 0x10); // IRQ 4 does not exist on the CH32V003 (probe_core_a c1, docs/CORE.md): the bit stays 0
+    m.bus.write(PFIC + 0x101, 1, 0x40); // byte write to IENR: IRQ 14
     m.bus.write(PFIC + 0x101 + 1, 2, 0x0100); // halfword at +0x102: IRQ 24
-    expect(r32(m, PFIC)).toBe(0xc | 0x10 | (1 << 24));
+    expect(r32(m, PFIC)).toBe(0xc | (1 << 14) | (1 << 24));
     expect(r32(m, PFIC + 0x100)).toBe(0);
     m.bus.write(PFIC + 0x184, 1, 0x00); // IRER byte writes of 0 change nothing
     w32(m, PFIC + 0x180, 1 << 24);
@@ -461,7 +462,7 @@ describe('PFIC registers (manual 3.1)', () => {
     w32(m, PFIC + 0x284, 1 << 5);
     expect(r32(m, PFIC + 0x24)).toBe(0);
     w32(m, PFIC, 0xffffffff); // ISR is read-only
-    expect(r32(m, PFIC)).toBe(0xc | 0x10);
+    expect(r32(m, PFIC)).toBe(0xc | (1 << 14));
   });
 
   it('SCTLR keeps SLEEPONEXIT, SLEEPDEEP, WFITOWFE, SEVONPEND; SYSRESET (bit 31) resets the chip', () => {

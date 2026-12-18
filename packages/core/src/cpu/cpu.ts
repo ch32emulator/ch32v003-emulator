@@ -5,7 +5,7 @@ import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
 import { BP_FLAG } from '../bus/decodeCache';
 import { flashOffset, ramOffset } from '../bus/memmap';
-import type { ChipDesc } from '../chips/chip';
+import type { ChipDesc, CoreMeasured } from '../chips/chip';
 import type { Scheduler } from '../scheduler/scheduler';
 import { applyState, describeState } from '../snapshot/state';
 import type { StateArchive, StateObject } from '../snapshot/state';
@@ -109,6 +109,9 @@ export class Cpu {
    */
   private mepcShadow = 0;
   private mcauseShadow = 0;
+  /** The NMI keeps the values of the context it preempted apart (`core.measured.nmiUnmaskable`): every level returns right, also a third one (probe_core_a c4). */
+  private nmiEpc = 0;
+  private nmiCause = 0;
   intsyscr = 0;
   dbgmcuCr = 0;
   dcsr = 0;
@@ -160,6 +163,8 @@ export class Cpu {
   wakeHook: (() => void) | null = null;
   /** The core hung (a warning of the machine). */
   hangHook: (() => void) | null = null;
+  /** An exception came while an exception handler ran: the core locks up (`core.measured.lockup`); the machine resets the chip or stops the core. */
+  lockupHook: (() => void) | null = null;
   /**
    * The PWR peripheral calls this when the core goes to sleep (`wfi`, sleep on exit): SLEEPDEEP with PDDS is standby (M14, TRM 2.3.3).
    * CH32V00x: it sets `standby` when the core really enters it. CH32V003: the core sleeps as usual, the clocks stop later (`Machine.stopClocks`).
@@ -226,6 +231,12 @@ export class Cpu {
   xw: boolean;
   /** The core multiplies (Zmmul of V2C): the decoder produces `mul*`, the hot loop of the core has their cases. */
   readonly zmmul: boolean;
+  /** What the core does as measured, where the manual says nothing or else (docs/CORE.md); null: as the manual says (CH32V00x). */
+  readonly measured: CoreMeasured | null;
+  /** The NMI is taken whatever MIE says. */
+  private readonly nmiFree: boolean;
+  /** The cache entry where code from outside the flash and the SRAM is decoded, one instruction at a time (`core.measured.fetchAnywhere`). */
+  private readonly foreignEntry: number;
   private readonly core: ChipDesc['core'];
   haltOnEbreak: boolean;
   readonly chipId: string | undefined;
@@ -257,6 +268,10 @@ export class Cpu {
     this.core = cfg.core;
     this.xw = cfg.xw ?? cfg.core.extensions.includes('xw');
     this.zmmul = cfg.core.extensions.includes('zmmul');
+    this.measured = cfg.core.measured ?? null;
+    this.nmiFree = this.measured?.nmiUnmaskable === true;
+    this.foreignEntry = bus.cache.foreignEntry;
+    bus.busFaults = this.measured?.busFaults ?? [];
     this.haltOnEbreak = cfg.haltOnEbreak ?? false;
     this.chipId = cfg.chipId;
     this.takenPenalty = timing.takenPenalty;
@@ -273,8 +288,10 @@ export class Cpu {
     this.standbyWake = false;
     this.haltReason = HaltReason.NONE;
     this.mie = this.mpie = this.mpop = this.mppop = 0;
-    this.mtvec = this.mscratch = this.mepc = this.mcause = this.faultValue = 0;
-    this.mepcShadow = this.mcauseShadow = 0;
+    this.mtvec = this.faultValue = 0;
+    // the CH32V003 keeps mscratch, mepc and mcause through a reset (probe_core_b d3): only the power-on clears them (`powerOnCsrs`)
+    if (this.measured?.resetKeepsTrapCsrs !== true) this.mscratch = this.mepc = this.mcause = 0;
+    this.mepcShadow = this.mcauseShadow = this.nmiEpc = this.nmiCause = 0;
     this.intsyscr = 0;
     this.irqPending = false;
     this.wakeAt = -1;
@@ -291,6 +308,16 @@ export class Cpu {
     this.prefetchPc = -1;
     this.timing.resetFetch();
     // dbgmcuCr and the debug CSRs are not reset (debug module state, A-020 is analogous).
+  }
+
+  /** The CSRs a reset keeps start at 0 behind a power-on. */
+  powerOnCsrs(): void {
+    this.mscratch = this.mepc = this.mcause = 0;
+  }
+
+  /** May the pending interrupt be taken now? The NMI of the CH32V003 does not look at MIE (probe_core_a c4). */
+  private takeable(): boolean {
+    return this.irqPending && (this.mie !== 0 || (this.nmiFree && this.irqNumber === 2));
   }
 
   setStrict(strict: boolean): void {
@@ -325,7 +352,7 @@ export class Cpu {
 
   /** `stopAt` for the hot loop: −1 forces a visit of `service` (interrupt takeable). */
   calcStop(): number {
-    if (this.flashChanged || this.state !== CpuState.RUNNING || (this.irqPending && this.mie !== 0)) return -1;
+    if (this.flashChanged || this.state !== CpuState.RUNNING || this.takeable()) return -1;
     const next = this.sched.nextCycle;
     return next < this.runLimit ? next : this.runLimit;
   }
@@ -382,7 +409,7 @@ export class Cpu {
           continue; // an event is due at `cycles`; it runs at the top of the loop
         }
       }
-      if (this.irqPending && this.mie !== 0) {
+      if (this.takeable()) {
         this.takeInterrupt();
         continue;
       }
@@ -399,7 +426,7 @@ export class Cpu {
    */
   private wakeRequest(): boolean {
     if (this.hung || this.noClock) return false;
-    return (this.irqPending && this.mie !== 0) || (this.eventLatch && this.sleepWfe);
+    return this.takeable() || (this.eventLatch && this.sleepWfe);
   }
 
   private hang(): void {
@@ -494,7 +521,7 @@ export class Cpu {
    */
   fetchClosed(pc: number): number {
     const off = this.bus.flashClosed === 0 ? -1 : flashOffset(this.bus.mem, pc);
-    if (off < 0) return -2;
+    if (off < 0) return this.measured?.fetchAnywhere === true ? this.fetchForeign(pc) : -2;
     if (pc === this.prefetchPc) {
       const end = pc + ((this.bus.flash16[off >> 1]! & 3) === 3 ? 4 : 2);
       if (end <= this.prefetchEnd) {
@@ -505,6 +532,24 @@ export class Cpu {
     this.prefetchPc = -1;
     this.waitFlash(true);
     return -1;
+  }
+
+  /**
+   * Code outside the flash and the SRAM (`core.measured.fetchAnywhere`): the CH32V003 fetches it like a load reads it, from a register of a peripheral, the system flash or an address
+   * without memory (which reads 0, an illegal instruction); only the ranges `busFaults` raise the access fault (probe_core_a b1). The instruction is decoded into one spare entry each time;
+   * its words are read without side effects and timed like the SRAM. Returns that entry, or −2.
+   */
+  private fetchForeign(pc: number): number {
+    if (this.bus.faults(pc)) return -2;
+    const lo = this.bus.peek(pc, 2);
+    let hi = 0;
+    if ((lo & 3) === 3) {
+      if (this.bus.faults((pc + 2) >>> 0)) return -2;
+      hi = this.bus.peek((pc + 2) >>> 0, 2);
+    }
+    this.csrWarn('W-FETCH', `code fetched from 0x${(pc >>> 0).toString(16)}, outside the flash and the SRAM`);
+    this.fillEntry(this.foreignEntry, lo, hi);
+    return this.foreignEntry;
   }
 
   private takeInterrupt(): void {
@@ -529,13 +574,27 @@ export class Cpu {
    */
   trap(cause: number, isInterrupt: boolean, tval: number): void {
     if (!isInterrupt) this.exceptions++;
+    const m = this.measured;
     if (this.trapStack.length > 0) {
-      this.mepcShadow = this.mepc;
-      this.mcauseShadow = this.mcause;
+      if (isInterrupt && cause === 2 && this.nmiFree) {
+        this.nmiEpc = this.mepc;
+        this.nmiCause = this.mcause;
+      } else {
+        this.mepcShadow = this.mepc;
+        this.mcauseShadow = this.mcause;
+      }
     }
     this.mepc = this.pc & ~1;
     this.mcause = isInterrupt ? (0x8000_0000 | cause) >>> 0 : cause;
     this.faultValue = tval >>> 0;
+    if (m !== null) {
+      // an exception while an exception handler runs locks the core up (probe_core_b d1): mcause and mepc tell which one, the machine resets the chip or stops the core
+      if (m.lockup && !isInterrupt && this.trapStack.length > 0 && this.trapStack[this.trapStack.length - 1] === -1) {
+        this.lockupHook?.();
+        return;
+      }
+      if (m.trapSetsEvent) this.eventLatch = true; // every entry leaves an event for the next WFE (probe_core_a c8)
+    }
     this.mpie = this.mie;
     // Without nesting MIE is cleared; with INESTEN it stays set until the last of two levels is entered.
     const levelAfter = this.trapStack.length + 1;
@@ -606,7 +665,9 @@ export class Cpu {
     const regs = this.regs;
     const n = regs[2]! >>> 0;
     const bus = this.bus;
-    for (let k = 0; k < HPE_REGS.length; k++) bus.write((n - 4 - 4 * k) >>> 0, 4, regs[HPE_REGS[k]!]!);
+    const list = this.hpeRegs();
+    if ((n & 3) !== 0 && this.measured !== null) this.csrWarn('W-HPE-SP', `HPE with sp = 0x${n.toString(16)}: the chip stacks the registers word by word, but takes back other values at the mret`);
+    for (let k = 0; k < list.length; k++) bus.write(this.hpeAddr((n - 4 - 4 * k) >>> 0), 4, regs[list[k]!]!);
     regs[2] = (n - 48) | 0;
   }
 
@@ -616,8 +677,23 @@ export class Cpu {
     const bus = this.bus;
     const sp = regs[2]! >>> 0;
     const n = (sp + 48) >>> 0;
-    for (let k = 0; k < HPE_REGS.length; k++) regs[HPE_REGS[k]!] = bus.read((n - 4 - 4 * k) >>> 0, 4) | 0;
+    const list = this.hpeRegs();
+    for (let k = 0; k < list.length; k++) regs[list[k]!] = bus.read(this.hpeAddr((n - 4 - 4 * k) >>> 0), 4) | 0;
     regs[2] = n | 0;
+  }
+
+  /** The registers HPE stacks: with INTSYSCR.EABIEN only seven on the CH32V003, the frame stays 48 bytes (probe_core_a b7). */
+  private hpeRegs(): readonly number[] {
+    return (this.intsyscr & 4) !== 0 && this.measured !== null ? this.measured.hpeEabi : HPE_REGS;
+  }
+
+  /** An address of the HPE frame: every 0x2xxxxxxx is the SRAM on the CH32V003 (the frame wraps, probe_core_a b7); a word of the frame is aligned. */
+  private hpeAddr(a: number): number {
+    if (this.measured?.hpeWrap !== true) return a;
+    a = (a & ~3) >>> 0;
+    if (a >>> 28 !== 2) return a;
+    const sram = this.bus.mem.sram;
+    return (sram.base + ((a - sram.base) & (sram.size - 1))) >>> 0;
   }
 
   /** Raise a synchronous exception at the current PC and charge its entry cost (timing model). */
@@ -666,8 +742,13 @@ export class Cpu {
     }
     if (this.trapStack.length > 0) {
       // back in an interrupted handler: its mepc and mcause return; in the main program they keep the last values (A-034)
-      this.mepc = this.mepcShadow;
-      this.mcause = this.mcauseShadow;
+      if (ended === 2 && this.nmiFree) {
+        this.mepc = this.nmiEpc;
+        this.mcause = this.nmiCause;
+      } else {
+        this.mepc = this.mepcShadow;
+        this.mcause = this.mcauseShadow;
+      }
     }
     this.mie = this.mpie;
     this.mpie = 1; // A-029: standard RISC-V (the manual only says MIE is restored)
@@ -764,7 +845,7 @@ export class Cpu {
         this.mepc = (v & ~1) >>> 0; // bit 0 is always 0
         return true;
       case CSR.MCAUSE:
-        this.mcause = v >>> 0;
+        this.mcause = (this.measured !== null ? v & this.measured.mcauseMask : v) >>> 0; // CH32V003: bit 31 and bits 7:0 (probe_core_a a5)
         return true;
       case CSR.MTVAL:
         return true; // the write has no effect (A-002, HWCHECK.MTVAL_WRITE)
@@ -782,8 +863,9 @@ export class Cpu {
       case CSR.DSCRATCH1:
         if (this.strict) return false;
         this.csrWarn('A-022', `write of debug CSR 0x${addr.toString(16)} from machine mode (stored)`);
-        if (addr === CSR.DCSR) this.dcsr = v >>> 0;
-        else if (addr === CSR.DPC) this.dpc = v >>> 0;
+        if (addr === CSR.DCSR) {
+          if (this.measured === null) this.dcsr = v >>> 0; // CH32V003: the write is lost (A-022)
+        } else if (addr === CSR.DPC) this.dpc = (this.measured !== null ? v & this.measured.dpcMask : v) >>> 0; // CH32V003: without bit 0 (A-022)
         else if (addr === CSR.DSCRATCH0) this.dscratch0 = v >>> 0;
         else this.dscratch1 = v >>> 0;
         return true;
@@ -863,11 +945,18 @@ export class Cpu {
       this.raise(Cause.INSN_ACCESS, (pc + 2) >>> 0);
       return false;
     }
-    const d = this.dec;
-    decode(lo, hi, d, this.xw, this.zmmul);
     const cache = bus.cache;
     // the entry that a write dropped is about to be used again: remember the write for the next snapshot (`DecodeCache.takeWritten`)
     if (cache.op[ci] === 0 && ci >= flashEntries) bus.ramPages.markRange((ci - flashEntries) << 1, 2);
+    this.fillEntry(ci, lo, hi);
+    return true;
+  }
+
+  /** Decode the parcels into cache entry `ci`, with the cycles of the timing model. */
+  private fillEntry(ci: number, lo: number, hi: number): void {
+    const d = this.dec;
+    decode(lo, hi, d, this.xw, this.zmmul, this.measured?.systemIgnoresRegs === true);
+    const cache = this.bus.cache;
     const len = d.len;
     const cls: number = OP_CLASS[d.op]!;
     let cyc: number;
@@ -889,7 +978,18 @@ export class Cpu {
     cache.cyc[ci] = cyc;
     cache.cyc2[ci] = cyc2;
     cache.op[ci] = cache.bp[ci] !== 0 ? d.op | BP_FLAG : d.op;
-    return true;
+  }
+
+  /**
+   * A store of the hot loop lands within 12 bytes behind its own instruction (a cheap test there): does it change the code word the prefetcher already has? The CH32V003 then executes the old
+   * instruction (probe_core_a a4: the word behind the store; a fence, fence.i or a jump between them helps). The emulator executes the new one and warns (P22 a).
+   */
+  codeAhead(pc: number, addr: number, width: number, len: number): void {
+    if (this.measured === null) return;
+    const from = (pc + len) >>> 0;
+    const to = (((from + 3) & ~3) + 4) >>> 0;
+    if (addr + width <= from || addr >= to) return;
+    this.csrWarn('W-SMC', `the store at 0x${(pc >>> 0).toString(16)} changes the code at 0x${(addr >>> 0).toString(16)} right behind it: the chip still executes the old instruction there (a fence or a jump in between fetches the new one)`);
   }
 
   /** Map an executable address to its cache index, or −1 (not executable: A-030). */
@@ -971,6 +1071,8 @@ export class Cpu {
     this.mcause = a.num('mcause', this.mcause);
     this.mepcShadow = a.num('mepcShadow', this.mepcShadow);
     this.mcauseShadow = a.num('mcauseShadow', this.mcauseShadow);
+    this.nmiEpc = a.num('nmiEpc', this.nmiEpc);
+    this.nmiCause = a.num('nmiCause', this.nmiCause);
     this.faultValue = a.num('faultValue', this.faultValue);
     this.exceptions = a.num('exceptions', this.exceptions);
     this.mtvec = a.num('mtvec', this.mtvec);

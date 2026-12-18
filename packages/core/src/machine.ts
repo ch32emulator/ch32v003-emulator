@@ -153,7 +153,7 @@ export interface PortState {
 }
 
 /** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC, version 7 that of the GPIO, AFIO and EXTI, version 8 that of the RCC and the SysTick, version 9 that of the FLASH, version 10 that of the PWR and the watchdogs (and the clocks that stand). */
-export const MACHINE_STATE_VERSION = 11;
+export const MACHINE_STATE_VERSION = 12;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
@@ -224,7 +224,7 @@ class StoppedClocks implements Stateful {
 }
 
 const RESET_KINDS = ['software', 'watchdog', 'wwdg', 'lowpower'] as const;
-const RESET_SOURCE = { software: 1, watchdog: 2, wwdg: 3, lowpower: 4 } as const;
+const RESET_SOURCE = { software: 1, watchdog: 2, wwdg: 3, lowpower: 4, lockup: 5 } as const;
 
 export class Machine {
   readonly config: Readonly<Required<Pick<MachineConfig, 'index' | 'seed'>>> & MachineConfig;
@@ -252,7 +252,7 @@ export class Machine {
   readonly mco: Mco;
   readonly optionBytes: OptionBytes;
   /** Number of chip resets by source since power-on (`software`, `watchdog`, `wwdg`, `lowpower`), M14. */
-  resetCounts: Record<string, number> = { software: 0, watchdog: 0, wwdg: 0, lowpower: 0 };
+  resetCounts: Record<string, number> = { software: 0, watchdog: 0, wwdg: 0, lowpower: 0, lockup: 0 };
   readonly spi: Spi;
   readonly tim1: Tim;
   readonly tim2: Tim;
@@ -459,6 +459,7 @@ export class Machine {
     this.wwdg = one('wwdg', (d): Wwdg | WwdgV00x => (d.variant === 'v00x' ? new WwdgV00x(ctx, this.pfic, d) : new Wwdg(ctx, this.pfic, d)));
     this.debugmod = one('debugmod', (d) => new DebugModule(ctx, d));
     this.debugmod.debuggerAttached = config.debuggerAttached ?? true;
+    this.setDcsr(config.debuggerAttached ?? true);
     this.debugmod.hostDelayCycles = config.debugHostDelayCycles ?? DEFAULT_DEBUG_HOST_DELAY_CYCLES;
     this.debugmod.onOutput = (cycle, bytes) => this.onDebugOutput?.(this.time.timeOf(cycle), bytes);
     this.exten = one('exten', (d) => new Exten(d, ctx.warn));
@@ -534,7 +535,7 @@ export class Machine {
     this.resetOrder2 = ['gpio', 'usart', 'i2c', 'spi', 'tim', 'dma', 'adc'].flatMap((t) => units.filter((u) => u.def.type === t).map((u) => u.p));
 
     this.flashRegs.onLatency = (latency) => this.timing.setFlashLatency(latency);
-    this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : source === RESET_SOURCE.wwdg ? 'wwdg' : source === RESET_SOURCE.lowpower ? 'lowpower' : 'software'));
+    this.sched.setHandler(EventKind.CHIP_RESET, (_c, _t, source) => this.resetChip(source === RESET_SOURCE.watchdog ? 'watchdog' : source === RESET_SOURCE.wwdg ? 'wwdg' : source === RESET_SOURCE.lowpower ? 'lowpower' : source === RESET_SOURCE.lockup ? 'lockup' : 'software'));
     this.cpu.interruptAck = (n) => {
       this.pfic.onInterruptTaken(n);
       if (n === this.systick.swIrq) this.systick.onSwiTaken();
@@ -577,6 +578,19 @@ export class Machine {
         return standby < 0 ? -1 : this.scheduleWake(this.timeNs + scaleCyclesToNs(standby, this.rcc.hsiFreq()));
       };
     }
+    // the CH32V003 locks up at an exception in an exception handler (probe_core_b d1): LKUPEN resets it without a flag in RSTSCKR, without it the core stands until a reset
+    this.cpu.lockupHook = () => {
+      if (this.exten.lockupResets) {
+        this.ctx.warn('W-LOCKUP', 'an exception came while an exception handler ran: the core locked up and LKUPEN reset the chip (RSTSCKR shows no flag, EXTEN_CTR.LKUPRST does); see docs/CORE.md');
+        this.exten.markLockup();
+        this.sched.schedule(this.cpu.cycles, EventKind.CHIP_RESET, 0, RESET_SOURCE.lockup);
+      } else {
+        this.ctx.warn('W-LOCKUP', 'an exception came while an exception handler ran: the core locked up and stands until a reset (LKUPEN = 0); see docs/CORE.md');
+        this.cpu.hung = true;
+        this.cpu.state = CpuState.SLEEP;
+        this.cpu.sleepSince = this.cpu.cycles;
+      }
+    };
     this.cpu.hangHook = () =>
       this.ctx.warn('W-SLEEP-HANG', 'the interrupt came exactly while the core was falling asleep: the chip hangs and only a reset (a watchdog) helps; see docs/PROGRAMATOR.md');
     this.cpu.wakeHook = () => {
@@ -754,6 +768,7 @@ export class Machine {
     this.debugmod.powerOn(draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.debugRegs, 0));
     this.sched.reset();
     this.cpu.reset();
+    this.cpu.powerOnCsrs();
     this.pfic.reset();
     // CNT and CMP of the SysTick have no defined value after power-on either (RCCPROBE val.first)
     const pattern = (key: number): number => (mode.mode === 'fill' ? (mode.byte & 0xff) * 0x01010101 : mode.mode === 'random' ? draw(this.config.ramSeed ?? this.config.seed, this.config.index, Purpose.reg, key) : 0);
@@ -788,7 +803,7 @@ export class Machine {
   }
 
   /** Chip reset (SYSRESET, watchdog): SRAM, registers and the debug module data registers survive (A-027, A-020). */
-  resetChip(source: 'software' | 'watchdog' | 'wwdg' | 'lowpower' = 'software'): void {
+  resetChip(source: 'software' | 'watchdog' | 'wwdg' | 'lowpower' | 'lockup' = 'software'): void {
     this.startClocks();
     this.resetCounts[source] = (this.resetCounts[source] ?? 0) + 1;
     this.sched.reset();
@@ -1078,6 +1093,13 @@ export class Machine {
   setDebuggerAttached(attached: boolean): void {
     this.debugmod.debuggerAttached = attached;
     this.cpu.haltOnEbreak = attached;
+    this.setDcsr(attached);
+  }
+
+  /** dcsr as the program reads it: the cause of a halt (3) once a debugger has halted the core (CH32V003: probe_core_a a5, probe_core_b d6). */
+  private setDcsr(attached: boolean): void {
+    const m = this.part.chip.core.measured;
+    if (m !== null) this.cpu.dcsr = attached ? m.dcsrAttached : m.dcsr;
   }
 
   /** Text typed into the console: delivered to the firmware at the host's next acknowledgement (ZADANI.md §8.1). */

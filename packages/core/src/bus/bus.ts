@@ -79,6 +79,8 @@ export class Bus {
 
   /** The input nets of the chip (null: a bus without a machine). */
   inputs: BusInputs | null = null;
+  /** Address ranges [from, to) where every access raises the access fault, in the tolerant mode too (`core.measured.busFaults`, the CH32V003: probe_core_a b4). */
+  busFaults: readonly (readonly [number, number])[] = [];
 
   private readonly periph: Peripheral[] = [];
 
@@ -262,13 +264,21 @@ export class Bus {
   }
 
   private unmapped(addr: number, width: number, isWrite: boolean): number {
+    const fault = this.faults(addr);
     this.warnings.warn(
       'A-008',
-      `${isWrite ? 'write to' : 'read of'} unmapped address 0x${addr.toString(16)} (width ${width})`,
+      `${isWrite ? 'write to' : 'read of'} unmapped address 0x${addr.toString(16)} (width ${width})${fault ? ': the chip raises the access fault there' : ''}`,
       this.chipId,
     );
-    if (this.strict) this.status = BusStatus.FAULT;
+    if (this.strict || fault) this.status = BusStatus.FAULT;
     return 0;
+  }
+
+  /** Does an access to `addr` raise the access fault on the chip (`busFaults`)? */
+  faults(addr: number): boolean {
+    const f = this.busFaults;
+    for (let i = 0; i < f.length; i++) if (((addr - f[i]![0]) >>> 0) < ((f[i]![1] - f[i]![0]) >>> 0)) return true;
+    return false;
   }
 
   // ------------------------------------------------ programmer-style writes

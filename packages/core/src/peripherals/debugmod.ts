@@ -71,6 +71,13 @@ export class DebugModule extends Peripheral32 {
   read32(off: number): number {
     return this.peek32(off);
   }
+  /** A write of a byte or a half word is lost (CH32V003, probe_core_b e2: DMDATA1 keeps its word). */
+  override write8(off: number, value: number): void {
+    if (this.ctx.chip.core.measured === null) super.write8(off, value);
+  }
+  override write16(off: number, value: number): void {
+    if (this.ctx.chip.core.measured === null) super.write16(off, value);
+  }
   write32(off: number, value: number): void {
     if (!this.debuggerAttached) return; // the write is lost (A-019)
     if (off === 0x4) {

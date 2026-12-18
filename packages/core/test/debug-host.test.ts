@@ -115,7 +115,8 @@ describe('examples/self_modify_code (ZADANI.md §5.6, §5.8)', () => {
     // mimpid 0xdc688001 (A-007)
     const main = f.board.chips[0]!.symbolAddress('main')!;
     expect(f.text()).toBe(
-      ['Print all non-zero CSRs:', '300 = 00001888', '301 = 40800014', `341 = ${main.toString(16).padStart(8, '0')}`, 'f12 = dc68d841', 'f13 = dc688001', 'Done', ''].join('\n'),
+      // dcsr reads 0x400000c3 with a debugger (CH32V003, docs/CORE.md)
+      ['Print all non-zero CSRs:', '300 = 00001888', '301 = 40800014', `341 = ${main.toString(16).padStart(8, '0')}`, '7b0 = 400000c3', 'f12 = dc68d841', 'f13 = dc688001', 'Done', ''].join('\n'),
     );
     const ws = f.board.chips[0]!.warnings.records;
     expect(ws.length).toBeLessThan(10); // not thousands of lines

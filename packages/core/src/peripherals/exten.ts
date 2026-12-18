@@ -7,6 +7,8 @@ import type { StateArchive } from '../snapshot/state';
 import type { PeriphDesc } from '../chips/chip';
 
 const LKUPEN = 1 << 6;
+/** LKUPRST: set by the reset of a lockup, cleared by writing 1 (TRM 17, measured: probe_core_b d1); a reset keeps it. */
+const LKUPRST = 1 << 7;
 const LDOTRIM = 1 << 10;
 const LOCK = 1 << 15;
 const OPA = 7 << 16;
@@ -55,7 +57,7 @@ export class Exten extends Peripheral32 {
     else {
       const locked = (this.ctr & LOCK) !== 0;
       if (!locked && (v & LOCK) !== 0) this.warn('W-EXTEN', 'bit 15 of EXTEN_CTR is not in the manual: it stays set until the power goes off and locks the bits of the amplifier');
-      this.ctr = (v & (LDOTRIM | LKUPEN)) | (locked ? this.ctr & (OPA | LOCK) : v & (OPA | LOCK));
+      this.ctr = (v & (LDOTRIM | LKUPEN)) | (locked ? this.ctr & (OPA | LOCK) : v & (OPA | LOCK)) | ((v & LKUPRST) !== 0 ? 0 : this.ctr & LKUPRST);
     }
     this.onChange?.();
   }
@@ -64,8 +66,16 @@ export class Exten extends Peripheral32 {
     this.reset();
   }
   reset(): void {
-    this.ctr = this.resetValue | (this.v00x ? 0 : this.ctr & LOCK);
+    this.ctr = this.resetValue | (this.v00x ? 0 : this.ctr & (LOCK | LKUPRST));
     this.onChange?.();
+  }
+  /** Does a lockup of the core reset the chip (LKUPEN)? Otherwise the core stands until a reset. */
+  get lockupResets(): boolean {
+    return (this.ctr & LKUPEN) !== 0;
+  }
+  /** The reset of a lockup: the flag LKUPRST (CH32V003). */
+  markLockup(): void {
+    if (!this.v00x) this.ctr |= LKUPRST;
   }
   visitState(a: StateArchive): void {
     this.ctr = a.num('ctr', this.ctr);

@@ -43,15 +43,16 @@ function rdIdx(rd: number): number {
  * @param xw decode the XW compressed load/store forms (always true on CH32V003;
  *           `false` only for tests: the encodings are then illegal)
  * @param zmmul decode `mul`, `mulh`, `mulhsu`, `mulhu` (core V2C of CH32V00x, RM "RV32EmC"); without it they are illegal like the whole M
+ * @param sysLoose ecall, ebreak, mret and wfi ignore their fields rd and rs1 (measured on the CH32V003, `core.measured.systemIgnoresRegs`, docs/CORE.md)
  */
-export function decode(lo: number, hi: number, out: Decoded, xw: boolean, zmmul = false): void {
-  if ((lo & 3) === 3) decode32(((hi << 16) | lo) | 0, out, zmmul);
+export function decode(lo: number, hi: number, out: Decoded, xw: boolean, zmmul = false, sysLoose = false): void {
+  if ((lo & 3) === 3) decode32(((hi << 16) | lo) | 0, out, zmmul, sysLoose);
   else decodeC(lo, out, xw);
 }
 
 // ---------------------------------------------------------------- 32-bit
 
-function decode32(i: number, out: Decoded, zmmul: boolean): void {
+function decode32(i: number, out: Decoded, zmmul: boolean, sysLoose: boolean): void {
   out.len = 4;
   const opcode = i & 0x7f;
   const rd = (i >> 7) & 31;
@@ -218,7 +219,8 @@ function decode32(i: number, out: Decoded, zmmul: boolean): void {
         out.rs1 = 0;
         out.rs2 = 0;
         out.imm = 0;
-        switch (i >>> 0) {
+        // the CH32V003 decodes these four by funct12 alone: rd and rs1 are not looked at (probe_core_a a3, b3)
+        switch ((sysLoose ? i & 0xfff0707f : i) >>> 0) {
           case 0x00000073: out.op = Op.ECALL; return;
           case 0x00100073: out.op = Op.EBREAK; return;
           case 0x30200073: out.op = Op.MRET; return;

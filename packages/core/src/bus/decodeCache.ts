@@ -30,11 +30,14 @@ export class DecodeCache {
   /** Entries of the flash; the SRAM begins behind them. */
   readonly flashEntries: number;
   readonly ramEntries: number;
+  /** A spare entry behind the SRAM: code from outside the flash and the SRAM is decoded into it, one instruction at a time (`Cpu.fetchForeign`). */
+  readonly foreignEntry: number;
 
   constructor(flashSize: number, ramSize: number) {
     this.flashEntries = flashSize >> 1;
     this.ramEntries = ramSize >> 1;
-    const n = this.flashEntries + this.ramEntries;
+    this.foreignEntry = this.flashEntries + this.ramEntries;
+    const n = this.foreignEntry + 4; // (a multiple of 4: `opWords`)
     this.op = new Uint8Array(n);
     this.rd = new Uint8Array(n);
     this.rs1 = new Uint8Array(n);

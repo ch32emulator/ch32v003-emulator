@@ -27,8 +27,8 @@ export const HSE_TOLERANCE_PPM = 50;
 export const FLASH_RANGE_NS: readonly [number, number] = [2_400_000, 3_130_000];
 export type FlashTime = 'erase' | 'page' | 'halfword';
 const FLASH_KEY: Readonly<Record<FlashTime, number>> = { erase: 0, page: 1, halfword: 2 };
-/** Delay of the emulated debug host: from the nominal tens of cycles to about a millisecond like minichlink (A-018, A-028). */
-export const DEBUG_HOST_RANGE_NS: readonly [number, number] = [1_000, 1_000_000];
+/** Delay of the emulated debug host in the variations: what minichlink 2.18 with a WCH-LinkE answered, 1.5 to 4.5 ms (probe_core_b e1, A-018, A-028). */
+export const DEBUG_HOST_RANGE_NS: readonly [number, number] = [1_500_000, 4_500_000];
 
 /** What a board configuration says about variations (`board.json` `variations`): all items or a selection. */
 export type VariationsSpec = boolean | { readonly enabled?: boolean; readonly items?: Partial<Record<VariationItem, boolean>>; readonly hsiRange?: HsiRange };

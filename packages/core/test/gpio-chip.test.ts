@@ -50,8 +50,7 @@ const DIFFERENT: Record<string, Record<string, { why: string; emulator: string }
   b: {
     'z.capture.od': { why: CHARGE, emulator: '0 0 0' },
     'z.capture.cfglr': { why: CHARGE, emulator: '0' },
-    // a WFE behind a sleep that an interrupt ended returns at once on the chip: the interrupt leaves an event. The core is no. 8 of the survey (docs/PRUZKUM-PERIFERII.md)
-    'sleep.after-irq': { why: 'the event register of the core', emulator: 'gg' },
+    // (sleep.after-irq: the event an interrupt leaves is emulated since the survey of the core, docs/CORE.md)
   },
 };
 

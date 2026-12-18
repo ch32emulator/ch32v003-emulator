@@ -251,6 +251,7 @@ describe('short circuits and floating pins (ZADANI.md §6.3)', () => {
       nets: [{ id: 'N', pins: ['chip0.PD0', 'sw.a'] }],
     });
     const chip = b.chips[0]!;
+    chip.bus.writeFlashDirect(0, new Uint8Array([0x6f, 0, 0, 0])); // j . (an empty flash locks the core up and the reset would clear the port, docs/CORE.md)
     chip.bus.write(0x40021018, 4, 1 << 5);
     chip.bus.write(0x40011400, 4, 0x44444441); // PD0 push-pull output, low
     b.setButton('sw', true);

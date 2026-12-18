@@ -19,7 +19,7 @@ import { EventKind } from './context';
 import type { ChipContext } from './context';
 import { applyState, describeState } from '../snapshot/state';
 import type { StateArchive, StateObject } from '../snapshot/state';
-import type { PeriphDesc } from '../chips/chip';
+import type { CoreMeasured, PeriphDesc } from '../chips/chip';
 
 const IRQS = 256;
 const WORDS = IRQS / 32;
@@ -59,6 +59,16 @@ export class Pfic implements Peripheral {
   onPendingCleared: ((n: number) => void) | null = null;
   /** Interrupts being served, innermost last (at most 2 with nesting). */
   private levels: number[] = [];
+  /** What the PFIC of the chip does as measured (docs/CORE.md); null: as the manual says. */
+  private readonly measured: CoreMeasured | null;
+  /** The interrupts that exist (CH32V003: 2, 3, 12, 14 and 16 to 38; the other bits read 0, probe_core_a c1). */
+  private readonly exists = new Uint32Array(WORDS);
+  /**
+   * P20 a (probe_core_a c6): an interrupt that the core could take when a store to IRER or ITHRESDR took that away is still taken until `lingerUntil`: the change needs as long as a
+   * request to reach the core (`irq.pend.delay`). −1: none.
+   */
+  private linger = -1;
+  private lingerUntil = 0;
 
   constructor(
     private readonly ctx: ChipContext,
@@ -67,6 +77,10 @@ export class Pfic implements Peripheral {
     this.name = def.name;
     this.base = def.base;
     this.size = def.size;
+    this.measured = ctx.chip.core.measured;
+    if (this.measured?.pficOnlyListed === true) {
+      for (const n of Object.values(ctx.chip.irq)) if (n >= 2 && n < IRQS) this.exists[n >> 5] = (this.exists[n >> 5]! | (1 << (n & 31))) >>> 0;
+    } else this.exists.fill(0xffffffff);
     ctx.sched.setHandler(EventKind.PFIC_VISIBLE, () => {
       this.visibleEvent = Infinity;
       this.recompute();
@@ -89,6 +103,8 @@ export class Pfic implements Peripheral {
     this.vtfaddr.fill(0);
     this.sctlr = 0;
     this.levels = [];
+    this.linger = -1;
+    this.lingerUntil = 0;
     this.applySctlr();
     this.recompute();
   }
@@ -98,6 +114,7 @@ export class Pfic implements Peripheral {
   /** An interrupt request arrives (a peripheral sets its flag, or software writes IPSR). */
   setPending(n: number): void {
     const bit = 1 << (n & 31);
+    if ((this.exists[n >> 5]! & bit) === 0) return; // an interrupt the chip does not have
     const was = (this.pending[n >> 5]! & bit) !== 0;
     this.pending[n >> 5] = (this.pending[n >> 5]! | bit) >>> 0;
     if (!was) {
@@ -162,11 +179,15 @@ export class Pfic implements Peripheral {
 
   /** Handler address of a VTF channel that serves interrupt `n`, or −1 (manual 3.5, ZADANI.md §5.9 bod 6). */
   vtfTarget(n: number): number {
+    let to = -1;
     for (let ch = 0; ch < 2; ch++) {
       const addr = this.vtfaddr[ch]!;
-      if ((addr & 1) !== 0 && ((this.vtfidr >>> (8 * ch)) & 0xff) === n) return (addr & ~1) >>> 0;
+      if ((addr & 1) !== 0 && ((this.vtfidr >>> (8 * ch)) & 0xff) === n) {
+        if (to < 0) to = (addr & ~1) >>> 0;
+        else if (this.measured?.vtfSameIdOr === true) to = (to | (addr & ~1)) >>> 0; // two channels with the same number: the OR of both (probe_core_a c10)
+      }
     }
-    return -1;
+    return to;
   }
 
   /** Number of interrupts being served (0…2), for the UI and GISR. */
@@ -243,6 +264,17 @@ export class Pfic implements Peripheral {
         }
       }
     }
+    if (this.linger >= 0) {
+      if (now >= this.lingerUntil || !this.isPending(this.linger)) this.linger = -1;
+      else {
+        // switched off a moment ago: the core still sees it, once its own request has reached the core (P20 a)
+        const vis = delayed.length > 0 ? this.visibleFrom(this.linger) : 0;
+        if (vis > now) {
+          if (vis < nextVisible) nextVisible = vis;
+        } else if (best < 0) best = this.linger;
+        if (this.lingerUntil < nextVisible) nextVisible = this.lingerUntil;
+      }
+    }
     cpu.irqPending = best >= 0;
     cpu.irqNumber = best >= 0 ? best : 0;
     if (nextVisible !== this.visibleEvent && nextVisible < this.visibleEvent) {
@@ -250,6 +282,47 @@ export class Pfic implements Peripheral {
       this.visibleEvent = nextVisible;
       this.ctx.sched.schedule(nextVisible, EventKind.PFIC_VISIBLE);
     }
+  }
+
+  /**
+   * The interrupt the core would take now, or as soon as its request reaches the core (the delay of the requests not counted): what a store that switches it off may still be overtaken
+   * by (P20 a). −1: none.
+   */
+  private candidate(): number {
+    if (this.measured?.irqDisableLinger !== true) return -1;
+    const cpu = this.ctx.cpu;
+    const nesting = (cpu.intsyscr & INTSYSCR_INESTEN) !== 0;
+    const depth = cpu.trapStack.length;
+    let topKey = Infinity;
+    let canPreempt = true;
+    if (depth > 0) {
+      const top = cpu.trapStack[depth - 1]!;
+      topKey = top < 0 ? -1 : top === 2 || top === 3 ? top - 4 : this.preemptKey(top, nesting);
+      canPreempt = nesting && depth < 2;
+    }
+    let best = -1;
+    let bestKey = 0x100;
+    for (let w = 0; w < WORDS; w++) {
+      const en = (this.pending[w]! & this.enabled[w]!) >>> 0;
+      if (en === 0) continue;
+      for (let b = 0; b < 32; b++) {
+        if (((en >>> b) & 1) === 0) continue;
+        const n = (w << 5) | b;
+        const fixed = n === 2 || n === 3;
+        const prio = this.prior[n]! & 0xc0;
+        if (!fixed && this.ithresdr !== 0 && prio >= this.ithresdr) continue;
+        if (depth > 0) {
+          if (!canPreempt && !(n === 2 && topKey > -2)) continue;
+          if (!((fixed ? n - 4 : this.preemptKey(n, nesting)) < topKey)) continue;
+        }
+        const total = (fixed ? n - 4 : prio) * 256 + n;
+        if (best < 0 || total < bestKey) {
+          best = n;
+          bestKey = total;
+        }
+      }
+    }
+    return best;
   }
 
   /** The cycle from which the core can take the pending interrupt `n` (0: at once). */
@@ -263,6 +336,20 @@ export class Pfic implements Peripheral {
   private preemptKey(n: number, nesting: boolean): number {
     const p = this.prior[n]!;
     return nesting ? (p >> 7) & 1 : (p & 0xc0) >> 6;
+  }
+
+  /**
+   * A store took the interrupt the core could take now away (IRER, ITHRESDR): it stays takeable as long as a new request needs to reach the core (P20 a, probe_core_a c6; the
+   * number of cycles is `irq.pend.delay`, the order is what the chip does: the handler may start behind the store that switched it off).
+   */
+  private lingerAfter(was: number): void {
+    const cpu = this.ctx.cpu;
+    if (was < 0 || this.measured?.irqDisableLinger !== true || (cpu.irqPending && cpu.irqNumber === was) || !this.isPending(was) || this.candidate() === was) return;
+    const delay = cpu.getTimingModel().irqPendDelay;
+    if (delay <= 0) return;
+    this.linger = was;
+    this.lingerUntil = cpu.cycles + delay;
+    this.recompute(); // (it plans PFIC_VISIBLE for the end)
   }
 
   private applySctlr(): void {
@@ -279,9 +366,10 @@ export class Pfic implements Peripheral {
       case 0x40: return this.ithresdr;
       case 0x48: return 0; // CFGR: write only (reads 0, KEYCODE is WO)
       case 0x4c: {
-        // GISR: GPENDSTA bit 9, GACTSTA bit 8, NESTSTA [7:0] = 0x01 (level 1) / 0x03 (level 2) (manual 3.1)
-        const lv = this.levels.length;
-        return ((this.pending.some((x) => x !== 0) ? 1 : 0) << 9) | ((lv > 0 ? 1 : 0) << 8) | (lv >= 2 ? 3 : lv);
+        // GISR: GPENDSTA bit 9, GACTSTA bit 8, NESTSTA [7:0] = 0x01 (level 1) / 0x03 (level 2) (manual 3.1); the CH32V003 counts the exception handlers too and shows 0x07 at a third
+        // level (an NMI, probe_core_a c3, c4)
+        const lv = this.measured?.pficSeesExceptions === true ? this.ctx.cpu.trapStack.length : this.levels.length;
+        return ((this.pending.some((x) => x !== 0) ? 1 : 0) << 9) | ((lv > 0 ? 1 : 0) << 8) | (lv >= 3 ? 7 : lv >= 2 ? 3 : lv);
       }
       case 0x50: return this.vtfidr;
       case 0x60: return this.vtfaddr[0]!;
@@ -292,7 +380,12 @@ export class Pfic implements Peripheral {
     if (off >= 0x180 && off < 0x1a0) return 0; // IRER: write only
     if (off >= 0x200 && off < 0x220) return 0; // IPSR: write only
     if (off >= 0x280 && off < 0x2a0) return 0; // IPRR: write only
-    if (off >= 0x300 && off < 0x320) return this.active[(off - 0x300) >> 2]!;
+    if (off >= 0x300 && off < 0x320) {
+      const w = (off - 0x300) >> 2;
+      // a running exception handler is active interrupt 3 on the CH32V003 (probe_core_a c3)
+      const exc = w === 0 && this.measured?.pficSeesExceptions === true && this.ctx.cpu.trapStack.includes(-1) ? 8 : 0;
+      return (this.active[w]! | exc) >>> 0;
+    }
     if (off >= 0x400 && off < 0x500) {
       const i = off - 0x400;
       return (this.prior[i]! | (this.prior[i + 1]! << 8) | (this.prior[i + 2]! << 16) | (this.prior[i + 3]! << 24)) >>> 0;
@@ -323,14 +416,16 @@ export class Pfic implements Peripheral {
     const value = v >>> 0;
     if (off >= 0x100 && off < 0x120) {
       const w = (off - 0x100) >> 2;
-      this.enabled[w] = (this.enabled[w]! | value) >>> 0;
+      this.enabled[w] = (this.enabled[w]! | (value & this.exists[w]!)) >>> 0;
       this.recompute();
     } else if (off >= 0x180 && off < 0x1a0) {
       const w = (off - 0x180) >> 2;
       let clear = value;
       if (w === 0) clear &= ~0xc; // NMI and EXC cannot be disabled
+      const was = this.candidate();
       this.enabled[w] = (this.enabled[w]! & ~clear) >>> 0;
       this.recompute();
+      this.lingerAfter(was);
     } else if (off >= 0x200 && off < 0x220) {
       const w = (off - 0x200) >> 2;
       for (let b = 0; b < 32; b++) if ((value >>> b) & 1) this.setPending((w << 5) | b);
@@ -341,18 +436,21 @@ export class Pfic implements Peripheral {
       this.recompute();
     } else if (off >= 0x400 && off < 0x500) {
       const i = off - 0x400;
-      for (let k = 0; k < 4; k++) this.prior[i + k] = (value >>> (8 * k)) & 0xc0; // [7:6] only, [5:0] fixed to 0
+      for (let k = 0; k < 4; k++) this.prior[i + k] = this.priorityHeld(i + k) ? (value >>> (8 * k)) & 0xc0 : 0; // [7:6] only, [5:0] fixed to 0
       this.recompute();
     } else if (off === 0x40) {
+      const was = this.candidate();
       this.ithresdr = value & 0xc0;
       this.recompute();
+      this.lingerAfter(was);
     } else if (off === 0x48) {
       this.cfgr = 0;
       if (value >>> 16 === KEY3 && (value & 0x80) !== 0) this.ctx.requestReset('software');
     } else if (off === 0x50) {
-      this.vtfidr = value & 0xffff;
+      const id = this.measured !== null ? this.measured.vtfIdMask : 0xff; // CH32V003: 6 bits a channel (probe_core_a c1)
+      this.vtfidr = value & (id | (id << 8));
     } else if (off === 0x60 || off === 0x64) {
-      this.vtfaddr[(off - 0x60) >> 2] = value; // bit 0 = channel enable, [31:1] address
+      this.vtfaddr[(off - 0x60) >> 2] = this.measured !== null ? value & this.measured.vtfAddrMask : value; // bit 0 = channel enable, [31:1] address (CH32V003: [31:28] and [19:1])
     } else if (off === 0xd10) {
       this.sctlr = value & (SCTLR_SLEEPONEXIT | SCTLR_SLEEPDEEP | SCTLR_WFITOWFE | SCTLR_SEVONPEND); // SETEVENT is a command, not a state
       if (value & SCTLR_SETEVENT) this.ctx.cpu.eventLatch = true; // sets the event register (manual 3.1 SCTLR bit 5)
@@ -373,20 +471,27 @@ export class Pfic implements Peripheral {
 
   write8(off: number, v: number): void {
     if (off >= 0x400 && off < 0x500) {
-      this.prior[off - 0x400] = v & 0xc0; // IPRIOR is a byte array (ch32v003hw.h:3696)
+      this.prior[off - 0x400] = this.priorityHeld(off - 0x400) ? v & 0xc0 : 0; // IPRIOR is a byte array (ch32v003hw.h:3696)
       this.recompute();
       return;
     }
     if (off >= 0x50 && off < 0x52) {
       // VTFIDR bytes (ch32v003hw.h:3682)
       const sh = (off & 1) << 3;
-      this.vtfidr = (this.vtfidr & ~(0xff << sh)) | ((v & 0xff) << sh);
+      const id = this.measured !== null ? this.measured.vtfIdMask : 0xff;
+      this.vtfidr = (this.vtfidr & ~(0xff << sh)) | ((v & id) << sh);
       return;
     }
+    if (off >= 0x52 && off < 0x54) return; // there are two channels (VTFIDR[2], [3] of the header)
     const sh = (off & 3) << 3;
     const w = off & ~3;
     if ((off >= 0x100 && off < 0x1a0) || (off >= 0x200 && off < 0x2a0)) this.write32(w, ((v & 0xff) << sh) >>> 0);
     else this.write32(w, ((this.peek32(w) & ~(0xff << sh)) | ((v & 0xff) << sh)) >>> 0);
+  }
+
+  /** Does the priority byte of interrupt `n` exist? (CH32V003: only for the interrupts with a priority, probe_core_a c1.) */
+  private priorityHeld(n: number): boolean {
+    return this.measured?.pficOnlyListed !== true || (n >= 4 && ((this.exists[n >> 5]! >>> (n & 31)) & 1) !== 0);
   }
 
   visitState(a: StateArchive): void {
@@ -403,6 +508,8 @@ export class Pfic implements Peripheral {
     a.u32s('vtfaddr', this.vtfaddr);
     this.sctlr = a.num('sctlr', this.sctlr);
     this.levels = a.list('levels', this.levels);
+    this.linger = a.num('linger', this.linger);
+    this.lingerUntil = a.num('lingerUntil', this.lingerUntil);
     if (!a.loading) return;
     this.applySctlr();
     this.recompute();

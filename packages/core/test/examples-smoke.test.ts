@@ -55,11 +55,11 @@ describe('smoke test of the remaining ch32fun examples (docs/EXAMPLES.md)', () =
     expect(b.board.chip('A').cpu.exceptions).toBeGreaterThan(0); // nothing to run at address 0
   });
 
-  it('dma_scheduled_io: written for a chip with a bigger RAM and 2 flash wait states: unmapped stores above 0x20000800 (A-008) and an invalid latency are reported', () => {
+  it('dma_scheduled_io: written for a chip with a bigger RAM: its stack above 0x20000800 raises the access fault at once, as on the CH32V003 (A-008, docs/CORE.md)', () => {
     const b = multiBoard([{ id: 'A', elf: 'dma_scheduled_io.elf' }], []);
     b.board.runUntilTime(20 * MS);
-    const ids = new Set(b.board.warnings().map((w) => w.id));
-    expect(ids.has('A-008')).toBe(true);
-    expect(ids.has('W-FLASH-LATENCY')).toBe(true);
+    const w = b.board.warnings().find((x) => x.id === 'A-008');
+    expect(w?.message).toMatch(/0x20001ffc.*access fault/);
+    expect(b.board.chips[0]!.cpu.exceptions).toBeGreaterThan(0);
   });
 });
