@@ -34,7 +34,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | **hotovo** 2026-12-17 (`probe_pwr_a`, `probe_pwr_b`, desky A i B), výsledky na konci oddílu 7 |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | **změřeno** 2026-12-18 (`probe_core_a`, `probe_core_b`, desky A i B), výsledky na konci oddílu 8; sloučeno do `f10` 2026-12-18 |
-| 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
+| 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | soupis otázek oddíl 9 (2026-12-18), čeká na schválení (P23 až P25) a na propojení desek |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
 
 Pořadí je podle toho, co firmware používá nejvíc a co jde na jedné desce. Co potřebuje hardware, který zadavatel nemá (Q-027), se nedělá.
@@ -1199,3 +1199,144 @@ Ostatní podle rozhodnutí k oddílům 1 až 7: dvě sondy (`probe_core_a`: A, B
 - **Nehody a odchylky od postupu:** viz závěrečná zpráva úkolu (`docs/PREDANI.md`).
 
 ---
+
+## 9. I2C1, SPI1, USART mezi deskami a zbytek pro dvě desky: soupis otázek
+
+**Stav: čeká na schválení zadavatelem (P23 až P25) a na propojení desek.** Sloupec Emulátor popisuje dnešní stav.
+
+Zdroje: TRM V1.3 kap. 12 (USART), 13 (I2C), 14 (SPI), 7.3.2.1 (`AFIO_PCFR1`), datasheet (piny; vývod SMBA čip nemá), `packages/core/src/peripherals/i2c.ts`, `spi.ts`, `usart.ts`, `gpio.ts`, předpoklady A-017, A-039, A-042, A-044, [USART.md](USART.md) „Neměřeno“, [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md) (oddíl „Z průzkumu na jedné desce“), `ch32v003hw.h` (`SPI_CTLR1_LSBFIRST`, `SPI_HSCR_HSRXEN`). I2C a SPI se zatím na čipu neměřily vůbec, kromě klidových úrovní (`GPIOPROBE z.silent`, `nss`).
+
+**Už změřeno** (oddíly 2, 4, 5, 7) a neopakuje se: vysílač a přijímač USART na jedné desce (vzorkování, příznaky, `IDLE`, LIN, CTS, poloviční duplex, CK jako výstup); NSS mastera se `SSOE` na PC0; uvolněné linky I2C při `PE` = 1 budí push-pull 1; bez hodin periferie nebudí piny; analogový režim odřízne pin od časovačů a EXTI.
+
+### Propojení desek
+
+Mapování podle TRM 7.3.2.1 (ověřeno): USART1 mapování 0 TX PD5, RX PD6, RTS PC2, CK PD4; mapování 2 TX PD6, RX PD5; mapování 3 CK PC5, TX PC0, RX PC1, CTS PC6, RTS PC7. I2C1 mapování 0 SCL PC2, SDA PC1; mapování 1x SCL PC5, SDA PC6. SPI1 mapování 0 NSS PC1, SCK PC5, MISO PC7, MOSI PC6.
+
+| Drát | Deska A (LinkE `7DBE8F06035B`) | Deska B (LinkE `69618F06EEFE`) | K čemu |
+|---|---|---|---|
+| 1 | G | G | společná zem, zapojit první |
+| 2 | PD5 | PD6 | USART: TX A → RX B |
+| 3 | PD6 | PD5 | USART: TX B → RX A |
+| 4 | PC1 | PC1 | I2C SDA, SPI NSS, RX USART v mapování 3 |
+| 5 | PC2 | PC2 | I2C SCL, RTS USART, spoušť ADC |
+| 6 | PC5 | PC5 | SPI SCK, CK USART v mapování 3 |
+| 7 | PC6 | PC6 | SPI MOSI |
+| 8 | PC7 | PC7 | SPI MISO |
+| R1 | 5,1 kΩ mezi PC1 a V | – | pull-up SDA |
+| R2 | 5,1 kΩ mezi PC2 a V | – | pull-up SCL |
+| (9) | PC4 | PA1 | jen podle P25, dočasně: hodiny HSE pro desku B |
+
+- **V** desek se **nespojuje**: každou desku napájí její LinkE. Zem spojuje drát 1 (a USB obou LinkE).
+- Žádný drát na PD1 (SWIO), PD7 (NRST) a na volné piny (PC0, PC3, PC4, PD0, PD2, PD3, PD4, PA1, PA2), kromě dočasného drátu 9. Starší sondy volné piny budí.
+- Dráty co nejkratší (do 15 cm) a bez sériových rezistorů: rezistor s kapacitou pinu by zpozdil hrany o desítky ns, tedy o takt a víc, a zkreslil měření zpoždění.
+- **Pravidlo budičů:** na každé síti budí nejvýš jeden čip. I2C jen open-drain (periferie nebo GPIO open-drain), TX a MOSI, SCK, NSS jen strana, která je v dané části master nebo vysílač, MISO jen vybraný slave. Dokud se sondy nedohodnou, kdo je kdo, drží oba čipy propojené piny jako vstupy. `printf_probe` je nebudí, propojení je s ním bezpečné.
+- **Vypínání:** když se jedna deska vypíná (studený start, `-ktf`), druhá musí mít propojené piny jako vstupy, jinak by ji napájela přes ochranné diody pinů. Jinak se vypínají obě.
+- **Kontrola zapojení (krok 0 měření):** každý drát se ověří jen slabými pully (jedna strana pull-up nebo pull-down, druhá plovoucí vstup čte), obě úrovně a oba směry; na PC1 a PC2 se navíc pozná pull-up 5,1 kΩ (přetlačí vnitřní pull-down). Při chybě se neměří dál.
+
+### Jak měřit
+
+| Co | Jak |
+|---|---|
+| role | jedna sonda pro obě desky, roli určí UID; obě běží naráz, výpis z obou terminálů |
+| čas mezi deskami | hodiny desek se liší, takže čas se měří vždy na **jedné** desce: obě hrany (vlastní i protějšku) zachytí časovač téže desky na propojených pinech (TIM2 mapování 01: CH1 PC5, CH2 PC2, CH4 PC1; TIM1 mapování 01: CH1 PC6, CH2 PC7; TIM2 mapování 11: CH3 PD6, CH4 PD5). Vstupní cesta pinu čte i výstup alternativní funkce, zpoždění záchytu je změřené (oddíl 1) |
+| přesné podněty | protějšek místo periferie dělá hrany programem (GPIO open-drain na I2C, push-pull na SPI a USART jen tam, kde měřená deska pin nebudí), po krocích jednoho taktu; tak se oddělí zpoždění periferie od chyby vzorkování |
+| periferie proti periferii | každá otázka nejdřív „bit-bang“ proti periferii, potom skutečná periferie proti periferii (I2C master A se slave B a obráceně, SPI totéž, USART obě strany) |
+| standby | jako v oddílu 7 (IWDG, značka v SRAM); budicí desku nikdy nevypínat |
+
+**Co se měřit nebude:** I2C mapování 01 a USART mapování 1 (PD1 je SWIO); SMBus jako protokol (čip nemá vývod SMBA; registry ano, B1); úplné řízení toku RTS → CTS mezi čipy (RTS je na PC2 nebo PC7, CTS na PD3, PC3 nebo PC6: dnešní dráty je nespojí); poloviční duplex USART mezi čipy (dva výstupy na jednom drátu); takty CPU a DMA (Q1 až Q8); etapa 6 kalibrace a závěrečné měření (P23).
+
+### Kde už teď čekám rozdíl
+
+1. **Perioda SCL** (B2): emulátor počítá vysokou fázi od uvolnění SCL. Skutečná linka s pull-upem 5,1 kΩ stoupá stovky ns a čip (jako STM32F1) nejspíš počítá vysokou fázi až od chvíle, kdy SCL uvidí vysoko. 100 kHz bude na čipu pomalejších.
+2. **BUSY při cizím masteru** (B12): emulátor bez vlastní adresy cizí provoz nevidí (A-042), TRM říká, že `BUSY` se mění i s `PE` = 0.
+3. **PEC, POS, LAST** (B9, B10, B14): emulátor jen varuje (`W-I2C`).
+4. **`LSBFIRST`** (C1): TRM bit 7 `CTLR1` vede jako rezervovaný a říká „jen MSB první“, ch32fun ho definuje a blokové schéma ho kreslí. Emulátor ho ignoruje.
+5. **RXONLY mastera, jednovodičový příjem mastera a jednovodičový slave** (C13): emulátor jen varuje (`W-SPI`).
+6. **`HSRXEN`** (C6): v emulátoru bez účinku.
+7. **RTS** (D2): emulátor ho nedělá (`W-USART`).
+
+### A. Zapojení
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| A1 | Jsou dráty 1 až 8 a pull-upy podle tabulky? | – | krok 0 výše |
+| A2 | Klidové úrovně SCK, MOSI a MISO vypnutého SPI (s hodinami a bez nich, `SPE` = 0 a 1 bez slova) | SCK na `CPOL`, MOSI 0, MISO plove; bez hodin nic | protějšek čte pin s pull-upem a pak s pull-downem |
+
+### B. I2C1
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| B1 | Které bity drží registry: `CTLR1` bity 1, 3, 4 (SMBus podle STM32F1, TRM je vede jako rezervované), `STAR1` bity 14 a 15 (`TIMEOUT`, `SMBALERT`), registr na 0x20 (TRM 13.3 zmiňuje `RTR`), `CKCFGR` bity 12 a 13 | `CTLR1` maska 0x9fe1, na 0x20 nic | zápis jedniček a čtení, jedna deska |
+| B2 | Perioda SCL a délka obou fází pro standard 100 kHz a fast 400 kHz s `DUTY` 0 a 1, `CCR` pod minimem, `FREQ` jiné než skutečný kmitočet | vzorce STM32F1, nic nezávisí na `FREQ`, linka bez náběhu | master A na neexistující adresu; A zachytí vlastní SCL (TIM2 CH2), B nezávisle totéž |
+| B3 | START, opakovaný START a STOP: doby od SDA k SCL, volná sběrnice mezi STOP a dalším STARTem; závisí na `FREQ`? | SDA klesne, SCL po `T_high`; STOP obráceně | jako B2, obě linky (TIM2 CH2, CH4) |
+| B4 | Kdy master mění SDA po sestupné hraně SCL (doba držení), závisí na `FREQ`? | hned po hraně | jako B3 |
+| B5 | Za kolik taktů po hraně SCL odpoví slave (ACK, datový bit) a kdy vzorkuje | 3 takty PCLK | B bit-bang master posouvá okamžik čtení SDA po taktu; potom A zachytí SCL i SDA při přenosu periferie B |
+| B6 | Natahování hodin slave: po `ADDR`, při `BTF`, za jak dlouho po vymazání pustí SCL; `NOSTRETCH` = 1: `OVR`, podtečení (co se pošle dvakrát) | podle STM32F1, opakuje předchozí bajt | A slave, B master (bit-bang i periferie), A zachytí SCL |
+| B7 | Master proti natažené SCL: kdy začne vysoká fáze po náběhu | 3 takty po náběhu | B drží SCL nízko o krocích taktu, A zachytí |
+| B8 | Příznaky a jejich mazání: `SB`, `ADDR` (TRM ho vede jako RW0, text jako čtení `STAR1` a `STAR2`), `BTF`, `STOPF`, `ADD10`, `TxE` a `RxNE` po STARTu a STOPu, `AF` při NACK, přerušení událostí a chyb | podle STM32F1 | stavy po každém kroku obou stran |
+| B9 | Master přijímač: jeden, dva (`POS`) a víc bajtů; kdy musí software smazat `ACK` a nastavit `STOP` | `POS` neemulováno | A master čte z B slave, varianty pořadí zápisů |
+| B10 | DMA: žádosti kanálů 6 a 7, `LAST` (NACK posledního bajtu) | `LAST` neemulováno | A master s DMA, B slave |
+| B11 | Chyby: `BERR` (START nebo STOP uprostřed bajtu), `ARLO` (druhý master táhne SDA dolů, když A posílá 1), co pak udělají linky | podle TRM, master `BERR` sběrnici nepustí | B bit-bang na open-drain GPIO |
+| B12 | `BUSY` a čekání STARTu, když vysílá cizí master: A s `PE` = 0, s `PE` = 1 bez adresy, s adresou | bez adresy cizí provoz nevidí | B master, A čte `STAR2` a žádá START během přenosu |
+| B13 | Adresy: 10bitová, dvojí (`ENDUAL`, `DUALF`), všeobecné volání (`ENGC`, `GENCALL`), `R` po opakovaném STARTu, vlastní adresa mastera | podle TRM | B master adresuje A slave |
+| B14 | PEC: `ENPEC`, `PEC`, `PECERR`, hodnota `STAR2.PEC` | neemulováno | obě strany s PEC, B jednou se špatným bajtem |
+| B15 | Vstupní filtr: krátké pulzy na SCL a SDA (1 až 10 taktů) | žádný filtr, jen zpoždění | B dělá pulzy GPIO, A slave hlásí, co viděl |
+| B16 | `SWRST` a `PE` = 0 uprostřed přenosu: linky, příznaky, stav sběrnice | linky pustí, vše smaže | obě role |
+| B17 | Mapování 1x (SCL PC5, SDA PC6) funguje | ano | pull-upy dělá protějšek vnitřními pully, pomalu |
+
+### C. SPI1
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| C1 | Registry: drží bit 7 `CTLR1` (`LSBFIRST`) a posílá pak LSB první? `STATR` bity 3 a 2 (`UDR`, `CHSID`), `HSCR`, reset `STATR` 0x0002 a `CRCR` 0x0007 | bit 7 bez účinku | zápis a čtení; s B jako slave se pozná pořadí bitů |
+| C2 | Master: za kolik taktů po zápisu `DATAR` první hrana SCK, mezera mezi slovy těsně za sebou (8 a 16 bitů) | začne v taktu zápisu, bez mezery | A zachytí vlastní SCK (TIM2 CH1) |
+| C3 | Kmitočet SCK pro `BR` 0 až 7 a střída při `BR` = 0 | PCLK / 2^(BR+1), střída 1:1 | jako C2 |
+| C4 | Kdy master mění MOSI proti hranám SCK pro `CPHA` 0 a 1, úroveň MOSI mezi slovy a po nich | MSB na začátku slova, mezi slovy 0 | A zachytí SCK i MOSI (TIM1 CH1) |
+| C5 | Zpoždění MISO slave za posouvací hranou SCK a kdy slave vzorkuje MOSI | 2 takty PCLK | A slave, B bit-bang master po taktu; potom periferie B a A zachytí |
+| C6 | Nejvyšší kmitočet, se kterým slave spolehlivě přijímá a vysílá; účinek `HSRXEN` u mastera při `BR` = 0 | spolehlivě do PCLK / 8, `HSRXEN` bez účinku | B master `BR` 0 až 3, s `HSRXEN` i bez, kontrolní součet |
+| C7 | Co pošle slave, kterému software nic nezapsal (podtečení) | znovu obsah posuvného registru | A slave bez zápisu, různé předchozí slovo |
+| C8 | MISO slave s NSS = 1, mezi slovy a po posledním bitu | NSS = 1: plove | B čte MISO s pull-upem a s pull-downem |
+| C9 | NSS pinem: výběr a zrušení výběru uprostřed slova (počítadlo bitů, data), master se `SSOE` proti cizímu NSS, `MODF` a co pak zbude z `SPE` a `MSTR` | `MODF` smaže `SPE` a `MSTR` | B budí PC1 (A bez `SSOE`) |
+| C10 | `BSY`, `TXE`, `RXNE` proti hranám SCK (master i slave) | podle A-044 | čtení `STATR` v těsné smyčce a záchyt SCK |
+| C11 | `OVR`: které slovo zůstane v `DATAR`, mazání | nové slovo se ztratí | A slave nečte, B pošle tři slova |
+| C12 | CRC v 8 a 16 bitech, `CRCNEXT`, `CRCERR`, vlastní polynom | STM32F1 | obě strany s CRC, jednou se špatným |
+| C13 | Jednovodičový režim (`BIDIMODE`) mastera k příjmu, slave, `RXONLY` mastera | jen vysílání mastera | **jen** s rolemi, kde na MOSI budí jediný čip; přepnutí směru jen s protějškem jako vstupem |
+| C14 | Žádosti DMA (kanály 2 a 3) proti `TXE` a `RXNE` | jako u časovačů (A-026) | A master s DMA, B slave |
+
+### D. USART mezi deskami
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| D1 | Skutečná tolerance rychlosti mezi dvěma čipy: první krok `BRR`, kdy přijímač hlásí `NE`, `FE` nebo chybný bajt, obě strany a obě role | model vzorkování A-017 a variace HSI | B vysílá s `BRR` posunutým po malých krocích, A přijímá; pak obráceně; poměr HSI desek se změří zvlášť (jedna deska vysílá známý počet bitů, druhá je změří časovačem) |
+| D2 | RTS: kdy klesne a stoupne proti `RXNE` a čtení `DATAR` | neemulováno | A mapování 0 (RTS PC2), B vysílá na PD6 a čte PC2 jako vstup |
+| D3 | Synchronní příjem (`CLKEN`, `RE`): na které hraně CK se bere bit pro `CPOL` a `CPHA`, vliv `LBCL` | podle STM32F1 | A mapování 3 (CK PC5, RX PC1), B sleduje CK a mění PC1 pomalu (velké `BRR`) |
+| D4 | RX na PD5 se skutečnými daty | stejné jako PD6 | obě desky mapování 2 (TX PD6, RX PD5): dráty 2 a 3 pak vedou správně |
+| D5 | Analogový režim na vstupech RX, SCK, MOSI, NSS, SCL a SDA: vidí periferie 0, vznikne start bit nebo hrana? | analogový režim dává všem digitálním vstupům 0 | B vysílá nebo drží 1, A přepíná pin do analogového režimu a zpět |
+
+### E. Zbytek pro dvě desky (z U3, oddíl „Z průzkumu na jedné desce“)
+
+| # | Otázka | Emulátor | Jak |
+|---|---|---|---|
+| E1 | Spoušť ADC z PC2 (`ADC_ETRGREG_RM` = 1): zpoždění od hrany ke spuštění převodu | bez zpoždění, jako PD3 | B dává hranu na PC2, A zachytí hranu (TIM2 CH2) a čas `STRT` |
+| E2 | Spoušť ADC z PC2 v analogovém režimu | spoušť jde dál | jako E1, PC2 v analogovém režimu |
+| E3 | Probuzení ze standby hranou: doba od hrany do první instrukce; zasekne čip hrana v okně zastavování hodin (724 až 727 taktů HSI po `wfi`)? | `wake.standby` 247 µs; zaseknutí jen od SysTicku | B posouvá hranu na PC2 po taktu proti usnutí A, A odpoví na PC5 |
+| E4 | Příjem USART, SPI a I2C do čipu, který usnul uprostřed znaku | přijímač pokračuje od místa, kde stál | B vysílá, A usne uprostřed znaku |
+| E5 | I2C slave, který usne během natahování hodin: drží SCL v 0? | drží (hodiny stojí, linka zůstane) | A slave usne po `ADDR`, B čte SCL |
+| E6 | CSS, když z HSE běží SYSCLK (přímo a přes PLL), a MCO a PLL z HSE nad HCLK | nevyzkoušeno | jen s drátem 9 (P25): A dává MCO nebo výstup časovače na PC4, B bere HSE z PA1; A hodiny vypne, B je pod IWDG |
+
+### Rozhodnutí k soupisu
+
+- **P23 (rozsah bodu 9):**
+  - (a) změřit tento soupis jako body 1 až 8 (sondy, obě desky, test proti čipu, jedna oprava). Úkol U3 (etapa 6 kalibrace, `emu calibrate` pro dvě desky, závěrečné měření všech etap) připravím zvlášť až po sloučení bodu 9;
+  - (b) spojit bod 9 s U3 do jednoho úkolu.
+  - Doporučuji (a): závěrečné měření má smysl až s opraveným emulátorem a etapa 6 převezme hotové sondy.
+- **P24 (co emulátor neumí a čip ano):**
+  - (a) emulovat, co se na čipu změří a funguje: PEC, `POS`, `LAST`, `RXONLY` a jednovodičový příjem SPI, `LSBFIRST` (pokud funguje), RTS. SMBus jen jako registry;
+  - (b) jen popsat, varování zůstanou.
+  - Doporučuji (a), jako u USART (P4 a): příklady ch32fun tyto bity nepoužívají, ale kód převzatý ze STM32F1 nebo z knihovny WCH ano (`LAST` při čtení přes DMA, `POS` při čtení dvou bajtů). Emulátor, který je jen ohlásí, by se pak choval jinak než čip.
+- **P25 (dočasný drát 9, PC4 desky A na PA1 desky B):**
+  - (a) ano: měřicí session tě požádá o zapojení až po částech A až E5 a po měření E6 o odpojení;
+  - (b) ne, E6 zůstane neměřené.
+  - Doporučuji (a): jinak se CSS se SYSCLK z HSE nezměří nikdy a drát je potřeba jen na pár minut.
+
+Ostatní podle rozhodnutí k oddílům 1 až 8: sondy (`probe_i2c`, `probe_spi`, `probe_link` pro D a E), obě desky naráz, dva běhy, jedna oprava emulátoru za celý oddíl. Kde se čip liší od TRM, řídí se emulátor čipem; CH32V00x se nemění. Option bytes se nemění. Na konci zůstane na obou deskách `printf_probe`, propojení může zůstat.
