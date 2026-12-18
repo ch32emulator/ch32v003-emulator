@@ -239,6 +239,7 @@ Vstup do přerušení (Q1, Q3), zdržení CPU přenosem DMA (Q6) a zpoždění D
 | `c7.3`, `c7.4` (`probe_core_a3`) | late arrival a navazující obsluhy SysTicku a SWI: stejné pořadí, na čipu o jeden až dva kroky později; SWI zapsané do `IPSR` čip vezme o instrukci později | Q1, Q3 |
 | `b6.4`, `b6.5` (`probe_core_a2`) | žádost SWI do `IPSR` a `ecall` naráz: na čipu přijde přerušení před výjimkou až se dvěma instrukcemi mezi nimi, v modelu už s jednou | Q1, Q3 |
 | `d4.*` (`probe_core_b1`) | za zápisem `SYSRESET` proběhne na čipu ještě jedna instrukce, v modelu žádná | nová, zadavatel |
+| `adc.pd3` (`probe_link1`) | od zápisu do vlastního PD3 (spoušť ADC) do `STRT`, viděného smyčkou v SRAM: čip 80 taktů, model 81 (spoušť z PC2 druhého čipu sedí); příčina nerozlišená (zápis do GPIO, nebo smyčka) | nová, zadavatel |
 
 Po změně modelu výjimky z tabulky `DIFFERENT` odstranit a ověřit, že se řádky shodují s čipem. Totéž platí pro další sondy průzkumu: časové rozdíly se stejnou příčinou doplnit do této tabulky. Průzkum GPIO, AFIO a EXTI (`gpio-chip.test.ts`) žádný časový rozdíl nenechal, průzkum RCC (`rcc-chip.test.ts`) řádky `val.sw.cost.*` a `stk.*.sr`, průzkum FLASH (`flash-chip.test.ts`) řádek `val.dma.1`, průzkum PWR (`pwr-chip.test.ts`) řádky `race.*`, průzkum jádra (`core-chip.test.ts`) řádky `c6.*`, `c7.3`, `c7.4`, `b6.4`, `b6.5` a `d4.*`. Zastavení jádra během operace FLASH (P14 a) do modelu časování nepatří a žádný už změřený čas neposunulo.
 

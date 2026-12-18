@@ -34,7 +34,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | **hotovo** 2026-12-17 (`probe_pwr_a`, `probe_pwr_b`, desky A i B), výsledky na konci oddílu 7 |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | **změřeno** 2026-12-18 (`probe_core_a`, `probe_core_b`, desky A i B), výsledky na konci oddílu 8; sloučeno do `f10` 2026-12-18 |
-| 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | soupis schválen 2026-12-18 (P23 až P25 a), desky propojené |
+| 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | **změřeno** 2026-12-18 (`probe_i2c`, `probe_spi`, `probe_link`, obě desky propojené, drát 9 jen pro E6), výsledky na konci oddílu 9; do `f10` zatím nesloučeno |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
 
 Pořadí je podle toho, co firmware používá nejvíc a co jde na jedné desce. Co potřebuje hardware, který zadavatel nemá (Q-027), se nedělá.
@@ -1202,7 +1202,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 7: dvě sondy (`probe_core_a`: A, B
 
 ## 9. I2C1, SPI1, USART mezi deskami a zbytek pro dvě desky: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-18 („Ano, všude (a)“: P23 a, P24 a, P25 a); desky propojené podle tabulky (drát 9 ne).** Sloupec Emulátor popisuje stav před opravou.
+**Stav: schváleno zadavatelem 2026-12-18 („Ano, všude (a)“: P23 a, P24 a, P25 a), změřeno týž den, výsledky na konci oddílu; desky propojené podle tabulky (drát 9 byl zapojený jen pro E6).** Sloupec Emulátor popisuje stav před opravou.
 
 Zdroje: TRM V1.3 kap. 12 (USART), 13 (I2C), 14 (SPI), 7.3.2.1 (`AFIO_PCFR1`), datasheet (piny; vývod SMBA čip nemá), `packages/core/src/peripherals/i2c.ts`, `spi.ts`, `usart.ts`, `gpio.ts`, předpoklady A-017, A-039, A-042, A-044, [USART.md](USART.md) „Neměřeno“, [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md) (oddíl „Z průzkumu na jedné desce“), `ch32v003hw.h` (`SPI_CTLR1_LSBFIRST`, `SPI_HSCR_HSRXEN`). I2C a SPI se zatím na čipu neměřily vůbec, kromě klidových úrovní (`GPIOPROBE z.silent`, `nss`).
 
@@ -1341,3 +1341,23 @@ Mapování podle TRM 7.3.2.1 (ověřeno): USART1 mapování 0 TX PD5, RX PD6, RT
   - Doporučuji (a): jinak se CSS se SYSCLK z HSE nezměří nikdy a drát je potřeba jen na pár minut.
 
 Ostatní podle rozhodnutí k oddílům 1 až 8: sondy (`probe_i2c`, `probe_spi`, `probe_link` pro D a E), obě desky naráz, dva běhy, jedna oprava emulátoru za celý oddíl. Kde se čip liší od TRM, řídí se emulátor čipem; CH32V00x se nemění. Option bytes se nemění. Na konci zůstane na obou deskách `printf_probe`, propojení může zůstat.
+
+
+### Výsledky (2026-12-18)
+
+- **Záznamy** (`calibration/2026-12-18/`): `probe-i2c-<UID>.log` (části 1 a 2, dva běhy za sebou), `probe-spi-<UID>.log` (totéž), `probe-link-<UID>.log` (D1 až D5, E1, E2; dva běhy), `probe-link-e45-sleeper<0|1>-<UID>.log` (E4, E5: spí deska A, resp. B; výsledky vypisuje druhá deska, záznam spící desky končí jejím prvním standby), `probe-link-e3-sleeper<0|1>-<UID>.log` (E3), `probe-link-e6-<UID>.log` a `probe-link-e6-extra-db0dabcd454dbe73.log` (E6 s drátem 9: dva běhy a osm dalších). Kontrola zapojení na začátku zopakovaná (`probe_wires`, stejné jako ráno). Skripty `firmware/probe_common/twoboard.sh` (obraz na obě desky naráz), `link.h` (role podle UID, handshake, poměr hodin, záznam hran časovačem přes DMA). Obrazy `firmware/prebuilt/probe_i2c1`, `probe_i2c2`, `probe_spi1`, `probe_spi2`, `probe_link1`, `probe_link3s0`, `probe_link3s1`, `probe_link4`, `probe_link5s0`, `probe_link5s1`.
+- **Chování čipu** je popsané v [I2C.md](I2C.md), [SPI.md](SPI.md) a [USART.md](USART.md) (pravidla pro firmware na začátku), rozpory s TRM v [QUESTIONS.md](QUESTIONS.md) Q-038, výsledky ověření v `ASSUMPTIONS.md` (A-017, A-039, A-042, A-044). Obě desky dávají totéž; mezi běhy se liší jen řádky závislé na analogu (náběh linky ±1 takt), na fázi hodin dvou desek a na hranicích tolerance rychlosti, každý uvedený v testu.
+- **Hodiny desek:** deska A je o 0,13 % rychlejší než B (`hsi`: 1 922 500 taktů A na 1 920 000 taktů B). Emulátor v testu dostane stejný poměr.
+- **Sedm očekávaných rozdílů:** (1) **potvrzeno:** vysoká fáze SCL se počítá od viděného náběhu (`T_high` + 1), perioda 100 kHz je o náběh a takt delší (484 místo 480 taktů). (2) **potvrzeno:** `BUSY` sleduje cizí přenos i bez adresy a START na něj čeká; s `PE` = 0 se ale nemění (TRM opak). (3) **PEC, `POS`, `LAST` fungují** a emulují se; PEC slave vysílače je na čipu chybný. (4) **`LSBFIRST` funguje**, emuluje se. (5) **RXONLY, jednovodičový příjem mastera i jednovodičový slave fungují**, emulují se (master hodiny generuje bez přestávky). (6) **`HSRXEN` nemá viditelný účinek** do PCLK/2 (registr se čte 0); emulátor beze změny. (7) **RTS funguje** (nahoře od konce datových bitů do čtení `DATAR`), emuluje se.
+- **Co nikdo nečekal:**
+  - I2C: `FREQ` určuje dobu držení dat (`floor(FREQ/4)` + 5 taktů) a funguje i nad 36; START, opakovaný START a STOP se řídí `T_low`; `CCR` 0 je 4096, vysoká fáze 1 takt master po STARTu zastaví; slave pouští natažené SCL až `floor(4·FREQ/3)` + 8 taktů po přístupu; žádný vstupní filtr (puls 1 taktu je hrana); `PE` = 0 přenos zmrazí (linky zůstanou, příznaky také); `ADDR` nejde smazat zápisem 0; po NACK přijímač mastera dál nečte; podtečení slave s `NOSTRETCH` posílá adresu čtení.
+  - SPI: SCK budí master už s `MSTR`, MOSI je v klidu 1; slovo začíná takt po zápisu, `RXNE` přijde takt po poslední hraně, ne po posledním vzorku; MISO slave jde přímo od SCK (méně než takt), slave přijímá i ve standby; zápis `CTLR1` při `MODF` nenastaví `SPE` ani `MSTR`; posuvný registr slave přežije reset periferie.
+  - USART: synchronní příjem vzorkuje hranami CK a bez `LBCL` bajt nedokončí; analogový režim na RX udělá start bit.
+  - E1 a E2: spoušť ADC z PC2 má stejné zpoždění jako z PD3 a v analogovém režimu nespustí (emulátor spouštěl).
+  - E3: probuzení hranou PC2 ze standby trvá 247 µs; hrana v okně zastavování hodin čip nezasekla (zasekává jen SysTick, A-046). E5: slave, který usne po `ADDR`, drží SCL dole celé standby.
+  - E6: CSS při SYSCLK z HSE přepne na HSI a vyvolá NMI podle TRM, přímo i přes PLL; s PLL z HSE se ale čip jednou z deseti výpadků zasekl až do resetu od IWDG (Q-038 bod 14).
+- **Emulátor** po opravě (I2C, SPI, RTS, spoušť ADC, `Dma.remaining`; jen u CH32V003, CH32V00x postaru) vypíše všechny části jako čip (`packages/core/test/twoboard-*-chip.test.ts`; část 4, E6, se nespouští, protože HSE napájené z pinu emulátor nemá, jen vnitřní oscilátor s výpadkem `failHse`; E3 trvá v emulátoru přes hodinu a běží jen s `TWOBOARD_SLOW=1`) až na vyjmenované řádky s důvodem: náběh linky přes pull-up (ideální sítě), fáze hodin dvou čipů a dotazovacích smyček, synchronní příjem USART, PEC slave vysílače, SPI s DMA v obou směrech, obsah posuvného registru slave, příjem SPI ve standby, plovoucí linky (A-015) a nedeterministické případy čipu (`NOSTRETCH`, čtení bez `POS`). Stav čipu verze 13, relace formát 17.
+- **Časování CPU** se nepohnulo (`timing/` beze změny); do tabulky „Vrátit se při změně časování“ (`ukoly/U2A-nalezy.md`) přibyl jeden řádek (ADC z vlastního pinu o takt).
+- **Nezměřeno a proč:** SMBus jako protokol (čip nemá SMBA; registry ano: bity SMBus nedrží), I2C mapování 01 a USART mapování 1 (PD1 = SWIO), úplné řízení toku RTS → CTS a poloviční duplex mezi čipy (dráty je nespojí), master SPI se `SSOE` proti cizímu NSS (dva budiče na jedné síti, pravidlo budičů), MCO z HSE a PLL z HSE nad HCLK (MCO desky B nevede na žádný drát), ladění dvou desek, CH32V00x. Etapa 6 kalibrace a závěrečné měření podle P23 až po sloučení.
+- **Nehody a odchylky od postupu:** viz závěrečná zpráva úkolu (`docs/PREDANI.md`).
+

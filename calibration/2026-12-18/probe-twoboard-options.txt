@@ -1,0 +1,23 @@
+# Option bytes and UID after the two-board survey (docs/PRUZKUM-PERIFERII.md 9), minichlink -i, 2026-12-18; printf_probe on both boards (read back and compared)
+## LinkE 7DBE8F06035B
+Flash Storage: 16 kB
+Part UUID: e8-f1-ab-cd-53-31-be-73
+Part Type: 00-30-05-10
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: e8f1abcd
+R32_ESIG_UNIID2: 5331be73
+R32_ESIG_UNIID3: ffffffff
+## LinkE 69618F06EEFE
+Flash Storage: 16 kB
+Part UUID: db-0d-ab-cd-45-4d-be-73
+Part Type: 00-30-05-10
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: db0dabcd
+R32_ESIG_UNIID2: 454dbe73
+R32_ESIG_UNIID3: ffffffff

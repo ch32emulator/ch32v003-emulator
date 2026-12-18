@@ -317,3 +317,16 @@ Do horké smyčky přibylo u zápisu do SRAM jedno odečtení a porovnání: zá
 | kalibrovaný | 16 bit | 25 MIPS | 24 MIPS |
 
 Rozdíly jsou v šumu stroje (týž benchmark před opravou při jiné zátěži dal 58, 53, 22 a 24 MIPS); měřitelné zpomalení není.
+
+## M16: I2C1, SPI1 a USART mezi dvěma čipy (2026-12-18)
+
+Horká smyčka CPU se nezměnila (změny jsou v `i2c.ts`, `spi.ts`, `usart.ts`, `adc.ts`, `dma.ts`). `dispatch.bench.ts`, nejlepší ze 3: před opravou samostatně (stroj bez zátěže) 56 / 55 MIPS instrukční a 22 / 25 MIPS kalibrovaný model (32 bit / RVC). Potom střídavě strom `6a8bb7a` (před opravou, kopie z `git archive`) a strom s opravou, při souběžně běžících testech emulátoru (zatížený stroj, dva páry):
+
+| Model | Forma | Před | Po |
+|---|---|---|---|
+| instrukční | 32 bit | 44, 44 MIPS | 46, 44 MIPS |
+| instrukční | 16 bit | 44, 43 MIPS | 47, 44 MIPS |
+| kalibrovaný | 32 bit | 17, 17 MIPS | 16, 17 MIPS |
+| kalibrovaný | 16 bit | 19, 18 MIPS | 19, 19 MIPS |
+
+Rozdíly jsou v šumu; měřitelné zpomalení není. **Desky se dvěma čipy a I2C:** monitor sběrnice běží při `PE` = 1 vždy, ale bez citlivých vstupů a událostí, dokud periferie nemá adresu a master nečeká (jinak by plánovač desky dělal kroky po 40 ns i u čistého mastera). Testy `twoboard-*-chip.test.ts` jsou přesto pomalé (I2C část 1 asi 26 minut, USART asi 11 minut): sondy zachytávají propojené linky časovačem, jehož záchyt má lookahead 0, takže druhý čip pak běží po malých krocích.

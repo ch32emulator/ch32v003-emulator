@@ -62,7 +62,7 @@ Přijímač **nikdy nečte instrukcemi CPU**, odvozuje události z historie sít
 9. **`IDLE`:** bity klidu se vzorkují stejně jako data a počítají se od konce stop bitu; příznak přijde po 10 bitech a 10 ticích, **i s `M` = 1** (b `when.byte9`). Jen jednou po přijatém bajtu; falešný start ho neposune (b `idle.*`). Bit, který vyjde 0, počítání vrátí na začátek (b `idle.sample`).
 10. **Zapnutí:** po `UE` se čeká na první hranici bitu generátoru, teprve pak se hledá start bit (b `on.16`, `on.160`, `on.ue-again`). Po `RE` při běžícím generátoru hned (b `on.re-again`). Vypnutí rozdělaný rámec zahodí (b `off`).
 
-**Tolerance rychlosti** (b `rate`): pro bajty 0x55 a 0x00 bit kratší o 5 % a delší o 4,4 % (slovo 8), o 4,4 % a 3,8 % (slovo 9) projde bez chyby; TRM slibuje 3 %.
+**Tolerance rychlosti** (b `rate`): pro bajty 0x55 a 0x00 bit kratší o 5 % a delší o 4,4 % (slovo 8), o 4,4 % a 3,8 % (slovo 9) projde bez chyby; TRM slibuje 3 %. **Mezi dvěma čipy** (2026-12-18, `probe_link` `rate.*`, přijímač `BRR` 417, vysílač 392 až 442) přijme přijímač bez chyby vysílač s `BRR` 396 až 434–436, tedy −5 % až +4,3 %; hranice kolísá o 1 až 2 kroky mezi běhy (hodiny desek se liší o 0,13 %). Emulátor se stejným poměrem hodin dává hranice 396 a 436/437.
 
 ## Další režimy
 
@@ -71,7 +71,9 @@ Přijímač **nikdy nečte instrukcemi CPU**, odvozuje události z historie sít
 - **Hodiny CK (`CLKEN`):** jeden impuls na datový bit, poslední jen s `LBCL`; hrany takt před hranami TX. `CPHA` = 1: první hrana na začátku bitu, 0: uprostřed. Start a stop bit ani přerušení impuls nemají (a `ck.*`). Se samotným `RE` budí CK 0 bez ohledu na `CPOL`.
 - **CTS (`CTSE`):** rozhoduje úroveň nejpozději 4 takty před hranicí; rozdělaný rámec dojede, další bajt i přerušení čekají. Klidový rámec ne (a `cts.*`). Příznak `CTS` nastaví každá hrana 4 takty po ní. **Smazat ho jde jen resetem periferie; zápis 0 ho naopak nastaví** (a `statr.write`, `cts.clear`).
 - **LIN:** `LBD` přijde, když linka po 10 nebo 11 nulách (`LBDL`) zase stoupne, o tick později; i bez `LINEN` (b `lin.*`). S `LINEN` se bajty přijímají jen po přerušení. V polovičním duplexu `LINEN` vrací přijímač na pin RX a přerušení se hledá jen tam.
-- **Neemulováno (`W-USART`):** IrDA, čipová karta a RTS (P4 a). Registry se drží; pošle se obyčejný rámec. Co dělá čip, je v řádcích `irda` (impuls 3/16 bitu za nulu, v úsporném režimu 3 × `PSC` taktů) a `smartcard`.
+- **RTS (`RTSE`, změřeno mezi deskami 2026-12-18, `probe_link` `rts`):** pin RTS (mapování 0 a 1 PC2, 2 a 3 PC7) je 1, dokud přijímač nemůže brát bajt: po zapnutí `UE` a `RE` do první hranice bitu generátoru, od konce datových bitů rámce (bit před `RXNE`) do smazání `RXNE` (čtení `DATAR`). Druhý bajt, který přijde, když je RTS 1, skončí `ORE` (vysílač bez `CTSE` RTS neposlouchá).
+- **Synchronní příjem (`CLKEN`, `RE`, změřeno 2026-12-18, `probe_link` `sync.*`):** přijímač vzorkuje RX hranami CK, které dělá vlastní vysílač: s `CPHA` = 0 první hranou impulzu, s `CPHA` = 1 druhou. Bez `LBCL` nemá 8. bit impulz a **přijímač bajt nedokončí** (žádné `RXNE`). Stop bit se nekontroluje (`FE` nepřijde). **Emulátor tohle nedělá:** přijímá i v synchronním režimu podle vlastního vzorkování (vzorky 6, 7, 8), přijme bajt i bez `LBCL` a nastaví `FE`; oprava by potřebovala přijímač vázaný na vysílač (Q-038, zůstává).
+- **Neemulováno (`W-USART`):** IrDA a čipová karta (P4 a). Registry se drží; pošle se obyčejný rámec. Co dělá čip, je v řádcích `irda` (impuls 3/16 bitu za nulu, v úsporném režimu 3 × `PSC` taktů) a `smartcard`.
 
 ## Přerušení a DMA
 
@@ -98,6 +100,15 @@ Události, které vzorkují síť (`USART_RX_DONE`, `USART_RX_FLAG` a hranice vy
 
 `usart.test.ts` (registry, rámce, příjem z generátoru, `IDLE`, tolerance, lookahead, snímky), `usart-firmware.test.ts` (příklady ch32fun), `usart-multi.test.ts` (dva čipy, DMA, CTS a `IDLE`: kauzální = lockstep), `v00x-usart2.test.ts`, **`usart-chip.test.ts`** (sondy proti záznamu obou desek, řádek po řádku; výjimky jsou v něm vyjmenované s důvodem).
 
+## Mezi dvěma deskami (2026-12-18)
+
+`firmware/probe_link` (část 1; části 3 a 5 standby), záznamy `calibration/2026-12-18/probe-link*.log`, test `twoboard-chip.test.ts`:
+
+- **Mapování 2** (TX PD6, RX PD5): obě desky naráz posílají a přijímají (`map2`). RX na PD5 se skutečnými daty funguje.
+- **Analogový režim na RX** (PD6): přijímač vidí 0, tedy start bit; 50 µs analogového režimu přijme jako bajt 0xE0 bez `FE`, další bajt přijde správně (`analog`). Emulátor stejně.
+- **Standby uprostřed znaku** (E4, `e4.usart`): přijímač po probuzení pokračuje tam, kde stál, a doplní zbytek bitů z linky, která je už v klidu (0x5A → 0xFA); další bajt pak skončí `ORE`. Emulátor stejně.
+- RTS a synchronní příjem viz výš.
+
 ## Neměřeno
 
-Příjem skutečných dat v synchronním režimu a RTS (na jedné desce nejdou), RX na PD5 a PC1 s daty, přesné zpoždění hran na PD6 (jen slabý pull), chování při změně `M`, `PCE`, `STOP` nebo `BRR` uprostřed přijímaného rámce (emulátor bere nové hodnoty pro bity, které ještě nerozhodl), hledání přerušení LIN na pinu RX během polovičního duplexu (emulátor ho nedělá), čipy CH32V00x.
+Úplné řízení toku RTS → CTS mezi čipy (dráty je nespojí), poloviční duplex mezi čipy, přesné zpoždění hran na PD6 proti PD5, chování při změně `M`, `PCE`, `STOP` nebo `BRR` uprostřed přijímaného rámce (emulátor bere nové hodnoty pro bity, které ještě nerozhodl), hledání přerušení LIN na pinu RX během polovičního duplexu (emulátor ho nedělá), čipy CH32V00x.

@@ -61,6 +61,21 @@ Tohle se při průzkumu USART1, ADC, GPIO, RCC a PWR (`docs/PRUZKUM-PERIFERII.md
 | **I2C ve standby**: drží spící čip SCL v 0, když usne během natahování hodin? | vyhrazené piny PC1 a PC2 | dráty 5 a 6: deska A jako slave usne po `ADDR` |
 | **klidové úrovně SCK, MOSI a MISO** vypnutého SPI (s hodinami a bez nich) | vyhrazené piny, nesmí se přepnout do alternativní funkce | před propojením ostatních vodičů jako `z.silent` v `probe_gpio_a`; NSS na PC0 je změřené |
 
+**Výsledky (2026-12-18, bod 9 průzkumu, `docs/PRUZKUM-PERIFERII.md` oddíl 9; záznamy `calibration/2026-12-18/probe-link*.log`, `probe-spi*.log`):**
+
+- **RTS:** vyřešeno; RTS stoupne na konci datových bitů (bit před `RXNE`), klesne po čtení `DATAR`, po zapnutí je bit nahoře. Emulováno (`docs/USART.md`).
+- **Synchronní příjem:** vyřešeno; vzorkuje se hranami CK (`CPHA` = 0 první, 1 druhá hrana impulzu), bez `LBCL` bajt nepřijde, stop bit se nekontroluje. **Emulátor to nedělá** (Q-038 bod 13).
+- **Příjem mezi dvěma čipy:** vyřešeno; bez chyby −5 % až +4,3 % (`BRR` 396 až 434–436 proti 417), hodiny desek se liší o 0,13 %.
+- **Spoušť ADC z PC2:** vyřešeno; stejné zpoždění jako z PD3 (70 taktů od zachycené hrany do `STRT`, z vlastního PD3 80 od zápisu).
+- **Analogový režim na vstupech:** vyřešeno pro RX (start bit), SCL a SDA (`BUSY`, START a STOP), SCK, MOSI a NSS slave; spoušť ADC z PC2 v analogovém režimu nespustí (emulátor opraven). Spoušť z PD3 a PA2 v analogovém režimu zůstává nezměřená (drát není).
+- **CSS se SYSCLK z HSE:** vyřešeno s drátem 9; přepne na HSI a vyvolá NMI (přímo i přes PLL), s PLL jednou z deseti zaseknutí do resetu (Q-038 bod 14).
+- **MCO a PLL z HSE:** nezměřeno (MCO desky B nevede na žádný drát).
+- **Probuzení ze standby hranou:** vyřešeno; 247 µs (11 870 až 12 100 taktů desky na 48 MHz), hrana v okně zastavování hodin čip nezasekne.
+- **Příjem USARTu, SPI a I2C ve standby:** vyřešeno; USART pokračuje, kde stál; SPI slave přijímá i ve standby (emulátor ne); I2C slave bajt během standby nepotvrdí.
+- **I2C ve standby:** vyřešeno; SCL zůstane dole celé standby.
+- **Klidové úrovně SPI:** vyřešeno; SCK s `MSTR` i bez `SPE`, MOSI 1 s `SPE`, MISO jen vybraný slave, bez hodin nic.
+
+
 ## Hotovo, když
 
 - `calibration6.elf` je v `firmware/prebuilt`, regresní test a test `emu calibrate` se dvěma deskami zelené, `pnpm test`, `lint`, `typecheck` zelené,
