@@ -33,7 +33,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | **hotovo** 2026-12-17 (`probe_pwr_a`, `probe_pwr_b`, desky A i B), výsledky na konci oddílu 7 |
-| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | soupis napsaný 2026-12-17 (oddíl 8), **čeká na schválení** (P19 až P22) |
+| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | soupis schválen 2026-12-18 (P19 až P22 a), měří se |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
 
@@ -1054,7 +1054,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 6: dvě sondy (`probe_pwr_a`: A, B,
 
 ## 8. Jádro, výjimky, ladicí modul a stav po zapnutí: soupis otázek
 
-**Stav: čeká na schválení zadavatelem (rozhodnutí P19 až P22 na konci oddílu). Zatím se nic neměří.**
+**Stav: schváleno zadavatelem 2026-12-18 („Ano, všude (a)“: P19 a, P20 a, P21 a, P22 a), měří se.** Sloupec Emulátor popisuje stav před opravou.
 
 Zdroje: manuál QingKe V2 V1.1 kap. 2 (výjimky), 3 (PFIC), 5 (spánek) a 6 (ladění), TRM V1.3 kap. 17 a 18, `packages/core/src/cpu/cpu.ts`, `cpu/csr.ts`, `cpu/decode.ts`, `bus/bus.ts`, `peripherals/pfic.ts`, `debugmod.ts`, `exten.ts`, `machine.ts` (`powerOn`, `resetChip`), předpoklady A-005, A-008, A-018, A-020, A-022, A-027, A-030, A-034, A-035, A-037, `docs/PROGRAMATOR.md`, `ch32fun.h`. Sloupec **Emulátor** vychází ze čtení kódu. Očekávané rozdíly 1 až 6 a 8 jsou na straně emulátoru navíc vyzkoušené krátkým programem (2026-12-17); sonda v něm zatím neběžela.
 
@@ -1153,22 +1153,22 @@ Zdroje: manuál QingKe V2 V1.1 kap. 2 (výjimky), 3 (PFIC), 5 (spánek) a 6 (lad
 | E3 | `DBGMCU_CR` (0x7C0): které bity drží, zachová se po resetu? platí bity 0, 1, 4, 5 z TRM, nebo 8, 9, 12, 13 z hlavičky SDK? | drží všechny, nic nedělají | zápis vzorů, pak E4 |
 | E4 | **Co běží při zastaveném jádře**: SysTick, TIM1, TIM2, IWDG, WWDG, DMA, s bity `DBGMCU_CR` i bez nich | stojí celá deska (A-011, záměr) | zastavení programátorem, skok čítačů; viz P21 |
 
-### Rozhodnutí k soupisu (čeká na zadavatele)
+### Rozhodnutí k soupisu (zadavatel 2026-12-18: „Ano, všude (a)“)
 
 - **P19 (zápis `LKUPEN`):** při průzkumu RCC byl tento bit zakázaný, protože sousedí s `LDOTRIM`. Pro D2 je potřeba ho vypnout.
-  - (a) **doporučuji:** povolit změnu jen bitu 6, ostatní bity se zapíšou tak, jak se přečetly. Reset ho vrátí na 1;
+  - (a) **schváleno:** povolit změnu jen bitu 6, ostatní bity se zapíšou tak, jak se přečetly. Reset ho vrátí na 1;
   - (b) nevypínat, změří se jen chování se zapnutým hlídáním.
   - Důvod pro (a): hlavička SDK bit zná a bez D2 nebude jasné, co se stane programu, který hlídání vypne.
 - **P20 (přerušení po jeho vypnutí):** když C6 ukáže, že obsluha na čipu může začít ještě po instrukci, která přerušení vypnula, co s tím v emulátoru?
-  - (a) **doporučuji:** přenést jen toto pořadí, protože na něm stojí každá kritická sekce. Počty taktů zůstanou a dopíšou se k věcím pro revizi časování (Q1, Q3);
+  - (a) **schváleno:** přenést jen toto pořadí, protože na něm stojí každá kritická sekce. Počty taktů zůstanou a dopíšou se k věcím pro revizi časování (Q1, Q3);
   - (b) nechat všechno na revizi časování a zatím jen popsat.
   - Důvod pro (a): je to chyba, kterou program na desce udělá jednou za hodně běhů. Právě takovou má emulátor ukázat.
 - **P21 (zastavené jádro a `DBGMCU_CR`):** v emulátoru se při ladění zastaví čas celé desky (A-011).
-  - (a) **doporučuji:** nechat to tak. Skutečné chování změřit, popsat v `PROGRAMATOR.md` a v emulátoru opravit jen to, které bity registr drží;
+  - (a) **schváleno:** nechat to tak. Skutečné chování změřit, popsat v `PROGRAMATOR.md` a v emulátoru opravit jen to, které bity registr drží;
   - (b) při zastavení nechat běžet periferie, které na čipu běží.
   - Důvod pro (a): zastavený čas je pro ladění více čipů a krok zpět výhoda, (b) by ji zrušilo.
 - **P22 (kód přepsaný těsně před provedením):** když A4 potvrdí, že čip provede starou instrukci:
-  - (a) **doporučuji:** emulátor na takový zápis upozorní varováním, ale provede dál novou instrukci;
+  - (a) **schváleno:** emulátor na takový zápis upozorní varováním, ale provede dál novou instrukci;
   - (b) provést starou jako čip.
   - Důvod pro (a): v běžném firmwaru se to nestává (kód se do SRAM kopíruje dávno před spuštěním), a (b) by zasáhlo do nejrychlejší smyčky emulátoru.
 
