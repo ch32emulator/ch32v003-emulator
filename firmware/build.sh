@@ -175,6 +175,8 @@ fi
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_core_e4 ]; then
   for cfg in 0 1 2 3 4 5 6 7; do EXTRA_CFLAGS="-DCFG=$cfg" build_own probe_core_e4 probe_core_e4 "probe_core_e4_$cfg"; done
 fi
+# probe_wires: the wiring check of the two boards (docs/PRUZKUM-PERIFERII.md 9, step 0)
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_wires ]; then build_own probe_wires probe_wires; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 # j4m6_pins: one source, with and without a conflict on the shared pin 8 of the CH32V003J4M6 (M20)

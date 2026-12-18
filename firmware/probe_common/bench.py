@@ -23,6 +23,7 @@ ap.add_argument('--end', default='COREPROBE.END')
 ap.add_argument('--timeout', type=float, default=120)
 ap.add_argument('--no-write', action='store_true', help='only attach the terminal (restarts the chip)')
 ap.add_argument('--append', action='store_true')
+ap.add_argument('--prefix', action='append', help='keep the lines with this prefix (default: COREPROBE, PWRPROBE, CORE)')
 a = ap.parse_args()
 
 args = ['minichlink', '-l', a.serial]
@@ -67,7 +68,7 @@ if tmp:
 subprocess.run(['minichlink', '-l', a.serial, '-i'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 text = out.decode('utf-8', 'replace')
 # only the lines of the probe, from its first line on
-lines = [l for l in text.splitlines() if l.startswith(('COREPROBE', 'PWRPROBE', 'CORE'))]
+lines = [l for l in text.splitlines() if l.startswith(tuple(a.prefix or ('COREPROBE', 'PWRPROBE', 'CORE')))]
 with open(a.log, 'a' if a.append else 'w') as f:
     f.write('\n'.join(lines) + '\n')
 print(f'{"ok" if ok else "NO END"} {len(lines)} lines in {time.time() - t0:.1f} s', file=sys.stderr)

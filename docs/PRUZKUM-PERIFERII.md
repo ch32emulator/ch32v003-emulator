@@ -34,7 +34,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | **hotovo** 2026-12-17 (`probe_pwr_a`, `probe_pwr_b`, desky A i B), výsledky na konci oddílu 7 |
 | 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | **změřeno** 2026-12-18 (`probe_core_a`, `probe_core_b`, desky A i B), výsledky na konci oddílu 8; sloučeno do `f10` 2026-12-18 |
-| 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | soupis otázek oddíl 9 (2026-12-18), čeká na schválení (P23 až P25) a na propojení desek |
+| 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | soupis schválen 2026-12-18 (P23 až P25 a), desky propojené |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
 
 Pořadí je podle toho, co firmware používá nejvíc a co jde na jedné desce. Co potřebuje hardware, který zadavatel nemá (Q-027), se nedělá.
@@ -1202,7 +1202,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 7: dvě sondy (`probe_core_a`: A, B
 
 ## 9. I2C1, SPI1, USART mezi deskami a zbytek pro dvě desky: soupis otázek
 
-**Stav: čeká na schválení zadavatelem (P23 až P25) a na propojení desek.** Sloupec Emulátor popisuje dnešní stav.
+**Stav: schváleno zadavatelem 2026-12-18 („Ano, všude (a)“: P23 a, P24 a, P25 a); desky propojené podle tabulky (drát 9 ne).** Sloupec Emulátor popisuje stav před opravou.
 
 Zdroje: TRM V1.3 kap. 12 (USART), 13 (I2C), 14 (SPI), 7.3.2.1 (`AFIO_PCFR1`), datasheet (piny; vývod SMBA čip nemá), `packages/core/src/peripherals/i2c.ts`, `spi.ts`, `usart.ts`, `gpio.ts`, předpoklady A-017, A-039, A-042, A-044, [USART.md](USART.md) „Neměřeno“, [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md) (oddíl „Z průzkumu na jedné desce“), `ch32v003hw.h` (`SPI_CTLR1_LSBFIRST`, `SPI_HSCR_HSRXEN`). I2C a SPI se zatím na čipu neměřily vůbec, kromě klidových úrovní (`GPIOPROBE z.silent`, `nss`).
 
@@ -1232,6 +1232,7 @@ Mapování podle TRM 7.3.2.1 (ověřeno): USART1 mapování 0 TX PD5, RX PD6, RT
 - **Pravidlo budičů:** na každé síti budí nejvýš jeden čip. I2C jen open-drain (periferie nebo GPIO open-drain), TX a MOSI, SCK, NSS jen strana, která je v dané části master nebo vysílač, MISO jen vybraný slave. Dokud se sondy nedohodnou, kdo je kdo, drží oba čipy propojené piny jako vstupy. `printf_probe` je nebudí, propojení je s ním bezpečné.
 - **Vypínání:** když se jedna deska vypíná (studený start, `-ktf`), druhá musí mít propojené piny jako vstupy, jinak by ji napájela přes ochranné diody pinů. Jinak se vypínají obě.
 - **Kontrola zapojení (krok 0 měření):** každý drát se ověří jen slabými pully (jedna strana pull-up nebo pull-down, druhá plovoucí vstup čte), obě úrovně a oba směry; na PC1 a PC2 se navíc pozná pull-up 5,1 kΩ (přetlačí vnitřní pull-down). Při chybě se neměří dál.
+  - **Provedeno 2026-12-18** (`firmware/probe_wires`, obě desky naráz přes `probe_common/bench.py --prefix WIRES`, záznamy `calibration/2026-12-18/probe-wires-<UID>.log`): všech 30 fází na obou deskách podle očekávání. Dráty 2 až 8 vedou v obou směrech, žádné záměny ani zkraty mezi nimi, PC1 a PC2 čtou 1 i s pull-downem na obou deskách (pull-upy 5,1 kΩ jsou zapojené). Na deskách je znovu `printf_probe` (zpětně přečtený), option bytes tovární. Měřicí session může krok 0 zopakovat stejným obrazem (`prebuilt/probe_wires.elf`).
 
 ### Jak měřit
 
@@ -1324,18 +1325,18 @@ Mapování podle TRM 7.3.2.1 (ověřeno): USART1 mapování 0 TX PD5, RX PD6, RT
 | E5 | I2C slave, který usne během natahování hodin: drží SCL v 0? | drží (hodiny stojí, linka zůstane) | A slave usne po `ADDR`, B čte SCL |
 | E6 | CSS, když z HSE běží SYSCLK (přímo a přes PLL), a MCO a PLL z HSE nad HCLK | nevyzkoušeno | jen s drátem 9 (P25): A dává MCO nebo výstup časovače na PC4, B bere HSE z PA1; A hodiny vypne, B je pod IWDG |
 
-### Rozhodnutí k soupisu
+### Rozhodnutí k soupisu (zadavatel 2026-12-18: „Ano, všude (a)“)
 
 - **P23 (rozsah bodu 9):**
-  - (a) změřit tento soupis jako body 1 až 8 (sondy, obě desky, test proti čipu, jedna oprava). Úkol U3 (etapa 6 kalibrace, `emu calibrate` pro dvě desky, závěrečné měření všech etap) připravím zvlášť až po sloučení bodu 9;
+  - (a) **schváleno:** změřit tento soupis jako body 1 až 8 (sondy, obě desky, test proti čipu, jedna oprava). Úkol U3 (etapa 6 kalibrace, `emu calibrate` pro dvě desky, závěrečné měření všech etap) připravím zvlášť až po sloučení bodu 9;
   - (b) spojit bod 9 s U3 do jednoho úkolu.
   - Doporučuji (a): závěrečné měření má smysl až s opraveným emulátorem a etapa 6 převezme hotové sondy.
 - **P24 (co emulátor neumí a čip ano):**
-  - (a) emulovat, co se na čipu změří a funguje: PEC, `POS`, `LAST`, `RXONLY` a jednovodičový příjem SPI, `LSBFIRST` (pokud funguje), RTS. SMBus jen jako registry;
+  - (a) **schváleno:** emulovat, co se na čipu změří a funguje: PEC, `POS`, `LAST`, `RXONLY` a jednovodičový příjem SPI, `LSBFIRST` (pokud funguje), RTS. SMBus jen jako registry;
   - (b) jen popsat, varování zůstanou.
   - Doporučuji (a), jako u USART (P4 a): příklady ch32fun tyto bity nepoužívají, ale kód převzatý ze STM32F1 nebo z knihovny WCH ano (`LAST` při čtení přes DMA, `POS` při čtení dvou bajtů). Emulátor, který je jen ohlásí, by se pak choval jinak než čip.
 - **P25 (dočasný drát 9, PC4 desky A na PA1 desky B):**
-  - (a) ano: měřicí session tě požádá o zapojení až po částech A až E5 a po měření E6 o odpojení;
+  - (a) **schváleno:** měřicí session požádá zadavatele o zapojení až po částech A až E5 a po měření E6 o odpojení;
   - (b) ne, E6 zůstane neměřené.
   - Doporučuji (a): jinak se CSS se SYSCLK z HSE nezměří nikdy a drát je potřeba jen na pár minut.
 
