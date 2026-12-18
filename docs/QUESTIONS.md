@@ -15,6 +15,24 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-037: Jádro, výjimky, PFIC a ladicí modul se na čipu chovají jinak, než říká manuál QingKe V2
+- **Stav:** zodpovězená měřením 2026-12-18 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
+- **Kontext:** sondy `firmware/probe_core_a` a `probe_core_b`, desky A i B, shodné výsledky. Rozpory s manuálem QingKe V2 V1.1 a TRM V1.3 kap. 17 (podrobnosti `docs/CORE.md`):
+  1. NMI přijde i s `MIE` = 0 a přeruší obsluhu přerušení i výjimky, i jako třetí úroveň (manuál 3.3: nejvýš dvě úrovně). `GISR.NESTSTA` je pak 0x07 (manuál: „jiná hodnota nemožná“).
+  2. Obsluha výjimky se počítá v `GISR` a `IACTR` (bit 3) jako běžící přerušení 3. Manuál to neříká.
+  3. Lockup reset nenechá v `RSTSCKR` žádný příznak (TRM 17: „softwarový reset“), jen `LKUPRST` v `EXTEN_CTR`. Bez `LKUPEN` jádro stojí.
+  4. Reset nemaže `mscratch`, `mepc` a `mcause` (manuál kap. 7: hodnoty po resetu 0).
+  5. `ecall`, `ebreak`, `mret` a `wfi` přehlíží pole `rd` a `rs1` (podle specifikace RISC-V jsou to jiné, vyhrazené kódy).
+  6. `mcause` drží jen bit 31 a bity 7:0, `dpc` nemá bit 0, `dcsr` nejde zapsat; zápis CSR jen pro čtení výjimku nevyvolá.
+  7. Výjimka 1 (manuál tab. 2-1) přijde jen v oblastech bez paměti za flash a SRAM; jinde jádro provede, co čte (registry periferií, systémovou flash, option bytes, 0 jako nelegální instrukci). Čtení a zápis v týchž oblastech vyvolají výjimku 5 a 7.
+  8. Existují jen přerušení 2, 3, 12, 14 a 16 až 38 (manuál: 256, priorita pro každé). `VTFIDR` má 6 bitů na kanál, `VTFADDRR` drží bity 31:28 a 19:1, dva kanály se stejným číslem skočí na OR obou adres.
+  9. Každý vstup do obsluhy (přerušení i výjimky) nastaví událost pro WFE (manuál 5.2 to uvádí jen u `SEVONPEND`).
+  10. Po zápisu `IRER`, prahu nebo povolení v periferii může obsluha ještě začít (až o 3 instrukce později); po zapnutí `MIE` čip provede ještě dvě instrukce, než vezme čekající přerušení.
+  11. HPE: adresy rámce v 0x2xxxxxxx se zrcadlí do SRAM, nezarovnaný `sp` vrátí do registrů nesmysly, `EABIEN` ukládá jen 7 registrů (manuál 3.4 o `EABIEN` neříká nic).
+  12. Zápis bajtu nebo půlslova do `DMDATA0/1` se ztratí.
+- **Doporučení:** emulátor se řídí čipem (CH32V003, `core.measured` popisu čipu); CH32V00x zůstává podle manuálu. Počty taktů (bod 10) čekají na revizi časování; pořadí podle P20 (a) je přenesené.
+- **Blokuje:** nic.
+
 ### Q-036: PWR, standby, AWU a watchdogy se na čipu chovají jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-17 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_pwr_a` a `probe_pwr_b`, desky A i B, shodné výsledky. Rozpory s TRM V1.3 kap. 2, 4 a 5 a datasheetem tab. 3-13 (podrobnosti `docs/PWR.md`):

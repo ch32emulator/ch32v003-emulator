@@ -48,7 +48,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** M1: výkonná část (třídy operací, penalizace provedeného skoku, vstup do výjimky). M2: **fetch** (předvýběr s hloubkou, čas slova podle oblasti a `FLASH->ACTLR`, restart proudu při každém provedeném skoku, instrukce začíná, když dorazila všechna její slova) a **datové přístupy** (čekací takty podle oblasti: SRAM, flash, APB, AHB, PFIC/SysTick, debug modul). Nemodeluje se souběh datových přístupů a fetch na stejné sběrnici (možné rozšíření podle měření, §5.11.4). Hodnoty: komprimovaná ALU 1 takt a čas slova flash při 48 MHz (2 takty) z CaiB (published), ostatní odhady dokud zadavatel neprovede měření etapy 1 (Q-002).
 - **Zdroj nejistoty:** CaiB/CH32V003-Architecture-Exploration, `examples/function_in_ram` (komentář), `examples/self_modify_code`.
 - **Ověření na HW:** `CAL.*` (etapa 1; etapa 4: `SHIFT/UPPER/BRANCH/JALR.*C16`, `LOAD/STORE.AHB.*`, `LOAD.DEBUG.W32`, `FETCH.*`, `MRET.*`, `J1.*`, `J2.*`, `C1.*`–`C3.*`, `firmware/calibration4`), `docs/TIMING.md`.
-- **Výsledek ověření:** **struktura upravena podle měření a se souhlasem zadavatele** (2026-12-13, dva kusy CH32V003, `docs/ANALYZA-Q024.md`, `docs/TIMING.md` „Rozšíření modelu“): každý provedený skok a `fence` začíná nový proud fetch, souběh dat a fetch na stejné paměti, skok z flash do SRAM; takty na instrukci sedí ve všech případech etapy 1, zbývají konstantní odchylky o 1 takt u několika případů (seznam v `calibration-chip.test.ts`, doměří etapa 4). Viditelnost zápisu do RAM pro fetch neověřena.
+- **Výsledek ověření:** **struktura upravena podle měření a se souhlasem zadavatele** (2026-12-13, dva kusy CH32V003, `docs/ANALYZA-Q024.md`, `docs/TIMING.md` „Rozšíření modelu“): každý provedený skok a `fence` začíná nový proud fetch, souběh dat a fetch na stejné paměti, skok z flash do SRAM; takty na instrukci sedí ve všech případech etapy 1, zbývají konstantní odchylky o 1 takt u několika případů (seznam v `calibration-chip.test.ts`, doměří etapa 4). Viditelnost zápisu do RAM pro fetch neověřena. **Viditelnost zápisu do SRAM pro fetch změřena** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): instrukce v prvním slově za instrukcí zápisu se provede ještě postaru, `fence`, `fence.i` nebo skok mezi nimi stačí (a4). Emulátor provádí dál novou instrukci a hlásí `W-SMC` (P22 a); horká smyčka tím nezpomalila (`docs/BENCHMARKS.md`).
 - **M9:** fetch cíle skoku začíná v taktu konce skoku, nezávisle na událostech mezitím (`docs/TIMING.md`, „Začátek fetch skokového cíle a události“).
 
 ### A-006: Access fault je přesný
@@ -77,7 +77,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Tolerantně úložiště + varování A-022, přísně výjimka 2.
 - **Zdroj nejistoty:** QingKe manuál tab. 7-1.
 - **Ověření na HW:** `HWCHECK.DEBUGCSR`.
-- **Výsledek ověření:** částečně (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): `dcsr` 0x400000C3, zápis z M-módu nemá účinek; `dpc`, `dscratch0/1` se uloží (`dpc` bez bitu 0). Emulátor ukládá i `dcsr`. Obsah je ovlivněný připojeným programátorem, proto neměněno.
+- **Výsledek ověření:** částečně (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`): `dcsr` 0x400000C3, zápis z M-módu nemá účinek; `dpc`, `dscratch0/1` se uloží (`dpc` bez bitu 0). Emulátor ukládá i `dcsr`. Obsah je ovlivněný připojeným programátorem, proto neměněno. **Doplněno a emulátor upraven** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): `dcsr` se z programu nezapíše a čte 0x400000C3 s programátorem, 0x40000003 po studeném startu; `dpc` nemá bit 0; `dscratch0/1` drží všech 32 bitů (a5, d6).
 
 ### A-023: Kódování a sémantika XW
 - **Popis:** 8 komprimovaných load/store instrukcí rozšíření XW (`Xwchc`) není v manuálu WCH, kódování pochází z LLVM (`RISCVInstrInfoXwch.td`, commit `3c5f929ad093`) a potvrzují ho měření CaiB (`NewInstructionNotes.md`). Dekodér je dekóduje vždy (sloty `c.fld/c.fsd/c.fldsp/c.fsdsp` a rezervovaný funct3 = 100 v kvadrantu 0 s bity 12:11 = 00).
@@ -98,7 +98,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Fetch mimo flash (aliasy 0x0 a 0x0800_0000) a SRAM vyvolá výjimku 1 s `mtval` = adresa; 32bitová instrukce na poslední půlslově oblasti také (`mtval` = adresa druhé půlslabiky).
 - **Zdroj nejistoty:** QingKe manuál tab. 2-1.
 - **Ověření na HW:** `HWCHECK.FETCHFAULT` (zatím neimplementováno ve firmwaru; doplnit v etapě 2).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** neověřeno (do M16) **Vyvráceno a opraveno** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): výjimka 1 jen v oblastech `core.measured.busFaults` (za koncem flash a SRAM a v dírách kolem systémové flash, b1, b2); jinde jádro provede, co čte: registr periferie, systémovou flash, option bytes, 0 jako nelegální instrukci (výjimka 2). Emulátor kód mimo flash a SRAM dekóduje bez vedlejších účinků čtení a hlásí `W-FETCH`.
 
 ### W-FLASHWRITE: Zápis CPU do flash bez řadiče FLASH
 - **Popis:** Zápis instrukcí `sb/sh/sw` do flash adres.
@@ -112,7 +112,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Tolerantně čtení vrátí 0, zápis se ignoruje a vznikne varování `A-008` (deduplikované). Přísně nastane přesný access fault 5 / 7 s adresou v `mtval` (A-006). Zápis CPU do flash bez řadiče FLASH se chová stejně (varování `W-FLASHWRITE`).
 - **Zdroj nejistoty:** QingKe manuál kap. 2.1 (tab. 2-1).
 - **Ověření na HW:** `HWCHECK.UNMAPPED` (`lw` / `sw` na `0x50000000`).
-- **Výsledek ověření:** potvrzeno pro 0x50000000: čtení 0, zápis bez účinku, bez výjimky (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`).
+- **Výsledek ověření:** potvrzeno pro 0x50000000: čtení 0, zápis bez účinku, bez výjimky (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`). **Rozšířeno a opraveno** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): čtení a zápis za koncem flash a SRAM, v dírách kolem systémové flash a v části oblasti jádra vyvolají výjimku 5 a 7 i v tolerantním režimu (mapa `core.measured.busFaults`, `docs/CORE.md`); ostatní adresy bez registru čtou 0 (čip: poslední hodnotu na sběrnici, neemulováno).
 
 ### A-013: Rozlišení času desky, zaokrouhlení, pořadí událostí (návrh)
 - **Popis:** Čas desky je celé číslo v nanosekundách (`number`, rozsah 2⁵³ ns ≈ 104 dní). Převod taktů na čas je po částech lineární (úsek na každou frekvenci HCLK), `timeOf(c) = startTimeNs + floor((c − startCycle) × 10⁹ / freqHz)` počítané přesně bez `BigInt` (zbytek + dělení po třech číslicích základu 1000). `firstCycleAtOrAfter(t)` je definovaná výhradně přes `timeOf`.
@@ -126,7 +126,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Při zastavení (breakpoint kteréhokoli čipu, pauza, krok) **stojí čas celé desky**: žádný čip nic nevykoná, nenaskočí SysTick, TIM, USART ani watchdog, bez ohledu na `DBGMCU_CR`. Zastavení je řez v klíči zastavení (A-012). `DBGMCU_CR` se zatím jen ukládá. Záměrná odchylka od HW.
 - **Zdroj nejistoty:** ZADANI.md §10.4, §15 bod 16; `ch32fun.h:819–827`.
 - **Ověření na HW:** — (jde o konvenci emulátoru; zastavení watchdogů podle `DBGMCU_CR` patří do bodu 8 průzkumu periferií)
-- **Výsledek ověření:** —
+- **Výsledek ověření:** — Chování čipu při zastaveném jádře **nezměřeno** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): s měřicím firmwarem zastavení přes `minichlink` čip restartovalo a výsledky desek si odporují (`docs/CORE.md`, „Co se neměřilo“, P21 a). `DBGMCU_CR` drží všech 32 bitů a reset ho nemění (emulátor beze změny).
 
 ### A-012: Zastavení desky je řez v klíči zastavení
 - **Popis:** Čip A zastaví s klíčem `kA = (tA, A, …)` (breakpoint, `ebreak`, krok, chyba v přísném režimu). Instrukce A s klíčem `kA` se nevykoná.
@@ -168,7 +168,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Zápis do `DMDATA0` s nastaveným bitem 7 naplánuje potvrzení za `debugHostDelayCycles` taktů (výchozí 64, `DEFAULT_DEBUG_HOST_DELAY_CYCLES`, konfigurovatelné per čip). Hostitel potvrzuje **každý** stav s bitem 7: `0x80` (po `SetupDebugPrintf`), `0x84` (`poll_input`), `0xC0`/`0xCx` (timeout) i zprávy s 1–7 znaky; vyzvedne znaky podle `(DMDATA0 & 0xF) − 4`, zapíše `DMDATA1 = 0` a `DMDATA0` = čekající vstup (bajty 1–3, počet + 4, bit 7 = 0) nebo 0. Časování firmwaru s `printf` je proto rychlejší než na HW. V režimu variací (M8) se zpoždění losuje z rozsahu od desítek taktů po jednotky ms.
 - **Zdroj nejistoty:** minichlink (zdroj), skutečná doba odezvy závisí na programátoru a USB.
 - **Ověření na HW:** `HWCHECK.DEBUGHOST` (M16; měření doby mezi zápisem a potvrzením přes SysTick).
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** neověřeno (do M16) **Změřeno** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): WCH-LinkE 2.18 s `minichlink` potvrdí za 1,5 až 4,4 ms, průměr 2,0 až 2,4 ms (e1). Rozsah variací upraven na 1,5 až 4,5 ms; výchozí zpoždění 64 taktů zůstává záměrně krátké.
 
 ### A-019: `DMSTATUS_SENTINEL`
 - **Popis:** `DidDebuggerAttach()` (`ch32fun.h:1104`) čte `0xE00000FC`; význam registru není v debug manuálu.
@@ -182,21 +182,21 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** Nenuluje (data čekající na potvrzení se potvrdí znovu); nuluje je jen zapnutí (`powerOn`). GDB relace dostane po `monitor reset halt` stop reply jen při zastavení před první instrukcí (ZADANI.md §8.1).
 - **Zdroj nejistoty:** debug manuál mlčí.
 - **Ověření na HW:** `HWCHECK.DMDATA_RESET`.
-- **Výsledek ověření:** neověřeno (do M16)
+- **Výsledek ověření:** neověřeno (do M16) **Potvrzeno** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): `DMDATA1` přežije softwarový reset i reset od IWDG (d5). Zápis bajtu nebo půlslova se ztratí (e2), emulátor upraven.
 
 ### A-027: Obsah SRAM a registrů po zapnutí a po resetu
 - **Popis:** RISC-V hodnotu registrů x1–x15 a SRAM po zapnutí nedefinuje; TRM neuvádí, zda reset (SYSRESET, watchdog, probuzení ze standby) SRAM zachová.
 - **Zvolené chování:** Po zapnutí a „studeném startu“ se SRAM a x1–x15 naplní podle `ramInit` (`zero`, `fill`, `random` = bezstavové losování `draw(ramSeed, čip, ram, adresa)`; profil `dev` používá `random` se semínkem 0, `standalone` se semínkem desky). Reset čipu (SYSRESET, watchdog) a reset desky bez studeného startu SRAM zachová; registry x1–x15 po resetu zachovají také (jádro je při resetu nenuluje, nebylo ověřeno).
 - **Zdroj nejistoty:** vlastní rozhodnutí; kalibrační firmware zachytí x1–x15 na první instrukci po resetu a otisk SRAM po zapnutí a po SYSRESET.
 - **Ověření na HW:** `HWCHECK.RESET_STATE`.
-- **Výsledek ověření:** částečně (2026-12-12, jeden kus, `docs/PROGRAMATOR.md`): po zapnutí je RAM náhodná, ale pro daný kus z velké části stejná; reset ji zachová. `RSTSCKR` po zapnutí ukazuje v uživatelském programu jen `SFTRSTF`, protože čip prošel bootloaderem (`START_MODE` = 1); emulátor upraven (Q-025).
+- **Výsledek ověření:** částečně (2026-12-12, jeden kus, `docs/PROGRAMATOR.md`): po zapnutí je RAM náhodná, ale pro daný kus z velké části stejná; reset ji zachová. `RSTSCKR` po zapnutí ukazuje v uživatelském programu jen `SFTRSTF`, protože čip prošel bootloaderem (`START_MODE` = 1); emulátor upraven (Q-025). **Změřeno a emulátor upraven** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): reset (softwarový, IWDG, lockup) zachová x1 až x15 a také `mscratch`, `mepc` a `mcause`; `mstatus`, `mtvec` a `INTSYSCR` nuluje (d3). Po zapnutí jsou v registrech zbytky bootloaderu, pro kus skoro stejné, `mepc` = 0x3FE (d6); emulátor bootloader nemá a registry dál losuje, CSR po zapnutí nuluje.
 
 ### A-033: Sémantika ladění: `ebreak`, spánek a krok
 - **Popis:** Chování ladicího rozhraní reálného čipu při pokračování po `ebreak`, při zastavení spícího jádra a při kroku přes `wfi` je dáno programátorem a debug modulem, ne manuálem.
 - **Zvolené chování:** (1) Pokračování po zastavení na `ebreak` ho přeskočí (jinak by jádro zastavilo na téže instrukci donekonečna). (2) Zastavené spící jádro si spánek pamatuje a po pokračování usne znovu (žádné falešné probuzení). (3) Krok vykoná jednu instrukci; vstup do přerušení a první instrukce obsluhy se počítají jako jeden krok. (4) Krok spícího čipu čeká na jeho probuzení, nejvýš `maxIdleNs` (1 ms času čipu); pak čip zůstane na místě s varováním `W-STEP-SLEEP` (ZADANI.md §10.4). (5) Breakpoint na aktuálním PC se při pokračování a při kroku jednou přeskočí, ať zastavení způsobilo cokoli.
 - **Zdroj nejistoty:** vlastní rozhodnutí (emulátor není programátor).
 - **Ověření na HW:** — (konvence emulátoru)
-- **Výsledek ověření:** —
+- **Výsledek ověření:** — `ebreak` (i `c.ebreak` a `ebreak` s nenulovým `rd` nebo `rs1`) vyvolá na čipu výjimku 3 s programátorem i bez něj (b3, d6); emulátor v profilu `dev` dál zastaví desku (záměr ZADANI.md §5.9).
 
 ### A-010: Synchronizace vstupu GPIO (INDR) a EXTI
 - **Popis:** TRM (obr. 7-2, kap. 7.2.6, obr. 6-1) kreslí vstupní cestu jen jako Schmittův klopný obvod, vstupní datový registr a hranový detektor; počet taktů mezi změnou úrovně na pinu a jejím viditelným efektem v `GPIOx_INDR` a v příznaku EXTI neuvádí. TRM jen říká, že data pinů se vzorkují „při každém taktu APB2“.
@@ -238,14 +238,14 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zvolené chování:** HPE (`INTSYSCR.HWSTKEN`) se uplatní u **přerušení i u synchronních výjimek**; slova `N−44` a `N−48` zůstanou nedotčená. Příznak vyhození rámce je MPOP (`mstatus` bit 23), MPPOP (bit 24) ho při vnoření drží. **`mepc` a `mcause` při vnoření chrání jádro samo, s HPE i bez něj:** má jednu skrytou kopii. Vstup uvnitř obsluhy do ní uloží hodnoty přerušené obsluhy, `mret` zpět do obsluhy je vrátí. Třetí úroveň kopii přepíše, takže první obsluha přijde o svou návratovou adresu. Po návratu do hlavního programu zůstávají v CSR hodnoty poslední výjimky nebo přerušení.
 - **Zdroj nejistoty:** QingKe manuál kap. 3.4, 2.2; ch32fun issue #90 (HPE nezachovává s0/s1); `firmware/hpe_test`.
 - **Ověření na HW:** `HWCHECK.HPE_FRAME` (`firmware/calibration2`: 12 slov od SP po vstupu), `HWCHECK.NEST`, `HWCHECK.NEST_MEPC`, `HWCHECK.ECALL_HPE`.
-- **Výsledek ověření:** **vyvráceno a opraveno** (2026-12-12, jeden kus CH32V003, etapa 2 verze 2.1.0, `docs/MERENI-2026-12-12.md`): dřív emulátor ukládal `mepc` do `N−44`, bez HPE ho nechránil a výjimky do zásobníku neukládal. `HWCHECK.NEST_MEPC`, `.ECALL_HPE`, `.HPE_FRAME` (rámec na obou kusech). Tři úrovně s HPE čip shodí (MPOP / MPPOP drží jen dvě).
+- **Výsledek ověření:** **vyvráceno a opraveno** (2026-12-12, jeden kus CH32V003, etapa 2 verze 2.1.0, `docs/MERENI-2026-12-12.md`): dřív emulátor ukládal `mepc` do `N−44`, bez HPE ho nechránil a výjimky do zásobníku neukládal. `HWCHECK.NEST_MEPC`, `.ECALL_HPE`, `.HPE_FRAME` (rámec na obou kusech). Tři úrovně s HPE čip shodí (MPOP / MPPOP drží jen dvě). **Doplněno a emulátor upraven** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): adresy rámce HPE v 0x2xxxxxxx se zrcadlí do SRAM, nezarovnaný `sp` vrátí do registrů nesmysly (emulátor jen hlásí `W-HPE-SP`), `EABIEN` ukládá jen x1, x5, x10 až x13 a x15 (b7). NMI jako třetí úroveň vrátí všechny úrovně správně (c4): emulátor pro ni drží zvláštní kopii `mepc` a `mcause`. Tail-chaining s HPE nechá druhé obsluze část registrů první (c7.1, neemulováno).
 
 ### A-035: Priority, práh a vnořování přerušení
 - **Popis:** Manuál (kap. 3.1 IPRIOR/ITHRESDR, 3.3) říká: bity 7:6 priorita (menší = naléhavější), při vnořování je bit 7 bit preempce, maximálně 2 úrovně, MIE se nemaže před poslední úrovní; práh blokuje priority ≥ ITHRESDR (0 = bez prahu). Nepopisuje chování bez INESTEN při softwarově povoleném MIE, výjimky jako úrovně a pořadí NMI/EXC.
 - **Zvolené chování:** Z čekajících povolených přerušení se vybírá nejmenší `(priorita[7:6], číslo)`; NMI (2) a EXC (3) mají pevné priority −2 a −1, jsou nad všemi a práh se jich netýká. Vnořování jen při INESTEN = 1, nejvýš 2 úrovně (synchronní výjimka v obsluze se počítá jako úroveň) a jen přerušení s **menším bitem 7** než vnitřní obsluha (se stejným bitem 7, i s menší hodnotou bitu 6, se čeká na `mret`). Bez INESTEN nepřeruší nic, ani při softwarově povoleném MIE. MIE se při vstupu nemaže na 1. úrovni (INESTEN), na 2. úrovni (poslední) ano. Řetězení („tail-chaining“) a pozdní příchod (manuál 3.6) se nemodelují (jen stav je shodný, ne takty a hodnoty nezálohovaných registrů).
 - **Zdroj nejistoty:** QingKe manuál kap. 3.1, 3.3, 3.6.
 - **Ověření na HW:** `HWCHECK.NEST` (varianty A, B, C v `firmware/calibration2`).
-- **Výsledek ověření:** potvrzeno ve variantách A, B, C (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`) a všechny čtyři případy `firmware/hpe_test` (jeden kus). ITHRESDR jen v jednom případu `hpe_test`.
+- **Výsledek ověření:** potvrzeno ve variantách A, B, C (2026-12-12, dva kusy CH32V003, `docs/MERENI-2026-12-12.md`) a všechny čtyři případy `firmware/hpe_test` (jeden kus). ITHRESDR jen v jednom případu `hpe_test`. **Doplněno a emulátor upraven** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): NMI přijde i s `MIE` = 0 a přeruší každou obsluhu; obsluha výjimky se počítá v `GISR` a `IACTR`; existují jen přerušení 2, 3, 12, 14 a 16 až 38; práh potvrzen maticí 4 × 4 (c1 až c5). Po zápisu `IRER` nebo prahu může obsluha ještě začít (P20 a, přeneseno), po zapnutí `MIE` proběhnou ještě dvě instrukce (časování, neemulováno).
 
 ### A-036: EXTI: příznaky, události a úroveň požadavku
 - **Popis:** TRM kap. 6.4 popisuje blokové schéma a kroky použití; neříká, zda hrana nastaví `INTFR` i při zakázaném přerušení, co dělá `EVENR` s příznakem, jak se chová `SWIEVR` po vymazání příznaku a zda je požadavek do PFIC úrovňový.
@@ -260,7 +260,7 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Rozhodnutí zadavatele:** 2026-12-12 schváleno přenesení měření (Q-025). Dřív, 2026-11-28, potvrzeno, že se má implementovat podle manuálu, ne podle formulace v ZADANI.md §5.10.
 - **Zdroj nejistoty:** QingKe manuál kap. 5, 3.1; ch32fun.h:574–582; TRM 6.4.2.
 - **Ověření na HW:** `HWCHECK.WFE` (`firmware/calibration2`).
-- **Výsledek ověření:** změřeno a emulátor upraven (2026-12-12, dva kusy, `docs/PROGRAMATOR.md`, Q-025, Q-026; `sleep-chip.test.ts`). **Neměřeno:** CH32V00x (hodnoty převzaté), hodiny z HSE s vypnutým HSI, přerušení zakryté prahem `ITHRESDR`, **Standby** změřeno 2026-12-17: 247 µs, parametr `wake.standby` (A-046). **Neemulováno:** událost ztracená 3 takty před WFE s MIE = 0; okno zaseknutí je v emulátoru o 3 takty později než na čipu (proti časovači, který žádost dělá, o 2 takty dřív: `race.*` v `pwr-chip.test.ts`).
+- **Výsledek ověření:** změřeno a emulátor upraven (2026-12-12, dva kusy, `docs/PROGRAMATOR.md`, Q-025, Q-026; `sleep-chip.test.ts`). **Neměřeno:** CH32V00x (hodnoty převzaté), hodiny z HSE s vypnutým HSI, přerušení zakryté prahem `ITHRESDR`, **Standby** změřeno 2026-12-17: 247 µs, parametr `wake.standby` (A-046). **Neemulováno:** událost ztracená 3 takty před WFE s MIE = 0; okno zaseknutí je v emulátoru o 3 takty později než na čipu (proti časovači, který žádost dělá, o 2 takty dřív: `race.*` v `pwr-chip.test.ts`). **Doplněno a emulátor upraven** (2026-12-18, dva kusy CH32V003, `docs/CORE.md`, `firmware/probe_core_a`, `probe_core_b`): událost pro WFE nastaví každý vstup do obsluhy přerušení i výjimky, `mret` ne (c8). Práh: přerušení zakryté prahem `wfi` neprobudí (c5). `wfi` v obsluze probudí jen přerušení, které ji smí přerušit (c9).
 
 ### A-038: Časování vstupu do přerušení a návratu (M6)
 - **Popis:** Manuál latenci přerušení neuvádí; zveřejněné je jen měření pin–pin v `examples/exti_pin_change_isr/README.md` (15–29 taktů při 48 MHz podle HPE, umístění obsluhy a prologu).

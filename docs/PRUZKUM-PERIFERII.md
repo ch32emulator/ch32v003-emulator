@@ -33,7 +33,7 @@ Co čip dělá jinak než TRM, se zapíše jako otázka do `QUESTIONS.md` a emul
 | 5 | RCC, hodiny, SysTick, MCO | A-028, A-031, A-032, A-047 | U2B `CLOCKS`, `SYSTICK`, `CLOCKOUT` | **hotovo** 2026-12-16 (`probe_rcc_a`, `probe_rcc_b`, desky A i B), výsledky na konci oddílu 5 |
 | 6 | FLASH, option bytes | A-025, A-045 | U2B `FLASH_AND`, `OPTIONBYTES` | **hotovo** 2026-12-17 (`probe_flash_a`, `probe_flash_b`, desky A i B), výsledky na konci oddílu 6 |
 | 7 | PWR, standby, AWU, watchdogy | A-046, A-037 | U2B `STANDBY` | **hotovo** 2026-12-17 (`probe_pwr_a`, `probe_pwr_b`, desky A i B), výsledky na konci oddílu 7 |
-| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | soupis schválen 2026-12-18 (P19 až P22 a), měří se |
+| 8 | Jádro, výjimky, ladicí modul, stav po zapnutí | A-018, A-020, A-027, A-030 | U2B `FETCHFAULT`, `DMDATA_RESET`, `DEBUGHOST`, `RESET_STATE` | **změřeno** 2026-12-18 (`probe_core_a`, `probe_core_b`, desky A i B), výsledky na konci oddílu 8; do `f10` zatím nesloučeno |
 | 9 | I2C1, SPI1, USART mezi deskami | A-017, A-039, A-042, A-044 | U3 (propojení drátů) | až budou desky propojené; co nešlo na jedné desce, je v [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md), oddíl „Z průzkumu na jedné desce“ |
 | – | závěrečné měření všech etap na obou deskách | | U3 bod 4–5 | na konec M16 |
 
@@ -1054,7 +1054,7 @@ Ostatní podle rozhodnutí k oddílům 1 až 6: dvě sondy (`probe_pwr_a`: A, B,
 
 ## 8. Jádro, výjimky, ladicí modul a stav po zapnutí: soupis otázek
 
-**Stav: schváleno zadavatelem 2026-12-18 („Ano, všude (a)“: P19 a, P20 a, P21 a, P22 a), měří se.** Sloupec Emulátor popisuje stav před opravou.
+**Stav: schváleno zadavatelem 2026-12-18 („Ano, všude (a)“: P19 a, P20 a, P21 a, P22 a), změřeno týž den, výsledky na konci oddílu.** Sloupec Emulátor popisuje stav před opravou.
 
 Zdroje: manuál QingKe V2 V1.1 kap. 2 (výjimky), 3 (PFIC), 5 (spánek) a 6 (ladění), TRM V1.3 kap. 17 a 18, `packages/core/src/cpu/cpu.ts`, `cpu/csr.ts`, `cpu/decode.ts`, `bus/bus.ts`, `peripherals/pfic.ts`, `debugmod.ts`, `exten.ts`, `machine.ts` (`powerOn`, `resetChip`), předpoklady A-005, A-008, A-018, A-020, A-022, A-027, A-030, A-034, A-035, A-037, `docs/PROGRAMATOR.md`, `ch32fun.h`. Sloupec **Emulátor** vychází ze čtení kódu. Očekávané rozdíly 1 až 6 a 8 jsou na straně emulátoru navíc vyzkoušené krátkým programem (2026-12-17); sonda v něm zatím neběžela.
 
@@ -1173,5 +1173,29 @@ Zdroje: manuál QingKe V2 V1.1 kap. 2 (výjimky), 3 (PFIC), 5 (spánek) a 6 (lad
   - Důvod pro (a): v běžném firmwaru se to nestává (kód se do SRAM kopíruje dávno před spuštěním), a (b) by zasáhlo do nejrychlejší smyčky emulátoru.
 
 Ostatní podle rozhodnutí k oddílům 1 až 7: dvě sondy (`probe_core_a`: A, B, C; `probe_core_b`: D a E), každá na obou deskách, dva běhy, jedna oprava emulátoru za obě. Kde se čip liší od manuálu, řídí se emulátor čipem. Chování CH32V00x se nezmění, dokud ho nikdo nezměří. Na konci zůstane na deskách neškodný firmware.
+
+
+### Výsledky (2026-12-18)
+
+- **Záznamy:** `calibration/2026-12-18/probe-core-a-<UID>.log` (části a1, a2, a3, dva běhy za sebou), `probe-core-b-<UID>.log` (b1, b3, dva běhy), `probe-core-b2-<UID>.log` (studený start: záznam s programátorem a pět zapnutí bez něj), `probe-core-e4-<UID>.log` (pokus o E4, surové výpisy SRAM). Skript `firmware/probe_common/core_bench.sh`. Řádky bez `val.` jsou na obou deskách a ve všech bězích stejné až na tovární data za systémovou flash (`b4.sysend`: UID, kalibrace) a zbytky, které nechá programátor (`start`, `e2.scan`). Option bytes jsou tovární (`probe-core-options.txt`).
+- **Chování čipu** je popsané v [CORE.md](CORE.md) (pravidla pro firmware na začátku), rozpory s manuálem v [QUESTIONS.md](QUESTIONS.md) Q-037, výsledky ověření předpokladů v `ASSUMPTIONS.md` (A-005, A-008, A-011, A-018, A-020, A-022, A-027, A-030, A-033 až A-035, A-037).
+- **A1:** všech 40 896 spuštěných 16bitových kódů (bez skoků, větvení a `c.ebreak`, ty výběrem) i zástupci 32bitových kódů dávají přesně totéž co dekodér emulátoru (18 744 nelegálních, 555 bez účinku).
+- **P19 (a):** s `LKUPEN` = 0 jádro při lockupu stojí (obsluha neběží dokola) a čeká na IWDG; reset vrátil `LKUPEN` na 1. Ostatní bity `EXTEN_CTR` se zapisovaly tak, jak se přečetly (bit 7 `LKUPRST` se tím zápisem jedničky smazal).
+- **P20 (a):** C6 to potvrdilo: po zápisu `IRER`, prahu nebo vypnutí přerušení v SysTicku obsluha ještě začne, až o 2 (PFIC) nebo 3 (SysTick) instrukce později; po `csrc mstatus` nikdy. Emulátor přebral pořadí: přerušení, jehož žádost už byla na cestě, vezme ještě `irq.pend.delay` taktů po zápisu (`Pfic.lingerAfter`). Počty instrukcí a to, že po zapnutí `MIE` proběhnou ještě dvě instrukce, jsou v tabulce „Vrátit se při změně časování“ (`ukoly/U2A-nalezy.md`).
+- **P21 (a):** `minichlink` umí jádro zastavit a rozběhnout bez restartu (`-h`, pak `-kr` a `-e`; ověřeno s `printf_probe`). S měřicím firmwarem ale zastavení čip restartovalo nebo ho nechalo stát a výsledky desek si odporují, **E4 je proto nezměřené** (popis v `PROGRAMATOR.md` a `CORE.md`). `DBGMCU_CR` drží všech 32 bitů a reset ho nemění: emulátor to dělal už dřív, nic se neměnilo. V emulátoru dál stojí celá deska (A-011).
+- **P22 (a):** A4 potvrdilo: instrukce v prvním slově za instrukcí zápisu se provede postaru (`fence`, `fence.i` i skok pomohou). Emulátor provede novou a ohlásí `W-SMC`; v horké smyčce je to jedno odečtení a porovnání u zápisu do SRAM. Rychlost smyčky před opravou a po ní: `docs/BENCHMARKS.md`.
+- **Osm očekávaných rozdílů:** potvrdilo se všech osm. (1) Lockup čip resetuje, ale **bez příznaku v `RSTSCKR`**, jen s `LKUPRST`. (2) NMI přijde s `MIE` = 0 a přeruší i obsluhu výjimky a druhou úroveň. (3) Událost nechá každý vstup do obsluhy, i výjimky. (4) Existují jen přerušení 2, 3, 12, 14 a 16 až 38. (5) Obsluha výjimky je v `GISR` a v `IACTR` (bit 3). (6) Viz P22. (7) `ebreak` vyvolá výjimku 3 i s programátorem; emulátor v profilu `dev` zastaví desku (záměr). (8) Výjimka 1 jen za koncem flash a SRAM a v několika dírách; jinde čip provede, co čte (registry periferií, systémovou flash, option bytes, nulu jako nelegální instrukci).
+- **Co nikdo nečekal:**
+  - `ecall`, `ebreak`, `mret` a `wfi` přehlíží pole `rd` a `rs1`; `mcause` drží jen bit 31 a bity 7:0.
+  - **Reset nemaže `mscratch`, `mepc` a `mcause`.** Po zapnutí v nich jsou zbytky bootloaderu (`mepc` = 0x3FE).
+  - Čtení a zápis za koncem flash a SRAM vyvolají výjimku 5 a 7 (dřív se měřilo jen 0x50000000, kde se čte 0).
+  - Dva kanály VTF se stejným číslem: jádro skočí na **bitový OR obou adres**. VTF má jen dva kanály, 6bitové číslo a adresu v bitech 31:28 a 19:1, funguje i pro NMI.
+  - Rámec HPE se v oblasti 0x2xxxxxxx zrcadlí do SRAM; `EABIEN` ukládá jen 7 registrů; nezarovnaný `sp` vrátí do registrů nesmysly; tail-chaining s HPE nechá druhé obsluze v `a0` hodnotu první.
+  - Za zápisem `SYSRESET` proběhne ještě jedna instrukce. Zápis bajtu nebo půlslova do `DMDATA0/1` se ztratí. Programátor odpovídá za 1,5 až 4,4 ms.
+- **Emulátor** po opravě vypíše všechny části stejně jako čip (`packages/core/test/core-chip.test.ts`) až na vyjmenované řádky, každý s důvodem v testu a v [CORE.md](CORE.md) „Co emulátor nedělá“: časování (`c6.*`, `c7.3`, `c7.4`, `b6.4`, `b6.5`, `d4.*`, `c5.wfi.2`), P22 (`a4.*`), bootloader a tovární data, zbytky na sběrnici, program ladicího modulu, nezarovnaný `sp` u HPE, tail-chaining s HPE a `DBGMCU_CR` od programátoru. Stav čipu verze 12, relace formát 16. CH32V00x se nemění (položka `core.measured` je jen v popisu CH32V003).
+- **Časování CPU** se nepohnulo (`timing/` beze změny).
+- **Nezměřeno a proč:** E4 (viz P21); NMI během lockupu (NMI nejde vyvolat zvenčí); reset přes NRST, option bytes, `LDOTRIM` a bit 15 `EXTEN_CTR` (zakázáno); CH32V00x (není čip). Nic z oddílu nepotřebuje dvě desky, do [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md) proto nic nepřibylo.
+- **Poučení pro další sondy:** (1) Kód testovaný přes harness (registry nastavené na vzor, konec `ecall`) je rychlý a obecný (`probe_common/core.h`), obsluha přerušení uvnitř ale potřebuje správné `gp` a `sp`. (2) Hash bez násobení: jádro V2A nemá `mul` a softwarové násobení zpomalí sondu desetkrát. (3) Dlouhé řádky dělí `print_log` na pokračování `+`, test je musí spojit. (4) Při ladění sondy na čipu se vyplatí oddělit chyby sondy od chování čipu malými kroky: tři ze čtyř prvních „rozdílů“ byly chyby sondy (`gp` v obsluze, přímé čtení adresy s výjimkou, přetečení zásobníku).
+- **Nehody a odchylky od postupu:** viz závěrečná zpráva úkolu (`docs/PREDANI.md`).
 
 ---

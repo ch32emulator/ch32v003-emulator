@@ -304,3 +304,16 @@ Horká smyčka CPU se nezměnila, přibyla jedna podmínka v `Cpu.service` (udá
 | kalibrovaný | 16 bit | 25 MIPS | 24 až 25 MIPS |
 
 Desky s 1 až 20 čipy (`bench:board causal`, jeden běh) dávají stejné počty úseků a časy v mezích šumu.
+
+## M16: jádro podle čipu (2026-12-18)
+
+Do horké smyčky přibylo u zápisu do SRAM jedno odečtení a porovnání: zápis do 12 bajtů za vlastní instrukcí zavolá `Cpu.codeAhead` (varování `W-SMC`, P22 a). Ostatní změny (výjimky sběrnice, kód mimo flash a SRAM, NMI, lockup, PFIC) jsou mimo horkou cestu. `dispatch.bench.ts`, nejlepší z 5 běhů, hned po sobě: strom `1573ef7` (před opravou, kopie z `git archive`) a strom s opravou.
+
+| Model | Forma | Před | Po |
+|---|---|---|---|
+| instrukční | 32 bit | 49 MIPS | 55 MIPS |
+| instrukční | 16 bit | 50 MIPS | 53 MIPS |
+| kalibrovaný | 32 bit | 19 MIPS | 21 MIPS |
+| kalibrovaný | 16 bit | 25 MIPS | 24 MIPS |
+
+Rozdíly jsou v šumu stroje (týž benchmark před opravou při jiné zátěži dal 58, 53, 22 a 24 MIPS); měřitelné zpomalení není.
