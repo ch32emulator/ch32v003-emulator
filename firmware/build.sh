@@ -165,6 +165,16 @@ fi
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_pwr_b ]; then
   for part in "1 400" "2 400" "3 3c0" "4 600"; do set -- $part; EXTRA_CFLAGS="-DPART=$1 -DKEEP_AT=0x20000$2" build_own probe_pwr_b probe_pwr_b "probe_pwr_b$1"; done
 fi
+# probe_core_a: three parts (instructions; exceptions and memory; PFIC), probe_core_b: three (lockup and reset; cold start; debug module), probe_core_e4: one per configuration
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_core_a ]; then
+  for part in "1 780" "2 600" "3 600"; do set -- $part; EXTRA_CFLAGS="-DPART=$1 -DKEEP_AT=0x20000$2" build_own probe_core_a probe_core_a "probe_core_a$1"; done
+fi
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_core_b ]; then
+  for part in "1 600" "2 780" "3 780"; do set -- $part; EXTRA_CFLAGS="-DPART=$1 -DKEEP_AT=0x20000$2" build_own probe_core_b probe_core_b "probe_core_b$1"; done
+fi
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_core_e4 ]; then
+  for cfg in 0 1 2 3 4 5 6 7; do EXTRA_CFLAGS="-DCFG=$cfg" build_own probe_core_e4 probe_core_e4 "probe_core_e4_$cfg"; done
+fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 # j4m6_pins: one source, with and without a conflict on the shared pin 8 of the CH32V003J4M6 (M20)
