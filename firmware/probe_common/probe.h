@@ -26,7 +26,12 @@ static void D(int v) {
 	do { b[n++] = (char)('0' + v % 10); v /= 10; } while (v);
 	while (n) C(b[--n]);
 }
+#ifdef PROBE_MUTE /* a board whose terminal is not read (two-board probes: the one that goes to standby) prints nothing */
+static int mute_;
+static void E(void) { C('\n'); if (!mute_) _write(0, line_, len_); len_ = 0; }
+#else
 static void E(void) { C('\n'); _write(0, line_, len_); len_ = 0; }
+#endif
 
 // ------------------------------------------------------------------------------------------------ pins
 /* digits: the port (A, C, D) and the number of the pin */

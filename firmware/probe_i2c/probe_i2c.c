@@ -435,7 +435,6 @@ static void group_stretched(void) {
 						if (c == 'C') { st = tc && t - tc > 400; tC = t; }
 						else if (c == 'c') { if (st) mm_add(&hs, (int)(t - tC)); st = 0; tc = t; }
 					}
-					if (rep == 0) { char nm2[20] = "A.stretched.x"; nm2[0] = (char)('A' + who); nm2[12] = f ? 'f' : 's'; rec_print(nm2); }
 					i2c_off();
 				} else {
 					/* pull SCL low behind its falling edges 2 to 5 (after START: 1), keep it 20 us, release */
@@ -650,8 +649,6 @@ static void group_berr(void) {
 			Delay_Us(200);
 			st2(); lg(I2->CTLR1); lg(get(SCL_) | get(SDA_) << 1);
 			rec_end();
-			char nm2[16] = "A.arlo.x"; nm2[0] = (char)('A' + who); nm2[7] = (char)('0' + dly);
-			rec_print(nm2);
 		} else {
 			set(SDA_, 1); pin(SDA_, OD_);
 			int t = 0;
@@ -694,7 +691,8 @@ static void group_busy(void) {
 				Delay_Us(700); lg(I2->STAR2); st();
 			}
 			st2();
-			if (kind >= 3) { char nm2[16] = "A.busy.x"; nm2[0] = (char)('A' + who); nm2[7] = (char)('0' + kind); rec_print(nm2); }
+			/* the START asked for during the busy bus: from the last rise of SCL (the STOP of the other master) to its falling SDA */
+			if (kind >= 3) { uint32_t ts = rec_at('S', 0), td = rec_after('d', ts); uint32_t tc = 0; rq_start(); uint32_t t; int k; while ((k = rq_next(&t)) >= 0) if (t < td && rq_code(k, rq_.idx[k] - 1) == 'C') tc = t; lg(td - tc); }
 		} else {
 			i2c_cfg(24, 240, 0, PE_);
 			Delay_Us(100);
@@ -935,7 +933,7 @@ static void group_swrst(void) {
 				Delay_Us(400); st2();
 				rec_end();
 			}
-			char nm2[16] = "A.swrst.x"; nm2[0] = (char)('A' + who); nm2[8] = (char)('0' + kind); rec_print(nm2);
+			if (kind < 2) { char nm2[16] = "A.swrst.x"; nm2[0] = (char)('A' + who); nm2[8] = (char)('0' + kind); rec_print(nm2); }
 		} else if (kind == 2) {
 			Delay_Us(100);
 			bb_on(); Delay_Us(20);

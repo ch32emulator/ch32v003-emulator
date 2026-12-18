@@ -22,7 +22,7 @@
 #define R16(a) (*(volatile uint16_t *)(a))
 
 static int roleA;          /* 1 on board A */
-static int hs_out = PD_(5), hs_in = PD_(6), hs_ph, hs_ok = 1;
+static int hs_out = PD_(5), hs_in = PD_(6), hs_ph, hs_ok = 1, hs_feed; /* hs_feed: the waits feed the IWDG */
 __attribute__((unused)) static void SP(void) { C(' '); }
 __attribute__((unused)) static void HS(uint32_t v) { H(v); C(' '); }
 __attribute__((unused)) static void DS(int v) { D(v); C(' '); }
@@ -38,8 +38,10 @@ static int sync(void) {
 	if (!hs_ok) return 0;
 	hs_ph ^= 1;
 	set(hs_out, hs_ph);
-	for (uint32_t t = 0; get(hs_in) != hs_ph; t++)
+	for (uint32_t t = 0; get(hs_in) != hs_ph; t++) {
+		if (hs_feed) IWDG->CTLR = 0xaaaa;
 		if (t > 60000000u) { hs_ok = 0; S(PROBE_NAME " sync-fail"); E(); return 0; }
+	}
 	return 1;
 }
 /* a short wait that both boards keep apart from the handshake */
@@ -63,7 +65,7 @@ __attribute__((unused)) static void hsi_ratio(void) {
 			TIM2->CTLR1 = TIM_CEN;
 			Delay_Ms(70);
 			TIM2->CTLR1 = 0;
-			set(PD_(5), hs_ph); pin(PD_(5), OUT_);
+			if (hs_out == PD_(5)) { set(PD_(5), hs_ph); pin(PD_(5), OUT_); } else pin(PD_(5), FLOAT_);
 		} else {
 			Delay_Ms(5);
 			DMA1_Channel1->CFGR = 0;
@@ -209,7 +211,11 @@ static void link_start(void) {
 	/* the wires are inputs until a case gives them a role */
 	static const uint8_t w[] = { PC_(1), PC_(2), PC_(5), PC_(6), PC_(7) };
 	for (unsigned i = 0; i < sizeof(w); i++) pin(w[i], FLOAT_);
+#ifdef LINK_HS_PC67 /* the handshake on PC6 (board A drives) and PC7 (board B drives): PD5, PD6 are the USART */
+	hs_pins(roleA ? PC_(6) : PC_(7), roleA ? PC_(7) : PC_(6));
+#else
 	hs_pins(PD_(5), PD_(6));
+#endif
 	S(PROBE_NAME " role "); C(roleA ? 'A' : 'B'); E();
 	Delay_Ms(500);
 	sync();
@@ -218,6 +224,6 @@ static void link_end(void) {
 	sync();
 	hs_release();
 	S(PROBE_NAME ".END"); E();
-	while (1) {}
+	while (1) { if (hs_feed) IWDG->CTLR = 0xaaaa; }
 }
 #endif

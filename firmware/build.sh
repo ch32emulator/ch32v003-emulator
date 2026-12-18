@@ -177,6 +177,15 @@ if [ "$WHAT" = all ] || [ "$WHAT" = probe_core_e4 ]; then
 fi
 # probe_wires: the wiring check of the two boards (docs/PRUZKUM-PERIFERII.md 9, step 0)
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_wires ]; then build_own probe_wires probe_wires; fi
+# the two-board probes (docs/PRUZKUM-PERIFERII.md 9): probe_i2c and probe_spi in two parts, probe_link in parts 1 (USART, ADC trigger), 3 and 5 (standby of
+# board A or B: E4 and E5; E3), 4 (E6, only with the temporary wire 9)
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_i2c ]; then for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_i2c probe_i2c "probe_i2c$part"; done; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_spi ]; then for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_spi probe_spi "probe_spi$part"; done; fi
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_link ]; then
+  EXTRA_CFLAGS=-DPART=1 build_own probe_link probe_link probe_link1
+  EXTRA_CFLAGS=-DPART=4 build_own probe_link probe_link probe_link4
+  for part in 3 5; do for sl in 0 1; do EXTRA_CFLAGS="-DPART=$part -DSLEEPER=$sl" build_own probe_link probe_link "probe_link${part}s$sl"; done; done
+fi
 if [ "$WHAT" = all ] || [ "$WHAT" = printf_probe ]; then build_own printf_probe printf_probe; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = button_input ]; then build_own button_input button_input; fi
 # j4m6_pins: one source, with and without a conflict on the shared pin 8 of the CH32V003J4M6 (M20)
