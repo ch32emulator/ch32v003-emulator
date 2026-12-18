@@ -1,0 +1,25 @@
+# Option bytes and EXTEN_CTR of both boards at the end of the core survey: minichlink -i, the 16 bytes at 0x1FFFF800, EXTEN_CTR (0x40023800) behind a reset; the flash holds firmware/printf_probe (read back and compared)
+## programmer 7DBE8F06035B
+Read protection: disabled
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: e8f1abcd
+R32_ESIG_UNIID2: 5331be73
+0x1ffff800: a5 5a f5 0a ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 
+EXTEN_CTR 40023800: c0 00 00 00 
+# LKUPRST (bit 7) was still set from a lockup during the E4 attempts; the power was switched off and on (minichlink -ktf, 4 s, -k3), then:
+EXTEN_CTR 40023800: 40 00 00 00 
+flash: printf_probe (read back, equal)
+## programmer 69618F06EEFE
+Read protection: disabled
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: db0dabcd
+R32_ESIG_UNIID2: 454dbe73
+0x1ffff800: a5 5a f5 0a ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 
+EXTEN_CTR 40023800: 40 00 00 00 
+flash: printf_probe (read back, equal)
