@@ -450,9 +450,11 @@ export class Adc extends Peripheral32 {
       const slot = group === 0 ? PinSlot.ADC_REGULAR : PinSlot.ADC_INJECTED;
       let level = 0;
       if (sel === SEL_PIN && this.clk) {
-        // AFIO_PCFR1 ADC_ETRGREG_RM (bit 18) and ADC_ETRGINJ_RM (bit 17), PB pin.* (PC2 and PD1 are not measured to the cycle)
+        // AFIO_PCFR1 ADC_ETRGREG_RM (bit 18) and ADC_ETRGINJ_RM (bit 17), PB pin.*. A pin in the analog mode does not trigger (measured from PC2 driven by
+        // another chip: probe_link adc.pc2-analog, docs/PRUZKUM-PERIFERII.md 9 E2); the mode is looked at when the trigger is selected
         const [port, pin] = this.def.pins[group === 0 ? 'ETRGREG' : 'ETRGINJ']![this.afio.mapping(this.def)]!;
-        level = this.watch.watch(slot, this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`));
+        if (this.ctx.ports[port].pinMode(pin) === 'analog') this.watch.watch(slot, null);
+        else level = this.watch.watch(slot, this.ctx.nets.pinNet(this.ctx.index, `P${port}${pin}`));
       } else {
         this.watch.watch(slot, null);
         const s = (group === 0 ? REGULAR_SOURCES : INJECTED_SOURCES)[sel];

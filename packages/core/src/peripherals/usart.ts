@@ -18,7 +18,9 @@
 // samples 6, 7 and 8 and delivers the byte at the end of the stop bit. Events USART_RX_PLAN (look at the next change of the net), USART_RX_DONE (stages of a frame),
 // USART_RX_FLAG (flags that come a little later, the idle line, the break). An event that samples a net waits for its other drivers (`setSyncCheck`).
 //
-// Not emulated (warning `W-USART`): smart card, IrDA, RTS.
+// Not emulated (warning `W-USART`): smart card, IrDA.
+// RTS (CTLR3.RTSE, measured between two boards: docs/USART.md, probe_link `rts`): the pin rises when the data bits of a frame are complete (one bit before
+// RXNE) and falls when RXNE is cleared; after RE and UE it stays high until the receiver looks for a start bit (the first bit boundary).
 import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
@@ -147,6 +149,8 @@ const enum FlagEv {
   SET = 0,
   IDLE = 1,
   BREAK = 2,
+  /** The receiver looks for a start bit from now on: RTS may fall. */
+  RTS = 3,
 }
 
 /** The event kinds of one instance of the USART (USART1, USART2): `params.instance` of the description. */
@@ -232,6 +236,10 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   private held = 0;
   /** A byte was received since the reset (RWU can be set, PB rwu.before); IDLE is allowed (once per byte). */
   private seen = false;
+  /** RTS: the data bits of a frame are complete, RXNE comes at the end of its stop bit. */
+  private rtsWord = false;
+  /** RTS: the receiver was switched on and does not look for a start bit yet. */
+  private rtsWait = false;
   private armed = false;
   /** Idle line: index of the first bit that counts, ticks at which the line was low meanwhile. */
   private idleBit = 0;
@@ -309,7 +317,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   }
 
   /** A pin nobody drives floats without a warning; the idle level of another peripheral on the same pin stays. */
-  private claim(signal: 'TX' | 'CK'): void {
+  private claim(signal: 'TX' | 'CK' | 'RTS'): void {
     const pin = this.pinOf(signal);
     if (pin === undefined) return;
     const port = this.ctx.ports[pin[0]];
@@ -325,7 +333,14 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const idle = (this.ctlr2 & CPOL) !== 0 ? 1 : 0;
     this.put('CK', !ck ? -1 : (this.ctlr1 & TE) === 0 ? 0 : idle ^ this.ckPulse, cycle);
   }
-  private put(signal: 'TX' | 'CK', level: number, cycle: number): void {
+  /** RTS: high while the receiver cannot take a byte (RTSE, UE, RE; measured). */
+  private rtsOut(cycle: number): void {
+    if (this.pinOf('RTS') === undefined) return;
+    const on = this.clk && (this.ctlr3 & RTSE) !== 0 && (this.ctlr1 & (UE | RE)) === (UE | RE);
+    const busy = this.rx === Rx.OFF || this.rtsWord || this.rtsWait || (this.statr & RXNE) !== 0;
+    this.put('RTS', on ? (busy ? 1 : 0) : -1, cycle);
+  }
+  private put(signal: 'TX' | 'CK' | 'RTS', level: number, cycle: number): void {
     const pin = this.pinOf(signal);
     if (pin === undefined) return;
     const port = this.ctx.ports[pin[0]];
@@ -338,8 +353,10 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const cycle = this.accessCycle();
     this.put('TX', -1, cycle);
     this.put('CK', -1, cycle);
+    this.put('RTS', -1, cycle);
     this.remap = remap;
     this.claim('TX');
+    if ((this.ctlr3 & RTSE) !== 0) this.claim('RTS');
     if ((this.ctlr2 & CLKEN) !== 0) this.claim('CK');
     this.output(cycle);
     this.listen(cycle);
@@ -703,6 +720,10 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     if (this.level === 0) this.lowFrom = this.armN;
     this.plan();
     this.planIdle(cycle);
+    // RTS falls when the receiver looks for a start bit (the first bit boundary)
+    this.rtsWait = true;
+    this.ctx.sched.cancel(this.k.rxFlag, FlagEv.RTS);
+    this.ctx.sched.schedule(Math.max(cycle, this.tickTime(this.armN)), this.k.rxFlag, FlagEv.RTS, 0);
   }
   private stopFrame(): void {
     const s = this.ctx.sched;
@@ -881,6 +902,11 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     }
     if ((this.ctlr1 & PCE) !== 0 && this.heard() && this.parityWrong()) this.ctx.sched.schedule(cycle + 1, this.k.rxFlag, FlagEv.SET, PE); // before RXNE (PB when.pe)
     if (this.rxVal === 0 && !this.earlyBreak()) this.planBreak();
+    // RTS rises with the end of the data bits, a bit before RXNE (measured: rts)
+    if (this.heard()) {
+      this.rtsWord = true;
+      this.rtsOut(cycle);
+    }
   }
   private parityWrong(): boolean {
     let ones = (this.ctlr1 & PS) !== 0 ? 1 : 0;
@@ -901,6 +927,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       if (((BIT_OF >>> s) & 1) === 0) flags |= FE;
     }
     if (this.rxNoise) flags |= NE;
+    this.rtsWord = false; // RXNE (or the old byte with ORE) keeps RTS high now
     if (this.heard()) {
       if ((this.statr & RXNE) !== 0) flags = (flags & ~FE) | ORE; // the data register keeps the old byte; no FE (PB overrun.fe)
       else {
@@ -1014,7 +1041,10 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   private onRxFlag(cycle: number, what: number, payload: number): void {
     if (what === FlagEv.SET) this.setFlags(payload, cycle);
     else if (what === FlagEv.IDLE) this.onIdle(cycle);
-    else this.onBreak(payload);
+    else if (what === FlagEv.RTS) {
+      this.rtsWait = false;
+      this.rtsOut(cycle);
+    } else this.onBreak(payload);
   }
   private setFlags(mask: number, cycle: number): void {
     this.statr |= mask;
@@ -1145,6 +1175,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
 
   /** A flag or an enable bit changed: the interrupt is a level; TXE with DMAT and RXNE with DMAR make a request that waits for its channel (PA, PB dma.wait). */
   private update(cycle: number): void {
+    this.rtsOut(cycle);
     const tx = (this.ctlr3 & DMAT) !== 0 && (this.statr & TXE) !== 0 && (this.ctlr1 & (UE | TE)) === (UE | TE); // PA dma.before-te
     const rx = (this.ctlr3 & DMAR) !== 0 && (this.statr & RXNE) !== 0;
     const dma = this.dma;
@@ -1323,7 +1354,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       case 0x14: {
         this.look(cycle);
         this.ctlr3 = v & 0x7ff;
-        if ((v & (SCEN | IREN | RTSE)) !== 0) this.unsupported('smart card, IrDA or RTS');
+        if ((v & (SCEN | IREN)) !== 0) this.unsupported('smart card or IrDA');
+        if ((v & RTSE) !== 0) this.claim('RTS');
         if ((v & CTSE) !== 0 && this.ctsNet() === null) this.unsupported('CTS');
         this.output(cycle);
         this.listen(cycle);
@@ -1485,7 +1517,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.highFrom = this.lowFrom = this.lowTo = NONE;
     this.armN = this.zeroN = this.held = this.idleBit = 0;
     this.rxNext = this.rxVal = 0;
-    this.rxNoise = this.rxLast = this.seen = this.armed = this.brk = this.linOk = this.rxLin = false;
+    this.rxNoise = this.rxLast = this.seen = this.armed = this.brk = this.linOk = this.rxLin = this.rtsWord = this.rtsWait = false;
     this.irqHigh = this.txReq = this.rxReq = false;
     this.put('TX', -1, cycle);
     this.put('CK', -1, cycle);
@@ -1539,6 +1571,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.rxLast = a.bool('rxLast', this.rxLast);
     this.held = a.num('held', this.held);
     this.seen = a.bool('seen', this.seen);
+    this.rtsWord = a.bool('rtsWord', this.rtsWord);
+    this.rtsWait = a.bool('rtsWait', this.rtsWait);
     this.armed = a.bool('armed', this.armed);
     this.idleBit = a.num('idleBit', this.idleBit);
     this.lowFrom = a.num('lowFrom', this.lowFrom);

@@ -119,6 +119,11 @@ export class Dma extends Peripheral32 {
     this.arm();
   }
 
+  /** Transfers left on channel `ch` (0…6) while it is enabled, else 0 (I2C1 CTLR2.LAST looks at it). */
+  remaining(ch: number): number {
+    return (this.cfgr[ch]! & EN) !== 0 ? this.curN[ch]! : 0;
+  }
+
   /** The level request of a peripheral may have risen (a flag was set, an enable bit written). */
   poke(): void {
     this.arm();

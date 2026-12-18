@@ -15,6 +15,26 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-038: I2C1, SPI1 a USART1 mezi dvěma čipy se chovají jinak, než říká TRM
+- **Stav:** zodpovězená měřením 2026-12-18 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí); body 12 až 14 otevřené
+- **Kontext:** sondy `firmware/probe_i2c`, `probe_spi` a `probe_link` na dvou propojených deskách (oddíl 9 `PRUZKUM-PERIFERII.md`), obě desky, dva běhy, shodné výsledky. Rozpory s TRM V1.3 kap. 12 až 14 (podrobnosti `docs/I2C.md`, `docs/SPI.md`, `docs/USART.md`):
+  1. I2C: vysoká fáze SCL se počítá od okamžiku, kdy master SCL vidí vysoko (`T_high` + 1); START, opakovaný START a STOP se řídí `T_low` (TRM časy neuvádí).
+  2. I2C: `FREQ` určuje jen dobu držení dat (`floor(FREQ/4)` + 5 taktů), funguje i nad 36 MHz (TRM: 2 až 36). `CCR` = 0 je 4096; vysoká fáze 1 takt master zastaví.
+  3. I2C: `BUSY` se při `PE` = 0 nemění a při `PE` = 1 sleduje sběrnici i bez vlastní adresy (TRM: „i při `PE` = 0“).
+  4. I2C: `PE` = 0 příznaky nemaže a linky neuvolní (TRM: maže); přenos po `PE` = 1 pokračuje.
+  5. I2C: `ADDR` nejde smazat zápisem 0 (TRM ho vede jako RW0); `CTLR1` drží bit 4, ne bity 1 až 3; na 0x20 není registr `RTR` (TRM 13.3 ho jmenuje).
+  6. I2C: žádný vstupní filtr (TRM kreslí „noise filter“): puls 1 taktu je hrana.
+  7. I2C: slave vysílač s bitem `PEC` pošle jiný bajt než PEC (0xBF místo 0x94).
+  8. SPI: `LSBFIRST` (bit 7 `CTLR1`) funguje a drží se (TRM: vyhrazený, „jen MSB první“).
+  9. SPI: SCK budí master už s `MSTR` bez `SPE`; MOSI je v klidu 1; RXONLY a jednovodičový příjem mastera hodiny generují stále; jednovodičový příjem nemá `BSY`.
+  10. SPI: zápis `CTLR1` při `MODF` nenastaví `SPE` ani `MSTR`.
+  11. USART: synchronní příjem bez `LBCL` nedokončí bajt; vzorkuje hranami CK; stop bit nekontroluje.
+  12. **Otevřené, emulátor nemění:** SPI s DMA na obou stranách v obou směrech zdvojuje a vynechává bajty (na čipu i v emulátoru, ale jinak); slave bez zapsaných dat posílá zbytek posuvného registru, který přežije reset periferie.
+  13. **Otevřené, emulátor nemění:** synchronní příjem USART (bod 11) emulátor nedělá; vyžadoval by přijímač vázaný na hodiny vysílače.
+  14. **Otevřené:** CSS při SYSCLK z PLL z HSE (E6): ze 10 výpadků HSE se čip jednou zasekl až do resetu od IWDG; jinak přepne na HSI s NMI jako v TRM. Emulátor dělá vždy to druhé.
+- **Doporučení:** emulátor se řídí čipem (body 1 až 10 přeneseny, CH32V003; CH32V00x beze změny tam, kde se chování liší podle `variant`); body 12 až 14 zůstávají popsané v dokumentaci a v testu jako povolené rozdíly. Bod 13 by šel opravit samostatně, chce-li ho zadavatel.
+- **Blokuje:** nic.
+
 ### Q-037: Jádro, výjimky, PFIC a ladicí modul se na čipu chovají jinak, než říká manuál QingKe V2
 - **Stav:** zodpovězená měřením 2026-12-18 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí)
 - **Kontext:** sondy `firmware/probe_core_a` a `probe_core_b`, desky A i B, shodné výsledky. Rozpory s manuálem QingKe V2 V1.1 a TRM V1.3 kap. 17 (podrobnosti `docs/CORE.md`):

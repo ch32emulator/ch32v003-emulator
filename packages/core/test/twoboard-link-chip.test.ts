@@ -1,0 +1,22 @@
+// M16, docs/PRUZKUM-PERIFERII.md 9 groups D and E, A-017, A-039: USART1 between two chips and the ADC trigger from PC2 (part 1) against the two wired boards
+// (calibration/2026-12-18/probe-link-<UID>.log). See twoboard-i2c-chip.test.ts.
+import { describe, it } from 'vitest';
+import { type Allowed, UID, cases, chipRuns, compare, runTwo } from './helpers/twoboard';
+
+const ALLOWED: Array<[RegExp, Allowed]> = [
+  [/^hsi$/, { why: 'the real clocks of the boards drift with the temperature; the emulator has a fixed ratio', rule: 'near:3000' }],
+  [/\.rate\.(55|00)$/, { why: 'the limits of the tolerance move by 1 or 2 steps of BRR from run to run on the chip', rule: 'any' }],
+  [/\.rts$/, { why: 'the polling loop sees RTS and RXNE every 40 to 50 cycles', rule: 'near:60' }],
+  [/\.sync\./, { why: 'the synchronous reception of the USART is not emulated (Q-038 point 13)', rule: 'any' }],
+  [/\.adc\.pd3$/, { why: 'one cycle between the own pin and STRT (the trigger from PC2 of the other board matches)', rule: 'near:1' }],
+];
+
+describe('firmware/probe_link part 1 on two chips against the boards', () => {
+  it('both chips print what their boards printed, except the lines listed with their reason', { timeout: 3_600_000 }, () => {
+    const r = runTwo('probe_link1.elf', 'LINKPROBE');
+    for (const side of ['A', 'B'] as const) compare(cases(r[side], 'LINKPROBE'), chipRuns(`probe-link-${UID[side]}.log`, 'LINKPROBE'), ALLOWED, side);
+  });
+});
+
+// Part 4 (E6, CSS with SYSCLK from the HSE of board B fed by the MCO of board A over wire 9) is not run here: the emulator has no HSE fed by a pin (its HSE
+// is an oscillator of the chip; a failure is the input `failHse`, rcc tests). The capture stays as the reference: probe-link-e6-<UID>.log.

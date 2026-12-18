@@ -8,16 +8,24 @@
 // board makes it high). Communication is exact at the level of the pins (§6.4): what the peripheral sees are the levels of the nets.
 //
 //  - MASTER: a clock generator driven by events of its own (`I2C1_RUN`): SCL low for T_low, released for T_high (CKCFGR, TRM 13.11.8;
-//    the periods follow the STM32F1: Sm T_low = T_high = CCR, Fm DUTY=0 T_low = 2·CCR, T_high = CCR, DUTY=1 T_low = 16·CCR, T_high = 9·CCR
-//    cycles of PCLK1 = HCLK). SDA changes right after the falling edge of SCL and is sampled at the rising edge (a read of the net, §6.4
-//    pravidlo 1). A released SCL that stays low is stretched by a slave: the high period starts a synchronizer delay after it rises.
+//    Sm T_low = T_high = CCR, Fm DUTY=0 T_low = 2·CCR, T_high = CCR, DUTY=1 T_low = 16·CCR, T_high = 9·CCR cycles of PCLK1 = HCLK; CCR 0
+//    counts as 4096). Measured on the CH32V003 (docs/I2C.md, `firmware/probe_i2c`, calibration/2026-12-18/probe-i2c-*.log, Q-038): the
+//    high period is T_high + 1 cycles from the moment SCL is seen high (a slow rise or a stretching slave make the period longer); SDA
+//    changes floor(FREQ/4) + 5 cycles after the falling edge of SCL (`hold`); START: SDA falls T_low after the write of START, SCL T_low + 3
+//    after SDA; repeated START and STOP: SCL released T_low (STOP: T_low + 3 behind SDA pulled low) after the write, SDA falls (rises)
+//    T_low + 1 after SCL is seen high; a START behind a STOP: T_low + 3 after SDA rose. A high period of 1 cycle (Sm CCR 1, Fm CCR 1 with
+//    DUTY 0) stops the master behind the START (measured: no clock follows). SDA is sampled when SCL is seen high (a read of the net, §6.4
+//    pravidlo 1).
 //  - SLAVE and BUS MONITOR: a receiver that looks at the history of SDA and SCL (§6.4 pravidlo 4, like USART RX): START / STOP, the bits at
 //    the rising edges of SCL, the address comparison. What the CPU can see of it (flags, the data register) and what the slave drives (ACK,
 //    data bits, stretching of SCL) happens in events `I2C1_ACT` a synchronizer delay after the edge: deterministic times that do not
 //    depend on when the history was looked at.
 //
-// The bus monitor runs when the peripheral can be addressed (an own address, a second address or ENGC) or when the master waits for a
-// stretched SCL. A master that cannot be addressed derives BUSY from its own START / STOP (A-042: no other master is watched then).
+// The bus monitor runs whenever PE = 1 (measured: BUSY follows a master of another chip also without an own address, and a START asked for
+// while the bus is busy waits for its STOP), and keeps running when PE is cleared in a transfer: PE = 0 does not stop the chip, the lines
+// and the flags stay as they are (measured) and a stretched SCL is released only after PE = 1 again; STAR2 reads BUSY 0 while PE = 0.
+// PEC (CRC-8 0x07 over the address and the data), POS and LAST (NACK of the last byte read by the DMA) as measured; a slave transmitter
+// sends the PEC of the model, the chip sends a wrong one (Q-038).
 import { BusStatus } from '../bus/bus';
 import type { Bus } from '../bus/bus';
 import { Peripheral32 } from '../bus/peripheral';
@@ -78,10 +86,13 @@ const FS = 1 << 15;
 
 
 /**
- * Cycles of PCLK1 between an edge on SDA / SCL and the reaction of the peripheral to it (input filter and synchronizer; A-042). The
- * lookahead of the bus monitor is a lower bound of it at the fastest clock.
+ * Cycles of PCLK1 between an edge on SDA / SCL and the reaction of the peripheral to it that changes no line (flags; A-042). What a slave
+ * drives on SDA comes `hold` cycles after the falling edge of SCL (measured). The lookahead of the bus monitor is a lower bound at the
+ * fastest clock.
  */
 const SYNC_CYCLES = 3;
+/** Cycles from the clearing access (ADDR, DATAR) to the release of a stretched SCL: floor(4·FREQ/3) + 8 (measured: FREQ 8, 24, 48). */
+const releaseCycles = (freq: number): number => Math.floor((4 * freq) / 3) + 8;
 const MAX_HCLK_HZ = 50_000_000;
 const LOOKAHEAD_NS = Math.floor((2 * 1e9) / MAX_HCLK_HZ);
 
@@ -108,8 +119,10 @@ const enum M {
   STOP_SDA = 9,
   /** START requested while the bus is busy: wait for a STOP. */
   WAIT_BUS = 10,
-  /** START after a STOP or after a busy bus became free: pull SDA low (an event: pins never change in the future of the chip). */
+  /** START: pull SDA low (an event: pins never change in the future of the chip); SCL follows T_low + 3 later. */
   START_SDA = 11,
+  /** STOP: SDA was pulled low, release SCL next. */
+  STOP_SDA_LOW = 12,
 }
 /** What the high period that a WAIT_SCL ends belongs to. */
 const enum W {
@@ -131,6 +144,12 @@ const enum A {
   MASTER_SCL_HIGH = 9,
   BUS_FREE = 10,
   START_DET = 11,
+  /** The master drives SDA (arg 1: low, 0: release) `hold` cycles after the falling edge of SCL. */
+  MSDA = 12,
+  /** A stretched SCL of the slave is released (the delay behind the clearing access). */
+  RELEASE = 13,
+  /** BUSY by a low line without a START. */
+  BUSY_SET = 14,
 }
 
 /** Slave states. */
@@ -141,6 +160,13 @@ const enum S {
   RX = 3,
   TX = 4,
   IGNORE = 5,
+}
+
+/** One byte into the PEC: CRC-8 with the polynomial x^8 + x^2 + x + 1 (TRM 13.10; measured: STAR2.PEC of probe_i2c `pec.*`). */
+function crc8(c: number, v: number): number {
+  c ^= v & 0xff;
+  for (let i = 0; i < 8; i++) c = (c & 0x80) !== 0 ? ((c << 1) ^ 7) & 0xff : (c << 1) & 0xff;
+  return c;
 }
 
 export class I2c extends Peripheral32 implements SensitiveSource {
@@ -177,6 +203,26 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   private mRxByte = 0;
   /** 10-bit address mode: the header with R/W = 1 after a repeated START gives ADDR directly (TRM 13.3). */
   private m10Done = false;
+  /** The byte being sent is the PEC (CTLR1.PEC, master transmitter). */
+  private mPec = false;
+  /** POS: the ACK bit as it was at the acknowledge before (it decides the next byte). */
+  private ackLatch = 0;
+  /** The master receiver sent a NACK: no further byte. */
+  private mNacked = false;
+  /** Board time of the byte the master clocks (from its start to its end, −1: none / not ended): a START of another master inside it is a bus error. */
+  private mByteFromNs = -1;
+  private mByteToNs = -1;
+  /** CRC-8 (x^8 + x^2 + x + 1) of the bytes of the transfer since the START (STAR2.PEC, TRM 13.10). */
+  private pec = 0;
+  /** A release of a stretched SCL that waits for PE = 1. */
+  private pendingRelease = false;
+  /** The lazy monitor became an eager one at this board time: older edges change its state, but nothing reacts to them. */
+  private eagerFromNs = 0;
+  private wasEager = false;
+  /** The slave was addressed in this transfer (until STOP or a NACK): STOPF follows a STOP (measured). */
+  private sAddressedTxn = false;
+  /** A (repeated) START came while the slave was addressed: a STOP after another address is a bus error (measured: sample.hold-fall). */
+  private sRestarted = false;
 
   // bus monitor and slave
   /** 0 off, 1 on. */
@@ -299,28 +345,49 @@ export class I2c extends Peripheral32 implements SensitiveSource {
 
   // ---------------------------------------------------------------- timing
 
+  /** The CH32V003, whose I2C1 is measured (docs/I2C.md); the CH32V00x keeps the model of before (not measured). */
+  private get measured(): boolean {
+    return !this.afio.v00x;
+  }
+
   private clockCycles(): { low: number; high: number } {
     let ccr = this.ckcfgr & CCR_MASK;
-    if ((this.ckcfgr & FS) === 0) {
-      if (ccr < 4) {
-        this.ctx.warn('W-I2C', `I2C1: CKCFGR.CCR = ${ccr} is below the minimum 4 of standard mode: 4 is used`);
-        ccr = 4;
-      }
-      return { low: ccr, high: ccr };
-    }
-    if (ccr < 1) {
+    if (this.measured) ccr = ccr || 4096; // CCR 0 counts as 4096 (measured in fast mode; standard mode by analogy, A-042)
+    else if ((this.ckcfgr & FS) === 0 && ccr < 4) {
+      this.ctx.warn('W-I2C', `I2C1: CKCFGR.CCR = ${ccr} is below the minimum 4 of standard mode: 4 is used`);
+      ccr = 4;
+    } else if (ccr < 1) {
       this.ctx.warn('W-I2C', 'I2C1: CKCFGR.CCR = 0 in fast mode: 1 is used');
       ccr = 1;
     }
+    if ((this.ckcfgr & FS) === 0) return { low: ccr, high: ccr };
     return (this.ckcfgr & DUTY) !== 0 ? { low: 16 * ccr, high: 9 * ccr } : { low: 2 * ccr, high: ccr };
+  }
+  /** Measured offsets of the master (docs/I2C.md): 0 on the CH32V00x, whose master keeps the model of before. */
+  private get mOff(): { start: number; hold3: number; high1: number; setup: number; stop1: number } {
+    const { low, high } = this.clockCycles();
+    return this.measured ? { start: low, hold3: low + 3, high1: high + 1, setup: low + 1, stop1: 1 } : { start: 0, hold3: high, high1: high, setup: high, stop1: 0 };
+  }
+
+  /** A high period of 1 cycle: the master stops behind the START (measured with Sm CCR 1 and Fm CCR 1, DUTY 0). */
+  private clockStuck(): boolean {
+    if (!this.measured || this.clockCycles().high > 1) return false;
+    this.ctx.warn('W-I2C', 'I2C1: CKCFGR gives a high period of 1 cycle: the master stops behind the START (measured on the CH32V003)');
+    return true;
+  }
+
+  /** Cycles from a falling edge of SCL to the change of SDA: floor(FREQ/4) + 5 (measured, FREQ 2 to 48). */
+  private hold(): number {
+    return this.measured ? ((this.ctlr2 & 0x3f) >>> 2) + 5 : 0;
+  }
+
+  /** SDA of the master: pulled low or released `hold` cycles after the falling edge of SCL at cycle `f`. */
+  private sdaAt(f: number, low: boolean): void {
+    this.ctx.sched.schedule(f + this.hold(), EventKind.I2C1_ACT, 0, A.MSDA | ((low ? 1 : 0) << 4));
   }
 
   private enabled(): boolean {
     return (this.ctlr1 & PE) !== 0;
-  }
-
-  private unsupported(what: string): void {
-    this.ctx.warn('W-I2C', `I2C1: ${what} is not emulated`);
   }
 
   private schedMaster(cycle: number, phase: number): void {
@@ -336,40 +403,51 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     if (!this.enabled()) return;
     const now = this.nowCycle();
     if (this.mPhase === M.IDLE) {
-      this.advanceToNow();
+      this.advanceBusy();
       if (this.dOn === 1 && this.busy) {
         this.mPhase = M.WAIT_BUS; // another master holds the bus: START after its STOP
         return;
       }
-      this.beginStart(now);
+      this.schedMaster(now + this.mOff.start, M.START_SDA); // measured: SDA falls T_low after the write
+      this.rearm();
     } else if (this.mPhase === M.HOLD) {
+      if (this.stuck) return;
       this.beginRepeatedStart(now);
     }
     // (during a byte: the START is generated after it, `byteDone`)
   }
 
+  /** The START condition: SDA falls now, SCL T_low + 3 cycles later (measured). */
   private beginStart(cycle: number): void {
     const t = this.ctx.time.timeOf(cycle);
+    this.mNacked = false;
     this.line(1, true, t); // SDA falls while SCL is high: START
     this.star2 |= MSL | BUSY;
     this.mByte = 0;
-    this.schedMaster(cycle + this.clockCycles().high, M.START_SCL);
+    this.pec = 0;
+    this.schedMaster(cycle + this.mOff.hold3, M.START_SCL);
   }
 
   private beginRepeatedStart(cycle: number): void {
-    // SCL is low: release SDA, then SCL; SDA falls in the high period
+    // SCL is low: release SDA, then SCL T_low later; SDA falls T_low + 1 after SCL is seen high
     this.line(1, false, this.ctx.time.timeOf(cycle));
     this.schedMaster(cycle + this.clockCycles().low, M.RS_RISE);
   }
 
   private beginStop(cycle: number): void {
-    // SCL is low: SDA low, release SCL, release SDA in the high period (STOP)
-    this.line(1, true, this.ctx.time.timeOf(cycle));
-    this.schedMaster(cycle + this.clockCycles().low, M.STOP_RISE);
+    // SCL is low: SDA low one cycle after the write, SCL released T_low + 3 later, SDA released T_low + 1 after SCL is seen high (measured)
+    if (this.mOff.stop1 === 0) this.onMaster(cycle, M.STOP_SDA_LOW);
+    else this.schedMaster(cycle + 1, M.STOP_SDA_LOW);
   }
+
+  /** The master stopped behind the START (a high period of 1 cycle). */
+  private stuck = false;
 
   /** Start the transfer of `byte` at cycle `f` (SCL is low). */
   private beginByte(f: number, byte: number, tx: boolean, what: number): void {
+    if (this.stuck) return;
+    this.mByteFromNs = this.ctx.time.timeOf(f);
+    this.mByteToNs = -1;
     this.mByte = byte & 0xff;
     this.mTx = tx;
     this.mWhat = what;
@@ -379,15 +457,30 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.schedMaster(f + this.clockCycles().low, M.RISE);
   }
 
-  /** The level of SDA for bit `mBit` of the current byte, right after the falling edge of SCL. */
+  /** The level of SDA for bit `mBit` of the current byte, `hold` cycles after the falling edge of SCL at cycle `f`. */
   private driveBit(f: number): void {
-    const t = this.ctx.time.timeOf(f);
     if (this.mBit < 8) {
-      this.line(1, this.mTx ? ((this.mByte >>> (7 - this.mBit)) & 1) === 0 : false, t);
+      this.sdaAt(f, this.mTx ? ((this.mByte >>> (7 - this.mBit)) & 1) === 0 : false);
     } else {
-      // acknowledge position: a transmitter releases SDA, a receiver drives ACK (CTLR1.ACK) or NACK
-      this.line(1, !this.mTx && (this.ctlr1 & ACK) !== 0, t);
+      // acknowledge position: a transmitter releases SDA, a receiver drives ACK or NACK; the acknowledge of the address latches ACK for POS
+      if (this.mTx) this.ackLatch = (this.ctlr1 & ACK) !== 0 ? 1 : 0;
+      this.sdaAt(f, !this.mTx && this.receiverAck());
     }
+  }
+
+  /**
+   * The acknowledge of the byte the master receives now: CTLR1.ACK, with POS the value it had at the acknowledge before (TRM 13.11.1);
+   * NACK with LAST when the DMA has this byte left as its last transfer, and for a PEC byte when PEC was asked for (TRM 13.10).
+   */
+  private receiverAck(): boolean {
+    const now = (this.ctlr1 & ACK) !== 0 ? 1 : 0;
+    let ack = (this.ctlr1 & POS) !== 0 ? this.ackLatch : now;
+    this.ackLatch = now;
+    if ((this.ctlr2 & (DMAEN | LAST)) === (DMAEN | LAST) && this.dma !== null && this.dma.remaining((this.def.dma['RX'] ?? 0) - 1) === 1) ack = 0;
+    // a STOP or START asked for makes this the last byte: NACK (measured: dma.read)
+    if (this.measured && (this.ctlr1 & (STOP | START)) !== 0) ack = 0;
+    this.mNacked = this.measured && ack === 0;
+    return ack === 1;
   }
 
   private onMaster(cycle: number, phase: number): void {
@@ -399,11 +492,16 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         return;
       case M.START_SCL:
         this.line(0, true, t);
-        this.ctlr1 &= ~START;
+        this.ctlr1 &= ~(START | PEC);
         this.star1 &= ~(TXE | BTF); // cleared by a start condition (TRM 13.11.6)
         this.txFull = false;
         this.mPhase = M.HOLD;
+        this.stuck = this.clockStuck();
         this.setFlags1(SB);
+        return;
+      case M.STOP_SDA_LOW:
+        this.line(1, true, t);
+        this.schedMaster(cycle + (this.measured ? this.clockCycles().low + 3 : this.clockCycles().low), M.STOP_RISE);
         return;
       case M.RISE:
       case M.RS_RISE:
@@ -432,11 +530,12 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         return;
       case M.RS_SDA:
         this.line(1, true, t); // repeated START
-        this.schedMaster(cycle + this.clockCycles().high, M.START_SCL);
+        this.pec = 0;
+        this.schedMaster(cycle + this.mOff.hold3, M.START_SCL);
         return;
       case M.STOP_SDA:
         this.line(1, false, t); // STOP
-        this.ctlr1 &= ~STOP;
+        this.ctlr1 &= ~(STOP | PEC);
         this.mPhase = M.IDLE;
         this.m10Done = false;
         this.star2 &= ~(MSL | TRA);
@@ -444,8 +543,8 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         this.star1 &= ~(TXE | BTF);
         this.updateIrq();
         this.rearm(t);
-        // a START requested meanwhile follows after the bus free time
-        if ((this.ctlr1 & START) !== 0) this.schedMaster(cycle + this.clockCycles().high, M.START_SDA);
+        // a START requested meanwhile follows T_low + 3 after SDA rose (measured)
+        if ((this.ctlr1 & START) !== 0) this.schedMaster(cycle + (this.measured ? this.clockCycles().low + 3 : this.clockCycles().high), M.START_SDA);
         return;
       default:
         return;
@@ -453,22 +552,25 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   }
 
   /** SCL is high from cycle `h` on: sample SDA, plan the end of the high period. */
-  private highPeriod(h: number, w: number): void {
+  /** `now`: the cycle of the event that calls (the high period may have begun a synchronizer delay before it). */
+  private highPeriod(h: number, w: number, now = h): void {
     const ctx = this.ctx;
-    const hi = this.clockCycles().high;
+    const hi = this.mOff.high1;
     if (w === W.RS) {
-      this.schedMaster(h + hi, M.RS_SDA);
+      this.schedMaster(Math.max(h + this.mOff.setup, now), M.RS_SDA);
       return;
     }
     if (w === W.STOP) {
-      this.schedMaster(h + hi, M.STOP_SDA);
+      this.schedMaster(Math.max(h + this.mOff.setup, now), M.STOP_SDA);
       return;
     }
     const sda = this.levelNow(1, ctx.time.timeOf(h));
     if (this.mBit < 8) {
       if (this.mTx) {
         const sent = (this.mByte >>> (7 - this.mBit)) & 1;
-        if (sent === 1 && sda === 0) {
+        const [sp, si] = this.pinOf(1);
+        // arbitration is lost only while the own SDA is released (a change still `hold` cycles away does not count)
+        if (sent === 1 && sda === 0 && this.ctx.ports[sp].afLevelOf(si, AfSource.I2C) !== 0) {
           this.arbitrationLost(h);
           return;
         }
@@ -477,8 +579,9 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       }
     } else {
       this.mAck = sda === 0 ? 1 : 0;
+      if ((this.ctlr1 & ENPEC) !== 0) this.pec = crc8(this.pec, this.mTx ? this.mByte : this.mRxByte);
     }
-    this.schedMaster(h + hi, M.FALL);
+    this.schedMaster(Math.max(h + hi, now), M.FALL);
   }
 
   private arbitrationLost(h: number): void {
@@ -499,6 +602,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
 
   /** The 9th clock of a byte ended (SCL is low again at cycle `f`). */
   private byteDone(f: number): void {
+    this.mByteToNs = this.ctx.time.timeOf(f);
     const acked = this.mAck === 1;
     if (this.mTx) {
       // the transmitter released SDA for the acknowledge; it stays released while SCL is held
@@ -532,7 +636,16 @@ export class I2c extends Peripheral32 implements SensitiveSource {
           break;
       }
       // a data byte was sent and acknowledged
+      if (this.mPec) {
+        this.mPec = false;
+        this.ctlr1 &= ~PEC; // cleared when the PEC was sent (TRM 13.11.1)
+      }
       if (this.pendingStopOrStart(f, false)) return;
+      if (!this.txFull && (this.ctlr1 & (ENPEC | PEC)) === (ENPEC | PEC)) {
+        this.mPec = true;
+        this.beginByte(f, this.pec, true, 0);
+        return;
+      }
       if (this.txFull) {
         const b = this.txDr;
         this.txFull = false;
@@ -544,7 +657,11 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       this.setFlags1(TXE | BTF);
       return;
     }
-    // receiver: the byte goes to DATAR, or waits in the shift register (BTF, SCL held)
+    // receiver: the byte goes to DATAR, or waits in the shift register (BTF, SCL held); a PEC byte asked for is compared (TRM 13.10)
+    if ((this.ctlr1 & (ENPEC | PEC)) === (ENPEC | PEC)) {
+      if (this.pec !== 0) this.star1 |= PECERR;
+      this.ctlr1 &= ~PEC;
+    }
     if ((this.star1 & RXNE) === 0) {
       this.rxDr = this.mRxByte;
       this.setFlags1(RXNE);
@@ -555,6 +672,10 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       return;
     }
     if (this.pendingStopOrStart(f, false)) return;
+    if (this.mNacked) {
+      this.mPhase = M.HOLD; // a NACKed byte ends the reception: SCL stays low until STOP or START (measured)
+      return;
+    }
     this.beginByte(f, 0xff, false, 0);
   }
 
@@ -574,7 +695,14 @@ export class I2c extends Peripheral32 implements SensitiveSource {
 
   /** The software released a held SCL (ADDR or BTF cleared, data written): the master goes on. */
   private masterResume(): void {
-    if (this.mPhase !== M.HOLD || (this.star2 & MSL) === 0) return;
+    // the byte waiting in the shift register (BTF) goes to DATAR as soon as DATAR is free, also behind a STOP (measured: txn.read2-pos, read3)
+    if (this.mRxPending && (this.star1 & RXNE) === 0) {
+      this.mRxPending = false;
+      this.rxDr = this.mRxByte;
+      this.star1 &= ~BTF;
+      this.setFlags1(RXNE);
+    }
+    if (this.mPhase !== M.HOLD || (this.star2 & MSL) === 0 || this.stuck) return;
     const now = this.nowCycle();
     if ((this.star1 & (SB | ADDR | ADD10)) !== 0) return; // still waiting for the clearing sequence
     if ((this.ctlr1 & STOP) !== 0) return this.beginStop(now);
@@ -589,15 +717,8 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       this.beginByte(now, b, true, 0);
       return;
     }
-    // receiver
-    if (this.mRxPending) {
-      if ((this.star1 & RXNE) !== 0) return;
-      this.mRxPending = false;
-      this.rxDr = this.mRxByte;
-      this.star1 &= ~BTF;
-      this.setFlags1(RXNE);
-      if ((this.ctlr1 & STOP) !== 0) return this.beginStop(now);
-    }
+    // receiver: after a NACK it waits for STOP or START (measured: txn.read2, dma.read-last)
+    if (this.mRxPending || this.mNacked) return;
     this.beginByte(now, 0xff, false, 0);
   }
 
@@ -627,6 +748,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       this.ctx.warn('W-I2C', 'I2C1: DATAR written while the interface does not transmit: the byte waits in the data register');
     }
     this.txDr = b;
+    if (this.measured) this.rxDr = b; // DATAR reads what was written last (measured: regs.ones)
     this.txFull = true;
     this.star1 &= ~TXE;
     if ((this.star1 & BTF) !== 0) this.star1 &= ~BTF;
@@ -644,7 +766,13 @@ export class I2c extends Peripheral32 implements SensitiveSource {
 
   /** The bus monitor runs when the peripheral is enabled and can be addressed, or the master waits for a stretched SCL. */
   private monitorWanted(): boolean {
-    return this.enabled() && (this.addressable() || this.mPhase === M.WAIT_SCL || this.mPhase === M.WAIT_BUS);
+    if (!this.measured) return this.enabled() && (this.addressable() || this.mPhase === M.WAIT_SCL || this.mPhase === M.WAIT_BUS);
+    return this.enabled() || this.frozen();
+  }
+
+  /** PE was cleared in a transfer: the chip goes on watching the bus and keeps its state (measured). */
+  private frozen(): boolean {
+    return this.dOn === 1 && (this.mPhase !== M.IDLE || (this.sState !== S.IDLE && this.sState !== S.IGNORE) || this.sStretch);
   }
 
   /** Start / stop the bus monitor after a change of the configuration or of the master (at board time `atNs`, default: the current access). */
@@ -670,6 +798,13 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       }
       return;
     }
+    const eager = this.eager();
+    if (this.dOn === 1 && eager && !this.wasEager) {
+      // a lazy monitor becomes an eager one: the horizon must take the lines into account, and the history before now is only looked at
+      this.eagerFromNs = atNs ?? ctx.keyTimeNs();
+      ctx.endSlice();
+    }
+    this.wasEager = eager;
     if (this.dOn === 0) {
       const t = atNs ?? ctx.keyTimeNs();
       this.dOn = 1;
@@ -685,6 +820,10 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   }
 
   private advanceToNow(): void {
+    if (this.dOn === 1 && this.eager()) this.advance(this.ctx.keyTimeNs());
+  }
+  /** BUSY of a lazy monitor: the history up to now (STAR2, START). */
+  private advanceBusy(): void {
     if (this.dOn === 1) this.advance(this.ctx.keyTimeNs());
   }
 
@@ -699,10 +838,20 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     return Math.min(ctx.nets.nextChange(this.netOf(0), this.scanNs), ctx.nets.nextChange(this.netOf(1), this.scanNs));
   }
 
+  /**
+   * Does anything react to the bus by itself (a slave, a master waiting for SCL or for a free bus, a frozen transfer)? Otherwise the
+   * monitor only keeps BUSY for the reads of STAR2 and for a START (they look at the history then): it is lazy, without events and without
+   * sensitive inputs (§6.4 pravidlo 1).
+   */
+  private eager(): boolean {
+    // the own master samples the lines in its own events (pravidlo 1); it needs the monitor only while it waits for SCL or for a free bus
+    return this.addressable() || this.mPhase === M.WAIT_SCL || this.mPhase === M.WAIT_BUS || (!this.enabled() && this.frozen()) || this.sStretch;
+  }
+
   private plan(): void {
     const ctx = this.ctx;
     ctx.sched.cancel(EventKind.I2C1_PLAN);
-    if (this.dOn === 0) return;
+    if (this.dOn === 0 || !this.eager()) return;
     const known = this.known();
     const covered = this.covered();
     const want = known < covered ? known : covered;
@@ -719,13 +868,13 @@ export class I2c extends Peripheral32 implements SensitiveSource {
 
   /** Earliest change of SDA / SCL in the history that the bus monitor has not looked at yet (see `Exti.unscannedNs`). */
   unscannedNs(): number {
-    if (this.dOn === 0) return Infinity;
+    if (this.dOn === 0 || !this.eager()) return Infinity;
     const c = this.known();
     return c === Infinity ? Infinity : this.ctx.time.timeOf(this.ctx.time.firstCycleAtOrAfter(c) + 1);
   }
 
   onLocalChange(): void {
-    if (this.dOn === 1) {
+    if (this.dOn === 1 && this.eager()) {
       this.advance(this.ctx.keyTimeNs());
       this.plan();
     }
@@ -764,7 +913,9 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     nets.forEachChange(scl, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     nets.forEachChange(sda, this.scanNs, toNs, (t, i, s) => keys.push([t, i, s]));
     keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-    for (const [t, i, s] of keys) this.lines(t, i === ctx.index, (nets.read(scl, t, i, s + 1) & 1) as 0 | 1, (nets.read(sda, t, i, s + 1) & 1) as 0 | 1);
+    // a change of this chip is the own master's only while it is a master (a pin put into the analog mode is not: measured analog)
+    const ownMaster = !this.measured || (this.star2 & MSL) !== 0 || this.mPhase !== M.IDLE;
+    for (const [t, i, s] of keys) this.lines(t, i === ctx.index && ownMaster, (nets.read(scl, t, i, s + 1) & 1) as 0 | 1, (nets.read(sda, t, i, s + 1) & 1) as 0 | 1);
     this.scanNs = toNs;
   }
 
@@ -775,6 +926,11 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     const pd = this.sda;
     this.scl = c;
     this.sda = d;
+    // BUSY: a low level on SCL or SDA (TRM 13.11.7; measured: analog, SCL alone low)
+    if (this.measured && !this.busy && (c === 0 || d === 0) && !(pc === 1 && c === 1)) {
+      this.busy = true;
+      if (this.eager()) this.act(t, A.BUSY_SET);
+    }
     if (pc === 1 && c === 1) {
       // START / STOP made by this chip's own master (the change has the chip's index) are not for the slave
       if (pd === 1 && d === 0) this.onStartSeen(t, own);
@@ -797,22 +953,28 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.plan();
   }
 
-  /** Schedule action `a` a synchronizer delay after the edge at board time `t`. */
+  /** Schedule action `a` a synchronizer delay after the edge at board time `t` (what drives SDA: `hold` cycles after it, measured). */
   private act(t: number, a: number, arg = 0): void {
     const ctx = this.ctx;
+    if (t < this.eagerFromNs) return; // an edge from the time the monitor was lazy
+    const delay = this.measured && (a === A.SDA || a === A.TX_BIT || a === A.TX_NEXT) ? this.hold() : SYNC_CYCLES;
     // A reaction may fall inside the instruction the chip executed when the edge came (the horizon stops the chip at the first instruction
     // that starts after edge + lookahead, lookahead < reaction): like every event inside an instruction it then runs right after it, with
     // its own cycle; the history of the pin gets its own time, and the chip's progress (the look it owed at the edge) covered it (§6.4).
-    const cycle = ctx.time.firstCycleAtOrAfter(t) + SYNC_CYCLES;
+    const cycle = ctx.time.firstCycleAtOrAfter(t) + delay;
     ctx.sched.schedule(cycle, EventKind.I2C1_ACT, 0, (a & 15) | (arg << 4));
   }
 
   private onStartSeen(t: number, own: boolean): void {
     this.busy = true;
+    // another master's START in the middle of a byte of this master: BERR, the master goes on (TRM 13.5.1, measured: arlo.1 to 3)
+    if (this.measured && !own && (this.star2 & MSL) !== 0 && this.mByteFromNs >= 0 && t > this.mByteFromNs && (this.mByteToNs < 0 || t < this.mByteToNs)) this.setFlags1(BERR);
+    if (!this.eager()) return; // a lazy monitor keeps BUSY only (STAR2 reads it from `busy`)
     if (own) this.dOwn = true;
     this.act(t, A.START_DET, this.dOwn ? 1 : 0);
     if (this.dOwn) return;
-    if ((this.sState === S.RX || this.sState === S.TX) && this.sBit > 0 && this.sBit < 9) this.act(t, A.FLAGS, BERR);
+    if ((this.sState === S.RX || this.sState === S.TX) && this.sBit > (this.measured ? 1 : 0) && this.sBit < 9) this.act(t, A.FLAGS, BERR);
+    if (this.sState === S.RX || this.sState === S.TX) this.sRestarted = true;
     // a (repeated) START: a new address follows; a slave that drove SDA lets go
     if (this.sAck || this.sState === S.TX) this.act(t, A.SDA, 1);
     this.sAck = false;
@@ -824,6 +986,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
 
   private onStopSeen(t: number, own: boolean): void {
     this.busy = false;
+    if (!this.eager()) return;
     if (own || this.dOwn) {
       this.dOwn = false;
       this.act(t, A.STOP_DET, 0);
@@ -831,9 +994,16 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       this.sBit = 0;
       return;
     }
-    const addressed = this.sState === S.RX || this.sState === S.TX;
-    if (!own && addressed && this.sBit > 0 && this.sBit < 9) this.act(t, A.FLAGS, BERR);
-    this.act(t, A.STOP_DET, addressed && !own ? 1 : 0);
+    const inByte = this.sState === S.RX || this.sState === S.TX || this.sState === S.ADDR || this.sState === S.ADDR10;
+    // a STOP in the middle of a byte, or behind another address after a restart of an addressed transfer: BERR (measured: berr.stop, sample.hold-fall)
+    if (!own && this.measured && ((inByte && this.sBit > 1 && this.sBit < 9) || (this.sState === S.IGNORE && this.sRestarted))) this.act(t, A.FLAGS, BERR);
+    if (!own && !this.measured && (this.sState === S.RX || this.sState === S.TX) && this.sBit > 0 && this.sBit < 9) this.act(t, A.FLAGS, BERR);
+    // STOPF behind a START without an address and behind an addressed transfer, not behind another address or a NACK (measured: analog, filter.sda,
+    // berr.start, sample.hold-fall, txn.read1)
+    const stopf = this.measured ? (this.sState !== S.IDLE && this.sState !== S.IGNORE) || this.sAddressedTxn : this.sState === S.RX || this.sState === S.TX;
+    this.sAddressedTxn = false;
+    this.sRestarted = false;
+    this.act(t, A.STOP_DET, stopf && !own ? 1 : 0);
     this.sState = S.IDLE;
     this.sBit = 0;
     this.sAck = false;
@@ -880,6 +1050,9 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         }
         case S.RX:
           this.sAck = (this.ctlr1 & ACK) !== 0;
+          // a PEC byte asked for (CTLR1.PEC) that does not match is not acknowledged (TRM 13.10, measured: pec.2)
+          if ((this.ctlr1 & (ENPEC | PEC)) === (ENPEC | PEC) && this.sShift !== this.pec) this.sAck = false;
+          if (!this.sAck) this.sAddressedTxn = false; // no STOPF behind a byte the slave did not acknowledge (measured: pec.2)
           if (this.sAck) this.act(t, A.SDA, 0);
           return;
         case S.TX:
@@ -903,6 +1076,8 @@ export class I2c extends Peripheral32 implements SensitiveSource {
           }
           const tra = (this.sShift & 1) === 1 ? 1 : 0;
           this.sState = tra === 1 ? S.TX : S.RX;
+          this.sAddressedTxn = true;
+          this.sRestarted = false;
           this.act(t, A.ADDR_MATCH, tra | (this.sMatch & 6));
           return;
         }
@@ -915,11 +1090,13 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         case S.RX:
           if (acked) this.act(t, A.SDA, 1);
           this.act(t, A.RX_BYTE, this.sShift);
+          if (!acked && this.measured) this.sState = S.IGNORE; // behind its own NACK the slave waits for a START (measured: pec.2, no STOPF)
           return;
         case S.TX:
           if (this.sNack) {
             this.act(t, A.FLAGS, AF);
             this.sState = S.IGNORE;
+            this.sAddressedTxn = false;
             return;
           }
           this.act(t, A.TX_NEXT);
@@ -955,7 +1132,18 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.line(0, true, t);
   }
 
+  /** Release the stretched SCL `releaseCycles` after the access that allows it (measured), or after PE = 1 when PE is 0 now. */
   private releaseStretch(): void {
+    if (!this.sStretch) return;
+    if (!this.enabled()) {
+      this.pendingRelease = true;
+      return;
+    }
+    if (!this.measured) return this.releaseNow();
+    this.ctx.sched.schedule(this.nowCycle() + releaseCycles(this.ctlr2 & 0x3f), EventKind.I2C1_ACT, 0, A.RELEASE);
+  }
+
+  private releaseNow(): void {
     if (!this.sStretch) return;
     this.sStretch = false;
     this.line(0, false);
@@ -969,32 +1157,35 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         return;
       case A.START_DET:
         if (arg === 0) {
+          this.pec = 0;
           this.star2 &= ~(TRA | DUALF | GENCALL);
           this.star1 &= ~(TXE | BTF);
           // a byte prefetched for a read that the master ended with NACK is not sent in the next transfer (A-042)
           this.txFull = false;
-          this.releaseStretch();
+          this.releaseNow();
         }
         this.star2 |= BUSY;
         this.updateIrq();
         return;
       case A.STOP_DET:
-        if ((this.star2 & MSL) === 0) this.star2 &= ~BUSY;
+        if ((this.star2 & MSL) === 0) this.star2 &= ~(BUSY | TRA | DUALF | GENCALL); // cleared by a STOP (TRM 13.11.7; measured)
         if (arg === 1) {
           this.star2 &= ~TRA;
           this.star1 &= ~(TXE | BTF);
           this.txFull = false;
-          this.releaseStretch();
+          this.releaseNow();
           this.line(1, false, t);
           this.setFlags1(STOPF);
         } else this.updateIrq();
-        if (this.mPhase === M.WAIT_BUS) this.schedMaster(cycle + this.clockCycles().high, M.START_SDA);
+        // a START asked for while the bus was busy: T_low + 3 after the STOP (measured)
+        if (this.mPhase === M.WAIT_BUS) this.schedMaster(this.measured ? cycle - SYNC_CYCLES + this.clockCycles().low + 3 : cycle + this.clockCycles().high, M.START_SDA);
         return;
       case A.FLAGS:
         this.setFlags1(arg);
         if ((arg & AF) !== 0) this.line(1, false, t);
         return;
       case A.ADDR_MATCH: {
+        if ((this.ctlr1 & ENPEC) !== 0) this.pec = crc8(0, ((this.sShift & 0xfe) | (arg & 1)) & 0xff);
         if ((arg & 1) !== 0) this.star2 |= TRA;
         else this.star2 &= ~TRA;
         if ((arg & 2) !== 0) this.star2 |= DUALF;
@@ -1005,6 +1196,13 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         return;
       }
       case A.RX_BYTE:
+        if ((this.ctlr1 & ENPEC) !== 0) {
+          if ((this.ctlr1 & PEC) !== 0) {
+            if (arg !== this.pec) this.star1 |= PECERR;
+            this.ctlr1 &= ~PEC;
+          }
+          this.pec = crc8(this.pec, arg & 0xff);
+        }
         if ((this.star1 & RXNE) === 0) {
           this.rxDr = arg & 0xff;
           this.setFlags1(RXNE);
@@ -1020,6 +1218,15 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         this.setFlags1(BTF);
         return;
       case A.TX_NEXT:
+        if ((this.ctlr1 & ENPEC) !== 0) this.pec = crc8(this.pec, this.sTxShift);
+        if (!this.txFull && (this.ctlr1 & (ENPEC | PEC)) === (ENPEC | PEC)) {
+          // the PEC of the model; the chip sends another byte (Q-038)
+          this.ctx.warn('W-I2C', 'I2C1: a slave transmitter sends the PEC: the CH32V003 sends a wrong byte (Q-038)');
+          this.ctlr1 &= ~PEC;
+          this.sTxShift = this.pec;
+          this.line(1, (this.sTxShift & 0x80) === 0, t);
+          return;
+        }
         if (this.txFull) {
           this.sTxShift = this.txDr;
           this.txFull = false;
@@ -1028,7 +1235,8 @@ export class I2c extends Peripheral32 implements SensitiveSource {
           return;
         }
         if ((this.ctlr1 & NOSTRETCH) !== 0) {
-          // underrun: the previous byte is sent again (TRM 13.5.4)
+          // underrun: the shift register goes out again; it holds the byte that went through it last, the address of a read (measured: nostretch)
+          if (this.measured) this.sTxShift = this.sShift;
           this.line(1, (this.sTxShift & 0x80) === 0, t);
           this.setFlags1(OVR);
           return;
@@ -1042,9 +1250,19 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       case A.MASTER_SCL_HIGH:
         if (this.mPhase === M.WAIT_SCL) {
           this.mPhase = M.IDLE;
-          this.highPeriod(cycle, this.mWait);
+          // the high period counts from the moment SCL rose (measured: as long as without stretching)
+          this.highPeriod(this.measured ? cycle - SYNC_CYCLES : cycle, this.mWait, cycle);
           this.rearm(t);
         }
+        return;
+      case A.MSDA:
+        this.line(1, arg === 1, t);
+        return;
+      case A.RELEASE:
+        this.releaseNow();
+        return;
+      case A.BUSY_SET:
+        this.star2 |= BUSY;
         return;
       default:
         return;
@@ -1085,7 +1303,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     const seen = this.sr1Seen;
     this.sr1Seen = 0;
     this.star1 &= ~RXNE;
-    if ((this.star2 & MSL) !== 0) {
+    if ((this.star2 & MSL) !== 0 || this.mRxPending) {
       if (this.mRxPending) this.masterResume();
     } else if (this.sRxPending) {
       // BTF: the byte of the shift register moves on, the stretched SCL is released
@@ -1152,12 +1370,19 @@ export class I2c extends Peripheral32 implements SensitiveSource {
    * master to a stretched clock come a synchronizer delay after an edge, so that is the lookahead (a lower bound at the fastest clock).
    */
   sensitiveInputs(): readonly SensitiveInput[] {
-    if (this.dOn === 0) return [];
+    if (this.dOn === 0 || !this.eager()) return [];
     if (this.mPhase === M.WAIT_SCL && !this.addressable()) return [{ netId: this.netOf(0).id, source: 'I2C1.SCL', lookaheadNs: LOOKAHEAD_NS, notBeforeNs: 0 }];
     return [
       { netId: this.netOf(0).id, source: 'I2C1.SCL', lookaheadNs: LOOKAHEAD_NS, notBeforeNs: 0 },
       { netId: this.netOf(1).id, source: 'I2C1.SDA', lookaheadNs: LOOKAHEAD_NS, notBeforeNs: 0 },
     ];
+  }
+
+  /** STAR2 as read: the PEC in bits 15:8 with ENPEC, BUSY 0 while PE = 0 (measured). */
+  private star2Value(): number {
+    let v = (this.ctlr1 & ENPEC) !== 0 ? this.star2 | (this.pec << 8) : this.star2;
+    if (this.dOn === 1 && !this.eager()) v = this.busy || (this.star2 & MSL) !== 0 ? v | BUSY : v & ~BUSY;
+    return this.enabled() || !this.measured ? v : v & ~BUSY;
   }
 
   // ------------------------------------------------------------------ bus
@@ -1166,6 +1391,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   syncCheck(offset: number, _width: number, bus: Bus): boolean {
     const o = offset & ~3;
     if (this.dOn === 0 || (o !== 0x10 && o !== 0x14 && o !== 0x18)) return false;
+    if (!this.eager() && o !== 0x18) return false; // a lazy monitor: only BUSY in STAR2 depends on the lines
     const ctx = this.ctx;
     const t = ctx.keyTimeNs();
     for (const k of [0, 1] as const) {
@@ -1182,7 +1408,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   /** CTLR1 and the own addresses switch the bus monitor on and off; DATAR depends on what it has seen up to now (docs/CAUSAL.md rule 5). */
   touchesInputs(offset: number): boolean {
     const o = offset & ~3;
-    return o === 0x00 || o === 0x08 || o === 0x0c || (o === 0x10 && this.dOn === 1);
+    return o === 0x00 || o === 0x08 || o === 0x0c || (o === 0x10 && this.dOn === 1 && this.eager());
   }
 
   private checkClock(): void {
@@ -1199,7 +1425,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       case 0x0c: return this.oaddr2;
       case 0x10: return this.rxDr;
       case 0x14: return this.star1;
-      case 0x18: return this.star2;
+      case 0x18: return this.star2Value();
       case 0x1c: return this.ckcfgr;
       default: return 0;
     }
@@ -1212,12 +1438,13 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         this.advanceToNow();
         return this.readData();
       case 0x14:
-        this.advanceToNow();
+        if (this.measured && (this.star2 & MSL) !== 0) this.advanceBusy();
+        else this.advanceToNow();
         this.sr1Seen = this.star1 & EVENTS;
         return this.star1;
       case 0x18: {
-        this.advanceToNow();
-        const v = this.star2;
+        this.advanceBusy();
+        const v = this.star2Value();
         if ((this.sr1Seen & ADDR) !== 0 && (this.star1 & ADDR) !== 0) {
           this.star1 &= ~ADDR;
           this.sr1Seen &= ~ADDR;
@@ -1240,7 +1467,6 @@ export class I2c extends Peripheral32 implements SensitiveSource {
         return;
       case 0x04:
         if ((v & 0x3f) !== 0 && ((v & 0x3f) < 2 || (v & 0x3f) > 36)) this.ctx.warn('W-I2C', `I2C1: CTLR2.FREQ = ${v & 0x3f} is outside 2…36 MHz (TRM 13.11.2)`);
-        if ((v & LAST) !== 0) this.unsupported('CTLR2.LAST (NACK of the last DMA byte)');
         this.ctlr2 = v & 0x1f3f;
         this.updateIrq();
         return;
@@ -1279,43 +1505,61 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       this.ctlr1 = SWRST;
       return;
     }
-    if ((v & (SMBUS | ENPEC | PEC)) !== 0) this.unsupported('SMBus / PEC');
-    if ((v & POS) !== 0) this.unsupported('CTLR1.POS');
-    this.ctlr1 = v & 0x9fe1;
+    if ((v & SMBUS) !== 0) this.ctx.warn('W-I2C', 'I2C1: SMBus is not emulated (the bits of SMBus do not hold on the CH32V003)');
+    // bits 1 to 3 do not hold, bit 4 does (measured: regs.ones); ACK, POS and PEC hold only with PE = 1
+    this.ctlr1 = v & (this.measured ? 0x9ff1 : 0x9fe1);
+    if ((v & ENPEC) === 0) this.pec = 0;
     if ((old & PE) === 0 && (v & PE) !== 0) {
       this.ctx.erc?.i2cLines(this.activePins());
-      this.line(0, false);
-      this.line(1, false);
+      if (!this.frozen()) {
+        this.line(0, false);
+        this.line(1, false);
+      }
     }
     if ((this.sr1Seen & STOPF) !== 0 && (this.star1 & STOPF) !== 0) {
       this.star1 &= ~STOPF; // STOPF: STAR1 read, then CTLR1 written (TRM 13.11.6)
       this.sr1Seen &= ~STOPF;
     }
-    if ((old & PE) !== 0 && (v & PE) === 0) {
-      this.disable();
-      return;
-    }
     if ((v & PE) === 0) {
-      this.ctlr1 &= ~(START | STOP | ACK);
+      // PE = 0 stops nothing in a transfer: the lines and the flags stay, the clock of a master stands (measured: swrst.0, swrst.2)
+      if ((old & PE) !== 0) {
+        if (this.mPhase !== M.IDLE && this.mPhase !== M.HOLD && this.mPhase !== M.WAIT_SCL) this.ctx.warn('W-I2C', 'I2C1: PE cleared while the master clocks: its clock stands until PE = 1');
+        this.ctx.sched.cancel(EventKind.I2C1_RUN);
+        if (!this.measured || !this.frozen()) this.disable();
+      }
+      this.ctlr1 &= ~(START | STOP | ACK | POS | PEC);
+      this.rearm();
       this.updateIrq();
       return;
     }
+    if ((old & PE) === 0) this.resume();
     if ((v & START) !== 0 && (old & START) === 0) this.requestStart();
     if ((v & STOP) !== 0 && (old & STOP) === 0) {
       if ((this.star2 & MSL) !== 0) {
         if (this.mPhase === M.HOLD) this.masterResume();
       } else {
-        // a slave: release the lines after the current byte (TRM 13.11.1); here at once
+        // a slave: release the lines after the current byte (TRM 13.11.1); here at once. The bit stays on the CH32V003 (measured: arlo.0)
         this.releaseStretch();
         this.line(1, false);
-        this.ctlr1 &= ~STOP;
+        if (!this.measured) this.ctlr1 &= ~STOP;
       }
     }
     this.rearm();
     this.updateIrq();
   }
 
-  /** PE cleared: the lines are released, the flags and the master / slave state are cleared (TRM 13.11). */
+  /** PE = 1 again after a PE = 0 in a transfer: a deferred release, a clock that stood. */
+  private resume(): void {
+    if (this.pendingRelease) {
+      this.pendingRelease = false;
+      this.releaseStretch();
+    }
+    const now = this.nowCycle();
+    if (this.mPhase === M.RISE || this.mPhase === M.FALL || this.mPhase === M.START_SCL || this.mPhase === M.START_SDA || this.mPhase === M.RS_RISE ||
+      this.mPhase === M.RS_SDA || this.mPhase === M.STOP_RISE || this.mPhase === M.STOP_SDA || this.mPhase === M.STOP_SDA_LOW) this.schedMaster(now, this.mPhase);
+  }
+
+  /** PE cleared outside a transfer: the lines are released (TRM 13.11); the flags stay (measured). */
   private disable(): void {
     const ctx = this.ctx;
     ctx.sched.cancel(EventKind.I2C1_RUN);
@@ -1328,8 +1572,6 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.sRxPending = false;
     this.sStretch = false;
     this.sState = S.IDLE;
-    this.star1 = 0;
-    this.star2 &= BUSY;
     this.ctlr1 &= ~(START | STOP | ACK);
     this.txFull = false;
     this.rearm();
@@ -1351,12 +1593,26 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.mPhase = M.IDLE;
     this.mRxPending = false;
     this.m10Done = false;
+    this.mPec = false;
+    this.mNacked = false;
+    this.mByteFromNs = -1;
+    this.mByteToNs = -1;
+    this.ackLatch = 0;
+    this.pec = 0;
+    this.pendingRelease = false;
+    this.eagerFromNs = 0;
+    this.wasEager = false;
+    this.stuck = false;
     this.dOn = 0;
     this.sState = S.IDLE;
     this.sStretch = false;
     this.sRxPending = false;
     this.sMatch = 0;
     this.sHeld = 0;
+    this.sShift = 0;
+    this.sTxShift = 0;
+    this.sAddressedTxn = false;
+    this.sRestarted = false;
     this.dOwn = false;
     this.updateIrq();
   }
@@ -1395,6 +1651,18 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     this.mTx = a.bool('mTx', this.mTx);
     this.mRxPending = a.bool('mRxPending', this.mRxPending);
     this.m10Done = a.bool('m10Done', this.m10Done);
+    this.mPec = a.bool('mPec', this.mPec);
+    this.mNacked = a.bool('mNacked', this.mNacked);
+    this.mByteFromNs = a.num('mByteFromNs', this.mByteFromNs);
+    this.mByteToNs = a.num('mByteToNs', this.mByteToNs);
+    this.ackLatch = a.i8('ackLatch', this.ackLatch);
+    this.pec = a.u8('pec', this.pec);
+    this.pendingRelease = a.bool('pendingRelease', this.pendingRelease);
+    this.eagerFromNs = a.num('eagerFromNs', this.eagerFromNs);
+    this.wasEager = a.bool('wasEager', this.wasEager);
+    this.sAddressedTxn = a.bool('sAddressedTxn', this.sAddressedTxn);
+    this.sRestarted = a.bool('sRestarted', this.sRestarted);
+    this.stuck = a.bool('stuck', this.stuck);
     // slave and the monitor of the bus
     this.scanNs = a.num('scanNs', this.scanNs);
     this.sShift = a.num('sShift', this.sShift);
