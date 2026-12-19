@@ -37,6 +37,7 @@ Sémantický lookahead je **funkce stavu periferie** (`sensitiveInputs()`); 0 je
 | USART RX bez asynchronního odběratele (žádné `RXNEIE`, `PEIE`, `IDLEIE`, `LBDIE`, `DMAR`) | ∞: změnu linky vidí jen čtení `STATR`/`DATAR` (pravidlo 1) | TRM 12.10 |
 | USART RX, čeká na start bit | `(1 + délka slova)` bitů při nejvyšší možné frekvenci (48 MHz + tolerance), tj. do zápisu `PE` na konci slova (`RXNE` přijde o stop bit později) | A-017, `docs/USART.md` |
 | USART RX, uvnitř rámce | `notBefore` = kontrola start bitu (tick 9), potom konec slova, pak 0 | A-017 |
+| USART RX v synchronním režimu (`CLKEN`, CH32V003) | ∞: linku čte jen událost na hraně vlastního CK, která čeká na budiče (pravidlo 1) | A-017, `docs/USART.md` |
 | USART CTS (`CTSE`) | 0, když je `CTSIE` nebo něco čeká na odeslání, jinak ∞ | TRM 12.10.6; A-039 |
 | ADC spoušť z pinu (`EXTSEL` / `JEXTSEL` = 110), vstupy OPA CH32V003 | 0: převod nebo úroveň na PD4 následuje hned za hranou (`PinWatch`, jeden na čip) | A-024, A-057, `docs/ADC.md` |
 | USART RX, `IDLEIE` a otevřené okno | 0 s `notBefore` = konec okna: IDLE reaguje na **nepřítomnost** hrany | TRM 12.10.1 |
