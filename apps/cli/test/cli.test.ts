@@ -43,6 +43,9 @@ describe('command line', () => {
     expect(parseDuration('20us')).toBe(20_000);
     expect(parseDuration('50ms')).toBe(50_000_000);
     expect(parseDuration('2s')).toBe(2_000_000_000);
+    // minutes: `emu calibrate --timeout 3m` as its help and docs/CALIBRATION.md say (found on the chip, U3 2026-12-19)
+    expect(parseDuration('3m')).toBe(180_000_000_000);
+    expect(parseDuration('1.5m')).toBe(90_000_000_000);
     expect(parseDuration('7')).toBe(7_000_000);
     expect(formatDuration(50_000_000)).toBe('50ms');
     expect(() => parseDuration('soon')).toThrow(/not a time/);
