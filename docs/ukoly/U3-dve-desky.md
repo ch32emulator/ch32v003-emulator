@@ -1,84 +1,65 @@
-# U3: etapa 6 (dvě propojené desky) a závěrečné měření
+# U3: závěrečné měření M16 (přepsáno 2026-12-19)
 
-Společná pravidla, desky a postup s pracovním stromem: [README.md](README.md). Větev `m16-u3`. Pracuješ s **oběma** deskami. Začni až po sloučení U2A a U2B do `f10` a až zadavatel potvrdí, že jsou desky propojené podle tabulky níže.
+**Stav: návrh, čeká na schválení zadavatelem (P26 až P29).** Nic se nezačne bez souhlasu.
 
-## Kontext
+Původní znění U3 (etapa 6 pro dvě desky a závěrečné měření, 2026-12-13) je v historii gitu (`git show 3865bc7:docs/ukoly/U3-dve-desky.md`). Od té doby ho předběhl průzkum periferií ([../PRUZKUM-PERIFERII.md](../PRUZKUM-PERIFERII.md), body 1 až 9, vše sloučené do `f10`, `0285c42`):
+- Kontroly chování, které měly dělat etapy 5 a 6 (`HWCHECK.USART_*`, `.I2C`, `.SPI`, kandidáti z U2B), změřily sondy průzkumu na obou deskách po dvou bězích. Testy `*-chip.test.ts` je porovnávají s emulátorem řádek po řádku. Emulátor je podle nich opravený.
+- Tabulka „Z průzkumu na jedné desce“ z původního znění je vyřízená v bodě 9 (výsledky oddílu 9). Nezměřené zůstalo jen MCO a PLL z HSE nad HCLK (MCO desky B nevede na žádný drát) a co vyjmenovávají oddíly „Nezměřeno“.
+- Časování CPU a DMA se v průzkumu záměrně neměnilo. Rozdíly se sbíraly do tabulky „Vrátit se při změně časování“ v [U2A-nalezy.md](U2A-nalezy.md) a otázky Q1 až Q4 a Q6 až Q8 čekají na rozhodnutí zadavatele.
 
-Předpoklady o USART, I2C a SPI (A-017, A-039, A-042, A-044) a kontroly, které U2B přesunul sem (`docs/ukoly/U2B-nalezy.md`, „kandidáti pro U3“), potřebují druhý čip jako protistranu. Zadavatel má dvě desky. Po etapě 6 se změří **všechny etapy na obou deskách dvakrát**: to je závěrečné měření M16 (`faze/F7-kalibrace.md`).
+Co z M16 (`faze/F7-kalibrace.md`) zbývá: **závěrečné měření etap časování na obou deskách**, srovnání s tabulkou, rozhodnutí o struktuře modelu (Q1 až Q8), výměna tabulky, validační test, výsledek ověření všech předpokladů a potvrzení zadavatelem. Pak tag `m16`.
 
-Čti: `docs/ASSUMPTIONS.md` (A-017, A-039, A-042, A-044 a předpoklady z nálezů U2B), `docs/ukoly/U2A-nalezy.md`, `docs/ukoly/U2B-nalezy.md`, `docs/PROGRAMATOR.md`, `docs/CALIBRATION.md`, `apps/cli/src/calibrate.ts`, `firmware/calibration2/hwcheck2.c` (vzor výpisu), TRM CH32V003 (USART, I2C, SPI, AFIO). Mapování pinů ověř v TRM a `ch32v003hw.h`, ne podle této tabulky.
+## Rozhodnutí k zadání
 
-## Propojení (připojí zadavatel)
+- **P26 (etapy 5 a 6):** `emu calibrate` dnes zná etapy 1 až 6, obrazy 5 a 6 ale neexistují.
+  - (a) Etapy 5 a 6 nepsat a z `emu calibrate` je odebrat (registr, nápověda, `docs/CALIBRATION.md`, web `apps/docs/guides/calibration.md`, test). Kalibrace zůstane jen pro časování (etapy 1 až 4), chování ověřují sondy průzkumu;
+  - (b) napsat etapy 5 a 6 ze sond průzkumu, aby si je mohl spustit i uživatel.
+  - Doporučuji (a): sondy už všechno změřily a mají testy. Uživatel s jednou deskou by etapu 6 nespustil a etapa chování by jen opakovala sondy v horším formátu.
+- **P27 (co se měří):**
+  - (a) Etapy 1 až 4 na obou deskách po dvou bězích přes `pnpm emu calibrate --programmer <sériové číslo> --runs 2`. Tím se na skutečném čipu ověří i celý postup `emu calibrate` (Q-022, Linux). Sondy průzkumu se znovu neměří;
+  - (b) navíc znovu změřit všechny sondy průzkumu.
+  - Doporučuji (a): sondy jsou změřené dvakrát na obou deskách a jejich testy běží na každém commitu.
+- **P28 (pořadí měření a revize časování):**
+  - (a) Nejdřív změřit, pak předložit analýzu Q1 až Q8 s daty obou desek a se všemi časovými rozdíly z průzkumu. Model se mění až po tvém rozhodnutí, ve druhém úkolu (U4);
+  - (b) nejdřív rozhodnout Q1 až Q8 podle dat desky A z U2A a pak měřit.
+  - Doporučuji (a): rozhodnutí o struktuře modelu má stát na dvou kusech a dvou bězích. Měření se po změně modelu opakovat nemusí, protože model se mění podle dat, ne naopak.
+- **P29 (Windows):** Q-022 chce ověřit `emu calibrate` „na Linuxu, případně ve Windows“.
+  - (a) Teď jen Linux. Pro Windows připravím krátký postup, který můžeš pustit, až budeš chtít (programátor se přitom musí vrátit z VM do Windows, `sudo wch-link-attach --release`);
+  - (b) Windows hned jako součást U3.
+  - Doporučuji (a): ve Windows je potřeba tvoje obsluha a ničemu z M16 to nebrání.
 
-Názvy pinů podle potisku desky. Výchozí mapování bez remapování: USART1 TX PD5, RX PD6; I2C1 SCL PC2, SDA PC1; SPI1 NSS PC1, SCK PC5, MISO PC7, MOSI PC6.
+## Úkoly (podle doporučení; při jiném rozhodnutí se upraví)
 
-| Drát | Deska A | Deska B | Účel |
-|---|---|---|---|
-| 1 | G | G | společná zem |
-| 2 | PD5 | PD6 | USART: TX A → RX B |
-| 3 | PD6 | PD5 | USART: TX B → RX A |
-| 4 | PC1 | PC1 | I2C SDA; při testu SPI NSS |
-| 5 | PC2 | PC2 | I2C SCL |
-| 6 | PC5 | PC5 | SPI SCK |
-| 7 | PC6 | PC6 | SPI MOSI |
-| 8 | PC7 | PC7 | SPI MISO |
+Pracovní strom `~/ch32v003-periph`, větev `m16-periph`. Desky podle [README.md](README.md). **Desky jsou propojené** (dráty 1 až 8 z oddílu 9 průzkumu, pull-upy na PC1 a PC2 desky A): etapy 1 až 4 budí jen PD0, který na žádný drát nevede. Během měření jedné desky musí mít druhá `printf_probe` (propojené piny jako vstup). Napájení se nevypíná.
 
-**Pull-up pro I2C:** zadavatel má rezistory 5,1 kΩ (2026-12-13): jeden z **PC1 na V** a jeden z **PC2 na V**, obojí na desce A (V je 3,3 V z LinkE). Druhá deska je s nimi spojená dráty 4 a 5. Zda jsou zapojené, potvrdí zadavatel; zeptej se, pokud to v zadání chybí.
+1. **Úklid etap 5 a 6** (P26 a): registr `stagesOf` v `apps/cli/src/calibrate.ts`, nápověda, volba `--stages` (1 až 4), `apps/cli/test/calibrate.test.ts`, `docs/CALIBRATION.md` odd. 3, web `apps/docs/guides/calibration.md`. V [README.md](README.md) označit U2B jako nahrazený průzkumem.
+2. **Závěrečné měření:**
+   - každá deska `pnpm emu calibrate --part CH32V003F4P6 --programmer <S> --runs 2`, protokoly do `calibration/<datum>/final/`;
+   - potom `emu calibrate --merge` ze všech čtyř běhů: medián a rozptyl;
+   - zapsat, jestli validační krok prošel (dnes se čeká `"valid": false` kvůli otevřeným Q1 až Q8) a co hlásí jako nesoulad struktury.
+3. **Srovnání kusů a běhů:** do `docs/ukoly/U3-nalezy.md` tabulka (případ; deska A běh 1 a 2; deska B běh 1 a 2; dosavadní protokol 2026-12-12 a 2026-12-13; rozdíl). Co se liší mezi kusy nebo běhy, je podklad pro `tolerance`.
+4. **Srovnání s tabulkou** do `docs/TIMING.md`: parametr; dosavadní hodnota a zdroj; změřeno; rozdíl; rozptyl. Bez změny tabulky.
+5. **Analýza pro rozhodnutí (Q1 až Q8):**
+   - pro každou otázku data obou desek, které rozdíly by změna vysvětlila (i řádky z tabulky „Vrátit se při změně časování“ a výjimky `DIFFERENT` v testech `*-chip.test.ts`, které se odvolávají na časování), návrh, dopad na rychlost horké smyčky (měřit, ne odhadovat) a na verzi formátů;
+   - patří sem i probuzení ze standby hranou (`wake.standby`, na čipu podle fáze hrany 247 µs nebo asi o 4 µs déle, bod 9 E3) a protokoly `calibration/2026-12-12/`, které podle Q-024 čekají na přesun;
+   - výsledek je dokument k rozhodnutí. **Model ani tabulku neměnit** (ZADANI.md §5.11.4).
+6. **Předpoklady:** projít všechny A-xxx v `docs/ASSUMPTIONS.md` a `core/src/assumptions.ts`. Každý má výsledek ověření s odkazem na záznam a test, nebo zdůvodnění, proč ověřit nejde (CH32V00x, hardware, který zadavatel nemá: Q-027). Chybějící výsledky doplnit z existujících záznamů, nic nového se neměří. Stejně tak Q-002, Q-008, Q-020, Q-022 v `QUESTIONS.md`.
+7. **Benchmark** dnešního modelu do `BENCHMARKS.md` (výchozí bod pro U4).
 
-**Bezpečnost propojení:** na každé síti smí budit nejvýš jeden čip (TX jen vysílač, MISO jen slave, I2C open-drain). Dokud se čipy nedohodnou, kdo je kdo, drží oba vyhrazené piny jako vstupy. Firmware etap 1–5 je nebudí (README).
+Na konci: obě desky s `printf_probe` (zpětně přečtený), tovární option bytes ověřené `-i` a zapsané u protokolů. Nic se nesloučí do `f10`, žádný push ani tag.
 
-## Úkoly
+**Kontroly:**
+- úklid etap 5 a 6 mění kód `apps/cli`: `pnpm lint`, `pnpm typecheck`, testy `core` a `apps/cli`;
+- na posledním commitu jednou úplné `pnpm test`, `pnpm lint` a `pnpm typecheck` s čistým stromem, výstup uložit.
 
-1. **Firmware etapy 6** (`firmware/calibration6`, `firmware/prebuilt/calibration6.elf`, `fw=6.0.0`, konec `CAL.END stage6`): jeden obraz pro obě desky; role určí nižší UID (= master / vysílač). Kontroly:
-   - `HWCHECK.USART_SAMPLE` (A-017): vysílač posouvá dobu bitu (BRR) po malých krocích nad i pod jmenovitou; přijímač zapisuje první krok s `FE` / `NE` / chybným bajtem; obě strany i obrácené role,
-   - `HWCHECK.USART_IDLE` (A-017): okamžik `IDLE` po stop bitu vůči poslednímu bajtu,
-   - `HWCHECK.USART_TX` (A-039): doba od zápisu `DATAR` do start bitu; vysílač si svůj TX pin čte sám (EXTI nebo `INDR` na stejném pinu), přijímač není potřeba,
-   - `HWCHECK.I2C` (A-042): perioda SCL pro několik `CKCFGR` / `DUTY` (100 kHz a 400 kHz), zpoždění ACK slave za hranou, natahování hodin po `ADDR`, `DATAR` po NACK,
-   - `HWCHECK.SPI` (A-044): zpoždění MISO slave za hranou SCK, chování při nezapsaném `DATAR` (co slave pošle), `BSY`, hardwarové NSS na PC1,
-   - kandidáty z nálezů U2B, pokud jdou s tímto zapojením.
-   Výsledky v řádcích `HWCHECK` / `CAL`; na konci uvolnit všechny vyhrazené piny (vstup).
-2. **`emu calibrate` pro dvě desky:** etapa 6 se nahraje na obě desky (`--programmer <A> --partner <B>` nebo podobně; navrhni a popiš v `docs/CALIBRATION.md`), obě se pustí, protokoly se zachytí z obou terminálů. Test s náhradním `minichlink`. Etapa 6 je nepovinná: bez druhé desky se přeskočí s poznámkou.
-3. **Emulátor:** deska se dvěma čipy (`board.json` jako `docs/boards/*.json`) se stejným zapojením spustí `calibration6.elf` na obou čipech; regresní test `packages/core/test/calibration6-emulator.test.ts` s předpovědí z dnešního modelu. Neshodu ani pád neopravuj, zapiš nález.
-4. **Závěrečné měření:** na obou deskách dvakrát všechny etapy (1–5 každá deska zvlášť přes `--programmer`, 6 obě naráz), do `calibration/2026-12-13/final/`. Studený start a standby podle postupu z nálezů U2B. Před měřením jedné desky musí druhá běžet firmware, který vyhrazené piny nebudí (např. `calibration.elf`).
-5. **Srovnání kusů a běhů:** krátká tabulka (případ, deska A běh 1 a 2, deska B běh 1 a 2, rozdíl) do `docs/ukoly/U3-nalezy.md`: co se mezi kusy a běhy liší (podklad pro `tolerance`).
+## Po U3 (U4, až po rozhodnutí o Q1 až Q8)
 
-## Z průzkumu na jedné desce: nezapomenout (zadavatel 2026-12-16)
+Podle rozhodnutí: rozšíření modelu (schválené body), import a výměna tabulky (`source: measured`, odkazy na protokoly `final/`), validační test na závěrečných protokolech obou desek (deterministické případy přesně, ostatní v `tolerance`), přepočet testů, které vycházejí z tabulky, benchmark, srovnání v `docs/TIMING.md`. Potom potvrzení zadavatelem (`faze/F7-kalibrace.md`, „Hotovo, když“) a tag `m16`.
 
-Tohle se při průzkumu USART1, ADC, GPIO, RCC a PWR (`docs/PRUZKUM-PERIFERII.md` oddíly 2 až 5 a 7) změřit nedalo, jedna deska na to nestačí. Další průzkumy sem doplní, co na ně zbude.
+## Hotovo, když (U3)
 
-| Co | Proč ne na jedné desce | Návrh (ověřit před psaním sondy) |
-|---|---|---|
-| **RTS** (`RTSE`): kdy výstup klesne a stoupne proti `RXNE` a čtení `DATAR` | RTS je na PC2 (mapování 0 až 2) nebo PC7 (mapování 3), oba piny jsou vyhrazené | mapování 0, drát 5 (PC2–PC2): deska B vysílá na RX desky A a úroveň RTS čte jako obyčejný vstup; potom B s `CTSE` |
-| **synchronní příjem dat** (`CLKEN`, `RE`): na které hraně CK se bere bit pro `CPOL` a `CPHA`, vliv `LBCL` | chybí protistrana, která vyšle data podle CK | mapování 3 má CK na PC5 a RX na PC1, obojí je v tabulce drátů (6 a 4); deska B budí PC1 podle hran CK, pomalu |
-| **příjem mezi dvěma čipy** s různými hodinami: skutečná tolerance rychlosti, `NE`, `FE`, `IDLE` | hodiny vysílače a přijímače jsou na jedné desce tytéž | dráty 2 a 3; předpověď je model vzorkování z A-017, změřený na jedné desce |
-| **spoušť ADC z PC2** (`EXTSEL` = 110, `ADC_ETRGREG_RM` = 1): zpoždění od hrany do převodu | PC2 je vyhrazený, na jedné desce ho hýbe jen slabý pull; že spouští, změřeno je (`pin.pc2` v `probe_adc_b`) | drát 5 (PC2–PC2): deska B dá ostrou hranu, deska A porovná čas `STRT` s hranou zachycenou jinak; čekaná hodnota je jako u PD3 (žádné zpoždění) |
-| **analogový režim na vstupech USART, SPI a I2C** (RX, CTS, SCK, MOSI, NSS, SCL, SDA): vidí periferie 0 jako časovače a EXTI? | vstup v analogovém režimu musí budit někdo jiný; jediný vnitřní zdroj (zesilovač) je na PD4, kde tyto vstupy nejsou | dráty 2 až 7: deska B vysílá, deska A přepne přijímací pin do analogového režimu a zpátky; čeká se klid na 0 a u USART start bit při přepnutí |
-| **spoušť ADC z pinu v analogovém režimu** (PD3, PA2) | totéž | potřebuje drát na PD3 nebo PA2, v dnešním zapojení není; emulátor ji pouští dál |
-| **CSS, když z HSE běží SYSCLK** (přímo a přes PLL): přejde čip na HSI, kdy přijde NMI? | hodiny pro HSE dělá TIM1 téhož čipu, zastaví se tedy spolu s HCLK a čip zůstane stát i s `CSSON` (`css.sys-*` v `probe_rcc_b`) | drát z PC4 desky A (MCO = HSI, 24 MHz, nebo výstup časovače 4 až 8 MHz) na PA1 desky B; deska A hodiny vypne, deska B je pod IWDG. Drát v dnešním zapojení není, po měření ho odpojit |
-| **MCO a PLL z HSE**: kmitočet od HCLK výš a délka pulzů zdvojovače | vlastní čip vzorkuje pin nejvýš na HCLK | týž drát obráceně: MCO desky B čte deska A, nebo logický analyzátor |
-| **probuzení ze standby hranou na pinu**: přesná doba od hrany do první instrukce a jestli hrana v okně zastavení hodin (724 až 727 taktů HSI po `wfi`) čip zasekne jako žádost SysTicku | na jedné desce umí hranu ve standby udělat jen pin, který se sám vybije, a kdy to přijde, nikdo neví (`wake.pin.*` v `probe_pwr_b`) | drát 5 (PC2–PC2) nebo jiný volný: deska B hrany posouvá po 0,1 µs proti usnutí desky A a čeká na její odpověď na jiném pinu; čeká se 247 µs |
-| **příjem USARTu, SPI a I2C do čipu ve standby**: co přijde po probuzení, když znak začal, zatímco hodiny stály | chybí protistrana | dráty 2 a 3 (USART), 6 a 4 (SPI): deska B vysílá, deska A usne uprostřed znaku; čeká se, že přijímač pokračuje ve vzorkování od místa, kde stál |
-| **I2C ve standby**: drží spící čip SCL v 0, když usne během natahování hodin? | vyhrazené piny PC1 a PC2 | dráty 5 a 6: deska A jako slave usne po `ADDR` |
-| **klidové úrovně SCK, MOSI a MISO** vypnutého SPI (s hodinami a bez nich) | vyhrazené piny, nesmí se přepnout do alternativní funkce | před propojením ostatních vodičů jako `z.silent` v `probe_gpio_a`; NSS na PC0 je změřené |
-
-**Výsledky (2026-12-18, bod 9 průzkumu, `docs/PRUZKUM-PERIFERII.md` oddíl 9; záznamy `calibration/2026-12-18/probe-link*.log`, `probe-spi*.log`):**
-
-- **RTS:** vyřešeno; RTS stoupne na konci datových bitů (bit před `RXNE`), klesne po čtení `DATAR`, po zapnutí je bit nahoře. Emulováno (`docs/USART.md`).
-- **Synchronní příjem:** vyřešeno; vzorkuje se hranami CK (`CPHA` = 0 první, 1 druhá hrana impulzu), bez `LBCL` bajt nepřijde, stop bit se nekontroluje. **Emulátor to nedělá** (Q-038 bod 13).
-- **Příjem mezi dvěma čipy:** vyřešeno; bez chyby −5 % až +4,3 % (`BRR` 396 až 434–436 proti 417), hodiny desek se liší o 0,13 %.
-- **Spoušť ADC z PC2:** vyřešeno; stejné zpoždění jako z PD3 (70 taktů od zachycené hrany do `STRT`, z vlastního PD3 80 od zápisu).
-- **Analogový režim na vstupech:** vyřešeno pro RX (start bit), SCL a SDA (`BUSY`, START a STOP), SCK, MOSI a NSS slave; spoušť ADC z PC2 v analogovém režimu nespustí (emulátor opraven). Spoušť z PD3 a PA2 v analogovém režimu zůstává nezměřená (drát není).
-- **CSS se SYSCLK z HSE:** vyřešeno s drátem 9; přepne na HSI a vyvolá NMI (přímo i přes PLL), s PLL jednou z deseti zaseknutí do resetu (Q-038 bod 14).
-- **MCO a PLL z HSE:** nezměřeno (MCO desky B nevede na žádný drát).
-- **Probuzení ze standby hranou:** vyřešeno; 247 µs (11 870 až 12 100 taktů desky na 48 MHz), hrana v okně zastavování hodin čip nezasekne (emulátor zasekával, opraveno); delší z obou dob (asi o 4 µs) podle fáze hrany emulátor nemá.
-- **Příjem USARTu, SPI a I2C ve standby:** vyřešeno; USART pokračuje, kde stál; SPI slave přijímá i ve standby (emulátor ne); I2C slave bajt během standby nepotvrdí.
-- **I2C ve standby:** vyřešeno; SCL zůstane dole celé standby.
-- **Klidové úrovně SPI:** vyřešeno; SCK s `MSTR` i bez `SPE`, MOSI 1 s `SPE`, MISO jen vybraný slave, bez hodin nic.
-
-
-## Hotovo, když
-
-- `calibration6.elf` je v `firmware/prebuilt`, regresní test a test `emu calibrate` se dvěma deskami zelené, `pnpm test`, `lint`, `typecheck` zelené,
-- `calibration/2026-12-13/final/` obsahuje dva běhy všech etap z obou desek,
-- `docs/CALIBRATION.md` popisuje zapojení a etapu 6, `docs/ASSUMPTIONS.md` má u dotčených předpokladů ID případů,
-- `docs/ukoly/U3-nalezy.md`: výsledky kontrol (čip × emulátor), srovnání kusů a běhů, otázky.
+- `calibration/<datum>/final/` obsahuje dva běhy etap 1 až 4 z obou desek a sloučenou tabulku z `--merge`;
+- `U3-nalezy.md` má srovnání kusů a běhů, `docs/TIMING.md` srovnání s tabulkou;
+- analýza Q1 až Q8 je hotová a předložená zadavateli;
+- každý předpoklad má výsledek ověření nebo zdůvodnění;
+- etapy 5 a 6 jsou pryč z `emu calibrate` (P26 a), testy, lint a typecheck jsou zelené.
