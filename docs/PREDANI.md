@@ -29,15 +29,15 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Pasti USART:** po `TE` odejde první bajt až za 11 bitů (klidový rámec) a každý další začíná na hranici bitu; `TC` maže jen čtení `STATR` a pak zápis `DATAR`; TX před prvním bitem plove, soused na téže síti proto vidí 0; čísla ticků generátoru mohou být i záporná; stav nesmí záviset na tom, jak daleko se který pohled do historie podíval (`look` bere čas ticku, ne čas volání).
 - **Pasti TIM:** registr čtený v taktu, kdy se mění, ukáže starou hodnotu (v testech použij `peek` nebo posuň čas); po zápisu `UG` běžícího čítače, `ATRLR` a `CHxCVR` se změna projeví až za 1 až 2 takty; AF pin TIM2 před `CCxE` a pin časovače bez hodin plovou.
 
-## U3: závěrečné měření M16 (2026-12-19; do `f10` zatím nesloučeno)
+## U3: závěrečné měření M16 (2026-12-19, sloučeno do `f10`)
 
-- **Větev `m16-periph`** (`~/ch32v003-periph`), **do `f10` zatím nesloučeno**, nic na sdílení, žádný tag. Sloučí koordinační session až na pokyn zadavatele.
+- **Větev `m16-periph`** (`~/ch32v003-periph`), sloučeno do `f10` a přeneseno na sdílení 2026-12-19 na pokyn zadavatele, žádný tag.
 - **Měření:** etapy 1 až 4 na obou deskách po dvou bězích přes `pnpm emu calibrate --part CH32V003F4P6 --programmer <S> --runs 2 --timeout 480s --out calibration/2026-12-19/final` (Q-022 na Linuxu ověřené). Všech 2054 mediánů je stejných ve čtyřech bězích i se staršími protokoly (2026-12-12, 2026-12-13). `--merge` ze čtyř běhů: `"valid": false`, 1425 z 2054 shodně, nesoulad struktury jen `irq.hpe.pop` (flash 8, SRAM 7). Rozbor a podklady k rozhodnutí o Q1 až Q8: [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md); srovnání s tabulkou: [TIMING.md](TIMING.md) „Závěrečné měření 2026-12-19“; benchmark: [BENCHMARKS.md](BENCHMARKS.md) „M16: závěrečné měření“.
 - **Kód:** `emu calibrate` zná jen etapy 1 až 4 (P26 a; etapy 5 a 6 se nepíšou, U2B nahradil průzkum); časy na příkazové řádce berou minuty (`--timeout 8m`, dřív jen `480s`, ač nápověda uváděla `3m`). `packages/core/src/assumptions.ts` má u každého předpokladu `result` (výsledek ověření nebo důvod, proč ověřit nejde), přibyly A-009, A-015, A-016; test `assumptions.test.ts` hlídá shodu s `ASSUMPTIONS.md`. Model ani tabulka časování se nezměnily.
 - **Windows** (P29 a): postup v [CALIBRATION.md](CALIBRATION.md) odd. 3a (vrátit LinkE z VM `sudo wch-link-attach --release`, zpět `sudo systemctl start wch-link-attach.service`); ve Windows zatím nevyzkoušený.
 - **Stav desek:** obě mají `printf_probe` (zpětně přečtený), option bytes tovární (`USER/RDPR` 0af5/5aa5, ověřeno `-i`, `calibration/2026-12-19/final/options.txt`), propojení dráty 1 až 8 zůstává.
 - **Pasti:** `emu calibrate --runs 2` ukládá sloučenou tabulku pod jménem `<datum>-merged-2.timing.json` bez UID: druhá deska ve stejné složce ji přepíše (po každé desce přejmenovat). Etapa 4 vypisuje přes ladicí drát 1300 řádků; při zatíženém stroji (souběžné testy) trvá až 7 minut, výchozí `--timeout` 3 minuty nestačí. Smyčka s výjimkami pro benchmark na CH32V003 potřebuje obsluhu zarovnanou na 1 KB (`mtvec` nemá bity 9:2, A-021), jinak skočí na 0 a nekončí.
-- **Další:** U4 až po rozhodnutí zadavatele o Q1 až Q8 (doporučení v nálezech: Q1, Q3, Q4 jedním rozšířením, Q6 a Q7 nezávisle, Q2 a Q8 po Q1, `wake.standby` jen `tolerance`, protokoly z 2026-12-12 nepřesouvat, do `calibration/` až závěrečné).
+- **Další: U4** ([ukoly/U4-model-casovani.md](ukoly/U4-model-casovani.md)). Zadavatel 2026-12-19: „Udělej Q1 až Q8 podle doporučení“ (doporučení v nálezech: Q1, Q3, Q4 jedním rozšířením, Q6 a Q7 nezávisle, Q2 a Q8 po Q1, `wake.standby` jen `tolerance`, protokoly z 2026-12-12 nepřesouvat, do `calibration/` až závěrečné).
 
 ## M16 rozběhnutá (2026-12-13)
 

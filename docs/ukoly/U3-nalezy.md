@@ -12,6 +12,8 @@ Zadání: [U3-dve-desky.md](U3-dve-desky.md) (schváleno 2026-12-19, P26 až P29
 
 ### Q1 až Q8 v kostce
 
+**Rozhodnutí zadavatele 2026-12-19: „Udělej Q1 až Q8 podle doporučení.“** Platí doporučení níže beze změny; provede je U4 ([U4-model-casovani.md](U4-model-casovani.md)).
+
 | # | Oč jde (jednou větou) | Vysvětlí | Doporučení |
 |---|---|---|---|
 | Q1 | Čtení nebo zápis dat do paměti, ze které běží kód, zdrží čip jen tehdy, když fetch ten takt potřebuje; model přičte takt vždy. | 104 měření etap 1 až 4, nesoulad `irq.hpe.pop`; s Q3 řádky sond o přerušeních | **(a) přepsat** na obsazení sběrnice |
@@ -88,6 +90,8 @@ Každá neshoda je započtená jednou: případy Q1 a Q2 jen v konfiguracích, k
 V [../TIMING.md](../TIMING.md), oddíl „Závěrečné měření 2026-12-19: srovnání s tabulkou“ (parametr, dosavadní hodnota a zdroj, změřeno, rozdíl, rozptyl). Tabulka se neměnila.
 
 ## 5. Rozbor Q1 až Q8 k rozhodnutí
+
+**Rozhodnutí zadavatele 2026-12-19: „Udělej Q1 až Q8 podle doporučení.“** Platí doporučení níže beze změny; provede je U4 ([U4-model-casovani.md](U4-model-casovani.md)).
 
 U každé otázky: data obou desek (deska A = deska B ve všech řádcích, proto jeden sloupec „čip“), co by změna vysvětlila (případy etap, řádky tabulky „Vrátit se při změně časování“ z [U2A-nalezy.md](U2A-nalezy.md) a výjimky `DIFFERENT` v testech `*-chip.test.ts`, které se odvolávají na časování), návrh, dopad na rychlost horké smyčky (**změřený** na prototypu, oddíl 5.11) a na verze formátů. Dnešní verze: tabulka časování formát 2 (`ch32v003` 1.1.0), stav čipu 14, relace 18.
 

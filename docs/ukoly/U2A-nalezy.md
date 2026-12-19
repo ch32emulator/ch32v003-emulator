@@ -206,6 +206,8 @@ Přenos SRAM → SRAM nezdrží CPU v žádné ze smyček. `dma.cpu.stall` by m�
 
 Nic z toho není provedeno. Rozšíření struktury vyžaduje souhlas (§5.11.4).
 
+**Zadavatel 2026-12-19: „Udělej Q1 až Q8 podle doporučení“** z [U3-nalezy.md](U3-nalezy.md) oddíl 5 (závěrečné měření obou desek): Q1, Q3, Q4, Q6, Q7 (a); Q2 (a) po Q1, pokud z Q1 nevyjde sám; Q5 (b) a Q8 jen vyhodnotit po Q1, hodnoty nechat. Provede U4 ([U4-model-casovani.md](U4-model-casovani.md)).
+
 | # | Otázka | Možnosti | Doporučení |
 |---|---|---|---|
 | Q1 | J2 je obsazení sběrnice. Přepsat pravidlo? | a) datový přístup posune příchod dalšího slova ve `fetchStart` místo přičtení k instrukci; b) nechat | a): vysvětlí B2 (a), (b), (c), C3, C4 i část C1. Nutno změřit dopad na rychlost horké smyčky. |
