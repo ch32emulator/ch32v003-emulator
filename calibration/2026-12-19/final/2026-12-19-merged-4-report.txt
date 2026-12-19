@@ -1,0 +1,49 @@
+# pnpm emu calibrate --merge 2026-12-19-{e8f1abcd5331be73ffffffff,db0dabcd454dbe73ffffffff}-run{1,2}.log --out calibration/2026-12-19/final (2026-12-19)
+validating the table in the emulator …
+emu calibrate: CH32V003F4P6, 4 logs of 2 pieces, 2054 measurements
+table of core V2A, fingerprint deffd853ce51: 36 parameters from the measurement, 0 differ from the default table
+note: fetch.depth is not derived automatically (needs the first-series behaviour; see ALU.C32.COLD)
+note: irq.wake, wake.*: not determined (one length of sleep is not enough, see firmware/wake_edge); the table values are kept, IRQ.TICK.WFI is checked by the validation test
+note: irq.pend.delay: not determined (SYNC.NOPS.SW = 1 nop(s) ran after the triggering store; cycles or instructions: docs/ukoly/U2A); the table value is kept
+note: sync.gpio.indr: not determined (INDR already shows the new level right behind the store, ≤ 2 cycles); the table value is kept
+note: dma.cpu.stall: not derived (the loop in flash: DMA.STALL.ON 1201 vs OFF 1202; the CPU is delayed only on the SRAM, J5); the table value is kept
+variation between the logs: none
+STRUCTURE MISMATCH: the model does not explain these measurements. The model is not extended by a calibration; please send the log (docs/CALIBRATION.md):
+  log 1: irq.hpe.pop differs between handler in flash (8) and in SRAM (7)
+  log 2: irq.hpe.pop differs between handler in flash (8) and in SRAM (7)
+  log 3: irq.hpe.pop differs between handler in flash (8) and in SRAM (7)
+  log 4: irq.hpe.pop differs between handler in flash (8) and in SRAM (7)
+validation: the emulator with the new table reproduces 1425 of 2054 measurements:
+  ALU.C32.MISALIGNED 48M.ACTLR1.FLASH n=1: measured 14 (spread 0), emulator 13
+  ALU.C32.MISALIGNED 48M.ACTLR1.FLASH n=8: measured 28 (spread 0), emulator 27
+  ALU.C32.MISALIGNED 48M.ACTLR1.FLASH n=64: measured 140 (spread 0), emulator 139
+  LOAD.FLASH.W32.C16 48M.ACTLR1.FLASH n=8: measured 39 (spread 0), emulator 38
+  LOAD.FLASH.W32.C16 48M.ACTLR1.FLASH n=64: measured 235 (spread 0), emulator 234
+  ALU.C16 48M.ACTLR1.RAM n=8: measured 18 (spread 0), emulator 19
+  ALU.C16 48M.ACTLR1.RAM n=64: measured 74 (spread 0), emulator 75
+  ALU.C16.COLD 48M.ACTLR1.RAM n=8: measured 18 (spread 0), emulator 19
+  ALU.C16.COLD 48M.ACTLR1.RAM n=64: measured 74 (spread 0), emulator 75
+  STORE.SRAM.W8 48M.ACTLR1.RAM n=1: measured 13 (spread 0), emulator 14
+  STORE.SRAM.W8 48M.ACTLR1.RAM n=8: measured 34 (spread 0), emulator 35
+  STORE.SRAM.W8 48M.ACTLR1.RAM n=64: measured 202 (spread 0), emulator 203
+  STORE.SRAM.W16 48M.ACTLR1.RAM n=1: measured 13 (spread 0), emulator 14
+  STORE.SRAM.W16 48M.ACTLR1.RAM n=8: measured 34 (spread 0), emulator 35
+  STORE.SRAM.W16 48M.ACTLR1.RAM n=64: measured 202 (spread 0), emulator 203
+  STORE.SRAM.W32 48M.ACTLR1.RAM n=1: measured 13 (spread 0), emulator 14
+  STORE.SRAM.W32 48M.ACTLR1.RAM n=8: measured 34 (spread 0), emulator 35
+  STORE.SRAM.W32 48M.ACTLR1.RAM n=64: measured 202 (spread 0), emulator 203
+  STORE.SRAM.W32.C16 48M.ACTLR1.RAM n=1: measured 13 (spread 0), emulator 14
+  STORE.SRAM.W32.C16 48M.ACTLR1.RAM n=8: measured 30 (spread 0), emulator 31
+  … and 609 more
+hwcheck: 134 lines, 8 differ from the emulator (they are in the log):
+  HWCHECK HWCHECK.DEBUGCSR dpc exc=0 value=000003d6
+  HWCHECK HWCHECK.DEBUGCSR dscratch0 exc=0 value=200006ab
+  HWCHECK HWCHECK.DEBUGCSR dscratch1 exc=0 value=00000080
+  HWCHECK.CSRDUMP csr=340 value=20000000
+  HWCHECK.CSRDUMP csr=7c0 value=00000300
+  HWCHECK HWCHECK.HPE_FRAME sp+0=66663631
+  HWCHECK HWCHECK.HPE_FRAME sp+4=66666666
+  HWCHECK HWCHECK.DEBUGCSR dpc exc=0 value=0000043c
+result: the table is NOT valid (see above); the file says "valid": false
+wrote calibration/2026-12-19/final/2026-12-19-merged-4.timing.json
+(exit code 1: the table is not valid)
