@@ -330,3 +330,24 @@ Horká smyčka CPU se nezměnila (změny jsou v `i2c.ts`, `spi.ts`, `usart.ts`, 
 | kalibrovaný | 16 bit | 19, 18 MIPS | 19, 19 MIPS |
 
 Rozdíly jsou v šumu; měřitelné zpomalení není. **Desky se dvěma čipy a I2C:** monitor sběrnice běží při `PE` = 1 vždy, ale bez citlivých vstupů a událostí, dokud periferie nemá adresu a master nečeká (jinak by plánovač desky dělal kroky po 40 ns i u čistého mastera). Testy `twoboard-*-chip.test.ts` jsou přesto pomalé (I2C část 1 asi 26 minut, USART asi 11 minut): sondy zachytávají propojené linky časovačem, jehož záchyt má lookahead 0, takže druhý čip pak běží po malých krocích.
+
+## M16: závěrečné měření (U3, 2026-12-19): výchozí bod pro U4
+
+Dnešní model (větev `m16-periph`, model ani tabulka časování od 2026-12-17 beze změny), stroj bez jiné zátěže (Intel i7-3770, 4 CPU, Node 22.22.1), `pnpm --filter @ch32v003/core bench` (smyčka `addi`, `add`, `bne`, `lw`, `sw`; 280 M instrukcí, nejlepší ze 3):
+
+| Model | 32 bit | 16 bit (RVC) |
+|---|---|---|
+| instrukční | 51 MIPS | 52 MIPS |
+| kalibrovaný | 21 MIPS | 24 MIPS |
+
+**Prototypy změn Q1 až Q4** (rozbor [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md), oddíl 5.11; prototypy nejsou v repozitáři, slouží jen k měření rychlosti). Vlastní benchmark se stejnou smyčkou ve flash i v SRAM a se smyčkou `ecall` (výjimka v každé iteraci, obsluha `csrr`, `addi`, `csrw`, `mret`), kalibrovaný model, každá varianta vlastním bundlem esbuild, střídavě ve dvou kolech po dvou bězích, nejlepší ze čtyř. Absolutní čísla jsou nižší než u `dispatch.bench.ts` (jiný bundle a rozložení paměti), srovnávat jde jen sloupce mezi sebou:
+
+| Smyčka | dnes | Q1 (obsazení sběrnice) | Q2 (čekání na rozpracované slovo) | Q3 + Q4 (vstup do výjimky a přerušení) |
+|---|---|---|---|---|
+| 32 bit, flash | 16,2 | 15,8 | 16,2 | 16,2 |
+| 16 bit, flash | 23,5 | 22,0 | 23,4 | 23,9 |
+| 32 bit, SRAM | 19,0 | 19,2 | 18,9 | 18,9 |
+| 16 bit, SRAM | 21,3 | 23,0 | 21,5 | 21,4 |
+| `ecall` | 16,7 | 16,0 | 16,0 | 16,5 |
+
+Rozptyl téhož kódu mezi koly je 1 až 3 % (16bitová smyčka víc, zarovnání polí v paměti, viz M16 2026-12-17). Q1 vychází asi o 3 % pomaleji u kódu ve flash (do 6 % u nejlepšího běhu 16bitové smyčky, mediány dvojic stejné), Q2 a Q3 + Q4 jsou v rozptylu.

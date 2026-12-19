@@ -151,7 +151,81 @@ Podklad: [ANALYZA-Q024.md](ANALYZA-Q024.md), protokoly `calibration/2026-12-12/`
 - `IRQ.PHASE.ALU` (čip 13–14, emulátor 12), `IRQ.RET.DIRECT.RAM.HPE` (čip 18, emulátor 19),
 - `DMA.M2M.*`: čip o 14 taktů pomalejší při stejném sklonu (doba od povolení kanálu k prvnímu přenosu).
 
-Doměřeno v etapě 4 (2026-12-13, `calibration/2026-12-13/`, rozbor a navržené úpravy [ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md)). Model se zatím neměnil, platí tento seznam a protokoly zůstávají v `calibration/2026-12-12/`.
+Doměřeno v etapě 4 (2026-12-13, `calibration/2026-12-13/`, rozbor a navržené úpravy [ukoly/U2A-nalezy.md](ukoly/U2A-nalezy.md)). Model se zatím neměnil, platí tento seznam a protokoly zůstávají v `calibration/2026-12-12/`. Závěrečné měření obou desek 2026-12-19 dalo tytéž hodnoty (oddíl „Závěrečné měření 2026-12-19“ níže, otázky Q1 až Q8 k rozhodnutí v [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md)).
+
+## Závěrečné měření 2026-12-19: srovnání s tabulkou (U3)
+
+Protokoly `calibration/2026-12-19/final/` (desky A a B, po dvou bězích, etapy 1 až 4; rozbor [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md)). Všechny čtyři běhy mají stejné mediány, rozptyl mezi běhy a kusy je proto u všech parametrů 0. „Změřeno“ je z `emu calibrate --merge` ze čtyř protokolů (`2026-12-19-merged-4.timing.json`), u parametrů etapy 4, které import neodvozuje, ručně podle vzorců výše. **Tabulka se neměnila** (§5.11.4); výměna přijde v U4 po rozhodnutí o Q1 až Q8.
+
+| Parametr | Dosavadní hodnota (zdroj) | Změřeno | Rozdíl | Rozptyl | Z čeho |
+|---|---|---|---|---|---|
+| `exec.alu.c16` | 1 (published) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): ALU.C16 48M.ACTLR1.RAM (T64-T8)/56 |
+| `exec.alu.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): ALU.C32 48M.ACTLR1.RAM (T64-T8)/56 |
+| `exec.shift.c16` | 1 (estimate) | 1 | 0 | 0 | `SHIFT.C16` |
+| `exec.shift.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): SHIFT.C32 48M.ACTLR1.RAM (T64-T8)/56 |
+| `exec.upper.c16` | 1 (estimate) | 1 | 0 | 0 | `UPPER.C16` |
+| `exec.upper.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): UPPER.C32 48M.ACTLR1.RAM (T64-T8)/56 |
+| `exec.branch.nt.c16` | 1 (estimate) | 1 | 0 | 0 | `BRANCH.NT.C16` |
+| `exec.branch.nt.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): BRANCH.NT.C32 48M.ACTLR1.RAM (T64-T8)/56 |
+| `exec.branch.t.c16` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): assumed equal to exec.alu.c16 |
+| `exec.branch.t.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): assumed equal to exec.branch.nt.c32 |
+| `exec.jal.c16` | 1 (estimate) | – | – | – | import ho neodvozuje (`JAL.C16` sedí s 1) |
+| `exec.jal.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): assumed equal to exec.alu.c32 (jal minus refill) |
+| `exec.jalr.c16` | 1 (estimate) | 1 | 0 | 0 | `JALR.CJR.C16`, `JALR.CJALR.C16` (`.RAM`; ve flash `LATENCY` 1 navíc Q2) |
+| `exec.jalr.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): JALR.PAIR.C32 minus UPPER.C32 minus ctrl.flush minus fetch.sram.word |
+| `exec.load.c16` | 1 (estimate) | – | – | – | import ho neodvozuje (rovno `exec.load.c32`, `c.lw` sedí v `LOAD.SRAM.W32.C16`) |
+| `exec.load.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): assumed equal to exec.alu.c32 |
+| `exec.store.c16` | 1 (estimate) | – | – | – | import ho neodvozuje (rovno `exec.store.c32`, `STORE.SRAM.W32.C16` z flash sedí) |
+| `exec.store.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): assumed equal to exec.alu.c32 |
+| `exec.csr.c32` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): CSR.C32 48M.ACTLR1.RAM (T64-T8)/56 |
+| `exec.mret.c32` | 1 (estimate) | 1 | 0 | 0 | `MRET.LOOP` − `MRET.REF` (28 − 20) / 4 + 1 − 1 − 1 |
+| `exec.ecall.c16` | 1 (estimate) | – | – | – | neměří se (`c.ebreak` bez debuggeru zastaví jádro) |
+| `exec.ecall.c32` | 1 (estimate) | 0 navíc | −1 | 0 | `EXC.ECALL.*.E` = `EXC.ILLEGAL.*.E` (6, 10); model parametr neúčtuje (Q4) |
+| `exec.fence.c32` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): FENCE.C32 48M.ACTLR1.RAM minus ctrl.flush minus fetch.sram.word (a fence restarts the fetch) |
+| `exec.wfi.c32` | 1 (estimate) | – | – | – | neměří se (`wfi` bez usnutí bezpečně nejde, U2A) |
+| `fetch.flash.word.l0` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): ALU.C32 24M.ACTLR0.FLASH (T64-T8)/56 |
+| `fetch.flash.word.l1` | 2 (published) | 2 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): ALU.C32 48M.ACTLR1.FLASH (T64-T8)/56 |
+| `fetch.sram.word` | 1 (estimate) | 1 | 0 | 0 | `ALU.C32` v `48M.ACTLR1.RAM`: 1 takt na instrukci jako `exec.alu.c32` (import parametr zapíše, jen když vyjde větší) |
+| `fetch.depth` | 2 (published) | 2 až 3 | – | 0 (nerozhodnuto) | `FETCH.AFTERSLOW` 26 27 29 29 31 … 39 (model 26 27 28 30 … 40): čip ušetří 3 takty, nepravidelně (Q8) |
+| `fetch.sram.enter` | 2 (measured) | 2 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): EMPTY 24M.ACTLR0.RAM minus EMPTY 24M.ACTLR0.FLASH (the jump from flash into SRAM, docs/ANALYZA-Q024.md J1); podle `C1.*.IN` ale 0 a podle `S4.EMPTY` 1 (Q8) |
+| `data.sram.load` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.SRAM.W32 24M.ACTLR0.FLASH (T64-T8)/56 − 1.00 |
+| `data.sram.store` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): STORE.SRAM.W32 24M.ACTLR0.FLASH (T64-T8)/56 − 1.00 |
+| `data.sram.load.same` | 0 (measured) | 0 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.SRAM.W32 48M.ACTLR1.RAM minus 24M.ACTLR0.FLASH (code in the same memory as the data) |
+| `data.sram.store.same` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): STORE.SRAM.W32 48M.ACTLR1.RAM minus 24M.ACTLR0.FLASH (code in the same memory as the data) |
+| `data.flash.load.same.l0` | 0 (measured) | 0 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.FLASH.W32 24M.ACTLR0.FLASH minus 24M.ACTLR0.RAM (code in the same memory as the data) |
+| `data.flash.load.same.l1` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.FLASH.W32 48M.ACTLR1.FLASH minus 48M.ACTLR1.RAM (code in the same memory as the data) |
+| `data.flash.load.l0` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.FLASH.W32 24M.ACTLR0.RAM (T64-T8)/56 − 1.00 |
+| `data.flash.load.l1` | 2 (measured) | 2 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.FLASH.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00 |
+| `data.apb.load` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00 |
+| `data.apb.store` | 1 (published) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): STORE.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00 |
+| `data.ahb.load` | 2 (estimate) | 1 | −1 | 0 | `LOAD.AHB.W32`, `LOAD.AHB.FLASHIF.W32`, všech šest konfigurací |
+| `data.ahb.store` | 1 (estimate) | 1 | 0 | 0 | `STORE.AHB.W32` |
+| `data.core.load` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): LOAD.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00 |
+| `data.core.store` | 1 (estimate) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): STORE.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00 |
+| `data.debug.load` | 1 (estimate) | 1 | 0 | 0 | `LOAD.DEBUG.W32` |
+| `data.debug.store` | 1 (estimate) | – | – | – | neměří se (zápis do `DMDATA` patří terminálu) |
+| `ctrl.trap` | 1 (estimate) | 4 | +3 | 0 | `EXC.*.DIRECT.RAM.E` 6 = 2 (čtení `CNT`) + 4; tabulka `EXC.*.TABLE.FLASH.E` 10 = + 4 (Q4) |
+| `ctrl.flush` | 1 (measured) | 1 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): BRANCH.T.C32 48M.ACTLR1.RAM minus BRANCH.NT.C32 minus fetch.sram.word |
+| `sync.gpio.indr` | 2 (measured) | – | – | – | import neurčí (`SYNC.GPIO.INDR.K0` už vidí); 2 z `probe_gpio_b` |
+| `irq.entry.base` | 5 (measured) | 5 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): IRQ.SW.DIRECT.FLASH 48M.ACTLR1 minus the CNT read, the trigger store and the SYNC.NOPS.SW nops |
+| `irq.entry.vector.abs` | 4 (measured) | 4 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): IRQ.SW.TABLE_ABS.FLASH minus IRQ.SW.DIRECT.FLASH |
+| `irq.entry.vtf` | 0 (measured) | 0 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): IRQ.SW.VTF.FLASH minus IRQ.SW.DIRECT.FLASH |
+| `irq.hpe.push` | 8 (measured) | 8 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): IRQ.SW.DIRECT.FLASH.HPE minus IRQ.SW.DIRECT.FLASH |
+| `irq.hpe.pop` | 8 (measured) | 8 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): IRQ.RET.TABLE_ABS.FLASH.HPE minus IRQ.RET.TABLE_ABS.FLASH; s obsluhou v SRAM 7 (nesoulad struktury, Q1) |
+| `irq.wake` | 23 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-12 |
+| `irq.pend.delay` | 3 (measured) | – | – | – | `SYNC.NOPS.SW` = 1 (import neurčí; `J4.*`: Q5 b) |
+| `wake.hang` | 5 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-12 |
+| `wake.near` | 11 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-12 |
+| `wake.near.start` | 29 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-12 |
+| `wake.first` | 1050 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-12 |
+| `wake.period` | 603 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-12 |
+| `wake.start` | 507 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-12 |
+| `wake.standby` | 5930 (measured) | – | – | – | etapy ho neměří (`firmware/wake_edge`, `wake_window`, `probe_pwr_b`); hodnota z měření 2026-12-17; hranou podle fáze až o 4 µs déle (E3, oddíl 5.9 nálezů) |
+| `sync.exti` | 2 (measured) | 2 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): IRQ.EXTI.TABLE_ABS.FLASH minus IRQ.SW.TABLE_ABS.FLASH |
+| `dma.transfer` | 6 (measured) | 6 | 0 | 0 | import (`emu calibrate --merge`, 4 protokoly): DMA.M2M.W.N64 minus DMA.M2M.W.N8 48M.ACTLR1, / 56 |
+| `dma.cpu.stall` | 1 (estimate) | 0 | −1 | 0 | `DMA.STALL.SRAM.ALU.ON` = `.OFF` = 1000 (kód v SRAM), ostatní smyčky také beze změny (Q6) |
+
+Liší se tedy jen `data.ahb.load` (−1, čistě data), `ctrl.trap` (+3) a `exec.ecall.*` (Q4), `dma.cpu.stall` (−1, Q6); `fetch.depth` a `fetch.sram.enter` čekají na Q8 a Q1. Ostatní parametry, které etapy měří, se s tabulkou shodují.
 
 ## Kalibrace uživatelem a výběr tabulky (M24, §5.11.6)
 
