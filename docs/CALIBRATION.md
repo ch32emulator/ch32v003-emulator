@@ -47,7 +47,7 @@ Od M24 stačí jeden příkaz z kořene tohoto repozitáře (cesta k `minichlink
 pnpm emu calibrate --part CH32V003F4P6 --minichlink ~/ch32fun/minichlink/minichlink --runs 2
 ```
 
-Příkaz nahraje postupně všechny kalibrační obrazy, které pro díl existují (dnes etapy 1 až 3), zachytí jejich výstup, každý běh uloží do `calibration/<datum>-<UID>-run<n>.log`, spočítá tabulku časování (`calibration/<datum>-merged-2.timing.json`), ověří ji v emulátoru a vypíše zprávu. Celé to trvá jednotky minut. Volby: `--stages 1` (jen jedna etapa), `--programmer <sériové číslo>`, `--anonymize-uid`, `--json`, `--timeout 5m`; všechny vypíše `pnpm emu calibrate --help`.
+Příkaz nahraje postupně všechny kalibrační obrazy, které pro díl existují (etapy 1 až 4), zachytí jejich výstup, každý běh uloží do `calibration/<datum>-<UID>-run<n>.log`, spočítá tabulku časování (`calibration/<datum>-merged-2.timing.json`), ověří ji v emulátoru a vypíše zprávu. Celé to trvá jednotky minut. Volby: `--stages 1` (jen jedna etapa), `--programmer <sériové číslo>`, `--anonymize-uid`, `--json`, `--timeout 5m`; všechny vypíše `pnpm emu calibrate --help`.
 
 **Dva připojené programátory:** bez volby si `minichlink` vezme první, který najde, a to může být cizí deska. Sériová čísla vypíše `lsusb -v -d 1a86:8010 | grep iSerial`; vybraný programátor zadejte takto:
 
@@ -57,7 +57,7 @@ pnpm emu calibrate --part CH32V003F4P6 --programmer <sériové číslo> --runs 2
 
 `emu calibrate` předá číslo `minichlink` volbou `-l` (má přednost před proměnnou `MINICHLINK_LINKE_SERIAL`, která při ručním volání `minichlink` funguje také), vypíše ho ve zprávě a zapíše do hlavičky každého protokolu (`programmer=…`; s `--anonymize-uid` jako otisk). Verze `minichlink` bez volby `-l` skončí chybou.
 
-**Etapy:** etapa N je obraz `calibrationN.elf` (první `calibration.elf`), v hlavičce má `fw=N.x.y` a končí řádkem `CAL.END stageN` (etapy 1 a 2 svými starými řádky `HWCHECK done` a `CAL done`). `emu calibrate` zná etapy 1 až 6; obraz, který ve `firmware/prebuilt` zatím není, při výchozím výběru přeskočí a `--stages` s ním skončí chybou. Etapa 4 (doměření časování, níže) je hotová, etapy 5 (chování) a 6 (dvě desky) se teprve píšou (`docs/ukoly/`).
+**Etapy:** etapa N je obraz `calibrationN.elf` (první `calibration.elf`), v hlavičce má `fw=N.x.y` a končí řádkem `CAL.END stageN` (etapy 1 a 2 svými starými řádky `HWCHECK done` a `CAL done`). `emu calibrate` zná etapy 1 až 4 (`--stages` 1 až 4); obraz, který ve `firmware/prebuilt` není, při výchozím výběru přeskočí a `--stages` s ním skončí chybou. Kalibrace měří jen časování. Etapy 5 (chování) a 6 (dvě desky) se nepíšou (rozhodnutí P26 a, 2026-12-19, [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md)): chování čipu ověřily sondy průzkumu periferií ([PRUZKUM-PERIFERII.md](PRUZKUM-PERIFERII.md)) na obou deskách a testy `*-chip.test.ts` ho porovnávají s emulátorem.
 
 **Pozor (oprava M24):** `minichlink` **neumí nahrát soubor ELF** (vypíše jen varování a zapíše soubor jako surová data). Dřívější postup v tomto dokumentu (`-w firmware/prebuilt/calibration.elf flash`) byl chybný; `emu calibrate` si z ELF vyrobí binární obraz sám. Kdo chce `minichlink` volat ručně, vyrobí si ho takto a pak pustí `$MINICHLINK -w calibration.bin flash -b -T | tee <log>`:
 

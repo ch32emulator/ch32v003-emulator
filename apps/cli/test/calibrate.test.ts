@@ -119,7 +119,7 @@ describe('emu calibrate with the stand-in for minichlink', () => {
     expect(readdirSync(r.dir)).toEqual([]);
   }, 60_000);
 
-  it('stages 4 to 6: an image that is not there is skipped by default, one that is there runs', async () => {
+  it('stage 4: an image that is not there is skipped by default, one that is there runs', async () => {
     const without = await calibrate(['--part', 'CH32V003F4P6', '--firmware-dir', firmwareWith({ 'calibration.elf': 'calibration.elf' })]);
     expect(without.code).toBe(0);
     expect(stagesIn(without.dir)).toEqual([1]);
@@ -131,11 +131,11 @@ describe('emu calibrate with the stand-in for minichlink', () => {
     expect(fourth.text).toMatch(/reproduces (\d+) of \1 measurements/);
   }, 240_000);
 
-  it.each([4, 5, 6])('--stages %i without its firmware: a message that names the file, exit code 3', async (stage) => {
+  it('--stages 4 without its firmware: a message that names the file, exit code 3', async () => {
     const dir = firmwareWith({ 'calibration.elf': 'calibration.elf' });
-    const r = await calibrate(['--part', 'CH32V003F4P6', '--stages', `1,${stage}`, '--firmware-dir', dir]);
+    const r = await calibrate(['--part', 'CH32V003F4P6', '--stages', '1,4', '--firmware-dir', dir]);
     expect(r.code).toBe(3);
-    expect(r.text).toContain(`there is no firmware for stage ${stage} of the calibration: ${path.join(dir, `calibration${stage}.elf`)} does not exist`);
+    expect(r.text).toContain(`there is no firmware for stage 4 of the calibration: ${path.join(dir, 'calibration4.elf')} does not exist`);
     expect(readdirSync(r.dir)).toEqual([]);
   }, 60_000);
 
@@ -216,8 +216,9 @@ describe('--merge', () => {
 
 describe('parts of emu calibrate', () => {
   it('the images of a part; the raw image of an ELF starts at the reset address and holds every segment of the flash', () => {
-    expect([...stagesOf('CH32V003J4M6').keys()]).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(stagesOf('CH32V003J4M6').get(5)).toEqual({ elf: 'calibration5.elf', done: 'CAL.END stage5\n' });
+    // stages 5 and 6 are not written (P26 a): the behaviour is checked by the probes of the peripheral survey
+    expect([...stagesOf('CH32V003J4M6').keys()]).toEqual([1, 2, 3, 4]);
+    expect(stagesOf('CH32V003J4M6').get(4)).toEqual({ elf: 'calibration4.elf', done: 'CAL.END stage4\n' });
     expect(stagesOf('CH32V006F8P7').get(1)!.elf).toBe('calibration-v00x.elf');
     const elf = new Uint8Array(readFileSync(path.join(firmwareDir, 'calibration.elf')));
     const image = flashImage('CH32V003F4P6', elf);
@@ -227,7 +228,7 @@ describe('parts of emu calibrate', () => {
 
   it('the stages of a log are the major versions of fw= of its headers', () => {
     const header = (fw: string): string => `CAL v1 uid=00ff00ff flash=16 fw=${fw} ch32fun=abc\n`;
-    expect(stagesInLog(['6.0.0', '1.0.2', '4.0.0', '5.1.3', '3.1.0', '2.1.0', '4.0.1'].map(header).join('CAL ALU.C16 48M.ACTLR1.RAM n=1 min=1 med=1 max=1\n'))).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(stagesInLog(['1.0.2', '4.0.0', '3.1.0', '2.1.0', '4.0.1'].map(header).join('CAL ALU.C16 48M.ACTLR1.RAM n=1 min=1 med=1 max=1\n'))).toEqual([1, 2, 3, 4]);
   });
 
   it('the UID of every header is replaced by a hash', () => {
@@ -251,7 +252,7 @@ describe('parts of emu calibrate', () => {
   it('mistakes of the command line', () => {
     expect(() => parseCalibrateArgs([])).toThrow(UsageError);
     expect(() => parseCalibrateArgs(['--part', 'CH32V999'])).toThrow(UsageError);
-    expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--stages', '7'])).toThrow(UsageError);
+    for (const stage of ['5', '6', '7']) expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--stages', stage]), stage).toThrow(/from 1 to 4/);
     expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--stages', '0'])).toThrow(UsageError);
     for (const bad of [[], [''], ['-w'], ['a b']]) expect(() => parseCalibrateArgs(['--part', 'CH32V003F4P6', '--programmer', ...bad]), JSON.stringify(bad)).toThrow(UsageError);
     expect(parseCalibrateArgs(['--part', 'CH32V003F4P6', '--programmer', '0123456789AB']).programmer).toBe('0123456789AB');

@@ -75,7 +75,7 @@ The number is passed to `minichlink` as `-l`, shown in the report and written in
 |---|---|
 | `--programmer <serial>` | which WCH-LinkE to use |
 | `--runs N` | measure `N` times and merge the runs |
-| `--stages 1,2,3` | the CH32V003 has three firmware images (instructions and memory, interrupts, DMA); the CH32V00x has the first |
+| `--stages 1,2,3,4` | the CH32V003 has four firmware images (instructions and memory, interrupts, DMA, further timing cases); the CH32V00x has the first. The calibration measures timing only |
 | `--anonymize-uid` | the serial number (UID) of your chip, and that of the programmer given with `--programmer`, are replaced by hashes in every file |
 | `--out <dir>` | where the files go (default `calibration`) |
 | `--timeout 3m` | how long one image may take |

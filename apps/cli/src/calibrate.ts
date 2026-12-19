@@ -23,7 +23,7 @@ emu calibrate --merge <log> <log> … [options]  combine the logs of several pie
   --minichlink <path>     the programmer program (default: minichlink from PATH)
   --programmer <serial>   which WCH-LinkE, by its USB serial number, when more than one is connected (passed to minichlink as -l)
   --runs N                how many times the whole measurement runs (default 1; the logs are merged)
-  --stages 1,2,…          which calibration images run, 1 to 6 (default: all of the part whose firmware exists)
+  --stages 1,2,…          which calibration images run, 1 to 4 (default: all of the part whose firmware exists)
   --timeout 3m            how long one image may take (default 3m)
   --anonymize-uid         write a hash of the UID of the chip instead of the UID into the logs and the table
   --out <dir>             where the logs and the tables go (default: calibration)
@@ -81,7 +81,7 @@ export function parseCalibrateArgs(argv: readonly string[]): CalibrateOptions {
       }
       case '--stages': {
         const list = value().split(',').map(Number);
-        if (list.some((n) => ![1, 2, 3, 4, 5, 6].includes(n))) throw new UsageError('--stages takes numbers from 1 to 6, e.g. --stages 1 or --stages 1,2');
+        if (list.some((n) => ![1, 2, 3, 4].includes(n))) throw new UsageError('--stages takes numbers from 1 to 4, e.g. --stages 1 or --stages 1,2');
         o.stages = [...new Set(list)].sort((x, y) => x - y);
         break;
       }
@@ -119,9 +119,10 @@ interface Stage {
 }
 
 /**
- * The calibration images of the core of a part (firmware/calibration*, docs/CALIBRATION.md): the CH32V003 (V2A) has stages 1 to 6, the CH32V00x (V2C) stage 1. Stage N prints the
- * version `fw=N.x.y` in its header (stagesInLog). An image need not be built yet: a measurement skips it unless --stages asks for it. Stage 6 talks between two boards
- * (docs/ukoly/U3-dve-desky.md); driving the second programmer is not done here yet.
+ * The calibration images of the core of a part (firmware/calibration*, docs/CALIBRATION.md): the CH32V003 (V2A) has stages 1 to 4, the CH32V00x (V2C) stage 1. Stage N prints the
+ * version `fw=N.x.y` in its header (stagesInLog). An image need not be built yet: a measurement skips it unless --stages asks for it. The calibration measures timing only;
+ * the behaviour of the chip is checked by the probes of the peripheral survey (docs/PRUZKUM-PERIFERII.md), so stages 5 (behaviour) and 6 (two boards) are not written
+ * (decision P26 a of the requester, 2026-12-19, docs/ukoly/U3-dve-desky.md).
  */
 export function stagesOf(part: string): ReadonlyMap<number, Stage> {
   const core = partOf(part).chip.core.name;
@@ -132,8 +133,6 @@ export function stagesOf(part: string): ReadonlyMap<number, Stage> {
       [2, { elf: 'calibration2.elf', done: 'CAL done\n' }],
       [3, { elf: 'calibration3.elf', done: 'CAL.END stage3\n' }],
       [4, { elf: 'calibration4.elf', done: 'CAL.END stage4\n' }],
-      [5, { elf: 'calibration5.elf', done: 'CAL.END stage5\n' }],
-      [6, { elf: 'calibration6.elf', done: 'CAL.END stage6\n' }],
     ]);
   }
   throw new UsageError(`there is no calibration firmware for the core ${core}`);
