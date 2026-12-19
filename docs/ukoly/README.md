@@ -15,7 +15,7 @@ Každý soubor `U*.md` je samostatné zadání pro jednoho agenta. Úkoly U1–U
 | [U1](U1-import-a-nastroje.md) | import etapy 3, registr etap 4–6 v `emu calibrate`, volba programátoru, oprava návodu | žádné (jen `minichlink -i` na konci) | – | S |
 | [U2A](U2A-etapa4-casovani.md) | etapa 4: chybějící případy časování a doměření k analýze Q-024; etapa 3 rozšířená o DMA a CPU | **jen deska A** | U1 | M |
 | ~~[U2B](U2B-etapa5-chovani.md)~~ | **nahrazeno průzkumem periferií** ([../PRUZKUM-PERIFERII.md](../PRUZKUM-PERIFERII.md), body 1 až 9); etapa 5 se nepíše (P26 a, 2026-12-19). Původně: etapa 5, chybějící kontroly chování na jedné desce (jádro, hodiny, flash, option bytes, standby, ADC, TIM, studený start) | – | – | – |
-| [U3](U3-dve-desky.md) | závěrečné měření M16: etapy 1 až 4 na obou deskách, srovnání, analýza Q1 až Q8 (přepsáno a schváleno 2026-12-19, P26 až P29 a) | obě (propojené, měří se po jedné) | průzkum periferií | M |
+| [U3](U3-dve-desky.md) | závěrečné měření M16: etapy 1 až 4 na obou deskách, srovnání, analýza Q1 až Q8 (přepsáno a schváleno 2026-12-19, P26 až P29 a); **změřeno 2026-12-19, nálezy a podklady k rozhodnutí v [U3-nalezy.md](U3-nalezy.md)** | obě (propojené, měří se po jedné) | průzkum periferií | M |
 
 U2A a U2B mohou běžet **současně**: každý má svou desku a svůj pracovní strom. U1 musí být hotový dřív, U3 až po obou.
 

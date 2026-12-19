@@ -20,7 +20,7 @@ Zadání: [U3-dve-desky.md](U3-dve-desky.md) (schváleno 2026-12-19, P26 až P29
 | Q4 | Vstup do výjimky stojí 4 takty a čtení tabulky vektorů další 4, model 1 a 0. | 4 měření etapy 4 | **(a)** výjimky jako přerušení, `exec.ecall.*` z tabulky vypustit |
 | Q5 | `SWIEVR` jde přes synchronizátor. | – | **hotovo** 2026-12-16 (a); zbytek (b) patří ke Q1 |
 | Q6 | Přenos DMA nezdrží CPU, ani když kód běží ze SRAM. | 1 měření etapy 3, řádek `dma.sram` | **(a)** `dma.cpu.stall` = 0, parametr ponechat |
-| Q7 | DMA na čipu začíná přenos později a `TCIF` hlásí později, než model. | 27 měření etap 3 a 4, 6 řádků sond | **(a)** nové parametry začátku a konce přenosu |
+| Q7 | DMA na čipu začíná přenos později a `TCIF` hlásí později, než model. | 23 měření etap 3 a 4, 5 řádků sond | **(a)** nové parametry začátku a konce přenosu |
 | Q8 | Vstup z flash do SRAM stojí jinak podle první instrukce cíle a hloubka předvýběru vychází nepravidelně. | 411 měření (celé případy v `.RAM` o takt, ve 24 MHz o dva) | **rozhodnout s Q1**: `fetch.sram.enter` 2 → 1 jen daty, hloubku nechat |
 
 Navíc: **probuzení ze standby hranou** (`wake.standby`) doporučuji nemodelovat a dát mu `tolerance` (oddíl 5.9), **protokoly z 2026-12-12** nepřesouvat, nahradit je závěrečnými (oddíl 5.10).
@@ -123,7 +123,7 @@ U každé otázky: data obou desek (deska A = deska B ve všech řádcích, prot
 | `ALU.C32.MISALIGNED` (etapa 1: blok končí `c.jr ra` na 4k + 2), `n` = 8 / 64 | 28 / 140 | 27 / 139 |
 
 - **Vrátit se:** žádný řádek sondy ani výjimka `DIFFERENT` se na Q2 neodvolává; dotýká se jen kalibračních případů. Zbytek `ALU.C32.MISALIGNED` je dnes vyjmenovaný v `calibration-chip.test.ts` (`RESIDUALS`).
-- **Návrh (a):** pravděpodobný mechanismus: druhá polovina slova se provádí, když už běží čtení dalšího slova, a přesměrování čeká, až skončí. Po Q1 (předvýběr se zná okamžik, kdy je sběrnice volná) jde o jedno porovnání při přesměrování: nový proud začne nejdřív po dokončení rozpracovaného čtení. Bez Q1 by to bylo zvláštní pravidlo (skok na 4k + 2, 16 bitů, flash, `LATENCY` 1), příznak do záznamu dekódované instrukce.
+- **Návrh (a):** pravděpodobný mechanismus: druhá polovina slova se provádí, když už běží čtení dalšího slova, a přesměrování čeká, až skončí. Po Q1 (předvýběr zná okamžik, kdy je sběrnice volná) jde o jedno porovnání při přesměrování: nový proud začne nejdřív po dokončení rozpracovaného čtení. Bez Q1 by to bylo zvláštní pravidlo (skok na 4k + 2, 16 bitů, flash, `LATENCY` 1), příznak do záznamu dekódované instrukce.
 - **Rychlost (změřeno, prototyp `q2`: čekání na rozpracované slovo při každém přesměrování):** beze změny (0 až 1 %, v rozptylu); jedno porovnání při přesměrování.
 - **Formáty:** s Q1 nic navíc (stav už nese okamžik příchodu posledního slova). Jako samostatné pravidlo bez nového parametru: nic.
 - **Doporučení:** **(a) až po Q1**, nejdřív ověřit, jestli z Q1 nevyjde sám; jinak samostatné pravidlo bez parametru.
@@ -184,7 +184,7 @@ U každé otázky: data obou desek (deska A = deska B ve všech řádcích, prot
 
 ### 5.7 Q7: začátek a konec přenosu DMA
 
-**Oč jde:** DMA na čipu provede první přenos později, než model počítá (od žádosti periferie 3 takty, od povolení kanálu mem → mem 6), a `TCIF` nastaví 2 takty po posledních datech; model obojí hned.
+**Oč jde:** DMA na čipu přenáší později, než model počítá (od žádosti periferie o 3 takty; u přenosu paměť → paměť první čtení o 3 takty a data druhého a dalších přenosů o 6 taktů později), a `TCIF` nastaví 2 takty po posledních datech, model hned.
 
 | Případ | Čip | Emulátor |
 |---|---|---|

@@ -1,0 +1,25 @@
+# Option bytes and UID after the final measurement of M16 (U3, docs/ukoly/U3-nalezy.md), minichlink -i, 2026-12-19; printf_probe on both boards (read back and compared with firmware/prebuilt/printf_probe.elf)
+## LinkE 7DBE8F06035B
+Flash Storage: 16 kB
+Part UUID: e8-f1-ab-cd-53-31-be-73
+Part Type: 00-30-05-10
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: e8f1abcd
+R32_ESIG_UNIID2: 5331be73
+R32_ESIG_UNIID3: ffffffff
+printf_probe: read back, equal to firmware/prebuilt/printf_probe.elf (900 bytes)
+## LinkE 69618F06EEFE
+Flash Storage: 16 kB
+Part UUID: db-0d-ab-cd-45-4d-be-73
+Part Type: 00-30-05-10
+USER/RDPR  : 0af5/5aa5
+DATA1/DATA0: 00ff/00ff
+WRPR1/WRPR0: 00ff/00ff
+WRPR3/WRPR2: 00ff/00ff
+R32_ESIG_UNIID1: db0dabcd
+R32_ESIG_UNIID2: 454dbe73
+R32_ESIG_UNIID3: ffffffff
+printf_probe: read back, equal to firmware/prebuilt/printf_probe.elf (900 bytes)
