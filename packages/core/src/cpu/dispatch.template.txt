@@ -146,13 +146,32 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
       // a new stream: the previous instruction was not followed sequentially, or it was a taken jump / mret / fence (SEQ_OFF = −1, ANALYZA-Q024 J1)
       if (off !== fs[FS.SEQ_OFF]) {
         redirect = true;
-        lastWord = w0 - 1;
         // the fetch of a jump target starts when the jump instruction ended, also when events (that only look at nets, or the limit of a
         // slice) interrupt the wait: the timing must not depend on which events there are (§13, independence of the scheduling)
-        lastArrive = cpu.stallPc === pc ? cpu.stallBase : cycles;
+        let r = cpu.stallPc === pc ? cpu.stallBase : cycles;
         // Q2: the new stream waits for the word the prefetcher of the old one is reading; only a word of more than one cycle can still be on its way
-        // (flash with LATENCY ≥ 1: J1.LOOP.C16.*, J1.JUMP.MIS, JALR.CJR.C16). CalibratedTimingModel.redirectAt
-        if ((fs[FS.LAST_WORD]! < flashWords ? fetchFlashWord : sramWord) > 1) lastArrive = model.redirectAt(lastArrive);
+        // (flash with LATENCY ≥ 1: J1.LOOP.C16.*, J1.JUMP.MIS, JALR.CJR.C16). Inline copy of CalibratedTimingModel.redirectAt on the old stream
+        // (lastWord, lastArrive, consumed still hold it here)
+        const oldWord = lastWord < flashWords ? fetchFlashWord : sramWord;
+        if (oldWord > 1) {
+          const ss = fs[FS.STREAM_START]!;
+          const bf = fs[FS.BUS_FREE]!;
+          let lw = lastWord;
+          let la = lastArrive;
+          for (;;) {
+            const fw = lw + 1 - fetchDepth;
+            if (fw >= consumed) break;
+            const sf = fw >= ss ? consumeRing[fw & FETCH_RING_MASK]! : -1;
+            let b = la > sf ? la : sf;
+            if (bf > b) b = bf;
+            if (b >= r) break;
+            la = b + oldWord;
+            lw++;
+          }
+          if (la > r) r = la;
+        }
+        lastArrive = r;
+        lastWord = w0 - 1;
         consumed = w0;
       }
       const streamStart = redirect ? w0 : fs[FS.STREAM_START]!;
