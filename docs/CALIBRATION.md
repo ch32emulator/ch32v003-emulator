@@ -67,6 +67,21 @@ riscv64-unknown-elf-objcopy -O binary firmware/prebuilt/calibration.elf calibrat
 
 Měření spusťte **dvakrát** (`--runs 2`, nebo podruhé po úplném odpojení napájení na pár sekund a logy spojte): řádek `HWCHECK.RESET_STATE boot=power-on` se pak dá porovnat se začátkem druhého běhu (obsah SRAM po zapnutí).
 
+## 3a. Windows (postup pro zadavatele, P29 a)
+
+Ověření `emu calibrate` ve Windows (Q-022) zadavatel spustí, až bude chtít; agent ho neprovádí. Postup je sepsaný z nastavení tohoto stroje (VM s Ubuntu v Hyper-V, programátory přes USB/IP z `usbipd-win`, skript `/usr/local/bin/wch-link-attach`) a **ve Windows ho zatím nikdo nevyzkoušel**.
+
+1. **Vrátit programátory z VM do Windows** (v Linuxu): `sudo wch-link-attach --release`. Příkaz zastaví službu `wch-link-attach.service` (jinak by programátory hned znovu připojila) a odpojí oba LinkE. `lsusb | grep 1a86` pak v Linuxu nic neukáže.
+2. **Ve Windows** (PowerShell): `usbipd list` má u obou WCH-Link (`1a86:8010`) stav „Shared“, ne „Attached“. Kdyby je `minichlink.exe` ani tak neviděl, `usbipd unbind --hardware-id 1a86:8010` (jako správce) je Windows vrátí úplně; zpátky do VM pak bude potřeba znovu `usbipd bind --hardware-id 1a86:8010`.
+3. **Jednorázově:** `minichlink.exe` z ch32fun (`minichlink/minichlink.exe` v repozitáři ch32fun, nebo přeložit `winbuild.bat`) a ovladač WinUSB pro LinkE (například Zadig), jak říká web (`apps/docs/guides/calibration.md`, věta „On Windows …“). Repozitář je sdílená složka (`E:\NET\a\vyvoj\ch32v003`), `pnpm install` v ní.
+4. **Měření** jedné desky (druhá má mít nahraný `printf_probe`, jak ho nechal U3; desky jsou propojené, etapy 1 až 4 budí jen PD0):
+   ```powershell
+   pnpm emu calibrate --part CH32V003F4P6 --minichlink C:\cesta\minichlink.exe --programmer 7DBE8F06035B --runs 2 --timeout 8m --out calibration\<datum>\windows
+   ```
+   Etapa 4 trvá přes ladicí drát 2 až 4 minuty, proto `--timeout 8m` (jednotku `m` umí `emu calibrate` od U3, dřív jen `480s`). Pro desku B `--programmer 69618F06EEFE`.
+5. **Vrátit programátory do VM:** ve Windows (správce) `usbipd bind --hardware-id 1a86:8010`, jen pokud se v kroku 2 dělal `unbind`; v Linuxu `sudo systemctl start wch-link-attach.service` a `lsusb | grep 1a86` ukáže dva programátory. Na závěr v Linuxu `minichlink -l <sériové číslo> -i` u obou desek (option bytes `USER/RDPR` 0af5/5aa5).
+6. Protokoly z `calibration\<datum>\windows` porovnat s `calibration/2026-12-19/final/` (`pnpm emu calibrate --merge …`); stejný kus má dát stejné řádky jako na Linuxu (U3: dva běhy na kus se shodují, [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md)).
+
 ## 4. Uložení a import
 
 Logy a tabulku z adresáře `calibration/` vložte do repozitáře (`calibration/*.log` je verzovaný) nebo je pošlete. Spojení logů z více kusů a běhů (medián a `tolerance`):

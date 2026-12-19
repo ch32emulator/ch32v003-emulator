@@ -232,7 +232,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m24`.
 
 ### Q-022: `emu calibrate` na skutečném čipu
-- **Stav:** čeká na měření zadavatelem (neblokuje tag `m24`, §5.11.3)
+- **Stav:** **na Linuxu ověřeno 2026-12-19** (U3): `pnpm emu calibrate --part CH32V003F4P6 --programmer <S> --runs 2` na obou deskách (WCH-LinkE 2.18, `minichlink` z ch32fun `6fb28a8`) nahrál všechny čtyři obrazy, zachytil terminál, uložil protokoly (`calibration/2026-12-19/final/`), spustil validační test a vypsal zprávu s nesouladem struktury a neshodami (`"valid": false`, očekávané, [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md)). Nález: `--timeout 3m` z nápovědy parser nebral (jen `s`), opraveno; etapa 4 trvá při zatíženém stroji přes 3 minuty, proto `--timeout 8m`. **Windows** čeká na zadavatele podle P29 a, postup v [CALIBRATION.md](CALIBRATION.md) odd. 3a; neblokuje M16.
 - **Kontext:** Celý postup `emu calibrate` je ověřený jen s náhradním `minichlink` (emulátor místo čipu, `apps/cli/test/calibrate.test.ts`). Testy běžely jen na Linuxu (ve Windows je potřeba je pustit). Se skutečným WCH-LinkE neověřeno: výstup `minichlink -T` (texty chyb jsou převzaté ze zdrojů ch32fun), nahrání binárního obrazu, běh na Windows, a zda validační test projde na naměřených číslech (kde model neodpovídá, tabulka vyjde `"valid": false` a zpráva vyjmenuje neshody).
 - **Postup:** `pnpm emu calibrate --part CH32V003F4P6 --minichlink <cesta> --runs 2` (`docs/CALIBRATION.md`), pošlete soubory z `calibration/`. Pro CH32V00x totéž s `--part` vašeho dílu. Spojí se s M16.
 - **Oprava dřívějšího postupu:** `docs/CALIBRATION.md` do M23 říkal nahrát `calibration.elf` přes `minichlink -w`; `minichlink` ELF neumí (zapíše ho jako surová data). `emu calibrate` si binární obraz vyrábí sám.
@@ -258,7 +258,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m23`.
 
 ### Q-020: `adc_polled` na CH32V00x: start převodu zápisem do `CTLR2`
-- **Stav:** čeká na měření zadavatelem (neblokuje, §5.11.3); na CH32V003 změřeno 2026-12-13, že zápis měnící i jiný bit konverzi **nespustí** (`DMAPROBE adc conversion-before-dma-bit`, `docs/ukoly/U2A-nalezy.md`), tedy jako v (c). Emulátor to pro CH32V003 převzal (A-024), CH32V00x zůstává u (a).
+- **Stav:** na CH32V00x **neověřitelné bez HW** (zadavatel CH32V00x nemá a mít nebude, Q-027; ověří až uživatel s čipem, M24); neblokuje. Na CH32V003 změřeno 2026-12-13, že zápis měnící i jiný bit konverzi **nespustí** (`DMAPROBE adc conversion-before-dma-bit`, `docs/ukoly/U2A-nalezy.md`), tedy jako v (c). Emulátor to pro CH32V003 převzal (A-024), CH32V00x zůstává u (a).
 - **Kontext:** `examples_x00x/adc_polled` startuje převod příkazem `ADC1->CTLR2 |= ADC_FLAG_STRT` (`ADC_FLAG_STRT` = 0x10) a nastaví `EXTSEL` = 000 (ne SWSTART). V RM CH32V00x je bit 4 `CTLR2` `TGREGU` (volba spouště z OPA), nikoli start; `SWSTART` je bit 22. RM (9.3.3, `ADON`) říká: „When this bit is 1, writing a 1 will start a conversion, if any other bits are changed, a new conversion will not be started.“ Příklad tedy podle písmene RM nemá převod odstartovat (zápis mění `TGREGU`), v ch32fun ho ale autor spouští a čeká na `EOC`. Model ADC V003 (A-024) startuje při každém zápisu `ADON` = 1 do zapnutého ADC bez vnějšího spouštěče.
 - **Možnosti:** (a) ponechat chování V003 (převod startuje; příklad `adc_polled` projde, jak ho autor zamýšlí), do měření na čipu; (b) řídit se písmenem RM (příklad se v emulátoru zasekne ve smyčce na `EOC`); (c) startovat jen když se bity `CTLR2` kromě `ADON` nezmění.
 - **Doporučení:** (a), potom `HWCHECK.ADC_V00X` na čipu CH32V00x (zadavatel čip nemá, ověří až uživatel s `emu calibrate`, M24).
@@ -362,7 +362,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (firmware z ch32fun `mimpid` nečte).
 
 ### Q-002: Měření kalibrační etapy 1 na čipu zadavatele
-- **Stav:** změřeno 2026-12-12 na dvou kusech, po dvou bězích (etapa 1); výsledky v `docs/MERENI-2026-12-12.md`, rozhodnutí v Q-024
+- **Stav:** změřeno 2026-12-12 na dvou kusech, po dvou bězích (etapa 1); výsledky v `docs/MERENI-2026-12-12.md`, rozhodnutí v Q-024. **Závěrečné měření 2026-12-19** (U3): etapy 1 až 4 na obou deskách po dvou bězích přes `emu calibrate` (`calibration/2026-12-19/final/`), srovnání a rozbor v [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md). Uzavřeno co do měření; výměna tabulky čeká na rozhodnutí o Q1 až Q8 (U4).
 - **Kontext:** `firmware/prebuilt/calibration.elf` (verze 1.0.0) a postup v `docs/CALIBRATION.md` jsou připravené. Do doby měření používá kalibrovaný model zveřejněné hodnoty a odhady (`packages/core/src/timing/tables/ch32v003.timing.json`).
 - **Možnosti:** změřit před M2 (ideálně, tabulka pak vznikne z `measured`) nebo později (M2 poběží na odhadech).
 - **Doporučení:** změřit před M2; trvá do 15 minut.
@@ -407,7 +407,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** nic (tag `m5` odblokován).
 
 ### Q-008: Měření kalibrační etapy 2 na čipu zadavatele
-- **Stav:** změřeno 2026-12-12 na dvou kusech, po dvou bězích (etapa 2); výsledky v `docs/MERENI-2026-12-12.md`, rozhodnutí v Q-024
+- **Stav:** změřeno 2026-12-12 na dvou kusech, po dvou bězích (etapa 2); výsledky v `docs/MERENI-2026-12-12.md`, rozhodnutí v Q-024. **Závěrečné měření 2026-12-19** (U3): etapa 2 verze 2.1.0 na obou deskách po dvou bězích (`calibration/2026-12-19/final/`), srovnání a rozbor v [ukoly/U3-nalezy.md](ukoly/U3-nalezy.md). Uzavřeno co do měření; výměna tabulky čeká na rozhodnutí o Q1 až Q8 (U4).
 - **Kontext:** `firmware/prebuilt/calibration2.elf` (verze 2.0.0) a postup v `docs/CALIBRATION.md` (část „Etapa 2“) jsou připravené. Do doby měření používá kalibrovaný model hodnoty `irq.*` a `sync.exti` dofitované na zveřejněné měření latence EXTI (`docs/TIMING.md`, A-038). Protokol po importu (`scripts/calibration-import.mjs`) navrhne novou tabulku; odchylky, které struktura nevysvětlí (rozptyl podle rozpracované instrukce, rozdíl obsluhy ve flash a ve SRAM u běžných skoků), se hlásí jako nesoulad struktury (§5.11.4).
 - **Možnosti:** změřit (do 10 minut) před M8, nebo později.
 - **Doporučení:** změřit; hlavně `IRQ.PHASE.*` (rozptyl latence) a `HWCHECK.NEST`, `.HPE_FRAME`, `.WFE`, `.EXTI` (chování, které manuál neurčuje).
