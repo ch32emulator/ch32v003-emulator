@@ -1,6 +1,6 @@
 # U3: závěrečné měření M16 (přepsáno 2026-12-19)
 
-**Stav: návrh, čeká na schválení zadavatelem (P26 až P29).** Nic se nezačne bez souhlasu.
+**Stav: schváleno zadavatelem 2026-12-19 („Ano, všude (a)“: P26 a, P27 a, P28 a, P29 a).**
 
 Původní znění U3 (etapa 6 pro dvě desky a závěrečné měření, 2026-12-13) je v historii gitu (`git show 3865bc7:docs/ukoly/U3-dve-desky.md`). Od té doby ho předběhl průzkum periferií ([../PRUZKUM-PERIFERII.md](../PRUZKUM-PERIFERII.md), body 1 až 9, vše sloučené do `f10`, `0285c42`):
 - Kontroly chování, které měly dělat etapy 5 a 6 (`HWCHECK.USART_*`, `.I2C`, `.SPI`, kandidáti z U2B), změřily sondy průzkumu na obou deskách po dvou bězích. Testy `*-chip.test.ts` je porovnávají s emulátorem řádek po řádku. Emulátor je podle nich opravený.
@@ -9,26 +9,26 @@ Původní znění U3 (etapa 6 pro dvě desky a závěrečné měření, 2026-12-
 
 Co z M16 (`faze/F7-kalibrace.md`) zbývá: **závěrečné měření etap časování na obou deskách**, srovnání s tabulkou, rozhodnutí o struktuře modelu (Q1 až Q8), výměna tabulky, validační test, výsledek ověření všech předpokladů a potvrzení zadavatelem. Pak tag `m16`.
 
-## Rozhodnutí k zadání
+## Rozhodnutí k zadání (zadavatel 2026-12-19: „Ano, všude (a)“)
 
 - **P26 (etapy 5 a 6):** `emu calibrate` dnes zná etapy 1 až 6, obrazy 5 a 6 ale neexistují.
-  - (a) Etapy 5 a 6 nepsat a z `emu calibrate` je odebrat (registr, nápověda, `docs/CALIBRATION.md`, web `apps/docs/guides/calibration.md`, test). Kalibrace zůstane jen pro časování (etapy 1 až 4), chování ověřují sondy průzkumu;
+  - (a) **schváleno:** Etapy 5 a 6 nepsat a z `emu calibrate` je odebrat (registr, nápověda, `docs/CALIBRATION.md`, web `apps/docs/guides/calibration.md`, test). Kalibrace zůstane jen pro časování (etapy 1 až 4), chování ověřují sondy průzkumu;
   - (b) napsat etapy 5 a 6 ze sond průzkumu, aby si je mohl spustit i uživatel.
   - Doporučuji (a): sondy už všechno změřily a mají testy. Uživatel s jednou deskou by etapu 6 nespustil a etapa chování by jen opakovala sondy v horším formátu.
 - **P27 (co se měří):**
-  - (a) Etapy 1 až 4 na obou deskách po dvou bězích přes `pnpm emu calibrate --programmer <sériové číslo> --runs 2`. Tím se na skutečném čipu ověří i celý postup `emu calibrate` (Q-022, Linux). Sondy průzkumu se znovu neměří;
+  - (a) **schváleno:** Etapy 1 až 4 na obou deskách po dvou bězích přes `pnpm emu calibrate --programmer <sériové číslo> --runs 2`. Tím se na skutečném čipu ověří i celý postup `emu calibrate` (Q-022, Linux). Sondy průzkumu se znovu neměří;
   - (b) navíc znovu změřit všechny sondy průzkumu.
   - Doporučuji (a): sondy jsou změřené dvakrát na obou deskách a jejich testy běží na každém commitu.
 - **P28 (pořadí měření a revize časování):**
-  - (a) Nejdřív změřit, pak předložit analýzu Q1 až Q8 s daty obou desek a se všemi časovými rozdíly z průzkumu. Model se mění až po tvém rozhodnutí, ve druhém úkolu (U4);
+  - (a) **schváleno:** Nejdřív změřit, pak předložit analýzu Q1 až Q8 s daty obou desek a se všemi časovými rozdíly z průzkumu. Model se mění až po tvém rozhodnutí, ve druhém úkolu (U4);
   - (b) nejdřív rozhodnout Q1 až Q8 podle dat desky A z U2A a pak měřit.
   - Doporučuji (a): rozhodnutí o struktuře modelu má stát na dvou kusech a dvou bězích. Měření se po změně modelu opakovat nemusí, protože model se mění podle dat, ne naopak.
 - **P29 (Windows):** Q-022 chce ověřit `emu calibrate` „na Linuxu, případně ve Windows“.
-  - (a) Teď jen Linux. Pro Windows připravím krátký postup, který můžeš pustit, až budeš chtít (programátor se přitom musí vrátit z VM do Windows, `sudo wch-link-attach --release`);
+  - (a) **schváleno:** Teď jen Linux. Pro Windows připravím krátký postup, který můžeš pustit, až budeš chtít (programátor se přitom musí vrátit z VM do Windows, `sudo wch-link-attach --release`);
   - (b) Windows hned jako součást U3.
   - Doporučuji (a): ve Windows je potřeba tvoje obsluha a ničemu z M16 to nebrání.
 
-## Úkoly (podle doporučení; při jiném rozhodnutí se upraví)
+## Úkoly
 
 Pracovní strom `~/ch32v003-periph`, větev `m16-periph`. Desky podle [README.md](README.md). **Desky jsou propojené** (dráty 1 až 8 z oddílu 9 průzkumu, pull-upy na PC1 a PC2 desky A): etapy 1 až 4 budí jen PD0, který na žádný drát nevede. Během měření jedné desky musí mít druhá `printf_probe` (propojené piny jako vstup). Napájení se nevypíná.
 
