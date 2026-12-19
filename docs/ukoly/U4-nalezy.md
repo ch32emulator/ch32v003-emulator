@@ -7,14 +7,14 @@ Zadání: [U4-model-casovani.md](U4-model-casovani.md) (rozhodnutí zadavatele 2
 - **Shoda s čipem:** emulátor s novou tabulkou `ch32v003` 2.0.0 reprodukuje **1600 z 2054** měření (dřív 1425). Zbylých 454 je vyjmenovaných přesně (případ, konfigurace, N, čip, emulátor, důvod) v `packages/core/test/vectors/calibration-residuals.json`; test `calibration-chip.test.ts` porovná všechny čtyři etapy se všemi čtyřmi protokoly a seznam hlídá. **394 z nich je volání ze flash do SRAM a zpět (Q8),** kde rozhodnutí zachovalo hodnoty.
 - **Změny modelu** přesně v rozsahu rozhodnutí: Q1 (datový přístup drží sběrnici), Q2 (přesměrování čeká na rozpracované slovo, bez parametru), Q3 (při vstupu jen první slovo obsluhy), Q4 (výjimka jako přerušení, `exec.ecall.*` zrušeny), Q6 (`dma.cpu.stall` 0), Q7 (`dma.req.delay`, `dma.tc.delay`), `wake.standby` jen `tolerance`. Q5 (b) a Q8 vyhodnocené po Q1: bez změny, zbytek níže.
 - **Formáty:** stav čipu 15, relace 19, tabulka formátu 3 (formát 1 a 2 se odmítne srozumitelnou chybou); `ch32v00x` převedená na formát 3 (1.0.0, bez nových měření, zdroj odhad).
-- **Rychlost:** horká smyčka kalibrovaného modelu nejvýš o 3 % pomalejší (mez 5 % dodržena), oddíl 6.
+- **Rychlost: mez 5 % je překročená** (oddíl 6): smyčky z flash na 48 MHz (`LATENCY` 1) a 16bitová smyčka v SRAM asi o 7 %, desky s DMA asi o 6 %; ostatní smyčky 2 až 3,5 %. Podle zadání předkládám zadavateli (Q-039), model ani kód dál neměním.
 - **Zadavatel potvrzuje:** výsledek a seznam zbytku (Q-039 v [../QUESTIONS.md](../QUESTIONS.md)); tři místa, kde se provedení od doporučení liší výkladem (oddíl 2: Q3 u HPE, hodnota `dma.tc.delay`, Q2 jen u skoků), a jeden nový rozdíl, který Q2 přineslo v sondě RCC (oddíl 4, `val.div8.*`, s návrhem rozlišujícího případu).
 
 ## 1. Co se změnilo v kódu
 
 | Kde | Co |
 |---|---|
-| `cpu/dispatch.template.txt` (→ `cpuDispatchCal*.ts`), `cpu/fetchslots.ts` | Q1: čtení a zápis do paměti, ze které běží kód, volá `busData` (jedna funkce pro horkou smyčku i model): přístup začne `exec` taktů po začátku instrukce, nejdřív nechá předvýběr začít slova, která může začít dřív (instrukce na ně čeká), pak drží sběrnici `same` taktů (`fs[BUS_FREE]`); každé další slovo začne nejdřív potom. Q2: při přesměrování, když slovo starého proudu trvá déle než takt (flash s `LATENCY` ≥ 1), `model.redirectAt` |
+| `cpu/dispatch.template.txt` (→ `cpuDispatchCal*.ts`), `cpu/fetchslots.ts` | Q1: čtení a zápis do paměti, ze které běží kód, volá `busData` (jedna funkce pro horkou smyčku i model): přístup začne `exec` taktů po začátku instrukce, nejdřív nechá předvýběr začít slova, která může začít dřív (instrukce na ně čeká), pak drží sběrnici `same` taktů (`fs[BUS_FREE]`); každé další slovo začne nejdřív potom. Q2: při přesměrování, když slovo starého proudu trvá déle než takt (flash s `LATENCY` ≥ 1), inline kopie `CalibratedTimingModel.redirectAt` |
 | `timing/model.ts` | `dataSame`, `redirectAt`, `dmaReqDelay`, `dmaTcDelay`; třída `ECALL_EBREAK` nese `ctrl.trap` (horká smyčka ji nepřičítá) |
 | `cpu/cpu.ts` | Q3, Q4: `trap` účtuje výjimku jako přerušení (`ctrl.trap` + max(čtení tabulky, HPE)), `handlerFetch` připraví proud obsluhy (první slovo během vstupu, další po vstupu bez ukládání HPE) |
 | `peripherals/dma.ts` | Q7: `due` (žádost pulzem a kanál paměť → paměť od `EN` až `dma.req.delay` po ní), příznaky `HTIF`/`TCIF` událostí `DMA_FLAG` `dma.tc.delay` po přenosu; stav DMA tři pole navíc |
@@ -92,7 +92,20 @@ Všechny testy sond `*-chip.test.ts` jsem s novým modelem pustil (průzkumy TIM
 
 ## 6. Rychlost
 
-(doplněno níže po závěrečném benchmarku)
+Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: model po U4“ (proti `b4a9e74`, střídavě, nejlepší běh ve dvou kolech):
+
+| Smyčka / deska | Rozdíl |
+|---|---|
+| 32 bit a 16 bit z flash, `LATENCY` 0 | −2,9 %, −3,4 % |
+| 32 bit z SRAM | −1,6 % |
+| **16 bit z SRAM** (kód i data v SRAM: Q1 na každém přístupu) | **−7,3 %** |
+| `ecall` | −1,8 % |
+| **32 bit a 16 bit z flash, `LATENCY` 1** (skutečný firmware na 48 MHz: Q2 na každém provedeném skoku) | **−7,1 %, −7,1 %** |
+| desky s DMA (`adc_dma_opamp`, `dma_scheduled_io`) | asi −6 % |
+
+- Prototypy U3 měřily jen `LATENCY` 0, kde Q2 nic nedělá, a Q1 v podobě, která nečekala na rozpracovaná slova; odhad „kolem −3 %“ proto platil jen pro tu podobu.
+- Co jsem zkoušel: Q1 jako proměnná v každé instrukci (4 až 7 % u všech smyček), jako funkce v místě přístupu (dnešní), jen v osmi případech load/store, mikrooptimalizace `busData` (bez zlepšení); Q2 jako volání metody (13 až 16 % na `LATENCY` 1) a inline (dnešní, 7 %). Levná podoba Q2 z prototypu U3 by ztratila všech 48 měření Q2.
+- **Předkládám zadavateli (Q-039):** (a) přijmout asi 7 % u kódu, kterého se Q1 a Q2 týkají (běžný firmware na 48 MHz z flash), (b) dál optimalizovat (např. předpočítat v záznamu dekódované instrukce, zda skok leží v druhé polovině slova, nebo udržovat stav předvýběru v lokálních proměnných horké smyčky; odhad práce asi den, zisk nejistý), (c) Q2 zjednodušit nebo nechat volitelné (ztráta 48 měření).
 
 ## 7. Co zadavatel potvrzuje nebo rozhoduje
 

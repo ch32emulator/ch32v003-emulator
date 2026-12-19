@@ -351,3 +351,26 @@ Dnešní model (větev `m16-periph`, model ani tabulka časování od 2026-12-17
 | `ecall` | 16,7 | 16,0 | 16,0 | 16,5 |
 
 Rozptyl téhož kódu mezi koly je 1 až 3 % (16bitová smyčka víc, zarovnání polí v paměti, viz M16 2026-12-17). Q1 vychází asi o 3 % pomaleji u kódu ve flash (do 6 % u nejlepšího běhu 16bitové smyčky, mediány dvojic stejné), Q2 a Q3 + Q4 jsou v rozptylu.
+
+## M16: model po U4 (2026-12-19): Q1 až Q7
+
+Kód U4 (větev `m16-periph`) proti výchozímu bodu `b4a9e74` (model před U4), stroj bez jiné zátěže (Intel i7-3770, 4 CPU, Node 22.22.1). Benchmark smyček z U3 (`addi`, `add`, `bne`, `lw`, `sw`; kód ve flash i v SRAM, 32 i 16 bit; smyčka `ecall` s obsluhou zarovnanou na 1 KB, jinak na CH32V003 skočí na 0, A-021), kalibrovaný model, každá varianta vlastním bundlem esbuild, střídavě, nejlepší z běhů ve dvou kolech (MIPS). Benchmark U3 běžel s `LATENCY` 0, kde se Q2 neuplatní; skutečný firmware na 48 MHz má `LATENCY` 1, proto jsou flash smyčky změřené i tak.
+
+| Smyčka | `b4a9e74` | U4 | Rozdíl |
+|---|---|---|---|
+| 32 bit, flash, `LATENCY` 0 | 21,0 | 20,4 | −2,9 % |
+| 16 bit, flash, `LATENCY` 0 | 23,8 | 23,0 | −3,4 % |
+| 32 bit, SRAM | 18,9 | 18,6 | −1,6 % |
+| **16 bit, SRAM** (kód i data v SRAM, Q1) | 21,9 | 20,3 | **−7,3 %** |
+| `ecall` | 17,0 | 16,7 | −1,8 % |
+| **32 bit, flash, `LATENCY` 1** (48 MHz) | 21,2 | 19,7 | **−7,1 %** |
+| **16 bit, flash, `LATENCY` 1** (48 MHz) | 24,1 | 22,4 | **−7,1 %** |
+
+- Řádky s `LATENCY` 0 a SRAM jsou změřené před přepisem Q2 do šablony (inline), který se při slově o jednom taktu neprovádí.
+- Smyčka `ecall` je mezi procesy dvojí (V8 ji přeloží jednou na 16,7, jindy na 14,2 MIPS, základ 16,3 až 17,0); v tabulce nejlepší běh.
+- Na `LATENCY` 1 stálo Q2 jako volání metody u každého provedeného skoku 13 až 16 %, inline 7 %. Podoba z prototypu U3 (čekat jen na slovo, které už je spočítané) je levná, ale nevysvětlí žádné z 48 měření Q2 (validace 500 neshod místo 454).
+- Q1 jako proměnná v každé instrukci (varianta A) stál 4 až 7 % u všech smyček, jako funkce volaná v místě přístupu (dnešní) jen u přístupů do paměti kódu; ani mikrooptimalizace `busData` ani volání jen v osmi případech load/store 16bitovou smyčku v SRAM nezrychlily.
+
+**Desky s DMA** (1 čip, kalibrovaný model, 1 s emulovaného času, nejlepší ze 4, dvě kola; × reálný čas): `adc_dma_opamp` 0,34 → 0,32, `dma_scheduled_io` 8,10 → 7,59 (asi −6 %, rozptyl kol až 10 %), `dma_gpio_mem2mem` 0,07 → 0,06. `board.bench` (sítě, plánovač) beze změny v rozptylu, `dispatch.bench` kalibrovaný 21 / 23 MIPS (dřív 21 / 24).
+
+**Mez zadání (5 %) je překročená** u 16bitové smyčky v SRAM a u smyček z flash na 48 MHz (asi 7 %) a u desek s DMA (asi 6 %); předloženo zadavateli (Q-039, [ukoly/U4-nalezy.md](ukoly/U4-nalezy.md) oddíl 6).
