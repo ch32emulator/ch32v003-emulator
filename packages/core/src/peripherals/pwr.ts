@@ -178,7 +178,10 @@ export class Pwr extends Peripheral32 {
     if (!this.armed) return null;
     if (this.machine.standing || this.stood) return standby;
     const now = this.ctx.time.timeOf(this.ctx.cpu.cycles);
-    if (now >= this.sinceSleep(HANG_HSI) && now < this.sinceSleep(STOP_HSI)) return -1;
+    // the window hangs the core at a request of the SysTick (PB val.race.6, .7); the event of a pin for WFE (EXTI_EVENR) in the same window does not, the chip wakes
+    // as from the standby (firmware/probe_link part 5, E3, calibration/2026-12-18/probe-link-e3-*.log, docs/PWR.md)
+    const event = this.ctx.cpu.sleepWfe && this.ctx.cpu.eventLatch;
+    if (!event && now >= this.sinceSleep(HANG_HSI) && now < this.sinceSleep(STOP_HSI)) return -1;
     return now >= this.sinceSleep(DEEP_HSI) ? standby : null;
   }
 

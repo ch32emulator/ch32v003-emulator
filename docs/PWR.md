@@ -26,8 +26,10 @@ Změřeno 2026-12-17 na deskách A i B, na každé dva běhy (`firmware/probe_pw
 |---|---|---|
 | do 570 taktů HSI (24 µs) | obyčejný spánek | budí jako ve spánku: první okamžik 1050 taktů HSI po usnutí |
 | 570 až 724 taktů HSI (30 µs) | flash je vypnutá, hodiny ještě běží, i PLL | jádro běží za 247 µs, hodiny se nezastaví, PLL zůstane |
-| 724 až 727 taktů HSI | hodiny se zastavují | **čip se zasekne až do resetu** (žádost SysTicku; obě desky) |
+| 724 až 727 taktů HSI | hodiny se zastavují | **čip se zasekne až do resetu** (žádost SysTicku; obě desky); událost z pinu pro WFE (`EVENR`) ho nezasekne, jádro běží jako ze standby (E3 dvou desek, 2026-12-18) |
 | potom | standby: běží jen LSI, AWU, IWDG a EXTI | HSI se rozběhne hned, jádro za 247 µs |
+
+**Probuzení hranou na pinu** (dvě desky, `firmware/probe_link` část 5, E3, `calibration/2026-12-18/probe-link-e3-*.log`): od hrany na PC2 (událost EXTI pro WFE) do první instrukce 247 µs, nebo asi o 4 µs (200 taktů druhé desky při 48 MHz) později; delší a kratší doba se střídají s fází hrany po 2 taktech HSI spícího čipu. Emulátor má jen kratší (`wake.standby`), střídání nemodeluje. Hrana v okně zastavování hodin čip nezasekne (skenováno po taktu přes celé okno). Příjem USARTu, SPI a I2C do spícího čipu: [ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md) (E4, E5).
 
 **Probuzení trvá 5930 taktů HSI (247 µs)**, datasheet uvádí 200 µs. Nezáleží na HCLK před usnutím, na `HPRE`, `LATENCY`, délce standby (0,3 až 9 ms), ani na tom, jestli je čekající kód ve flash nebo v SRAM (b `val.wake.*`), a po studeném startu bez programátoru je to totéž (b `val.cold`). Obě desky se liší nejvýš o 20 taktů. Hodiny periferií se přitom rozběhnou hned, takže časovače a SysTick těch 247 µs napočítají.
 
@@ -116,8 +118,7 @@ Počet cyklů čipu (`cycles` v aplikaci) jsou odběhlé takty HCLK. Ve standby 
 ## Co se neměřilo
 
 - Skutečné prahy PVD, hystereze, spotřeba, jiné napájecí napětí a teplota; CH32V00x.
-- Doba od hrany na pinu do probuzení a příjem USARTu, SPI a I2C do spícího čipu ([ukoly/U3-dve-desky.md](ukoly/U3-dve-desky.md)).
+- Hrana na pinu jako přerušení (ne událost) v okně zastavení hodin; AWU v tom okně (emulátor zasekne jako u SysTicku, odvozené).
 - I2C ve standby, HSE a CSS ve standby s krystalem, MCO na pinu ve standby (emulátor dá 0).
 - `USER` bit 1 = 1 (zákaz měnit option bytes); reset přes NRST (zákaz).
 - Zastavení watchdogů při ladění (`DBGMCU_CR`): bod 8 pořadí.
-- Žádost z pinu nebo AWU přesně v okně zastavení hodin: emulátor čip zasekne stejně jako u SysTicku, u pinu je to odvozené.

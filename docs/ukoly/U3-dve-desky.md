@@ -70,7 +70,7 @@ Tohle se při průzkumu USART1, ADC, GPIO, RCC a PWR (`docs/PRUZKUM-PERIFERII.md
 - **Analogový režim na vstupech:** vyřešeno pro RX (start bit), SCL a SDA (`BUSY`, START a STOP), SCK, MOSI a NSS slave; spoušť ADC z PC2 v analogovém režimu nespustí (emulátor opraven). Spoušť z PD3 a PA2 v analogovém režimu zůstává nezměřená (drát není).
 - **CSS se SYSCLK z HSE:** vyřešeno s drátem 9; přepne na HSI a vyvolá NMI (přímo i přes PLL), s PLL jednou z deseti zaseknutí do resetu (Q-038 bod 14).
 - **MCO a PLL z HSE:** nezměřeno (MCO desky B nevede na žádný drát).
-- **Probuzení ze standby hranou:** vyřešeno; 247 µs (11 870 až 12 100 taktů desky na 48 MHz), hrana v okně zastavování hodin čip nezasekne.
+- **Probuzení ze standby hranou:** vyřešeno; 247 µs (11 870 až 12 100 taktů desky na 48 MHz), hrana v okně zastavování hodin čip nezasekne (emulátor zasekával, opraveno); delší z obou dob (asi o 4 µs) podle fáze hrany emulátor nemá.
 - **Příjem USARTu, SPI a I2C ve standby:** vyřešeno; USART pokračuje, kde stál; SPI slave přijímá i ve standby (emulátor ne); I2C slave bajt během standby nepotvrdí.
 - **I2C ve standby:** vyřešeno; SCL zůstane dole celé standby.
 - **Klidové úrovně SPI:** vyřešeno; SCK s `MSTR` i bez `SPE`, MOSI 1 s `SPE`, MISO jen vybraný slave, bez hodin nic.
