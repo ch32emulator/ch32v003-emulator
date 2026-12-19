@@ -17,6 +17,10 @@
 // RECEIVER (decoded from the HISTORY of its net, ZADANI.md §6.4): it waits for three high ticks and a low one, checks the start bit, decides every bit from its
 // samples 6, 7 and 8 and delivers the byte at the end of the stop bit. Events USART_RX_PLAN (look at the next change of the net), USART_RX_DONE (stages of a frame),
 // USART_RX_FLAG (flags that come a little later, the idle line, the break). An event that samples a net waits for its other drivers (`setSyncCheck`).
+// SYNCHRONOUS RECEPTION (CLKEN and RE, CH32V003: `params.syncRx` of the description; measured between two boards: docs/USART.md, probe_link `sync.*`, Q-038
+// point 13): the receiver takes RX at the capturing edge of each pulse of the CK of its own transmitter (CPHA = 0: the first edge, CPHA = 1: the second; both
+// lie in the middle of the data bit) and nothing else: no start bit, no stop bit (no FE), no IDLE, no break. The word is complete with its last bit, which has a
+// pulse only with LBCL: without it no byte arrives. Event USART_RX_DONE (stage SYNC, one per bit).
 //
 // Not emulated (warning `W-USART`): smart card, IrDA.
 // RTS (CTLR3.RTSE, measured between two boards: docs/USART.md, probe_link `rts`): the pin rises when the data bits of a frame are complete (one bit before
@@ -119,6 +123,8 @@ const enum Rx {
   /** The line went low: the start bit is checked at tick 9. */
   START = 2,
   FRAME = 3,
+  /** Synchronous mode: the bits are taken at the edges of the own CK (`syncBit`). */
+  SYNC = 4,
 }
 
 /** Targets of USART_TX_BIT. */
@@ -143,6 +149,8 @@ const enum RxEv {
   /** End of the word: parity, address. */
   WORD = 1,
   DONE = 2,
+  /** Synchronous mode: a bit at the capturing edge of CK (payload: its index in the word). */
+  SYNC = 3,
 }
 /** Targets of USART_RX_FLAG. */
 const enum FlagEv {
@@ -263,6 +271,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   private readonly k: (typeof KINDS)[number];
   /** Bit of this instance in the pulse requests of the DMA. */
   private readonly dmaSource: number;
+  /** The receiver takes its bits at the edges of CK with CLKEN (measured on the CH32V003, `params.syncRx`); without it (CH32V00x, not measured) it receives as asynchronously. */
+  private readonly syncRx: boolean;
   /** The DMA controller and the channels of the requests (TRM table 8-2: channel 4 = USART1_TX, channel 5 = USART1_RX); set by the machine. */
   dma: Dma | null = null;
 
@@ -279,11 +289,12 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const instance = def.params['instance'] ?? 0;
     this.k = KINDS[instance]!;
     this.dmaSource = dmaSourceUsart(instance);
+    this.syncRx = (def.params['syncRx'] ?? 0) !== 0;
     const s = ctx.sched;
     s.setHandler(this.k.txBit, (cycle, what) => this.onTx(cycle, what));
     s.setHandler(this.k.txEnd, (cycle, what, payload) => this.onTxEnd(cycle, what, payload));
     s.setHandler(this.k.rxPlan, (cycle) => this.onPlan(cycle));
-    s.setHandler(this.k.rxDone, (cycle, stage) => this.onStage(cycle, stage));
+    s.setHandler(this.k.rxDone, (cycle, stage, bit) => this.onStage(cycle, stage, bit));
     s.setHandler(this.k.rxFlag, (cycle, what, mask) => this.onRxFlag(cycle, what, mask));
     // an event that samples a net waits until the other drivers of the net have come so far (§6.4 pravidlo 1)
     s.setSyncCheck(this.k.txBit, (cycle, what) => what === TxEv.BOUNDARY && this.tx === Tx.READY && (this.ctlr3 & CTSE) !== 0 && this.missing(this.ctsNet(), cycle));
@@ -564,7 +575,11 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       this.txLevel = 1;
     } else {
       this.txLevel = (this.txShift >>> done) & 1;
-      if (this.clocked(this.txBit)) this.pulse();
+      if (this.clocked(this.txBit)) {
+        this.pulse();
+        // the synchronous receiver takes the bit at the capturing edge of this pulse: the middle of the bit for both CPHA (probe_link sync.*)
+        if (this.rx === Rx.SYNC) this.ctx.sched.schedule(this.tickTime(this.txN + 8) - 1, this.k.rxDone, RxEv.SYNC, done);
+      }
       if (this.clocked(this.txBit + 1)) this.pulseAhead();
     }
     this.output(cycle);
@@ -675,6 +690,10 @@ export class Usart extends Peripheral32 implements SensitiveSource {
   private rxActive(): boolean {
     return this.clk && (this.ctlr1 & (UE | RE)) === (UE | RE);
   }
+  /** Does the receiver take its bits at the edges of CK (synchronous mode, measured on the CH32V003)? */
+  private clockedMode(): boolean {
+    return this.syncRx && (this.ctlr2 & CLKEN) !== 0;
+  }
   /** The line as a tick (or another reader behind the synchronizer) sees it at `cycle`: the changes up to `SYNC` cycles before. */
   private seenAt(net: Net, cycle: number): 0 | 1 {
     return this.ctx.nets.levelBefore(net, this.seenNs(cycle));
@@ -705,8 +724,20 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const ctx = this.ctx;
     if (!this.rxActive()) return;
     const net = this.rxNet()!;
-    if (this.rx !== Rx.OFF && this.netId === net.id) return;
+    const sync = this.clockedMode();
+    if (this.rx !== Rx.OFF && this.netId === net.id && (this.rx === Rx.SYNC) === sync) return;
     this.stopFrame();
+    if (sync) {
+      // no start bit is looked for: the bits come with the pulses of CK (the next word of the transmitter)
+      ctx.sched.cancel(this.k.rxPlan);
+      ctx.sched.cancel(this.k.rxFlag, FlagEv.RTS);
+      this.rx = Rx.SYNC;
+      this.netId = net.id;
+      this.rxNext = -1;
+      this.rtsWait = false;
+      this.rtsOut(cycle);
+      return;
+    }
     const t = ctx.keyTimeNs();
     this.rx = Rx.WAIT;
     this.netId = net.id;
@@ -834,8 +865,9 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     else s.schedule(this.tickTime(this.doneTick()), this.k.rxDone, RxEv.DONE);
   }
 
-  private onStage(cycle: number, stage: number): void {
-    if (stage === RxEv.START) this.checkStart(cycle);
+  private onStage(cycle: number, stage: number, bit: number): void {
+    if (stage === RxEv.SYNC) this.syncBit(cycle, bit);
+    else if (stage === RxEv.START) this.checkStart(cycle);
     else if (stage === RxEv.WORD) {
       this.wordEnd(cycle);
       this.planStage(RxEv.DONE);
@@ -895,11 +927,7 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const n = this.lastTick(cycle);
     const word = this.wordBits();
     this.collect(n);
-    if ((this.ctlr1 & WAKE) !== 0) {
-      // the highest data bit marks an address; another one than ADD mutes the receiver, the own one wakes it (PB address.*)
-      const top = (this.ctlr1 & PCE) !== 0 ? word - 2 : word - 1;
-      if (((this.rxVal >>> top) & 1) !== 0) this.ctlr1 = (this.rxVal & 15) === (this.ctlr2 & 15) ? this.ctlr1 & ~RWU : this.ctlr1 | RWU;
-    }
+    this.address(word);
     if ((this.ctlr1 & PCE) !== 0 && this.heard() && this.parityWrong()) this.ctx.sched.schedule(cycle + 1, this.k.rxFlag, FlagEv.SET, PE); // before RXNE (PB when.pe)
     if (this.rxVal === 0 && !this.earlyBreak()) this.planBreak();
     // RTS rises with the end of the data bits, a bit before RXNE (measured: rts)
@@ -907,6 +935,12 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       this.rtsWord = true;
       this.rtsOut(cycle);
     }
+  }
+  /** With WAKE the highest data bit marks an address; another one than ADD mutes the receiver, the own one wakes it (PB address.*). */
+  private address(word: number): void {
+    if ((this.ctlr1 & WAKE) === 0) return;
+    const top = (this.ctlr1 & PCE) !== 0 ? word - 2 : word - 1;
+    if (((this.rxVal >>> top) & 1) !== 0) this.ctlr1 = (this.rxVal & 15) === (this.ctlr2 & 15) ? this.ctlr1 & ~RWU : this.ctlr1 | RWU;
   }
   private parityWrong(): boolean {
     let ones = (this.ctlr1 & PS) !== 0 ? 1 : 0;
@@ -957,6 +991,37 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.look(cycle);
     this.planIdle(cycle);
     this.plan();
+  }
+
+  // ---- synchronous mode (probe_link sync.*)
+
+  /**
+   * Bit `bit` of the word at the capturing edge of CK: the line as the receiver sees it then (the other board sets RX 10 µs behind an edge; the same edge
+   * gives the bit before, the other edge of the pulse the new one: sync. 0 to 7). The last bit completes the word at once; the stop bit is not looked at.
+   * Not measured (A-017): the moment of RXNE within the frame, parity, ORE, M = 1, mute mode; they are taken as in the asynchronous receiver.
+   */
+  private syncBit(cycle: number, bit: number): void {
+    if (this.rx !== Rx.SYNC) return;
+    if (bit === 0) {
+      this.rxVal = 0;
+      this.rxNext = 0;
+    }
+    if (bit !== this.rxNext) return; // switched on within a word: it waits for the next one
+    this.rxVal |= this.seenAt(this.rxNet()!, cycle) << bit;
+    this.rxNext = bit + 1;
+    const word = this.wordBits();
+    if (this.rxNext < word) return;
+    this.rxNext = -1;
+    this.address(word);
+    this.seen = true;
+    if ((this.ctlr1 & RWU) !== 0) return;
+    let flags = (this.ctlr1 & PCE) !== 0 && this.parityWrong() ? PE : 0;
+    if ((this.statr & RXNE) !== 0) flags |= ORE; // the data register keeps the old byte
+    else {
+      this.rdr = this.rxVal; // with the parity bit
+      flags |= RXNE;
+    }
+    this.setFlags(flags, cycle);
   }
 
   // ---- break (LIN): 10 or 11 low bits (LBDL) from the start edge; LBD comes when the line is high again, also without LINEN (PB lin.*)
@@ -1080,6 +1145,11 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     if (cts !== null) out.push(cts.id, time.timeOf(Math.max(0, cycle - 2 * SYNC)));
     const net = this.rxNet();
     if (net === null || (!this.clk && this.rx === Rx.OFF && this.genPos === 0)) return;
+    if (this.rx === Rx.SYNC) {
+      // the next bit is taken at an edge that is still to come
+      out.push(net.id, time.timeOf(Math.max(0, cycle - 2 * SYNC)));
+      return;
+    }
     const standing = stoodNs !== Infinity;
     // (a receiver that only waits samples nothing from before a standby: the history need not grow while it lasts)
     let from = standing && (this.rx === Rx.OFF || this.rx === Rx.WAIT) ? Infinity : time.timeOf(Math.max(0, cycle - REACH));
@@ -1214,6 +1284,12 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     }
     if (this.rx === Rx.OFF) return out;
     const net = this.rxNet()!;
+    if (this.rx === Rx.SYNC) {
+      // the line counts only at the edges of the own CK, events that wait for the other drivers (pravidlo 1, like MISO of the master in spi.ts): a chip that
+      // drives RX by the edges of this CK is not bounded by it
+      out.push({ netId: net.id, source: `${this.name}.RX`, lookaheadNs: Infinity, notBeforeNs: 0 });
+      return out;
+    }
     const c1 = this.ctlr1;
     const asyncData = (c1 & (RXNEIE | PEIE)) !== 0 || (this.ctlr3 & DMAR) !== 0;
     const asyncIdle = (c1 & IDLEIE) !== 0;
@@ -1258,7 +1334,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
       bus.syncTimeNs = t;
       return true;
     };
-    if (this.rx !== Rx.OFF && (r !== 0x0c || (this.ctlr1 & (RWU | WAKE)) !== 0) && behind(this.rxNet())) return true;
+    // (the synchronous receiver changes only at the edges of CK, whose events wait themselves)
+    if (this.rx !== Rx.OFF && this.rx !== Rx.SYNC && (r !== 0x0c || (this.ctlr1 & (RWU | WAKE)) !== 0) && behind(this.rxNet())) return true;
     return r === 0 && this.ctsNetId >= 0 && behind(this.ctsNet());
   }
 
@@ -1401,10 +1478,8 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     this.planClock(cycle);
     this.output(cycle);
     if (this.tx === Tx.STOP) this.planTx(cycle + 1);
-    if (((old ^ v) & LINEN) !== 0) {
-      this.linOk = false;
-      this.listen(cycle);
-    }
+    if (((old ^ v) & LINEN) !== 0) this.linOk = false;
+    if (((old ^ v) & (LINEN | CLKEN)) !== 0) this.listen(cycle);
     if (this.rx === Rx.FRAME && ((old ^ v) & 0x3000) !== 0) this.replan(cycle);
     this.update(cycle);
   }

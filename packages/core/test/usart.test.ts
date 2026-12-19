@@ -373,6 +373,48 @@ describe('receiver: frames on a net decoded from its history', () => {
   });
 });
 
+describe('synchronous reception (CLKEN, RE): RX is taken at the edges of the own CK (measured: probe_link sync.*, Q-038 point 13)', () => {
+  const CLKEN = 1 << 11, CPOL = 1 << 10, CPHA = 1 << 9, LBCL = 1 << 8;
+  // The idle frame behind TE is over at 25 µs; DATAR written then: the start bit at 26.1 µs, data bit d at 28.1 + 2d µs, its CK pulse in the middle.
+  // RX: high (no start bit), each bit of 0x5c 300 ns behind the beginning of its data bit, low in the stop bit.
+  const BYTE = 0x5c;
+  const rxEdges = (): Array<[number, number]> => {
+    const e: Array<[number, number]> = [];
+    for (let d = 0; d < 8; d++) e.push([28_400 + 2000 * d, (BYTE >>> d) & 1]);
+    e.push([44_400, 0]);
+    return e.filter(([, l], i) => l !== (i === 0 ? 1 : e[i - 1]![1]));
+  };
+  const sync = (ctlr2: number, ctlr1 = 0): Rig => {
+    const g = rig({ components: [gen(rxEdges())], nets: [{ id: 'IN', pins: ['chip0.PD6', 'gen.out'] }], ctlr1: UE | TE | RE | ctlr1, ctlr2 });
+    g.w(DATAR, 0xa6); // the transmitter makes the pulses
+    return g;
+  };
+
+  it('with LBCL the byte arrives with the pulse of its last bit, for every CPOL and CPHA; no start bit, the stop bit is not looked at (no FE)', () => {
+    for (const mode of [0, CPOL, CPHA, CPOL | CPHA]) {
+      const g = sync(CLKEN | LBCL | mode);
+      g.run(42_500 - 25_000);
+      expect(g.sr() & RXNE, `mode ${mode}`).toBe(0); // the pulse of bit 7 comes at 43.06 µs
+      g.run(1000);
+      expect(g.sr() & 0x3f, `mode ${mode}`).toBe(RXNE);
+      g.run(30_000);
+      expect(g.sr() & 0x3f, `mode ${mode}`).toBe(RXNE); // no FE, NE, IDLE behind it
+      expect(g.r(DATAR)).toBe(BYTE);
+    }
+  });
+
+  it('without LBCL the last bit has no pulse: the byte never arrives', () => {
+    const g = sync(CLKEN);
+    g.run(60_000);
+    expect(g.sr() & 0x3f).toBe(0);
+  });
+
+  it('the line counts only at the edges of the own CK (events that wait for the drivers): the lookahead is infinite also with RXNEIE', () => {
+    const g = sync(CLKEN | LBCL, RXNEIE);
+    expect([...g.m.usart.sensitiveInputs()]).toEqual([{ netId: expect.any(Number), source: 'USART1.RX', lookaheadNs: Infinity, notBeforeNs: 0 }]);
+  });
+});
+
 describe('IDLE (TRM 12.10.1; ZADANI.md §13)', () => {
   /** Time (ns) at which the stop bit of a frame that starts at `start` ends: 10 bits of 2000 ns. */
   const stopEnd = (start: number): number => start + 20_000;

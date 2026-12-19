@@ -99,7 +99,7 @@ Události, které vzorkují síť (`USART_RX_DONE`, `USART_RX_FLAG` a hranice vy
 
 ## Testy
 
-`usart.test.ts` (registry, rámce, příjem z generátoru, `IDLE`, tolerance, lookahead, snímky), `usart-firmware.test.ts` (příklady ch32fun), `usart-multi.test.ts` (dva čipy, DMA, CTS a `IDLE`: kauzální = lockstep), `v00x-usart2.test.ts`, **`usart-chip.test.ts`** (sondy proti záznamu obou desek, řádek po řádku; výjimky jsou v něm vyjmenované s důvodem).
+`usart.test.ts` (registry, rámce, příjem z generátoru, synchronní příjem na hranách CK, `IDLE`, tolerance, lookahead, snímky), `usart-firmware.test.ts` (příklady ch32fun), `usart-multi.test.ts` (dva čipy, DMA, CTS a `IDLE`: kauzální = lockstep), `v00x-usart2.test.ts`, **`usart-chip.test.ts`** (sondy proti záznamu obou desek, řádek po řádku; výjimky jsou v něm vyjmenované s důvodem).
 
 ## Mezi dvěma deskami (2026-12-18)
 
