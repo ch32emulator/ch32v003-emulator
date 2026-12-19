@@ -1,10 +1,10 @@
-// M3: the calibration firmware (stage 1 + hwcheck, ZADANI.md §5.11.3) runs in the emulator, prints a
-// protocol in the CAL v1 format and its results match (a) a measured protocol from the requester's chip
-// when one exists in calibration/*.log, otherwise (b) the stored prediction of the timing table
-// (a regression test of the model); (c) importing the emulator's own protocol must give back the
-// table it was made from (round trip of scripts/calibration-import.mjs).
+// M3, M16: the calibration firmware (stage 1 + hwcheck, ZADANI.md §5.11.3) runs in the emulator, prints a protocol in the CAL v1 format and
+// its results match (a) the final measurement on the requester's chips (calibration/2026-12-19-<UID>-run<k>.log, M16): every measurement
+// exactly, or within the spread of the chip, except the residuals listed in vectors/calibration-residuals.json (docs/ukoly/U4-nalezy.md),
+// otherwise (b) the stored prediction of the timing table (a regression test of the model); (c) importing the emulator's own protocol must
+// give back the table it was made from (round trip of scripts/calibration-import.mjs).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -13,6 +13,8 @@ import { defaultTimingTable, validateTimingTable } from '../src/timing';
 // @ts-expect-error plain JavaScript module (script library)
 import { deriveParameters, parseProtocol, proposeTable } from '../../../scripts/lib/calibration.mjs';
 import { firmwareBoard } from './helpers/firmwareUtil';
+import { RESIDUALS_PATH, compareWithChip, finalLogs } from './helpers/calibrationChip';
+import type { Residual } from './helpers/calibrationChip';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixturePath = path.join(here, 'vectors/emulator-protocol.log');
@@ -34,6 +36,8 @@ function runCalibration(): string {
 describe('firmware/calibration in the emulator', () => {
   const text = runCalibration();
   const proto = parseProtocol(text);
+  // the prediction of the table (also when measured protocols exist and the comparison below is skipped): UPDATE_EMULATOR_PROTOCOL=1 rewrites it
+  if (process.env['UPDATE_EMULATOR_PROTOCOL'] === '1') writeFileSync(fixturePath, text);
 
   it('prints a valid CAL v1 protocol: header, 6 configurations × 36 cases × 3 N (minus the unmeasured ones), HWCHECK lines, "CAL done"', () => {
     expect(proto.problems).toEqual([]);
@@ -54,23 +58,16 @@ describe('firmware/calibration in the emulator', () => {
     }
   });
 
-  const measured = readdirSync(path.join(here, '../../../calibration')).filter((f) => f.endsWith('.log'));
+  const measured = finalLogs();
   it.skipIf(measured.length > 0)('(no measured protocol yet) matches the stored prediction of the timing table', () => {
-    if (process.env['UPDATE_EMULATOR_PROTOCOL'] === '1') writeFileSync(fixturePath, text);
     expect(text).toBe(readFileSync(fixturePath, 'utf8'));
   });
-  it.skipIf(measured.length === 0)('matches the protocol measured on the chip (deterministic cases exactly, others within the observed spread)', () => {
-    for (const name of measured) {
-      const m = parseProtocol(readFileSync(path.join(here, '../../../calibration', name), 'utf8'));
-      if (m.header['fw'] !== proto.header['fw']) continue; // another firmware version: not comparable
-      const emu = new Map((proto.cases as Array<{ id: string; config: string; n: number; med: number }>).map((c) => [`${c.id}|${c.config}|${c.n}`, c.med]));
-      for (const c of m.cases as Array<{ id: string; config: string; n: number; min: number; med: number; max: number }>) {
-        const got = emu.get(`${c.id}|${c.config}|${c.n}`);
-        expect([name, c.id, c.config, c.n, got]).toEqual([name, c.id, c.config, c.n, got]);
-        const spread = c.max - c.min;
-        expect(Math.abs((got ?? -1) - c.med), `${name} ${c.id} ${c.config} n=${c.n}`).toBeLessThanOrEqual(spread);
-      }
-    }
+  it.skipIf(measured.length === 0)('validation test: matches the final protocols of the chip (deterministic cases exactly, the others within the spread of the chip), except the listed residuals', () => {
+    const r = compareWithChip(measured, new Map([[proto.header['fw'] as string, proto.cases]]), (fw) => fw === proto.header['fw']);
+    expect(r.missing).toEqual([]);
+    expect(r.compared).toBe(measured.length * proto.cases.length);
+    const listed = new Map((JSON.parse(readFileSync(RESIDUALS_PATH, 'utf8')) as Residual[]).map((x) => [`${x.id}|${x.config}|${x.n}`, x.emulator]));
+    for (const x of r.residuals) expect([x.id, x.config, x.n, x.chip, x.emulator]).toEqual([x.id, x.config, x.n, x.chip, listed.get(`${x.id}|${x.config}|${x.n}`)]);
   });
 
   it('round trip: the table derived by the importer from the emulator protocol agrees with the table the protocol came from', () => {

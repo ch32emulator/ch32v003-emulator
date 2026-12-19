@@ -38,9 +38,9 @@ function runProbe(elf: string): Map<string, string> {
 const DIFFERENT: Record<string, Record<string, { why: string; emulator: string }>> = {
   a: {
     // from the request to the transfer 4 to 7 cycles pass on the chip, none in the model (Q7 in ukoly/U2A-nalezy.md, not decided yet)
-    'dma.sr': { why: 'DMA timing', emulator: '0=0 330=80 490=c0' },
-    // a transfer from the SRAM does not stop the CPU that runs from the SRAM; `dma.cpu.stall` is 1 in the model (Q6)
-    'dma.sram': { why: 'DMA timing', emulator: '0=1 10=0 26=1 42=0 58=1 74=0 90=1 106=0 122=1 138=0 154=1 169=0 249=1 329=0 345=1 361=0 377=1 393=0 409=1 425=0 441=1 457=0 473=1' },
+    'dma.sr': { why: 'DMA timing', emulator: '0=c0 1=0 10=80 13=0 170=80 173=0 330=80 490=c0' },
+    // a transfer from the SRAM does not stop the CPU that runs from the SRAM (Q6: dma.cpu.stall 0, the period agrees); the transfer comes a cycle later than in the model
+    'dma.sram': { why: 'DMA timing', emulator: '0=1 12=0 28=1 44=0 60=1 76=0 92=1 108=0 124=1 140=0 156=1 172=0 252=1 332=0 348=1 364=0 380=1 396=0 412=1 428=0 444=1 460=0 476=1' },
     // the pin keeps the charge it got before when nobody drives it (z); the model has no charge, a floating pin reads 0
     'ck.re1': { why: 'charge of a floating pin', emulator: '0=0' },
     'ck.re2': { why: 'charge of a floating pin', emulator: '0=0' },
@@ -53,7 +53,7 @@ const DIFFERENT: Record<string, Record<string, { why: string; emulator: string }
     'smartcard.sr': { why: 'not emulated', emulator: '0=40 80=c0' },
   },
   b: {
-    'dma.sr': { why: 'DMA timing', emulator: '0=c0' },
+    'dma.sr': { why: 'DMA timing', emulator: '0=c0 4=e0 7=c0' },
   },
 };
 

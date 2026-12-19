@@ -3,7 +3,7 @@
 import { Region, flashOffset, ramOffset, regionOf } from '../bus/memmap';
 import type { MemoryMap } from '../chips/chip';
 import { OpClass } from '../cpu/ops';
-import { FETCH_RING, FETCH_RING_MASK, FS } from '../cpu/fetchslots';
+import { FETCH_RING, FETCH_RING_MASK, FS, busData } from '../cpu/fetchslots';
 import { applyState, describeState } from '../snapshot/state';
 import type { StateArchive, StateObject, Stateful } from '../snapshot/state';
 import { TimingValues, timingTableHash } from './table';
@@ -60,6 +60,9 @@ export interface TimingModel extends Stateful {
   /** DMA (§5.11.1 bod 7, A-026): cycles of one transfer and the delay of the CPU per transfer. */
   readonly dmaTransferCycles: number;
   readonly dmaCpuStallCycles: number;
+  /** Q7: cycles from a request (a pulse of a peripheral, the enable of a memory-to-memory channel) to its first transfer, and from a transfer to its flags. */
+  readonly dmaReqDelay: number;
+  readonly dmaTcDelay: number;
   /** `tolerance` of the table (cycles): the range of the variation mode (§6.8). */
   readonly irqTolerance: number;
   readonly inputSyncTolerance: number;
@@ -85,10 +88,22 @@ export interface TimingModel extends Stateful {
   readonly dataSramLoad: number;
   readonly dataSramStore: number;
   readonly dataFlashLoad: number;
-  /** ANALYZA-Q024 J2: extra cycles per code word the instruction starts, when the data are in the memory the code runs from (flash depends on ACTLR). */
+  /** Q1: cycles for which a data access holds the bus of the memory the code runs from (flash depends on ACTLR). */
   readonly dataSramLoadSame: number;
   readonly dataSramStoreSame: number;
   readonly dataFlashLoadSame: number;
+  /**
+   * Q1 (docs/TIMING.md "Rozšíření modelu" 2026-12-19): the current instruction accesses data in the memory its code runs from at `at` (its
+   * start + its exec cycles) and holds the bus for `occupy` cycles. The prefetcher first starts the words it can start before then; the access
+   * waits for them. Returns the cycles the instruction waits (0 when the bus is free); updates the prefetch state (`busData`, which the hot
+   * loop calls itself).
+   */
+  dataSame(at: number, occupy: number): number;
+  /**
+   * Q2 (docs/TIMING.md "Rozšíření modelu" 2026-12-19): a redirect at `at` (a taken jump, `mret`, `fence`) waits for the word the prefetcher of
+   * the old stream is reading then. Returns the cycle at which the new stream may start (≥ `at`); does not change the state.
+   */
+  redirectAt(at: number): number;
   /** Extra cycles of a data access to `addr` (slow path: peripherals and everything else). */
   dataCycles(addr: number, isStore: boolean): number;
   /** FLASH_ACTLR.LATENCY changed (0 or 1). */
@@ -125,6 +140,8 @@ export class InstructionTimingModel implements TimingModel {
   readonly extiSyncCycles = 0;
   readonly dmaTransferCycles = 1;
   readonly dmaCpuStallCycles = 0; // the instruction model: a transfer does not delay the CPU (A-026)
+  readonly dmaReqDelay = 0; // the instruction model: a request is served and flagged at once
+  readonly dmaTcDelay = 0;
   readonly irqTolerance = 0;
   readonly inputSyncTolerance = 0;
   readonly extiSyncTolerance = 0;
@@ -150,6 +167,12 @@ export class InstructionTimingModel implements TimingModel {
   resetFetch(): void {}
   dataCycles(_addr: number, _isStore: boolean): number {
     return 0;
+  }
+  dataSame(_at: number, _occupy: number): number {
+    return 0;
+  }
+  redirectAt(at: number): number {
+    return at;
   }
   setFlashLatency(latency: number): void {
     this.latency = latency;
@@ -181,7 +204,8 @@ const PARAM_BY_CLASS: ReadonlyArray<readonly [string | null, string | null]> = (
   t[OpClass.STORE] = ['exec.store.c16', 'exec.store.c32'];
   t[OpClass.CSR] = [NONE, 'exec.csr.c32'];
   t[OpClass.MRET] = [NONE, 'exec.mret.c32'];
-  t[OpClass.ECALL_EBREAK] = ['exec.ecall.c16', 'exec.ecall.c32'];
+  // ecall and ebreak cost nothing besides the entry of their exception (Q4: EXC.ECALL.*.E = EXC.ILLEGAL.*.E); the hot loop does not add it
+  t[OpClass.ECALL_EBREAK] = ['ctrl.trap', 'ctrl.trap'];
   t[OpClass.FENCE] = [NONE, 'exec.fence.c32'];
   t[OpClass.WFI] = [NONE, 'exec.wfi.c32'];
   t[OpClass.MUL] = [NONE, 'exec.mul.c32'];
@@ -197,8 +221,8 @@ const NEVER = -1;
  * ahead of execution by at most `depth` words. A taken control transfer (a taken jump, `mret`, a trap, a `fence`, and any PC
  * that is not the address following the previous instruction; ANALYZA-Q024 J1) restarts the stream: the target word arrives one
  * word time after the redirect. An instruction starts when all words it spans have arrived.
- * Instructions in SRAM are fetched like flash with the SRAM word time. A data access to the memory the code runs from costs
- * `data.*.same` per code word the instruction starts (contention of data and fetch, ANALYZA-Q024 J2).
+ * Instructions in SRAM are fetched like flash with the SRAM word time. A data access to the memory the code runs from holds its bus
+ * for `data.*.same` cycles, after the words the prefetcher has already started; a word fetch never overlaps it (Q1, `dataSame`).
  */
 export class CalibratedTimingModel implements TimingModel {
   readonly kind = 'calibrated' as const;
@@ -219,6 +243,8 @@ export class CalibratedTimingModel implements TimingModel {
   readonly extiSyncCycles: number;
   readonly dmaTransferCycles: number;
   readonly dmaCpuStallCycles: number;
+  readonly dmaReqDelay: number;
+  readonly dmaTcDelay: number;
   readonly irqTolerance: number;
   readonly inputSyncTolerance: number;
   readonly extiSyncTolerance: number;
@@ -270,6 +296,8 @@ export class CalibratedTimingModel implements TimingModel {
     this.extiSyncCycles = v.value('sync.exti');
     this.dmaTransferCycles = v.value('dma.transfer');
     this.dmaCpuStallCycles = v.value('dma.cpu.stall');
+    this.dmaReqDelay = v.value('dma.req.delay');
+    this.dmaTcDelay = v.value('dma.tc.delay');
     this.irqTolerance = v.tolerance('irq.entry.base');
     this.inputSyncTolerance = v.tolerance('sync.gpio.indr');
     this.extiSyncTolerance = v.tolerance('sync.exti');
@@ -352,11 +380,14 @@ export class CalibratedTimingModel implements TimingModel {
       streamStart = w0;
       consumed = w0;
     }
+    const busFree = fs[FS.BUS_FREE]!;
     while (lastWord < w1) {
       const next = lastWord + 1;
       const freeWord = next - this.fetchDepth;
       const slotFree = freeWord >= streamStart ? consume[freeWord & FETCH_RING_MASK]! : NEVER; // the first `depth` slots are free at once
-      const t = (lastArrive > slotFree ? lastArrive : slotFree) + wordCycles;
+      let b = lastArrive > slotFree ? lastArrive : slotFree;
+      if (busFree > b) b = busFree; // the bus is held by a data access (Q1)
+      const t = b + wordCycles;
       arrive[next & FETCH_RING_MASK] = t;
       lastArrive = t;
       lastWord = next;
@@ -375,6 +406,39 @@ export class CalibratedTimingModel implements TimingModel {
     fs[FS.STREAM_START] = streamStart;
     fs[FS.CONSUMED] = consumed;
     return start;
+  }
+
+  /** Word time of the memory of the current stream (word indices: flash below `flash.size / 4`, the SRAM above). */
+  private streamWordCycles(): number {
+    return this.fs[FS.LAST_WORD]! >= this.mem.flash.size >>> 2 ? this.sramWordCycles : this.flashWordCycles;
+  }
+
+  redirectAt(at: number): number {
+    const fs = this.fs;
+    const wordCycles = this.streamWordCycles();
+    let lastWord = fs[FS.LAST_WORD]!;
+    let lastArrive = fs[FS.LAST_ARRIVE]!;
+    const streamStart = fs[FS.STREAM_START]!;
+    const consumed = fs[FS.CONSUMED]!;
+    const busFree = fs[FS.BUS_FREE]!;
+    // the words of the old stream the prefetcher starts before the redirect (a free slot, the bus free)
+    for (;;) {
+      const next = lastWord + 1;
+      const freeWord = next - this.fetchDepth;
+      if (freeWord >= consumed) break;
+      const slotFree = freeWord >= streamStart ? this.consumeRing[freeWord & FETCH_RING_MASK]! : NEVER;
+      let b = lastArrive > slotFree ? lastArrive : slotFree;
+      if (busFree > b) b = busFree;
+      if (b >= at) break;
+      lastArrive = b + wordCycles;
+      lastWord = next;
+    }
+    return lastArrive > at ? lastArrive : at;
+  }
+
+  dataSame(at: number, occupy: number): number {
+    // the data come from the memory the code runs from: its word time (the hot loop calls the same function)
+    return busData(this.fs, this.arriveRing, this.consumeRing, this.fetchDepth, at, occupy, this.streamWordCycles());
   }
 
   resetFetch(): void {

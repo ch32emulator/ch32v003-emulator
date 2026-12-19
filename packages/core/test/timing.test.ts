@@ -16,7 +16,7 @@ describe('timing table schema (ZADANI.md §5.11.2)', () => {
     const t = defaultTimingTable();
     expect(new Set(t.params.map((p) => p.id))).toEqual(new Set(paramsOfCore('V2A')));
     expect(t.header.core).toBe('V2A');
-    expect(t.formatVersion).toBe(2);
+    expect(t.formatVersion).toBe(3);
   });
 
   it('the table of the CH32V00x (core V2C, M21) has the parameters of its core, all of them estimates', () => {
@@ -58,7 +58,8 @@ describe('timing table schema (ZADANI.md §5.11.2)', () => {
 
   it.each([
     ['duplicate parameter', (t: any) => t.params.push({ ...t.params[0] }), /duplicate/],
-    ['bad formatVersion', (t: any) => (t.formatVersion = 3), /formatVersion/],
+    ['bad formatVersion', (t: any) => (t.formatVersion = 4), /formatVersion/],
+    ['formatVersion 2 (the model before 2026-12-19)', (t: any) => (t.formatVersion = 2), /before 2026-12-19, measure it again/],
     ['formatVersion 1 (the model before 2026-12-13)', (t: any) => (t.formatVersion = 1), /measure it again/],
     ['negative value', (t: any) => (t.params[0].value = -1), /non-negative integer/],
     ['fractional value', (t: any) => (t.params[0].value = 1.5), /non-negative integer/],
@@ -112,7 +113,8 @@ describe('timing models', () => {
     expect(m.execCycles(OpClass.STORE, 4)).toBe(v('exec.store.c32'));
     expect(m.execCycles(OpClass.CSR, 4)).toBe(v('exec.csr.c32'));
     expect(m.execCycles(OpClass.MRET, 4)).toBe(v('exec.mret.c32'));
-    expect(m.execCycles(OpClass.ECALL_EBREAK, 2)).toBe(v('exec.ecall.c16'));
+    // ecall / ebreak cost nothing besides the entry of their exception (Q4): the class carries ctrl.trap, the hot loop does not add it
+    expect(m.execCycles(OpClass.ECALL_EBREAK, 2)).toBe(v('ctrl.trap'));
     expect(m.execCycles(OpClass.FENCE, 4)).toBe(v('exec.fence.c32'));
     expect(m.execCycles(OpClass.WFI, 4)).toBe(v('exec.wfi.c32'));
     expect(m.takenPenalty).toBe(v('ctrl.flush'));
@@ -168,7 +170,8 @@ describe('timing models', () => {
       const src = readFileSync(path.join(dir, f), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/\/\/.*$/gm, '')
-        .replace(/'[^']*'|"[^"]*"|`[^`]*`/g, '""');
+        .replace(/'[^']*'|"[^"]*"|`[^`]*`/g, '""')
+        .replace(/^export const TIMING_TABLE_FORMAT = \d+;$/m, ''); // the version of the format, not a number of cycles
       const nums = [...src.matchAll(/(?<![\w.$])\d+(?:\.\d+)?(?![\w.])/g)].map((m) => m[0]);
       for (const n of nums) expect(['0', '1', '2', '4'], `${f}: literal ${n}`).toContain(n);
     }

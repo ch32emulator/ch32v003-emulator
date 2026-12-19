@@ -32,6 +32,8 @@ function runCalibration2(): string {
 describe('firmware/calibration2 (stage 2) in the emulator', () => {
   const text = runCalibration2();
   const proto = parseProtocol(text);
+  // the prediction of the table (also when measured protocols exist and the comparison below is skipped): UPDATE_EMULATOR_PROTOCOL=1 rewrites it
+  if (process.env['UPDATE_EMULATOR_PROTOCOL'] === '1') writeFileSync(fixturePath, text);
   type Case = { id: string; config: string; n: number; min: number; med: number; max: number };
   const cases = proto.cases as Case[];
   const med = (id: string): number => cases.find((c) => c.id === id)!.med;
@@ -95,7 +97,6 @@ describe('firmware/calibration2 (stage 2) in the emulator', () => {
 
   const measured = readdirSync(path.join(here, '../../../calibration')).filter((f) => f.endsWith('.log'));
   it.skipIf(measured.some((f) => readFileSync(path.join(here, '../../../calibration', f), 'utf8').includes('fw=2.')))('(no measured stage-2 protocol yet) matches the stored prediction of the timing table', () => {
-    if (process.env['UPDATE_EMULATOR_PROTOCOL'] === '1') writeFileSync(fixturePath, text);
     expect(text).toBe(readFileSync(fixturePath, 'utf8'));
   });
 

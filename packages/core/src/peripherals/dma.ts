@@ -9,6 +9,9 @@
 // destination on the bus (`bus.read` / `bus.write`: the same side effects as for the CPU) and is busy for `dma.transfer` cycles (A-026); with the calibrated model the CPU is
 // delayed by `dma.cpu.stall` cycles per transfer. The writes of a transfer get the time of the transfer (`ChipContext.busTimeNs`), not of the instruction under way.
 // Flags: HTIF when CNTR passes half of the count, TCIF at the end; circular mode reloads CNTR and the addresses; a bus error sets TEIF and disables the channel (strict faults).
+// TIMES (Q7, decided 2026-12-19, measured C5.* of calibration stage 4, docs/TIMING.md): the first transfer of a pulse request, and of a memory-to-memory channel from the write of
+// EN, comes `dma.req.delay` cycles after it (C5.TS.P2M.LAT, C5.TS.M2M.FIRST); HTIF and TCIF are set `dma.tc.delay` cycles after their transfer (C5.M2M.TC.K, C5.TS.*.TCIRQ).
+// A level request (I2C, SPI) is served without the delay: not measured (A-026).
 // The interrupt of channel n (IRQ 22 + n − 1) is a level (flag ∧ enable), requested again after `mret`.
 //
 // REGISTERS AND REQUESTS as measured on the chip (`firmware/dma_probe`, calibration/2026-12-13/dma-probe-e8f1abcd5331be73.log; A-026):
@@ -71,6 +74,11 @@ export class Dma extends Peripheral32 {
   /** Pulse requests waiting for the channel: the bits of the sources that made them (`DMA_SOURCE_ADC`, `dmaSourceTimer`). */
   private readonly pending: number[];
   private busyUntil = 0;
+  /** The cycle from which the pulse request (or the enabled memory-to-memory channel) may be served (`dma.req.delay`, Q7). */
+  private readonly due: number[];
+  /** Flags of a finished transfer that are set at `flagAt` (−1: none; `dma.tc.delay`, Q7). */
+  private readonly flagAt: number[];
+  private readonly flagBits: number[];
   private readonly high: number[];
   /** Level requests of the peripherals per channel (SPI TXE / RXNE, …): called when the DMA looks for work. */
   readonly levels: Array<Array<() => boolean>>;
@@ -98,17 +106,26 @@ export class Dma extends Peripheral32 {
     this.curM = zeros();
     this.curN = zeros();
     this.pending = zeros();
+    this.due = zeros();
+    this.flagAt = new Array<number>(n).fill(-1);
+    this.flagBits = zeros();
     this.high = zeros();
     this.sleeps = def.variant !== 'v00x';
     this.levels = Array.from({ length: n }, () => []);
     ctx.sched.setHandler(EventKind.DMA_RUN, (cycle) => this.run(cycle));
     ctx.sched.setSyncCheck(EventKind.DMA_RUN, (cycle) => this.waits(cycle));
+    ctx.sched.setHandler(EventKind.DMA_FLAG, (cycle) => this.landFlags(cycle));
+  }
+
+  private reqDelay(): number {
+    return this.ctx.cpu.getTimingModel().dmaReqDelay;
   }
 
   // ---------------------------------------------------------------- requests
 
   /** The peripheral `source` requests one transfer of channel `ch` (0…6), at `cycle` (of its event, which may lie within the instruction under way). */
   request(ch: number, source: number, cycle = this.ctx.cpu.cycles): void {
+    if (this.pending[ch] === 0) this.due[ch] = cycle + this.reqDelay();
     this.pending[ch] = this.pending[ch]! | source;
     this.arm(cycle);
   }
@@ -129,31 +146,30 @@ export class Dma extends Peripheral32 {
     this.arm();
   }
 
-  private ready(ch: number): boolean {
+  /** The cycle from which channel `ch` has a transfer to make (a pulse request and a memory-to-memory channel after `dma.req.delay`, a level at once), −1: none. */
+  private readyAt(ch: number): number {
     const c = this.cfgr[ch]!;
-    if ((c & EN) === 0 || this.curN[ch]! <= 0) return false;
-    if ((c & MEM2MEM) !== 0) return true;
-    if (this.pending[ch] !== 0) return true;
-    for (const f of this.levels[ch]!) if (f()) return true;
-    return false;
-  }
-
-  private anyReady(): boolean {
-    for (let ch = 0; ch < this.n; ch++) if (this.ready(ch)) return true;
-    return false;
+    if ((c & EN) === 0 || this.curN[ch]! <= 0) return -1;
+    if ((c & MEM2MEM) !== 0 || this.pending[ch] !== 0) return this.due[ch]!;
+    for (const f of this.levels[ch]!) if (f()) return 0;
+    return -1;
   }
 
   /** Schedule the next transfer when some channel is ready. */
   private arm(from = this.ctx.cpu.cycles): void {
     const s = this.ctx.sched;
     s.cancel(EventKind.DMA_RUN);
-    if (!this.anyReady()) return;
+    let at = Infinity;
+    for (let ch = 0; ch < this.n; ch++) {
+      const r = this.readyAt(ch);
+      if (r >= 0 && r < at) at = r;
+    }
+    if (at === Infinity) return;
     if (this.asleep()) {
       this.ctx.warn('W-DMA-SLEEP', 'a DMA request while the core sleeps: the DMA of this chip stands until the core wakes up (docs/RCC.md)');
       return;
     }
-    const t = Math.max(this.busyUntil, from);
-    s.schedule(t, EventKind.DMA_RUN);
+    s.schedule(Math.max(this.busyUntil, from, at), EventKind.DMA_RUN);
   }
 
   private asleep(): boolean {
@@ -178,12 +194,13 @@ export class Dma extends Peripheral32 {
     this.arm();
   }
 
-  /** The ready channel with the highest priority (PL, then the lower number), -1: none. */
-  private next(): number {
+  /** The channel ready at `cycle` with the highest priority (PL, then the lower number), -1: none. */
+  private next(cycle: number): number {
     let best = -1;
     let bestPl = -1;
     for (let ch = 0; ch < this.n; ch++) {
-      if (!this.ready(ch)) continue;
+      const r = this.readyAt(ch);
+      if (r < 0 || r > cycle) continue;
       const pl = (this.cfgr[ch]! >>> 12) & 3;
       if (pl > bestPl) { best = ch; bestPl = pl; }
     }
@@ -193,7 +210,7 @@ export class Dma extends Peripheral32 {
   /** Does the next transfer read or write a register that depends on nets whose other drivers are behind (docs/CAUSAL.md rules 1 and 5)? A sync check: no state is changed. */
   private waits(cycle: number): boolean {
     if (this.asleep()) return false;
-    const ch = this.next();
+    const ch = this.next(cycle);
     if (ch < 0 || this.flashBlocks(ch)) return false;
     const { ctx } = this;
     const c = this.cfgr[ch]!;
@@ -214,7 +231,7 @@ export class Dma extends Peripheral32 {
   /** One transfer of the next channel. */
   private run(cycle: number): void {
     if (this.asleep()) return; // the core fell asleep before the transfer
-    const best = this.next();
+    const best = this.next(cycle);
     if (best < 0 || this.flashBlocks(best)) return;
     const usedSram = this.transfer(best, cycle);
     const tm = this.ctx.cpu.getTimingModel();
@@ -278,10 +295,39 @@ export class Dma extends Peripheral32 {
       this.curM[ch] = this.maddr[ch]!;
     }
     if (flags !== 0) {
-      this.intfr |= (flags | GIF) << (4 * ch);
-      this.updateIrq();
+      const delay = this.ctx.cpu.getTimingModel().dmaTcDelay;
+      if (delay <= 0) {
+        this.intfr |= (flags | GIF) << (4 * ch);
+        this.updateIrq();
+      } else {
+        // the flags come `dma.tc.delay` after the transfer (Q7); flags of an earlier transfer of the channel that are still on their way land now
+        if (this.flagAt[ch]! >= 0) this.intfr |= (this.flagBits[ch]! | GIF) << (4 * ch);
+        this.flagBits[ch] = flags;
+        this.flagAt[ch] = cycle + delay;
+        this.armFlags();
+      }
     }
     return usedSram;
+  }
+
+  private armFlags(): void {
+    const s = this.ctx.sched;
+    s.cancel(EventKind.DMA_FLAG);
+    let at = Infinity;
+    for (let ch = 0; ch < this.n; ch++) if (this.flagAt[ch]! >= 0 && this.flagAt[ch]! < at) at = this.flagAt[ch]!;
+    if (at !== Infinity) s.schedule(at, EventKind.DMA_FLAG);
+  }
+
+  /** The delayed flags of the transfers due at `cycle` are set. */
+  private landFlags(cycle: number): void {
+    for (let ch = 0; ch < this.n; ch++) {
+      if (this.flagAt[ch]! < 0 || this.flagAt[ch]! > cycle) continue;
+      this.intfr |= (this.flagBits[ch]! | GIF) << (4 * ch);
+      this.flagAt[ch] = -1;
+      this.flagBits[ch] = 0;
+    }
+    this.updateIrq();
+    this.armFlags();
   }
 
   // ------------------------------------------------------------ interrupts
@@ -361,6 +407,7 @@ export class Dma extends Peripheral32 {
       case 4:
         // TRM 8.2.2 calls CNTR read only while EN = 1; the chip takes the write (measured; examples/tim1_capture_dma relies on it, A-026)
         this.cntr[ch] = this.curN[ch] = v & 0xffff;
+        if ((this.cfgr[ch]! & EN) !== 0) this.due[ch] = Math.max(this.due[ch]!, this.ctx.cpu.cycles + this.reqDelay()); // a new count of an enabled channel starts like the enable (assumed, A-026)
         this.arm();
         break;
       case 8: this.paddr[ch] = this.curP[ch] = v; break;
@@ -369,19 +416,23 @@ export class Dma extends Peripheral32 {
     }
   }
 
-  /** The channel was enabled: the addresses start from the registers, the count is what is left. */
+  /** The channel was enabled: the addresses start from the registers, the count is what is left; the first transfer comes `dma.req.delay` later (Q7, C5.TS.M2M.FIRST). */
   private start(ch: number): void {
     this.curP[ch] = this.paddr[ch]!;
     this.curM[ch] = this.maddr[ch]!;
+    this.due[ch] = Math.max(this.due[ch]!, this.ctx.cpu.cycles + this.reqDelay());
   }
 
   reset(): void {
     this.intfr = 0;
     for (let i = 0; i < this.n; i++) {
       this.cfgr[i] = this.cntr[i] = this.paddr[i] = this.maddr[i] = this.curP[i] = this.curM[i] = this.curN[i] = this.pending[i] = this.high[i] = 0;
+      this.due[i] = this.flagBits[i] = 0;
+      this.flagAt[i] = -1;
     }
     this.busyUntil = 0;
     this.ctx.sched.cancel(EventKind.DMA_RUN);
+    this.ctx.sched.cancel(EventKind.DMA_FLAG);
   }
 
   visitState(a: StateArchive): void {
@@ -395,6 +446,9 @@ export class Dma extends Peripheral32 {
     a.f64s('curM', this.curM);
     a.f64s('curN', this.curN);
     a.f64s('pending', this.pending);
+    a.f64s('due', this.due);
+    a.f64s('flagAt', this.flagAt);
+    a.f64s('flagBits', this.flagBits);
     a.u8s('high', this.high);
   }
 }

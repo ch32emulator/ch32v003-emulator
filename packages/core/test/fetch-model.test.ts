@@ -29,8 +29,10 @@ function runToHalt(m: Machine, words: number[]): number {
   return m.cpu.cycles;
 }
 
-// A "slow" prefix (loads from flash by code in flash take longer than one word time, 4 cycles at LATENCY 1) keeps the prefetch buffer full when the series starts.
-const slowPrefix = [...li(15, 0x0800_0000), lw(11, 15, 0), lw(11, 15, 0), lw(11, 15, 0), lw(11, 15, 0)];
+// A "slow" prefix keeps the prefetch buffer full when the series starts: 8 × c.lw a1, 0(a5) from SRAM (2 cycles each, half a word each), as the case
+// FETCH.AFTERSLOW of the calibration (a load from flash would hold the flash and keep the prefetcher out, Q1).
+const C_LW_PAIR = 0x438c438c; // c.lw a1, 0(a5) twice
+const slowPrefix = [...li(15, 0x2000_0100), C_LW_PAIR, C_LW_PAIR, C_LW_PAIR, C_LW_PAIR];
 
 describe('published values (ZADANI.md §5.11.2, CaiB) at 48 MHz from flash (ACTLR = 1)', () => {
   const series = (n: number) => runToHalt(m48(), [...slowPrefix, ...Array.from({ length: n }, () => addi(10, 10, 1)), ebreak()]);
@@ -156,8 +158,8 @@ describe('data-access wait states by region', () => {
     for (const latency of [0, 1]) {
       for (const addr of [0x0800_0100, 0x0000_0100]) {
         const base = li(14, addr);
-        // code in flash reads the flash: the access competes with the fetch of the code word the instruction starts (ANALYZA-Q024 J2)
-        expect(cyc([...base, lw(10, 14, 0)], latency) - cyc([...base, nop], latency)).toBe(val(`data.flash.load.l${latency}`) + val(`data.flash.load.same.l${latency}`));
+        // code in flash reads the flash: the access holds the flash (Q1), which shows only when the prefetcher needs a word meanwhile (none here)
+        expect(cyc([...base, lw(10, 14, 0)], latency) - cyc([...base, nop], latency)).toBe(val(`data.flash.load.l${latency}`));
       }
     }
   });

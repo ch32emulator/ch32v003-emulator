@@ -13,7 +13,7 @@
 // Locals (`pc`, `cycles`, `stopAt`) are synchronized with the Cpu object around every call into
 // slow paths (traps, CSRs, peripherals, scheduler).
 import { BusStatus } from '../bus/bus';
-import { FETCH_RING_MASK, FS } from './fetchslots'; //@cal
+import { FETCH_RING_MASK, FS, busData } from './fetchslots'; //@cal
 import { Cause } from './csr';
 import { CpuState, HaltReason, StopReason } from './cpu';
 import type { Cpu } from './cpu';
@@ -55,11 +55,13 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
   const dSramLoad = model.dataSramLoad;
   const dSramStore = model.dataSramStore;
   let dFlashLoad = model.dataFlashLoad;
-  // ANALYZA-Q024 J2: a data access to the memory the code runs from costs more per code word the instruction starts
+  // Q1 (docs/TIMING.md, decided 2026-12-19): a data access to the memory the code runs from occupies its bus for so many cycles (the prefetcher waits)
   const dSramLoadSame = model.dataSramLoadSame;
   const dSramStoreSame = model.dataSramStoreSame;
   let dFlashLoadSame = model.dataFlashLoadSame;
   const sramEnter = model.sramEnterCycles;
+  const sramWord = model.sramWordCycles;
+  const flashWords = ramEntry >> 1; // unified word index: the flash words lie below it
   //@cal-end
 
   let pc = cpu.pc;
@@ -126,8 +128,6 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
       }
     }
 
-    let codeSram = 0; //@cal
-    let codeFlash = 0; //@cal
     //@cal-begin
     {
       // The instruction starts when its words have arrived from the prefetcher (ZADANI.md §5.11.1 bod 2).
@@ -150,6 +150,9 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         // the fetch of a jump target starts when the jump instruction ended, also when events (that only look at nets, or the limit of a
         // slice) interrupt the wait: the timing must not depend on which events there are (§13, independence of the scheduling)
         lastArrive = cpu.stallPc === pc ? cpu.stallBase : cycles;
+        // Q2: the new stream waits for the word the prefetcher of the old one is reading; only a word of more than one cycle can still be on its way
+        // (flash with LATENCY ≥ 1: J1.LOOP.C16.*, J1.JUMP.MIS, JALR.CJR.C16). CalibratedTimingModel.redirectAt
+        if ((fs[FS.LAST_WORD]! < flashWords ? fetchFlashWord : sramWord) > 1) lastArrive = model.redirectAt(lastArrive);
         consumed = w0;
       }
       const streamStart = redirect ? w0 : fs[FS.STREAM_START]!;
@@ -157,11 +160,14 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
       if (lastWord < w1) {
         fetched = true;
         const wordCycles = ci >= ramEntry ? model.sramWordCycles : fetchFlashWord;
+        const busFree = fs[FS.BUS_FREE]!; // a data access to the code memory holds the bus until then (Q1)
         do {
           const next = lastWord + 1;
           const freeWord = next - fetchDepth;
           const slotFree = freeWord >= streamStart ? consumeRing[freeWord & FETCH_RING_MASK]! : -1;
-          const t = (lastArrive > slotFree ? lastArrive : slotFree) + wordCycles;
+          let b = lastArrive > slotFree ? lastArrive : slotFree;
+          if (busFree > b) b = busFree;
+          const t = b + wordCycles;
           arriveRing[next & FETCH_RING_MASK] = t;
           lastArrive = t;
           lastWord = next;
@@ -204,9 +210,6 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
       if (wn > consumed) {
         for (let k = consumed; k < wn; k++) consumeRing[k & FETCH_RING_MASK] = s0;
         fs[FS.CONSUMED] = wn;
-        // the code words this instruction starts, by memory (J2)
-        if (ci >= ramEntry) codeSram = wn - consumed;
-        else codeFlash = wn - consumed;
       } else if (redirect) fs[FS.CONSUMED] = consumed;
       fs[FS.SEQ_OFF] = off + len;
       if (fetched) {
@@ -294,15 +297,18 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = (ram8[ro]! << 24) >> 24;
-          cyc += dSramLoad + codeSram * dSramLoadSame; //@cal
+          cyc += dSramLoad; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord); //@cal
         }
         else if ((a >>> 0) < flashSpan) {
           v = (fl8[a]! << 24) >> 24;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else if (((a - __FLASH_BASE__) >>> 0) < flashSpan) {
           v = (fl8[(a - __FLASH_BASE__) | 0]! << 24) >> 24;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else {
           cpu.pc = pc;
@@ -346,15 +352,18 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = (ram16[ro >> 1]! << 16) >> 16;
-          cyc += dSramLoad + codeSram * dSramLoadSame; //@cal
+          cyc += dSramLoad; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord); //@cal
         }
         else if ((a >>> 0) < flashSpan) {
           v = (fl16[a >> 1]! << 16) >> 16;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else if (((a - __FLASH_BASE__) >>> 0) < flashSpan) {
           v = (fl16[((a - __FLASH_BASE__) | 0) >> 1]! << 16) >> 16;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else {
           cpu.pc = pc;
@@ -398,15 +407,18 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram32[ro >> 2]! | 0;
-          cyc += dSramLoad + codeSram * dSramLoadSame; //@cal
+          cyc += dSramLoad; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord); //@cal
         }
         else if ((a >>> 0) < flashSpan) {
           v = fl32[a >> 2]! | 0;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else if (((a - __FLASH_BASE__) >>> 0) < flashSpan) {
           v = fl32[((a - __FLASH_BASE__) | 0) >> 2]! | 0;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else {
           cpu.pc = pc;
@@ -441,15 +453,18 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram8[ro]!;
-          cyc += dSramLoad + codeSram * dSramLoadSame; //@cal
+          cyc += dSramLoad; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord); //@cal
         }
         else if ((a >>> 0) < flashSpan) {
           v = fl8[a]!;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else if (((a - __FLASH_BASE__) >>> 0) < flashSpan) {
           v = fl8[(a - __FLASH_BASE__) | 0]!;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else {
           cpu.pc = pc;
@@ -492,15 +507,18 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram16[ro >> 1]!;
-          cyc += dSramLoad + codeSram * dSramLoadSame; //@cal
+          cyc += dSramLoad; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord); //@cal
         }
         else if ((a >>> 0) < flashSpan) {
           v = fl16[a >> 1]!;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else if (((a - __FLASH_BASE__) >>> 0) < flashSpan) {
           v = fl16[((a - __FLASH_BASE__) | 0) >> 1]!;
-          cyc += dFlashLoad + codeFlash * dFlashLoadSame; //@cal
+          cyc += dFlashLoad; //@cal
+          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord); //@cal
         }
         else {
           cpu.pc = pc;
@@ -537,7 +555,8 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         const ro = (a - __RAM_BASE__) >>> 0;
         if (ro < span) {
           ram8[ro] = regs[rs2A[ci]!]!;
-          cyc += dSramStore + codeSram * dSramStoreSame; //@cal
+          cyc += dSramStore; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramStoreSame, sramWord); //@cal
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 1, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path
@@ -580,7 +599,8 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         const ro = (a - __RAM_BASE__) >>> 0;
         if (ro < span) {
           ram16[ro >> 1] = regs[rs2A[ci]!]!;
-          cyc += dSramStore + codeSram * dSramStoreSame; //@cal
+          cyc += dSramStore; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramStoreSame, sramWord); //@cal
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 2, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path
@@ -623,7 +643,8 @@ export function __RUN__(cpu: Cpu, _limit: number): number {
         const ro = (a - __RAM_BASE__) >>> 0;
         if (ro < span) {
           ram32[ro >> 2] = regs[rs2A[ci]!]!;
-          cyc += dSramStore + codeSram * dSramStoreSame; //@cal
+          cyc += dSramStore; //@cal
+          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramStoreSame, sramWord); //@cal
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 4, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path

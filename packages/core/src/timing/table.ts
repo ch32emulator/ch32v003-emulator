@@ -35,8 +35,11 @@ export interface TimingTableHeader {
   readonly valid?: boolean;
 }
 
+/** Version of the format of a table (§5.11.2): 2 (2026-12-13) the model after the measurement on the chip, 3 (2026-12-19) after the final measurement (Q1–Q7). */
+export const TIMING_TABLE_FORMAT = 3;
+
 export interface TimingTable {
-  readonly formatVersion: 2;
+  readonly formatVersion: typeof TIMING_TABLE_FORMAT;
   readonly header: TimingTableHeader;
   readonly params: readonly TimingParam[];
 }
@@ -77,10 +80,12 @@ function flag(v: unknown, what: string): boolean {
 /** Validate untrusted data and return a typed table; any problem is an error. */
 export function validateTimingTable(data: unknown): TimingTable {
   if (!isObj(data)) throw new TimingTableError('root must be an object');
-  if (data['formatVersion'] !== 2) {
-    // 2 (2026-12-13): the model after the measurement on the chip (docs/ANALYZA-Q024.md); a table of format 1 has other parameters
-    const hint = data['formatVersion'] === 1 ? ': a table of format 1 belongs to the timing model before 2026-12-13, measure it again with emu calibrate' : '';
-    throw new TimingTableError(`unsupported formatVersion ${String(data['formatVersion'])} (expected 2)${hint}`);
+  if (data['formatVersion'] !== TIMING_TABLE_FORMAT) {
+    // 2 (2026-12-13): the model after the measurement on the chip (docs/ANALYZA-Q024.md); 3 (2026-12-19): the model after the final measurement
+    // (Q1–Q7, docs/TIMING.md): `data.*.same` mean something else, exec.ecall.* are gone, dma.req.delay and dma.tc.delay are new
+    const v = data['formatVersion'];
+    const hint = v === 1 || v === 2 ? `: a table of format ${String(v)} belongs to the timing model before ${v === 1 ? '2026-12-13' : '2026-12-19'}, measure it again with emu calibrate` : '';
+    throw new TimingTableError(`unsupported formatVersion ${String(v)} (expected ${TIMING_TABLE_FORMAT})${hint}`);
   }
   const h = data['header'];
   if (!isObj(h)) throw new TimingTableError('header must be an object');
@@ -137,7 +142,7 @@ export function validateTimingTable(data: unknown): TimingTable {
   for (const { id, optional } of TIMING_PARAMS) {
     if (known.has(id) && !seen.has(id) && optional !== true) throw new TimingTableError(`missing parameter "${id}"`);
   }
-  return { formatVersion: 2, header, params };
+  return { formatVersion: TIMING_TABLE_FORMAT, header, params };
 }
 
 /** Fingerprint of everything that influences emulated timing (ids, values, tolerances). */

@@ -36,8 +36,6 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('exec.store.c32', 'store, 32-bit form, without data-access wait states'),
   p('exec.csr.c32', 'CSR instruction'),
   p('exec.mret.c32', 'mret, without pipeline refill'),
-  p('exec.ecall.c16', 'c.ebreak'),
-  p('exec.ecall.c32', 'ecall / ebreak'),
   p('exec.fence.c32', 'fence'),
   p('exec.wfi.c32', 'wfi'),
   // §5.11.1 bod 2: instruction fetch (propustnost, předvýběr)
@@ -49,11 +47,11 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   // §5.11.1 bod 4: data accesses, extra cycles beyond the instruction itself
   p('data.sram.load', 'extra cycles of a load from SRAM'),
   p('data.sram.store', 'extra cycles of a store to SRAM'),
-  // ANALYZA-Q024 J2: a data access to the memory the code runs from costs this much more per code word the instruction starts
-  p('data.sram.load.same', 'extra cycles of a load from SRAM by code in SRAM, per code word the instruction starts'),
-  p('data.sram.store.same', 'extra cycles of a store to SRAM by code in SRAM, per code word the instruction starts'),
-  p('data.flash.load.same.l0', 'extra cycles of a load from flash by code in flash, LATENCY = 0, per code word the instruction starts'),
-  p('data.flash.load.same.l1', 'extra cycles of a load from flash by code in flash, LATENCY = 1, per code word the instruction starts'),
+  // Q1 (format 3, 2026-12-19): a data access to the memory the code runs from holds its bus so many cycles; the prefetcher waits (not the instruction itself)
+  p('data.sram.load.same', 'cycles for which a load from SRAM by code in SRAM holds the bus of the SRAM (the prefetcher waits)'),
+  p('data.sram.store.same', 'cycles for which a store to SRAM by code in SRAM holds the bus of the SRAM (the prefetcher waits)'),
+  p('data.flash.load.same.l0', 'cycles for which a load from flash by code in flash holds the flash, LATENCY = 0 (the prefetcher waits)'),
+  p('data.flash.load.same.l1', 'cycles for which a load from flash by code in flash holds the flash, LATENCY = 1 (the prefetcher waits)'),
   p('data.flash.load.l0', 'extra cycles of a load from flash, LATENCY = 0'),
   p('data.flash.load.l1', 'extra cycles of a load from flash, LATENCY = 1'),
   p('data.apb.load', 'extra cycles of a load from APB1/APB2 peripherals'),
@@ -65,10 +63,10 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('data.debug.load', 'extra cycles of a load from the debug module registers'),
   p('data.debug.store', 'extra cycles of a store to the debug module registers'),
   // §5.11.1 bod 3: control transfers
-  p('ctrl.trap', 'cycles charged for entering a synchronous exception (illegal instruction, fault, ecall); interrupt latency joins in M6'),
+  p('ctrl.trap', 'cycles of the entry into a synchronous exception (illegal instruction, fault, ecall, ebreak), without the vector read and HPE; it enters like an interrupt (Q4): + max(irq.entry.vector.abs, irq.hpe.push), the first word of the handler comes meanwhile'),
   // §5.11.1 bod 6: inputs (A-010)
   p('sync.gpio.indr', 'cycles between a change of the level on a pin and its visibility in GPIOx_INDR (input synchronizer)'),
-  p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill)'),
+  p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill); the new stream waits for a word the prefetcher is reading (Q2)'),
   // §5.11.1 bod 5: interrupts (M6)
   p('irq.entry.base', 'cycles from taking an interrupt to the first instruction of the handler (every entry mode), without vector read and HPE; the fetch of the handler runs meanwhile (ANALYZA-Q024 J3)'),
   p('irq.entry.vector.abs', 'extra cycles when the vector table holds absolute addresses (mtvec MODE1 = 1): the table read'),
@@ -91,11 +89,13 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   // §5.11.1 bod 7: DMA (M12, A-026)
   p('dma.transfer', 'HCLK cycles of one DMA transfer of a data unit (read of the source and write of the destination on the bus)'),
   p('dma.cpu.stall', 'cycles by which an access of the CPU to SRAM (data, or code fetched from SRAM) is delayed per DMA transfer; other accesses are not delayed (ANALYZA-Q024 J5)'),
+  p('dma.req.delay', 'HCLK cycles from a request of a peripheral (a pulse), or from the enable of a memory-to-memory channel, to its first transfer (Q7)'),
+  p('dma.tc.delay', 'HCLK cycles from a transfer to the setting of its flags HTIF / TCIF (Q7)'),
   // Core V2C of CH32V00x (M21): Zmmul and the third flash latency (RM CH32V00x 18.3.1: LATENCY = 10 for SYSCLK above 24 MHz)
   v2c('exec.mul.c32', 'mul / mulh / mulhsu / mulhu (Zmmul), 32-bit form: cycles of the instruction itself'),
   v2c('fetch.flash.word.l2', 'cycles per 32-bit word delivered from flash, FLASH_ACTLR.LATENCY = 2'),
   v2c('data.flash.load.l2', 'extra cycles of a load from flash, LATENCY = 2'),
-  v2c('data.flash.load.same.l2', 'extra cycles of a load from flash by code in flash, LATENCY = 2, per code word the instruction starts'),
+  v2c('data.flash.load.same.l2', 'cycles for which a load from flash by code in flash holds the flash, LATENCY = 2 (the prefetcher waits)'),
 ];
 
 export const TIMING_PARAM_IDS: ReadonlySet<string> = new Set(TIMING_PARAMS.map((x) => x.id));

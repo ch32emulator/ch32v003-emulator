@@ -82,12 +82,13 @@ describe('firmware/calibration4 (stage 4) in the emulator', () => {
     expect(u('STORE.AHB.W32') - t('exec.store.c32')).toBe(t('data.ahb.store'));
     expect(u('LOAD.DEBUG.W32') - t('exec.load.c32')).toBe(t('data.debug.load'));
     expect((u('MRET.LOOP') - u('MRET.REF')) / 4 + t('exec.alu.c32') - f - w).toBe(t('exec.mret.c32'));
-    // exceptions: pre = the CNT read of the sequence; the model charges ctrl.trap and then fetches the handler
+    // exceptions (Q4): pre = the CNT read of the sequence; the entry is ctrl.trap, the first word of the handler comes meanwhile; ecall costs nothing more;
+    // the vector table adds the table read as for an interrupt
     const pre = t('exec.load.c32') + t('data.core.load');
     const E = (kind: string): number => find(`EXC.${kind}.DIRECT.RAM.E`, '48M.ACTLR1', 1);
-    expect(E('ILLEGAL') - pre - w).toBe(t('ctrl.trap'));
-    // the model does not charge exec.ecall at all (the parameter has no effect): the difference is 0, not exec.ecall.c32
+    expect(E('ILLEGAL') - pre).toBe(t('ctrl.trap'));
     expect(E('ECALL') - E('ILLEGAL')).toBe(0);
+    for (const kind of ['ECALL', 'ILLEGAL']) expect(find(`EXC.${kind}.TABLE.FLASH.E`, '48M.ACTLR1', 1) - E(kind)).toBe(t('irq.entry.vector.abs'));
   });
 
   it('the series of 32-bit instructions from flash: nothing is buffered right behind a jump, fetch.depth of them behind a slow prefix', () => {

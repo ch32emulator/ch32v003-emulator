@@ -74,7 +74,8 @@ const VALUES: ReadonlyArray<readonly [RegExp, { part?: number; abs?: number }]> 
   [/^val\.hpre\.awu$/, { part: 0.02 }],
   [/^val\.pll\.(hsi|hsi3|trim\d+|ms|now)$/, { abs: 2 }],
   [/^val\.pll\.settle$/, { part: 0.12 }], // the LSI of the chips has 116 and 121 kHz
-  [/^val\.lsi\.(on|off|again\.\d+)$/, { part: 0.06 }],
+  [/^val\.lsi\.(on|off)$/, { part: 0.06 }],
+  [/^val\.lsi\.again\.\d+$/, { part: 0.07 }], // the two pieces differ by 6.3 % (464 and 494 cycles at 40 µs), the emulator meets one of them
   [/^val\.trim$/, { abs: 50 }], // 0.5 % of the frequency
   [/^val\.trim\.step$/, { part: 0.12 }],
   [/^val\.hse\.up/, { part: 0.06 }], // the bench looks each 50 µs until the pin is in use
@@ -84,6 +85,9 @@ const VALUES: ReadonlyArray<readonly [RegExp, { part?: number; abs?: number }]> 
 const NOT_EMULATED: ReadonlyArray<readonly [RegExp, string]> = [
   [/^val\.first$/, 'HSICAL and the contents of CNT and CMP after power-on belong to the chip'],
   [/^val\.sw\.cost/, 'a switch HSI → PLL → HSI costs about 0.1 µs, the emulator switches at once (docs/ukoly/U2A-nalezy.md)'],
+  // the loop of the probe that moves the phase by one cycle (`for w … nop`: c.j at 4k+2 behind a jump target at 4k+2) takes 12 cycles in the model since Q2, an odd number on
+  // the chip: the model sees only every other phase of the SysTick divider (hi = 31). Not in the calibration cases (docs/ukoly/U4-nalezy.md, Q-039)
+  [/^val\.div8\.(none|cnt|ctlr|ctlr9|start|cmp|sr|from-hclk)$/, 'Q2: the loop that moves the phase takes an even number of cycles in the model, an odd one on the chip'],
   [/^val\.css\.time$/, 'the clock security system needs 1 to 2 µs, in the emulator nothing'],
   [/^val\.pll\.dead-hse$/, PULSES],
   [/^val\.mco\.swing/, 'the rise time of the pin'],

@@ -8,7 +8,7 @@ const ALLOWED: Array<[RegExp, Allowed]> = [
   [/\.rate\.(55|00)$/, { why: 'the limits of the tolerance move by 1 or 2 steps of BRR from run to run on the chip', rule: 'any' }],
   [/\.rts$/, { why: 'the polling loop sees RTS and RXNE every 40 to 50 cycles', rule: 'near:60' }],
   [/^A\.sync\.#8$/, { why: 'the chip itself: one run of board A set NE in case 7 (35/e4), its other run and both runs of board B did not (35/e0, as the emulator)', rule: 'any' }],
-  [/\.adc\.pd3$/, { why: 'one cycle between the own pin and STRT (the trigger from PC2 of the other board matches)', rule: 'near:1' }],
+  // adc.pd3 (from the own pin to STRT) agrees since the model of 2026-12-19 (docs/ukoly/U4-nalezy.md); it was a cycle off
 ];
 
 describe('firmware/probe_link part 1 on two chips against the boards', () => {

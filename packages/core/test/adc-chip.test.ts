@@ -48,10 +48,8 @@ function runProbe(elf: string): Cases {
 /** The lines that stay different, with the reason and what the emulator prints. Everything else has to be equal. */
 const DIFFERENT: Record<string, Record<string, { why: string; emulator: string }>> = {
   a: {},
-  b: {
-    // the DMA reads RDATAR 3 cycles after EOC on the chip, at once in the model (Q7 in ukoly/U2A-nalezy.md, not decided yet)
-    'dma.sr': { why: 'DMA timing', emulator: '50=10' },
-  },
+  // b: dma.sr (the DMA reads RDATAR 3 cycles after EOC) agrees since dma.req.delay (Q7, docs/ukoly/U4-nalezy.md)
+  b: {},
 };
 
 /** Raw codes that the ideal converter meets within a tolerance: VDD of the boards, the spread of the codes and the deviation of Vref. */
@@ -69,7 +67,7 @@ const NOT_EMULATED: readonly RegExp[] = [
   /^val\.mode\./, // floating pins keep a charge too
   /^val\.none$/, /^val\.vcal\.\d\d3$/, /^val\.calvol\.3$/, // nothing is connected
   /^val\.adcpre-late\./, // the divider loses about 70 cycles when ADCPRE gets smaller
-  /^val\.irq\.latency$/, // the entry of an interrupt handler in the flash (Q1, Q3 in ukoly/U2A-nalezy.md)
+  /^val\.irq\.latency$/, // the entry of an interrupt handler in the flash: 136 on the chip, 135 in the model also after Q1, Q3 (ukoly/U4-nalezy.md)
   /^val\.opa\./, // the offset and the delay of the amplifier
 ];
 

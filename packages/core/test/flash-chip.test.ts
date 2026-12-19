@@ -102,7 +102,7 @@ const NOT_EMULATED: ReadonlyArray<readonly [RegExp, string]> = [
   [/^val\.first$/, 'ADDR keeps what the programmer left'],
   [/^val\.hold\.2c$/, 'a word that differs from chip to chip and that no manual describes'],
   [/^val\.both\.(fter-ftpg|per-ftpg)$/, MODES],
-  [/^val\.dma\.1$/, 'four DMA transfers: 52 cycles from the flash, 43 from the SRAM (val.dma.2), 35 in the emulator for both (docs/ukoly/U2A-nalezy.md)'],
+  [/^val\.dma\.1$/, 'four DMA transfers: 52 cycles from the flash, 43 from the SRAM (val.dma.2), 48 in the emulator for both since Q7 (dma.req.delay, dma.tc.delay; before 35): the source memory is not modelled (docs/ukoly/U4-nalezy.md)'],
   [/^val\.cut\.erase\.50$/, 'the cells are just being programmed: single bits are still 1'],
 ];
 

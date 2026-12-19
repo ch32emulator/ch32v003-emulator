@@ -104,8 +104,8 @@ const GRID = 'the model of the sleep is the one of 2026-12-12: the window that h
 const DIFFERENT: Record<string, { why: string; emulator: string }> = {
   'iwdg.hole': { why: STALE, emulator: '0 0 0 0' },
   'wwdg.hole': { why: STALE, emulator: '0 0 0' },
-  'race.0': { why: GRID, emulator: '77777777 77777770 1111 11111111 11111122' },
-  'race.1': { why: GRID, emulator: '77777777 77777770 1111 11111111 11111122' },
+  'race.0': { why: GRID, emulator: '77777777 77777770 1111 11111111 11111222' },
+  'race.1': { why: GRID, emulator: '77777777 77777770 1111 11111111 11111222' },
   'race.2': { why: GRID, emulator: '77777777 77777700 11111 11111111 11111222' },
   'race.3': { why: `${GRID}; the event that the chip loses one cycle before that (position 39) is not emulated (A-037)`, emulator: '11111111 11111111 10000011 11111111 11111111' },
   attached: { why: 'DBGMCU_CR is written by the programmer (A-011)', emulator: '1 0 0' },

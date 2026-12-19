@@ -1,0 +1,4088 @@
+[
+ {
+  "id": "ALU.C16.COLD",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 73,
+  "spread": 0,
+  "emulator": 74,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16.COLD",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 17,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16.COLD",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16.COLD",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16.COLD",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16.COLD",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 73,
+  "spread": 0,
+  "emulator": 74,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 17,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "ALU.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "BRANCH.NT.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 10,
+  "spread": 0,
+  "emulator": 11,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "BRANCH.NT.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 72,
+  "spread": 0,
+  "emulator": 74,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "BRANCH.NT.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "BRANCH.NT.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "BRANCH.NT.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "BRANCH.NT.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "BRANCH.NT.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU16.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU16.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU16.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU16.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU16.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.ALU16.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.C16X8.ALN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.C16X8.ALN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.C16X8.ALN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.C16X8.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 17,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.FLASH.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.FLASH.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.FLASH.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.FLASH.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.FLASH.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.FLASH.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.GPIO.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.GPIO.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.GPIO.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.GPIO.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.GPIO.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.GPIO.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.GPIO.OUT",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 22,
+  "spread": 0,
+  "emulator": 21,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.LW.GPIO.OUT",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 23,
+  "spread": 0,
+  "emulator": 22,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.LW.GPIO.OUT",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 23,
+  "spread": 0,
+  "emulator": 22,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.LW.SRAM.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SRAM.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SRAM.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SRAM.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SRAM.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SRAM.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SRAM.OUT",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 22,
+  "spread": 0,
+  "emulator": 21,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.LW.SRAM.OUT",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 23,
+  "spread": 0,
+  "emulator": 22,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.LW.SRAM.OUT",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 23,
+  "spread": 0,
+  "emulator": 22,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.LW.SYSTICK.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SYSTICK.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SYSTICK.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SYSTICK.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SYSTICK.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.LW.SYSTICK.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.NONE.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.NONE.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.NONE.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SRAM.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SRAM.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SRAM.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SRAM.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SRAM.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SRAM.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SRAM.OUT",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 28,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.SW.SRAM.OUT",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.SW.SRAM.OUT",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip"
+ },
+ {
+  "id": "C1.SW.SYSTICK.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SYSTICK.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SYSTICK.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SYSTICK.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SYSTICK.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C1.SW.SYSTICK.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALN.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 5,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALN.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALN.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 7,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALU.ALN.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 8,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALU.ALN.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 7,
+  "spread": 0,
+  "emulator": 8,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALU.ALN.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 7,
+  "spread": 0,
+  "emulator": 8,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALU.MIS.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 7,
+  "spread": 0,
+  "emulator": 9,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALU.MIS.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 8,
+  "spread": 0,
+  "emulator": 9,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.ALU.MIS.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 8,
+  "spread": 0,
+  "emulator": 9,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.MIS.IN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 8,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.MIS.IN",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 7,
+  "spread": 0,
+  "emulator": 8,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C2.CALL.MIS.IN",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 7,
+  "spread": 0,
+  "emulator": 8,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 10,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR0.RAM",
+  "n": 16,
+  "chip": 40,
+  "spread": 0,
+  "emulator": 42,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR0.RAM",
+  "n": 2,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR0.RAM",
+  "n": 3,
+  "chip": 14,
+  "spread": 0,
+  "emulator": 16,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR0.RAM",
+  "n": 4,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 24,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR1.RAM",
+  "n": 16,
+  "chip": 58,
+  "spread": 0,
+  "emulator": 59,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR1.RAM",
+  "n": 2,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 17,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR1.RAM",
+  "n": 3,
+  "chip": 19,
+  "spread": 0,
+  "emulator": 20,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR1.RAM",
+  "n": 4,
+  "chip": 22,
+  "spread": 0,
+  "emulator": 23,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "48M.ACTLR1.RAM",
+  "n": 16,
+  "chip": 58,
+  "spread": 0,
+  "emulator": 59,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "48M.ACTLR1.RAM",
+  "n": 2,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 17,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "48M.ACTLR1.RAM",
+  "n": 3,
+  "chip": 19,
+  "spread": 0,
+  "emulator": 20,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "48M.ACTLR1.RAM",
+  "n": 4,
+  "chip": 22,
+  "spread": 0,
+  "emulator": 23,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.FLASH",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.SRAM",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.SRAM",
+  "config": "24M.ACTLR0.RAM",
+  "n": 16,
+  "chip": 41,
+  "spread": 0,
+  "emulator": 42,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.SRAM",
+  "config": "24M.ACTLR0.RAM",
+  "n": 2,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.SRAM",
+  "config": "24M.ACTLR0.RAM",
+  "n": 3,
+  "chip": 15,
+  "spread": 0,
+  "emulator": 16,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.SRAM",
+  "config": "24M.ACTLR0.RAM",
+  "n": 4,
+  "chip": 17,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C3.CLW.SRAM",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "C4.RT.LW.RAM.T",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 19,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "C4.RT.LWSW.RAM.T",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 21,
+  "spread": 0,
+  "emulator": 20,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "C4.RT.MRET.RAM.T",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 17,
+  "spread": 0,
+  "emulator": 16,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "C4.RT.SW.RAM.T",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 19,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "C5.M2M.LAST.K",
+  "config": "48M.ACTLR1",
+  "n": 2,
+  "chip": 6,
+  "spread": 0,
+  "emulator": 3,
+  "reason": "DMA: the chip writes the data of a transfer 3 cycles after its read, the model at the transfer"
+ },
+ {
+  "id": "C5.M2M.LAST.K",
+  "config": "48M.ACTLR1",
+  "n": 4,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 15,
+  "reason": "DMA: the chip writes the data of a transfer 3 cycles after its read, the model at the transfer"
+ },
+ {
+  "id": "C5.M2M.LAST.K",
+  "config": "48M.ACTLR1",
+  "n": 8,
+  "chip": 42,
+  "spread": 0,
+  "emulator": 39,
+  "reason": "DMA: the chip writes the data of a transfer 3 cycles after its read, the model at the transfer"
+ },
+ {
+  "id": "DMA.M2M.B.N32",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 207,
+  "spread": 0,
+  "emulator": 204,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.B.N64",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 399,
+  "spread": 0,
+  "emulator": 393,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.B.N8",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 63,
+  "spread": 0,
+  "emulator": 57,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.H.N32",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 207,
+  "spread": 0,
+  "emulator": 204,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.H.N64",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 399,
+  "spread": 0,
+  "emulator": 393,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.H.N8",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 63,
+  "spread": 0,
+  "emulator": 57,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.W.N32",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 207,
+  "spread": 0,
+  "emulator": 204,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.W.N64",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 399,
+  "spread": 0,
+  "emulator": 393,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "DMA.M2M.W.N8",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 63,
+  "spread": 0,
+  "emulator": 57,
+  "reason": "DMA: the polling loop (c.lw INTFR; c.andi; c.beqz) sees TCIF in another pass: 8 cycles per pass on the chip, 7 in the model"
+ },
+ {
+  "id": "EXC.ECALL.DIRECT.RAM.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 11,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "EXC.ILLEGAL.DIRECT.RAM.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 11,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 0,
+  "chip": 9,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 10,
+  "spread": 0,
+  "emulator": 11,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 2,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 3,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 4,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 5,
+  "chip": 14,
+  "spread": 0,
+  "emulator": 15,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 6,
+  "chip": 15,
+  "spread": 0,
+  "emulator": 16,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 7,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 17,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERJUMP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 17,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 0,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 2,
+  "chip": 27,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 3,
+  "chip": 28,
+  "spread": 0,
+  "emulator": 29,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 4,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 30,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 5,
+  "chip": 30,
+  "spread": 0,
+  "emulator": 31,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 6,
+  "chip": 31,
+  "spread": 0,
+  "emulator": 32,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 7,
+  "chip": 32,
+  "spread": 0,
+  "emulator": 33,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 33,
+  "spread": 0,
+  "emulator": 34,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR1.FLASH",
+  "n": 2,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR1.FLASH",
+  "n": 3,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 30,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR1.FLASH",
+  "n": 4,
+  "chip": 31,
+  "spread": 0,
+  "emulator": 32,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR1.FLASH",
+  "n": 5,
+  "chip": 33,
+  "spread": 0,
+  "emulator": 34,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR1.FLASH",
+  "n": 6,
+  "chip": 35,
+  "spread": 0,
+  "emulator": 36,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR1.FLASH",
+  "n": 7,
+  "chip": 37,
+  "spread": 0,
+  "emulator": 38,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "24M.ACTLR1.FLASH",
+  "n": 8,
+  "chip": 39,
+  "spread": 0,
+  "emulator": 40,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "48M.ACTLR1.FLASH",
+  "n": 2,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "48M.ACTLR1.FLASH",
+  "n": 3,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 30,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "48M.ACTLR1.FLASH",
+  "n": 4,
+  "chip": 31,
+  "spread": 0,
+  "emulator": 32,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "48M.ACTLR1.FLASH",
+  "n": 5,
+  "chip": 33,
+  "spread": 0,
+  "emulator": 34,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "48M.ACTLR1.FLASH",
+  "n": 6,
+  "chip": 35,
+  "spread": 0,
+  "emulator": 36,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "48M.ACTLR1.FLASH",
+  "n": 7,
+  "chip": 37,
+  "spread": 0,
+  "emulator": 38,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "FETCH.AFTERSLOW",
+  "config": "48M.ACTLR1.FLASH",
+  "n": 8,
+  "chip": 39,
+  "spread": 0,
+  "emulator": 40,
+  "reason": "Q8: fetch.depth kept at 2, the chip saves 3 cycles behind a slow prefix, irregularly"
+ },
+ {
+  "id": "IRQ.PHASE.ALU",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 14,
+  "spread": 1,
+  "emulator": 12,
+  "reason": "phase: the latency of an interrupt that meets a running loop of 2-cycle instructions, 13-14 on the chip, 12-13 in the model"
+ },
+ {
+  "id": "IRQ.PHASE.LOAD",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 14,
+  "spread": 1,
+  "emulator": 12,
+  "reason": "phase: the latency of an interrupt that meets a running loop of 2-cycle instructions, 13-14 on the chip, 12-13 in the model"
+ },
+ {
+  "id": "IRQ.PHASE.STORE",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 14,
+  "spread": 1,
+  "emulator": 12,
+  "reason": "phase: the latency of an interrupt that meets a running loop of 2-cycle instructions, 13-14 on the chip, 12-13 in the model"
+ },
+ {
+  "id": "IRQ.RET.DIRECT.RAM",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "IRQ.RET.VTF.RAM",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "J1.FENCE.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.FENCE.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 265,
+  "spread": 0,
+  "emulator": 266,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.FENCE.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 41,
+  "spread": 0,
+  "emulator": 42,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JAL.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JAL.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 265,
+  "spread": 0,
+  "emulator": 266,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JAL.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 41,
+  "spread": 0,
+  "emulator": 42,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JUMP.ALN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JUMP.ALN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 32,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JUMP.ALN",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 41,
+  "spread": 0,
+  "emulator": 42,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JUMP.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 14,
+  "spread": 0,
+  "emulator": 15,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JUMP.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 32,
+  "chip": 169,
+  "spread": 0,
+  "emulator": 170,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.JUMP.MIS",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 49,
+  "spread": 0,
+  "emulator": 50,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 10,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 262,
+  "spread": 0,
+  "emulator": 264,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 38,
+  "spread": 0,
+  "emulator": 40,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 264,
+  "spread": 0,
+  "emulator": 265,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 40,
+  "spread": 0,
+  "emulator": 41,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 264,
+  "spread": 0,
+  "emulator": 265,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K0",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 40,
+  "spread": 0,
+  "emulator": 41,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 326,
+  "spread": 0,
+  "emulator": 328,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 46,
+  "spread": 0,
+  "emulator": 48,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 328,
+  "spread": 0,
+  "emulator": 329,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 48,
+  "spread": 0,
+  "emulator": 49,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 328,
+  "spread": 0,
+  "emulator": 329,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K1",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 48,
+  "spread": 0,
+  "emulator": 49,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 390,
+  "spread": 0,
+  "emulator": 392,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 54,
+  "spread": 0,
+  "emulator": 56,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 14,
+  "spread": 0,
+  "emulator": 15,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 392,
+  "spread": 0,
+  "emulator": 393,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 56,
+  "spread": 0,
+  "emulator": 57,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 14,
+  "spread": 0,
+  "emulator": 15,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 392,
+  "spread": 0,
+  "emulator": 393,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K2",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 56,
+  "spread": 0,
+  "emulator": 57,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 14,
+  "spread": 0,
+  "emulator": 15,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 455,
+  "spread": 0,
+  "emulator": 456,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.C16.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 63,
+  "spread": 0,
+  "emulator": 64,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 263,
+  "spread": 0,
+  "emulator": 264,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 39,
+  "spread": 0,
+  "emulator": 40,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 327,
+  "spread": 0,
+  "emulator": 328,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 47,
+  "spread": 0,
+  "emulator": 48,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 391,
+  "spread": 0,
+  "emulator": 392,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 55,
+  "spread": 0,
+  "emulator": 56,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 15,
+  "spread": 0,
+  "emulator": 16,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 519,
+  "spread": 0,
+  "emulator": 520,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J1.LOOP.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 71,
+  "spread": 0,
+  "emulator": 72,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.ALU",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 43,
+  "spread": 0,
+  "emulator": 44,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.ALU",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2311,
+  "spread": 0,
+  "emulator": 2312,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.ALU",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 295,
+  "spread": 0,
+  "emulator": 296,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.LWF",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 50,
+  "spread": 0,
+  "emulator": 52,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.LWF",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2822,
+  "spread": 0,
+  "emulator": 2824,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.LWF",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 358,
+  "spread": 0,
+  "emulator": 360,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.LW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 51,
+  "spread": 0,
+  "emulator": 52,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.LW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2823,
+  "spread": 0,
+  "emulator": 2824,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.LW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 359,
+  "spread": 0,
+  "emulator": 360,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.SW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 52,
+  "spread": 0,
+  "emulator": 53,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.SW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2887,
+  "spread": 0,
+  "emulator": 2888,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.JUMP.SW",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 367,
+  "spread": 0,
+  "emulator": 368,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 43,
+  "spread": 0,
+  "emulator": 44,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2311,
+  "spread": 0,
+  "emulator": 2312,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 295,
+  "spread": 0,
+  "emulator": 296,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 27,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 1287,
+  "spread": 0,
+  "emulator": 1288,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 167,
+  "spread": 0,
+  "emulator": 168,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 35,
+  "spread": 0,
+  "emulator": 36,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 1799,
+  "spread": 0,
+  "emulator": 1800,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 231,
+  "spread": 0,
+  "emulator": 232,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 43,
+  "spread": 0,
+  "emulator": 44,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2311,
+  "spread": 0,
+  "emulator": 2312,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 295,
+  "spread": 0,
+  "emulator": 296,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 51,
+  "spread": 0,
+  "emulator": 52,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2823,
+  "spread": 0,
+  "emulator": 2824,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LW.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 359,
+  "spread": 0,
+  "emulator": 360,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 43,
+  "spread": 0,
+  "emulator": 44,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2311,
+  "spread": 0,
+  "emulator": 2312,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 295,
+  "spread": 0,
+  "emulator": 296,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.C16.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 59,
+  "spread": 0,
+  "emulator": 60,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.C16.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 3335,
+  "spread": 0,
+  "emulator": 3336,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.C16.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 423,
+  "spread": 0,
+  "emulator": 424,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 27,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 1287,
+  "spread": 0,
+  "emulator": 1288,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 167,
+  "spread": 0,
+  "emulator": 168,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 35,
+  "spread": 0,
+  "emulator": 36,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 1799,
+  "spread": 0,
+  "emulator": 1800,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 231,
+  "spread": 0,
+  "emulator": 232,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 43,
+  "spread": 0,
+  "emulator": 44,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2311,
+  "spread": 0,
+  "emulator": 2312,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 295,
+  "spread": 0,
+  "emulator": 296,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 51,
+  "spread": 0,
+  "emulator": 52,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2823,
+  "spread": 0,
+  "emulator": 2824,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.LWF.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 359,
+  "spread": 0,
+  "emulator": 360,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 43,
+  "spread": 0,
+  "emulator": 44,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2311,
+  "spread": 0,
+  "emulator": 2312,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 295,
+  "spread": 0,
+  "emulator": 296,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 58,
+  "spread": 0,
+  "emulator": 60,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 3334,
+  "spread": 0,
+  "emulator": 3336,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 422,
+  "spread": 0,
+  "emulator": 424,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 60,
+  "spread": 0,
+  "emulator": 61,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 3336,
+  "spread": 0,
+  "emulator": 3337,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 424,
+  "spread": 0,
+  "emulator": 425,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 60,
+  "spread": 0,
+  "emulator": 61,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 3336,
+  "spread": 0,
+  "emulator": 3337,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.C16.K4",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 424,
+  "spread": 0,
+  "emulator": 425,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 35,
+  "spread": 0,
+  "emulator": 36,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 1799,
+  "spread": 0,
+  "emulator": 1800,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K0",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 231,
+  "spread": 0,
+  "emulator": 232,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 43,
+  "spread": 0,
+  "emulator": 44,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2311,
+  "spread": 0,
+  "emulator": 2312,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K1",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 295,
+  "spread": 0,
+  "emulator": 296,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 51,
+  "spread": 0,
+  "emulator": 52,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 2823,
+  "spread": 0,
+  "emulator": 2824,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K2",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 359,
+  "spread": 0,
+  "emulator": 360,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 59,
+  "spread": 0,
+  "emulator": 60,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 3335,
+  "spread": 0,
+  "emulator": 3336,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J2.SW.K3",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 423,
+  "spread": 0,
+  "emulator": 424,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "J3.TABLE.FLASH.MIS.HPE.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 19,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "the return from a handler in flash that starts with a 32-bit instruction at 4k+2, with HPE: a cycle more on the chip"
+ },
+ {
+  "id": "J3.TABLE.RAM.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "J3.VTF.FLASH.MIS.HPE.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 19,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "the return from a handler in flash that starts with a 32-bit instruction at 4k+2, with HPE: a cycle more on the chip"
+ },
+ {
+  "id": "J3.VTF.RAM.ALN.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "J3.VTF.RAM.ALU1ST.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "J3.VTF.RAM.LW1ST.R",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost"
+ },
+ {
+  "id": "J4.EXTI.CNOP.CNT",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 4,
+  "spread": 0,
+  "emulator": 3,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "J4.EXTI.CNOP.RAM.CNT",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 4,
+  "spread": 0,
+  "emulator": 3,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "J4.EXTI.LWF.T",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "J4.PFIC.CNOP.CNT",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 2,
+  "spread": 0,
+  "emulator": 1,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "J4.PFIC.CNOP.RAM.CNT",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 2,
+  "spread": 0,
+  "emulator": 1,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "J4.PFIC.LWF.RAM.T",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "J4.PFIC.LWF.T",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "J4.PFIC.NOP.RAM.CNT",
+  "config": "48M.ACTLR1",
+  "n": 1,
+  "chip": 2,
+  "spread": 0,
+  "emulator": 1,
+  "reason": "Q5 (b): the instructions behind the triggering store before the entry (one more on the chip at the same entry time)"
+ },
+ {
+  "id": "JALR.CJALR.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "JALR.CJALR.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 265,
+  "spread": 0,
+  "emulator": 266,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "JALR.CJALR.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 41,
+  "spread": 0,
+  "emulator": 42,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "JALR.CJR.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "JALR.CJR.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 265,
+  "spread": 0,
+  "emulator": 266,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "JALR.CJR.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 41,
+  "spread": 0,
+  "emulator": 42,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.AHB.FLASHIF.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.AHB.FLASHIF.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.AHB.FLASHIF.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.AHB.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.AHB.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.AHB.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 10,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 136,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 24,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.DEBUG.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 13,
+  "spread": 0,
+  "emulator": 14,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.FLASH.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "LOAD.SYSTICK.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "MRET.LOOP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 35,
+  "spread": 0,
+  "emulator": 36,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "MRET.LOOP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 1799,
+  "spread": 0,
+  "emulator": 1800,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "MRET.LOOP",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 231,
+  "spread": 0,
+  "emulator": 232,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "MRET.REF",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 27,
+  "spread": 0,
+  "emulator": 28,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "MRET.REF",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 1287,
+  "spread": 0,
+  "emulator": 1288,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "MRET.REF",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 167,
+  "spread": 0,
+  "emulator": 168,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "S4.EMPTY",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 9,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "S4.EMPTY",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 9,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "S4.EMPTY",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 9,
+  "spread": 0,
+  "emulator": 10,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "SHIFT.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 10,
+  "spread": 0,
+  "emulator": 11,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "SHIFT.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 72,
+  "spread": 0,
+  "emulator": 74,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "SHIFT.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "SHIFT.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "SHIFT.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "SHIFT.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "SHIFT.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.AHB.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.AHB.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.AHB.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 201,
+  "spread": 0,
+  "emulator": 202,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 33,
+  "spread": 0,
+  "emulator": 34,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 169,
+  "spread": 0,
+  "emulator": 170,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 29,
+  "spread": 0,
+  "emulator": 30,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 170,
+  "spread": 0,
+  "emulator": 171,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 30,
+  "spread": 0,
+  "emulator": 31,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 170,
+  "spread": 0,
+  "emulator": 171,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 30,
+  "spread": 0,
+  "emulator": 31,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 201,
+  "spread": 0,
+  "emulator": 202,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 33,
+  "spread": 0,
+  "emulator": 34,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 201,
+  "spread": 0,
+  "emulator": 202,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W8",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 33,
+  "spread": 0,
+  "emulator": 34,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W8",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 202,
+  "spread": 0,
+  "emulator": 203,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SRAM.W8",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 34,
+  "spread": 0,
+  "emulator": 35,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 11,
+  "spread": 0,
+  "emulator": 12,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 137,
+  "spread": 0,
+  "emulator": 138,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 25,
+  "spread": 0,
+  "emulator": 26,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 1,
+  "chip": 12,
+  "spread": 0,
+  "emulator": 13,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 138,
+  "spread": 0,
+  "emulator": 139,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "STORE.SYSTICK.W32",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 26,
+  "spread": 0,
+  "emulator": 27,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "UPPER.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 1,
+  "chip": 10,
+  "spread": 0,
+  "emulator": 11,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "UPPER.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 64,
+  "chip": 72,
+  "spread": 0,
+  "emulator": 74,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "UPPER.C16",
+  "config": "24M.ACTLR0.RAM",
+  "n": 8,
+  "chip": 16,
+  "spread": 0,
+  "emulator": 18,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "UPPER.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "UPPER.C16",
+  "config": "24M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "UPPER.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 64,
+  "chip": 74,
+  "spread": 0,
+  "emulator": 75,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ },
+ {
+  "id": "UPPER.C16",
+  "config": "48M.ACTLR1.RAM",
+  "n": 8,
+  "chip": 18,
+  "spread": 0,
+  "emulator": 19,
+  "reason": "Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0"
+ }
+]

@@ -157,9 +157,8 @@ export function deriveParameters(cases, baseTable = null) {
       if (u) take(pid, u, base);
       else notes.push(`${pid}: no data`);
     };
-    // SRAM and flash: the base from code in the OTHER memory (no contention of data and fetch), then the extra per code word from code in
-    // the same memory (docs/ANALYZA-Q024.md J2); a 32-bit instruction starts one code word. LATENCY 0 at 24 MHz: one cycle per word, the
-    // instruction is not fetch-bound.
+    // SRAM and flash: the wait from code in the OTHER memory (no contention of data and fetch); the bus share in the same memory below
+    // (Q1). LATENCY 0 at 24 MHz: one cycle per word, the instruction is not fetch-bound.
     const F0 = '24M.ACTLR0.FLASH';
     for (const [pid, id] of [['data.sram.load', 'LOAD.SRAM.W32'], ['data.sram.store', 'STORE.SRAM.W32']]) {
       if (unit(id, F0)) w(pid, id, F0);
@@ -169,23 +168,9 @@ export function deriveParameters(cases, baseTable = null) {
         notes.push(`${pid}: from code in SRAM (no ${id} ${F0}), the contention with the fetch is not separated`);
       }
     }
-    const same = (pid, id, sameCfg, otherCfg) => {
-      const a = unit(id, sameCfg);
-      const b = unit(id, otherCfg);
-      if (!a || !b) return notes.push(`${pid}: no data`);
-      checkInteger(pid, a.u - b.u);
-      set(pid, a.u - b.u, Math.max(a.spread, b.spread), `CAL ${id} ${sameCfg} minus ${otherCfg} (code in the same memory as the data)`);
-    };
-    same('data.sram.load.same', 'LOAD.SRAM.W32', RAM, F0);
-    same('data.sram.store.same', 'STORE.SRAM.W32', RAM, F0);
     w(`data.flash.load.l${v2c ? 2 : 1}`, 'LOAD.FLASH.W32', RAM);
-    same(`data.flash.load.same.l${v2c ? 2 : 1}`, 'LOAD.FLASH.W32', FLASH, RAM);
-    if (v2c) {
-      w('data.flash.load.l1', 'LOAD.FLASH.W32', '24M.ACTLR1.RAM');
-      same('data.flash.load.same.l1', 'LOAD.FLASH.W32', '24M.ACTLR1.FLASH', '24M.ACTLR1.RAM');
-    }
+    if (v2c) w('data.flash.load.l1', 'LOAD.FLASH.W32', '24M.ACTLR1.RAM');
     w('data.flash.load.l0', 'LOAD.FLASH.W32', '24M.ACTLR0.RAM');
-    same('data.flash.load.same.l0', 'LOAD.FLASH.W32', F0, '24M.ACTLR0.RAM');
     w('data.apb.load', 'LOAD.GPIO.W32', RAM);
     w('data.apb.store', 'STORE.GPIO.W32', RAM);
     w('data.core.load', 'LOAD.SYSTICK.W32', RAM);
@@ -200,7 +185,25 @@ export function deriveParameters(cases, baseTable = null) {
   if (uF0) take('fetch.flash.word.l0', uF0, 0);
   const uS = unit('ALU.C32', RAM);
   if (uS && alu32 !== null && uS.u > alu32 + 0.5) take('fetch.sram.word', uS, 0);
-  notes.push('fetch.depth is not derived automatically (needs the first-series behaviour; see ALU.C32.COLD)');
+  // Q1 (docs/TIMING.md, 2026-12-19): a data access to the memory the code runs from holds its bus for `same` cycles, and a block of such
+  // accesses is bound by that bus: one word and one access per instruction, u = word time + same. (A load whose own time u = exec + wait
+  // is not longer gives the same number; the formula then assumes that the bus is held for the whole wait.)
+  const wordOf = (pid) => params[pid]?.value ?? baseTable?.params.find((x) => x.id === pid)?.value;
+  const same = (pid, id, cfg, wordPid) => {
+    const a = unit(id, cfg);
+    const word = wordPid === 'fetch.sram.word' ? sramWord : wordOf(wordPid);
+    if (!a || word === undefined) return notes.push(`${pid}: no data`);
+    checkInteger(pid, a.u - word);
+    set(pid, a.u - word, a.spread, `CAL ${id} ${cfg} (T64-T8)/56 minus ${wordPid} (the code in the same memory holds the bus: a word and the access per instruction)`);
+  };
+  if (execLoad !== null) {
+    same('data.sram.load.same', 'LOAD.SRAM.W32', RAM, 'fetch.sram.word');
+    same('data.sram.store.same', 'STORE.SRAM.W32', RAM, 'fetch.sram.word');
+    same(`data.flash.load.same.l${v2c ? 2 : 1}`, 'LOAD.FLASH.W32', FLASH, `fetch.flash.word.l${v2c ? 2 : 1}`);
+    if (v2c) same('data.flash.load.same.l1', 'LOAD.FLASH.W32', '24M.ACTLR1.FLASH', 'fetch.flash.word.l1');
+    same('data.flash.load.same.l0', 'LOAD.FLASH.W32', '24M.ACTLR0.FLASH', 'fetch.flash.word.l0');
+  }
+  if (!idx.has(`FETCH.AFTERSLOW|${FLASH}|0`)) notes.push('fetch.depth is not derived automatically (needs the first-series behaviour; see ALU.C32.COLD)');
   // fetch.sram.enter: the call of an empty block in SRAM minus the same call in flash at LATENCY 0 (one cycle per word in both memories)
   const e0 = T('EMPTY', '24M.ACTLR0.RAM', 8);
   const e1 = T('EMPTY', '24M.ACTLR0.FLASH', 8);
@@ -210,6 +213,7 @@ export function deriveParameters(cases, baseTable = null) {
   }
   deriveStage2(idx, params, notes, mismatches, baseTable);
   deriveStage3(idx, params, notes, mismatches);
+  deriveStage4(idx, params, notes, mismatches, baseTable, unit, RAM);
   return { params, notes, mismatches };
 }
 
@@ -290,7 +294,87 @@ function deriveStage3(idx, params, notes, mismatches) {
   for (const u of ['B', 'H']) if (med(`DMA.M2M.${u}.N64`) !== undefined && per(u) !== w) mismatches.push(`dma.transfer: data size ${u} gives ${per(u).toFixed(2)} cycles per transfer, the word ${w.toFixed(2)} (structure)`);
   if (Math.abs(w - Math.round(w)) > 0.2) mismatches.push(`dma.transfer: derived value ${w.toFixed(2)} is not close to an integer number of cycles`);
   params['dma.transfer'] = { value: Math.max(1, Math.round(w)), tolerance: 0, ref: `CAL DMA.M2M.W.N64 minus DMA.M2M.W.N8 ${C}, / 56` };
-  if (med('DMA.STALL.ON') !== undefined) notes.push(`dma.cpu.stall: not derived (the loop in flash: DMA.STALL.ON ${med('DMA.STALL.ON')} vs OFF ${med('DMA.STALL.OFF')}; the CPU is delayed only on the SRAM, J5); the table value is kept`);
+  if (med('DMA.STALL.ON') !== undefined && med('DMA.STALL.SRAM.ALU.ON') === undefined) notes.push(`dma.cpu.stall: not derived (the loop in flash: DMA.STALL.ON ${med('DMA.STALL.ON')} vs OFF ${med('DMA.STALL.OFF')}; the CPU is delayed only on the SRAM, J5); the table value is kept`);
+}
+
+/**
+ * Stage 4 (firmware/calibration4, docs/TIMING.md "Parametry z etapy 4"): the parameters stage 1 does not measure, the exception entry (Q4) and the
+ * delay of a DMA request (Q7). `u` is per unit (blocks) or per iteration (loops) in `ram` (48M, full latency, code in SRAM).
+ */
+function deriveStage4(idx, params, notes, mismatches, baseTable, unit, ram) {
+  if (!unit('SHIFT.C16', ram) && idx.get('EXC.ILLEGAL.DIRECT.RAM.E|48M.ACTLR1|1') === undefined) return; // no stage 4 data
+  const known = (pid) => params[pid]?.value ?? baseTable?.params.find((x) => x.id === pid)?.value;
+  const set = (pid, raw, tolerance, ref) => {
+    if (Math.abs(raw - Math.round(raw)) > 0.2) mismatches.push(`${pid}: derived value ${raw.toFixed(2)} is not close to an integer number of cycles`);
+    if (raw < -0.2) mismatches.push(`${pid}: derived value ${raw} is negative (the structure of the model does not explain it)`);
+    params[pid] = { value: Math.max(0, Math.round(raw)), tolerance, ref };
+  };
+  const take = (pid, id, minus, what) => {
+    const u = unit(id, ram);
+    if (!u) return notes.push(`${pid}: no data (${id})`);
+    set(pid, u.u - minus, u.spread, `CAL ${id} ${ram} (T64-T8)/56${what ? ` minus ${what}` : ''}`);
+  };
+  const alu16 = known('exec.alu.c16');
+  const alu32 = known('exec.alu.c32');
+  const flush = known('ctrl.flush');
+  const w = known('fetch.sram.word');
+  const execLoad = known('exec.load.c32');
+  const execStore = known('exec.store.c32');
+  take('exec.shift.c16', 'SHIFT.C16', 0, '');
+  take('exec.upper.c16', 'UPPER.C16', 0, '');
+  take('exec.branch.nt.c16', 'BRANCH.NT.C16', 0, '');
+  // a unit is `c.addi t1,4; c.jr t1`: the jump goes to the next unit and restarts the fetch (J1)
+  take('exec.jalr.c16', 'JALR.CJR.C16', alu16 + flush + w, 'exec.alu.c16, ctrl.flush, fetch.sram.word');
+  const cjr = unit('JALR.CJR.C16', ram);
+  const cjalr = unit('JALR.CJALR.C16', ram);
+  if (cjr && cjalr && Math.abs(cjr.u - cjalr.u) > 0.2) mismatches.push(`exec.jalr.c16: JALR.CJALR.C16 (${cjalr.u.toFixed(2)}) differs from JALR.CJR.C16 (${cjr.u.toFixed(2)})`);
+  take('data.ahb.load', 'LOAD.AHB.W32', execLoad, 'exec.load.c32');
+  const ahb = unit('LOAD.AHB.W32', ram);
+  const ahbIf = unit('LOAD.AHB.FLASHIF.W32', ram);
+  if (ahb && ahbIf && Math.abs(ahb.u - ahbIf.u) > 0.2) mismatches.push(`data.ahb.load: LOAD.AHB.FLASHIF.W32 (${ahbIf.u.toFixed(2)}) differs from LOAD.AHB.W32 (${ahb.u.toFixed(2)})`);
+  take('data.ahb.store', 'STORE.AHB.W32', execStore, 'exec.store.c32');
+  take('data.debug.load', 'LOAD.DEBUG.W32', execLoad, 'exec.load.c32');
+  // four units per iteration: `mret` in place of a 32-bit nop, every mret restarts the fetch
+  const loop = unit('MRET.LOOP', ram);
+  const ref = unit('MRET.REF', ram);
+  if (loop && ref) set('exec.mret.c32', (loop.u - ref.u) / 4 + alu32 - flush - w, Math.max(loop.spread, ref.spread), `CAL (MRET.LOOP minus MRET.REF) ${ram} per iteration / 4 + exec.alu.c32 minus ctrl.flush and fetch.sram.word`);
+  // exceptions (Q4): stamp in the handler − CNT before = the CNT read + ctrl.trap, the first word of the handler comes during the entry; ecall costs
+  // nothing besides the entry; the vector table adds the table read as for an interrupt
+  const C = '48M.ACTLR1';
+  const med = (id) => idx.get(`${id}|${C}|1`)?.med;
+  const spread = (id) => {
+    const c = idx.get(`${id}|${C}|1`);
+    return c ? c.max - c.min : 0;
+  };
+  const eIll = med('EXC.ILLEGAL.DIRECT.RAM.E');
+  if (eIll !== undefined) {
+    const pre = execLoad + known('data.core.load');
+    set('ctrl.trap', eIll - pre, spread('EXC.ILLEGAL.DIRECT.RAM.E'), `CAL EXC.ILLEGAL.DIRECT.RAM.E ${C} minus the CNT read (the first word of the handler comes during the entry, Q4)`);
+    const eEcall = med('EXC.ECALL.DIRECT.RAM.E');
+    if (eEcall !== undefined && eEcall !== eIll) mismatches.push(`EXC.ECALL.DIRECT.RAM.E (${eEcall}) differs from EXC.ILLEGAL.DIRECT.RAM.E (${eIll}): ecall costs more than its entry (structure)`);
+    const vec = known('irq.entry.vector.abs');
+    for (const x of ['ECALL', 'ILLEGAL']) {
+      const t = med(`EXC.${x}.TABLE.FLASH.E`);
+      if (t !== undefined && vec !== undefined && t !== eIll + vec) mismatches.push(`EXC.${x}.TABLE.FLASH.E (${t}) is not the unified entry plus the table read (${eIll + vec}) (structure)`);
+    }
+  }
+  // DMA (Q7): from the request of TIM2 to the read of TIM2->CNT by the transfer; the flags (dma.tc.delay) follow the last transfer by a time no
+  // case shows on its own (TCIF behind the polling loop, the interrupt behind its entry): the validation test checks them (C5.M2M.TC.K, C5.TS.*.TCIRQ)
+  const lat = [1, 2, 3, 4].map((n) => idx.get(`C5.TS.P2M.LAT|${C}|${n}`)).filter((c) => c !== undefined);
+  if (lat.length > 0) {
+    const meds = lat.map((c) => c.med);
+    if (Math.max(...meds) !== Math.min(...meds)) mismatches.push(`dma.req.delay: C5.TS.P2M.LAT differs between the transfers (${meds.join(', ')})`);
+    set('dma.req.delay', Math.min(...meds), Math.max(...lat.map((c) => c.max - c.min)), `CAL C5.TS.P2M.LAT ${C} n=1..4 (request of TIM2 → read of TIM2->CNT)`);
+    notes.push('dma.tc.delay: not derived (no case shows it on its own); the table value is kept, C5.M2M.TC.K and C5.TS.*.TCIRQ check it in the validation test');
+  }
+  // J5 (Q6): an ALU loop in SRAM beside a SRAM-to-SRAM transfer
+  const on = med('DMA.STALL.SRAM.ALU.ON');
+  const off = med('DMA.STALL.SRAM.ALU.OFF');
+  if (on !== undefined && off !== undefined) {
+    if (on === off) set('dma.cpu.stall', 0, 0, `CAL DMA.STALL.SRAM.ALU.ON = DMA.STALL.SRAM.ALU.OFF ${C} (code in SRAM beside a SRAM-to-SRAM transfer, J5)`);
+    else notes.push(`dma.cpu.stall: not derived (DMA.STALL.SRAM.ALU.ON ${on} vs OFF ${off}: the number of transfers during the loop is not known); the table value is kept`);
+  }
+  notes.push('fetch.depth is not derived (FETCH.AFTERSLOW is irregular on the chip, docs/TIMING.md)');
 }
 
 /** Apply derived parameters to a table object (plain data); returns the new table. */

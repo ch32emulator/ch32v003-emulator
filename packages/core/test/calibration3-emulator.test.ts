@@ -33,9 +33,9 @@ describe('calibration3.elf (DMA)', () => {
     expect(r.get('DMA.M2M.B.N32')).toBe(r.get('DMA.M2M.W.N32'));
     // the chip: DMA.STALL.ON 1201, OFF 1202 (calibration/2026-12-12); the delay only applies to a CPU that runs from SRAM
     expect(Math.abs(r.get('DMA.STALL.ON')! - r.get('DMA.STALL.OFF')!)).toBeLessThanOrEqual(1);
-    // 3.1.0: the model delays only the loop that runs from SRAM, by dma.cpu.stall per transfer (200 transfers in 1200 cycles)
-    expect(tm.get('dma.cpu.stall')).toBe(1);
-    expect([r.get('DMA.STALL.SRAM.ALU.OFF'), r.get('DMA.STALL.SRAM.ALU.ON')]).toEqual([1000, 1200]);
+    // 3.1.0: the model could delay only the loop that runs from SRAM, by dma.cpu.stall per transfer; the chip does not delay it at all (Q6, 2026-12-19: 1000 and 1000)
+    expect(tm.get('dma.cpu.stall')).toBe(0);
+    expect([r.get('DMA.STALL.SRAM.ALU.OFF'), r.get('DMA.STALL.SRAM.ALU.ON')]).toEqual([1000, 1000]);
     for (const id of ADDED.slice(1)) expect([id, r.get(`${id}.OFF`), r.get(`${id}.ON`)]).toEqual([id, 1600, 1600]);
   });
 });

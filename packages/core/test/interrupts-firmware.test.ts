@@ -112,9 +112,11 @@ describe('pin-to-pin latency of EXTI → handler, 48 MHz (examples/exti_pin_chan
 
   it('HPE adds what the stacking needs beyond the table read; a naked handler in SRAM adds the wait for the end of the stacking', () => {
     const [flash, flashHpe, ram, ramHpe] = variants.map((v) => lat.get(v) ?? mean(latencies(extiBoard(v), 2_300_000)));
-    // ch32fun enters through the table of absolute addresses (mtvec MODE1 = 1)
+    // ch32fun enters through the table of absolute addresses (mtvec MODE1 = 1). Without HPE the second word of the handler is read only after the
+    // entry, with HPE during the stacking (Q3, docs/TIMING.md 2026-12-19): the difference is the stacking beyond the table read, less up to a word time
     const hpeExtra = Math.max(param('irq.entry.vector.abs'), param('irq.hpe.push')) - param('irq.entry.vector.abs');
-    expect(Math.abs(flashHpe! - flash! - hpeExtra)).toBeLessThanOrEqual(1);
+    expect(flashHpe! - flash!).toBeLessThanOrEqual(hpeExtra + 1);
+    expect(flashHpe! - flash!).toBeGreaterThanOrEqual(hpeExtra - param('fetch.flash.word.l1') - 1);
     expect(ramHpe! - flashHpe!).toBeGreaterThanOrEqual(0);
     expect(ramHpe! - flashHpe!).toBeLessThanOrEqual(2);
     // without HPE the place of the handler hardly matters (the naked body runs a little faster from SRAM)

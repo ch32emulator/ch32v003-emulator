@@ -26,11 +26,10 @@ function runProbe(elf: string): string[] {
 
 /** The lines that stay different, with the reason. Everything else has to be equal. */
 const DIFFERENT: Record<string, { why: string; emulator: (chip: string) => string | null }> = {
-  // the number of cycles from the overflow to the handler: the timing of the CPU (vector and handler fetched from the flash, ukoly/U2A-nalezy.md Q1, Q3), not of
-  // the timer: the same code of the probe gives other numbers when the linker moves the handler. The timing model is not a subject of this survey.
+  // the number of cycles from the overflow to the handler: the timing of the CPU (vector and handler fetched from the flash), not of the timer: the same code of the
+  // probe gives other numbers when the linker moves the handler (TIM1 and TIM2 differ on the chip, not in the model). Also after Q1, Q3 (ukoly/U4-nalezy.md).
   'irq.latency': { why: 'CPU timing', emulator: () => null },
-  // from the request to the read by the DMA: 3 cycles on the chip, none in the model (Q7 in ukoly/U2A-nalezy.md, not decided yet)
-  'dma.latency': { why: 'DMA timing', emulator: () => null },
+  // dma.latency (from the request to the read by the DMA, 3 cycles) agrees since dma.req.delay (Q7, ukoly/U4-nalezy.md)
   // z = the pin keeps the charge it got from its own output before: nobody drives it. The model has no charge, a floating pin reads 0.
   'off-pins': { why: 'charge of a floating pin', emulator: (chip) => chip.replace(/z/g, '0') },
   'off-pins.gpio': { why: 'charge of a floating pin', emulator: (chip) => chip.replace(/z/g, '0') },

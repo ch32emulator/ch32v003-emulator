@@ -27,7 +27,7 @@ import {
   MVENDORID_VALUE,
 } from './csr';
 import { Decoded, decode } from './decode';
-import { FS } from './fetchslots';
+import { FETCH_RING_MASK, FS } from './fetchslots';
 import { Op, OP_CLASS, OpClass, SINK } from './ops';
 
 /** Registers stacked by HPE, in stack order from N−4 downwards (manual table 3-3): x1, x5, x6, x7, x10–x15. */
@@ -591,6 +591,7 @@ export class Cpu {
       // an exception while an exception handler runs locks the core up (probe_core_b d1): mcause and mepc tell which one, the machine resets the chip or stops the core
       if (m.lockup && !isInterrupt && this.trapStack.length > 0 && this.trapStack[this.trapStack.length - 1] === -1) {
         this.lockupHook?.();
+        this.cycles += this.trapCycles;
         return;
       }
       if (m.trapSetsEvent) this.eventLatch = true; // every entry leaves an event for the next WFE (probe_core_a c8)
@@ -636,25 +637,59 @@ export class Cpu {
         }
       }
     }
-    if (!isInterrupt) {
-      if (hpe) this.cycles += t.hpePushCycles;
-      return;
-    }
-    // Interrupt entry (measured 2026-12-12, docs/ANALYZA-Q024.md J3): the HPE stacking overlaps the read of the vector table, and the
-    // fetch of the handler runs during the entry; only a handler in SRAM waits for the end of the stacking (the stack occupies the SRAM).
+    // Entry (measured 2026-12-12, docs/ANALYZA-Q024.md J3): the HPE stacking overlaps the read of the vector table, and the fetch of the
+    // handler runs during the entry; only a handler in SRAM waits for the end of the stacking (the stack occupies the SRAM). A synchronous
+    // exception enters the same way, with `ctrl.trap` in place of `irq.entry.*` (Q4, decided 2026-12-19: EXC.*.E, docs/TIMING.md).
     const take = this.cycles;
-    let entry = t.irqEntryBase;
-    if (this.irqJitter !== null) entry += this.irqJitter(take);
-    if (vtf >= 0) entry += t.irqEntryVtf;
+    let entry: number;
+    if (isInterrupt) {
+      entry = t.irqEntryBase;
+      if (this.irqJitter !== null) entry += this.irqJitter(take);
+      if (vtf >= 0) entry += t.irqEntryVtf;
+    } else {
+      entry = this.trapCycles;
+    }
     const vec = vectorRead ? t.irqEntryVectorAbs : 0;
     const push = hpe ? t.hpePushCycles : 0;
+    // the HPE stacking writes the SRAM beside the entry: a handler in flash goes on fetching after the entry proper (J3.*.FLASH.*.HPE.E)
+    if (t.fetchEnabled) this.handlerFetch(take, take + entry + vec, take + entry + (vec > push ? vec : push), hpe);
     entry += vec > push ? vec : push;
-    if (t.fetchEnabled) {
-      t.fs[FS.SEQ_OFF] = -1; // a new fetch stream (J1)
-      this.stallPc = this.pc;
-      this.stallBase = hpe && ramOffset(this.bus.mem, this.pc) >= 0 ? take + entry : take;
-    }
     this.cycles = take + entry;
+  }
+
+  /**
+   * The fetch of the handler during an entry that starts at `take`, is done at `entered` and runs the handler at `end` (the HPE stacking may
+   * take longer; Q3, decided 2026-12-19, docs/TIMING.md): only the first word of the handler comes during the entry (requested when the entry
+   * starts, by a handler in SRAM with HPE when the stacking ends), the prefetcher reads the next one only after the entry (J3.*.MIS.E,
+   * J3.VTF.FLASH.ALU1ST.E: the chip fetches one word, not `fetch.depth`).
+   */
+  private handlerFetch(take: number, entered: number, end: number, hpe: boolean): void {
+    const t = this.timing;
+    const mem = this.bus.mem;
+    const ro = ramOffset(mem, this.pc);
+    const fo = ro >= 0 ? -1 : flashOffset(mem, this.pc);
+    if (ro < 0 && fo < 0) {
+      // a handler outside the flash and the SRAM (`fetchForeign`): a plain new stream
+      t.fs[FS.SEQ_OFF] = -1;
+      this.stallPc = this.pc;
+      this.stallBase = take;
+      return;
+    }
+    const off = ro >= 0 ? mem.flash.size + ro : fo;
+    const w0 = off >>> 2;
+    const word = ro >= 0 ? t.sramWordCycles : t.flashWordCycles;
+    let first = hpe && ro >= 0 ? end : take;
+    const busFree = t.fs[FS.BUS_FREE]!;
+    if (busFree > first) first = busFree;
+    const arrive = first + word;
+    const fs = t.fs;
+    t.arriveRing[w0 & FETCH_RING_MASK] = arrive;
+    fs[FS.SEQ_OFF] = off;
+    fs[FS.LAST_WORD] = w0;
+    fs[FS.LAST_ARRIVE] = arrive > entered ? arrive : entered; // the next word is read after the entry
+    fs[FS.STREAM_START] = w0;
+    fs[FS.CONSUMED] = w0;
+    this.stallPc = -1;
   }
 
   /**
@@ -696,10 +731,9 @@ export class Cpu {
     return (sram.base + ((a - sram.base) & (sram.size - 1))) >>> 0;
   }
 
-  /** Raise a synchronous exception at the current PC and charge its entry cost (timing model). */
+  /** Raise a synchronous exception at the current PC; `trap` charges its entry (timing model). */
   raise(cause: number, tval: number): void {
     this.trap(cause, false, tval);
-    this.cycles += this.trapCycles;
   }
 
   /** Halt the core from outside (pause, step end, reset-halt). A sleeping core remembers its sleep (A-033). */

@@ -88,8 +88,8 @@ const MISALIGNED = 'HPE with a misaligned sp: the chip stacks the words aligned 
 const TAIL = 'tail-chaining with HPE: the chip enters the second handler while the registers of the first come back, a0 still holds what the first left there; the emulator restores them all first';
 /** The lines that stay different, with the reason and what the emulator prints. Everything else has to be equal. */
 const DIFFERENT: Record<string, { why: string; emulator: string }> = {
-  // a1: A3; the SysTick of the case before may match while this one is set up, depending on how long the printing took (the host of the emulator answers in 1 µs, minichlink in 2 ms)
-  "a3''''''''''": { why: 'the SysTick of the previous case matches while this one is set up: it depends on how long its line took to print', emulator: '30230073 b:p9:1:-:0' },
+  // a1: A3 a3'''''''''' (the SysTick of the case before may match while this one is set up, depending on how long the printing took) agrees since the model of
+  // 2026-12-19 (docs/ukoly/U4-nalezy.md); it depends on the time of the printing, a change of the model may move it again
   // a2
   'a4.0': { why: OLD, emulator: '11111111' },
   'a4.1': { why: OLD, emulator: '11111111' },

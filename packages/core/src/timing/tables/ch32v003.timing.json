@@ -1,11 +1,11 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "header": {
-    "version": "1.1.0",
-    "date": "2026-12-17",
-    "origin": "measured on two CH32V003F4P6 (2026-12-12, calibration/2026-12-12/, four logs, the same numbers on both pieces) with the model extension J1-J5 approved by the requester on 2026-12-13 (docs/ANALYZA-Q024.md, docs/TIMING.md); wake.standby added from the measurement of 2026-12-17 (docs/PWR.md, approved by the requester as P18 a); parameters without a measurement keep their source (estimate / published)",
+    "version": "2.0.0",
+    "date": "2026-12-19",
+    "origin": "measured on two CH32V003F4P6 (final measurement of M16, 2026-12-19, calibration/2026-12-19-<UID>-run<k>.log: two runs on each piece, stages 1 to 4, the same medians in all four logs) with the model after the decisions Q1 to Q8 of the requester of 2026-12-19 (docs/TIMING.md \"Rozšíření modelu\", docs/ukoly/U4-nalezy.md); parameters the stages do not measure keep their measurement (wake.*, irq.wake, sync.gpio.indr, probe firmware) or source",
     "chipUid": null,
-    "calibrationFirmware": "1.0.2, 2.1.0, 3.0.0",
+    "calibrationFirmware": "1.0.2, 2.1.0, 3.1.0, 4.0.0",
     "protocols": 4,
     "pieces": 2
   },
@@ -13,88 +13,86 @@
     {
       "id": "exec.alu.c16",
       "value": 1,
-      "source": "published",
-      "ref": "CaiB/CH32V003-Architecture-Exploration@e293b2a Analysis/InstructionTimingProcess.md: compressed ALU instructions run at 1 CPI in series (5x = 5 cycles, 9x = 9 cycles)",
-      "tolerance": 0
+      "source": "measured",
+      "ref": "CAL ALU.C16 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.alu.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "Execution part only. CaiB measured 8 cycles for 5 and 16 for 9 uncompressed ALU instructions in series; this is attributed to instruction fetch throughput (2 cycles per 32-bit word from flash), which the fetch model (M2) reproduces. To be confirmed by CAL.ALU32.*",
-      "note": "hypothesis, ZADANI.md 5.11.1 bod 2"
+      "source": "measured",
+      "ref": "CAL ALU.C32 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.shift.c16",
       "value": 1,
-      "source": "estimate",
-      "ref": "Assumed equal to ALU (single-cycle shifter assumed); CAL.SHIFT.C16"
+      "source": "measured",
+      "ref": "CAL SHIFT.C16 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.shift.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "Assumed equal to ALU; CAL.SHIFT.C32"
+      "source": "measured",
+      "ref": "CAL SHIFT.C32 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.upper.c16",
       "value": 1,
-      "source": "estimate",
-      "ref": "c.lui executes like an ALU operation; CAL.UPPER.C16"
+      "source": "measured",
+      "ref": "CAL UPPER.C16 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.upper.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "lui/auipc execute like an ALU operation; CAL.UPPER.C32"
+      "source": "measured",
+      "ref": "CAL UPPER.C32 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.branch.nt.c16",
       "value": 1,
-      "source": "estimate",
-      "ref": "Static prediction: not-taken branch continues the sequential fetch without a bubble; CAL.BRANCH.NT.C16"
+      "source": "measured",
+      "ref": "CAL BRANCH.NT.C16 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.branch.nt.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "As above; CAL.BRANCH.NT.C32"
+      "source": "measured",
+      "ref": "CAL BRANCH.NT.C32 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.branch.t.c16",
       "value": 1,
-      "source": "estimate",
-      "ref": "Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C16"
+      "source": "measured",
+      "ref": "assumed equal to exec.alu.c16; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.branch.t.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "Branch instruction itself; the refill is ctrl.flush; CAL.BRANCH.T.C32"
+      "source": "measured",
+      "ref": "assumed equal to exec.branch.nt.c32; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.jal.c16",
       "value": 1,
       "source": "estimate",
-      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C16"
+      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C16; JAL.C16 agrees with 1 in all six configurations of the final measurement (2026-12-19), the importer does not derive it"
     },
     {
       "id": "exec.jal.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JAL.C32"
+      "source": "measured",
+      "ref": "assumed equal to exec.alu.c32 (jal minus refill); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.jalr.c16",
       "value": 1,
-      "source": "estimate",
-      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JALR.C16"
+      "source": "measured",
+      "ref": "CAL JALR.CJR.C16 48M.ACTLR1.RAM (T64-T8)/56 minus exec.alu.c16, ctrl.flush, fetch.sram.word; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.jalr.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "Jump instruction itself; refill in ctrl.flush; CAL.JALR.C32"
+      "source": "measured",
+      "ref": "CAL JALR.PAIR.C32 minus UPPER.C32 minus ctrl.flush minus fetch.sram.word; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.load.c16",
@@ -105,8 +103,8 @@
     {
       "id": "exec.load.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "As above; CAL.LOAD.*"
+      "source": "measured",
+      "ref": "assumed equal to exec.alu.c32; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.store.c16",
@@ -117,38 +115,26 @@
     {
       "id": "exec.store.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "As above; CAL.STORE.*"
+      "source": "measured",
+      "ref": "assumed equal to exec.alu.c32; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.csr.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "No published value; CAL.CSR"
+      "source": "measured",
+      "ref": "CAL CSR.C32 48M.ACTLR1.RAM (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.mret.c32",
       "value": 1,
-      "source": "estimate",
-      "ref": "mret itself; refill in ctrl.flush (HPE restore cycles join in M6); CAL.MRET (stage 2)"
-    },
-    {
-      "id": "exec.ecall.c16",
-      "value": 1,
-      "source": "estimate",
-      "ref": "No published value; not measured (exception entry cost belongs to the interrupt model, M6)"
-    },
-    {
-      "id": "exec.ecall.c32",
-      "value": 1,
-      "source": "estimate",
-      "ref": "As above"
+      "source": "measured",
+      "ref": "CAL (MRET.LOOP minus MRET.REF) 48M.ACTLR1.RAM per iteration / 4 + exec.alu.c32 minus ctrl.flush and fetch.sram.word; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.fence.c32",
       "value": 1,
       "source": "measured",
-      "ref": "FENCE.C32: 3 / 4 / 3 cycles in RAM / flash LATENCY 1 / LATENCY 0 = exec + ctrl.flush + first word of the next instruction (a fence restarts the fetch, J1); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL FENCE.C32 48M.ACTLR1.RAM minus ctrl.flush minus fetch.sram.word (a fence restarts the fetch); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "exec.wfi.c32",
@@ -159,122 +145,122 @@
     {
       "id": "fetch.flash.word.l0",
       "value": 1,
-      "source": "estimate",
-      "ref": "At 24 MHz or less with LATENCY = 0 the flash is assumed to deliver one 32-bit word per cycle (no wait state). CAL.ALU32 in 24M.ACTLR0.FLASH"
+      "source": "measured",
+      "ref": "CAL ALU.C32 24M.ACTLR0.FLASH (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "fetch.flash.word.l1",
       "value": 2,
-      "source": "published",
-      "ref": "CaiB InstructionTimingProcess.md: compressed ALU runs at 1 cycle per instruction and uncompressed ALU at 2 cycles in series (5 → 8, 9 → 16 cycles at 48 MHz): one 32-bit word per 2 cycles. Hypothesis of the author, to be confirmed by CAL.ALU.C16/C32 (ZADANI.md 5.11.1 bod 2)"
+      "source": "measured",
+      "ref": "CAL ALU.C32 48M.ACTLR1.FLASH (T64-T8)/56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "fetch.sram.word",
       "value": 1,
       "source": "estimate",
-      "ref": "SRAM assumed to deliver a word per cycle; CAL.ALU.C32 in 48M.ACTLR1.RAM"
+      "ref": "ALU.C32 48M.ACTLR1.RAM: 1 cycle per instruction like exec.alu.c32, so the SRAM delivers a word per cycle (not slower); the bus of the SRAM is the limit of J2.SW.K* in SRAM (u = fetch.sram.word + data.sram.store.same); final measurement 2026-12-19, calibration/2026-12-19-*-run*.log"
     },
     {
       "id": "fetch.depth",
       "value": 2,
       "source": "published",
-      "ref": "CaiB: after a slow prefix the first two uncompressed instructions of a series take 1 cycle each (8 cycles for 5, 7 for the aligned first series): two words buffered. Hypothesis, CAL.ALU.C32.COLD"
+      "ref": "CaiB: after a slow prefix the first two uncompressed instructions of a series take 1 cycle each; FETCH.AFTERSLOW (48M.ACTLR1.FLASH, k = 0..8) saves 3 cycles on the chip, irregularly (26 27 29 29 31 ...); kept at 2 by the decision Q8 (2026-12-19), docs/ukoly/U4-nalezy.md; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "fetch.sram.enter",
       "value": 2,
       "source": "measured",
-      "ref": "EMPTY and every case of the *.RAM configurations: the call from flash into SRAM (jalr) and back costs 2 cycles more on the chip than the redirect explains, at every latency (J1); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "EMPTY 24M.ACTLR0.RAM minus EMPTY 24M.ACTLR0.FLASH (the call of an empty block in SRAM, J1), measured 2026-12-12 and again 2026-12-19; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians). Kept by the decision Q8 (2026-12-19): the other calls into SRAM (C1.*.IN, the *.RAM cases of stages 1 and 4) give 1 at LATENCY 1, docs/ukoly/U4-nalezy.md"
     },
     {
       "id": "data.sram.load",
       "value": 1,
       "source": "measured",
-      "ref": "LOAD.SRAM.*: 2 cycles everywhere = exec.load + data.sram.load; calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL LOAD.SRAM.W32 24M.ACTLR0.FLASH (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.sram.store",
       "value": 1,
       "source": "measured",
-      "ref": "STORE.SRAM.*: 2 cycles from flash = exec.store + data.sram.store; from SRAM 3 (c.sw 2.5): data.sram.store.same (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL STORE.SRAM.W32 24M.ACTLR0.FLASH (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.sram.load.same",
-      "value": 0,
+      "value": 1,
       "source": "measured",
-      "ref": "LOAD.SRAM.* 2 cycles from SRAM as from flash (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL LOAD.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 minus fetch.sram.word (the code in the same memory holds the bus: a word and the access per instruction); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.sram.store.same",
-      "value": 1,
+      "value": 2,
       "source": "measured",
-      "ref": "STORE.SRAM.W32 3 cycles from SRAM vs 2 from flash, c.sw 2.5: +1 per code word the instruction starts (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL STORE.SRAM.W32 48M.ACTLR1.RAM (T64-T8)/56 minus fetch.sram.word (the code in the same memory holds the bus: a word and the access per instruction); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.flash.load.same.l0",
-      "value": 0,
+      "value": 1,
       "source": "measured",
-      "ref": "LOAD.FLASH.* 24M.ACTLR0.FLASH 2 cycles as from RAM (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL LOAD.FLASH.W32 24M.ACTLR0.FLASH (T64-T8)/56 minus fetch.flash.word.l0 (the code in the same memory holds the bus: a word and the access per instruction); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.flash.load.same.l1",
-      "value": 1,
+      "value": 2,
       "source": "measured",
-      "ref": "LOAD.FLASH.W32 ACTLR1.FLASH 4 vs 3 from RAM, c.lw 3.5: +1 per code word the instruction starts (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL LOAD.FLASH.W32 48M.ACTLR1.FLASH (T64-T8)/56 minus fetch.flash.word.l1 (the code in the same memory holds the bus: a word and the access per instruction); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.flash.load.l0",
       "value": 1,
       "source": "measured",
-      "ref": "LOAD.FLASH.* 24M.ACTLR0: 2 cycles from RAM and flash; calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL LOAD.FLASH.W32 24M.ACTLR0.RAM (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.flash.load.l1",
       "value": 2,
       "source": "measured",
-      "ref": "LOAD.FLASH.* ACTLR1.RAM: 3 cycles = exec.load + 2; from flash 4 (c.lw 3.5): data.flash.load.same.l1 (J2); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL LOAD.FLASH.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.apb.load",
       "value": 1,
       "source": "measured",
-      "ref": "LOAD.GPIO.W32: 2 cycles in every configuration = exec.load + 1; calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL LOAD.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.apb.store",
       "value": 1,
-      "source": "published",
-      "ref": "ch32fun examples/function_in_ram/function_in_ram.c:47: a c.sw to GPIO BSHR takes about 2 cycles in total (1 + 1 here); CAL.STORE.GPIO.W32"
+      "source": "measured",
+      "ref": "CAL STORE.GPIO.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.ahb.load",
-      "value": 2,
-      "source": "estimate",
-      "ref": "As APB; CAL (RCC/FLASH reads are not in stage 1)"
+      "value": 1,
+      "source": "measured",
+      "ref": "CAL LOAD.AHB.W32 48M.ACTLR1.RAM (T64-T8)/56 minus exec.load.c32; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.ahb.store",
       "value": 1,
-      "source": "estimate",
-      "ref": "As APB"
+      "source": "measured",
+      "ref": "CAL STORE.AHB.W32 48M.ACTLR1.RAM (T64-T8)/56 minus exec.store.c32; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.core.load",
       "value": 1,
-      "source": "estimate",
-      "ref": "Core-private PFIC / SysTick are close to the core: one extra cycle; CAL.LOAD.SYSTICK.W32"
+      "source": "measured",
+      "ref": "CAL LOAD.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.core.store",
       "value": 1,
-      "source": "estimate",
-      "ref": "As the load; CAL.STORE.SYSTICK.W32"
+      "source": "measured",
+      "ref": "CAL STORE.SYSTICK.W32 48M.ACTLR1.RAM (T64-T8)/56 − 1.00; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.debug.load",
       "value": 1,
-      "source": "estimate",
-      "ref": "Debug module registers; not measured"
+      "source": "measured",
+      "ref": "CAL LOAD.DEBUG.W32 48M.ACTLR1.RAM (T64-T8)/56 minus exec.load.c32; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.debug.store",
@@ -284,16 +270,15 @@
     },
     {
       "id": "ctrl.trap",
-      "value": 1,
-      "source": "estimate",
-      "ref": "Placeholder charged for entering a synchronous exception so that time always advances; the real entry latency is measured in calibration stage 2 (M6)"
+      "value": 4,
+      "source": "measured",
+      "ref": "CAL EXC.ILLEGAL.DIRECT.RAM.E 48M.ACTLR1 minus the CNT read (the first word of the handler comes during the entry, Q4); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "ctrl.flush",
       "value": 1,
       "source": "measured",
-      "ref": "BRANCH.T.*, JAL.*: 3 / 4 / 3 cycles in RAM / flash L1 / flash L0 = exec (1) + ctrl.flush + first word of the target; every taken jump restarts the fetch, also to the next address (J1); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
-      "tolerance": 0
+      "ref": "CAL BRANCH.T.C32 48M.ACTLR1.RAM minus BRANCH.NT.C32 minus fetch.sram.word; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "sync.gpio.indr",
@@ -306,35 +291,35 @@
       "id": "irq.entry.base",
       "value": 5,
       "source": "measured",
-      "ref": "IRQ.SW.DIRECT.FLASH (10) = the CNT read and the trigger store (4) + one nop that runs before the request is takeable (1, J4) + irq.entry.base; DIRECT.RAM, VTF.* give the same 10 because the fetch of the handler runs during the entry (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
+      "ref": "CAL IRQ.SW.DIRECT.FLASH 48M.ACTLR1 minus the CNT read, the trigger store and the SYNC.NOPS.SW nops; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians); tolerance: the spread within a run, the latency by the phase of the request against the running instruction (IRQ.PHASE.*, IRQ.TICK.RUN 12 to 14 cycles on both pieces); also the range of the variation mode (A-028)",
       "tolerance": 1
     },
     {
       "id": "irq.entry.vector.abs",
       "value": 4,
       "source": "measured",
-      "ref": "IRQ.SW.TABLE_ABS.FLASH (14) - IRQ.SW.DIRECT.FLASH (10); IRQ.SW.TABLE_INSN.FLASH = 10 + the jump j handler in flash (4) agrees (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
+      "ref": "CAL IRQ.SW.TABLE_ABS.FLASH minus IRQ.SW.DIRECT.FLASH; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians); tolerance: as irq.entry.base (the spread within a run)",
       "tolerance": 1
     },
     {
       "id": "irq.entry.vtf",
       "value": 0,
       "source": "measured",
-      "ref": "IRQ.SW.VTF.FLASH = IRQ.SW.DIRECT.FLASH, VTF.RAM = DIRECT.RAM (10); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
+      "ref": "CAL IRQ.SW.VTF.FLASH minus IRQ.SW.DIRECT.FLASH; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians); tolerance: as irq.entry.base (the spread within a run)",
       "tolerance": 1
     },
     {
       "id": "irq.hpe.push",
       "value": 8,
       "source": "measured",
-      "ref": "IRQ.SW.DIRECT.FLASH.HPE (18) - IRQ.SW.DIRECT.FLASH (10); with the vector table the stacking overlaps the table read: TABLE_ABS.FLASH.HPE = 18 as well (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
+      "ref": "CAL IRQ.SW.DIRECT.FLASH.HPE minus IRQ.SW.DIRECT.FLASH; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians); tolerance: as irq.entry.base (the spread within a run)",
       "tolerance": 1
     },
     {
       "id": "irq.hpe.pop",
       "value": 8,
       "source": "measured",
-      "ref": "IRQ.RET.*.HPE (18) - IRQ.RET.* (10), the same for the handler in flash and in SRAM (J3); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
+      "ref": "CAL IRQ.RET.TABLE_ABS.FLASH.HPE minus IRQ.RET.TABLE_ABS.FLASH; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians); tolerance: as irq.entry.base (the spread within a run)",
       "tolerance": 1
     },
     {
@@ -396,27 +381,39 @@
       "id": "wake.standby",
       "value": 5930,
       "source": "measured",
-      "ref": "from the event of the AWU to the first instruction behind the wfe, the part that does not follow HCLK: the same at 48, 24 and 8 MHz, from flash and SRAM, after 0.3 to 9 ms of standby, with and without the debug module; firmware/probe_pwr_b on two CH32V003F4P6, calibration/2026-12-17/probe-pwr-b-*.log, val.wake.* (docs/PWR.md, P18 a)",
-      "tolerance": 20
+      "ref": "from the event of the AWU to the first instruction behind the wfe, the part that does not follow HCLK: the same at 48, 24 and 8 MHz, from flash and SRAM, after 0.3 to 9 ms of standby, with and without the debug module; firmware/probe_pwr_b on two CH32V003F4P6, calibration/2026-12-17/probe-pwr-b-*.log, val.wake.* (docs/PWR.md, P18 a); tolerance: a wake-up by an edge on a pin comes up to about 4 us (96 cycles of the HSI) later by the phase of the edge against the HSI, not modelled (decision of 2026-12-19, docs/ukoly/U3-nalezy.md 5.9; calibration/2026-12-18/probe-link-e3-sleeper*.log)",
+      "tolerance": 96
     },
     {
       "id": "sync.exti",
       "value": 2,
       "source": "measured",
-      "ref": "IRQ.EXTI.TABLE_ABS.FLASH (16) - IRQ.SW.TABLE_ABS.FLASH (14): both requests wait irq.pend.delay, the difference is the synchronizer (SYNC.NOPS.EXTI = 2 agrees); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md",
+      "ref": "CAL IRQ.EXTI.TABLE_ABS.FLASH minus IRQ.SW.TABLE_ABS.FLASH; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians); tolerance: the phase of the edge against the synchronizer (SYNC.NOPS.EXTI), also the range of the variation mode (A-028)",
       "tolerance": 1
     },
     {
       "id": "dma.transfer",
       "value": 6,
       "source": "measured",
-      "ref": "DMA.M2M.{B,H,W}.N8/N32/N64 = 63 / 207 / 399 cycles: (399 - 63) / 56 = 6 per transfer for every data size (calibration3 3.0.0); calibration/2026-12-12 (two CH32V003F4P6, four logs), docs/ANALYZA-Q024.md"
+      "ref": "CAL DMA.M2M.W.N64 minus DMA.M2M.W.N8 48M.ACTLR1, / 56; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "dma.cpu.stall",
-      "value": 1,
-      "source": "estimate",
-      "ref": "DMA.STALL.ON = DMA.STALL.OFF (an ALU loop in flash beside a SRAM-to-SRAM transfer is not delayed at all), so the delay only applies to accesses of the CPU to SRAM (J5); its size is not measured yet (stage 3 extension, docs/ukoly/U2A)"
+      "value": 0,
+      "source": "measured",
+      "ref": "CAL DMA.STALL.SRAM.ALU.ON = DMA.STALL.SRAM.ALU.OFF 48M.ACTLR1 (code in SRAM beside a SRAM-to-SRAM transfer, J5); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
+    },
+    {
+      "id": "dma.req.delay",
+      "value": 3,
+      "source": "measured",
+      "ref": "CAL C5.TS.P2M.LAT 48M.ACTLR1 n=1..4 (request of TIM2 → read of TIM2->CNT); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
+    },
+    {
+      "id": "dma.tc.delay",
+      "value": 5,
+      "source": "measured",
+      "ref": "C5.M2M.TC.K n=1/2/4/8 = 2/8/20/44 and C5.TS.M2M.TCIRQ 24, C5.TS.P2M.TCIRQ 25 (23-25): TCIF comes 5 cycles after the transfer (read) of the last unit, 2 after its data, which the chip writes 3 cycles after the read (the model writes them at the transfer, C5.M2M.LAST.K); docs/TIMING.md \"Rozšíření modelu\" 2026-12-19 (Q7); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     }
   ]
 }

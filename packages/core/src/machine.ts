@@ -152,8 +152,8 @@ export interface PortState {
   readonly histories: ReadonlyArray<HistoryState | null>;
 }
 
-/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC, version 7 that of the GPIO, AFIO and EXTI, version 8 that of the RCC and the SysTick, version 9 that of the FLASH, version 10 that of the PWR and the watchdogs (and the clocks that stand), version 12 that of I2C1, SPI1 and the USART from before their measurement between two chips, version 13 the USART receiver that took the synchronous mode as the asynchronous one. */
-export const MACHINE_STATE_VERSION = 14;
+/** Version of the layout of the chip state (`visitState`); version 1 (M2–M15) was a tree of objects, version 2 (M19) had no part, version 3 (M20) the DMA state from before the measurement of its behaviour, version 4 the state of TIM1 and TIM2 from before theirs, version 5 the state of the USART from before its own, version 6 that of the ADC, version 7 that of the GPIO, AFIO and EXTI, version 8 that of the RCC and the SysTick, version 9 that of the FLASH, version 10 that of the PWR and the watchdogs (and the clocks that stand), version 12 that of I2C1, SPI1 and the USART from before their measurement between two chips, version 13 the USART receiver that took the synchronous mode as the asynchronous one, version 14 the timing model before the final measurement (the prefetcher without the bus of a data access, the DMA without its delays). */
+export const MACHINE_STATE_VERSION = 15;
 
 /**
  * Snapshot of a chip in a board (ZADANI.md §7.1): complete tables of shared, immutable pages. It has no histories of the pins (a restored
