@@ -19,9 +19,12 @@ The structure of the model is in the code and all the **numbers are in a table**
 
 1. the cycles of an instruction by its class (ALU, load, store, branch taken or not, …), separately for 16-bit and 32-bit forms;
 2. instruction fetch: the width of the bus, the wait states of the flash (`FLASH->ACTLR`) and a prefetch buffer;
-3. taken branches: the pipeline refill and the new fetch;
-4. data accesses: wait states by region (SRAM, flash, APB, AHB, core);
-5. interrupts: the latency by way of entry, the cost of hardware stacking, `mret`, and the wake-up from `wfi`.
+3. taken branches: the pipeline refill and the new fetch, which waits for a word the prefetcher is still reading;
+4. data accesses: wait states by region (SRAM, flash, APB, AHB, core); an access to the memory the code runs from holds its bus for a while, so the prefetcher reads the next instruction later (code in SRAM that stores to SRAM, code in flash that reads constants from flash);
+5. interrupts and exceptions: the latency by way of entry, the cost of hardware stacking, `mret`, and the wake-up from `wfi`; during the entry only the first word of the handler is fetched;
+6. DMA: the time of a transfer, the delay from a request to the first transfer and from the last transfer to its flag.
+
+The numbers of the CH32V003 come from measurements on two chips (four runs of the calibration firmware with the same results). About 4 of 5 measured sequences come out exactly as on the chip; the others differ by a cycle or two, mostly at the call from flash into SRAM and back.
 
 The model is deliberately small. It grows only where a measurement on a real chip shows it must.
 

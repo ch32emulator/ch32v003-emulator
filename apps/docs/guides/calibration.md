@@ -115,6 +115,8 @@ pnpm emu run --board board.json --timing-table my-ch32v006.timing.json --until 2
 pnpm emu run --board board.json --timing-table B=my-ch32v006.timing.json --until 20ms
 ```
 
+A table has a `formatVersion`, currently `3`. A table measured before December 2026 (format `1` or `2`) belongs to an older model and is refused with a clear error: measure it again.
+
 The chip panel of the application shows which table a chip uses and where it comes from. A [session file](/concepts/checkpoints-and-reverse-debugging) remembers the fingerprint of the table and keeps the table itself, so a recording replays the same way.
 
 ## Share it

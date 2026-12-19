@@ -84,7 +84,7 @@ Ověření `emu calibrate` ve Windows (Q-022) zadavatel spustí, až bude chtít
 
 ## 4. Uložení a import
 
-Logy a tabulku z adresáře `calibration/` vložte do repozitáře (`calibration/*.log` je verzovaný) nebo je pošlete. Spojení logů z více kusů a běhů (medián a `tolerance`):
+Logy a tabulku z adresáře `calibration/` vložte do repozitáře (`calibration/*.log` je verzovaný) nebo je pošlete. **Závěrečné protokoly M16** (dvě desky po dvou bězích, etapy 1 až 4, 2026-12-19) jsou od U4 přímo v `calibration/` (`2026-12-19-<UID>-run1.log`, `-run2.log`); validační test (`calibration-emulator.test.ts`) a srovnání všech etap (`calibration-chip.test.ts`) běží proti nim, zbytek je v `packages/core/test/vectors/calibration-residuals.json`. Tabulky a zprávy `emu calibrate` k nim zůstaly v `calibration/2026-12-19/final/` (formát 2, z doby před U4). Spojení logů z více kusů a běhů (medián a `tolerance`):
 
 ```bash
 pnpm emu calibrate --merge calibration/prvni.log calibration/druhy.log calibration/treti.log
@@ -190,7 +190,7 @@ Konfigurace: bloky, smyčky a úryvky v šesti konfiguracích jako etapa 1 (`48M
 | | `C5.TS.M2M.*`, `C5.TS.P2M.*` | zdrojem přenosu je `TIM2->CNT`: cíl obsahuje čas každého přenosu |
 | Chování | `HWCHECK.DMA_DONE` (`CFGR`, `CNTR` po dokončení), `HWCHECK.DMA_TIMREQ` (žádost z doby před `UDE`) | |
 
-Import (`scripts/calibration-import.mjs`, `emu calibrate`) z etapy 4 zatím žádný parametr neodvozuje; vzorce jsou v `docs/TIMING.md`. Chování registrů a žádostí DMA se neměří etapou, ale zvlášť sondou `firmware/dma_probe` (řádky `DMAPROBE`, záznam `calibration/2026-12-13/dma-probe-….log`, test `dma-chip.test.ts`). V emulátoru běží jako regresní test `calibration4-emulator.test.ts` proti `vectors/emulator-protocol4.log` (přegenerování: `UPDATE_EMULATOR_PROTOCOL=1 pnpm --filter @ch32v003/core exec vitest run test/calibration4-emulator.test.ts`).
+Import (`scripts/calibration-import.mjs`, `emu calibrate`) z etapy 4 od U4 (2026-12-19) odvozuje `exec.shift/upper/branch.nt/jalr.c16`, `data.ahb.*`, `data.debug.load`, `exec.mret.c32`, `ctrl.trap`, `dma.req.delay` a `dma.cpu.stall` (vzorce v `docs/TIMING.md`, „Parametry z etapy 4“); `fetch.depth` a `dma.tc.delay` ne. Chování registrů a žádostí DMA se neměří etapou, ale zvlášť sondou `firmware/dma_probe` (řádky `DMAPROBE`, záznam `calibration/2026-12-13/dma-probe-….log`, test `dma-chip.test.ts`). V emulátoru běží jako regresní test `calibration4-emulator.test.ts` proti `vectors/emulator-protocol4.log` (přegenerování: `UPDATE_EMULATOR_PROTOCOL=1 pnpm --filter @ch32v003/core exec vitest run test/calibration4-emulator.test.ts`).
 
 ## Uživatelé a jiné díly (M24)
 
