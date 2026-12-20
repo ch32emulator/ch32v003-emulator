@@ -219,22 +219,21 @@ export function deriveParameters(cases, baseTable = null) {
     same('data.flash.load.same.l0', 'LOAD.FLASH.W32', '24M.ACTLR0.FLASH', 'fetch.flash.word.l0');
   }
   if (!idx.has(`FETCH.AFTERSLOW|${FLASH}|0`)) notes.push('fetch.depth is not derived automatically (needs the first-series behaviour; see ALU.C32.COLD)');
-  // fetch.sram.enter (decided 2026-12-20, Q-039): the call of a block in SRAM minus the same call in flash at 48 MHz, LATENCY 1 (C1.NONE.IN:
-  // 6 in flash and in SRAM, docs/ukoly/U4-nalezy.md Q8). At 24 MHz with LATENCY 0 the same difference gives 0 and the empty block (EMPTY)
-  // gives 2 in every configuration: known deviations of the model, listed in packages/core/test/vectors/calibration-residuals.json
-  const RL1 = '48M.ACTLR1';
-  const e0 = T('C1.NONE.IN', `${RL1}.RAM`, 1);
-  const e1 = T('C1.NONE.IN', `${RL1}.FLASH`, 1);
-  const fw1 = params['fetch.flash.word.l1']?.value ?? wordOf('fetch.flash.word.l1');
-  if (e0 && e1 && fw1 !== undefined && !v2c) {
-    const enter = e0.med - e1.med + fw1 - sramWord;
+  // fetch.sram.enter (decided 2026-12-20, Q-039): the call of a block of compressed ALU instructions in SRAM minus the same block in flash at
+  // 24 MHz, LATENCY 0 (ALU.C16, N = 8: one cycle per word in both memories); 1 on the chip and in the model, so the emulator measuring itself
+  // gives the value back. Known deviation: the empty block (EMPTY 24M.ACTLR0) gives 2, and C1.*.IN at 48 MHz takes 6 cycles on the chip, 7 in the
+  // model (docs/ukoly/U4-nalezy.md section 9, packages/core/test/vectors/calibration-residuals.json)
+  const e0 = T('ALU.C16', '24M.ACTLR0.RAM', 8);
+  const e1 = T('ALU.C16', '24M.ACTLR0.FLASH', 8);
+  if (e0 && e1 && !v2c) {
+    const enter = e0.med - e1.med + (params['fetch.flash.word.l0']?.value ?? 1) - sramWord;
     set(
       'fetch.sram.enter',
       enter,
       0,
-      `CAL C1.NONE.IN ${RL1}.RAM minus C1.NONE.IN ${RL1}.FLASH plus fetch.flash.word.l1 minus fetch.sram.word (the jump from flash into SRAM, J1; decided 2026-12-20, Q-039: 24M.ACTLR0 and EMPTY give other values, known deviation)`,
+      'CAL ALU.C16 24M.ACTLR0.RAM minus ALU.C16 24M.ACTLR0.FLASH (N = 8) plus fetch.flash.word.l0 minus fetch.sram.word (the jump from flash into SRAM, J1; decided 2026-12-20, Q-039; known deviation: EMPTY 24M.ACTLR0 gives 2, C1.*.IN at 48 MHz 6 on the chip, 7 in the model)',
     );
-  } else if (!v2c) notes.push('fetch.sram.enter: no C1.NONE.IN 48M.ACTLR1 (stage 4), the value is kept');
+  } else if (!v2c) notes.push('fetch.sram.enter: no ALU.C16 24M.ACTLR0 (stage 1), the value is kept');
   else {
     // the core V2C (CH32V00x, nothing measured): as before the final measurement of the CH32V003, the empty block at 24 MHz, LATENCY 0
     const z0 = T('EMPTY', '24M.ACTLR0.RAM', 8);

@@ -3,7 +3,7 @@
   "header": {
     "version": "2.0.1",
     "date": "2026-12-20",
-    "origin": "measured on two CH32V003F4P6 (final measurement of M16, 2026-12-19, calibration/2026-12-19-<UID>-run<k>.log: two runs on each piece, stages 1 to 4, the same medians in all four logs) with the model after the decisions Q1 to Q8 of the requester of 2026-12-19 (docs/TIMING.md \"Rozšíření modelu\", docs/ukoly/U4-nalezy.md); parameters the stages do not measure keep their measurement (wake.*, irq.wake, sync.gpio.indr, probe firmware) or source; 2.0.1 (2026-12-20): fetch.sram.enter 1 from C1.NONE.IN at 48 MHz by the decision of the requester (Q-039)",
+    "origin": "measured on two CH32V003F4P6 (final measurement of M16, 2026-12-19, calibration/2026-12-19-<UID>-run<k>.log: two runs on each piece, stages 1 to 4, the same medians in all four logs) with the model after the decisions Q1 to Q8 of the requester of 2026-12-19 (docs/TIMING.md \"Rozšíření modelu\", docs/ukoly/U4-nalezy.md); parameters the stages do not measure keep their measurement (wake.*, irq.wake, sync.gpio.indr, probe firmware) or source; 2.0.1 (2026-12-20): fetch.sram.enter 1 from ALU.C16 at 24 MHz, LATENCY 0, by the decision of the requester (Q-039)",
     "chipUid": null,
     "calibrationFirmware": "1.0.2, 2.1.0, 3.1.0, 4.0.0",
     "protocols": 4,
@@ -170,7 +170,7 @@
       "id": "fetch.sram.enter",
       "value": 1,
       "source": "measured",
-      "ref": "CAL C1.NONE.IN 48M.ACTLR1.RAM minus C1.NONE.IN 48M.ACTLR1.FLASH plus fetch.flash.word.l1 minus fetch.sram.word (the jump from flash into SRAM, J1): 6 - 6 + 2 - 1 = 1 (the call of a block in SRAM costs at 48 MHz as much as in flash, Q8); decided by the requester 2026-12-20 (Q-039, docs/ukoly/U4-nalezy.md). Known deviation: at 24 MHz with LATENCY 0 the same difference gives 0 and the empty block (EMPTY) gives 2 in every configuration; calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
+      "ref": "CAL ALU.C16 24M.ACTLR0.RAM minus ALU.C16 24M.ACTLR0.FLASH (N = 8) plus fetch.flash.word.l0 minus fetch.sram.word (the jump from flash into SRAM, J1): 17 - 16 + 1 - 1 = 1, the same on the chip and in the model; decided by the requester 2026-12-20 (Q-039, docs/ukoly/U4-nalezy.md section 9). Known deviation: the empty block (EMPTY 24M.ACTLR0) gives 2, and C1.*.IN at 48 MHz takes 6 cycles on the chip, 7 in the model (the value 1 or 2 alike); calibration/2026-12-19-e8f1abcd5331be73ffffffff-run1.log, -run2.log, calibration/2026-12-19-db0dabcd454dbe73ffffffff-run1.log, -run2.log (two CH32V003F4P6, four logs with the same medians)"
     },
     {
       "id": "data.sram.load",
