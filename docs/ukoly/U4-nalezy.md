@@ -115,6 +115,8 @@ Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md). Rozhodnuto 2026-12-20 
 
 Úplný běh `pnpm test`, `pnpm lint`, `pnpm typecheck` na čistém stromu `794a865` (poslední commit s kódem `8022972`), 2026-12-20: vše zelené (core 105 souborů / 1605 testů, 4 přeskočené, z toho dvě srovnání s předpovědí etap 1 a 2, která se při změřených protokolech nepouštějí; cli 43, docs 12, gdb 61, desktop 237). Výstup: `/home/otik/.config/Claude/side-session-notes/local_2af9823a-63f8-4a81-a614-b87d3e5a3000/m16-periph-u4-checks-8022972.out`.
 
+**Po rozhodnutí 2026-12-20:** Úplný běh (`pnpm test`, `pnpm lint`, `pnpm typecheck`) po rozhodnutí 2026-12-20, 2026-12-20, vše zelené: core 105 souborů / 1607 testů (4 přeskočené), cli 43, docs 12, gdb 61, desktop 237. Běžel na `a9d35f1` s jedinou necommitnutou změnou (odvození `fetch.sram.enter` z `ALU.C16`), která pak beze změny vznikla jako `7bda2bc` (poslední commit s kódem; hash diffu ve výstupu). Předchozí běh na `c5d9a91` padl v `apps/cli` `calibrate.test.ts` (odvození z `C1.NONE.IN`, oddíl 9.1). Výstup: `/home/otik/.config/Claude/side-session-notes/local_354190ea-aee3-436f-af90-a5a0e51bd08d/m16-periph-u4b-checks-final.out`.
+
 ## 9. Rozhodnutí zadavatele 2026-12-20 a provedení
 
 **Rozhodnutí (doslova, Q-039):**
