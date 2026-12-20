@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-039: Výsledek M16 po U4: potvrdit model časování a seznam zbytku
-- **Stav:** rozhodnuto 2026-12-20, provedeno ([ukoly/U4-nalezy.md](ukoly/U4-nalezy.md) oddíl 9); **čeká jen na potvrzení výsledku zadavatelem** (blokuje tag `m16`)
+- **Stav:** zodpovězená: rozhodnuto 2026-12-20, provedeno ([ukoly/U4-nalezy.md](ukoly/U4-nalezy.md) oddíl 9), výsledek potvrzený 2026-12-20 („Potvrzuji M16.“), tag `m16`
 - **Kontext:** U4 provedl Q1 až Q8 podle rozhodnutí 2026-12-19 ([ukoly/U4-nalezy.md](ukoly/U4-nalezy.md)). Emulátor s tabulkou `ch32v003` 2.0.0 reprodukoval 1600 z 2054 měření závěrečného měření (dřív 1425), zbytek vyjmenovaný v `packages/core/test/vectors/calibration-residuals.json` s důvodem (U4-nalezy oddíl 3). K potvrzení bylo: (1) výsledek a seznam zbytku jako známé odchylky modelu; (2) tři výklady při provedení (U4-nalezy oddíl 2): Q3 „po vstupu“ bez ukládání HPE, `dma.tc.delay` = 5 od přenosu, Q2 jen u skoků, ne u vstupu do přerušení; (3) nesoulad struktury importu `irq.hpe.pop` (flash 8, SRAM 7), tj. návrat z obsluhy v SRAM bez HPE (12 měření); (4) Q2 ve vzoru, který kalibrace nemá (`val.div8.*`, `probe_rcc_b`); (5) Q2 i na jádru V2C (CH32V00x, tabulka odhadů: `i2c_master_slave` s CH32V006 jako slave vracel první bajt 0x80); rychlost asi o 7 % horší (nad mezí 5 %); možnosti (a) potvrdit, (b) jen daty `fetch.sram.enter` 2 → 1, (c) nové rozšíření.
 - **Rozhodnutí zadavatele 2026-12-20 (doslova):**
   - „Zpomalení do 10 % mi nevadí, řekl bych že se to dalo očekávat.“
@@ -24,8 +24,8 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   - „Všechny tyto měřené a kalibrované věci platí jenom pro ch32v003.“
   - Souhlas s oběma návrhy: `fetch.sram.enter` = 1 (data) a pravidla U4 jen pro CH32V003, CH32V00x se vrací k chování před U4.
 - **Provedeno 2026-12-20** (U4-nalezy oddíl 9): tabulka `ch32v003` 2.0.1 (`fetch.sram.enter` 1, import ho odvozuje z `ALU.C16` ve 24 MHz s `LATENCY` 0, kde čip i model dávají 1) dává **1701 z 2054**; pravidla Q1 až Q4 a nové hodnoty platí jen pro CH32V003 (přepínač `core.timingRules` v popisu čipu), CH32V00x má chování a tabulku `ch32v00x` jako před U4 (1.0.1, formát 3; předpověď kalibrace V00x stejná jako v `b4a9e74`). `i2c_master_slave` s CH32V006 jako slave dál vrací první bajt 0x80, protože o něm rozhoduje změřené `data.ahb.load` 1 masteru CH32V003, ne model V2C (U4-nalezy 9.2, bez CH32V00x neověřitelné). Zpomalení (asi 7 %) je přijaté.
-- **Zbývá:** jen potvrzení výsledku zadavatelem (seznam zbytku jako známé odchylky modelu), pak tag `m16` (koordinační session).
-- **Blokuje:** tag `m16`.
+- **Zbývá:** nic; zbytek (`vectors/calibration-residuals.json`) jsou známé odchylky modelu.
+- **Blokuje:** nic.
 
 ### Q-038: I2C1, SPI1 a USART1 mezi dvěma čipy se chovají jinak, než říká TRM
 - **Stav:** zodpovězená měřením 2026-12-18 (přeneseno chování čipu podle vzoru Q-029, zadavatel na vědomí); body 12 a 14 otevřené, bod 13 uzavřen 2026-12-19

@@ -1,4 +1,4 @@
-# Předání práce (F10 uzavřená: tagy `m21`–`m24`; další práce čeká na souhlas zadavatele)
+# Předání práce (M16 uzavřená 2026-12-20: tagy `m0` až `m24` kompletní; další práce čeká na souhlas zadavatele)
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
@@ -29,9 +29,10 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Pasti USART:** po `TE` odejde první bajt až za 11 bitů (klidový rámec) a každý další začíná na hranici bitu; `TC` maže jen čtení `STATR` a pak zápis `DATAR`; TX před prvním bitem plove, soused na téže síti proto vidí 0; čísla ticků generátoru mohou být i záporná; stav nesmí záviset na tom, jak daleko se který pohled do historie podíval (`look` bere čas ticku, ne čas volání).
 - **Pasti TIM:** registr čtený v taktu, kdy se mění, ukáže starou hodnotu (v testech použij `peek` nebo posuň čas); po zápisu `UG` běžícího čítače, `ATRLR` a `CHxCVR` se změna projeví až za 1 až 2 takty; AF pin TIM2 před `CCxE` a pin časovače bez hodin plovou.
 
-## U4: model časování po závěrečném měření (2026-12-19, větev `m16-periph`, nesloučeno)
+## U4: model časování po závěrečném měření (2026-12-19, M16 potvrzená a otagovaná 2026-12-20)
 
-- **Větev `m16-periph`** (`~/ch32v003-periph`), nic sloučeného do `f10`, žádný push ani tag. Souhrn pro zadavatele: [ukoly/U4-nalezy.md](ukoly/U4-nalezy.md); zadavatel 2026-12-20 rozhodl (Q-039, U4-nalezy oddíl 9), **zbývá jen potvrzení výsledku**, pak koordinační session vytvoří tag `m16`.
+- **M16 uzavřená:** Zadavatel 2026-12-20: „Potvrzuji M16.“ Výsledek (1701 z 2054, zbytek jako známé odchylky modelu) přijatý, sloučeno do `f10`, tag `m16`, přeneseno na sdílení. Další práce podle `faze/F7-kalibrace.md` „Po M16“: návrh pořadí a rozsahu ([NAVRH-PO-F10.md](NAVRH-PO-F10.md)) čeká na souhlas zadavatele.
+- **Větev `m16-periph`** (`~/ch32v003-periph`). Souhrn pro zadavatele: [ukoly/U4-nalezy.md](ukoly/U4-nalezy.md); zadavatel 2026-12-20 rozhodl (Q-039, U4-nalezy oddíl 9), **zbývá jen potvrzení výsledku**, pak koordinační session vytvoří tag `m16`.
 - **Rozhodnutí 2026-12-20, provedeno:** tabulka `ch32v003` 2.0.1 (`fetch.sram.enter` 1, import ho odvozuje z `ALU.C16` ve 24 MHz s `LATENCY` 0, kde čip i model dávají 1), shoda **1701 z 2054**; pravidla Q1 až Q4 jen pro CH32V003: `core.timingRules` v popisu čipu (`busData`, `redirectWait`, `handlerFirstWord`, `trapAsInterrupt`), značky `//@rule:…` v šabloně horké smyčky, `Cpu.trap`/`raise`; CH32V00x jako v `b4a9e74` (generovaný `cpuDispatchCalV2C.ts` i předpověď `emulator-protocol-v00x.log` stejné), tabulka `ch32v00x` 1.0.1 s hodnotami z 2026-12-13. Stav čipu (15) ani relace (19) beze změny.
 - **Past:** `mixed-board.test.ts` (CH32V003 master, CH32V006 slave) dál vrací „80 5a a0 BAD“: rozhoduje změřené `data.ahb.load` 1 masteru CH32V003, ne model V2C (U4-nalezy 9.2). `probe_link` část 1: `adc.pd3` a `adc.pc2` o takt kratší (rutiny v SRAM, `fetch.sram.enter` 1), výjimka `near:1`.
 - **Model:** Q1 (datový přístup do paměti kódu drží sběrnici: `busData` v `cpu/fetchslots.ts`, volá ho horká smyčka i `CalibratedTimingModel.dataSame`), Q2 (přesměrování čeká na rozpracované slovo; inline v šabloně, jen u slova delšího než takt, referenční `redirectAt` v modelu), Q3 a Q4 (`Cpu.trap`, `handlerFetch`), Q6 a Q7 (`peripherals/dma.ts`: `due`, `flagAt`, událost `DMA_FLAG` = 44), tabulka `ch32v003` 2.0.0 a `ch32v00x` 1.0.0 formátu 3. Stav čipu 15, relace 19. Popis a odvození: [TIMING.md](TIMING.md) „Rozšíření modelu“ 2026-12-19 a „Tabulka `ch32v003` 2.0.0“.

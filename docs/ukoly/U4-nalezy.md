@@ -8,7 +8,7 @@ Zadání: [U4-model-casovani.md](U4-model-casovani.md) (rozhodnutí zadavatele 2
 - **Změny modelu** přesně v rozsahu rozhodnutí: Q1 (datový přístup drží sběrnici), Q2 (přesměrování čeká na rozpracované slovo, bez parametru), Q3 (při vstupu jen první slovo obsluhy), Q4 (výjimka jako přerušení, `exec.ecall.*` zrušeny), Q6 (`dma.cpu.stall` 0), Q7 (`dma.req.delay`, `dma.tc.delay`), `wake.standby` jen `tolerance`. Q5 (b) a Q8 vyhodnocené po Q1: bez změny, zbytek níže.
 - **Formáty:** stav čipu 15, relace 19, tabulka formátu 3 (formát 1 a 2 se odmítne srozumitelnou chybou); `ch32v00x` převedená na formát 3 (1.0.0, bez nových měření, zdroj odhad).
 - **Rychlost:** smyčky z flash na 48 MHz (`LATENCY` 1) a 16bitová smyčka v SRAM asi o 7 % pomalejší, desky s DMA asi o 6 %; ostatní smyčky 2 až 3,5 % (oddíl 6). Nad původní mezí 5 %, **zadavatel to 2026-12-20 přijal** (Q-039).
-- **Rozhodnutí zadavatele 2026-12-20 a jeho provedení: oddíl 9.** Tabulka `ch32v003` 2.0.1 (`fetch.sram.enter` 1) dává **1701 z 2054**; pravidla Q1 až Q4 a nové hodnoty platí jen pro CH32V003, CH32V00x se chová jako před U4. Zbývá jen potvrzení výsledku zadavatelem (Q-039), pak tag `m16`.
+- **Rozhodnutí zadavatele 2026-12-20 a jeho provedení: oddíl 9.** Tabulka `ch32v003` 2.0.1 (`fetch.sram.enter` 1) dává **1701 z 2054**; pravidla Q1 až Q4 a nové hodnoty platí jen pro CH32V003, CH32V00x se chová jako před U4. **Výsledek potvrzený 2026-12-20 („Potvrzuji M16.“), tag `m16`.**
 
 ## 1. Co se změnilo v kódu
 
@@ -109,7 +109,7 @@ Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: model po U4“ (p
 
 ## 7. Co zadavatel potvrzuje nebo rozhoduje
 
-Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md). Rozhodnuto 2026-12-20 (oddíl 9); zbývá jen potvrzení výsledku.
+Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md). Rozhodnuto 2026-12-20 (oddíl 9), výsledek potvrzený 2026-12-20.
 
 ## 8. Kontroly
 
