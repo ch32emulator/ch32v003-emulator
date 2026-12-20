@@ -5,7 +5,8 @@
 //   cpuDispatchFast.ts  `runFast`  instruction model (1 cycle per instruction), no fetch/data costs
 //   cpuDispatchCal.ts   `runCal`   calibrated model: fetch stalls and data-access wait states inline
 // Lines and blocks with markers exist only in some of the generated functions (scripts/lib/dispatch.mjs): the timing costs only in `runCal`, the
-// instructions of an extension only for the cores that have it. One function with
+// instructions of an extension only for the cores that have it, the timing rules Q1 and Q2 only for the cores whose chip description has them
+// (`core.timingRules`: the CH32V003; the CH32V00x keeps the model of 2026-12-13). One function with
 // everything would hold too many live values and run about 25 % slower.
 //
 // The `case` labels are LITERAL numbers on purpose: V8 compiles a switch to a jump table only
@@ -14,7 +15,7 @@
 // Locals (`pc`, `cycles`, `stopAt`) are synchronized with the Cpu object around every call into
 // slow paths (traps, CSRs, peripherals, scheduler).
 import { BusStatus } from '../bus/bus';
-import { FETCH_RING_MASK, FS, busData } from './fetchslots';
+import { FETCH_RING_MASK, FS } from './fetchslots';
 import { Cause } from './csr';
 import { CpuState, HaltReason, StopReason } from './cpu';
 import type { Cpu } from './cpu';
@@ -55,13 +56,11 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
   const dSramLoad = model.dataSramLoad;
   const dSramStore = model.dataSramStore;
   let dFlashLoad = model.dataFlashLoad;
-  // Q1 (docs/TIMING.md, decided 2026-12-19): a data access to the memory the code runs from occupies its bus for so many cycles (the prefetcher waits)
+  // ANALYZA-Q024 J2: a data access to the memory the code runs from costs more per code word the instruction starts
   const dSramLoadSame = model.dataSramLoadSame;
   const dSramStoreSame = model.dataSramStoreSame;
   let dFlashLoadSame = model.dataFlashLoadSame;
   const sramEnter = model.sramEnterCycles;
-  const sramWord = model.sramWordCycles;
-  const flashWords = ramEntry >> 1; // unified word index: the flash words lie below it
 
   let pc = cpu.pc;
   let cycles = cpu.cycles;
@@ -127,6 +126,8 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
       }
     }
 
+    let codeSram = 0;
+    let codeFlash = 0;
     {
       // The instruction starts when its words have arrived from the prefetcher (ZADANI.md §5.11.1 bod 2).
       // Inline copy of CalibratedTimingModel.fetchStart (kept in sync by test/fetch-model.test.ts):
@@ -144,32 +145,10 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
       // a new stream: the previous instruction was not followed sequentially, or it was a taken jump / mret / fence (SEQ_OFF = −1, ANALYZA-Q024 J1)
       if (off !== fs[FS.SEQ_OFF]) {
         redirect = true;
+        lastWord = w0 - 1;
         // the fetch of a jump target starts when the jump instruction ended, also when events (that only look at nets, or the limit of a
         // slice) interrupt the wait: the timing must not depend on which events there are (§13, independence of the scheduling)
-        let r = cpu.stallPc === pc ? cpu.stallBase : cycles;
-        // Q2: the new stream waits for the word the prefetcher of the old one is reading; only a word of more than one cycle can still be on its way
-        // (flash with LATENCY ≥ 1: J1.LOOP.C16.*, J1.JUMP.MIS, JALR.CJR.C16). Inline copy of CalibratedTimingModel.redirectAt on the old stream
-        // (lastWord, lastArrive, consumed still hold it here)
-        const oldWord = lastWord < flashWords ? fetchFlashWord : sramWord;
-        if (oldWord > 1) {
-          const ss = fs[FS.STREAM_START]!;
-          const bf = fs[FS.BUS_FREE]!;
-          let lw = lastWord;
-          let la = lastArrive;
-          for (;;) {
-            const fw = lw + 1 - fetchDepth;
-            if (fw >= consumed) break;
-            const sf = fw >= ss ? consumeRing[fw & FETCH_RING_MASK]! : -1;
-            let b = la > sf ? la : sf;
-            if (bf > b) b = bf;
-            if (b >= r) break;
-            la = b + oldWord;
-            lw++;
-          }
-          if (la > r) r = la;
-        }
-        lastArrive = r;
-        lastWord = w0 - 1;
+        lastArrive = cpu.stallPc === pc ? cpu.stallBase : cycles;
         consumed = w0;
       }
       const streamStart = redirect ? w0 : fs[FS.STREAM_START]!;
@@ -177,14 +156,11 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
       if (lastWord < w1) {
         fetched = true;
         const wordCycles = ci >= ramEntry ? model.sramWordCycles : fetchFlashWord;
-        const busFree = fs[FS.BUS_FREE]!; // a data access to the code memory holds the bus until then (Q1)
         do {
           const next = lastWord + 1;
           const freeWord = next - fetchDepth;
           const slotFree = freeWord >= streamStart ? consumeRing[freeWord & FETCH_RING_MASK]! : -1;
-          let b = lastArrive > slotFree ? lastArrive : slotFree;
-          if (busFree > b) b = busFree;
-          const t = b + wordCycles;
+          const t = (lastArrive > slotFree ? lastArrive : slotFree) + wordCycles;
           arriveRing[next & FETCH_RING_MASK] = t;
           lastArrive = t;
           lastWord = next;
@@ -227,6 +203,9 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
       if (wn > consumed) {
         for (let k = consumed; k < wn; k++) consumeRing[k & FETCH_RING_MASK] = s0;
         fs[FS.CONSUMED] = wn;
+        // the code words this instruction starts, by memory (J2)
+        if (ci >= ramEntry) codeSram = wn - consumed;
+        else codeFlash = wn - consumed;
       } else if (redirect) fs[FS.CONSUMED] = consumed;
       fs[FS.SEQ_OFF] = off + len;
       if (fetched) {
@@ -313,18 +292,15 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = (ram8[ro]! << 24) >> 24;
-          cyc += dSramLoad;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord);
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSpan) {
           v = (fl8[a]! << 24) >> 24;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = (fl8[(a - 0x08000000) | 0]! << 24) >> 24;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -368,18 +344,15 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = (ram16[ro >> 1]! << 16) >> 16;
-          cyc += dSramLoad;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord);
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSpan) {
           v = (fl16[a >> 1]! << 16) >> 16;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = (fl16[((a - 0x08000000) | 0) >> 1]! << 16) >> 16;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -423,18 +396,15 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram32[ro >> 2]! | 0;
-          cyc += dSramLoad;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord);
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSpan) {
           v = fl32[a >> 2]! | 0;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl32[((a - 0x08000000) | 0) >> 2]! | 0;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -469,18 +439,15 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram8[ro]!;
-          cyc += dSramLoad;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord);
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSpan) {
           v = fl8[a]!;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl8[(a - 0x08000000) | 0]!;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -523,18 +490,15 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         let v: number;
         if (ro < span) {
           v = ram16[ro >> 1]!;
-          cyc += dSramLoad;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramLoadSame, sramWord);
+          cyc += dSramLoad + codeSram * dSramLoadSame;
         }
         else if ((a >>> 0) < flashSpan) {
           v = fl16[a >> 1]!;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else if (((a - 0x08000000) >>> 0) < flashSpan) {
           v = fl16[((a - 0x08000000) | 0) >> 1]!;
-          cyc += dFlashLoad;
-          if (ci < ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dFlashLoadSame, fetchFlashWord);
+          cyc += dFlashLoad + codeFlash * dFlashLoadSame;
         }
         else {
           cpu.pc = pc;
@@ -571,8 +535,7 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram8[ro] = regs[rs2A[ci]!]!;
-          cyc += dSramStore;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramStoreSame, sramWord);
+          cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 1, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path
@@ -615,8 +578,7 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram16[ro >> 1] = regs[rs2A[ci]!]!;
-          cyc += dSramStore;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramStoreSame, sramWord);
+          cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 2, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path
@@ -659,8 +621,7 @@ export function runCalV2C(cpu: Cpu, _limit: number): number {
         const ro = (a - 0x20000000) >>> 0;
         if (ro < span) {
           ram32[ro >> 2] = regs[rs2A[ci]!]!;
-          cyc += dSramStore;
-          if (ci >= ramEntry) cyc += busData(fs, arriveRing, consumeRing, fetchDepth, cycles + cycA[ci]!, dSramStoreSame, sramWord);
+          cyc += dSramStore + codeSram * dSramStoreSame;
           const e = ramEntry + (ro >> 1);
           opA[e] = 0;
           if (((a - pc) >>> 0) < 12) cpu.codeAhead(pc, a >>> 0, 4, lenA[ci]!); // a store into the code right behind it (P22 a): a warning, off the hot path

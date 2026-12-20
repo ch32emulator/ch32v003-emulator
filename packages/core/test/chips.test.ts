@@ -133,10 +133,27 @@ describe('hot loops by instruction set (§5.6)', () => {
     expect(() => expand('//@cal-begin', { withCal: true, extensions: [], replace: {} })).toThrow(/does not end/);
   });
 
+  it('lines and blocks of a timing rule exist only for the cores whose chip description has it (core.timingRules), also negated and as alternatives', () => {
+    const t = ['a', 'q1 //@cal @rule:busData', 'j2 //@cal @rule:!busData', '//@rule-begin:redirectWait', 'q2', '//@rule-end:redirectWait', 'w //@rule:busData|redirectWait', 'b'].join('\n');
+    const run = (withCal: boolean, rules: Record<string, boolean>): string[] => expand(t, { withCal, extensions: [], rules, replace: {} }).split('\n');
+    expect(run(true, { busData: true, redirectWait: true })).toEqual(['a', 'q1', 'q2', 'w', 'b']);
+    expect(run(true, { busData: false, redirectWait: false })).toEqual(['a', 'j2', 'b']);
+    expect(run(false, { busData: true, redirectWait: false })).toEqual(['a', 'w', 'b']);
+    expect(() => expand('x //@rule:nothing', { withCal: true, extensions: [], rules: { busData: true }, replace: {} })).toThrow(/unknown timing rule/);
+  });
+
+  it('the rules Q1 to Q4 hold for the CH32V003 only (decided 2026-12-20, Q-039): the CH32V00x keeps the timing model of 2026-12-13', () => {
+    const on = { busData: true, redirectWait: true, handlerFirstWord: true, trapAsInterrupt: true };
+    const off = { busData: false, redirectWait: false, handlerFirstWord: false, trapAsInterrupt: false };
+    expect(CHIPS.length).toBeGreaterThan(1);
+    for (const c of CHIPS) expect([c.family, c.core.timingRules]).toEqual([c.family, c.family === 'CH32V003' ? on : off]);
+  });
+
   it('two chips with the same core share the functions and must agree in what they contain', () => {
     expect(variantsOf([raw, { ...raw, family: 'X' }])).toHaveLength(1);
     expect(variantsOf([raw, { ...raw, core: { ...raw.core, name: 'V2C', isa: { base: 'rv32e', extensions: ['c', 'zmmul', 'xw'] } } }]).map((v: { core: string }) => v.core)).toEqual(['V2A', 'V2C']);
     expect(() => variantsOf([raw, { ...raw, family: 'X', memory: { ...raw.memory, sram: { ...raw.memory.sram, base: '0x30000000' } } }])).toThrow(/X: core V2A differs/);
+    expect(() => variantsOf([raw, { ...raw, family: 'X', core: { ...raw.core, timingRules: { ...raw.core.timingRules, redirectWait: false } } }])).toThrow(/X: core V2A differs/);
   });
 });
 

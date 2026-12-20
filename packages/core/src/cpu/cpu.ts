@@ -238,6 +238,9 @@ export class Cpu {
   /** The cache entry where code from outside the flash and the SRAM is decoded, one instruction at a time (`core.measured.fetchAnywhere`). */
   private readonly foreignEntry: number;
   private readonly core: ChipDesc['core'];
+  /** Timing rules of the core (`core.timingRules`, decided 2026-12-20 for the CH32V003 only): Q3 the first word of the handler during the entry, Q4 an exception enters like an interrupt. */
+  private readonly handlerFirstWord: boolean;
+  private readonly trapAsInterrupt: boolean;
   haltOnEbreak: boolean;
   readonly chipId: string | undefined;
 
@@ -269,6 +272,8 @@ export class Cpu {
     this.xw = cfg.xw ?? cfg.core.extensions.includes('xw');
     this.zmmul = cfg.core.extensions.includes('zmmul');
     this.measured = cfg.core.measured ?? null;
+    this.handlerFirstWord = cfg.core.timingRules.handlerFirstWord;
+    this.trapAsInterrupt = cfg.core.timingRules.trapAsInterrupt;
     this.nmiFree = this.measured?.nmiUnmaskable === true;
     this.foreignEntry = bus.cache.foreignEntry;
     bus.busFaults = this.measured?.busFaults ?? [];
@@ -591,7 +596,7 @@ export class Cpu {
       // an exception while an exception handler runs locks the core up (probe_core_b d1): mcause and mepc tell which one, the machine resets the chip or stops the core
       if (m.lockup && !isInterrupt && this.trapStack.length > 0 && this.trapStack[this.trapStack.length - 1] === -1) {
         this.lockupHook?.();
-        this.cycles += this.trapCycles;
+        if (this.trapAsInterrupt) this.cycles += this.trapCycles; // (without Q4 `raise` charges it)
         return;
       }
       if (m.trapSetsEvent) this.eventLatch = true; // every entry leaves an event for the next WFE (probe_core_a c8)
@@ -637,6 +642,12 @@ export class Cpu {
         }
       }
     }
+    if (!isInterrupt && !this.trapAsInterrupt) {
+      // without the rule Q4 (`core.timingRules`, CH32V00x: the model of 2026-12-13): `raise` charges `ctrl.trap` after the entry, HPE on top,
+      // no vector read; the handler is fetched as a new stream from the end of the entry
+      if (hpe) this.cycles += t.hpePushCycles;
+      return;
+    }
     // Entry (measured 2026-12-12, docs/ANALYZA-Q024.md J3): the HPE stacking overlaps the read of the vector table, and the fetch of the
     // handler runs during the entry; only a handler in SRAM waits for the end of the stacking (the stack occupies the SRAM). A synchronous
     // exception enters the same way, with `ctrl.trap` in place of `irq.entry.*` (Q4, decided 2026-12-19: EXC.*.E, docs/TIMING.md).
@@ -651,10 +662,19 @@ export class Cpu {
     }
     const vec = vectorRead ? t.irqEntryVectorAbs : 0;
     const push = hpe ? t.hpePushCycles : 0;
-    // the HPE stacking writes the SRAM beside the entry: a handler in flash goes on fetching after the entry proper (J3.*.FLASH.*.HPE.E)
-    if (t.fetchEnabled) this.handlerFetch(take, take + entry + vec, take + entry + (vec > push ? vec : push), hpe);
-    entry += vec > push ? vec : push;
-    this.cycles = take + entry;
+    const total = entry + (vec > push ? vec : push);
+    if (t.fetchEnabled) {
+      if (this.handlerFirstWord) {
+        // the HPE stacking writes the SRAM beside the entry: a handler in flash goes on fetching after the entry proper (J3.*.FLASH.*.HPE.E)
+        this.handlerFetch(take, take + entry + vec, take + total, hpe);
+      } else {
+        // without the rule Q3 (CH32V00x): the fetch of the handler starts at the take, `fetch.depth` words (J3 of 2026-12-13)
+        t.fs[FS.SEQ_OFF] = -1; // a new fetch stream (J1)
+        this.stallPc = this.pc;
+        this.stallBase = hpe && ramOffset(this.bus.mem, this.pc) >= 0 ? take + total : take;
+      }
+    }
+    this.cycles = take + total;
   }
 
   /**
@@ -731,9 +751,10 @@ export class Cpu {
     return (sram.base + ((a - sram.base) & (sram.size - 1))) >>> 0;
   }
 
-  /** Raise a synchronous exception at the current PC; `trap` charges its entry (timing model). */
+  /** Raise a synchronous exception at the current PC and charge its entry (timing model: `trap`, or here after it without the rule Q4). */
   raise(cause: number, tval: number): void {
     this.trap(cause, false, tval);
+    if (!this.trapAsInterrupt) this.cycles += this.trapCycles;
   }
 
   /** Halt the core from outside (pause, step end, reset-halt). A sleeping core remembers its sleep (A-033). */

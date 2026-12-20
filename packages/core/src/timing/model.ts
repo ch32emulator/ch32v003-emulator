@@ -223,6 +223,8 @@ const NEVER = -1;
  * word time after the redirect. An instruction starts when all words it spans have arrived.
  * Instructions in SRAM are fetched like flash with the SRAM word time. A data access to the memory the code runs from holds its bus
  * for `data.*.same` cycles, after the words the prefetcher has already started; a word fetch never overlaps it (Q1, `dataSame`).
+ * Q1 and Q2 (`redirectAt`) hold for the cores whose chip description has them (`core.timingRules`, the CH32V003, decided 2026-12-20); the hot
+ * loop of the other cores (CH32V00x) adds `data.*.same` per code word the instruction starts and does not wait at a redirect (J2, 2026-12-13).
  */
 export class CalibratedTimingModel implements TimingModel {
   readonly kind = 'calibrated' as const;

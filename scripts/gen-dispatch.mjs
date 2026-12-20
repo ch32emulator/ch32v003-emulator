@@ -1,6 +1,6 @@
 // Generates the hot-loop functions of every core from packages/core/src/cpu/dispatch.template.txt and the chip descriptions
-// (packages/core/src/chips/*.chip.json): cpuDispatchFast<core>.ts (instruction model), cpuDispatchCal<core>.ts (calibrated model) and the
-// table dispatch.ts that a Machine picks from. The files of the core V2A have no suffix.
+// (packages/core/src/chips/*.chip.json: extensions and `core.timingRules`): cpuDispatchFast<core>.ts (instruction model), cpuDispatchCal<core>.ts
+// (calibrated model) and the table dispatch.ts that a Machine picks from. The files of the core V2A have no suffix.
 //   node scripts/gen-dispatch.mjs          write the files
 //   node scripts/gen-dispatch.mjs --check  fail when the committed files are out of date
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ for (const v of variantsOf(chips)) {
   const suffix = v.core === 'V2A' ? '' : v.core;
   for (const [kind, withCal] of [['Fast', false], ['Cal', true]]) {
     const name = `run${kind}${suffix}`;
-    files[`cpuDispatch${kind}${suffix}.ts`] = header('dispatch.template.txt') + expand(template, { withCal, extensions: v.extensions, replace: { __RUN__: name, __FLASH_BASE__: v.flashBase, __RAM_BASE__: v.ramBase } });
+    files[`cpuDispatch${kind}${suffix}.ts`] = header('dispatch.template.txt') + expand(template, { withCal, extensions: v.extensions, rules: v.rules, replace: { __RUN__: name, __FLASH_BASE__: v.flashBase, __RAM_BASE__: v.ramBase } });
     imports.push(`import { ${name} } from './cpuDispatch${kind}${suffix}';`);
   }
   entries.push(`  ${v.core}: { fast: runFast${suffix}, cal: runCal${suffix} }, // ${v.extensions.join(', ')}`);

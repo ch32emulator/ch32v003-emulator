@@ -47,7 +47,8 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   // §5.11.1 bod 4: data accesses, extra cycles beyond the instruction itself
   p('data.sram.load', 'extra cycles of a load from SRAM'),
   p('data.sram.store', 'extra cycles of a store to SRAM'),
-  // Q1 (format 3, 2026-12-19): a data access to the memory the code runs from holds its bus so many cycles; the prefetcher waits (not the instruction itself)
+  // Q1 (format 3, 2026-12-19): a data access to the memory the code runs from holds its bus so many cycles; the prefetcher waits (not the instruction itself).
+  // A core without the rule (`core.timingRules.busData` false: CH32V00x) keeps the meaning of format 2 (J2): extra cycles per code word the instruction starts
   p('data.sram.load.same', 'cycles for which a load from SRAM by code in SRAM holds the bus of the SRAM (the prefetcher waits)'),
   p('data.sram.store.same', 'cycles for which a store to SRAM by code in SRAM holds the bus of the SRAM (the prefetcher waits)'),
   p('data.flash.load.same.l0', 'cycles for which a load from flash by code in flash holds the flash, LATENCY = 0 (the prefetcher waits)'),
@@ -63,10 +64,10 @@ export const TIMING_PARAMS: readonly ParamInfo[] = [
   p('data.debug.load', 'extra cycles of a load from the debug module registers'),
   p('data.debug.store', 'extra cycles of a store to the debug module registers'),
   // §5.11.1 bod 3: control transfers
-  p('ctrl.trap', 'cycles of the entry into a synchronous exception (illegal instruction, fault, ecall, ebreak), without the vector read and HPE; it enters like an interrupt (Q4): + max(irq.entry.vector.abs, irq.hpe.push), the first word of the handler comes meanwhile'),
+  p('ctrl.trap', 'cycles of the entry into a synchronous exception (illegal instruction, fault, ecall, ebreak), without the vector read and HPE; it enters like an interrupt (Q4): + max(irq.entry.vector.abs, irq.hpe.push), the first word of the handler comes meanwhile (a core without the rule Q4, CH32V00x: charged after the entry, + irq.hpe.push)'),
   // §5.11.1 bod 6: inputs (A-010)
   p('sync.gpio.indr', 'cycles between a change of the level on a pin and its visibility in GPIOx_INDR (input synchronizer)'),
-  p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill); the new stream waits for a word the prefetcher is reading (Q2)'),
+  p('ctrl.flush', 'extra cycles of every taken branch / jal / jalr / mret (pipeline refill); the new stream waits for a word the prefetcher is reading (Q2, the CH32V003)'),
   // §5.11.1 bod 5: interrupts (M6)
   p('irq.entry.base', 'cycles from taking an interrupt to the first instruction of the handler (every entry mode), without vector read and HPE; the fetch of the handler runs meanwhile (ANALYZA-Q024 J3)'),
   p('irq.entry.vector.abs', 'extra cycles when the vector table holds absolute addresses (mtvec MODE1 = 1): the table read'),

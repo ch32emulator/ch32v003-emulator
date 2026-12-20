@@ -5,7 +5,8 @@
 //   cpuDispatchFast.ts  `runFast`  instruction model (1 cycle per instruction), no fetch/data costs
 //   cpuDispatchCal.ts   `runCal`   calibrated model: fetch stalls and data-access wait states inline
 // Lines and blocks with markers exist only in some of the generated functions (scripts/lib/dispatch.mjs): the timing costs only in `runCal`, the
-// instructions of an extension only for the cores that have it. One function with
+// instructions of an extension only for the cores that have it, the timing rules Q1 and Q2 only for the cores whose chip description has them
+// (`core.timingRules`: the CH32V003; the CH32V00x keeps the model of 2026-12-13). One function with
 // everything would hold too many live values and run about 25 % slower.
 //
 // The `case` labels are LITERAL numbers on purpose: V8 compiles a switch to a jump table only

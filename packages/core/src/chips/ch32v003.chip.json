@@ -29,6 +29,13 @@
       "vtfSameIdOr": true,
       "irqDisableLinger": true,
       "ref": "docs/CORE.md; firmware/probe_core_a, probe_core_b; calibration/2026-12-18/probe-core-*.log (docs/PRUZKUM-PERIFERII.md 8)"
+    },
+    "timingRules": {
+      "busData": true,
+      "redirectWait": true,
+      "handlerFirstWord": true,
+      "trapAsInterrupt": true,
+      "ref": "rules Q1 to Q4 of the timing model after the final measurement (decided 2026-12-19, docs/TIMING.md \"Rozšíření modelu\" 2026-12-19, docs/ukoly/U4-nalezy.md); measured on the CH32V003 only, so they hold for it only (decided 2026-12-20, docs/QUESTIONS.md Q-039)"
     }
   },
   "memory": {

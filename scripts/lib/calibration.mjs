@@ -196,11 +196,26 @@ export function deriveParameters(cases, baseTable = null) {
     checkInteger(pid, a.u - word);
     set(pid, a.u - word, a.spread, `CAL ${id} ${cfg} (T64-T8)/56 minus ${wordPid} (the code in the same memory holds the bus: a word and the access per instruction)`);
   };
-  if (execLoad !== null) {
+  // the core V2C (CH32V00x, nothing measured) keeps the rule of 2026-12-13 (J2, chip description `core.timingRules.busData` false): the extra
+  // cycles per code word the instruction starts, from code in the same memory minus code in the other one
+  const sameJ2 = (pid, id, sameCfg, otherCfg) => {
+    const a = unit(id, sameCfg);
+    const b = unit(id, otherCfg);
+    if (!a || !b) return notes.push(`${pid}: no data`);
+    checkInteger(pid, a.u - b.u);
+    set(pid, a.u - b.u, Math.max(a.spread, b.spread), `CAL ${id} ${sameCfg} minus ${otherCfg} (code in the same memory as the data)`);
+  };
+  if (execLoad !== null && v2c) {
+    const F0 = '24M.ACTLR0.FLASH';
+    sameJ2('data.sram.load.same', 'LOAD.SRAM.W32', RAM, F0);
+    sameJ2('data.sram.store.same', 'STORE.SRAM.W32', RAM, F0);
+    sameJ2('data.flash.load.same.l2', 'LOAD.FLASH.W32', FLASH, RAM);
+    sameJ2('data.flash.load.same.l1', 'LOAD.FLASH.W32', '24M.ACTLR1.FLASH', '24M.ACTLR1.RAM');
+    sameJ2('data.flash.load.same.l0', 'LOAD.FLASH.W32', F0, '24M.ACTLR0.RAM');
+  } else if (execLoad !== null) {
     same('data.sram.load.same', 'LOAD.SRAM.W32', RAM, 'fetch.sram.word');
     same('data.sram.store.same', 'STORE.SRAM.W32', RAM, 'fetch.sram.word');
-    same(`data.flash.load.same.l${v2c ? 2 : 1}`, 'LOAD.FLASH.W32', FLASH, `fetch.flash.word.l${v2c ? 2 : 1}`);
-    if (v2c) same('data.flash.load.same.l1', 'LOAD.FLASH.W32', '24M.ACTLR1.FLASH', 'fetch.flash.word.l1');
+    same('data.flash.load.same.l1', 'LOAD.FLASH.W32', FLASH, 'fetch.flash.word.l1');
     same('data.flash.load.same.l0', 'LOAD.FLASH.W32', '24M.ACTLR0.FLASH', 'fetch.flash.word.l0');
   }
   if (!idx.has(`FETCH.AFTERSLOW|${FLASH}|0`)) notes.push('fetch.depth is not derived automatically (needs the first-series behaviour; see ALU.C32.COLD)');

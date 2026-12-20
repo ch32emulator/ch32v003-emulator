@@ -67,9 +67,10 @@ describe('firmware/multi/i2c_master_slave between a CH32V003 and a CH32V006', ()
   it('the CH32V003 is the master and finds the slave 0x10 on the CH32V006', () => {
     const mb = multiBoard([{ id: 'A', elf: 'i2c_master_slave_a.elf' }, { id: 'B', elf: 'i2c_master_slave_v006_b.elf', cfg: V006 }], NETS, { components: PULLUPS as never });
     mb.board.runUntilTime(12 * MS);
-    // Since the timing model of 2026-12-19 (Q2: a redirect waits for the word in flight, also on the core V2C, whose table is estimates taken over
-    // from the CH32V003) the slave answers the first byte of the read with a stale 0x80: its handler (it sleeps in wfi) runs a few cycles later.
-    // Without Q2 on the CH32V006 it was "00 5a a0 ok". Not measured: no CH32V00x (Q-027); docs/ukoly/U4-nalezy.md, Q-039.
+    // The slave answers the first byte of the read with a stale 0x80: a race between the master and the handler of the slave (it sleeps in wfi). The
+    // CH32V006 runs exactly as before the final measurement (core.timingRules off, table ch32v00x 1.0.1: decided 2026-12-20, Q-039; its calibration
+    // prediction is that of 2026-12-13); the master CH32V003 runs with its measured model, and its measured data.ahb.load = 1 (2 before the measurement)
+    // decides it: with 2 it was "00 5a a0 ok". Not measured: no CH32V00x (Q-027); docs/ukoly/U4-nalezy.md section 9.
     expect(mb.text('A')).toBe('slave 10: 80 5a a0 BAD\nfound 1 ok 0\n');
     expect(mb.board.warnings().filter((w) => w.id.startsWith('ERC-') || w.id === 'W-UNSUPPORTED')).toEqual([]);
   }, 120_000);

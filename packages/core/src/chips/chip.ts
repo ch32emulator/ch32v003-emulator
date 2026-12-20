@@ -131,9 +131,34 @@ export interface CoreMeasured {
   readonly irqDisableLinger: boolean;
 }
 
+/**
+ * Rules of the calibrated timing model that hold for the core of a chip (docs/TIMING.md "Rozšíření modelu" 2026-12-19). Measured on the CH32V003 and
+ * decided for it only (2026-12-20, docs/QUESTIONS.md Q-039); a chip without them keeps the model of 2026-12-13 (CH32V00x: not measured, A-051).
+ * `busData` and `redirectWait` choose the hot loop of the core (scripts/gen-dispatch.mjs), the others act in `Cpu.trap`.
+ */
+export interface CoreTimingRules {
+  /** Q1: a data access to the memory the code runs from holds its bus (`busData`); without it J2: `data.*.same` per code word the instruction starts. */
+  readonly busData: boolean;
+  /** Q2: a redirect waits for the word the prefetcher of the old stream is reading. */
+  readonly redirectWait: boolean;
+  /** Q3: only the first word of the handler comes during the entry; without it J3: the fetch of the handler from the take, `fetch.depth` words. */
+  readonly handlerFirstWord: boolean;
+  /** Q4: a synchronous exception enters like an interrupt (`ctrl.trap` + max(vector read, HPE)); without it `ctrl.trap` after the entry, no vector read. */
+  readonly trapAsInterrupt: boolean;
+}
+
 export interface ChipDesc {
   readonly family: string;
-  readonly core: { readonly name: string; readonly extensions: readonly string[]; readonly registers: number; readonly misa: number; readonly marchid: number; readonly mimpid: number; readonly measured: CoreMeasured | null };
+  readonly core: {
+    readonly name: string;
+    readonly extensions: readonly string[];
+    readonly registers: number;
+    readonly misa: number;
+    readonly marchid: number;
+    readonly mimpid: number;
+    readonly measured: CoreMeasured | null;
+    readonly timingRules: CoreTimingRules;
+  };
   readonly memory: MemoryMap;
   readonly irq: Readonly<Record<string, number>>;
   /** Existing pins by port, in the order of the description. */
@@ -289,13 +314,20 @@ function measured(v: unknown): CoreMeasured {
   };
 }
 
+function timingRules(v: unknown): CoreTimingRules {
+  const m = obj(v, 'core.timingRules', 'busData redirectWait handlerFirstWord trapAsInterrupt ref');
+  str(m['ref'], 'core.timingRules.ref');
+  const f = (k: string): boolean => flag(m[k], `core.timingRules.${k}`);
+  return { busData: f('busData'), redirectWait: f('redirectWait'), handlerFirstWord: f('handlerFirstWord'), trapAsInterrupt: f('trapAsInterrupt') };
+}
+
 /** Validate untrusted data; every section must name its source (`ref`). */
 export function validateChip(data: unknown): ChipDesc {
   const d = obj(data, 'root', 'formatVersion family core memory regions interrupts ports signals peripherals clock timingTable electrical packages parts defaultPart');
   if (d['formatVersion'] !== 1) throw new ChipDescError(`unsupported formatVersion ${String(d['formatVersion'])} (expected 1)`);
   const family = str(d['family'], 'family');
 
-  const core = obj(d['core'], 'core', 'name isa misa marchid mimpid ref measured?');
+  const core = obj(d['core'], 'core', 'name isa misa marchid mimpid ref measured? timingRules');
   str(core['ref'], 'core.ref');
   const isa = obj(core['isa'], 'core.isa', 'base extensions');
   if (isa['base'] !== 'rv32e' && isa['base'] !== 'rv32i') throw new ChipDescError('core.isa.base must be rv32e or rv32i');
@@ -409,7 +441,7 @@ export function validateChip(data: unknown): ChipDesc {
 
   return {
     family,
-    core: { name: str(core['name'], 'core.name'), extensions: (isa['extensions'] as unknown[]).map((x) => str(x, 'core.isa.extensions')), registers: isa['base'] === 'rv32e' ? 16 : 32, misa: hex(core['misa'], 'core.misa'), marchid: hex(core['marchid'], 'core.marchid'), mimpid: hex(core['mimpid'], 'core.mimpid'), measured: core['measured'] === undefined ? null : measured(core['measured']) },
+    core: { name: str(core['name'], 'core.name'), extensions: (isa['extensions'] as unknown[]).map((x) => str(x, 'core.isa.extensions')), registers: isa['base'] === 'rv32e' ? 16 : 32, misa: hex(core['misa'], 'core.misa'), marchid: hex(core['marchid'], 'core.marchid'), mimpid: hex(core['mimpid'], 'core.mimpid'), measured: core['measured'] === undefined ? null : measured(core['measured']), timingRules: timingRules(core['timingRules']) },
     memory: {
       flash: { base: hex(fl['base'], 'memory.flash.base'), alias: hex(fl['alias'], 'memory.flash.alias'), size: fl['size'] as number, pageSize: num(fl['pageSize'], 'memory.flash.pageSize'), sectorSize: num(fl['sectorSize'], 'memory.flash.sectorSize') },
       sram: { base: hex(ram['base'], 'memory.sram.base'), size: ram['size'] as number },
