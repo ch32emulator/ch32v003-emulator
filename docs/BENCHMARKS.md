@@ -373,4 +373,32 @@ Kód U4 (větev `m16-periph`) proti výchozímu bodu `b4a9e74` (model před U4),
 
 **Desky s DMA** (1 čip, kalibrovaný model, 1 s emulovaného času, nejlepší ze 4, dvě kola; × reálný čas): `adc_dma_opamp` 0,34 → 0,32, `dma_scheduled_io` 8,10 → 7,59 (asi −6 %, rozptyl kol až 10 %), `dma_gpio_mem2mem` 0,07 → 0,06. `board.bench` (sítě, plánovač) beze změny v rozptylu, `dispatch.bench` kalibrovaný 21 / 23 MIPS (dřív 21 / 24).
 
-**Mez zadání (5 %) je překročená** u 16bitové smyčky v SRAM a u smyček z flash na 48 MHz (asi 7 %) a u desek s DMA (asi 6 %); předloženo zadavateli (Q-039, [ukoly/U4-nalezy.md](ukoly/U4-nalezy.md) oddíl 6).
+**Mez zadání (5 %) byla překročená** u 16bitové smyčky v SRAM a u smyček z flash na 48 MHz (asi 7 %) a u desek s DMA (asi 6 %); předloženo zadavateli (Q-039, [ukoly/U4-nalezy.md](ukoly/U4-nalezy.md) oddíl 6). **Zadavatel zpomalení přijal** (2026-12-20, Q-039): „Zpomalení do 10 % mi nevadí, řekl bych že se to dalo očekávat.“
+
+## M16: pravidla U4 jen pro CH32V003 (2026-12-20)
+
+Rozhodnutí zadavatele 2026-12-20 (Q-039): pravidla Q1 až Q4 jen pro CH32V003, CH32V00x jako před U4 (`core.timingRules` v popisu čipu, horká smyčka generovaná podle pravidel jádra). Vygenerovaný `cpuDispatchCal.ts` (V2A) je stejný jako po U4 a `cpuDispatchCalV2C.ts` stejný jako v `b4a9e74` (kromě dvou řádků komentáře); v kódu mimo horkou smyčku přibyly jen větve v `Cpu.trap` a `raise`. Stejný stroj a benchmark jako výše (`u4.bench.ts` z poznámek U4, pro V2C varianta s `runCalV2C`, popisem CH32V006F8P7 a tabulkou `ch32v00x`, `LATENCY` 2 místo 1), každá varianta vlastním bundlem, střídavě; MIPS, nejlepší běh procesu, v závorce medián nejlepších běhů ze všech procesů.
+
+| Smyčka | před (`9c4f483`) | po | Procesů |
+|---|---|---|---|
+| V003 32 bit, flash, `LATENCY` 0 | 19,6 / 18,8 | 19,4 / 18,2 | 2 |
+| V003 16 bit, flash, `LATENCY` 0 | 23,7 / 22,3 | 23,6 / 24,3 | 2 |
+| V003 32 bit, SRAM | 18,5 / 19,6 | 18,4 / 19,1 | 2 |
+| V003 16 bit, SRAM | 20,8 / 21,8 | 20,7 / 21,5 | 2 |
+| V003 32 bit, flash, `LATENCY` 1 | 22,6 (20,1) | 20,3 (19,7) | 6 |
+| V003 16 bit, flash, `LATENCY` 1 | 24,9 (22,6) | 23,2 (22,4) | 6 |
+| V003 `ecall` | 17,0 (15,1) | 15,8 (15,4) | 6 |
+
+| Smyčka (V2C) | `b4a9e74` | po | Procesů |
+|---|---|---|---|
+| 32 bit, flash, `LATENCY` 0 | 21,3 / 21,7 | 21,5 / 22,1 | 2 |
+| 16 bit, flash, `LATENCY` 0 | 24,4 / 24,5 | 24,3 / 25,6 | 2 |
+| 32 bit, SRAM | 19,4 / 19,4 | 19,2 / 20,0 | 2 |
+| 16 bit, SRAM | 21,4 / 22,1 | 20,8 / 24,5 | 2 |
+| 32 bit, flash, `LATENCY` 2 | 19,5 / 23,9 | 20,1 / 22,8 | 2 |
+| 16 bit, flash, `LATENCY` 2 | 23,2 / 28,3 | 23,4 / 26,4 | 2 |
+
+- **CH32V003 nezpomalil:** horká smyčka je tentýž kód; mediány ze šesti procesů se liší o −2 % (32 bit, `LATENCY` 1), −1 % (16 bit) a +2 % (`ecall`), tedy v rozptylu. Nejlepší běh téhož kódu kolísá mezi procesy až o 12 % (32 bit, `LATENCY` 1 před změnou: 18,9 až 22,6), `ecall` je dál dvojí (12,8 až 17,0).
+- **CH32V00x má zase rychlost z `b4a9e74`** (tentýž kód, rozdíly v rozptylu); U4 ho zpomaloval stejně jako V003.
+- Výstupy: `bench.out`, `bench2.out` ve složce poznámek koordinační session (`/home/otik/.config/Claude/side-session-notes/local_354190ea-aee3-436f-af90-a5a0e51bd08d/`).
+

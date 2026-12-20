@@ -7,8 +7,8 @@ Zadání: [U4-model-casovani.md](U4-model-casovani.md) (rozhodnutí zadavatele 2
 - **Shoda s čipem:** emulátor s novou tabulkou `ch32v003` 2.0.0 reprodukuje **1600 z 2054** měření (dřív 1425). Zbylých 454 je vyjmenovaných přesně (případ, konfigurace, N, čip, emulátor, důvod) v `packages/core/test/vectors/calibration-residuals.json`; test `calibration-chip.test.ts` porovná všechny čtyři etapy se všemi čtyřmi protokoly a seznam hlídá. **394 z nich je volání ze flash do SRAM a zpět (Q8),** kde rozhodnutí zachovalo hodnoty.
 - **Změny modelu** přesně v rozsahu rozhodnutí: Q1 (datový přístup drží sběrnici), Q2 (přesměrování čeká na rozpracované slovo, bez parametru), Q3 (při vstupu jen první slovo obsluhy), Q4 (výjimka jako přerušení, `exec.ecall.*` zrušeny), Q6 (`dma.cpu.stall` 0), Q7 (`dma.req.delay`, `dma.tc.delay`), `wake.standby` jen `tolerance`. Q5 (b) a Q8 vyhodnocené po Q1: bez změny, zbytek níže.
 - **Formáty:** stav čipu 15, relace 19, tabulka formátu 3 (formát 1 a 2 se odmítne srozumitelnou chybou); `ch32v00x` převedená na formát 3 (1.0.0, bez nových měření, zdroj odhad).
-- **Rychlost: mez 5 % je překročená** (oddíl 6): smyčky z flash na 48 MHz (`LATENCY` 1) a 16bitová smyčka v SRAM asi o 7 %, desky s DMA asi o 6 %; ostatní smyčky 2 až 3,5 %. Podle zadání předkládám zadavateli (Q-039), model ani kód dál neměním.
-- **Zadavatel potvrzuje:** výsledek a seznam zbytku (Q-039 v [../QUESTIONS.md](../QUESTIONS.md)); tři místa, kde se provedení od doporučení liší výkladem (oddíl 2: Q3 u HPE, hodnota `dma.tc.delay`, Q2 jen u skoků), a jeden nový rozdíl, který Q2 přineslo v sondě RCC (oddíl 4, `val.div8.*`, s návrhem rozlišujícího případu).
+- **Rychlost:** smyčky z flash na 48 MHz (`LATENCY` 1) a 16bitová smyčka v SRAM asi o 7 % pomalejší, desky s DMA asi o 6 %; ostatní smyčky 2 až 3,5 % (oddíl 6). Nad původní mezí 5 %, **zadavatel to 2026-12-20 přijal** (Q-039).
+- **Rozhodnutí zadavatele 2026-12-20 a jeho provedení: oddíl 9.** Tabulka `ch32v003` 2.0.1 (`fetch.sram.enter` 1) dává **1701 z 2054**; pravidla Q1 až Q4 a nové hodnoty platí jen pro CH32V003, CH32V00x se chová jako před U4. Zbývá jen potvrzení výsledku zadavatelem (Q-039), pak tag `m16`.
 
 ## 1. Co se změnilo v kódu
 
@@ -52,7 +52,7 @@ Zadání: [U4-model-casovani.md](U4-model-casovani.md) (rozhodnutí zadavatele 2
 | fáze přerušení proti smyčce 2taktových instrukcí | 3 | −2 | `IRQ.PHASE.ALU/LOAD/STORE`: čip 13–14, emulátor 12–13 (`JUMP` a `TICK.RUN` v rozptylu) |
 | návrat z obsluhy ve flash na 4k + 2 s HPE | 2 | −1 | `J3.VTF.FLASH.MIS.HPE.R`, `J3.TABLE.FLASH.MIS.HPE.R` |
 
-**Q8 jen daty (k rozhodnutí, nic neměněno):** `fetch.sram.enter` = 1 by dalo **1701 z 2054** (opraví 172 měření ve 48 a 24 MHz s `LATENCY` 1, rozbije 71 ve 24 MHz s `LATENCY` 0). Úplná shoda by chtěla nové pravidlo (vstup do SRAM stojí podle `LATENCY` a podle první instrukce cíle), které rozhodnutí vyloučilo.
+**Q8 jen daty:** `fetch.sram.enter` = 1 by dalo **1701 z 2054**. Úplná shoda by chtěla nové pravidlo (vstup do SRAM stojí podle `LATENCY` a podle první instrukce cíle), které rozhodnutí vyloučilo. **Zadavatel 2026-12-20 rozhodl `fetch.sram.enter` = 1; provedeno, zbytek po změně v oddílu 9.** (Oprava: 172 opravených a 71 rozbitých měření je ve 24 MHz s `LATENCY` 0, ne ve 48 a 24 MHz s `LATENCY` 1, jak tu stálo: s `LATENCY` 1 dávají hodnoty 1 a 2 stejné časy.)
 
 Nic z toho není schované do `tolerance`: jediná nová `tolerance` je u `wake.standby` (rozptyl, rozhodnutí 5.9); `irq.*` a `sync.exti` mají dál 1 z rozptylu uvnitř běhu (`IRQ.PHASE.*`, `IRQ.TICK.RUN` 12–14 na obou kusech).
 
@@ -105,12 +105,55 @@ Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: model po U4“ (p
 
 - Prototypy U3 měřily jen `LATENCY` 0, kde Q2 nic nedělá, a Q1 v podobě, která nečekala na rozpracovaná slova; odhad „kolem −3 %“ proto platil jen pro tu podobu.
 - Co jsem zkoušel: Q1 jako proměnná v každé instrukci (4 až 7 % u všech smyček), jako funkce v místě přístupu (dnešní), jen v osmi případech load/store, mikrooptimalizace `busData` (bez zlepšení); Q2 jako volání metody (13 až 16 % na `LATENCY` 1) a inline (dnešní, 7 %). Levná podoba Q2 z prototypu U3 by ztratila všech 48 měření Q2.
-- **Předkládám zadavateli (Q-039):** (a) přijmout asi 7 % u kódu, kterého se Q1 a Q2 týkají (běžný firmware na 48 MHz z flash), (b) dál optimalizovat (např. předpočítat v záznamu dekódované instrukce, zda skok leží v druhé polovině slova, nebo udržovat stav předvýběru v lokálních proměnných horké smyčky; odhad práce asi den, zisk nejistý), (c) Q2 zjednodušit nebo nechat volitelné (ztráta 48 měření).
+- **Předloženo zadavateli (Q-039):** (a) přijmout asi 7 % u kódu, kterého se Q1 a Q2 týkají (běžný firmware na 48 MHz z flash), (b) dál optimalizovat, (c) Q2 zjednodušit nebo nechat volitelné (ztráta 48 měření). **Rozhodnuto 2026-12-20: (a)**, „Zpomalení do 10 % mi nevadí, řekl bych že se to dalo očekávat.“ Po oddělení pravidel pro CH32V003 (oddíl 9) je horká smyčka CH32V003 beze změny a CH32V00x má zase rychlost z `b4a9e74`.
 
 ## 7. Co zadavatel potvrzuje nebo rozhoduje
 
-Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md).
+Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md). Rozhodnuto 2026-12-20 (oddíl 9); zbývá jen potvrzení výsledku.
 
 ## 8. Kontroly
 
 Úplný běh `pnpm test`, `pnpm lint`, `pnpm typecheck` na čistém stromu `794a865` (poslední commit s kódem `8022972`), 2026-12-20: vše zelené (core 105 souborů / 1605 testů, 4 přeskočené, z toho dvě srovnání s předpovědí etap 1 a 2, která se při změřených protokolech nepouštějí; cli 43, docs 12, gdb 61, desktop 237). Výstup: `/home/otik/.config/Claude/side-session-notes/local_2af9823a-63f8-4a81-a614-b87d3e5a3000/m16-periph-u4-checks-8022972.out`.
+
+## 9. Rozhodnutí zadavatele 2026-12-20 a provedení
+
+**Rozhodnutí (doslova, Q-039):**
+- „Zpomalení do 10 % mi nevadí, řekl bych že se to dalo očekávat.“ Změřené zpomalení (asi 7 %) je přijaté.
+- Tři výklady při provedení (Q3 u HPE, `dma.tc.delay` 5, Q2 jen u skoků) přijaté: jsou blíž čipu a bez vlivu na funkčnost.
+- „Všechny tyto měřené a kalibrované věci platí jenom pro ch32v003.“
+- Souhlas s oběma návrhy: `fetch.sram.enter` = 1 (data) a pravidla U4 jen pro CH32V003, CH32V00x zpět k chování před U4.
+
+### 9.1 `fetch.sram.enter` = 1 (tabulka `ch32v003` 2.0.1)
+
+- **Import** (`scripts/lib/calibration.mjs`) odvozuje parametr nově z `C1.NONE.IN` ve 48 MHz s `LATENCY` 1: `.RAM` − `.FLASH` + `fetch.flash.word.l1` − `fetch.sram.word` = 6 − 6 + 2 − 1 = **1**. Poznámka v `ref` a v importu: ve 24 MHz s `LATENCY` 0 dává týž rozdíl 0 a prázdný blok (`EMPTY`) 2 ve všech konfiguracích (známá odchylka). `emu calibrate --merge` čtyř závěrečných protokolů dá přesně tabulku 2.0.1 (žádný rozdíl), takže hodnotu nepřepíše. Protokol jádra V2C se odvozuje jako dřív z `EMPTY`.
+- **Shoda: 1701 z 2054** (2.0.0: 1600), ověřeno `emu calibrate --merge` i testem `calibration-chip.test.ts`; seznam zbytku (353) přepsaný (`UPDATE_CALIBRATION_RESIDUALS=1`), předpovědi `emulator-protocol.log` a `emulator-protocol4.log` přepsané (`UPDATE_EMULATOR_PROTOCOL=1`, změnily se jen řádky `24M.ACTLR0.RAM`).
+- **Kde se to projeví:** jen ve 24 MHz s `LATENCY` 0: 172 měření opraveno (emulátor byl o takt pomalejší), 71 nově o takt rychlejší než čip, 52 se přiblížilo (z +2 na +1). Ve 48 a 24 MHz s `LATENCY` 1 dávají hodnoty 1 a 2 stejné časy (ověřeno: 0 i 3 už časy posunou), zbylých 85 + 85 měření tam o takt pomalejších nespraví žádná hodnota. V oddílu 3 stálo, že se opraví měření s `LATENCY` 1: to byla chyba popisu, celkové číslo sedí.
+
+| Důvod (`calibration-residuals.json`) | Měření | Emulátor − čip |
+|---|---|---|
+| Q8: volání ze flash do SRAM a zpět (`fetch.sram.enter` 1) | 293 | +1 (85 ve 48 MHz, 85 ve 24 MHz s `LATENCY` 1, 52 ve 24 MHz s `LATENCY` 0), −1 (71 ve 24 MHz s `LATENCY` 0) |
+| Q8: `fetch.depth` (`FETCH.AFTERSLOW`) | 14 | ±1 |
+| návrat z obsluhy v SRAM bez HPE | 12 | −1 |
+| C1 `OUT`: osm čtení / zápisů z kódu v SRAM | 9 | −1 |
+| DMA: čekací smyčka | 9 | −3, −6 |
+| Q5 (b) | 8 | ±1 |
+| DMA: data přenosu o 3 takty později | 3 | −3 |
+| fáze přerušení proti smyčce 2taktových instrukcí | 3 | −2 |
+| návrat z obsluhy ve flash na 4k + 2 s HPE | 2 | −1 |
+
+**Testy sond po změně** (všechny `*-chip.test.ts`: TIM, USART, ADC, RCC, FLASH, PWR, jádro, GPIO, DMA, spánek, čtyři testy dvou desek): pohnul se jen `probe_link` část 1 (`twoboard-link-chip.test.ts`): `adc.pd3` a `adc.pc2` dávají na obou deskách 79 a 69, čip 80 a 70. Sonda spouští hranu a čte `STRT` rutinami v SRAM volanými z flash (`j_*`, `strt_time`), proto je zkrácení vstupu do SRAM vidět. Výjimka `[AB].adc.(pd3|pc2)` s pravidlem `near:1` a důvodem (do U4 tam byla pro `adc.pd3` stejná, U4 ji odstranil). Ostatní řádky oddílu 4 beze změny.
+
+### 9.2 Pravidla U4 jen pro CH32V003
+
+- **Přepínač v popisu čipu:** `core.timingRules` (`packages/core/src/chips/*.chip.json`, typ `CoreTimingRules` v `chips/chip.ts`) se čtyřmi přepínači `busData` (Q1), `redirectWait` (Q2), `handlerFirstWord` (Q3), `trapAsInterrupt` (Q4) a `ref`. CH32V003 má všechny zapnuté, CH32V00x vypnuté. Žádná globální konstanta (ZADANI.md §1.2).
+- **Horká smyčka:** šablona `cpu/dispatch.template.txt` má značky `//@rule:<pravidlo>`, `//@rule:!<pravidlo>`, `//@rule:a|b` a bloky `//@rule-begin:…`; řádek může mít víc značek (`//@cal @rule:busData`). `scripts/gen-dispatch.mjs` předá pravidla jádra do `expand` (`scripts/lib/dispatch.mjs`), čipy se stejným jádrem se musí v pravidlech shodovat. Výsledek: `cpuDispatchCal.ts` (V2A) je stejný jako po U4, `cpuDispatchCalV2C.ts` stejný jako v `b4a9e74` (obojí kromě dvou řádků komentáře v hlavičce).
+- **`Cpu.trap` a `raise`:** Q3 (`handlerFetch`) a Q4 (výjimka jako přerušení) podle `core.timingRules`; bez nich staré J3 (fetch obsluhy od přijetí, obsluha v SRAM s HPE od konce vstupu) a výjimka: `irq.hpe.push` při HPE, pak `ctrl.trap` v `raise`, bez čtení tabulky.
+- **Tabulka `ch32v00x` 1.0.1** (formát 3): hodnoty 0.4.0 z 2026-12-13 (`ctrl.trap` 1, `data.ahb.load` 2, `dma.cpu.stall` 1, `data.sram.load.same` 0, `data.sram.store.same` 1, `data.flash.load.same.l0/l1/l2` 0/1/1, `fetch.sram.enter` 2), `dma.req.delay` a `dma.tc.delay` 0, bez zrušených `exec.ecall.*` (horká smyčka je nikdy nepřičítala).
+- **Import:** pro protokol V2C odvozuje `data.*.same` vzorcem J2 (kód ve stejné paměti minus v jiné) a `fetch.sram.enter` z `EMPTY` jako dřív; test `calibration-v00x.test.ts` (odvozené hodnoty = tabulka) prochází.
+- **Ověřeno:** `vectors/emulator-protocol-v00x.log` je bajtově stejný jako v `b4a9e74`; nový test v `chips.test.ts` (značky pravidel, CH32V003 zapnuté, ostatní vypnuté, čipy se stejným jádrem a jinými pravidly odmítnuté). Stav čipu ani formát relace se nezměnily (pravidla nejsou stav, rozložení stavu je pro obě jádra stejné), verze zůstávají 15 a 19.
+- **`mixed-board.test.ts` (CH32V003 master, CH32V006 slave): „slave 10: 00 5a a0 ok“ se nevrátilo**, zůstává „80 5a a0 BAD“. CH32V006 se přitom chová přesně jako před U4 (viz výše). Rozhoduje master CH32V003 se změřeným modelem: se změřeným `data.ahb.load` 1 (do U4 odhad 2) první bajt prohraje závod s obsluhou slave, která čeká ve `wfi`. S hodnotou 2 na CH32V003 vychází „ok“ (vyzkoušeno, s vypnutými pravidly na CH32V003 dál „BAD“); ostatní hodnoty 2.0.1 a `fetch.sram.enter` výsledek nemění. Výrok U4 (oddíl 4), že „bez Q2 na V2C vychází ok“, platil pro tabulku `ch32v00x` 1.0.0 (V2C s `data.ahb.load` 1 a s Q1, Q3, Q4). Test hlídá dnešní výstup s tímto vysvětlením. Bez CH32V00x se nedá ověřit, který výsledek odpovídá čipu (Q-027).
+
+
+### 9.3 Rychlost
+
+Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: pravidla U4 jen pro CH32V003“. Horká smyčka CH32V003 je tentýž kód jako po U4, **nezpomalila**: mediány nejlepších běhů ze šesti střídavých procesů −2 % (32 bit z flash, `LATENCY` 1), −1 % (16 bit), +2 % (`ecall`), smyčky s `LATENCY` 0 a v SRAM ±2 %, vše v rozptylu (nejlepší běh téhož kódu kolísá mezi procesy až o 12 %). CH32V00x má zase rychlost z `b4a9e74` (tentýž kód). Zpomalení CH32V003 proti `b4a9e74` zůstává asi 7 % (oddíl 6), přijaté zadavatelem.
