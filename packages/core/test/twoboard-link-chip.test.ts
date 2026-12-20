@@ -8,7 +8,9 @@ const ALLOWED: Array<[RegExp, Allowed]> = [
   [/\.rate\.(55|00)$/, { why: 'the limits of the tolerance move by 1 or 2 steps of BRR from run to run on the chip', rule: 'any' }],
   [/\.rts$/, { why: 'the polling loop sees RTS and RXNE every 40 to 50 cycles', rule: 'near:60' }],
   [/^A\.sync\.#8$/, { why: 'the chip itself: one run of board A set NE in case 7 (35/e4), its other run and both runs of board B did not (35/e0, as the emulator)', rule: 'any' }],
-  // adc.pd3 (from the own pin to STRT) agrees since the model of 2026-12-19 (docs/ukoly/U4-nalezy.md); it was a cycle off
+  // adc.pd3 (from the own pin to STRT) agreed with the model of 2026-12-19 (docs/ukoly/U4-nalezy.md); since fetch.sram.enter 1 (table 2.0.1, decided 2026-12-20,
+  // Q-039) both are a cycle short again, adc.pc2 too
+  [/^[AB]\.adc\.(pd3|pc2)$/, { why: 'the routines that start the edge and poll STRT run in SRAM, called from flash: with fetch.sram.enter 1 (decided 2026-12-20) the emulator gives 79 and 69, both boards 80 and 70; the calls into SRAM are the known residual Q8 (vectors/calibration-residuals.json)', rule: 'near:1' }],
 ];
 
 describe('firmware/probe_link part 1 on two chips against the boards', () => {

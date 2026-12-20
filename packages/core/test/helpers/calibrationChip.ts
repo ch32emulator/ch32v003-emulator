@@ -67,7 +67,7 @@ export function reasonOf(id: string, config: string): string {
   if (/^(IRQ\.RET\.[A-Z_]+\.RAM|EXC\.[A-Z]+\.DIRECT\.RAM\.R|J3\.(VTF|TABLE)\.RAM(\.[A-Z0-9]+)?\.R|C4\.RT\.[A-Z]+\.RAM\.T)$/.test(id)) return 'the return from a handler in SRAM without HPE: a cycle more on the chip than from flash (with HPE not), the model has no such cost';
   if (/^J3\.[A-Z]+\.FLASH\.MIS\.HPE\.R$/.test(id)) return 'the return from a handler in flash that starts with a 32-bit instruction at 4k+2, with HPE: a cycle more on the chip';
   if (/^C1\.(LW\.SRAM|SW\.SRAM|LW\.GPIO)\.OUT$/.test(id)) return 'eight loads (SRAM, GPIO) or stores (SRAM) from code in SRAM before the return: a cycle more on the chip';
-  if (config.endsWith('.RAM')) return 'Q8: the call into SRAM and back (fetch.sram.enter kept at 2): the chip a cycle faster at LATENCY 1, one or two at LATENCY 0';
+  if (config.endsWith('.RAM')) return 'Q8: the call into SRAM and back (fetch.sram.enter 1, decided 2026-12-20): the chip a cycle faster at LATENCY 1 (1 and 2 give the same there), a cycle faster or slower at LATENCY 0';
   return 'unexplained';
 }
 
