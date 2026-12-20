@@ -110,3 +110,7 @@ Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: model po U4“ (p
 ## 7. Co zadavatel potvrzuje nebo rozhoduje
 
 Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md).
+
+## 8. Kontroly
+
+Úplný běh `pnpm test`, `pnpm lint`, `pnpm typecheck` na čistém stromu `794a865` (poslední commit s kódem `8022972`), 2026-12-20: vše zelené (core 105 souborů / 1605 testů, 4 přeskočené: předpovědi etap 1 a 2 a dva testy bez změřeného protokolu; cli 43, docs 12, gdb 61, desktop 237). Výstup: `/home/otik/.config/Claude/side-session-notes/local_2af9823a-63f8-4a81-a614-b87d3e5a3000/m16-periph-u4-checks-8022972.out`.
