@@ -157,6 +157,8 @@ Cortex-Debug ukazuje v panelu registrů věci specifické pro ARM (xPSR); breakp
 
 ## PlatformIO (`debug_tool = custom`)
 
+Hotový projekt pro uživatele je `examples/vscode/platformio` ([README](../examples/vscode/platformio/README.md)); níže je vývojový `firmware/pio_blink`.
+
 Projekt `firmware/pio_blink/` má `platformio.ini`. Platforma `ch32v` **není v registru PlatformIO**, jen na GitHubu (`platform = https://github.com/Community-PIO-CH32V/platform-ch32v.git#f26b06a…`, připnuto na commit); `pio` z rozšíření PlatformIO IDE leží v `~/.platformio/penv/bin/` a v `PATH` není. Emulátor je „vlastní GDB server“: PlatformIO ho nespouští (`debug_server` se neuvádí), jen se připojí na `localhost:3333`:
 
 ```ini

@@ -47,9 +47,19 @@ Without any extension: *Terminal → Run Task… → GDB in a terminal* (`blink`
 
 - The emulator: Node.js 22.12 or newer, pnpm, and `pnpm install` in the root of this repository.
 - **Linux (Ubuntu):** `sudo apt install gcc-riscv64-unknown-elf make gdb-multiarch`
-- **Windows:** `make` and the xPack [`riscv-none-elf-gcc`](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack) (it contains the GDB), both in `PATH`. The projects have settings for it, but they have not been tried on Windows yet.
+- **Windows:** `make` and the compiler, see [below](#windows). The projects have settings for it, but they have not been tried on Windows yet.
 
 ch32fun does not have to be installed: the folder [`ch32fun`](ch32fun) has the part the projects need.
+
+### Windows
+
+1. **make:** in a terminal run `winget install --id ezwinports.make --exact`.
+2. **Compiler and GDB:** download `xpack-riscv-none-elf-gcc-…-win32-x64.zip` from the [releases of the xPack](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases) and unpack it to a short path without spaces, for example `C:\xpack`.
+3. Add the folder `bin` of the unpacked compiler to `PATH`: *Start → Edit environment variables for your account → Path → Edit → New*.
+4. Close every window of VS Code and open it again: it reads `PATH` only when it starts.
+5. Check it in a new terminal: `make --version`, `riscv-none-elf-gcc --version` and `riscv-none-elf-gdb --version` each print a version.
+
+The project `platformio` needs neither: PlatformIO brings its own tools.
 
 ### Linux: the sandbox of Electron
 

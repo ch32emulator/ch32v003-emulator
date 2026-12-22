@@ -1,5 +1,7 @@
 # Formát `board.json` (verze 2)
 
+Příklady: `docs/boards/*.json` (všechny ve verzi 2 s `part`, od 2026-12-22) a `examples/vscode/*/board.json` (desky projektů pro VS Code).
+
 Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dostává jako data (`parseBoardJson` → `BoardSpec` → `specToBoardConfig` → `new Board(...)`); soubory (JSON i firmware, který zmiňuje) čte desktop (`apps/desktop/src/utility/loadBoard.ts`) nebo `apps/cli` (M8). Aplikace desku s chybějícím souborem firmwaru otevře bez něj (chyba v liště a varování `W-ELF` u čipu), `apps/cli` skončí chybou. **Save board…** (`saveBoard.ts`) zapíše cesty relativně k nově zvolenému místu; obraz bez vlastního souboru (příklad, lekce) uloží do složky `<jméno desky>.firmware` vedle `board.json`. Formát se verzuje polem `formatVersion`: **2** (od M20, pole `part`); **verze 1 se čte dál** a znamená totéž co verze 2 bez `part`. Jiná verze je srozumitelná chyba. Příklady: `docs/boards/*.json`. Spuštění: `EMU_BOARD=docs/boards/blink-leds.json pnpm dev`, nebo **Open board…** v hlavním okně.
 
 ```jsonc

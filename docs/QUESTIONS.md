@@ -15,6 +15,23 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-042: Ověření na Windows (testy, aplikace, projekty pro VS Code)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Naposledy na Windows prošly testy 2026-12-12 (`1f1dec1`). Okno aplikace (`pnpm dev`, smoke test) a projekty `examples/vscode` tam nikdo nezkoušel. Složka: `E:\NET\a\vyvoj\ch32v003`, větev `f10`.
+- **A. Testy** (terminál ve složce projektu; pořadí jako v `.github/workflows/ci.yml`):
+  1. `git status` (čisto, `f10`), `node --version` (22.12 nebo novější), `pnpm install`
+  2. `pnpm lint`, `pnpm check:generated`, `pnpm typecheck`
+  3. `cmd /c "pnpm -r --no-bail --workspace-concurrency=1 test > ..\vysledky.txt 2>&1"` (nejdelší; pustí všechny balíčky, i když některý selže; přeskočené testy s `gdb-multiarch` jsou v pořádku; počítač při tom nezatěžovat, `Test timed out` u jediného testu nejdřív zopakovat samostatně)
+  4. `pnpm --filter @ch32v003/docs build`, pak `pnpm --filter @ch32v003/desktop smoke` (sám otevře a zavře okno, má vypsat `SMOKE OK` a `SMOKE DOCS OK`), pak `pnpm ci:series`
+- **B. Aplikace:** `pnpm dev`; **? Lessons → Examples** otevřít *button with a pull-up on PD3* a *examples/i2c_oled* a dát Run; v panelu čipu se dá zvolit díl; panel Registers je ve skupinách; Help → Documentation se otevře. Okno zavřít.
+- **C. Projekty pro VS Code:**
+  1. Nainstalovat `make` a xPack podle `examples/vscode/README.md`, oddíl *Windows*; `make --version`, `riscv-none-elf-gcc --version`, `riscv-none-elf-gdb --version`.
+  2. `develop`, `blink`, `two-chips` a `platformio` podle jejich `README.md`; v `blink` všechny čtyři konfigurace a úloha *GDB in a terminal*.
+  3. Hlídat hlavně: emulátor zůstane otevřený po skončení úlohy i ladění; druhé F5 nahraje nové sestavení; neotevře se navíc prázdné okno konzole.
+- **Možnosti:** (a) potvrdit; (b) poslat `vysledky.txt` a výpis toho, co selhalo (u F5 text z terminálu úlohy a z *Debug Console*).
+- **Doporučení:** (a), pokud A až C sedí.
+- **Blokuje:** nic.
+
 ### Q-041: Ruční ověření projektů pro VS Code a skupin registrů
 - **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-22 („Už všechno funguje, dobrá práce Claude.“); Windows (krok 8, nepovinný) nevyzkoušené
 - **Průběh:** kroky 1 až 4 zadavatel ověřil 2026-12-22. V kroku 5 F5 emulátor nespustilo (`Connection timed out`): VS Code samo vybralo jednotlivé připojení „chip A“, které emulátor nespouští. Opraveno: výchozí je „Both chips: Cortex-Debug“ a jednotlivá připojení se nenabízejí. Na dotaz zadavatele přibyla hláška vedle Run („The debugger holds chip0: press Continue in VS Code“) a `README.md` v každém projektu.

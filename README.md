@@ -32,8 +32,21 @@ Poznámky:
 ## Windows (stručně)
 
 1. Node.js LTS (≥ 22.12) z nodejs.org, pak `npm install -g pnpm` (nebo `corepack enable`).
-2. xPack `riscv-none-elf-gcc` (jen pokud se mají překládat firmwary; předpřeložená `.elf` jsou v repozitáři). `firmware/build.sh` je určený pro Linux/WSL.
-3. `pnpm install`, `pnpm test`, `pnpm dev`.
+2. `pnpm install`, `pnpm test`, `pnpm dev`.
+3. Na vlastní program ve VS Code navíc `make` a xPack `riscv-none-elf-gcc` (obsahuje i GDB): postup je v [`examples/vscode/README.md`](examples/vscode/README.md#windows). Na testy a aplikaci potřeba nejsou, předpřeložená `.elf` jsou v repozitáři; `firmware/build.sh` je určený pro Linux/WSL.
+
+## Vlastní program ve VS Code
+
+Ve VS Code otevři složku `examples/vscode/develop` a stiskni **F5**: program se přeloží, spustí se emulátor s deskou (tlačítko a LED) a ladění zastaví na `main()`. Každý projekt má `README.md` s postupem po krocích (anglicky):
+
+| Projekt | K čemu je |
+|---|---|
+| [`develop`](examples/vscode/develop/README.md) | začátek vlastního programu |
+| [`blink`](examples/vscode/blink/README.md) | nejmenší projekt, porovnání způsobů ladění (Cortex-Debug, Native Debug, C/C++) |
+| [`two-chips`](examples/vscode/two-chips/README.md) | dva čipy na UARTu, ladění obou naráz |
+| [`platformio`](examples/vscode/platformio/README.md) | totéž co `blink`, přeložené v PlatformIO |
+
+Co nainstalovat a jak projekt zkopírovat jinam: [`examples/vscode/README.md`](examples/vscode/README.md).
 
 ## Příkazy
 

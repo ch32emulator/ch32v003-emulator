@@ -2,6 +2,13 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## Ukázkové desky ve verzi 2, dokumentace projektů a Windows (2026-12-22, větev `desky-v2`)
+
+- **Desky:** všech 23 zbývajících `docs/boards/*.json` má `formatVersion` 2 a výslovně `"part": "CH32V003F4P6"` (dřívější výchozí díl). Každá se proti verzi 1 postavila a běžela 200 µs se stejným stavem (`describeBoard`). Verze 1 se dál čte (`packages.test.ts`); že ji ukázkové desky nemají, hlídá `loadBoard.test.ts`. Ve verzi 1 zůstávají desky lekcí 1 až 5, generátory `uart-ring.gen.mjs` a `i2c-bus.gen.mjs` a desky v `mockHost.ts` (nezadané).
+- **`pnpm ci:series` byla červená už před převodem:** `ci-systick_irq` u semínek 7, 13 a 15 (`DMDATA0` s bity 7:6 = 10 bez programátoru, každý znak `printf` čeká celý timeout; tak se chová i čip, [PROGRAMATOR.md](PROGRAMATOR.md)). Není to chyba modelu, limit série je teď 10 s místo 1,5 s. Série není v `pnpm test`, při změně chování čipu ji pustit zvlášť.
+- **Kontroly:** lint, typecheck, desktop 272, cli 45, docs 14, sestavení webu, `check:generated`, smoke test, `ci:series` a `packages.test.ts` z `core` zelené; zbytek `core` a `gdb` se neopakoval (kód `packages/` beze změny od úplného běhu na `7bda2bc`).
+- **Windows:** co pustit a ověřit je v Q-042 ([QUESTIONS.md](QUESTIONS.md)); od posledního úplného běhu tam (`1f1dec1`) přibyl celý M16, U1 až U6 a projekty pro VS Code.
+
 ## Projekty pro VS Code a skupiny registrů (2026-12-22, větev `vscode-priklady`, sloučeno do `f10` a přeneseno na sdílení na pokyn zadavatele)
 
 - **Registry:** `RegistersPanel.vue` kreslí skupiny z `lib/registerGroups.ts`; kotva `data-tour="registers"`, `data-testid` a `data-reg` zůstaly.

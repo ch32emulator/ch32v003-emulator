@@ -66,7 +66,7 @@ make build        # in a ch32fun project: build the .elf, do not flash a chip
 
 In the application choose **Open ELF…** in the panel of the chip that is to run it (click a chip on the Board panel to show its panel). For a source-level view the firmware needs debug information (`-g`); the emulator reads the DWARF line table and shows the current source line.
 
-To write and debug a program in VS Code, open the folder `examples/vscode/develop` there and press F5: it builds the program, starts the emulator and stops at `main()`. See [Debugging in VS Code](/guides/vscode), also for connecting a project you already have.
+To write and debug a program in VS Code, open the folder `examples/vscode/develop` there and press F5: it builds the program, starts the emulator and stops at `main()`. Its `README.md` leads you through the first session step by step. See [Debugging in VS Code](/guides/vscode), also for connecting a project you already have.
 
 ## What next
 

@@ -20,5 +20,5 @@ features:
   - title: Go back in time
     details: The board remembers what it did. Step back one instruction, continue back to an earlier breakpoint hit, drag the time slider, save the run as a file.
   - title: Debug with VS Code or GDB
-    details: A GDB server per chip on 127.0.0.1. Cortex-Debug, Native Debug and PlatformIO connect to it; so does plain gdb.
+    details: Open an <a href="guides/vscode#ready-made-projects">example project</a> in VS Code and press F5. It builds the program, starts the emulator and stops at main(). Cortex-Debug, Native Debug, C/C++ and PlatformIO work, and so does plain gdb.
 ---

@@ -2,6 +2,10 @@
 
 A PlatformIO project for the CH32V003 (platform `ch32v`) debugs in the emulator as a **custom GDB server**: PlatformIO does not start the emulator, it only connects to it. Start the emulator first (it listens on `localhost:3333`), then debug.
 
+::: tip A ready-made project
+`examples/vscode/platformio` in the repository is a complete PlatformIO project for the emulator, with a board, a task that starts the emulator, and a `README.md` with the steps. Open its folder in VS Code. The rest of this page is for a project of your own.
+:::
+
 ## platformio.ini
 
 ```ini
