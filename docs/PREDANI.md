@@ -2,12 +2,13 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## Projekty pro VS Code a skupiny registrů (2026-12-22, větev `vscode-priklady`, nesloučeno)
+## Projekty pro VS Code a skupiny registrů (2026-12-22, větev `vscode-priklady`, sloučeno do `f10` a přeneseno na sdílení na pokyn zadavatele)
 
 - **Registry:** `RegistersPanel.vue` kreslí skupiny z `lib/registerGroups.ts`; kotva `data-tour="registers"`, `data-testid` a `data-reg` zůstaly.
 - **Projekty:** `examples/vscode` (návod `README.md` tamtéž, vývojové poznámky [GDB.md](GDB.md) „Hotové projekty“), spouštěcí skript `scripts/emulator.mjs`, test `apps/desktop/test/vscode-examples.test.ts`. Kód emulátoru ani `packages/*` se nezměnil.
 - **Pasti:** `.vscode/` je v `.gitignore` vyloučené, výjimka platí jen pro `examples/vscode/*/`. Skript zjišťuje běžící emulátor obsazením portu, ne připojením (připojení čip zastaví). Desku, se kterou emulátor spustil, si pamatuje v dočasném adresáři; když uživatel v okně otevře jinou, skript to neví. Až bude aplikace zabalená, `start()` ve skriptu má spouštět ji místo `electron-vite dev`.
 - **Ruční ověření:** Q-041 potvrzené zadavatelem 2026-12-22; Windows nikdo nezkoušel. Rozšíření PlatformIO si při otevření projektu přepisuje `platformio/.vscode/extensions.json` a zakládá `.gitignore`, v repozitáři je proto jejich podoba.
+- **Kontroly před sloučením:** lint, typecheck, desktop 272, docs 14, cli a `lint-rules.test.ts` z `core` (změnil se `eslint.config.js`) zelené; zbytek `core` a `gdb` se neopakoval, `packages/`, `firmware/` a `calibration/` jsou beze změny od úplného zeleného běhu na `7bda2bc`.
 - **Dva emulátory naráz** nespouštět ve stejné chvíli: `electron-vite dev` staví do společné složky `apps/desktop/out` a start se může srazit.
 
 ## Průzkum periferií (2026-12-14)
