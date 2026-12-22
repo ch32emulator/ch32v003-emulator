@@ -1,4 +1,5 @@
-// Choose one of "Both chips: …" in "Run and Debug" and press F5: two debug sessions, one per chip. The other entries connect to one chip of a running emulator.
+// Press F5: "Both chips: Cortex-Debug" is chosen, two debug sessions start, one per chip. "Run and Debug" has the other choices.
+// The configurations with "hidden" are the parts of "Both chips: …"; they do not start the emulator, so they are not offered on their own.
 {
   "version": "0.2.0",
   "compounds": [
@@ -9,7 +10,10 @@
         "chip B: Cortex-Debug"
       ],
       "preLaunchTask": "build and start the emulator",
-      "stopAll": true
+      "stopAll": true,
+      "presentation": {
+        "group": "1 both chips"
+      }
     },
     {
       "name": "Both chips: Native Debug",
@@ -18,7 +22,10 @@
         "chip B: Native Debug"
       ],
       "preLaunchTask": "build and start the emulator",
-      "stopAll": true
+      "stopAll": true,
+      "presentation": {
+        "group": "1 both chips"
+      }
     },
     {
       "name": "Both chips: C/C++ (cppdbg)",
@@ -27,10 +34,69 @@
         "chip B: C/C++ (cppdbg)"
       ],
       "preLaunchTask": "build and start the emulator",
-      "stopAll": true
+      "stopAll": true,
+      "presentation": {
+        "group": "1 both chips"
+      }
     }
   ],
   "configurations": [
+    {
+      "name": "Only chip A: Cortex-Debug",
+      "type": "cortex-debug",
+      "request": "launch",
+      "presentation": {
+        "group": "2 one chip"
+      },
+      "preLaunchTask": "build and start the emulator",
+      "servertype": "external",
+      "gdbTarget": "localhost:3333",
+      "gdbPath": "gdb-multiarch",
+      "objdumpPath": "riscv64-unknown-elf-objdump",
+      "executable": "${workspaceFolder}/a.elf",
+      "cwd": "${workspaceFolder}",
+      "runToEntryPoint": "main",
+      "overrideLaunchCommands": [
+        "set mem inaccessible-by-default off",
+        "set arch riscv:rv32",
+        "monitor reset halt"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset halt"
+      ],
+      "windows": {
+        "gdbPath": "riscv-none-elf-gdb",
+        "objdumpPath": "riscv-none-elf-objdump"
+      }
+    },
+    {
+      "name": "Only chip B: Cortex-Debug",
+      "type": "cortex-debug",
+      "request": "launch",
+      "presentation": {
+        "group": "2 one chip"
+      },
+      "preLaunchTask": "build and start the emulator",
+      "servertype": "external",
+      "gdbTarget": "localhost:3334",
+      "gdbPath": "gdb-multiarch",
+      "objdumpPath": "riscv64-unknown-elf-objdump",
+      "executable": "${workspaceFolder}/b.elf",
+      "cwd": "${workspaceFolder}",
+      "runToEntryPoint": "main",
+      "overrideLaunchCommands": [
+        "set mem inaccessible-by-default off",
+        "set arch riscv:rv32",
+        "monitor reset halt"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset halt"
+      ],
+      "windows": {
+        "gdbPath": "riscv-none-elf-gdb",
+        "objdumpPath": "riscv-none-elf-objdump"
+      }
+    },
     {
       "name": "chip A: Cortex-Debug",
       "type": "cortex-debug",
@@ -53,6 +119,9 @@
       "windows": {
         "gdbPath": "riscv-none-elf-gdb",
         "objdumpPath": "riscv-none-elf-objdump"
+      },
+      "presentation": {
+        "hidden": true
       }
     },
     {
@@ -77,6 +146,9 @@
       "windows": {
         "gdbPath": "riscv-none-elf-gdb",
         "objdumpPath": "riscv-none-elf-objdump"
+      },
+      "presentation": {
+        "hidden": true
       }
     },
     {
@@ -97,6 +169,9 @@
       ],
       "windows": {
         "gdbpath": "riscv-none-elf-gdb"
+      },
+      "presentation": {
+        "hidden": true
       }
     },
     {
@@ -132,6 +207,9 @@
       ],
       "windows": {
         "miDebuggerPath": "riscv-none-elf-gdb.exe"
+      },
+      "presentation": {
+        "hidden": true
       }
     },
     {
@@ -152,6 +230,9 @@
       ],
       "windows": {
         "gdbpath": "riscv-none-elf-gdb"
+      },
+      "presentation": {
+        "hidden": true
       }
     },
     {
@@ -187,6 +268,9 @@
       ],
       "windows": {
         "miDebuggerPath": "riscv-none-elf-gdb.exe"
+      },
+      "presentation": {
+        "hidden": true
       }
     }
   ]

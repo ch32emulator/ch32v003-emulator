@@ -16,8 +16,9 @@ import { repoRoot } from './lessonHarness';
 const root = path.join(repoRoot, 'examples/vscode');
 const projects = ['blink', 'develop', 'two-chips'];
 
-interface Configuration { name: string; type: string; preLaunchTask?: string; executable?: string; program?: string; gdbTarget?: string; target?: string; miDebuggerServerAddress?: string }
-interface Launch { configurations: Configuration[]; compounds?: Array<{ name: string; configurations: string[]; preLaunchTask?: string }> }
+interface Presentation { hidden?: boolean; group?: string }
+interface Configuration { name: string; type: string; request: string; presentation?: Presentation; preLaunchTask?: string; executable?: string; program?: string; gdbTarget?: string; target?: string; miDebuggerServerAddress?: string }
+interface Launch { configurations: Configuration[]; compounds?: Array<{ name: string; configurations: string[]; presentation?: Presentation; preLaunchTask?: string }> }
 interface Tasks { tasks: Array<{ label: string; dependsOn?: string[] }> }
 
 /** The files of .vscode are JSON with comments on lines of their own. */
@@ -53,6 +54,15 @@ for (const project of projects) {
       for (const t of read<Tasks>(project, 'tasks.json').tasks) for (const d of t.dependsOn ?? []) expect(labels).toContain(d);
       for (const c of [...launch.configurations, ...(launch.compounds ?? [])]) if (c.preLaunchTask !== undefined) expect(labels).toContain(c.preLaunchTask);
       for (const c of launch.compounds ?? []) for (const n of c.configurations) expect(names).toContain(n);
+    });
+
+    it('F5 without choosing anything starts the emulator, and so does every choice except joining a running program', () => {
+      // the order of VS Code: configurations, then compounds, without the hidden ones, sorted by the group; the first one is chosen in a new project
+      const offered = [...launch.configurations.map((c) => ({ ...c, joins: c.request === 'attach' && c.type === 'cortex-debug' })), ...(launch.compounds ?? []).map((c) => ({ ...c, joins: false }))]
+        .filter((c) => c.presentation?.hidden !== true)
+        .sort((a, b) => (a.presentation?.group ?? '').localeCompare(b.presentation?.group ?? ''));
+      expect(offered[0]!.name).toBe(project === 'two-chips' ? 'Both chips: Cortex-Debug' : 'Emulator: Cortex-Debug');
+      for (const c of offered) if (!c.joins) expect(c.preLaunchTask, c.name).toBe('build and start the emulator');
     });
 
     it('no path of the computer goes through a command of GDB (Cortex-Debug does not escape the `\\` of Windows)', () => {
