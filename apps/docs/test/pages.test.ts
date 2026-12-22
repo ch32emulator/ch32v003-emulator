@@ -43,8 +43,8 @@ describe('the pages of the site', () => {
     for (const n of [
       'getting-started.md',
       'concepts/board-and-nets.md', 'concepts/board-time-and-cuts.md', 'concepts/checkpoints-and-reverse-debugging.md', 'concepts/profiles-and-seeds.md', 'concepts/timing-models.md',
-      'guides/vscode.md', 'guides/platformio.md', 'guides/emu-run-and-sweep.md',
-      'reference/board-json.md', 'reference/cli.md', 'reference/monitor-commands.md', 'reference/lesson-format.md', 'reference/panels.md',
+      'guides/vscode.md', 'guides/platformio.md', 'guides/emu-run-and-sweep.md', 'guides/measuring-a-chip.md',
+      'reference/board-json.md', 'reference/cli.md', 'reference/monitor-commands.md', 'reference/lesson-format.md', 'reference/panels.md', 'reference/chip-vs-documentation.md',
       'lessons/index.md', 'lessons/[id].md',
     ]) expect(names, n).toContain(n);
   });
@@ -102,6 +102,21 @@ describe('the pages of the site', () => {
       if (!/<LiveEmulator\b/.test(t) || f.includes('[id]')) continue;
       expect(t, path.relative(docs, f)).toMatch(/^---\n(?:.*\n)*?pageClass: emu-page\n/);
     }
+  });
+
+  it('the page of the differences from the documentation lists every point of Q-029 to Q-038 of docs/QUESTIONS.md, numbered 1 to 94', () => {
+    const questions = text(path.join(repo, 'docs/QUESTIONS.md'));
+    let points = 0;
+    for (let q = 29; q <= 38; q++) {
+      const section = new RegExp(`^### Q-0${q}:[\\s\\S]*?(?=^### )`, 'm').exec(questions)?.[0];
+      expect(section, `Q-0${q}`).toBeDefined();
+      const numbered = section!.match(/^ {2}\d+\. /gm)?.length ?? 0;
+      points += numbered === 0 ? 1 : numbered; // Q-029 is a single point
+    }
+    const page = text(path.join(docs, 'reference/chip-vs-documentation.md'));
+    const rows = [...page.matchAll(/^\| (\d+) \|/gm)].map((m) => Number(m[1]));
+    expect(points).toBe(94);
+    expect(rows).toEqual(Array.from({ length: points }, (_, i) => i + 1));
   });
 
   it('no page contains a literal path of this computer or an unfinished marker', () => {
