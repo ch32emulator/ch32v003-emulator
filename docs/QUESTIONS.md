@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-040: Ruční ověření U6 (neměřené CH32V00x skryté v aplikaci)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-22 („Otestoval jsem to ručně, všechno je v pořádku.“)
 - **Kontext:** U6 ([ukoly/U6-skryti-v00x.md](ukoly/U6-skryti-v00x.md), rozhodnutí P30 až P34 a, 2026-12-22) skryl CH32V00x v aplikaci za nastavení, lekci 6 a smíšené desky za totéž nastavení, v nápovědě soustředil CH32V00x na stránku „Experimental: other chips (not measured)“ a na příkazové řádce přidal varování. Automaticky je ověřené: obsah nabídky dílů, lekcí a příkladů s nastavením vypnutým i zapnutým, otevření `docs/boards/mixed-ping.json` s upozorněním (`apps/desktop/test/unmeasured.test.ts`), varování CLI (`apps/cli/test/cli.test.ts`, `calibrate.test.ts`), odkazy nápovědy (`apps/docs/test/pages.test.ts`) a vzhled v prohlížeči (`pnpm --filter @ch32v003/desktop mock`, `?mock`). V Electronu to zatím nikdo neviděl (přepínač je jen v aplikaci).
 - **Postup (`pnpm dev`, větev `skryti-v00x`):**
   1. Výchozí stav (nastavení ještě nikdy nezapnuté): v horní liště je zaškrtávátko **Show unmeasured chips (CH32V00x, experimental)**, nezaškrtnuté. Nabídka dílu v liště čipu `chip0` má jen `CH32V003F4P6`, `CH32V003F4U6`, `CH32V003A4M6`, `CH32V003J4M6`.
@@ -27,7 +27,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   6. Nápověda (**?** u panelu nebo nabídka nápovědy): v postranním menu skupina **Experimental → Other chips (not measured)**; stránka **Lessons** vypisuje pět lekcí a na konci odkazuje na experimentální stránku; stránka lekce 6 (odkaz z experimentální stránky) má nahoře žlutý rámeček „Experimental“.
 - **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
 - **Doporučení:** (a), pokud kroky 1 až 6 sedí.
-- **Blokuje:** sloučení větve `skryti-v00x` do `f10` (koordinační session na pokyn zadavatele).
+- **Blokuje:** nic (sloučení větve `skryti-v00x` do `f10` dělá koordinační session na pokyn zadavatele).
 
 ### Q-039: Výsledek M16 po U4: potvrdit model časování a seznam zbytku
 - **Stav:** zodpovězená: rozhodnuto 2026-12-20, provedeno ([ukoly/U4-nalezy.md](ukoly/U4-nalezy.md) oddíl 9), výsledek potvrzený 2026-12-20 („Potvrzuji M16.“), tag `m16`
