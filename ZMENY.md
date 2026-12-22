@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Neměřené čipy skryté (2026-12-22, verze zadání zůstává 3.0)
+
+Po uzavření M16 je změřený jen CH32V003. Zadavatel rozhodl (P30 až P34 a, `docs/ukoly/U6-skryti-v00x.md`), že neměřené čipy rodiny CH32V00x se uživatelům nenabízejí jako rovnocenné: v aplikaci se ukážou až po zapnutí nastavení „neměřené čipy“ (deska ze souboru se otevře vždy, s upozorněním), lekce 6 jen s tím nastavením, nápověda o nich mluví na jedné stránce „experimentální“, příkazová řádka u nich varuje. Kód, testy a popis čipu CH32V00x zůstávají. Změněno: ZADANI.md §1.1, `faze/F10-ch32v00x.md` (M23).
+
 ## Upřesnění podle měření na čipu (2026-12-12, verze zadání zůstává 3.0)
 
 Zadavatel nechal opravit chování, které skutečný CH32V003 vyvrátil (`docs/MERENI-2026-12-12.md`, Q-024). V §5.6, §5.8 a §11 se změnily hodnoty `mtval` (vždy 0), `fence.i` (projde), `INTSYSCR` (bity 2:0) a `mimpid` (0xDC688001).
