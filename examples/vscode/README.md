@@ -1,13 +1,13 @@
 # Example projects for VS Code
 
-Complete projects with a ready `.vscode` folder. Open the folder of **one project** in VS Code (*File → Open Folder…*), press **F5**, and you debug your program in the emulator.
+Complete projects with a ready `.vscode` folder. Open the folder of **one project** in VS Code (*File → Open Folder…*), press **F5**, and you debug your program in the emulator. Each project has a `README.md` that leads you through it step by step; this page has what they share.
 
 | Project | What it is for |
 |---|---|
-| [`develop`](develop) | **Start here with your own program.** Two source files, a board with a button and an LED. Write code, press F5, try it. |
-| [`blink`](blink) | The smallest project: one file, one LED. Good for comparing the ways to debug. |
-| [`two-chips`](two-chips) | Two chips on a UART, one debug session for each. A breakpoint on one chip stops the whole board. |
-| [`platformio`](platformio) | The blink program built by PlatformIO. |
+| [`develop`](develop/README.md) | **Start here with your own program.** Two source files, a board with a button and an LED. Write code, press F5, try it. |
+| [`blink`](blink/README.md) | The smallest project: one file, one LED. Good for comparing the ways to debug. |
+| [`two-chips`](two-chips/README.md) | Two chips on a UART, one debug session for each. A breakpoint on one chip stops the whole board. |
+| [`platformio`](platformio/README.md) | The blink program built by PlatformIO. |
 
 ## What F5 does
 
@@ -19,7 +19,7 @@ The emulator stays open when you stop debugging: the program runs on in its wind
 
 ### Run in the emulator and Continue in VS Code
 
-While VS Code debugs, it decides when the program runs: use **Continue** and **Pause** there. **Run** in the emulator does nothing then; the line below the buttons says *stopped, waiting for GDB session of chip0*.
+While VS Code debugs, it decides when the program runs: use **Continue** and **Pause** there. **Run** in the emulator does not start it then, and a note beside the button says *The debugger holds chip0: press Continue in VS Code*.
 
 | | runs the program | stops it |
 |---|---|---|
@@ -66,4 +66,4 @@ Copy `develop` and the folder `ch32fun` next to it, wherever you like, and chang
 
 ## PlatformIO
 
-Open the folder `platformio` with the PlatformIO IDE extension. Build it once, run *Terminal → Run Task… → emulator*, then press F5 with the configuration *PIO Debug* (PlatformIO writes `launch.json` by itself). From then on F5 builds the project and loads it into the running emulator.
+PlatformIO does not start the emulator: you start it once with a task, then F5 builds the project and loads it. The steps are in the [README of the project](platformio/README.md).

@@ -72,6 +72,21 @@ for (const project of projects) {
 }
 
 describe('examples/vscode', () => {
+  it('every project has a README, its links lead somewhere and the configurations it names exist', () => {
+    for (const project of ['.', ...projects, 'platformio']) {
+      const dir = path.join(root, project);
+      const text = readFileSync(path.join(dir, 'README.md'), 'utf8');
+      for (const [, link] of text.matchAll(/\]\((?!https?:)([^)#]*)(?:#[^)]*)?\)/g)) if (link !== '') expect(existsSync(path.join(dir, link!)), `${project}: ${link}`).toBe(true);
+      for (const [, anchor] of text.matchAll(/\]\(\.\.\/README\.md#([^)]*)\)/g)) {
+        const headings = [...readFileSync(path.join(root, 'README.md'), 'utf8').matchAll(/^#+ (.*)$/gm)].map((h) => h[1]!.toLowerCase().replace(/[^\w\- ]/g, '').replaceAll(' ', '-'));
+        expect(headings, `${project}: #${anchor}`).toContain(anchor);
+      }
+    }
+    const named = (project: string): string[] => [...read<Launch>(project, 'launch.json').configurations, ...(read<Launch>(project, 'launch.json').compounds ?? [])].map((c) => c.name);
+    for (const [, name] of readFileSync(path.join(root, 'blink/README.md'), 'utf8').matchAll(/^\| (Emulator: [^|]*) \|/gm)) expect(named('blink')).toContain(name);
+    for (const [name] of readFileSync(path.join(root, 'two-chips/README.md'), 'utf8').matchAll(/(?:Both chips|Only chip [AB]): Cortex-Debug/g)) expect(named('two-chips')).toContain(name);
+  });
+
   it('the PlatformIO project has the program of blink', () => {
     expect(readFileSync(path.join(root, 'platformio/src/main.c'), 'utf8')).toBe(readFileSync(path.join(root, 'blink/blink.c'), 'utf8'));
     expect(chipsOf(board('platformio'))[0]!.firmware).toBe(path.join(root, 'platformio/.pio/build/emulator/firmware.elf'));
