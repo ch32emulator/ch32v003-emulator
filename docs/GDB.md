@@ -40,6 +40,7 @@ Automatický test téhož (`packages/gdb/test/gdb-batch.test.ts`, jen Linux): `m
 
 Pro nové uživatele jsou v [`examples/vscode`](../examples/vscode/README.md) celé projekty s adresářem `.vscode`: `develop` (typický vývojový projekt), `blink`, `two-chips` a `platformio`. V jednom `launch.json` je na výběr Cortex-Debug, Native Debug, C/C++ (cppdbg) a připojení k běžícímu programu; u `blink` a `develop` je navíc úloha „GDB in a terminal“.
 
+- Každý projekt má anglický `README.md` s postupem po krocích; společné věci (instalace, sandbox, kopie projektu) jsou v `examples/vscode/README.md`.
 - **F5** spustí úlohu *build and start the emulator*: `make build` a pak `scripts/emulator.mjs --board board.json`. Neběží-li emulátor (port prvního čipu je volný), skript spustí aplikaci s deskou projektu jako samostatný proces a počká na port. Běží-li, nahraje do čipů nové sestavení příkazem `monitor elf` (posílá ho přímo skript, ne GDB). Běží-li emulátor spuštěný tímto skriptem s jinou deskou, skončí chybou.
 - **Proč ne `monitor elf ${workspaceFolder}/…` v `launch.json`:** Cortex-Debug 1.12.1 vkládá příkaz do `interpreter-exec console "…"` a ošetří jen uvozovky, ne `\`. Cesta z Windows by se tak poškodila (zjištěno čtením kódu rozšíření, na Windows nevyzkoušeno).
 - **Native Debug a cppdbg:** `stopAtConnect` (u cppdbg `stopAtEntry`) je `false` a po `monitor reset halt` následuje `maintenance flush register-cache` a `tbreak main`. Jinak rozšíření po připojení ukazovala místo, kde program běžel před resetem.
@@ -48,7 +49,7 @@ Pro nové uživatele jsou v [`examples/vscode`](../examples/vscode/README.md) ce
 - **Sandbox Electronu na Ubuntu:** nastavení `emulator.noSandbox` projektu (výchozí `false`) spustí emulátor s `NO_SANDBOX=1`; bez něj skript vypíše, co nastavit.
 - ch32fun je v `examples/vscode/ch32fun` jako kopie potřebných souborů ze stejného commitu (hlídá test `apps/desktop/test/vscode-examples.test.ts`).
 
-Ověřeno 2026-12-22 skutečným VS Code 1.151 řízeným testem (Cortex-Debug 1.12.1, Native Debug 0.27.0, C/C++ 1.35.6): zastavení na `main`, breakpoint, krok, místní a globální proměnné, dva čipy, chyba překladu, zkopírovaný projekt v cestě s mezerou. Ruční ověření: Q-041.
+Ověřeno 2026-12-22 skutečným VS Code 1.151 řízeným testem (Cortex-Debug 1.12.1, Native Debug 0.27.0, C/C++ 1.35.6): zastavení na `main`, breakpoint, krok, místní a globální proměnné, dva čipy, chyba překladu, zkopírovaný projekt v cestě s mezerou. Ruční ověření: Q-041 (potvrzené zadavatelem, včetně F5 v PlatformIO IDE).
 
 ## F5 ve VS Code: přeložit a ladit v emulátoru jedním stiskem
 
@@ -150,7 +151,7 @@ Poznámky z ručního ověření (Ubuntu, VS Code ze snapu, Cortex-Debug 1.12.1,
 - **Cortex-Debug a `objdumpPath`:** podle názvu `gdb-multiarch` hledá `objdump-multiarch` a `nm-multiarch`, které Ubuntu nemá (balík `binutils-multiarch` místo nich nahradí obyčejné `objdump` a `nm` verzemi pro více architektur). Bez `"objdumpPath": "objdump"` je sekce *Variables → Global* prázdná (`g_counter`, `g_point` jsou jen přes *Watch*); je potřeba `sudo apt install binutils-multiarch`.
 - **Native Debug:** v režimu `attach` s `remote` po připojení sám pošle Continue, pokud není `stopAtConnect`; `continue` v `autorun` navíc způsobí `Could not get threads` / `Selected thread is running`. Po F5 zůstane program na vektoru resetu (`InterruptVectorDefault`, `ch32fun.c`), Continue ho doběhne na `tbreak main`. Sekci *Global* nemá, `g_counter` a `g_point` se přidávají do *Watch*.
 - **Step Out** je šedý v nejspodnějším rámci (`main`); v `compute` nebo `DelaySysTick` funguje.
-- **Run v UI** při aktivní relaci GDB nic neudělá (čip drží relace), Pause funguje z obou stran.
+- **Run v UI** při aktivní relaci GDB čip nespustí (drží ho relace, okno to vedle tlačítka napíše), Pause funguje z obou stran.
 
 Cortex-Debug ukazuje v panelu registrů věci specifické pro ARM (xPSR); breakpointy, krokování a proměnné fungují stejně jako u RISC-V s OpenOCD. Zdrojové soubory GDB hledá podle `DW_AT_comp_dir` (ch32fun překládá s `-flto`, u příkladů ch32fun mohou být cesty relativní k `.deps/ch32fun`): `debug_target` je bez LTO a s absolutními cestami.
 

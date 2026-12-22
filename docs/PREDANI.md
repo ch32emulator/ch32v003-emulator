@@ -7,7 +7,8 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Registry:** `RegistersPanel.vue` kreslí skupiny z `lib/registerGroups.ts`; kotva `data-tour="registers"`, `data-testid` a `data-reg` zůstaly.
 - **Projekty:** `examples/vscode` (návod `README.md` tamtéž, vývojové poznámky [GDB.md](GDB.md) „Hotové projekty“), spouštěcí skript `scripts/emulator.mjs`, test `apps/desktop/test/vscode-examples.test.ts`. Kód emulátoru ani `packages/*` se nezměnil.
 - **Pasti:** `.vscode/` je v `.gitignore` vyloučené, výjimka platí jen pro `examples/vscode/*/`. Skript zjišťuje běžící emulátor obsazením portu, ne připojením (připojení čip zastaví). Desku, se kterou emulátor spustil, si pamatuje v dočasném adresáři; když uživatel v okně otevře jinou, skript to neví. Až bude aplikace zabalená, `start()` ve skriptu má spouštět ji místo `electron-vite dev`.
-- **Zbývá:** ruční ověření Q-041 (F5 v PlatformIO IDE a Windows nikdo nezkoušel).
+- **Ruční ověření:** Q-041 potvrzené zadavatelem 2026-12-22; Windows nikdo nezkoušel. Rozšíření PlatformIO si při otevření projektu přepisuje `platformio/.vscode/extensions.json` a zakládá `.gitignore`, v repozitáři je proto jejich podoba.
+- **Dva emulátory naráz** nespouštět ve stejné chvíli: `electron-vite dev` staví do společné složky `apps/desktop/out` a start se může srazit.
 
 ## Průzkum periferií (2026-12-14)
 
