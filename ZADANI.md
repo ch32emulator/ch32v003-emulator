@@ -175,6 +175,7 @@ Při rozporu mezi manuálem WCH a chováním ch32fun má přednost to, **co firm
 │  └─ docs/        # (M18) web dokumentace s živým emulátorem, VitePress (12.2)
 ├─ firmware/       # testovací firmwary (zdroje + předpřeložené .elf), vč. variant příkladů a párů pro víc čipů
 │  └─ calibration/ # kalibrační a ověřovací firmware pro skutečný čip i emulátor (5.11)
+├─ examples/vscode/ # hotové projekty VS Code pro uživatele (F5 = překlad, spuštění emulátoru, ladění; 10.5)
 ├─ calibration/    # naměřené protokoly z HW (*.log) a jejich import (*.json), verzované
 ├─ docs/
 │  ├─ ASSUMPTIONS.md
@@ -919,6 +920,7 @@ Zdroje: **CH32V00X Reference Manual** (V1.6, https://ch32-riscv-ug.github.io/CH3
 
 - **Ladicí firmware:** `firmware/debug_target` (vlastní, nad ch32fun, přeložený s `-Og -g` **bez** `-flto`): globální a lokální proměnné, struktura, pole, vnořená volání funkcí, smyčka s `Delay_Ms`. Na něm stojí kritéria čtení proměnných a krokování (M5, M10). `examples/blink` (ch32fun `-Os -flto`) slouží jen pro breakpoint do C kódu a krok po řádcích (blink nemá proměnné).
 - **VS Code + Cortex-Debug (nebo Native Debug)** s `servertype: external`. Ukázková `launch.json` v `docs/`, včetně `compounds` pro víc čipů (M10). Ověř výchozí spouštěcí příkazy (`monitor reset halt`, `load`), případně ukaž `overrideLaunchCommands`.
+- **Ukázkové projekty pro uživatele (rozhodnutí zadavatele 2026-12-22):** `examples/vscode` má celé projekty včetně `.vscode`. V jednom `launch.json` jsou na výběr všechny podporované způsoby připojení (Cortex-Debug, Native Debug, C/C++); projekt `develop` je typický vývojový: F5 přeloží program, spustí emulátor s deskou projektu a připojí se. Shodu nastavení, desky a portů hlídá test.
 - **PlatformIO:** platforma `platform-ch32v` (2.1) pro CH32V003 ve výchozím stavu překládá s `-march=rv32ecxw` překladačem WCH (`boards/genericCH32V003F4P6.json`) a ve výchozím GDB init volá `set disassembler-options xw` (funguje jen s GDB od WCH, `platform.py`) a `target extended-remote`. Ukázkový `platformio.ini` s `debug_tool = custom`, `debug_port = localhost:3333` a vlastními `debug_init_cmds` (bez `set disassembler-options xw`, s `gdb-multiarch` nebo `riscv-none-elf-gdb`); přesné klíče ověř v dokumentaci PlatformIO. Firmware s XW emulátor spouští (5.6); disassembly XW v upstream GDB může být nečitelná (zapiš do návodu). Postup v `docs/`.
 - **Ladění pozpátku ve VS Code (M15):** DAP má `stepBack`/`reverseContinue`. Zjisti, zda je zpřístupní Cortex-Debug nebo Native Debug. Pokud ne, zdokumentuj ovládání přes konzoli GDB (`reverse-stepi`, `reverse-continue`) a návrh dalšího postupu předlož zadavateli.
 
@@ -970,7 +972,7 @@ Rozsah podle milníků (víc později):
 - **Panel čipu** (v hlavním okně, **odtržitelný do samostatného okna** od M10):
   - Ovládání: Step, Reset čipu, indikace stavu (běží / spí / zastaveno + důvod), počet taktů a frekvence HCLK.
   - Konzole: výstup `printf` z debug schránky (volitelně i z USART), vstupní řádek (posílá text do firmwaru).
-  - Registry CPU: x0–x15 s ABI názvy, pc, hlavní CSR; zvýraznění změn od posledního zastavení.
+  - Registry CPU: x0–x15 s ABI názvy, pc (ve skupinách podle významu), hlavní CSR; zvýraznění změn od posledního zastavení.
   - Disassembly okolo PC se symboly z ELF (včetně XW); klik = breakpoint.
   - **Zdrojový kód (od M7):** aktuální řádek z DWARF, breakpoint na řádek.
   - Paměť: hexdump flash/RAM s přechodem na adresu nebo symbol.

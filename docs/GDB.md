@@ -36,6 +36,19 @@ gdb-multiarch -q firmware/prebuilt/debug_target.elf \
 
 Automatický test téhož (`packages/gdb/test/gdb-batch.test.ts`, jen Linux): `monitor reset halt`, `load`, breakpoint na řádek C, `step`/`next`/`finish`, globální a lokální proměnná a struktura, `continue` a Ctrl-C proti `firmware/debug_target` (přeložený s `-Og -g` bez LTO) a krokování `examples/blink` po řádcích.
 
+## Hotové projekty (`examples/vscode`)
+
+Pro nové uživatele jsou v [`examples/vscode`](../examples/vscode/README.md) celé projekty s adresářem `.vscode`: `develop` (typický vývojový projekt), `blink`, `two-chips` a `platformio`. V jednom `launch.json` je na výběr Cortex-Debug, Native Debug, C/C++ (cppdbg) a připojení k běžícímu programu; u `blink` a `develop` je navíc úloha „GDB in a terminal“.
+
+- **F5** spustí úlohu *build and start the emulator*: `make build` a pak `scripts/emulator.mjs --board board.json`. Neběží-li emulátor (port prvního čipu je volný), skript spustí aplikaci s deskou projektu jako samostatný proces a počká na port. Běží-li, nahraje do čipů nové sestavení příkazem `monitor elf` (posílá ho přímo skript, ne GDB). Běží-li emulátor spuštěný tímto skriptem s jinou deskou, skončí chybou.
+- **Proč ne `monitor elf ${workspaceFolder}/…` v `launch.json`:** Cortex-Debug 1.12.1 vkládá příkaz do `interpreter-exec console "…"` a ošetří jen uvozovky, ne `\`. Cesta z Windows by se tak poškodila (zjištěno čtením kódu rozšíření, na Windows nevyzkoušeno).
+- **Native Debug a cppdbg:** `stopAtConnect` (u cppdbg `stopAtEntry`) je `false` a po `monitor reset halt` následuje `maintenance flush register-cache` a `tbreak main`. Jinak rozšíření po připojení ukazovala místo, kde program běžel před resetem.
+- **Objdump:** `riscv64-unknown-elf-objdump` z překladače stačí i na sekci *Global* v Cortex-Debug, `binutils-multiarch` pak není potřeba.
+- **Sandbox Electronu na Ubuntu:** nastavení `emulator.noSandbox` projektu (výchozí `false`) spustí emulátor s `NO_SANDBOX=1`; bez něj skript vypíše, co nastavit.
+- ch32fun je v `examples/vscode/ch32fun` jako kopie potřebných souborů ze stejného commitu (hlídá test `apps/desktop/test/vscode-examples.test.ts`).
+
+Ověřeno 2026-12-22 skutečným VS Code 1.151 řízeným testem (Cortex-Debug 1.12.1, Native Debug 0.27.0, C/C++ 1.35.6): zastavení na `main`, breakpoint, krok, místní a globální proměnné, dva čipy, chyba překladu, zkopírovaný projekt v cestě s mezerou. Ruční ověření: Q-041.
+
 ## F5 ve VS Code: přeložit a ladit v emulátoru jedním stiskem
 
 Postup pro vlastní projekt (ch32fun nebo PlatformIO):

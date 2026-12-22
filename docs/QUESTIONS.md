@@ -15,6 +15,22 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-041: Ruční ověření projektů pro VS Code a skupin registrů
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** `examples/vscode` a nový panel registrů (větev `vscode-priklady`). Automaticky je ověřené ladění v projektech `blink`, `develop` a `two-chips` ve skutečném VS Code na Ubuntu ([GDB.md](GDB.md), „Hotové projekty“) a `pio debug` nad `platformio`. Neověřené je F5 v PlatformIO IDE a všechno na Windows.
+- **Postup:**
+  1. Zavřít běžící emulátor. Ve VS Code *Open Folder…* → `examples/vscode/develop`, F5. Na Ubuntu může terminál ohlásit sandbox: pak v `.vscode/settings.json` nastavit `"emulator.noSandbox": true` a F5 znovu. Otevře se emulátor s tlačítkem a zelenou LED, VS Code stojí na `main()`.
+  2. Continue: LED bliká, konzole vypíše `ready: press the button`. Stisk tlačítka v panelu Board zrychlí blikání a vypíše `blinking every 200 ms`.
+  3. Změnit v `app.c` některou z hodnot `periods_ms`, F5: emulátor zůstane otevřený a běží nové sestavení.
+  4. V *Run and Debug* vybrat postupně Native Debug a C/C++ (cppdbg), F5: zastaví na `main()`, breakpoint a krok fungují.
+  5. Zavřít emulátor, otevřít `examples/vscode/two-chips`, F5 („Both chips: Cortex-Debug“): dvě relace, breakpoint v `answer_to()` zastaví celou desku.
+  6. `examples/vscode/platformio` podle `README.md` (Build, úloha *emulator*, F5 s *PIO Debug*).
+  7. Panel **Registers** v emulátoru: skupiny Program flow, Saved, Fixed, Arguments a Temporaries; po kroku se zvýrazní změněné registry.
+  8. Windows (nepovinné): kroky 1 až 4 s `make` a xPack `riscv-none-elf-gcc` v `PATH`.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud kroky 1 až 7 sedí.
+- **Blokuje:** nic.
+
 ### Q-040: Ruční ověření U6 (neměřené CH32V00x skryté v aplikaci)
 - **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-22 („Otestoval jsem to ručně, všechno je v pořádku.“)
 - **Kontext:** U6 ([ukoly/U6-skryti-v00x.md](ukoly/U6-skryti-v00x.md), rozhodnutí P30 až P34 a, 2026-12-22) skryl CH32V00x v aplikaci za nastavení, lekci 6 a smíšené desky za totéž nastavení, v nápovědě soustředil CH32V00x na stránku „Experimental: other chips (not measured)“ a na příkazové řádce přidal varování. Automaticky je ověřené: obsah nabídky dílů, lekcí a příkladů s nastavením vypnutým i zapnutým, otevření `docs/boards/mixed-ping.json` s upozorněním (`apps/desktop/test/unmeasured.test.ts`), varování CLI (`apps/cli/test/cli.test.ts`, `calibrate.test.ts`), odkazy nápovědy (`apps/docs/test/pages.test.ts`) a vzhled v prohlížeči (`pnpm --filter @ch32v003/desktop mock`, `?mock`). V Electronu to zatím nikdo neviděl (přepínač je jen v aplikaci).

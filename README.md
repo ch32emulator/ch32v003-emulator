@@ -58,4 +58,5 @@ Poznámky:
 - `apps/desktop` – Electron (main, preload, utility proces) + Vue 3 renderer; lekce průvodce v `apps/desktop/lessons/`
 - `apps/cli` – headless série a průzkum kombinací (`pnpm emu`)
 - `apps/docs` – web dokumentace (VitePress) s živým emulátorem ve Workeru
+- `examples/vscode` – hotové projekty pro VS Code (F5 přeloží program, spustí emulátor a připojí se)
 - `firmware/`, `calibration/`, `docs/`, `faze/`

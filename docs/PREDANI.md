@@ -2,6 +2,13 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## Projekty pro VS Code a skupiny registrů (2026-12-22, větev `vscode-priklady`, nesloučeno)
+
+- **Registry:** `RegistersPanel.vue` kreslí skupiny z `lib/registerGroups.ts`; kotva `data-tour="registers"`, `data-testid` a `data-reg` zůstaly.
+- **Projekty:** `examples/vscode` (návod `README.md` tamtéž, vývojové poznámky [GDB.md](GDB.md) „Hotové projekty“), spouštěcí skript `scripts/emulator.mjs`, test `apps/desktop/test/vscode-examples.test.ts`. Kód emulátoru ani `packages/*` se nezměnil.
+- **Pasti:** `.vscode/` je v `.gitignore` vyloučené, výjimka platí jen pro `examples/vscode/*/`. Skript zjišťuje běžící emulátor obsazením portu, ne připojením (připojení čip zastaví). Desku, se kterou emulátor spustil, si pamatuje v dočasném adresáři; když uživatel v okně otevře jinou, skript to neví. Až bude aplikace zabalená, `start()` ve skriptu má spouštět ji místo `electron-vite dev`.
+- **Zbývá:** ruční ověření Q-041 (F5 v PlatformIO IDE a Windows nikdo nezkoušel).
+
 ## Průzkum periferií (2026-12-14)
 
 - U1, U2A a opravy chování podle čipu (DMA, softwarové události časovačů, start ADC zápisem `ADON`; sonda `firmware/dma_probe`, test `dma-chip.test.ts`) jsou ve `f10` (`3286351`) a na sdílení.
