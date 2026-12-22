@@ -44,6 +44,7 @@ async function onSessionFile(e: Event): Promise<void> {
 /** The application: GDB servers and files of this computer (a plain page, the documentation, hides what needs them). */
 const windowHasHost = inApplication();
 const running = computed(() => emu.board?.running === true);
+const held = computed(() => (emu.heldByDebugger.length > 0 ? T.heldByDebugger(emu.heldByDebugger) : null));
 const stateText = computed(() => {
   const b = emu.board;
   if (!b) return '–';
@@ -99,7 +100,7 @@ function onBoardFile(e: Event): void {
       <div v-for="line in emu.board.drawn" :key="line" class="mono small">{{ line }}</div>
     </details>
     <div class="row">
-      <button type="button" :disabled="!emu.connected || running" data-tour="run" data-testid="run" @click="emu.run()">Run</button>
+      <button type="button" :disabled="!emu.connected || running" data-tour="run" data-testid="run" :title="held ?? undefined" @click="emu.run()">Run</button>
       <button type="button" :disabled="!emu.connected || !running" data-tour="pause" data-testid="pause" @click="emu.pause()">Pause</button>
       <button type="button" class="secondary" :disabled="!emu.connected" data-tour="reset" title="Reset the board (SRAM survives)" @click="emu.reset(false)">Reset</button>
       <button type="button" class="secondary" :disabled="!emu.connected" title="Power cycle: SRAM and registers get the start-up pattern" @click="emu.reset(true)">Cold start</button>
@@ -110,6 +111,8 @@ function onBoardFile(e: Event): void {
       <button v-if="windowHasHost" type="button" class="secondary" :disabled="!emu.connected || !boardInput" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
       <button type="button" class="secondary" :disabled="!emu.connected" data-testid="save-board" :title="T.saveBoardTitle" @click="emu.saveBoard()">{{ T.saveBoard }}</button>
+      <!-- the last thing in the row: the buttons stay where they are when it comes and goes -->
+      <span v-if="held" class="badge warn" data-testid="held-by-debugger" :title="T.heldByDebuggerTitle">{{ held }}</span>
     </div>
     <div class="row" data-testid="timeline-row">
       <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-tour="reverse-continue" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀︎◀︎ Continue back</button>

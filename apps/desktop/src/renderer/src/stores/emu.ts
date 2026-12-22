@@ -64,6 +64,9 @@ export const useEmuStore = defineStore('emu', () => {
     return holds.map((h) => (h.owner === 'gdb' ? `GDB session of ${h.chipId}` : `UI (${h.chipId} is stopped)`));
   });
 
+  /** The chips a debugger (GDB session) keeps stopped: Run does not move them, Continue in the debugger does (ZADANI.md §10.4). */
+  const heldByDebugger = computed(() => (board.value?.holds ?? []).filter((h) => h.owner === 'gdb').map((h) => h.chipId));
+
   function onEvent(event: EmuEvent): void {
     switch (event.type) {
       case 'boardState':
@@ -238,7 +241,7 @@ export const useEmuStore = defineStore('emu', () => {
 
   return {
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
-    connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, busy, waitingFor,
+    connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, busy, waitingFor, heldByDebugger,
     attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

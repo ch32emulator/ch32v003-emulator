@@ -29,11 +29,10 @@ function onKey(e: KeyboardEvent): void {
   const chipId = panelOf ?? chips.current?.chipId;
   if (!chipId || !/^F\d+$/.test(e.key)) return;
   const { canStep, canHalt } = chipControl(chips.views.find((v) => v.chipId === chipId)?.state?.state, emu.board?.running === true);
-  const gdbHold = emu.board?.holds.some((h) => h.owner === 'gdb') === true;
   let handled = true;
   switch (e.key + (e.shiftKey ? '+shift' : '')) {
     case 'F5':
-      if (canStep && !gdbHold) emu.run();
+      if (canStep && emu.heldByDebugger.length === 0) emu.run();
       break;
     case 'F6':
       if (canHalt) emu.pause();

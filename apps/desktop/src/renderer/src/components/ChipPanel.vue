@@ -7,7 +7,7 @@ import { useSettingsStore } from '../stores/settings';
 import { isMeasuredPart, offeredParts } from '../../../shared/measured';
 import { chipControl } from '../lib/chipControl';
 import { inApplication } from '../lib/host';
-import { chipBarText, measuredText, partText, timingText } from '../lib/strings';
+import { barText, chipBarText, measuredText, partText, timingText } from '../lib/strings';
 import ConsolePanel from './ConsolePanel.vue';
 import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
@@ -74,7 +74,7 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
         <button type="button" :disabled="!control.canStep" data-tour="step-over" data-testid="step-over" title="Step over (F10): a call runs until it returns, any other instruction is one step" @click="emu.stepOver(chipId)">Step over</button>
         <button type="button" :disabled="!control.canStep" data-tour="step-out" data-testid="step-out" title="Step out (Shift+F11): run until the function returns to its caller" @click="emu.stepOut(chipId)">Step out</button>
         <button type="button" :disabled="!control.canHalt" data-tour="halt" data-testid="halt" title="Halt (F6)" @click="emu.pause()">Halt</button>
-        <button type="button" :disabled="!control.canStep || emu.board?.holds.some((h) => h.owner === 'gdb')" data-tour="continue" data-testid="continue" title="Continue (F5)" @click="emu.run()">Continue</button>
+        <button type="button" :disabled="!control.canStep || emu.heldByDebugger.length > 0" data-tour="continue" data-testid="continue" :title="emu.heldByDebugger.length > 0 ? barText.heldByDebugger(emu.heldByDebugger) : 'Continue (F5)'" @click="emu.run()">Continue</button>
         <button type="button" class="secondary" data-tour="reset-chip" title="Reset the chip (SYSRESET)" @click="emu.resetChip(chipId, false)">Reset chip</button>
         <button type="button" class="secondary" title="Reset and stop before the first instruction" @click="emu.resetChip(chipId, true)">Reset &amp; halt</button>
         <button v-if="app" type="button" class="secondary" data-testid="detach" :disabled="inWindow || emu.detached.includes(chipId)" title="Open the panel of this chip in a window of its own" @click="emu.detachChip(chipId)">⧉ detach</button>

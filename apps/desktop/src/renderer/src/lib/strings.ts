@@ -63,6 +63,9 @@ export const barText = {
   theme: 'theme:',
   themeTitle: 'Colours of the application: as the system has them, or always light or dark',
   themes: { system: 'system', light: 'light', dark: 'dark' },
+  /** Beside Run while a GDB session keeps chips stopped (ZADANI.md §10.4: Run does not take a chip from the session). */
+  heldByDebugger: (chipIds: readonly string[]): string => `The debugger holds ${chipIds.join(', ')}: press Continue in VS Code`,
+  heldByDebuggerTitle: 'While a debugger is connected, it decides when the program runs. Run works here again when you stop debugging.',
   saveBoard: 'Save board…',
   saveBoardTitle: 'Save the board as a board.json, with the parts chosen and the firmware of the chips',
   boardSaved: (path: string, copied: number): string => `Board saved to ${path}${copied > 0 ? ` (${copied} firmware file${copied > 1 ? 's' : ''} written beside it)` : ''}`,
