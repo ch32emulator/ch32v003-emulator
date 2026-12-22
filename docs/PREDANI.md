@@ -29,6 +29,13 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Pasti USART:** po `TE` odejde první bajt až za 11 bitů (klidový rámec) a každý další začíná na hranici bitu; `TC` maže jen čtení `STATR` a pak zápis `DATAR`; TX před prvním bitem plove, soused na téže síti proto vidí 0; čísla ticků generátoru mohou být i záporná; stav nesmí záviset na tom, jak daleko se který pohled do historie podíval (`look` bere čas ticku, ne čas volání).
 - **Pasti TIM:** registr čtený v taktu, kdy se mění, ukáže starou hodnotu (v testech použij `peek` nebo posuň čas); po zápisu `UG` běžícího čítače, `ATRLR` a `CHxCVR` se změna projeví až za 1 až 2 takty; AF pin TIM2 před `CCxE` a pin časovače bez hodin plovou.
 
+## U5: metodika měření a rozdíly čipu proti dokumentaci (2026-12-22, větev `metodika`, nesloučeno)
+
+- **Zadání:** [ukoly/U5-metodika-a-rozdily.md](ukoly/U5-metodika-a-rozdily.md). Jen dokumentace a web nápovědy, kód emulátoru, firmware ani stránky o CH32V00x se neměnily, desky se nepoužily.
+- **Výstupy:** [METODIKA-MERENI.md](METODIKA-MERENI.md) (česky: postup po periferiích, časování, infrastruktura sond, dvě desky, pasti, proč nestačí ch32fun a TRM, zobecnění na další čip včetně slabiny `variant: 'v00x'` a návrhu pojmenovaných přepínačů, rozpočet); na webu `guides/measuring-a-chip.md` a `reference/chip-vs-documentation.md` (94 bodů Q-029 až Q-038 po periferiích, časování, neměřené, co emulátor dělá jinak), obě v postranním menu, odkazy z `getting-started.md` a `guides/calibration.md`.
+- **Test:** `apps/docs/test/pages.test.ts` hlídá obě stránky a to, že stránka rozporů má body 1 až 94 a jejich počet sedí s číslovanými body Q-029 až Q-038 v `QUESTIONS.md`. Kdo přidá bod do Q-030 až Q-038, musí doplnit řádek na stránku (čísla posunout).
+- **Past:** návrh rozložit `variant: 'v00x'` na pojmenované přepínače (METODIKA-MERENI oddíl 7.4) je jen návrh, čeká na rozhodnutí zadavatele.
+
 ## U4: model časování po závěrečném měření (2026-12-19, M16 potvrzená a otagovaná 2026-12-20)
 
 - **M16 uzavřená:** Zadavatel 2026-12-20: „Potvrzuji M16.“ Výsledek (1701 z 2054, zbytek jako známé odchylky modelu) přijatý, sloučeno do `f10`, tag `m16`, přeneseno na sdílení. Další práce podle `faze/F7-kalibrace.md` „Po M16“: návrh pořadí a rozsahu ([NAVRH-PO-F10.md](NAVRH-PO-F10.md)) čeká na souhlas zadavatele.

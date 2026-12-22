@@ -16,7 +16,7 @@ ZADANI.md §12.2. Web v angličtině pro uživatele (VitePress 1.6.4), sestaven�
 
 ## Stránky
 
-`index.md` (úvodní), `getting-started.md`, `concepts/*` (deska a sítě, čas desky a řez, kontrolní body a ladění pozpátku, profily a semínka, modely časování), `guides/*` (VS Code, PlatformIO, `emu run` / `emu sweep`), `reference/*` (`board.json`, CLI, GDB a `monitor`, formát lekcí, **panely okna**), `lessons/` (seznam a **dynamická trasa `lessons/[id]`**: jedna stránka na každý `apps/desktop/lessons/<id>/lesson.json`, `[id].paths.ts`). Kalibrace uživateli (M24) přibude jako návod. Texty jsou přepis pro uživatele, ne kopie interních poznámek v `docs/*.md`.
+`index.md` (úvodní), `getting-started.md`, `concepts/*` (deska a sítě, čas desky a řez, kontrolní body a ladění pozpátku, profily a semínka, modely časování), `guides/*` (VS Code, PlatformIO, `emu run` / `emu sweep`), `reference/*` (`board.json`, CLI, GDB a `monitor`, formát lekcí, **panely okna**), `lessons/` (seznam a **dynamická trasa `lessons/[id]`**: jedna stránka na každý `apps/desktop/lessons/<id>/lesson.json`, `[id].paths.ts`). Kalibrace uživateli (M24) přibude jako návod. Od U5 (2026-12-22) navíc návod `guides/measuring-a-chip.md` (jak se čip měřil, anglická verze [METODIKA-MERENI.md](METODIKA-MERENI.md)) a `reference/chip-vs-documentation.md` (94 rozporů čipu s dokumentací, Q-029 až Q-038). Texty jsou přepis pro uživatele, ne kopie interních poznámek v `docs/*.md`.
 
 ## Živý emulátor
 
