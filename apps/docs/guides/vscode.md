@@ -4,6 +4,21 @@ The emulator starts a **GDB server for every chip** on `127.0.0.1` (port 3333 fo
 
 What you debug in VS Code and what you see in the emulator window is the same chip: a stop in one shows in the other, and **Pause** works from both sides.
 
+## Ready-made projects
+
+The folder `examples/vscode` of the repository has complete projects with their `.vscode` settings. Open the folder of one of them in VS Code and press F5: the project is built, **the emulator starts with the board of the project** (or gets the new build when it already runs), and the debugger stops at `main()`.
+
+| Project | What it is for |
+|---|---|
+| `develop` | the start of a project of your own: two source files, a button and an LED |
+| `blink` | the smallest project, to compare the ways to debug |
+| `two-chips` | two chips on a UART, a debug session for each |
+| `platformio` | the blink program built by PlatformIO |
+
+*Run and Debug* offers Cortex-Debug, Native Debug, the C/C++ extension of Microsoft, and joining a program that already runs. What to install and how to copy a project elsewhere is in `examples/vscode/README.md`.
+
+The rest of this page is for a project you set up yourself.
+
 ## F5: build, load, debug
 
 1. Leave the emulator running. It does not need to have your program loaded.
@@ -62,15 +77,47 @@ ch32fun builds with `-Os -flto`, so many variables are "optimized out". For debu
   "executable": "${workspaceFolder}/blink.elf",
   "target": "localhost:3333",
   "remote": true,
-  "stopAtConnect": true,
+  "stopAtConnect": false,
   "gdbpath": "gdb-multiarch",
   "cwd": "${workspaceFolder}",
   "preLaunchTask": "build",
-  "autorun": ["set arch riscv:rv32", "monitor elf ${workspaceFolder}/blink.elf", "tbreak main"]
+  "autorun": ["set arch riscv:rv32", "monitor elf ${workspaceFolder}/blink.elf", "maintenance flush register-cache", "tbreak main"]
 }
 ```
 
+With `"stopAtConnect": false` the program runs to `main()` by itself after connecting.
+
 Native Debug is the one that offers **Step back** and **Reverse continue** buttons, because it supports the `stepBack` request of the debug adapter protocol; Cortex-Debug does not. With Cortex-Debug type `-exec reverse-stepi` in the Debug Console. See [Going back in time](/concepts/checkpoints-and-reverse-debugging).
+
+## C/C++ (cppdbg)
+
+The extension *C/C++* of Microsoft works too:
+
+```jsonc
+{
+  "name": "CH32V003 emulator (C/C++)",
+  "type": "cppdbg",
+  "request": "launch",
+  "program": "${workspaceFolder}/blink.elf",
+  "cwd": "${workspaceFolder}",
+  "MIMode": "gdb",
+  "miDebuggerPath": "gdb-multiarch",
+  "miDebuggerServerAddress": "localhost:3333",
+  "stopAtEntry": false,
+  "unknownBreakpointHandling": "stop",
+  "preLaunchTask": "build",
+  "setupCommands": [{ "text": "set arch riscv:rv32" }],
+  "postRemoteConnectCommands": [
+    { "text": "monitor elf ${workspaceFolder}/blink.elf" },
+    { "text": "maintenance flush register-cache" },
+    { "text": "tbreak main" }
+  ]
+}
+```
+
+::: warning Windows
+Cortex-Debug sends its commands to GDB without escaping `\`, so `monitor elf ${workspaceFolder}/…` gets a broken path there. Write the path with `/` by hand, or load the program with the script the example projects use (`scripts/emulator.mjs`).
+:::
 
 ## Several chips
 

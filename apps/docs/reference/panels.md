@@ -36,7 +36,17 @@ The instructions around the `pc`, with the symbols of the ELF and the XW instruc
 
 ## Registers {#registers}
 
-x0–x15 with their ABI names, the `pc` and the main CSRs. After a stop the registers that changed since the previous stop are highlighted.
+x0–x15 with their ABI names, the `pc` and the main CSRs. The registers are grouped by what the compiler uses them for:
+
+| Group | Registers | Role |
+|---|---|---|
+| Program flow | `pc`, `ra`, `sp` | the next instruction, where the function returns to, the top of the stack |
+| Saved | `s0`, `s1` | keep their value across a call |
+| Fixed | `gp`, `tp`, `zero` | the pointer to the global data, not used by ch32fun, always 0 |
+| Arguments, results | `a0`–`a5` | the arguments of a call; the result comes back in `a0` (and `a1`) |
+| Temporaries | `t0`–`t2` | scratch values, a call may change them |
+
+After a stop the registers that changed since the previous stop are highlighted.
 
 ## Pins {#pins}
 
