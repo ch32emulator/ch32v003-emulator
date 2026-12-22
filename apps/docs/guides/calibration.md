@@ -1,10 +1,10 @@
 # Calibrating the timing with your own chip
 
-The *calibrated* [timing model](/concepts/timing-models) counts cycles from a **table** of numbers. The emulator ships one table for the CH32V003 and one for the CH32V00x family; some of their numbers come from published measurements and some are estimates. If you have a chip and a **WCH-LinkE**, you can measure the numbers yourself with one command, check the result against your chip, use it in your boards and share it.
+The *calibrated* [timing model](/concepts/timing-models) counts cycles from a **table** of numbers. The emulator ships a table for the CH32V003, measured on two chips. If you have a chip and a **WCH-LinkE**, you can measure the numbers yourself with one command, check the result against your chip, use it in your boards and share it.
 
 ## What you need
 
-- a CH32V003, CH32V002, CH32V004, CH32V005, CH32V006 or CH32V007 (any package),
+- a CH32V003 (any package; for the other chips of the family see [Experimental: other chips](/concepts/experimental-chips)),
 - a WCH-LinkE and three wires: **SWIO**, **GND**, **3V3** (nothing else connected to the chip),
 - `minichlink`, the programmer program of [ch32fun](https://github.com/cnlohr/ch32fun),
 - this repository with `pnpm install` done.
@@ -45,7 +45,7 @@ On Windows use `minichlink.exe` from a ch32fun release (or build it), and give t
 ## Measure
 
 ```bash
-pnpm emu calibrate --part CH32V006F8P7 --minichlink ~/ch32fun/minichlink/minichlink --runs 2
+pnpm emu calibrate --part CH32V003F4P6 --minichlink ~/ch32fun/minichlink/minichlink --runs 2
 ```
 
 `--part` is the chip you have; it decides which firmware is loaded and which table is changed. Without `--minichlink` the program is looked for in `PATH`. The command
@@ -75,7 +75,7 @@ The number is passed to `minichlink` as `-l`, shown in the report and written in
 |---|---|
 | `--programmer <serial>` | which WCH-LinkE to use |
 | `--runs N` | measure `N` times and merge the runs |
-| `--stages 1,2,3,4` | the CH32V003 has four firmware images (instructions and memory, interrupts, DMA, further timing cases); the CH32V00x has the first. The calibration measures timing only |
+| `--stages 1,2,3,4` | the CH32V003 has four firmware images (instructions and memory, interrupts, DMA, further timing cases). The calibration measures timing only |
 | `--anonymize-uid` | the serial number (UID) of your chip, and that of the programmer given with `--programmer`, are replaced by hashes in every file |
 | `--out <dir>` | where the files go (default `calibration`) |
 | `--timeout 3m` | how long one image may take |
@@ -99,20 +99,20 @@ Every parameter is the **median** over the logs and its `tolerance` is the sprea
 
 ## Use your table
 
-In a [`board.json`](/reference/board-json), per chip (a path is relative to the file; the ids `ch32v003` and `ch32v00x` name the built-in tables):
+In a [`board.json`](/reference/board-json), per chip (a path is relative to the file; the id `ch32v003` names the built-in table):
 
 ```json
-{ "id": "A", "part": "CH32V006F8P7", "timing": { "model": "calibrated", "table": "my-ch32v006.timing.json" } }
+{ "id": "A", "part": "CH32V003F4P6", "timing": { "model": "calibrated", "table": "my-ch32v003.timing.json" } }
 ```
 
 On the command line it replaces the table of every chip with the same core, or of one chip:
 
 ```bash
-pnpm emu run --board board.json --timing-table my-ch32v006.timing.json --until 20ms
+pnpm emu run --board board.json --timing-table my-ch32v003.timing.json --until 20ms
 ```
 
 ```bash
-pnpm emu run --board board.json --timing-table B=my-ch32v006.timing.json --until 20ms
+pnpm emu run --board board.json --timing-table B=my-ch32v003.timing.json --until 20ms
 ```
 
 A table has a `formatVersion`, currently `3`. A table measured before December 2026 (format `1` or `2`) belongs to an older model and is refused with a clear error: measure it again.

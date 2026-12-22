@@ -13,6 +13,8 @@ aside: false
 
 <p class="lesson-summary">{{ $params.summary }}</p>
 
+<UnmeasuredNote :lesson="$params.id" />
+
 <p class="lesson-how">The steps are in the <strong>Lessons</strong> panel in the corner, as in the application. Do a step yourself and the lesson notices; <em>Show me</em> lights up the button or panel a step is about, <em>Do it for me</em> does it.</p>
 
 <LiveEmulator :lesson="$params.id" guided />

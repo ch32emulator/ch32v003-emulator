@@ -6,7 +6,7 @@ Two CH32V003F4P6 boards were measured peripheral by peripheral in December 2026 
 
 **How it was measured:** a probe firmware (in `firmware/probe_*` of the repository) prints the state of the peripheral step by step, with times counted in clock cycles; it ran on **both boards, twice on each**, and the four runs agreed unless a row says otherwise. The captures are in `calibration/<date>/`, the tests that compare the emulator with them line by line in `packages/core/test/*-chip.test.ts`.
 
-**What the emulator does:** unless the *Emulator* column says otherwise, it does **what the chip does**. This holds for the CH32V003. The CH32V002 … CH32V007 have not been measured; where the emulator tells them apart, they keep the earlier model.
+**What the emulator does:** unless the *Emulator* column says otherwise, it does **what the chip does**. This holds for the CH32V003. The CH32V002 … CH32V007 have not been measured; where the emulator tells them apart, they keep the earlier model ([Experimental: other chips](/concepts/experimental-chips)).
 
 The internal records of these points (with the probe line of each) are `docs/QUESTIONS.md` (items Q-029 to Q-038) and the peripheral documents in `docs/` of the repository.
 

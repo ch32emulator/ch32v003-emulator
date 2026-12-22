@@ -54,7 +54,7 @@ A generator is a Node ES module whose default export is `(params) => board`; it 
 
 ## Exit code
 
-`0` all runs passed · `1` at least one failed · `2` an error in the command line, the rules or the board. For every failure there is a directory `run<N>-seed<S>/` with a `board.json` and a `repeat.md`.
+`0` all runs passed · `1` at least one failed · `2` an error in the command line, the rules or the board. A board with a chip that has not been measured on a real chip ([Experimental: other chips](/concepts/experimental-chips)) gives one warning on the error output and changes neither the exit code nor the output. For every failure there is a directory `run<N>-seed<S>/` with a `board.json` and a `repeat.md`.
 
 ## `emu calibrate`
 

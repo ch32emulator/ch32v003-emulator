@@ -12,7 +12,7 @@ The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RA
 
 The line below it belongs to the recording: **Continue back**, the **time slider** and the session file buttons (see [Going back in time](/concepts/checkpoints-and-reverse-debugging)).
 
-**? Lessons** opens the lessons panel. In the application the *theme* menu switches the colours of every window, the documentation included: *system* follows the setting of the operating system, *light* and *dark* keep their colours. On this site the switch in the navigation bar does the same.
+**? Lessons** opens the lessons panel. In the application, **Show unmeasured chips (CH32V00x, experimental)** (off at first) adds the chips that have not been measured on a real chip to the parts menu, with their lesson and example boards ([Experimental: other chips](/concepts/experimental-chips)); a board that has such a chip names it in a line of the bar, whatever the setting. The *theme* menu switches the colours of every window, the documentation included: *system* follows the setting of the operating system, *light* and *dark* keep their colours. On this site the switch in the navigation bar does the same.
 
 ## Board {#board}
 

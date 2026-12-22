@@ -59,6 +59,8 @@ export default defineConfig({
         ],
       },
       { text: 'Lessons', items: [{ text: 'All lessons', link: '/lessons/' }] },
+      // the chips that were not measured on a real chip are on one page (ZADANI.md §1.1, P32 a)
+      { text: 'Experimental', items: [{ text: 'Other chips (not measured)', link: '/concepts/experimental-chips' }] },
     ],
     search: { provider: 'local' },
     outline: { level: [2, 3] },

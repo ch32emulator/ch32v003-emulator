@@ -109,7 +109,7 @@ Wire the boards only on pins your probes need between chips. For the CH32V003 (T
 
 ## Another chip
 
-What carries over: the method, `emu calibrate` (the CH32V002 … CH32V007 have a first calibration image), the structure of the tests and their helpers, and most of the lists of questions, since they ask about the peripheral block, not about the CH32V003.
+What carries over: the method, `emu calibrate` (the CH32V002 … CH32V007, today [experimental](/concepts/experimental-chips), have a first calibration image), the structure of the tests and their helpers, and most of the lists of questions, since they ask about the peripheral block, not about the CH32V003.
 
 What to adapt:
 

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-// The list of the lessons (the same data as the application, desktop `lessons/*/lesson.json`) with links to their pages.
+// The list of the lessons (the same data as the application, desktop `lessons/*/lesson.json`) with links to their pages. As in the application with
+// its default settings, a lesson with a chip that was not measured on a real chip is not listed (ZADANI.md §1.1, P31 a): the site has no setting,
+// so its page is linked from the page "Experimental: other chips" (concepts/experimental-chips.md) and says so at its top (UnmeasuredNote.vue).
 import { withBase } from 'vitepress';
 import { allLessons } from '@desktop/lessons/registry';
+import { boardIsMeasured } from '@desktop/shared/measured';
 
-const lessons = allLessons();
+const lessons = allLessons().filter((l) => boardIsMeasured(l.board));
 </script>
 
 <template>

@@ -119,6 +119,19 @@ describe('the pages of the site', () => {
     expect(rows).toEqual(Array.from({ length: points }, (_, i) => i + 1));
   });
 
+  it('the chips that were not measured are on one page; every other page that names them links to it (ZADANI.md §1.1, P32 a)', () => {
+    const experimental = path.join(docs, 'concepts/experimental-chips.md');
+    expect(pages).toContain(experimental);
+    expect(text(path.join(docs, '.vitepress/config.ts'))).toContain("link: '/concepts/experimental-chips'");
+    // the lesson of the mixed board is not in the list of lessons: this page links it
+    expect(text(experimental)).toContain('(/lessons/06-mixed-board)');
+    const naming = pages.filter((f) => f !== experimental && /CH32V00[24-7]|CH32V00x|\bV2C\b|ch32v00x/.test(text(f)));
+    expect(naming.length).toBeGreaterThan(3);
+    for (const f of naming) expect(text(f), path.relative(docs, f)).toMatch(/\(\/concepts\/experimental-chips\)|href="concepts\/experimental-chips"/);
+    // no page but that one offers lesson 6
+    for (const f of pages) if (f !== experimental) expect(text(f), path.relative(docs, f)).not.toContain('/lessons/06-mixed-board');
+  });
+
   it('no page contains a literal path of this computer or an unfinished marker', () => {
     for (const f of pages) {
       const t = text(f);
