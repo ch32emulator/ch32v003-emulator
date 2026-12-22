@@ -15,6 +15,20 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-040: Ruční ověření U6 (neměřené CH32V00x skryté v aplikaci)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** U6 ([ukoly/U6-skryti-v00x.md](ukoly/U6-skryti-v00x.md), rozhodnutí P30 až P34 a, 2026-12-22) skryl CH32V00x v aplikaci za nastavení, lekci 6 a smíšené desky za totéž nastavení, v nápovědě soustředil CH32V00x na stránku „Experimental: other chips (not measured)“ a na příkazové řádce přidal varování. Automaticky je ověřené: obsah nabídky dílů, lekcí a příkladů s nastavením vypnutým i zapnutým, otevření `docs/boards/mixed-ping.json` s upozorněním (`apps/desktop/test/unmeasured.test.ts`), varování CLI (`apps/cli/test/cli.test.ts`, `calibrate.test.ts`), odkazy nápovědy (`apps/docs/test/pages.test.ts`) a vzhled v prohlížeči (`pnpm --filter @ch32v003/desktop mock`, `?mock`). V Electronu to zatím nikdo neviděl (přepínač je jen v aplikaci).
+- **Postup (`pnpm dev`, větev `skryti-v00x`):**
+  1. Výchozí stav (nastavení ještě nikdy nezapnuté): v horní liště je zaškrtávátko **Show unmeasured chips (CH32V00x, experimental)**, nezaškrtnuté. Nabídka dílu v liště čipu `chip0` má jen `CH32V003F4P6`, `CH32V003F4U6`, `CH32V003A4M6`, `CH32V003J4M6`.
+  2. **? Lessons:** pět lekcí (1 až 5), lekce 6 „A mixed board“ chybí. Záložka **Examples**: chybí `mixed-ping` a `mixed-ping-5v` (desky `j4m6-*` jsou tam, jsou to CH32V003).
+  3. **Open board…** → `docs/boards/mixed-ping.json`: deska se otevře (nastavení stále vypnuté). Pod první řadou horní lišty je oranžový řádek „Chip B: unmeasured chip: behaviour and timing come from the datasheet, not from measurement“. Klik na čip B v panelu Board: v liště čipu je u nabídky dílu oranžový štítek **unmeasured chip** (bublina s celou větou), nabídka má díly CH32V003 a `CH32V006F8P7 (unmeasured)`. U čipu A štítek není.
+  4. Zaškrtnout nastavení: nabídka dílu čipu B nabízí všechny díly, CH32V00x s příponou „(unmeasured)“; v **? Lessons** je lekce 6, v **Examples** `mixed-ping` a `mixed-ping-5v`. Lekce 6 jde spustit jako dřív. Upozornění u čipu B zůstává.
+  5. Zavřít a znovu spustit aplikaci: nastavení zůstalo zaškrtnuté (uložené v `emulator-settings.json`). Odškrtnout: lekce 6 a smíšené desky zmizí ze seznamů; otevřená deska zůstane.
+  6. Nápověda (**?** u panelu nebo nabídka nápovědy): v postranním menu skupina **Experimental → Other chips (not measured)**; stránka **Lessons** vypisuje pět lekcí a na konci odkazuje na experimentální stránku; stránka lekce 6 (odkaz z experimentální stránky) má nahoře žlutý rámeček „Experimental“.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud kroky 1 až 6 sedí.
+- **Blokuje:** sloučení větve `skryti-v00x` do `f10` (koordinační session na pokyn zadavatele).
+
 ### Q-039: Výsledek M16 po U4: potvrdit model časování a seznam zbytku
 - **Stav:** zodpovězená: rozhodnuto 2026-12-20, provedeno ([ukoly/U4-nalezy.md](ukoly/U4-nalezy.md) oddíl 9), výsledek potvrzený 2026-12-20 („Potvrzuji M16.“), tag `m16`
 - **Kontext:** U4 provedl Q1 až Q8 podle rozhodnutí 2026-12-19 ([ukoly/U4-nalezy.md](ukoly/U4-nalezy.md)). Emulátor s tabulkou `ch32v003` 2.0.0 reprodukoval 1600 z 2054 měření závěrečného měření (dřív 1425), zbytek vyjmenovaný v `packages/core/test/vectors/calibration-residuals.json` s důvodem (U4-nalezy oddíl 3). K potvrzení bylo: (1) výsledek a seznam zbytku jako známé odchylky modelu; (2) tři výklady při provedení (U4-nalezy oddíl 2): Q3 „po vstupu“ bez ukládání HPE, `dma.tc.delay` = 5 od přenosu, Q2 jen u skoků, ne u vstupu do přerušení; (3) nesoulad struktury importu `irq.hpe.pop` (flash 8, SRAM 7), tj. návrat z obsluhy v SRAM bez HPE (12 měření); (4) Q2 ve vzoru, který kalibrace nemá (`val.div8.*`, `probe_rcc_b`); (5) Q2 i na jádru V2C (CH32V00x, tabulka odhadů: `i2c_master_slave` s CH32V006 jako slave vracel první bajt 0x80); rychlost asi o 7 % horší (nad mezí 5 %); možnosti (a) potvrdit, (b) jen daty `fetch.sram.enter` 2 → 1, (c) nové rozšíření.

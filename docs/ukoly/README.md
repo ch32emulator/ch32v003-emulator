@@ -18,6 +18,7 @@ Každý soubor `U*.md` je samostatné zadání pro jednoho agenta. Úkoly U1–U
 | [U3](U3-dve-desky.md) | závěrečné měření M16: etapy 1 až 4 na obou deskách, srovnání, analýza Q1 až Q8 (přepsáno a schváleno 2026-12-19, P26 až P29 a); **změřeno 2026-12-19, nálezy a podklady k rozhodnutí v [U3-nalezy.md](U3-nalezy.md)** | obě (propojené, měří se po jedné) | průzkum periferií | M |
 | [U4](U4-model-casovani.md) | změna modelu časování podle Q1 až Q8 (zadavatel 2026-12-19: „podle doporučení“), nová tabulka ze závěrečných protokolů, validační test, výjimky v testech sond, benchmark; **hotovo, potvrzeno 2026-12-20, tag `m16`** | žádné | U3 | L |
 | [U5](U5-metodika-a-rozdily.md) | metodika měření česky ([../METODIKA-MERENI.md](../METODIKA-MERENI.md)) a do nápovědy (`apps/docs/guides/measuring-a-chip.md`), 94 rozporů čipu s dokumentací v nápovědě (`apps/docs/reference/chip-vs-documentation.md`); jen dokumentace, kód emulátoru beze změny; **hotovo 2026-12-22, větev `metodika`, nesloučeno** | žádné | M16 | S |
+| [U6](U6-skryti-v00x.md) | neměřené CH32V00x skryté v aplikaci za nastavením „Show unmeasured chips“ (P30), lekce 6 a smíšené desky jen s ním (P31), v nápovědě jedna stránka „Experimental: other chips (not measured)“ (P32), varování na stderr příkazové řádky (P33); `packages/core` beze změny; **hotovo 2026-12-22, větev `skryti-v00x`, nesloučeno, ruční ověření Q-040** | žádné | U5 | S |
 
 U2A a U2B mohou běžet **současně**: každý má svou desku a svůj pracovní strom. U1 musí být hotový dřív, U3 až po obou.
 
