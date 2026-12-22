@@ -14,8 +14,9 @@ const SERIES = [
   // without a programmer the firmware waits for the debug host (Q-006): it must neither fault nor stop
   { board: 'ci-debugprintfdemo.json', seeds: '1..20', until: '20ms', expect: ['nofault', 'nohalt'] },
   { board: 'ci-uartdemo.json', seeds: '1..20', until: '250ms', expect: ['uart:chip0:PD5:115200:Count: 1', 'nofault', 'nohalt'] },
-  // the printf of the example waits for the debug host until its timeout, the interrupt counts after that
-  { board: 'ci-systick_irq.json', seeds: '1..20', until: '1500ms', expect: ['var:chip0.systick_millis>=50', 'nofault', 'nohalt'], stopWhenMet: true },
+  // the printf of the example waits for the debug host until its timeout, the interrupt counts after that. Without a programmer DMDATA0 reads a random
+  // word (docs/PROGRAMATOR.md): with the bits 7:6 = 10 (seeds 7, 13, 15) every character waits the whole timeout, as on the chip: several seconds
+  { board: 'ci-systick_irq.json', seeds: '1..20', until: '10s', expect: ['var:chip0.systick_millis>=50', 'nofault', 'nohalt'], stopWhenMet: true },
   { board: 'uart-ping.json', seeds: '1..100', until: '12ms', expect: ['var:A.g_ok==5', 'var:A.g_err==0', 'nofault', 'nohalt'] },
 ];
 
