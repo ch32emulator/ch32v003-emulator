@@ -43,6 +43,20 @@ export const sourceText = {
   seeDisasm: 'The Disassembly panel shows its instructions; Step out returns to your code.',
 };
 
+/** Texts of the Registers panel (the groups: lib/registerGroups.ts). */
+export const registerText = {
+  title: 'Registers',
+  hint: '(highlighted: changed since the last stop)',
+  csr: 'CSR',
+  groups: {
+    flow: { title: 'Program flow', hint: 'pc: the next instruction; ra: where the current function returns to; sp: top of the stack' },
+    saved: { title: 'Saved', hint: 'Keep their value across a call: a function that uses them restores them before it returns. s0 may be the frame pointer.' },
+    fixed: { title: 'Fixed', hint: 'gp: set once at the start, points to the global data; tp: not used by ch32fun; zero: always 0' },
+    arguments: { title: 'Arguments, results', hint: 'The arguments of a call, in order; the result comes back in a0 (and a1). A call may change all of them.' },
+    temporaries: { title: 'Temporaries', hint: 'Scratch values: a call may change them.' },
+  },
+} as const;
+
 /** Texts of the top bar. */
 export const barText = {
   helpLabel: 'the top bar',
