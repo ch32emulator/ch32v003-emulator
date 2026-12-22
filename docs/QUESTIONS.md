@@ -17,6 +17,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ### Q-041: Ruční ověření projektů pro VS Code a skupin registrů
 - **Stav:** čeká na ruční ověření zadavatelem
+- **Průběh:** kroky 1 až 4 zadavatel ověřil 2026-12-22. V kroku 5 F5 emulátor nespustilo (`Connection timed out`): VS Code samo vybralo jednotlivé připojení „chip A“, které emulátor nespouští. Opraveno: výchozí je „Both chips: Cortex-Debug“ a jednotlivá připojení se nenabízejí; zbývá zopakovat krok 5 a projít 6 a 7.
 - **Kontext:** `examples/vscode` a nový panel registrů (větev `vscode-priklady`). Automaticky je ověřené ladění v projektech `blink`, `develop` a `two-chips` ve skutečném VS Code na Ubuntu ([GDB.md](GDB.md), „Hotové projekty“) a `pio debug` nad `platformio`. Neověřené je F5 v PlatformIO IDE a všechno na Windows.
 - **Postup:**
   1. Zavřít běžící emulátor. Ve VS Code *Open Folder…* → `examples/vscode/develop`, F5. Na Ubuntu může terminál ohlásit sandbox: pak v `.vscode/settings.json` nastavit `"emulator.noSandbox": true` a F5 znovu. Otevře se emulátor s tlačítkem a zelenou LED, VS Code stojí na `main()`.

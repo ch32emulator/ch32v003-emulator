@@ -17,15 +17,27 @@ Complete projects with a ready `.vscode` folder. Open the folder of **one projec
 
 The emulator stays open when you stop debugging: the program runs on in its window. After a change press F5 again. (The *Restart* button of the debugger only resets the chip, it does not build.) To go on with another project close the window of the emulator first.
 
+### Run in the emulator and Continue in VS Code
+
+While VS Code debugs, it decides when the program runs: use **Continue** and **Pause** there. **Run** in the emulator does nothing then; the line below the buttons says *stopped, waiting for GDB session of chip0*.
+
+| | runs the program | stops it |
+|---|---|---|
+| VS Code is debugging | Continue in VS Code | Pause in VS Code or in the emulator |
+| VS Code is not debugging | Run in the emulator | Pause in the emulator |
+
+When you stop debugging, the program runs on by itself and the buttons of the emulator work again.
+
 ## Ways to debug
 
-Choose one in *Run and Debug* (Ctrl+Shift+D); F5 then uses it until you choose another. Each needs its extension; VS Code offers to install them when you open the project.
+In `two-chips` the names start with *Both chips* instead of *Emulator*. Choose one in *Run and Debug* (Ctrl+Shift+D); F5 then uses it until you choose another. Each needs its extension; VS Code offers to install them when you open the project.
 
 | Configuration | Extension | Notes |
 |---|---|---|
 | Emulator: Cortex-Debug | `marus25.cortex-debug` | The default. Shows the global variables too. |
 | Emulator: Native Debug | `webfreak.debug` | Has the buttons **Step Back** and **Reverse Continue**. With two chips it may report "Selected thread is running" at the start; that does no harm. |
 | Emulator: C/C++ (cppdbg) | `ms-vscode.cpptools` | You have it already if you use the C/C++ extension of Microsoft. |
+| Only chip A / Only chip B | `marus25.cortex-debug` | In `two-chips`: debug one chip, the other just runs. |
 | Emulator: join the running program | `marus25.cortex-debug` | Stops the program where it is: no build, no reset. The emulator has to be running. |
 | PIO Debug | `platformio.platformio-ide` | Only in `platformio`, see below. |
 

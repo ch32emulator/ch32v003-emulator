@@ -17,6 +17,8 @@ The folder `examples/vscode` of the repository has complete projects with their 
 
 *Run and Debug* offers Cortex-Debug, Native Debug, the C/C++ extension of Microsoft, and joining a program that already runs. What to install and how to copy a project elsewhere is in `examples/vscode/README.md`.
 
+While VS Code debugs, start the program with **Continue** in VS Code: **Run** in the emulator does nothing until the debugging ends (the line below the buttons says *waiting for GDB session*). **Pause** works from both sides. When you stop debugging, the program runs on and **Run** works again.
+
 The rest of this page is for a project you set up yourself.
 
 ## F5: build, load, debug
