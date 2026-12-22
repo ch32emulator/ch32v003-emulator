@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "emulator",
+      "detail": "Start the emulator with board.json (once, before F5; the project has to be built)",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "${config:emulator.root}/scripts/emulator.mjs",
+        "--board",
+        "board.json",
+        "--no-sandbox=${config:emulator.noSandbox}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

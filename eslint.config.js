@@ -116,7 +116,7 @@ export default tseslint.config(
   {
     files: [
       '*.{js,mjs,ts}',
-      'scripts/**/*.{js,mjs,ts}',
+      'scripts/**/*.{js,mjs,ts,mts}',
       'packages/*/test/**/*.ts',
       'packages/*/*.config.ts',
       'packages/gdb/src/**/*.ts',

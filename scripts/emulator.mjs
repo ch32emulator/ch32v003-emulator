@@ -1,0 +1,151 @@
+// Makes the emulator ready for a debugger: the task that runs before F5 in the projects of examples/vscode.
+//
+//   node scripts/emulator.mjs --board <board.json> [--no-sandbox=true]
+//
+// 1. The emulator does not run (nothing listens on the GDB port of the first chip): start the application with the board, wait for the port.
+//    It is a process of its own: it stays open when the task ends and when the debugging ends.
+// 2. It runs: load the firmware the board file names into its chips again (`monitor elf`, docs/GDB.md), so that the chip and the window have the new
+//    build. The path goes to the emulator from here and not from launch.json: Cortex-Debug sends commands to GDB without escaping `\`, which breaks a
+//    Windows path.
+import { spawn } from 'node:child_process';
+import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const HOST = '127.0.0.1';
+const DEFAULT_PORT = 3333; // + index of the chip (docs/BOARD-JSON.md)
+const START_TIMEOUT_MS = 120_000;
+const REPLY_TIMEOUT_MS = 10_000;
+
+const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../apps/desktop');
+const say = (text) => console.log(`emulator: ${text}`);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The chips of a board file with their GDB port and the absolute path of their firmware. */
+export function chipsOf(boardFile) {
+  const board = JSON.parse(readFileSync(boardFile, 'utf8'));
+  return board.chips.map((c, i) => ({
+    id: c.id,
+    port: c.gdbPort ?? DEFAULT_PORT + i,
+    firmware: c.firmware === undefined ? null : path.resolve(path.dirname(boardFile), c.firmware),
+  }));
+}
+
+/** Does something listen on the port? Asked by taking the port, not by connecting: a connection stops the chip. */
+function portTaken(port) {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', (e) => (e.code === 'EADDRINUSE' ? resolve(true) : reject(e)));
+    server.listen({ port, host: HOST, exclusive: true }, () => server.close(() => resolve(false)));
+  });
+}
+
+/** One packet of the GDB remote protocol: `$text#checksum`. */
+export function packet(text) {
+  const sum = [...text].reduce((a, ch) => (a + ch.charCodeAt(0)) & 0xff, 0);
+  return `$${text}#${sum.toString(16).padStart(2, '0')}`;
+}
+
+/** Send `monitor <command>` to the GDB server of a chip; resolves with what it printed, rejects when it refuses or does not answer. */
+export function monitor(port, command, timeoutMs = REPLY_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(port, HOST);
+    let received = '';
+    let printed = '';
+    const end = (error) => {
+      clearTimeout(timer);
+      socket.destroy();
+      if (error) reject(error);
+      else resolve(printed.trim());
+    };
+    const timer = setTimeout(() => end(new Error(`port ${port} does not answer like the emulator (another program may be using it)`)), timeoutMs);
+    socket.once('error', end);
+    socket.once('close', () => end(new Error(`port ${port} closed the connection`)));
+    socket.once('connect', () => socket.write(packet(`qRcmd,${Buffer.from(command, 'utf8').toString('hex')}`)));
+    socket.on('data', (data) => {
+      received += data.toString('latin1');
+      for (let m; (m = /\$([^#]*)#[0-9a-f]{2}/i.exec(received)); ) {
+        received = received.slice(m.index + m[0].length);
+        socket.write('+');
+        const body = m[1];
+        if (body === 'OK') return end(null);
+        if (/^E[0-9a-f]{2}$/i.test(body)) return end(new Error(printed.trim() || `the emulator refused: ${command}`));
+        if (body.startsWith('O')) printed += Buffer.from(body.slice(1), 'hex').toString('latin1');
+      }
+    });
+  });
+}
+
+/** Which board this script started the emulator on a port with: loading a firmware into another board would only confuse. */
+const stateFile = (port) => path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.json`);
+
+function startedBoard(port) {
+  try {
+    return JSON.parse(readFileSync(stateFile(port), 'utf8')).board;
+  } catch {
+    return null; // started in another way (`pnpm dev`): nothing is known about its board
+  }
+}
+
+const SANDBOX_HELP = `This Linux does not let Electron use its sandbox. To start the emulator without it set
+  "emulator.noSandbox": true
+in .vscode/settings.json of the project (README.md, "Linux: the sandbox of Electron").`;
+
+async function start(boardFile, port, noSandbox) {
+  const require = createRequire(path.join(desktop, 'package.json'));
+  let cli;
+  try {
+    cli = path.join(path.dirname(require.resolve('electron-vite/package.json')), 'bin', 'electron-vite.js');
+  } catch {
+    throw new Error(`the emulator is not installed: run "pnpm install" in ${path.resolve(desktop, '../..')}`);
+  }
+  const env = { ...process.env, EMU_BOARD: boardFile };
+  delete env.ELECTRON_RUN_AS_NODE; // set by some terminals inside Electron applications; the emulator would not open a window
+  delete env.EMU_ELF;
+  if (noSandbox) env.NO_SANDBOX = '1';
+  const log = path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.log`);
+  const out = openSync(log, 'w');
+  const child = spawn(process.execPath, [cli, 'dev'], { cwd: desktop, env, detached: true, stdio: ['ignore', out, out], windowsHide: true });
+  closeSync(out);
+  let failed = null;
+  child.once('error', (e) => (failed = e.message));
+  child.once('exit', (code) => (failed ??= `it ended with code ${code}`));
+  say(`starting with ${boardFile} (log: ${log})`);
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (!(await portTaken(port))) {
+    if (failed === null && Date.now() > deadline) failed = `port ${port} did not open in ${START_TIMEOUT_MS / 1000} s`;
+    if (failed !== null) {
+      const text = readFileSync(log, 'utf8');
+      throw new Error(`the emulator did not start: ${failed}\n${text.split('\n').slice(-15).join('\n')}${/sandbox/i.test(text) ? `\n${SANDBOX_HELP}` : ''}`);
+    }
+    await sleep(200);
+  }
+  child.unref();
+  writeFileSync(stateFile(port), JSON.stringify({ board: boardFile }));
+  say(`ready, GDB server on ${HOST}:${port}`);
+}
+
+async function main() {
+  const { values } = parseArgs({ options: { board: { type: 'string' }, 'no-sandbox': { type: 'string', default: 'false' } } });
+  if (!values.board) throw new Error('usage: node scripts/emulator.mjs --board <board.json> [--no-sandbox=true]');
+  const boardFile = path.resolve(values.board);
+  const chips = chipsOf(boardFile);
+  for (const c of chips) if (c.firmware !== null && !existsSync(c.firmware)) throw new Error(`the firmware of chip ${c.id} is not built: ${c.firmware}`);
+  const port = chips[0].port;
+  if (!(await portTaken(port))) return start(boardFile, port, values['no-sandbox'] === 'true');
+
+  const other = startedBoard(port);
+  if (other !== null && other !== boardFile) throw new Error(`the emulator is running with another board (${other}). Close its window and press F5 again.`);
+  for (const c of chips) if (c.firmware !== null) say(`chip ${c.id}: ${await monitor(c.port, `elf ${c.firmware}`)}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((e) => {
+    console.error(`emulator: ${e.message}`);
+    process.exitCode = 1;
+  });
+}

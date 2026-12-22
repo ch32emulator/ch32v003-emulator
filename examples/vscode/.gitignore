@@ -1,0 +1,9 @@
+# what `make build` and PlatformIO write
+*.elf
+*.bin
+*.hex
+*.lst
+*.map
+*.o
+ch32fun/generated_*.ld
+.pio/

@@ -1,0 +1,9 @@
+// Types of the functions of emulator.mjs that the tests use.
+export interface ChipOfBoard {
+  readonly id: string;
+  readonly port: number;
+  readonly firmware: string | null;
+}
+export function chipsOf(boardFile: string): ChipOfBoard[];
+export function packet(text: string): string;
+export function monitor(port: number, command: string, timeoutMs?: number): Promise<string>;

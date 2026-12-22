@@ -1,0 +1,82 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "make build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "clean",
+      "type": "shell",
+      "command": "make clean",
+      "problemMatcher": []
+    },
+    {
+      "label": "emulator",
+      "detail": "Start the emulator with board.json, or load the new build into the running one",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "${config:emulator.root}/scripts/emulator.mjs",
+        "--board",
+        "board.json",
+        "--no-sandbox=${config:emulator.noSandbox}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "build and start the emulator",
+      "detail": "What F5 runs before the debugger",
+      "dependsOn": [
+        "build",
+        "emulator"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "GDB in a terminal",
+      "detail": "The same without a debug extension",
+      "type": "process",
+      "command": "gdb-multiarch",
+      "args": [
+        "app.elf",
+        "-ex",
+        "set arch riscv:rv32",
+        "-ex",
+        "target extended-remote localhost:3333",
+        "-ex",
+        "monitor reset halt",
+        "-ex",
+        "tbreak main",
+        "-ex",
+        "continue"
+      ],
+      "windows": {
+        "command": "riscv-none-elf-gdb"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": [
+        "build and start the emulator"
+      ],
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

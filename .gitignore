@@ -6,6 +6,8 @@ coverage/
 .DS_Store
 Thumbs.db
 .vscode/
+# the settings of the example projects are what they are for
+!examples/vscode/*/.vscode/
 .idea/
 *.log
 !calibration/**/*.log

@@ -1,0 +1,8 @@
+{
+  "formatVersion": 2,
+  "name": "VS Code example: an LED on PD6",
+  "profile": "dev",
+  "chips": [{ "id": "chip0", "part": "CH32V003F4P6", "firmware": "blink.elf" }],
+  "components": [{ "id": "led", "type": "led", "color": "orange" }],
+  "nets": [{ "id": "LED", "pins": ["chip0.PD6", "led.a"] }]
+}

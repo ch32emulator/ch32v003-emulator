@@ -1,0 +1,193 @@
+// Choose one of "Both chips: …" in "Run and Debug" and press F5: two debug sessions, one per chip. The other entries connect to one chip of a running emulator.
+{
+  "version": "0.2.0",
+  "compounds": [
+    {
+      "name": "Both chips: Cortex-Debug",
+      "configurations": [
+        "chip A: Cortex-Debug",
+        "chip B: Cortex-Debug"
+      ],
+      "preLaunchTask": "build and start the emulator",
+      "stopAll": true
+    },
+    {
+      "name": "Both chips: Native Debug",
+      "configurations": [
+        "chip A: Native Debug",
+        "chip B: Native Debug"
+      ],
+      "preLaunchTask": "build and start the emulator",
+      "stopAll": true
+    },
+    {
+      "name": "Both chips: C/C++ (cppdbg)",
+      "configurations": [
+        "chip A: C/C++ (cppdbg)",
+        "chip B: C/C++ (cppdbg)"
+      ],
+      "preLaunchTask": "build and start the emulator",
+      "stopAll": true
+    }
+  ],
+  "configurations": [
+    {
+      "name": "chip A: Cortex-Debug",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "external",
+      "gdbTarget": "localhost:3333",
+      "gdbPath": "gdb-multiarch",
+      "objdumpPath": "riscv64-unknown-elf-objdump",
+      "executable": "${workspaceFolder}/a.elf",
+      "cwd": "${workspaceFolder}",
+      "runToEntryPoint": "main",
+      "overrideLaunchCommands": [
+        "set mem inaccessible-by-default off",
+        "set arch riscv:rv32",
+        "monitor reset halt"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset halt"
+      ],
+      "windows": {
+        "gdbPath": "riscv-none-elf-gdb",
+        "objdumpPath": "riscv-none-elf-objdump"
+      }
+    },
+    {
+      "name": "chip B: Cortex-Debug",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "external",
+      "gdbTarget": "localhost:3334",
+      "gdbPath": "gdb-multiarch",
+      "objdumpPath": "riscv64-unknown-elf-objdump",
+      "executable": "${workspaceFolder}/b.elf",
+      "cwd": "${workspaceFolder}",
+      "runToEntryPoint": "main",
+      "overrideLaunchCommands": [
+        "set mem inaccessible-by-default off",
+        "set arch riscv:rv32",
+        "monitor reset halt"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset halt"
+      ],
+      "windows": {
+        "gdbPath": "riscv-none-elf-gdb",
+        "objdumpPath": "riscv-none-elf-objdump"
+      }
+    },
+    {
+      "name": "chip A: Native Debug",
+      "type": "gdb",
+      "request": "attach",
+      "executable": "${workspaceFolder}/a.elf",
+      "target": "localhost:3333",
+      "remote": true,
+      "stopAtConnect": false,
+      "gdbpath": "gdb-multiarch",
+      "cwd": "${workspaceFolder}",
+      "autorun": [
+        "set arch riscv:rv32",
+        "monitor reset halt",
+        "maintenance flush register-cache",
+        "tbreak main"
+      ],
+      "windows": {
+        "gdbpath": "riscv-none-elf-gdb"
+      }
+    },
+    {
+      "name": "chip A: C/C++ (cppdbg)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/a.elf",
+      "cwd": "${workspaceFolder}",
+      "MIMode": "gdb",
+      "miDebuggerPath": "gdb-multiarch",
+      "miDebuggerServerAddress": "localhost:3333",
+      "stopAtEntry": false,
+      "unknownBreakpointHandling": "stop",
+      "setupCommands": [
+        {
+          "text": "set arch riscv:rv32"
+        },
+        {
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ],
+      "postRemoteConnectCommands": [
+        {
+          "text": "monitor reset halt"
+        },
+        {
+          "text": "maintenance flush register-cache"
+        },
+        {
+          "text": "tbreak main"
+        }
+      ],
+      "windows": {
+        "miDebuggerPath": "riscv-none-elf-gdb.exe"
+      }
+    },
+    {
+      "name": "chip B: Native Debug",
+      "type": "gdb",
+      "request": "attach",
+      "executable": "${workspaceFolder}/b.elf",
+      "target": "localhost:3334",
+      "remote": true,
+      "stopAtConnect": false,
+      "gdbpath": "gdb-multiarch",
+      "cwd": "${workspaceFolder}",
+      "autorun": [
+        "set arch riscv:rv32",
+        "monitor reset halt",
+        "maintenance flush register-cache",
+        "tbreak main"
+      ],
+      "windows": {
+        "gdbpath": "riscv-none-elf-gdb"
+      }
+    },
+    {
+      "name": "chip B: C/C++ (cppdbg)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/b.elf",
+      "cwd": "${workspaceFolder}",
+      "MIMode": "gdb",
+      "miDebuggerPath": "gdb-multiarch",
+      "miDebuggerServerAddress": "localhost:3334",
+      "stopAtEntry": false,
+      "unknownBreakpointHandling": "stop",
+      "setupCommands": [
+        {
+          "text": "set arch riscv:rv32"
+        },
+        {
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ],
+      "postRemoteConnectCommands": [
+        {
+          "text": "monitor reset halt"
+        },
+        {
+          "text": "maintenance flush register-cache"
+        },
+        {
+          "text": "tbreak main"
+        }
+      ],
+      "windows": {
+        "miDebuggerPath": "riscv-none-elf-gdb.exe"
+      }
+    }
+  ]
+}

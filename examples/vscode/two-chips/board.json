@@ -1,0 +1,14 @@
+{
+  "formatVersion": 2,
+  "name": "VS Code example: two chips on a UART",
+  "profile": "dev",
+  "chips": [
+    { "id": "A", "part": "CH32V003F4P6", "firmware": "a.elf", "gdbPort": 3333 },
+    { "id": "B", "part": "CH32V003F4P6", "firmware": "b.elf", "gdbPort": 3334 }
+  ],
+  "components": [],
+  "nets": [
+    { "id": "A_TO_B", "pins": ["A.PD5", "B.PD6"] },
+    { "id": "B_TO_A", "pins": ["B.PD5", "A.PD6"] }
+  ]
+}

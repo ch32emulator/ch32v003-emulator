@@ -1,0 +1,8 @@
+{
+  "formatVersion": 2,
+  "name": "VS Code example: the blink project built by PlatformIO",
+  "profile": "dev",
+  "chips": [{ "id": "chip0", "part": "CH32V003F4P6", "firmware": ".pio/build/emulator/firmware.elf" }],
+  "components": [{ "id": "led", "type": "led", "color": "orange" }],
+  "nets": [{ "id": "LED", "pins": ["chip0.PD6", "led.a"] }]
+}

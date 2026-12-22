@@ -1,0 +1,22 @@
+{
+  "version": 4,
+  "configurations": [
+    {
+      "name": "CH32V003",
+      "includePath": [
+        "${workspaceFolder}",
+        "${workspaceFolder}/../ch32fun"
+      ],
+      "defines": [
+        "CH32V003"
+      ],
+      "compilerPath": "riscv64-unknown-elf-gcc",
+      "compilerArgs": [
+        "-march=rv32ec",
+        "-mabi=ilp32e"
+      ],
+      "cStandard": "gnu17",
+      "intelliSenseMode": "linux-gcc-x86"
+    }
+  ]
+}

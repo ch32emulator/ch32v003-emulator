@@ -1,0 +1,110 @@
+// Every way to debug in the emulator: choose one in "Run and Debug", F5 starts it. README.md of the examples compares them.
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Emulator: Cortex-Debug",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "external",
+      "gdbTarget": "localhost:3333",
+      "gdbPath": "gdb-multiarch",
+      "objdumpPath": "riscv64-unknown-elf-objdump",
+      "executable": "${workspaceFolder}/app.elf",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "build and start the emulator",
+      "runToEntryPoint": "main",
+      "overrideLaunchCommands": [
+        "set mem inaccessible-by-default off",
+        "set arch riscv:rv32",
+        "monitor reset halt"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset halt"
+      ],
+      "windows": {
+        "gdbPath": "riscv-none-elf-gdb",
+        "objdumpPath": "riscv-none-elf-objdump"
+      }
+    },
+    {
+      "name": "Emulator: Native Debug (has Step Back)",
+      "type": "gdb",
+      "request": "attach",
+      "executable": "${workspaceFolder}/app.elf",
+      "target": "localhost:3333",
+      "remote": true,
+      "stopAtConnect": false,
+      "gdbpath": "gdb-multiarch",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "build and start the emulator",
+      "autorun": [
+        "set arch riscv:rv32",
+        "monitor reset halt",
+        "maintenance flush register-cache",
+        "tbreak main"
+      ],
+      "windows": {
+        "gdbpath": "riscv-none-elf-gdb"
+      }
+    },
+    {
+      "name": "Emulator: C/C++ (cppdbg)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/app.elf",
+      "cwd": "${workspaceFolder}",
+      "MIMode": "gdb",
+      "miDebuggerPath": "gdb-multiarch",
+      "miDebuggerServerAddress": "localhost:3333",
+      "stopAtEntry": false,
+      "unknownBreakpointHandling": "stop",
+      "preLaunchTask": "build and start the emulator",
+      "setupCommands": [
+        {
+          "text": "set arch riscv:rv32"
+        },
+        {
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ],
+      "postRemoteConnectCommands": [
+        {
+          "text": "monitor reset halt"
+        },
+        {
+          "text": "maintenance flush register-cache"
+        },
+        {
+          "text": "tbreak main"
+        }
+      ],
+      "windows": {
+        "miDebuggerPath": "riscv-none-elf-gdb.exe"
+      }
+    },
+    {
+      "name": "Emulator: join the running program (Cortex-Debug)",
+      "type": "cortex-debug",
+      "request": "attach",
+      "servertype": "external",
+      "gdbTarget": "localhost:3333",
+      "gdbPath": "gdb-multiarch",
+      "objdumpPath": "riscv64-unknown-elf-objdump",
+      "executable": "${workspaceFolder}/app.elf",
+      "cwd": "${workspaceFolder}",
+      "overrideAttachCommands": [
+        "set mem inaccessible-by-default off",
+        "set arch riscv:rv32"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset halt"
+      ],
+      "windows": {
+        "gdbPath": "riscv-none-elf-gdb",
+        "objdumpPath": "riscv-none-elf-objdump"
+      }
+    }
+  ]
+}

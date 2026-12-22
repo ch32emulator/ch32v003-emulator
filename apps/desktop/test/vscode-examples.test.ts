@@ -1,0 +1,112 @@
+// The projects of examples/vscode: the settings of VS Code, the board file and the build name the same files and ports, the copy of ch32fun is the
+// one of the commit, and the script that runs before F5 (scripts/emulator.mjs) talks to the real GDB server.
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Board, parseBoardJson } from '@ch32v003/core';
+import { afterEach, describe, expect, it } from 'vitest';
+import { chipsOf, monitor, packet } from '../../../scripts/emulator.mjs';
+import { BoardController } from '../src/utility/controller';
+import { GdbServers } from '../src/utility/gdbServers';
+import { fakeEnv } from './fakeEnv';
+import { repoRoot } from './lessonHarness';
+
+const root = path.join(repoRoot, 'examples/vscode');
+const projects = ['blink', 'develop', 'two-chips'];
+
+interface Configuration { name: string; type: string; preLaunchTask?: string; executable?: string; program?: string; gdbTarget?: string; target?: string; miDebuggerServerAddress?: string }
+interface Launch { configurations: Configuration[]; compounds?: Array<{ name: string; configurations: string[]; preLaunchTask?: string }> }
+interface Tasks { tasks: Array<{ label: string; dependsOn?: string[] }> }
+
+/** The files of .vscode are JSON with comments on lines of their own. */
+const read = <T>(project: string, file: string): T => JSON.parse(readFileSync(path.join(root, project, '.vscode', file), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as T;
+const board = (project: string): string => path.join(root, project, 'board.json');
+
+for (const project of projects) {
+  describe(`examples/vscode/${project}`, () => {
+    const launch = read<Launch>(project, 'launch.json');
+    const labels = read<Tasks>(project, 'tasks.json').tasks.map((t) => t.label);
+
+    it('the board opens, in the current format', () => {
+      const text = readFileSync(board(project), 'utf8');
+      expect(parseBoardJson(text).chips.length).toBeGreaterThan(0);
+      expect((JSON.parse(text) as { formatVersion: number }).formatVersion).toBe(2);
+    });
+
+    it('offers Cortex-Debug, Native Debug and C/C++', () => {
+      expect([...new Set(launch.configurations.map((c) => c.type))].sort()).toEqual(['cortex-debug', 'cppdbg', 'gdb']);
+    });
+
+    it('every configuration debugs the firmware of the chip behind its port', () => {
+      const chips = chipsOf(board(project));
+      for (const c of launch.configurations) {
+        const port = Number((c.gdbTarget ?? c.target ?? c.miDebuggerServerAddress)!.split(':')[1]);
+        const chip = chips.find((x) => x.port === port);
+        expect((c.executable ?? c.program)!.replace('${workspaceFolder}', path.join(root, project)), c.name).toBe(chip?.firmware?.split(path.sep).join('/'));
+      }
+    });
+
+    it('the tasks and configurations that are named exist', () => {
+      const names = launch.configurations.map((c) => c.name);
+      for (const t of read<Tasks>(project, 'tasks.json').tasks) for (const d of t.dependsOn ?? []) expect(labels).toContain(d);
+      for (const c of [...launch.configurations, ...(launch.compounds ?? [])]) if (c.preLaunchTask !== undefined) expect(labels).toContain(c.preLaunchTask);
+      for (const c of launch.compounds ?? []) for (const n of c.configurations) expect(names).toContain(n);
+    });
+
+    it('no path of the computer goes through a command of GDB (Cortex-Debug does not escape the `\\` of Windows)', () => {
+      expect(readFileSync(path.join(root, project, '.vscode/launch.json'), 'utf8')).not.toMatch(/monitor elf/);
+    });
+  });
+}
+
+describe('examples/vscode', () => {
+  it('the PlatformIO project has the program of blink', () => {
+    expect(readFileSync(path.join(root, 'platformio/src/main.c'), 'utf8')).toBe(readFileSync(path.join(root, 'blink/blink.c'), 'utf8'));
+    expect(chipsOf(board('platformio'))[0]!.firmware).toBe(path.join(root, 'platformio/.pio/build/emulator/firmware.elf'));
+  });
+
+  const deps = path.join(repoRoot, 'firmware/.deps/ch32fun');
+  it.skipIf(!existsSync(deps))('ch32fun is the copy of the commit', () => {
+    for (const f of readdirSync(path.join(root, 'ch32fun')).filter((n) => n !== 'README.md' && !n.startsWith('generated_'))) {
+      const original = path.join(deps, f === 'LICENSE' ? f : `ch32fun/${f}`);
+      expect(readFileSync(path.join(root, 'ch32fun', f), 'utf8'), f).toBe(readFileSync(original, 'utf8'));
+    }
+  });
+});
+
+describe('scripts/emulator.mjs', () => {
+  let cleanup: Array<() => Promise<unknown> | void> = [];
+  afterEach(async () => {
+    for (const f of cleanup.reverse()) await f();
+    cleanup = [];
+  });
+
+  it('builds packets of the GDB remote protocol', () => {
+    expect(packet('OK')).toBe('$OK#9a');
+  });
+
+  it('loads a firmware into a chip of a running emulator, also from a path with spaces and accents', async () => {
+    const b = new Board({ chips: [{ chipId: 'chip0', timing: { model: 'instruction' } }] });
+    const c = new BoardController(b, fakeEnv(5, b).env, () => {});
+    const gdb = new GdbServers();
+    expect(await gdb.start(c, new Map([['chip0', 0]]))).toBeNull();
+    cleanup.push(() => gdb.stop());
+    const port = gdb.running[0]!.port;
+    const dir = mkdtempSync(path.join(tmpdir(), 'příklad s mezerou '));
+    cleanup.push(() => rmSync(dir, { recursive: true }));
+    const elf = path.join(dir, 'blink.elf');
+    copyFileSync(path.join(repoRoot, 'firmware/prebuilt/blink.elf'), elf);
+    expect(await monitor(port, `elf ${elf}`)).toMatch(/loaded blink\.elf/);
+    expect(c.chipInfo('chip0').firmware).toBe('blink.elf');
+    await expect(monitor(port, `elf ${elf}.missing`)).rejects.toThrow(/missing/);
+  });
+
+  it('says so when another program has the port', async () => {
+    const silent = createServer((s) => void s.resume());
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    cleanup.push(() => new Promise((resolve) => silent.close(resolve)));
+    await expect(monitor((silent.address() as AddressInfo).port, 'help', 200)).rejects.toThrow(/another program/);
+  });
+});
