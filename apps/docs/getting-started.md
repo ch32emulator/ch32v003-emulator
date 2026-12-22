@@ -74,3 +74,5 @@ To debug from VS Code, connect to the GDB server the emulator starts for every c
 - [The board and its nets](/concepts/board-and-nets): how chips, components and wires fit together.
 - [Board time and cuts](/concepts/board-time-and-cuts): why a breakpoint on one chip can stop all of them at the same instant.
 - [Series of runs](/guides/emu-run-and-sweep): run a board hundreds of times with different seeds from the command line, for tests.
+- [Where the CH32V003 differs from its documentation](/reference/chip-vs-documentation): 94 points where the real chip contradicts its manuals or does what they do not mention; the emulator does what the chip does.
+- [Measuring a chip](/guides/measuring-a-chip): how the chip was measured and carried into the emulator, for whoever measures the next one.

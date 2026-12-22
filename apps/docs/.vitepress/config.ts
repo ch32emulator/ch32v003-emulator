@@ -44,6 +44,7 @@ export default defineConfig({
           { text: 'PlatformIO', link: '/guides/platformio' },
           { text: 'Series of runs: emu run and emu sweep', link: '/guides/emu-run-and-sweep' },
           { text: 'Calibrating the timing with your chip', link: '/guides/calibration' },
+          { text: 'Measuring a chip', link: '/guides/measuring-a-chip' },
         ],
       },
       {
@@ -54,6 +55,7 @@ export default defineConfig({
           { text: 'The window and its panels', link: '/reference/panels' },
           { text: 'GDB and monitor commands', link: '/reference/monitor-commands' },
           { text: 'Lesson format', link: '/reference/lesson-format' },
+          { text: 'Chip vs. documentation', link: '/reference/chip-vs-documentation' },
         ],
       },
       { text: 'Lessons', items: [{ text: 'All lessons', link: '/lessons/' }] },

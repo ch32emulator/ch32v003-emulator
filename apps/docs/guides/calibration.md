@@ -122,3 +122,5 @@ The chip panel of the application shows which table a chip uses and where it com
 ## Share it
 
 A table and its log are plain text files. They hold the timing numbers, the version of the firmware, the UID of the chip and, with `--programmer`, the serial number of the programmer in the log (hashes of both with `--anonymize-uid`), nothing about your computer. Nothing is sent anywhere by the command: send the files yourself if you want others to have them.
+
+The calibration measures timing only. How the behaviour of the peripherals was measured on the CH32V003, and how to do the same for another chip: [Measuring a chip](/guides/measuring-a-chip).
