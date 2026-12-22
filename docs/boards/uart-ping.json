@@ -1,10 +1,10 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "two chips: A sends bytes over USART1, B answers with the echo (firmware/multi/uart_ping)",
   "profile": "standalone",
   "chips": [
-    { "id": "A", "firmware": "../../firmware/prebuilt/uart_ping_a.elf" },
-    { "id": "B", "firmware": "../../firmware/prebuilt/uart_ping_b.elf" }
+    { "id": "A", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/uart_ping_a.elf" },
+    { "id": "B", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/uart_ping_b.elf" }
   ],
   "nets": [
     { "id": "AB", "pins": ["A.PD5", "B.PD6"] },

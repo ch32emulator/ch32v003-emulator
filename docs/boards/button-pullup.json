@@ -1,7 +1,7 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "button with a pull-up on PD3",
-  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/button_input.elf" }],
+  "chips": [{ "id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/button_input.elf" }],
   "components": [
     { "id": "pu", "type": "pullup" },
     { "id": "sw1", "type": "button", "to": "gnd" },

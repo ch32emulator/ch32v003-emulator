@@ -1,10 +1,10 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "examples/debugprintfdemo without a programmer (profile standalone): the firmware waits for the debug host at DebugPrintfBufferFree(), Q-006",
   "profile": "standalone",
   "chips": [
     {
-      "id": "chip0",
+      "id": "chip0", "part": "CH32V003F4P6",
       "firmware": "../../firmware/prebuilt/debugprintfdemo.elf"
     }
   ],

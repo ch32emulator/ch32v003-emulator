@@ -1,7 +1,8 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BOARD_FORMAT_VERSION } from '@ch32v003/core';
 import { loadBoardFile } from '../src/utility/loadBoard';
 
 const boards = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../docs/boards');
@@ -10,6 +11,10 @@ describe('board files of docs/boards', () => {
   for (const file of readdirSync(boards).filter((f) => f.endsWith('.json'))) {
     it(`${file} loads: firmware resolved relative to the file, nets and components built`, () => {
       const l = loadBoardFile(path.join(boards, file));
+      // the examples show the current format: users copy them, and `part` needs version 2 (version 1 stays readable: packages.test.ts of core)
+      const raw = JSON.parse(readFileSync(path.join(boards, file), 'utf8')) as { formatVersion: number; chips: Array<{ part?: string }> };
+      expect(raw.formatVersion).toBe(BOARD_FORMAT_VERSION);
+      expect(raw.chips.every((c) => c.part !== undefined)).toBe(true);
       for (const c of l.spec.chips) expect(l.firmware.get(c.id)).toMatch(/\.elf$/);
       expect(l.board.chips.every((c) => c.elf !== null)).toBe(true);
       expect(l.board.nets.nets.length).toBeGreaterThan(0);

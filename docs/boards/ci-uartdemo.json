@@ -1,10 +1,10 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "examples/uartdemo (profile standalone): \"Count: N\" on USART1 TX (PD5)",
   "profile": "standalone",
   "chips": [
     {
-      "id": "chip0",
+      "id": "chip0", "part": "CH32V003F4P6",
       "firmware": "../../firmware/prebuilt/uartdemo.elf"
     }
   ],

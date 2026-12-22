@@ -1,8 +1,8 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "race_demo: an interrupt of EXTI3 and the main loop race for one variable (firmware/race_demo); fails only for some seeds of profile standalone",
   "profile": "standalone",
-  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/race_demo.elf" }],
+  "chips": [{ "id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/race_demo.elf" }],
   "components": [
     {
       "id": "gen",

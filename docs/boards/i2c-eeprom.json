@@ -1,10 +1,10 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "firmware/i2c_eeprom: EEPROM 24C02 at 0x50 (page write, ACK polling, read back)",
   "profile": "dev",
   "chips": [
     {
-      "id": "chip0",
+      "id": "chip0", "part": "CH32V003F4P6",
       "firmware": "../../firmware/prebuilt/i2c_eeprom.elf"
     }
   ],

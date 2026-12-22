@@ -1,10 +1,10 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "two chips: the complementary PWM of A (examples/tim1_pwm_complementary_outputs) is captured by TIM1 of B (examples/input_capture)",
   "profile": "dev",
   "chips": [
-    { "id": "A", "firmware": "../../firmware/prebuilt/tim1_pwm_complementary_outputs.elf" },
-    { "id": "B", "firmware": "../../firmware/prebuilt/input_capture.elf" }
+    { "id": "A", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/tim1_pwm_complementary_outputs.elf" },
+    { "id": "B", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/input_capture.elf" }
   ],
   "nets": [
     { "id": "PWM", "pins": ["A.PC6", "B.PD2"] },

@@ -1,9 +1,9 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "examples/exti_pin_change_isr: a generator on PD3 raises PC1 after every rising edge",
   "profile": "dev",
   "seed": 0,
-  "chips": [{ "id": "chip0", "firmware": "../../firmware/prebuilt/exti_pin_change_isr.elf", "gdbPort": 3333 }],
+  "chips": [{ "id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/exti_pin_change_isr.elf", "gdbPort": 3333 }],
   "components": [
     { "id": "gen", "type": "generator", "waveform": { "kind": "square", "periodNs": 100000, "duty": 50, "offsetNs": 1000000 } },
     { "id": "led_pc1", "type": "led", "color": "limegreen" }

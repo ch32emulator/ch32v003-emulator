@@ -1,10 +1,10 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "examples/i2c_oled: SSD1306 128×32 on I2C1 (SCL PC2, SDA PC1)",
   "profile": "dev",
   "chips": [
     {
-      "id": "chip0",
+      "id": "chip0", "part": "CH32V003F4P6",
       "firmware": "../../firmware/prebuilt/i2c_oled.elf"
     }
   ],

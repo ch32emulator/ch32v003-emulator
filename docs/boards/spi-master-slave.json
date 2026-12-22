@@ -1,14 +1,14 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "two chips on SPI: firmware/multi/spi_master_slave (master) and examples/spi_slave",
   "profile": "dev",
   "chips": [
     {
-      "id": "master",
+      "id": "master", "part": "CH32V003F4P6",
       "firmware": "../../firmware/prebuilt/spi_master_slave_a.elf"
     },
     {
-      "id": "slave",
+      "id": "slave", "part": "CH32V003F4P6",
       "firmware": "../../firmware/prebuilt/spi_slave.elf"
     }
   ],
