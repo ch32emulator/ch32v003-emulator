@@ -3,7 +3,8 @@ import { computed, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useGuideStore } from '../stores/guide';
 import { inApplication } from '../lib/host';
-import { barText as T } from '../lib/strings';
+import { barText as T, measuredText } from '../lib/strings';
+import { useChipsStore } from '../stores/chips';
 import { useSettingsStore } from '../stores/settings';
 import { parseTheme, THEMES } from '../../../shared/theme';
 import PanelToggle from './PanelToggle.vue';
@@ -11,6 +12,7 @@ import PanelToggle from './PanelToggle.vue';
 const emu = useEmuStore();
 const guide = useGuideStore();
 const settings = useSettingsStore();
+const chips = useChipsStore();
 const boardInput = ref<HTMLInputElement | null>(null);
 
 const sessionInput = ref<HTMLInputElement | null>(null);
@@ -84,7 +86,13 @@ function onBoardFile(e: Event): void {
           <option v-for="t in THEMES" :key="t" :value="t">{{ T.themes[t] }}</option>
         </select>
       </label>
+      <label v-if="windowHasHost" class="badge" data-tour="show-unmeasured" data-testid="show-unmeasured" :title="measuredText.settingTitle">
+        <input type="checkbox" :checked="settings.showUnmeasured" data-testid="show-unmeasured-input" @change="settings.setShowUnmeasured(($event.target as HTMLInputElement).checked)" /> {{ measuredText.setting }}
+      </label>
       <span class="muted">{{ emu.status }}</span>
+    </div>
+    <div v-if="chips.unmeasured.length > 0" class="row">
+      <span class="badge warn" data-tour="unmeasured-board" data-testid="unmeasured-board">{{ measuredText.board(chips.unmeasured) }}</span>
     </div>
     <details v-if="emu.board?.drawn?.length" class="drawn" data-testid="drawn">
       <summary class="muted">values drawn by the variation mode ({{ emu.board.drawn.length }})</summary>

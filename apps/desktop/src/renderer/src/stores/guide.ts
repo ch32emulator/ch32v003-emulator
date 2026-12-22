@@ -8,6 +8,7 @@ import type { Lesson, LessonStep, SolutionAction } from '../../../lessons/format
 import type { LessonAssets } from '../../../lessons/assets';
 import { allExamples, allLessons } from '../../../lessons/registry';
 import type { Example } from '../../../lessons/registry';
+import { boardIsMeasured } from '../../../shared/measured';
 import { useAnalyzerStore } from './analyzer';
 import { useChipsStore } from './chips';
 import { useEmuStore } from './emu';
@@ -54,6 +55,13 @@ export const useGuideStore = defineStore('guide', () => {
       message.value = `The lessons could not be read: ${e instanceof Error ? e.message : String(e)}`;
     }
   }
+
+  /**
+   * The lessons and the examples the panel offers: those on chips measured on a chip, all of them with the setting "Show unmeasured chips"
+   * (ZADANI.md §1.1, P31 a). A lesson that is hidden can still be opened by its id (a page of the documentation does).
+   */
+  const shownLessons = computed(() => (settings.showUnmeasured ? lessons.value : lessons.value.filter((l) => boardIsMeasured(l.board))));
+  const shownExamples = computed(() => (settings.showUnmeasured ? examples.value : examples.value.filter((e) => boardIsMeasured(e.board))));
 
   const lesson = computed(() => lessons.value.find((l) => l.id === lessonId.value) ?? null);
   const step = computed<LessonStep | null>(() => (finished.value ? null : (lesson.value?.steps[stepIndex.value] ?? null)));
@@ -384,7 +392,7 @@ export const useGuideStore = defineStore('guide', () => {
   const progressOf = (id: string): { step: number; done: boolean } | null => settings.lessonProgress[id] ?? null;
 
   return {
-    lessons, examples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
+    lessons, examples, shownLessons, shownExamples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
     init, openLesson, openLessonBoard, openExample, closeLesson, next, back, doIt, showMe, hideHighlight, fastForward, resetProgress, progressOf, anchorName,
   };
 });

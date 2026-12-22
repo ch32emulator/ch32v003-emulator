@@ -81,3 +81,16 @@ export const timingText = {
   invalid: 'timing table not valid',
   title: (origin: string, date: string, part: string | null, fingerprint: string): string => `${origin} (${date}${part ? `, measured on ${part}` : ''}; fingerprint ${fingerprint})`,
 } as const;
+
+/**
+ * Texts about the chips that were not measured on a chip (ZADANI.md §1.1, P30 a; `shared/measured.ts`). The warning is the same as on the command
+ * line (apps/cli `src/measured.ts`).
+ */
+export const measuredText = {
+  setting: 'Show unmeasured chips (CH32V00x, experimental)',
+  settingTitle: 'Offer the CH32V002 … CH32V007 in the parts menu, their lesson and their example boards. Only the CH32V003 was measured on a real chip; a board file with another chip opens either way.',
+  warning: 'unmeasured chip: behaviour and timing come from the datasheet, not from measurement',
+  badge: 'unmeasured chip',
+  board: (chipIds: readonly string[]): string => `${chipIds.length === 1 ? 'Chip' : 'Chips'} ${chipIds.join(', ')}: unmeasured chip: behaviour and timing come from the datasheet, not from measurement`,
+  option: (part: string): string => `${part} (unmeasured)`,
+} as const;

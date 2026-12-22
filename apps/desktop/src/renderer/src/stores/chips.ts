@@ -1,6 +1,7 @@
 import { computed, markRaw, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { LineTable } from '@ch32v003/core';
+import { isMeasuredPart } from '../../../shared/measured';
 import type { ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, NetInfo, PinInfo, WarningInfo } from '@ch32v003/core';
 
 /** Everything the panels of one chip show (ZADANI.md §12). */
@@ -44,6 +45,8 @@ export const useChipsStore = defineStore('chips', () => {
 
   const chipIds = computed(() => views.value.map((v) => v.chipId));
   const current = computed(() => views.value.find((v) => v.chipId === selected.value) ?? views.value[0] ?? null);
+  /** Chips of the board whose part was not measured on a chip (CH32V00x): the window warns, whatever the setting (ZADANI.md §1.1, P30 a). */
+  const unmeasured = computed(() => views.value.filter((v) => v.info !== null && !isMeasuredPart(v.info.part)).map((v) => v.chipId));
 
   function update(chipId: string, f: (v: ChipView) => ChipView): void {
     const i = views.value.findIndex((v) => v.chipId === chipId);
@@ -230,7 +233,7 @@ export const useChipsStore = defineStore('chips', () => {
       .filter((n) => new Set(n.pins.map((p) => p.slice(0, p.indexOf('.')))).size >= 2),
   );
 
-  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, onEvent, clearConsole, flushConsole, setBoardView };
+  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, unmeasured, onEvent, clearConsole, flushConsole, setBoardView };
 });
 
 /**

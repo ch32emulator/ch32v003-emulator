@@ -22,6 +22,11 @@ export const useSettingsStore = defineStore('settings', () => {
   const guideHighlight = ref(true);
   /** Colours of the application (shared/theme.ts); only the application has the switch, the documentation site has its own. */
   const theme = ref<Theme>('system');
+  /**
+   * The parts, the lesson and the example boards of chips that were not measured on a chip (CH32V00x) are offered (ZADANI.md §1.1, P30 a; off by
+   * default). A board file with such a chip opens either way (`shared/measured.ts`).
+   */
+  const showUnmeasured = ref(false);
   const loaded = ref(false);
 
   async function load(): Promise<void> {
@@ -46,11 +51,12 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     if (typeof data['guideHighlight'] === 'boolean') guideHighlight.value = data['guideHighlight'];
     theme.value = parseTheme(data['theme']);
+    showUnmeasured.value = data['showUnmeasured'] === true;
     loaded.value = true;
   }
 
   function persist(): void {
-    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value, theme: theme.value };
+    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value, theme: theme.value, showUnmeasured: showUnmeasured.value };
     try {
       const host = window.emuHost?.settings;
       if (host) host.set(patch);
@@ -92,5 +98,10 @@ export const useSettingsStore = defineStore('settings', () => {
     persist();
   }
 
-  return { theme, setTheme, folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
+  function setShowUnmeasured(on: boolean): void {
+    showUnmeasured.value = on;
+    persist();
+  }
+
+  return { theme, setTheme, showUnmeasured, setShowUnmeasured, folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
 });

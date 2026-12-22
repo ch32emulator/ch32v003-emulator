@@ -74,8 +74,8 @@ const canContinue = (id: string): boolean => {
         <button type="button" :class="guide.view === 'examples' ? '' : 'secondary'" data-testid="guide-tab-examples" data-tour="open-example" @click="guide.view = 'examples'">{{ T.examplesTab }}</button>
       </div>
       <ul v-if="guide.view === 'lessons'" class="list" data-testid="guide-lessons">
-        <li v-if="guide.lessons.length === 0" class="muted">{{ T.noLessons }}</li>
-        <li v-for="l in guide.lessons" :key="l.id" :data-lesson="l.id">
+        <li v-if="guide.shownLessons.length === 0" class="muted">{{ T.noLessons }}</li>
+        <li v-for="l in guide.shownLessons" :key="l.id" :data-lesson="l.id">
           <div class="row">
             <strong class="grow">{{ l.title }}</strong>
             <span v-if="progressText(l.id, l.steps.length)" class="badge" :class="{ running: guide.progressOf(l.id)?.done }">{{ progressText(l.id, l.steps.length) }}</span>
@@ -91,7 +91,7 @@ const canContinue = (id: string): boolean => {
       <template v-else>
         <p class="muted small">{{ T.examplesIntro }}</p>
         <ul class="list" data-testid="guide-examples">
-          <li v-for="ex in guide.examples" :key="ex.id" :data-example="ex.id">
+          <li v-for="ex in guide.shownExamples" :key="ex.id" :data-example="ex.id">
             <div class="row">
               <span class="grow">{{ ex.title }}</span>
               <button type="button" class="secondary" :data-testid="`open-${ex.id}`" @click="guide.openExample(ex)">{{ T.openExample }}</button>

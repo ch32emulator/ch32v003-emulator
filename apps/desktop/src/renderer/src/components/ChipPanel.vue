@@ -3,9 +3,11 @@ import { computed, ref } from 'vue';
 import { partNames } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { useSettingsStore } from '../stores/settings';
+import { isMeasuredPart, offeredParts } from '../../../shared/measured';
 import { chipControl } from '../lib/chipControl';
 import { inApplication } from '../lib/host';
-import { chipBarText, partText, timingText } from '../lib/strings';
+import { chipBarText, measuredText, partText, timingText } from '../lib/strings';
 import ConsolePanel from './ConsolePanel.vue';
 import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
@@ -28,8 +30,18 @@ const atStart = computed(() => {
 });
 /** GDB servers and windows of their own exist only in the application. */
 const app = inApplication();
-/** The parts the emulator knows (every family); a chip can be given another one (the board is built again with the same firmware, M23). */
-const parts = partNames();
+const settings = useSettingsStore();
+/**
+ * The parts a chip can be given (the board is built again with the same firmware, M23): the measured CH32V003 in every package, every family with
+ * the setting "Show unmeasured chips" (ZADANI.md §1.1, P30 a); the part the chip has is always there.
+ */
+const allParts = partNames();
+const parts = computed(() => offeredParts(allParts, settings.showUnmeasured, view.value?.info?.part ?? null).map((p) => ({ name: p, label: isMeasuredPart(p) ? p : measuredText.option(p) })));
+/** The part of the chip was not measured on a chip: a warning beside it, whatever the setting. */
+const unmeasured = computed(() => {
+  const part = view.value?.info?.part;
+  return part !== undefined && !isMeasuredPart(part);
+});
 const onPart = (part: string): void => emu.setPart(props.chipId, part);
 /** Open ELF…: the button is in the bar of the chip that gets the firmware. */
 const elfInput = ref<HTMLInputElement | null>(null);
@@ -70,8 +82,9 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
       <div class="row info">
         <strong>{{ chipId }}</strong>
         <select v-if="view?.info" class="part-select" data-testid="part-select" data-tour="part-select" :value="view.info.part" :disabled="!emu.connected" :title="partText.selectTitle" @change="onPart(($event.target as HTMLSelectElement).value)">
-          <option v-for="p in parts" :key="p" :value="p">{{ p }}</option>
+          <option v-for="p in parts" :key="p.name" :value="p.name">{{ p.label }}</option>
         </select>
+        <span v-if="unmeasured" class="badge warn" data-tour="unmeasured-chip" data-testid="unmeasured-chip" :title="measuredText.warning">{{ measuredText.badge }}</span>
         <span class="badge" :class="st?.state" data-tour="chip-state" data-testid="chip-state">
           {{ st ? st.state + (st.haltReason ? ` (${st.haltReason})` : '') : '–' }}
         </span>
