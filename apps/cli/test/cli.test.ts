@@ -14,6 +14,7 @@ import { executeRun } from '../src/run';
 import type { RunOutcome, RunTask } from '../src/run';
 import { RuleError, parseMetric, parseRule } from '../src/rules';
 import { buildTasks, combinations, runSeries, sampleIndices } from '../src/series';
+import { isMeasuredPart, unmeasuredParts } from '../src/measured';
 import type { SeriesPlan } from '../src/series';
 import { buildCli } from '../scripts/build.mjs';
 
@@ -301,5 +302,33 @@ describe('parts of a board (M23, docs/boards/mixed-ping.gen.mjs)', () => {
     expect(bad.failures.join()).toContain('ERC-005');
     const rows = reportRows([ok, bad]);
     expect(rows[0]!['parts']).toBe('A=CH32V003F4P6 B=CH32V006F8P7');
+  }, 120_000);
+});
+
+describe('unmeasured parts (ZADANI.md §1.1, P33 a)', () => {
+  it('only the CH32V003 is measured; the parts of a board each once, in order', async () => {
+    expect(['CH32V003F4P6', 'CH32V003J4M6'].map(isMeasuredPart)).toEqual([true, true]);
+    expect(['CH32V002F4P6', 'CH32V006F8P7', 'CH32V007E8R6'].map(isMeasuredPart)).toEqual([false, false, false]);
+    const { tasks } = await buildTasks(await plan('mixed-ping.gen.mjs', { params: [['part', ['CH32V003F4P6', 'CH32V006F8P7']]], seeds: [1, 2] }));
+    expect(unmeasuredParts(tasks.map((t) => t.spec))).toEqual(['CH32V006F8P7']);
+    expect(unmeasuredParts((await buildTasks(await plan('uart-ping.json'))).tasks.map((t) => t.spec))).toEqual([]);
+  });
+
+  it('emu run warns once on stderr; stdout, the report and the exit code are those of a board without the warning', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'emu-parts-'));
+    try {
+      const run = (board: string, report: string) =>
+        spawnSync('node', [emuBin, 'run', '--board', path.join(boards, board), '--seeds', '1,2', '--until', '20ms', '--expect', 'var:A.g_ok==5', '--report', path.join(dir, report)], { encoding: 'utf8' });
+      const mixed = run('mixed-ping.json', 'mixed.csv');
+      expect(mixed.status, mixed.stderr + mixed.stdout).toBe(0);
+      expect(mixed.stderr.split('\n').filter((l) => l.includes('unmeasured'))).toEqual(['emu: warning: unmeasured chip (CH32V006F8P7): behaviour and timing come from the datasheet, not from measurement']);
+      expect(mixed.stdout).not.toContain('unmeasured');
+      expect(readFileSync(path.join(dir, 'mixed.csv'), 'utf8')).not.toContain('unmeasured');
+      const measured = run('uart-ping.json', 'measured.csv');
+      expect(measured.status, measured.stderr + measured.stdout).toBe(0);
+      expect(measured.stderr).not.toContain('unmeasured');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 120_000);
 });

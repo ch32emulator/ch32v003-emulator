@@ -10,8 +10,11 @@ import { writeFailure, writeReport } from './report';
 import { RuleError } from './rules';
 import { buildTasks, runSeries } from './series';
 import { loadTimingTables } from './timingTables';
+import { unmeasuredParts, unmeasuredWarning } from './measured';
 
 const out = (s: string): void => void process.stdout.write(s + '\n');
+/** Warnings for people (stderr): the output for machines (stdout, --json, reports) stays as it is. */
+const warn = (s: string): void => void process.stderr.write(s + '\n');
 
 async function calibrate(argv: string[]): Promise<number> {
   const opts = parseCalibrateArgs(argv);
@@ -20,7 +23,7 @@ async function calibrate(argv: string[]): Promise<number> {
     return 0;
   }
   // the prebuilt firmware of the repository, seen from the bundle (apps/cli/dist/emu.mjs)
-  return runCalibrate(opts, { out }, path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../firmware/prebuilt'));
+  return runCalibrate(opts, { out, warn }, path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../firmware/prebuilt'));
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -46,6 +49,9 @@ async function main(argv: string[]): Promise<number> {
     stopWhenMet: opts.stopWhenMet,
   };
   const { tasks, combos } = await buildTasks(plan);
+  // a part that was not measured on a chip (CH32V00x) runs, with one warning (ZADANI.md §1.1, P33 a)
+  const unmeasured = unmeasuredParts(tasks.map((t) => t.spec));
+  if (unmeasured.length > 0) warn(unmeasuredWarning(unmeasured));
   if (!opts.quiet) out(`emu ${opts.command}: ${tasks.length} runs (${combos} combination${combos === 1 ? '' : 's'} × ${opts.seeds.length} seed${opts.seeds.length === 1 ? '' : 's'}), until ${formatDuration(opts.untilNs)}, jobs ${Math.min(opts.jobs, tasks.length)}`);
   const t0 = Date.now();
   const workerFile = new URL('./worker.mjs', import.meta.url);

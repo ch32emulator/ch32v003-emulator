@@ -33,12 +33,13 @@ afterEach(() => {
   for (const k of Object.keys(process.env)) if (k.startsWith('STANDIN_')) delete process.env[k];
 });
 
-async function calibrate(args: string[], env: Record<string, string> = {}): Promise<{ code: number; text: string; dir: string }> {
+async function calibrate(args: string[], env: Record<string, string> = {}): Promise<{ code: number; text: string; dir: string; warnings: string[] }> {
   Object.assign(process.env, env);
   const dir = mkdtempSync(path.join(tmp, 'out-'));
   const lines: string[] = [];
-  const code = await runCalibrate(parseCalibrateArgs([...args, '--out', dir, '--date', '2027-01-02', '--minichlink-script', standin]), { out: (s) => lines.push(s) }, firmwareDir);
-  return { code, text: lines.join('\n'), dir };
+  const warnings: string[] = [];
+  const code = await runCalibrate(parseCalibrateArgs([...args, '--out', dir, '--date', '2027-01-02', '--minichlink-script', standin]), { out: (s) => lines.push(s), warn: (s) => warnings.push(s) }, firmwareDir);
+  return { code, text: lines.join('\n'), dir, warnings };
 }
 
 interface Table {
@@ -60,6 +61,7 @@ describe('emu calibrate with the stand-in for minichlink', () => {
     const r = await calibrate(['--part', 'CH32V003F4P6']);
     expect(r.text).toContain('result: the table is VALID');
     expect(r.code).toBe(0);
+    expect(r.warnings).toEqual([]); // the CH32V003 is measured: no warning (P33 a)
     const log = logIn(r.dir);
     const built = [...stagesOf('CH32V003F4P6')].filter(([, s]) => existsSync(path.join(firmwareDir, s.elf))).map(([n]) => n);
     expect(built.slice(0, 3)).toEqual([1, 2, 3]);
@@ -79,6 +81,9 @@ describe('emu calibrate with the stand-in for minichlink', () => {
     const r = await calibrate(['--part', 'CH32V006F8P7'], { STANDIN_PART: 'CH32V006F8P7' });
     expect(r.text).toContain('result: the table is VALID');
     expect(r.code).toBe(0);
+    // an unmeasured part (P33 a): one warning for people, the report and the exit code stay as they were
+    expect(r.warnings).toEqual(['emu: warning: unmeasured chip (CH32V006F8P7): behaviour and timing come from the datasheet, not from measurement']);
+    expect(r.text).not.toContain('unmeasured');
     const t = tableIn(r.dir);
     expect(t.header).toMatchObject({ core: 'V2C', part: 'CH32V006F8P7', valid: true });
     expect(t.params.find((p) => p.id === 'exec.mul.c32')!.source).toBe('measured');

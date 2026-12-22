@@ -15,11 +15,13 @@ import type { TimingTable } from '@ch32v003/core';
 import { deriveParameters, parseProtocol, proposeTable } from '../../../scripts/lib/calibration.mjs';
 import { UsageError } from './args';
 import { parseDuration } from './duration';
+import { isMeasuredPart, unmeasuredWarning } from './measured';
 
 export const CALIBRATE_USAGE = `emu calibrate --part <part> [options]        measure the timing table of your chip (ZADANI.md §5.11.6, docs/CALIBRATION.md)
 emu calibrate --merge <log> <log> … [options]  combine the logs of several pieces and runs
 
-  --part <part>           the part you have, e.g. CH32V003F4P6, CH32V006F8P7 (decides the calibration firmware and the table)
+  --part <part>           the part you have, e.g. CH32V003F4P6 (decides the calibration firmware and the table); CH32V006F8P7
+                          and the other CH32V00x parts work too, but are unmeasured (their table is an estimate)
   --minichlink <path>     the programmer program (default: minichlink from PATH)
   --programmer <serial>   which WCH-LinkE, by its USB serial number, when more than one is connected (passed to minichlink as -l)
   --runs N                how many times the whole measurement runs (default 1; the logs are merged)
@@ -467,6 +469,8 @@ export function formatReport(part: string, merged: Merged, o: Outcome, files: re
 
 export interface CalibrateIo {
   readonly out: (s: string) => void;
+  /** Warnings for people (stderr); they change neither the report nor the exit code. */
+  readonly warn?: (s: string) => void;
 }
 
 /** The images a measurement runs, in the order of the stages: those of --stages, or all of the part whose firmware exists. */
@@ -529,6 +533,14 @@ export async function runCalibrate(opts: CalibrateOptions, io: CalibrateIo, repo
   const date = opts.date ?? new Date().toISOString().slice(0, 10);
   const firmwareDir = opts.firmwareDir ?? repoFirmwareDir;
   const files: string[] = [];
+  // an unmeasured part (CH32V00x) is calibrated too, with one warning (ZADANI.md §1.1, P33 a)
+  let warned = false;
+  const warnUnmeasured = (part: string): void => {
+    if (warned || isMeasuredPart(part)) return;
+    warned = true;
+    io.warn?.(unmeasuredWarning([part]));
+  };
+  if (opts.part !== null) warnUnmeasured(opts.part);
   try {
     mkdirSync(opts.out, { recursive: true });
     let texts: string[];
@@ -543,6 +555,7 @@ export async function runCalibrate(opts: CalibrateOptions, io: CalibrateIo, repo
     const families = [...new Set(texts.map(family))];
     if (families.length > 1) throw new CalibrateError('the logs are of different families (CH32V003 and CH32V00x): merge them separately');
     const part = opts.part ?? (families[0] === 'V2C' ? 'CH32V006F8P7' : 'CH32V003F4P6');
+    warnUnmeasured(part);
     if (partOf(part).chip.core.name !== families[0]) throw new CalibrateError(`the log is of a core ${families[0]}, the part ${part} has the core ${partOf(part).chip.core.name}`);
     const merged = mergeLogs(texts, defaultTableOf(part));
     const available = stagesOf(part);
