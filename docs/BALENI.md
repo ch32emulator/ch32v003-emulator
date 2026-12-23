@@ -11,6 +11,9 @@ Stav 2026-12-23: hotové ve větvi `baleni`, čeká na ruční ověření (Q-043
 
 ## Zjištění
 
+- **Windows, úloha VS Code nekončila** (2026-12-23, našla zkouška F5 v CI): VS Code čeká, dokud někdo drží konzoli úlohy. Nový proces dědí přístup ke konzoli a Electron v režimu Node ho na rozdíl od skutečného Node.js nezakáže, takže ji držel spuštěný emulátor a ladění se nepřipojilo. Skript proto na Windows spouští aplikaci přes `Start-Process` (`startOnWindows`), který nic nedědí. Mimo VS Code se chyba neprojeví; `ELECTRON_NO_ATTACH_CONSOLE` ani `cmd /c start` nestačí.
+- **Windows, aktualizace:** instalátor smaže celou složku programu i se soubory uživatele (změřeno v CI).
+- Na čistém Ubuntu chtějí projekty i `libnewlib-dev`; v návodu verze 1.0.0 chybí.
 - Sestavená aplikace (`out/`) nepotřebuje žádné `node_modules`; balíček má kolem 100 až 130 MB, skoro všechno je Electron.
 - **`.deb` je pro Ubuntu nejlepší volba:** přidá příkaz do `/usr/bin` a nainstaluje profil AppArmor, takže odpadnou potíže se sandboxem.
 - **AppImage** s výchozím běhovým prostředím chce `libfuse2`, které Ubuntu už neinstaluje. Proto `toolsets.appimage: 1.0.3` (statické, `electron-builder` ho označuje jako beta); s ním se spustí i v terminálu bez profilu AppArmor.

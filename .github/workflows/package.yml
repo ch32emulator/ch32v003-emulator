@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# a newer push replaces a run that has not ended
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   package:
     name: package (${{ matrix.os }})
