@@ -99,13 +99,19 @@ export function monitor(port, command, timeoutMs = REPLY_TIMEOUT_MS) {
 }
 
 /** Which board this script started the emulator on a port with: loading a firmware into another board would only confuse. */
-const stateFile = (port) => path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.json`);
+export const stateFile = (port) => path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.json`);
 
-function startedBoard(port) {
+/**
+ * Null when the emulator that runs was started in another way (`pnpm dev`, the menu of the system): nothing is known about its board. The process has to
+ * live: the file outlives the emulator, and another one may have the port now.
+ */
+export function startedBoard(port) {
   try {
-    return JSON.parse(readFileSync(stateFile(port), 'utf8')).board;
+    const { board, pid } = JSON.parse(readFileSync(stateFile(port), 'utf8'));
+    process.kill(pid, 0); // only asks; throws when there is no such process
+    return board;
   } catch {
-    return null; // started in another way (`pnpm dev`): nothing is known about its board
+    return null;
   }
 }
 
@@ -151,7 +157,7 @@ async function start(boardFile, port, noSandbox) {
     await sleep(200);
   }
   child.unref();
-  writeFileSync(stateFile(port), JSON.stringify({ board: boardFile }));
+  writeFileSync(stateFile(port), JSON.stringify({ board: boardFile, pid: child.pid }));
   say(`ready, GDB server on ${HOST}:${port}`);
 }
 
@@ -162,7 +168,7 @@ async function main() {
     if (problem !== null) throw new Error(problem);
   }
   const { values } = parseArgs({ options: { board: { type: 'string' }, 'no-sandbox': { type: 'string', default: 'false' } } });
-  if (!values.board) throw new Error('usage: node scripts/emulator.mjs --board <board.json> [--no-sandbox=true]');
+  if (!values.board) throw new Error(`usage: ${installed ? 'ch32v003-emulator' : 'node scripts/emulator.mjs'} --board <board.json> [--no-sandbox=true]`);
   const boardFile = path.resolve(values.board);
   const chips = chipsOf(boardFile);
   for (const c of chips) if (c.firmware !== null && !existsSync(c.firmware)) throw new Error(`the firmware of chip ${c.id} is not built: ${c.firmware}`);

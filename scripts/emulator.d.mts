@@ -8,3 +8,5 @@ export function nodeProblem(version: string, range: string, executable: string):
 export function chipsOf(boardFile: string): ChipOfBoard[];
 export function packet(text: string): string;
 export function monitor(port: number, command: string, timeoutMs?: number): Promise<string>;
+export function stateFile(port: number): string;
+export function startedBoard(port: number): string | null;

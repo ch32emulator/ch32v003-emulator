@@ -1,13 +1,14 @@
 // The projects of examples/vscode: the settings of VS Code, the board file and the build name the same files and ports, the copy of ch32fun is the
 // one of the commit, and the script that runs before F5 (scripts/emulator.mjs) talks to the real GDB server.
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Board, parseBoardJson } from '@ch32v003/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { chipsOf, monitor, nodeProblem, packet } from '../../../scripts/emulator.mjs';
+import { chipsOf, monitor, nodeProblem, packet, startedBoard, stateFile } from '../../../scripts/emulator.mjs';
 import { BoardController } from '../src/utility/controller';
 import { GdbServers } from '../src/utility/gdbServers';
 import { fakeEnv } from './fakeEnv';
@@ -145,6 +146,17 @@ describe('scripts/emulator.mjs', () => {
     expect(await monitor(port, `elf ${elf}`)).toMatch(/loaded blink\.elf/);
     expect(c.chipInfo('chip0').firmware).toBe('blink.elf');
     await expect(monitor(port, `elf ${elf}.missing`)).rejects.toThrow(/missing/);
+  });
+
+  it('knows the board of the emulator it started only while that emulator lives', () => {
+    const port = 65_123; // no emulator has it: only the name of the file
+    cleanup.push(() => rmSync(stateFile(port), { force: true }));
+    expect(startedBoard(port)).toBeNull();
+    writeFileSync(stateFile(port), JSON.stringify({ board: '/p/board.json', pid: process.pid }));
+    expect(startedBoard(port)).toBe('/p/board.json');
+    const { pid } = spawnSync(process.execPath, ['--version']);
+    writeFileSync(stateFile(port), JSON.stringify({ board: '/p/board.json', pid }));
+    expect(startedBoard(port)).toBeNull();
   });
 
   it('says so when another program has the port', async () => {
