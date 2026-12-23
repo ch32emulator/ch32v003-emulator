@@ -2,7 +2,7 @@
 
 **Stav: zadavatel 2026-12-22:** „Určitě se chci podělit o postup měření a jak ho zobecnit … udělej, jak navrhuješ, pro mě metodiku měření česky a zároveň do nápovědy“ a „do dokumentace/nápovědy emulátoru taky uveď, na jaké rozdíly mezi čipem a specifikací/dokumentací čipu se přišlo“.
 
-Větev `metodika` (z `f10` na `f975771`), pracovní strom `~/ch32v003-periph`. Do `f10` nesloučovat, nepushovat, netagovat: to dělá koordinační session na pokyn zadavatele. **Kód emulátoru se nemění.** Jen dokumentace a web nápovědy (`apps/docs`, je sdílený aplikací i webem). Desky se neměří a nepoužívají.
+Větev `metodika` (z `f10` na `faced20`), pracovní strom `~/ch32v003-periph`. Do `f10` nesloučovat, nepushovat, netagovat: to dělá koordinační session na pokyn zadavatele. **Kód emulátoru se nemění.** Jen dokumentace a web nápovědy (`apps/docs`, je sdílený aplikací i webem). Desky se neměří a nepoužívají.
 
 ## Proč
 

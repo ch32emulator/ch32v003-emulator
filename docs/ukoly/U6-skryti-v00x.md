@@ -2,7 +2,7 @@
 
 **Stav: schváleno zadavatelem 2026-12-22 („Pro P30 až P34 volím všude (a). Započni práce v nové session.“).** Zápis do zadání: ZADANI.md §1.1, `faze/F10-ch32v00x.md` (M23), `ZMENY.md`.
 
-Větev `skryti-v00x` (z `f10` na `fad9de3`), pracovní strom `~/ch32v003-periph`. Do `f10` nesloučovat, nepushovat, netagovat: to dělá koordinační session na pokyn zadavatele. Desky se nepoužívají.
+Větev `skryti-v00x` (z `f10` na `7ac962a`), pracovní strom `~/ch32v003-periph`. Do `f10` nesloučovat, nepushovat, netagovat: to dělá koordinační session na pokyn zadavatele. Desky se nepoužívají.
 
 ## Proč
 

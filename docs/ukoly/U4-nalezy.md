@@ -92,7 +92,7 @@ Všechny testy sond `*-chip.test.ts` jsem s novým modelem pustil (průzkumy TIM
 
 ## 6. Rychlost
 
-Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: model po U4“ (proti `b4a9e74`, střídavě, nejlepší běh ve dvou kolech):
+Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: model po U4“ (proti `766d4f7`, střídavě, nejlepší běh ve dvou kolech):
 
 | Smyčka / deska | Rozdíl |
 |---|---|
@@ -105,7 +105,7 @@ Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: model po U4“ (p
 
 - Prototypy U3 měřily jen `LATENCY` 0, kde Q2 nic nedělá, a Q1 v podobě, která nečekala na rozpracovaná slova; odhad „kolem −3 %“ proto platil jen pro tu podobu.
 - Co jsem zkoušel: Q1 jako proměnná v každé instrukci (4 až 7 % u všech smyček), jako funkce v místě přístupu (dnešní), jen v osmi případech load/store, mikrooptimalizace `busData` (bez zlepšení); Q2 jako volání metody (13 až 16 % na `LATENCY` 1) a inline (dnešní, 7 %). Levná podoba Q2 z prototypu U3 by ztratila všech 48 měření Q2.
-- **Předloženo zadavateli (Q-039):** (a) přijmout asi 7 % u kódu, kterého se Q1 a Q2 týkají (běžný firmware na 48 MHz z flash), (b) dál optimalizovat, (c) Q2 zjednodušit nebo nechat volitelné (ztráta 48 měření). **Rozhodnuto 2026-12-20: (a)**, „Zpomalení do 10 % mi nevadí, řekl bych že se to dalo očekávat.“ Po oddělení pravidel pro CH32V003 (oddíl 9) je horká smyčka CH32V003 beze změny a CH32V00x má zase rychlost z `b4a9e74`.
+- **Předloženo zadavateli (Q-039):** (a) přijmout asi 7 % u kódu, kterého se Q1 a Q2 týkají (běžný firmware na 48 MHz z flash), (b) dál optimalizovat, (c) Q2 zjednodušit nebo nechat volitelné (ztráta 48 měření). **Rozhodnuto 2026-12-20: (a)**, „Zpomalení do 10 % mi nevadí, řekl bych že se to dalo očekávat.“ Po oddělení pravidel pro CH32V003 (oddíl 9) je horká smyčka CH32V003 beze změny a CH32V00x má zase rychlost z `766d4f7`.
 
 ## 7. Co zadavatel potvrzuje nebo rozhoduje
 
@@ -113,9 +113,9 @@ Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md). Rozhodnuto 2026-12-20 
 
 ## 8. Kontroly
 
-Úplný běh `pnpm test`, `pnpm lint`, `pnpm typecheck` na čistém stromu `794a865` (poslední commit s kódem `8022972`), 2026-12-20: vše zelené (core 105 souborů / 1605 testů, 4 přeskočené, z toho dvě srovnání s předpovědí etap 1 a 2, která se při změřených protokolech nepouštějí; cli 43, docs 12, gdb 61, desktop 237). Výstup: `/home/otik/.config/Claude/side-session-notes/local_2af9823a-63f8-4a81-a614-b87d3e5a3000/m16-periph-u4-checks-8022972.out`.
+Úplný běh `pnpm test`, `pnpm lint`, `pnpm typecheck` na čistém stromu `71f8aba` (poslední commit s kódem `a7147da`), 2026-12-20: vše zelené (core 105 souborů / 1605 testů, 4 přeskočené, z toho dvě srovnání s předpovědí etap 1 a 2, která se při změřených protokolech nepouštějí; cli 43, docs 12, gdb 61, desktop 237). Výstup: `/home/otik/.config/Claude/side-session-notes/local_2af9823a-63f8-4a81-a614-b87d3e5a3000/m16-periph-u4-checks-8022972.out`.
 
-**Po rozhodnutí 2026-12-20:** Úplný běh (`pnpm test`, `pnpm lint`, `pnpm typecheck`) po rozhodnutí 2026-12-20, 2026-12-20, vše zelené: core 105 souborů / 1607 testů (4 přeskočené), cli 43, docs 12, gdb 61, desktop 237. Běžel na `a9d35f1` s jedinou necommitnutou změnou (odvození `fetch.sram.enter` z `ALU.C16`), která pak beze změny vznikla jako `7bda2bc` (poslední commit s kódem; hash diffu ve výstupu). Předchozí běh na `c5d9a91` padl v `apps/cli` `calibrate.test.ts` (odvození z `C1.NONE.IN`, oddíl 9.1). Výstup: `/home/otik/.config/Claude/side-session-notes/local_354190ea-aee3-436f-af90-a5a0e51bd08d/m16-periph-u4b-checks-final.out`.
+**Po rozhodnutí 2026-12-20:** Úplný běh (`pnpm test`, `pnpm lint`, `pnpm typecheck`) po rozhodnutí 2026-12-20, 2026-12-20, vše zelené: core 105 souborů / 1607 testů (4 přeskočené), cli 43, docs 12, gdb 61, desktop 237. Běžel na `69a700f` s jedinou necommitnutou změnou (odvození `fetch.sram.enter` z `ALU.C16`), která pak beze změny vznikla jako `28382f5` (poslední commit s kódem; hash diffu ve výstupu). Předchozí běh na `e6c0f7d` padl v `apps/cli` `calibrate.test.ts` (odvození z `C1.NONE.IN`, oddíl 9.1). Výstup: `/home/otik/.config/Claude/side-session-notes/local_354190ea-aee3-436f-af90-a5a0e51bd08d/m16-periph-u4b-checks-final.out`.
 
 ## 9. Rozhodnutí zadavatele 2026-12-20 a provedení
 
@@ -148,14 +148,14 @@ Zapsáno jako Q-039 v [../QUESTIONS.md](../QUESTIONS.md). Rozhodnuto 2026-12-20 
 ### 9.2 Pravidla U4 jen pro CH32V003
 
 - **Přepínač v popisu čipu:** `core.timingRules` (`packages/core/src/chips/*.chip.json`, typ `CoreTimingRules` v `chips/chip.ts`) se čtyřmi přepínači `busData` (Q1), `redirectWait` (Q2), `handlerFirstWord` (Q3), `trapAsInterrupt` (Q4) a `ref`. CH32V003 má všechny zapnuté, CH32V00x vypnuté. Žádná globální konstanta (ZADANI.md §1.2).
-- **Horká smyčka:** šablona `cpu/dispatch.template.txt` má značky `//@rule:<pravidlo>`, `//@rule:!<pravidlo>`, `//@rule:a|b` a bloky `//@rule-begin:…`; řádek může mít víc značek (`//@cal @rule:busData`). `scripts/gen-dispatch.mjs` předá pravidla jádra do `expand` (`scripts/lib/dispatch.mjs`), čipy se stejným jádrem se musí v pravidlech shodovat. Výsledek: `cpuDispatchCal.ts` (V2A) je stejný jako po U4, `cpuDispatchCalV2C.ts` stejný jako v `b4a9e74` (obojí kromě dvou řádků komentáře v hlavičce).
+- **Horká smyčka:** šablona `cpu/dispatch.template.txt` má značky `//@rule:<pravidlo>`, `//@rule:!<pravidlo>`, `//@rule:a|b` a bloky `//@rule-begin:…`; řádek může mít víc značek (`//@cal @rule:busData`). `scripts/gen-dispatch.mjs` předá pravidla jádra do `expand` (`scripts/lib/dispatch.mjs`), čipy se stejným jádrem se musí v pravidlech shodovat. Výsledek: `cpuDispatchCal.ts` (V2A) je stejný jako po U4, `cpuDispatchCalV2C.ts` stejný jako v `766d4f7` (obojí kromě dvou řádků komentáře v hlavičce).
 - **`Cpu.trap` a `raise`:** Q3 (`handlerFetch`) a Q4 (výjimka jako přerušení) podle `core.timingRules`; bez nich staré J3 (fetch obsluhy od přijetí, obsluha v SRAM s HPE od konce vstupu) a výjimka: `irq.hpe.push` při HPE, pak `ctrl.trap` v `raise`, bez čtení tabulky.
 - **Tabulka `ch32v00x` 1.0.1** (formát 3): hodnoty 0.4.0 z 2026-12-13 (`ctrl.trap` 1, `data.ahb.load` 2, `dma.cpu.stall` 1, `data.sram.load.same` 0, `data.sram.store.same` 1, `data.flash.load.same.l0/l1/l2` 0/1/1, `fetch.sram.enter` 2), `dma.req.delay` a `dma.tc.delay` 0, bez zrušených `exec.ecall.*` (horká smyčka je nikdy nepřičítala).
 - **Import:** pro protokol V2C odvozuje `data.*.same` vzorcem J2 (kód ve stejné paměti minus v jiné) a `fetch.sram.enter` z `EMPTY` jako dřív; test `calibration-v00x.test.ts` (odvozené hodnoty = tabulka) prochází.
-- **Ověřeno:** `vectors/emulator-protocol-v00x.log` je bajtově stejný jako v `b4a9e74`; nový test v `chips.test.ts` (značky pravidel, CH32V003 zapnuté, ostatní vypnuté, čipy se stejným jádrem a jinými pravidly odmítnuté). Stav čipu ani formát relace se nezměnily (pravidla nejsou stav, rozložení stavu je pro obě jádra stejné), verze zůstávají 15 a 19.
+- **Ověřeno:** `vectors/emulator-protocol-v00x.log` je bajtově stejný jako v `766d4f7`; nový test v `chips.test.ts` (značky pravidel, CH32V003 zapnuté, ostatní vypnuté, čipy se stejným jádrem a jinými pravidly odmítnuté). Stav čipu ani formát relace se nezměnily (pravidla nejsou stav, rozložení stavu je pro obě jádra stejné), verze zůstávají 15 a 19.
 - **`mixed-board.test.ts` (CH32V003 master, CH32V006 slave): „slave 10: 00 5a a0 ok“ se nevrátilo**, zůstává „80 5a a0 BAD“. CH32V006 se přitom chová přesně jako před U4 (viz výše). Rozhoduje master CH32V003 se změřeným modelem: se změřeným `data.ahb.load` 1 (do U4 odhad 2) první bajt prohraje závod s obsluhou slave, která čeká ve `wfi`. S hodnotou 2 na CH32V003 vychází „ok“ (vyzkoušeno, s vypnutými pravidly na CH32V003 dál „BAD“); ostatní hodnoty 2.0.1 a `fetch.sram.enter` výsledek nemění. Výrok U4 (oddíl 4), že „bez Q2 na V2C vychází ok“, platil pro tabulku `ch32v00x` 1.0.0 (V2C s `data.ahb.load` 1 a s Q1, Q3, Q4). Test hlídá dnešní výstup s tímto vysvětlením. Bez CH32V00x se nedá ověřit, který výsledek odpovídá čipu (Q-027).
 
 
 ### 9.3 Rychlost
 
-Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: pravidla U4 jen pro CH32V003“. Horká smyčka CH32V003 je tentýž kód jako po U4, **nezpomalila**: mediány nejlepších běhů ze šesti střídavých procesů −2 % (32 bit z flash, `LATENCY` 1), −1 % (16 bit), +2 % (`ecall`), smyčky s `LATENCY` 0 a v SRAM ±2 %, vše v rozptylu (nejlepší běh téhož kódu kolísá mezi procesy až o 12 %). CH32V00x má zase rychlost z `b4a9e74` (tentýž kód). Zpomalení CH32V003 proti `b4a9e74` zůstává asi 7 % (oddíl 6), přijaté zadavatelem.
+Podrobně [../BENCHMARKS.md](../BENCHMARKS.md), oddíl „M16: pravidla U4 jen pro CH32V003“. Horká smyčka CH32V003 je tentýž kód jako po U4, **nezpomalila**: mediány nejlepších běhů ze šesti střídavých procesů −2 % (32 bit z flash, `LATENCY` 1), −1 % (16 bit), +2 % (`ecall`), smyčky s `LATENCY` 0 a v SRAM ±2 %, vše v rozptylu (nejlepší běh téhož kódu kolísá mezi procesy až o 12 %). CH32V00x má zase rychlost z `766d4f7` (tentýž kód). Zpomalení CH32V003 proti `766d4f7` zůstává asi 7 % (oddíl 6), přijaté zadavatelem.

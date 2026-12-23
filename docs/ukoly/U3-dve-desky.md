@@ -2,7 +2,7 @@
 
 **Stav: schváleno zadavatelem 2026-12-19 („Ano, všude (a)“: P26 a, P27 a, P28 a, P29 a).**
 
-Původní znění U3 (etapa 6 pro dvě desky a závěrečné měření, 2026-12-13) je v historii gitu (`git show 3865bc7:docs/ukoly/U3-dve-desky.md`). Od té doby ho předběhl průzkum periferií ([../PRUZKUM-PERIFERII.md](../PRUZKUM-PERIFERII.md), body 1 až 9, vše sloučené do `f10`, `0285c42`):
+Původní znění U3 (etapa 6 pro dvě desky a závěrečné měření, 2026-12-13) je v historii gitu (`git show e1e6cc1:docs/ukoly/U3-dve-desky.md`). Od té doby ho předběhl průzkum periferií ([../PRUZKUM-PERIFERII.md](../PRUZKUM-PERIFERII.md), body 1 až 9, vše sloučené do `f10`, `05490e2`):
 - Kontroly chování, které měly dělat etapy 5 a 6 (`HWCHECK.USART_*`, `.I2C`, `.SPI`, kandidáti z U2B), změřily sondy průzkumu na obou deskách po dvou bězích. Testy `*-chip.test.ts` je porovnávají s emulátorem řádek po řádku. Emulátor je podle nich opravený.
 - Tabulka „Z průzkumu na jedné desce“ z původního znění je vyřízená v bodě 9 (výsledky oddílu 9). Nezměřené zůstalo jen MCO a PLL z HSE nad HCLK (MCO desky B nevede na žádný drát) a co vyjmenovávají oddíly „Nezměřeno“.
 - Časování CPU a DMA se v průzkumu záměrně neměnilo. Rozdíly se sbíraly do tabulky „Vrátit se při změně časování“ v [U2A-nalezy.md](U2A-nalezy.md) a otázky Q1 až Q4 a Q6 až Q8 čekají na rozhodnutí zadavatele.

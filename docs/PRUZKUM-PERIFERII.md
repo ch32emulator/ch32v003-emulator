@@ -2,7 +2,7 @@
 
 Zadavatel 2026-12-14 rozhodl: úkoly U2B (etapa 5) a U3 (dvě desky) se **odkládají**. Místo nich se periferie projdou systematicky jedna po druhé a emulátor se opraví v dávkách. Důvod: rozdíly mezi čipem a emulátorem se dosud nacházely náhodou, při měření něčeho jiného (DMA, softwarové události časovače, start ADC). Každá taková oprava stojí vlastní kolo sondy, testů, verze formátů a sloučení. Úplný průzkum jedné periferie najde rozdíly naráz.
 
-Větev `m16-periph` (z `f10` na `3286351`). Po každé dávce se slučuje do `f10` a přenáší na sdílení.
+Větev `m16-periph` (z `f10` na `615e48e`). Po každé dávce se slučuje do `f10` a přenáší na sdílení.
 
 ## Postup pro každou periferii
 

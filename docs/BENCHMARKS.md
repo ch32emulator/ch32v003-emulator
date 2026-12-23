@@ -157,7 +157,7 @@ Cena jedné události časovače (jeden tik, který něco mění: shoda nebo akt
 
 ## M19: kompaktní samostatné kontrolní body
 
-`pnpm --filter @ch32v003/core bench:reverse` a `node scripts/run-bench.mjs packages/core/bench/reach.bench.ts` (2026-12-06, stejný stroj jako M15). Oba programy používají jen veřejné API desky, takže stejný soubor změřil i původní kód (commit `1c613b2`; jediná úprava: oprava obnovy časovače, bez které měření v M15 skončí výjimkou, viz [REVERSE.md](REVERSE.md)). Střídavě, jedno vlákno, kalibrovaný model, **výchozí nastavení** obou verzí.
+`pnpm --filter @ch32v003/core bench:reverse` a `node scripts/run-bench.mjs packages/core/bench/reach.bench.ts` (2026-12-06, stejný stroj jako M15). Oba programy používají jen veřejné API desky, takže stejný soubor změřil i původní kód (commit `1943eec`; jediná úprava: oprava obnovy časovače, bez které měření v M15 skončí výjimkou, viz [REVERSE.md](REVERSE.md)). Střídavě, jedno vlákno, kalibrovaný model, **výchozí nastavení** obou verzí.
 
 | | M15 | M19 | poměr |
 |---|---:|---:|---:|
@@ -268,7 +268,7 @@ Měřeno 2026-12-06 na vývojovém stroji (Ubuntu; Chromium v panelu aplikace pr
 
 ## M16: model časování po měření na čipu (J1–J5, 2026-12-13)
 
-Měřeno 2026-12-13 na vývojovém stroji (Ubuntu 26.04 v Hyper-V, Node 22), `pnpm --filter @ch32v003/core bench` (smyčka `addi`, `add`, `bne`, `lw`, `sw`, 280 M instrukcí, nejlepší ze 3), střídavě původní kód (9967d0e, samostatný pracovní strom) a nový:
+Měřeno 2026-12-13 na vývojovém stroji (Ubuntu 26.04 v Hyper-V, Node 22), `pnpm --filter @ch32v003/core bench` (smyčka `addi`, `add`, `bne`, `lw`, `sw`, 280 M instrukcí, nejlepší ze 3), střídavě původní kód (162ce00, samostatný pracovní strom) a nový:
 
 | model | před (dva běhy) | po (dva běhy) |
 |---|---|---|
@@ -281,7 +281,7 @@ Rozdíl je pod rozptylem stroje (běhy téhož kódu se liší až o 15 %). Nov�
 
 ## M16: jádro čekající na flash (2026-12-17)
 
-Horká smyčka má místo velikosti flash proměnnou `flashSpan`, která je při zavřené flash 0 ([FLASH.md](FLASH.md)). Smyčka z `dispatch.bench.ts`, srovnání s `f9a1e73` na stroji s dalšími spuštěnými programy:
+Horká smyčka má místo velikosti flash proměnnou `flashSpan`, která je při zavřené flash 0 ([FLASH.md](FLASH.md)). Smyčka z `dispatch.bench.ts`, srovnání s `348ca60` na stroji s dalšími spuštěnými programy:
 
 | Model | Forma | Dřív | Teď |
 |---|---|---|---|
@@ -294,7 +294,7 @@ Horká smyčka má místo velikosti flash proměnnou `flashSpan`, která je při
 
 ## M16: standby, který zastaví hodiny (2026-12-17)
 
-Horká smyčka CPU se nezměnila, přibyla jedna podmínka v `Cpu.service` (událost mohla posunout osu cyklů) a jedna v `Scheduler.runDue`. Srovnání s `57e6548`, střídavě tři běhy `dispatch.bench.ts`:
+Horká smyčka CPU se nezměnila, přibyla jedna podmínka v `Cpu.service` (událost mohla posunout osu cyklů) a jedna v `Scheduler.runDue`. Srovnání s `d224dcc`, střídavě tři běhy `dispatch.bench.ts`:
 
 | Model | Forma | Dřív | Teď |
 |---|---|---|---|
@@ -307,7 +307,7 @@ Desky s 1 až 20 čipy (`bench:board causal`, jeden běh) dávají stejné počt
 
 ## M16: jádro podle čipu (2026-12-18)
 
-Do horké smyčky přibylo u zápisu do SRAM jedno odečtení a porovnání: zápis do 12 bajtů za vlastní instrukcí zavolá `Cpu.codeAhead` (varování `W-SMC`, P22 a). Ostatní změny (výjimky sběrnice, kód mimo flash a SRAM, NMI, lockup, PFIC) jsou mimo horkou cestu. `dispatch.bench.ts`, nejlepší z 5 běhů, hned po sobě: strom `1573ef7` (před opravou, kopie z `git archive`) a strom s opravou.
+Do horké smyčky přibylo u zápisu do SRAM jedno odečtení a porovnání: zápis do 12 bajtů za vlastní instrukcí zavolá `Cpu.codeAhead` (varování `W-SMC`, P22 a). Ostatní změny (výjimky sběrnice, kód mimo flash a SRAM, NMI, lockup, PFIC) jsou mimo horkou cestu. `dispatch.bench.ts`, nejlepší z 5 běhů, hned po sobě: strom `baf364c` (před opravou, kopie z `git archive`) a strom s opravou.
 
 | Model | Forma | Před | Po |
 |---|---|---|---|
@@ -320,7 +320,7 @@ Rozdíly jsou v šumu stroje (týž benchmark před opravou při jiné zátěži
 
 ## M16: I2C1, SPI1 a USART mezi dvěma čipy (2026-12-18)
 
-Horká smyčka CPU se nezměnila (změny jsou v `i2c.ts`, `spi.ts`, `usart.ts`, `adc.ts`, `dma.ts`). `dispatch.bench.ts`, nejlepší ze 3: před opravou samostatně (stroj bez zátěže) 56 / 55 MIPS instrukční a 22 / 25 MIPS kalibrovaný model (32 bit / RVC). Potom střídavě strom `6a8bb7a` (před opravou, kopie z `git archive`) a strom s opravou, při souběžně běžících testech emulátoru (zatížený stroj, dva páry):
+Horká smyčka CPU se nezměnila (změny jsou v `i2c.ts`, `spi.ts`, `usart.ts`, `adc.ts`, `dma.ts`). `dispatch.bench.ts`, nejlepší ze 3: před opravou samostatně (stroj bez zátěže) 56 / 55 MIPS instrukční a 22 / 25 MIPS kalibrovaný model (32 bit / RVC). Potom střídavě strom `cb2f321` (před opravou, kopie z `git archive`) a strom s opravou, při souběžně běžících testech emulátoru (zatížený stroj, dva páry):
 
 | Model | Forma | Před | Po |
 |---|---|---|---|
@@ -354,9 +354,9 @@ Rozptyl téhož kódu mezi koly je 1 až 3 % (16bitová smyčka víc, zarovnán�
 
 ## M16: model po U4 (2026-12-19): Q1 až Q7
 
-Kód U4 (větev `m16-periph`) proti výchozímu bodu `b4a9e74` (model před U4), stroj bez jiné zátěže (Intel i7-3770, 4 CPU, Node 22.22.1). Benchmark smyček z U3 (`addi`, `add`, `bne`, `lw`, `sw`; kód ve flash i v SRAM, 32 i 16 bit; smyčka `ecall` s obsluhou zarovnanou na 1 KB, jinak na CH32V003 skočí na 0, A-021), kalibrovaný model, každá varianta vlastním bundlem esbuild, střídavě, nejlepší z běhů ve dvou kolech (MIPS). Benchmark U3 běžel s `LATENCY` 0, kde se Q2 neuplatní; skutečný firmware na 48 MHz má `LATENCY` 1, proto jsou flash smyčky změřené i tak.
+Kód U4 (větev `m16-periph`) proti výchozímu bodu `766d4f7` (model před U4), stroj bez jiné zátěže (Intel i7-3770, 4 CPU, Node 22.22.1). Benchmark smyček z U3 (`addi`, `add`, `bne`, `lw`, `sw`; kód ve flash i v SRAM, 32 i 16 bit; smyčka `ecall` s obsluhou zarovnanou na 1 KB, jinak na CH32V003 skočí na 0, A-021), kalibrovaný model, každá varianta vlastním bundlem esbuild, střídavě, nejlepší z běhů ve dvou kolech (MIPS). Benchmark U3 běžel s `LATENCY` 0, kde se Q2 neuplatní; skutečný firmware na 48 MHz má `LATENCY` 1, proto jsou flash smyčky změřené i tak.
 
-| Smyčka | `b4a9e74` | U4 | Rozdíl |
+| Smyčka | `766d4f7` | U4 | Rozdíl |
 |---|---|---|---|
 | 32 bit, flash, `LATENCY` 0 | 21,0 | 20,4 | −2,9 % |
 | 16 bit, flash, `LATENCY` 0 | 23,8 | 23,0 | −3,4 % |
@@ -377,9 +377,9 @@ Kód U4 (větev `m16-periph`) proti výchozímu bodu `b4a9e74` (model před U4),
 
 ## M16: pravidla U4 jen pro CH32V003 (2026-12-20)
 
-Rozhodnutí zadavatele 2026-12-20 (Q-039): pravidla Q1 až Q4 jen pro CH32V003, CH32V00x jako před U4 (`core.timingRules` v popisu čipu, horká smyčka generovaná podle pravidel jádra). Vygenerovaný `cpuDispatchCal.ts` (V2A) je stejný jako po U4 a `cpuDispatchCalV2C.ts` stejný jako v `b4a9e74` (kromě dvou řádků komentáře); v kódu mimo horkou smyčku přibyly jen větve v `Cpu.trap` a `raise`. Stejný stroj a benchmark jako výše (`u4.bench.ts` z poznámek U4, pro V2C varianta s `runCalV2C`, popisem CH32V006F8P7 a tabulkou `ch32v00x`, `LATENCY` 2 místo 1), každá varianta vlastním bundlem, střídavě; MIPS, nejlepší běh procesu, v závorce medián nejlepších běhů ze všech procesů.
+Rozhodnutí zadavatele 2026-12-20 (Q-039): pravidla Q1 až Q4 jen pro CH32V003, CH32V00x jako před U4 (`core.timingRules` v popisu čipu, horká smyčka generovaná podle pravidel jádra). Vygenerovaný `cpuDispatchCal.ts` (V2A) je stejný jako po U4 a `cpuDispatchCalV2C.ts` stejný jako v `766d4f7` (kromě dvou řádků komentáře); v kódu mimo horkou smyčku přibyly jen větve v `Cpu.trap` a `raise`. Stejný stroj a benchmark jako výše (`u4.bench.ts` z poznámek U4, pro V2C varianta s `runCalV2C`, popisem CH32V006F8P7 a tabulkou `ch32v00x`, `LATENCY` 2 místo 1), každá varianta vlastním bundlem, střídavě; MIPS, nejlepší běh procesu, v závorce medián nejlepších běhů ze všech procesů.
 
-| Smyčka | před (`9c4f483`) | po | Procesů |
+| Smyčka | před (`d510098`) | po | Procesů |
 |---|---|---|---|
 | V003 32 bit, flash, `LATENCY` 0 | 19,6 / 18,8 | 19,4 / 18,2 | 2 |
 | V003 16 bit, flash, `LATENCY` 0 | 23,7 / 22,3 | 23,6 / 24,3 | 2 |
@@ -389,7 +389,7 @@ Rozhodnutí zadavatele 2026-12-20 (Q-039): pravidla Q1 až Q4 jen pro CH32V003, 
 | V003 16 bit, flash, `LATENCY` 1 | 24,9 (22,6) | 23,2 (22,4) | 6 |
 | V003 `ecall` | 17,0 (15,1) | 15,8 (15,4) | 6 |
 
-| Smyčka (V2C) | `b4a9e74` | po | Procesů |
+| Smyčka (V2C) | `766d4f7` | po | Procesů |
 |---|---|---|---|
 | 32 bit, flash, `LATENCY` 0 | 21,3 / 21,7 | 21,5 / 22,1 | 2 |
 | 16 bit, flash, `LATENCY` 0 | 24,4 / 24,5 | 24,3 / 25,6 | 2 |
@@ -399,6 +399,6 @@ Rozhodnutí zadavatele 2026-12-20 (Q-039): pravidla Q1 až Q4 jen pro CH32V003, 
 | 16 bit, flash, `LATENCY` 2 | 23,2 / 28,3 | 23,4 / 26,4 | 2 |
 
 - **CH32V003 nezpomalil:** horká smyčka je tentýž kód; mediány ze šesti procesů se liší o −2 % (32 bit, `LATENCY` 1), −1 % (16 bit) a +2 % (`ecall`), tedy v rozptylu. Nejlepší běh téhož kódu kolísá mezi procesy až o 12 % (32 bit, `LATENCY` 1 před změnou: 18,9 až 22,6), `ecall` je dál dvojí (12,8 až 17,0).
-- **CH32V00x má zase rychlost z `b4a9e74`** (tentýž kód, rozdíly v rozptylu); U4 ho zpomaloval stejně jako V003.
+- **CH32V00x má zase rychlost z `766d4f7`** (tentýž kód, rozdíly v rozptylu); U4 ho zpomaloval stejně jako V003.
 - Výstupy: `bench.out`, `bench2.out` ve složce poznámek koordinační session (`/home/otik/.config/Claude/side-session-notes/local_354190ea-aee3-436f-af90-a5a0e51bd08d/`).
 

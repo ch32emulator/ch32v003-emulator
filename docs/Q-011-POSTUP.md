@@ -64,8 +64,8 @@ EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev
 
 ```bash
 cd ~/ch32v003
-git tag m11 100d46c
-git tag m12 f11e368
+git tag m11 4abad59
+git tag m12 8a87380
 git tag | tail -4
 ```
 
