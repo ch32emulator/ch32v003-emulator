@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Zveřejnění (2026-12-23, verze zadání zůstává 3.0)
+
+Zadavatel rozhodl: projekt bude veřejný na GitHubu (`ch32emulator/ch32v003-emulator`), licence MIT, instalátor pro Windows bez podpisu. Repozitář musí jasně říkat, že jde o neoficiální emulátor vytvořený pomocí AI Claude. Přibyl návrh fáze F11 (`faze/F11-zverejneni.md`, §14). `README.md` je teď anglicky pro uživatele, dřívější obsah je v `docs/VYVOJ.md`.
+
 ## Projekty pro VS Code a skupiny registrů (2026-12-22, verze zadání zůstává 3.0)
 
 Na přání zadavatele přibyly hotové projekty pro VS Code (`examples/vscode`, §3.2, §10.5): F5 přeloží program, spustí emulátor a připojí se, v jednom nastavení jsou všechny způsoby připojení. Panel registrů je řazený po skupinách podle významu (§12).

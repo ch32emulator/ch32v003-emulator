@@ -165,7 +165,7 @@ Při rozporu mezi manuálem WCH a chováním ch32fun má přednost to, **co firm
 ├─ CLAUDE.md
 ├─ ZADANI.md
 ├─ ZMENY.md
-├─ faze/           # F1–F10: postup po fázích (pořadí v §14)
+├─ faze/           # F1–F11: postup po fázích (pořadí v §14)
 ├─ packages/
 │  ├─ core/        # čistý TS emulátor + simulace desky – ŽÁDNÉ závislosti na Node.js, Electronu ani DOM
 │  └─ gdb/         # GDB Remote Serial Protocol nad debug API (Node `net`), jeden server na čip
@@ -1073,6 +1073,7 @@ Design střídmý a funkční; tmavé i světlé téma.
 | F8 Nápověda | `faze/F8-napoveda.md` | M17 Průvodce v aplikaci, lekce 1–5 jako testy · M18 Dokumentace s živým emulátorem, kontextová nápověda |
 | F9 Časová osa a popis čipu | `faze/F9-casova-osa-cipy.md` | M19 Kompaktní samostatné kontrolní body, hustší rozestup · M20 Popis čipu jako data, pouzdra CH32V003, rámec ERC |
 | F10 Rodina CH32V00x | `faze/F10-ch32v00x.md` | M21 Jádro V2C (Zmmul), paměť a PFIC, CH32V002 · M22 Periferie V006/V007 (GPIOB, USART2, TIM3, ADC 12 bit, TKEY, OPA/CMP) · M23 Smíšená deska, ERC napětí, díl v UI a CLI · M24 Kalibrace uživateli (`emu calibrate`) |
+| F11 Zveřejnění | `faze/F11-zverejneni.md` | M25 GitHub, licence, CI · M26 Web s emulátorem · M27 Balení aplikace (**návrh zadání, čeká na schválení zadavatelem**) |
 | — | — | **Po F10 (směr, 1.1):** RS-485, WS2812 (adresovatelné LED) a další součástky, most emulovaného UARTu do počítače (TCP / virtuální sériový port), modely dalších externích čipů, editace desky v UI, import z KiCadu, DiffTest, součástky ve WebAssembly, čipy V4. **Před zahájením předlož zadavateli návrh pořadí a rozsahu.** |
 
 **Pořadí práce (rozhodnutí zadavatele 2026-12-06):** F7 (M16) čeká na hardware zadavatele. Do té doby se dělají **F8 → F9 → F10** v pořadí milníků M17 → M24. Tagy proto nejsou souvislé (`m17` vznikne dřív než `m16`). **Aktuální milník** = první milník v pořadí M0 … M15, M17 … M24 bez tagu; M16 se zařadí, jakmile zadavatel dodá protokoly měření (rozpracovaný milník se nejdřív dokončí). Ruční ověření zadavatelem blokuje tag jako dosud (§0 bod 6).

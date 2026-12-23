@@ -1,0 +1,41 @@
+# Fáze F11: Zveřejnění (M25–M27)
+
+> Zdroj pravdy je `ZADANI.md`. **Stav: návrh, čeká na schválení zadavatelem.** Podklady: `docs/NAVRH-PO-F10.md`.
+
+**Cíl fáze:** kdokoli emulátor najde, vyzkouší v prohlížeči a nainstaluje bez Node.js a pnpm.
+
+**Rozhodnutí zadavatele (2026-12-23):** veřejný repozitář `ch32emulator/ch32v003-emulator`, licence MIT (`Copyright (c) 2026 ch32emulator`), instalátor pro Windows bez podpisu. V repozitáři i na webu musí být jasně vidět, že jde o **neoficiální** emulátor **vytvořený pomocí AI Claude**.
+
+**Pravidla:** `push`, vydání (release) a změny nastavení repozitáře jen na pokyn zadavatele (§0). Do repozitáře se nesmí dostat soukromý e-mail zadavatele: commity mají adresu `noreply` GitHubu.
+
+---
+
+## M25: GitHub, licence a CI
+
+**Úkoly:**
+- Historie s adresou `noreply` v nové pracovní kopii; dosavadní repozitář a sdílení zůstanou beze změny jako archiv. Hashe zmíněné v dokumentech převést podle mapy.
+- `LICENSE`, anglické `README.md` s upozorněním (neoficiální, AI), `license` v `package.json`, licence převzatých částí.
+- Repozitář: popis a témata (`ch32v003`, `emulator`, `risc-v`), hlášení chyb se šablonou, krátké `CONTRIBUTING.md` anglicky.
+- CI (`.github/workflows/ci.yml`) na Ubuntu a Windows. Testy `core` trvají asi 35 minut: rozdělit je na části, které běží souběžně, žádný test nevynechat.
+
+**Hotovo, když:** CI je zelené na obou systémech, `git clone` + `pnpm install` + `pnpm dev` funguje podle `README.md` na čistém počítači a v celé zveřejněné historii není soukromá adresa.
+
+## M26: Web s emulátorem
+
+**Úkoly:**
+- GitHub Pages z `apps/docs` (`DOCS_BASE=/ch32v003-emulator/`), sestavení a nasazení v CI po zeleném běhu hlavní větve.
+- Úvodní stránka vede rovnou k emulátoru. Návod, jak otevřít vlastní ELF v prohlížeči; program zůstane v počítači uživatele a nikam se neodesílá (ověřit).
+- Upozornění (neoficiální, AI) na úvodní stránce i v patičce.
+
+**Hotovo, když:** web běží na veřejné adrese ve Firefoxu a Chromu, spustí lekci i vlastní ELF a odkazy fungují i s předponou adresy.
+
+## M27: Balení aplikace
+
+**Úkoly:**
+- `electron-builder`: AppImage a instalátor NSIS, každý na vlastním stroji v CI (§3.1), web nápovědy uvnitř. Vydání na GitHubu z tagu, s kontrolními součty.
+- Licence knihoven třetích stran přibalit.
+- `examples/vscode` umí spustit nainstalovanou aplikaci (`scripts/emulator.mjs`), bez Node.js a pnpm kromě toho, co potřebuje VS Code samo. Projekty ke stažení jako ZIP u vydání.
+- Návod: co Windows ukáže u nepodepsaného instalátoru a jak ověřit kontrolní součet; sandbox na Ubuntu.
+- Verze aplikace (první `0.1.0`) viditelná v okně.
+
+**Hotovo, když:** na počítači bez vývojových nástrojů jde aplikaci nainstalovat, projít lekci 1 a z projektu `develop` se spustí F5. Ruční ověření zadavatelem na Windows a Ubuntu (`docs/QUESTIONS.md`).

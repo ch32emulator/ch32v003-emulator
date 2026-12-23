@@ -55,7 +55,6 @@ A, B, H, G (S) → D (S–M) → C, F, I, J, L, N (M) → E, M (M–L) → K (L)
 - Tajné údaje (tokeny, klíče) hledání podle běžných vzorů v historii nenašlo. Cizí kód v repozitáři je ch32fun (MIT, `LICENSE` přiložená). Cesty `/home/otik` a sériová čísla programátorů v protokolech jsou neškodné.
 - Přístup agenta: přes účet zadavatele (`gh auth login` v Ubuntu, oprávnění `workflow` kvůli `.github/workflows`). `push` dál jen na pokyn (ZADANI.md §0).
 
-## Otázky k rozhodnutí
+## Rozhodnuto dodatečně (2026-12-23)
 
-1. E-mail v historii: (a), (b), nebo (c)?
-2. Jméno do licence (`Copyright (c) 2026 …`): skutečné, nebo přezdívka?
+E-mail: varianta (a), adresa `noreply` GitHubu. Jméno v licenci `ch32emulator`, projekt `ch32emulator/ch32v003-emulator`. Repozitář i web musí říkat, že je emulátor neoficiální a vytvořený pomocí AI Claude. Zadání první fáze: [../faze/F11-zverejneni.md](../faze/F11-zverejneni.md) (čeká na schválení).
