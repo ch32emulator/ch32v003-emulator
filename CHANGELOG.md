@@ -1,0 +1,26 @@
+# Changelog
+
+Versions follow [semantic versioning](https://semver.org).
+
+## 1.0.0 (2026-12-23)
+
+The first public release of the **unofficial** CH32V003 emulator, created with the AI Claude.
+
+**Try it without installing anything:** <https://ch32emulator.github.io/ch32v003-emulator/>
+
+### What it does
+
+- Runs unchanged firmware (ELF) built with ch32fun or PlatformIO: the QingKe V2A core with the XW instructions and the peripherals of the CH32V003, measured on real chips.
+- Simulates a board: buttons, LEDs, pull-ups, analog sources, gates, waveform generators, I2C and SPI devices, OLED displays, an EEPROM, and several chips on one common time axis.
+- Debugs from VS Code with F5: ready-made projects for Cortex-Debug, Native Debug, C/C++ and PlatformIO, or plain GDB.
+- Goes back in time: step back, continue back, a time slider, a run saved to a file.
+- Runs series of tests from the command line with many random seeds.
+- Teaches itself: five interactive lessons in the application and on the web.
+
+### Good to know
+
+- **There is no installer yet.** The application runs from the source code and needs Node.js 22.12 or newer and pnpm, see the [README](README.md#start). Installers for Windows and Linux are the next step.
+- Tested on Ubuntu and Windows (all automatic tests); the application was used on Ubuntu and Windows 10. macOS was not tried.
+- Only the CH32V003 was measured. Other chips of the CH32V00x family are experimental.
+- The timing model gives exactly the number of cycles measured on the chip in 1701 of 2054 cases; the others are known deviations. Check timing-critical code on real hardware.
+- A board with your own parts and wires is described in a file (`board.json`); there is no editor in the window yet.
