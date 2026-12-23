@@ -23,6 +23,8 @@ Stav 2026-12-23: hotové ve větvi `baleni`, čeká na ruční ověření (Q-043
 
 Ubuntu (`.deb` skutečně nainstalovaný, AppImage) i Windows (instalátor NSIS nainstalovaný potichu do `%LOCALAPPDATA%\Programs\ch32v003-emulator`): příkaz spustí aplikaci s deskou, druhé volání nahraje nové sestavení, chybný soubor hlásí srozumitelně, GDB server odpovídá. Všechno bez Node.js v `PATH`.
 
+**F5 ve VS Code (`51414843060`, 2026-12-23):** projekt `blink` ze ZIPu, nástroje podle `examples/vscode/README.md`, skutečné VS Code a Cortex-Debug: na Ubuntu i Windows prošlo sestavení, spuštění aplikace, zastavení v `main()`, krok i druhé F5 se změněným kódem. Native Debug, cppdbg, `two-chips` a PlatformIO se s nainstalovanou aplikací automaticky nezkouší (Q-043).
+
 ## Projekty pro VS Code
 
 Projekty jsou jedny (`examples/vscode`). `scripts/package-projects.mjs` z nich vyrobí `ch32v003-emulator-<verze>-vscode-projects.zip`: liší se jen `.vscode/settings.json` (`emulator.command` místo `emulator.root` a `emulator.node`) a úloha *emulator* v `.vscode/tasks.json`; ostatní soubory jsou bajt po bajtu stejné (`apps/desktop/test/packaging.test.ts`). `README.md` projektů popisují obě cesty. Když se nastavení v repozitáři změní tak, že převod neví jak dál, skript skončí chybou.

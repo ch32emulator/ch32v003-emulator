@@ -18,7 +18,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ### Q-043: Ověření nainstalované aplikace na Windows a Ubuntu (M27)
 - **Stav:** čeká na ruční ověření zadavatelem
 - **Kontext:** Balíčky a projekty pro VS Code z nich ([BALENI.md](BALENI.md)). CI je na obou systémech nainstaluje, vyzkouší příkaz a F5 ve skutečném VS Code (`blink`, Cortex-Debug). Nikdo zatím neviděl: varování Windows u nepodepsaného instalátoru, okno a ikonu na skutečné ploše, `.deb` na běžném Ubuntu (profil AppArmor), ostatní projekty a způsoby ladění s nainstalovanou aplikací.
-- **Soubory:** artefakt `release-files` posledního zeleného běhu *Packages* větve `baleni` na GitHubu (je potřeba přihlášení), verze `1.1.0-beta.1`.
+- **Soubory:** artefakt `release-files` na <https://github.com/ch32emulator/ch32v003-emulator/actions/runs/51414843060> dole v *Artifacts* (je potřeba přihlášení na GitHub, uložený 14 dní; pak poslední zelený běh *Packages* větve `baleni`), verze `1.1.0-beta.1`.
 - **A. Windows:**
   1. Zavřít běžící emulátor. Spustit `…-win-x64.exe`; u varování *Další informace → Přesto spustit*. Zapsat, co Windows (a prohlížeč při stahování) ukázaly.
   2. V nabídce Start je *CH32V003 Emulator* s modrou ikonou čipu, v titulku okna `CH32V003 emulator 1.1.0-beta.1`. *Help → About* ukáže verzi, tlačítko *Licenses of the libraries* otevře soubor.
