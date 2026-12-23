@@ -2,30 +2,49 @@
 
 Zadání po M24 chce před další prací návrh pořadí a rozsahu (`faze/F10` „Po M24“, ZADANI.md §14). **Nic z toho se nezačne bez souhlasu zadavatele.** Ke každé schválené fázi nejdřív doplním zadání (soubor `faze/F…`, milníky a akceptační kritéria).
 
-## Co zbývá z dosavadního zadání
+## Stav k 2026-12-23
 
-| Co | Na co čeká |
-|---|---|
-| Aplikace ve Windows | testy tam prošly (2026-12-12); spuštění okna (`pnpm dev`, smoke test) ověřené není |
-| **M16** (F7), Q-002, Q-008, Q-020, Q-022 | měření na skutečném čipu (WCH-LinkE); zařadí se, jakmile bude hardware |
-| **Balení aplikace** (ZADANI.md §3.1, „CI a balení“) | nic; **žádný milník ho neobsahuje a není nastavené**. Zadání chce `electron-builder` (AppImage, instalátor pro Windows), každou platformu balenou na vlastním runneru |
-| CI na Ubuntu + Windows (§3.1) | workflow je v repu (`.github/workflows/ci.yml`), ale repozitář nemá vzdálený repozitář na GitHubu, takže nikdy neběželo |
+M16 je uzavřená, Windows ověřený (Q-042), projekty pro VS Code hotové. Z dosavadního zadání zbývá **balení aplikace** a **CI** (ZADANI.md §3.1): `electron-builder` není nastavený, workflow nikdy neběžel (repozitář není na GitHubu). Repozitář nemá **licenci**.
 
-## Doporučené pořadí
+**Zjištění 2026-12-23:** sestavený web nápovědy (`apps/docs`, statické soubory, asi 4 MB) už dnes v prohlížeči spustí **vlastní ELF** uživatele (tlačítko *Open ELF…*, vyzkoušeno na `getting-started`). Vlastní desku na webu otevřít nejde (*Open board…* je jen v aplikaci). Podporu CH32V003 uvádějí i jiné nástroje (prohlížečové simulátory TIF Sandbox a mokxi, upravené QEMU); jejich kvalitu jsem neověřoval. Odlišuje nás model změřený na čipu, víc čipů na desce, ladění pozpátku a F5 z VS Code.
 
-Velikost je jen vzájemné srovnání: S (malá), M (jako běžná dosavadní fáze), L (větší).
+## Položky
 
-| # | Fáze | Rozsah | Velikost | Proč v tomto pořadí |
-|---|---|---|---|---|
-| 1 | **Balení a CI** | `electron-builder` (AppImage, NSIS) s webem dokumentace a ukázkami uvnitř, GitHub repozitář, CI na obou platformách, `emu calibrate` pro uživatele bez vývojového prostředí | S | Dnes si emulátor spustí jen ten, kdo umí `pnpm dev`. CI by pak hlídala i Windows. Potřebuje GitHub. |
-| 2 | **Úprava desky v okně** | přidat a odebrat čip a součástku, propojit piny do sítě, nastavit firmware a parametry, uložit `board.json`; seznamem a formuláři, bez kreslení schématu | M–L | Největší mezera pro nového uživatele: vlastní zapojení jde dnes jen ruční úpravou JSON (ukázalo se při ověřování Q-021). |
-| 3 | **Připojení ven a další součástky** | most UARTu do počítače (TCP / virtuální sériový port), RS-485, WS2812 | M | Emulovaná deska může mluvit s programy na PC; RS-485 a WS2812 jsou typické použití CH32V003. |
-| 4 | **Import z KiCadu** | netlist → `board.json`, pouzdro ze symbolu; co nejde přiřadit, to import vyjmenuje | M | Staví na knihovně součástek a editaci desky z kroků 2 a 3; ERC pak kontroluje skutečný návrh před výrobou DPS. |
-| 5 | **DiffTest** | porovnání emulátoru se skutečným čipem krok po kroku přes WCH-LinkE | M | Potřebuje hardware; dává smysl po M16. |
+Velikost: S (malá), M (jako běžná dosavadní fáze), L (větší). „Nové“ = nebylo v původním návrhu.
 
-**Později, jen když to bude potřeba:** uživatelské součástky jako moduly WebAssembly, čipy V4 (CH32X035, CH32V203; L), zrychlení horké smyčky (nejdřív změřit, jestli rychlost někomu vadí).
+| ID | Co | Velikost | Podmínky |
+|---|---|---|---|
+| A | **GitHub, licence, CI** na Ubuntu a Windows | S | rozhodnutí zadavatele: účet, veřejně / soukromě, licence |
+| B | **Zveřejnit web s emulátorem** (nové) | S | A (nebo jiný hosting) |
+| C | **Balení aplikace** (AppImage, instalátor Windows); projekty pro VS Code spustí nainstalovanou aplikaci | M | A; bez podpisu Windows při instalaci varuje, podpis je placený nebo přes program pro open source (neověřeno) |
+| D | **Vlastní deska na webu a sdílení odkazem** (nové): otevřít `board.json`, odkaz s deskou a programem | S–M | B |
+| E | **Úprava desky v okně** (čipy, součástky, sítě, bez schématu) | M–L | nic; na webu funguje taky |
+| F | **Další součástky a most UARTu do PC**: WS2812, RS-485; nové: sedmisegment, bzučák, enkodér, čidlo teploty | M | nic; po částech |
+| G | **Test firmwaru v CI uživatele** (nové): `emu run` jako balíček npm nebo akce GitHubu | S | A |
+| H | **Programy z Arduino IDE** (nové): ověřit, co běží, a napsat návod | S | nic; stav neznámý |
+| I | **Rozšíření pro VS Code** (nové): instalace jedním klikem, založení projektu, spuštění emulátoru | M | C |
+| J | **Import z KiCadu** | M | E, F |
+| K | **Další změřené čipy** (CH32V002/006, později CH32X035, CH32V203) | L | nový hardware |
+| L | **DiffTest** proti skutečnému čipu | M | desky jsou; uživatel to přímo nepozná |
+| M | **Součástky jako moduly WebAssembly** | M–L | až o ně někdo požádá |
+| N | **Zrychlení horké smyčky** | M | nejdřív změřit, jestli rychlost někomu vadí |
+
+## Pořadí podle přínosu pro uživatelskou základnu
+
+A → B → C → E → D → F → I → H → G → J → K → M → N → L
+
+## Pořadí podle pracnosti (od nejmenší)
+
+A, B, H, G (S) → D (S–M) → C, F, I, J, L, N (M) → E, M (M–L) → K (L)
+
+## Doporučení
+
+1. **První fáze: A + B + C.** Bez nich se k emulátoru nikdo nový nedostane. B je z nich největší přínos za nejmenší práci.
+2. **Druhá: E + D.** Vlastní zapojení bez ruční úpravy JSON, a to i v prohlížeči.
+3. **Třetí: F + I**, G a H přidat kdykoli mezi tím.
 
 ## Otázky k rozhodnutí
 
-1. Souhlasí pořadí? Nejvíc záleží na tom, co chcete s emulátorem dělat: pro vlastní návrh DPS posunout KiCad dopředu, pro výuku dát přednost krokům 1 a 2.
-2. Máte účet na GitHubu a má tam projekt být (soukromě, nebo veřejně)? Bez něj nejde krok 1 celý.
+1. Souhlasí první fáze (A + B + C)?
+2. Účet na GitHubu: má tam projekt být, veřejně, nebo soukromě?
+3. Licence (např. MIT, jakou má ch32fun)?
