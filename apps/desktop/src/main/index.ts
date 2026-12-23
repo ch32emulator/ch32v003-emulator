@@ -1,4 +1,3 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, nativeTheme, shell, utilityProcess } from 'electron';
@@ -6,7 +5,10 @@ import type { UtilityProcess } from 'electron';
 import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
 import { parseTheme } from '../shared/theme';
+import { appTitle, showAbout } from './about';
 import { openDocs, registerDocsScheme, smokeDocs } from './docs';
+import { readSettings, writeSettings } from './settingsFile';
+import type { SettingsPlaces } from './settingsFile';
 
 /**
  * `ch32v003-emulator --board <board.json>`: the installed application as a command for the task of VS Code. The work is done by the same script the
@@ -63,50 +65,17 @@ async function stopUtility(): Promise<number | null> {
   return code;
 }
 
-// Settings of the application (which panels are folded, …): `emulator-settings.json` in the directory of the application (the folder of the
-// executable of an installed application, the application folder in development). When that directory cannot be written (an AppImage is read
-// only) the file lives in the user data directory of the application instead.
-const SETTINGS_FILE = 'emulator-settings.json';
 let settings: Record<string, unknown> = {};
-let settingsFile: string | null = null;
 
-function settingsCandidates(): string[] {
-  const appDir = app.isPackaged ? path.dirname(process.execPath) : app.getAppPath();
-  return [path.join(appDir, SETTINGS_FILE), path.join(app.getPath('userData'), SETTINGS_FILE)];
-}
-
-function loadSettings(): void {
-  const [primary, fallback] = settingsCandidates() as [string, string];
-  const file = [primary, fallback].find((f) => existsSync(f));
-  settingsFile = file ?? null;
-  if (file === undefined) return;
-  try {
-    const data: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    if (typeof data === 'object' && data !== null && !Array.isArray(data)) settings = data as Record<string, unknown>;
-  } catch (e) {
-    console.error(`settings ${file}: ${e instanceof Error ? e.message : String(e)} (ignored)`);
-  }
-}
+const settingsPlaces = (): SettingsPlaces => ({
+  appDir: app.isPackaged ? path.dirname(process.execPath) : app.getAppPath(),
+  userData: app.getPath('userData'),
+  installed: app.isPackaged,
+});
 
 /** The theme the user chose (`theme` in the settings) for every window of the application (shared/theme.ts). */
 function applyTheme(): void {
   nativeTheme.themeSource = parseTheme(settings['theme']);
-}
-
-function saveSettings(): void {
-  const text = JSON.stringify(settings, null, 2) + '\n';
-  const order = settingsFile === null ? settingsCandidates() : [settingsFile, ...settingsCandidates().filter((f) => f !== settingsFile)];
-  for (const f of order) {
-    try {
-      mkdirSync(path.dirname(f), { recursive: true });
-      writeFileSync(f, text);
-      settingsFile = f;
-      return;
-    } catch {
-      /* the next place */
-    }
-  }
-  console.error('settings could not be saved');
 }
 
 /** Windows of detached chip panels (ZADANI.md §4, §12): one `BrowserWindow` per chip, its own MessagePort into the utility process. */
@@ -138,7 +107,9 @@ function createWindow(panelOf?: string): BrowserWindow {
   const win = new BrowserWindow({
     width: panelOf ? 900 : 1100,
     height: 720,
-    title: panelOf ? `chip ${panelOf} – CH32V003 emulator` : 'CH32V003 emulator',
+    title: panelOf ? `chip ${panelOf} – CH32V003 emulator` : appTitle(),
+    // Windows takes the icon from the program, Linux from the window (an AppImage has no menu entry to take it from)
+    ...(process.platform === 'linux' && app.isPackaged ? { icon: path.join(process.resourcesPath, 'icon.png') } : {}),
     show: !smoke,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -147,6 +118,7 @@ function createWindow(panelOf?: string): BrowserWindow {
       additionalArguments: [...(smoke ? ['--emu-smoke'] : []), ...(panelOf ? [`--emu-panel=${panelOf}`] : [])],
     },
   });
+  win.on('page-title-updated', (event) => event.preventDefault()); // the page has one title for every window
   if (!panelOf) {
     mainWindow = win;
     // the panels live and die with the main window
@@ -195,6 +167,8 @@ function buildMenu(): Menu {
       submenu: [
         { label: 'Lessons', click: () => mainWindow?.webContents.send(LESSONS_OPEN_CHANNEL) },
         { label: 'Documentation', accelerator: 'F1', click: () => openDocs('/') },
+        { type: 'separator' },
+        { label: 'About', click: () => void showAbout(mainWindow) },
       ],
     },
   ]);
@@ -229,14 +203,14 @@ void app.whenReady().then(() => {
       app.quit();
     });
   });
-  loadSettings();
+  settings = readSettings(settingsPlaces());
   applyTheme();
   ipcMain.handle(SETTINGS_GET_CHANNEL, () => settings);
   ipcMain.on(SETTINGS_SET_CHANNEL, (_event, patch: unknown) => {
     if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return;
     settings = { ...settings, ...(patch as Record<string, unknown>) };
     applyTheme();
-    saveSettings();
+    if (writeSettings(settingsPlaces(), settings).length === 0) console.error('settings could not be saved');
   });
   ipcMain.on(DOCS_OPEN_CHANNEL, (_event, page: unknown) => openDocs(page));
   ipcMain.handle(BOARD_SAVE_DIALOG_CHANNEL, async (event, title: unknown) => {

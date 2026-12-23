@@ -1,6 +1,8 @@
 # Packages of the application (faze/F11-zverejneni.md, M27). Build: pnpm --filter @ch32v003/docs build, then pnpm --filter @ch32v003/desktop package
 appId: io.github.ch32emulator.ch32v003emulator
 productName: CH32V003 Emulator
+# build/icon.svg is the source, scripts/icon.mjs draws the .png; the .ico for Windows is made from it
+icon: build/icon.png
 copyright: Copyright (c) 2026 ch32emulator
 artifactName: ch32v003-emulator-${version}-${os}-${arch}.${ext}
 # the name of the workspace package has a slash, which a file and a Debian package cannot have
@@ -18,6 +20,10 @@ extraResources:
     to: cli/emulator.mjs
   - from: ../../LICENSE
     to: LICENSE.txt
+  - from: out/third-party-licenses.txt
+    to: third-party-licenses.txt
+  - from: build/icon.png
+    to: icon.png
 toolsets:
   # the default runtime of an AppImage needs libfuse2, which Ubuntu does not install any more; this one is static
   appimage: 1.0.3
