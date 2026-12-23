@@ -15,6 +15,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- The guide for Ubuntu left out the package `libnewlib-dev`; without it the example projects did not build (`stdio.h: No such file or directory`).
 - After the emulator was closed and opened in another way, F5 could say that it runs with another board.
 
 ## 1.0.0 (2026-12-23)

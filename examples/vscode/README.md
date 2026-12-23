@@ -48,7 +48,7 @@ Without any extension: *Terminal → Run Task… → GDB in a terminal* (`blink`
 - **The emulator**, in one of two ways. The files of the projects are the same, only the settings that start the emulator differ:
   - **The installed application** and the projects from `ch32v003-emulator-…-vscode-projects.zip`, both from the [releases](https://github.com/ch32emulator/ch32v003-emulator/releases). Nothing else is needed for the emulator. With the AppImage of Linux put the full path of its file in `"emulator.command"` in `.vscode/settings.json`; the `.deb` package and the installer of Windows need no setting.
   - **The repository** with its folder `examples/vscode`: Node.js 22.12 or newer, pnpm, and `pnpm install` in the main folder.
-- **Linux (Ubuntu):** `sudo apt install gcc-riscv64-unknown-elf make gdb-multiarch`
+- **Linux (Ubuntu):** `sudo apt install gcc-riscv64-unknown-elf libnewlib-dev make gdb-multiarch`
 - **Windows:** `make` and the compiler, see [below](#windows). The projects have their settings for it.
 
 ch32fun does not have to be installed: the folder [`ch32fun`](ch32fun) has the part the projects need.

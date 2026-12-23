@@ -12,7 +12,7 @@ sudo apt install nodejs npm
 sudo npm install -g pnpm
 
 # RISC-V toolchain pro překlad testovacích firmwarů (firmware/build.sh)
-sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf make
+sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf libnewlib-dev make
 #   alternativa: xPack riscv-none-elf-gcc (stejný i na Windows)
 
 # GDB (od M5) a volitelně referenční disassembler XW

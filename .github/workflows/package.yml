@@ -95,7 +95,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           curl -fsSL -o code.deb https://update.code.visualstudio.com/latest/linux-deb-x64/stable
-          sudo apt-get update && sudo apt-get install -y xvfb gcc-riscv64-unknown-elf make gdb-multiarch ./code.deb ./files/*.deb
+          sudo apt-get update && sudo apt-get install -y xvfb gcc-riscv64-unknown-elf libnewlib-dev make gdb-multiarch ./code.deb ./files/*.deb
           unzip -q files/*-vscode-projects.zip -d 'my projects'
           code --extensions-dir "$PWD/extensions" --install-extension marus25.cortex-debug
       - name: F5 (Linux)

@@ -40,5 +40,7 @@ const said = readFileSync(log, 'utf8');
 console.log(said);
 if (!/^PASSED$/m.test(said)) {
   console.log(`VS Code ended with ${r.status} ${r.error?.message ?? ''}\n${`${r.stdout}${r.stderr}`.split('\n').filter((l) => /task|debug|Error:/i.test(l)).slice(-30).join('\n')}`);
+  const make = spawnSync('make', ['build'], { cwd: path.join(path.resolve(projects), 'blink'), encoding: 'utf8', shell: true });
+  console.log(`make build by hand ended with ${make.status}\n${`${make.stdout}${make.stderr}`.split('\n').slice(-20).join('\n')}`);
   process.exitCode = 1;
 }
