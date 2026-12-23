@@ -45,9 +45,11 @@ Without any extension: *Terminal → Run Task… → GDB in a terminal* (`blink`
 
 ## What you need
 
-- The emulator: Node.js 22.12 or newer, pnpm, and `pnpm install` in the root of this repository.
+- **The emulator**, in one of two ways. The files of the projects are the same, only the settings that start the emulator differ:
+  - **The installed application** and the projects from `ch32v003-emulator-…-vscode-projects.zip`, both from the [releases](https://github.com/ch32emulator/ch32v003-emulator/releases). Nothing else is needed for the emulator. With the AppImage of Linux put the full path of its file in `"emulator.command"` in `.vscode/settings.json`; the `.deb` package and the installer of Windows need no setting.
+  - **The repository** with its folder `examples/vscode`: Node.js 22.12 or newer, pnpm, and `pnpm install` in the main folder.
 - **Linux (Ubuntu):** `sudo apt install gcc-riscv64-unknown-elf make gdb-multiarch`
-- **Windows:** `make` and the compiler, see [below](#windows). The projects have their settings for it (tried on Windows 10 with Node.js 26).
+- **Windows:** `make` and the compiler, see [below](#windows). The projects have their settings for it.
 
 ch32fun does not have to be installed: the folder [`ch32fun`](ch32fun) has the part the projects need.
 
@@ -57,27 +59,27 @@ ch32fun does not have to be installed: the folder [`ch32fun`](ch32fun) has the p
 2. **Compiler and GDB:** download `xpack-riscv-none-elf-gcc-…-win32-x64.zip` from the [releases of the xPack](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases) and unpack it to a short path without spaces, for example `C:\xpack`.
 3. Add the folder `bin` of the unpacked compiler to `PATH`: *Start → Edit environment variables for your account → Path → Edit → New*.
 4. Close every window of VS Code and open it again: it reads `PATH` only when it starts.
-5. Check it in a new terminal: `make --version`, `riscv-none-elf-gcc --version` and `riscv-none-elf-gdb --version` each print a version, and `node --version` prints 22.12 or newer.
+5. Check it in a new terminal: `make --version`, `riscv-none-elf-gcc --version` and `riscv-none-elf-gdb --version` each print a version. With the emulator from the repository `node --version` has to print 22.12 or newer.
 
 The project `platformio` needs neither: PlatformIO brings its own tools.
 
 ### An older Node.js
 
-The emulator needs Node.js 22.12 or newer, and VS Code may use another one than your terminal. When it is too old, F5 stops with *Node.js 22.12.0 or newer is needed* and names the one it found. Do one of these:
+Only with the emulator from the repository; the installed application needs no Node.js. The emulator needs Node.js 22.12 or newer, and VS Code may use another one than your terminal. When it is too old, F5 stops with *Node.js 22.12.0 or newer is needed* and names the one it found. Do one of these:
 
 - **Make a newer one the default.** With nvm: `nvm install 22`, then `nvm use 22`. Close VS Code and open it again.
 - **Keep your default** and set `"emulator.node"` in `.vscode/settings.json` of the project to the path of a newer one. `nvm root` prints the folder where nvm keeps them. On Windows write the path with `/`, for example `"C:/nvm/v22.12.0/node.exe"`.
 
 ### Linux: the sandbox of Electron
 
-On newer Ubuntu releases the emulator may not start from VS Code; the terminal then says *"This Linux does not let Electron use its sandbox"*. Set `"emulator.noSandbox": true` in `.vscode/settings.json` of the project. The window of the emulator then runs without the sandbox of Chromium; it shows only its own pages, links open in your browser.
+The `.deb` package does not have this problem. With the repository on newer Ubuntu releases the emulator may not start from VS Code; the terminal then says *"This Linux does not let Electron use its sandbox"*. Set `"emulator.noSandbox": true` in `.vscode/settings.json` of the project. The window of the emulator then runs without the sandbox of Chromium; it shows only its own pages, links open in your browser.
 
 ## Your own project
 
-Copy `develop` and the folder `ch32fun` next to it, wherever you like, and change `emulator.root` in `.vscode/settings.json` to the folder of this repository, for example `"/home/me/ch32v003"` or `"C:/work/ch32v003"`.
+Copy `develop` and the folder `ch32fun` next to it, wherever you like. With the installed application that is all. With the repository also change `emulator.root` in `.vscode/settings.json` to its folder, for example `"/home/me/ch32v003-emulator"` or `"C:/work/ch32v003-emulator"`.
 
 - **More source files:** `ADDITIONAL_C_FILES` in the `Makefile`.
-- **Other parts and wires:** `board.json` ([format](../../apps/docs/reference/board-json.md)). Close the emulator and press F5 to use the changed board.
+- **Other parts and wires:** `board.json` ([format](https://ch32emulator.github.io/ch32v003-emulator/reference/board-json)). Close the emulator and press F5 to use the changed board.
 - **Another name of the program:** `TARGET` in the `Makefile`, `firmware` in `board.json`, and the `.elf` in `.vscode/launch.json` and `.vscode/tasks.json`.
 - **A real chip:** use the complete [ch32fun](https://github.com/cnlohr/ch32fun) (set `CH32FUN_DIR` in the `Makefile` to its folder `ch32fun`), which has the programmer `minichlink`: `make cv_flash`.
 

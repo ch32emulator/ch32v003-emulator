@@ -43,8 +43,9 @@ While VS Code is debugging, start the program with **Continue in VS Code**. The 
 |---|---|
 | *This Linux does not let Electron use its sandbox* | In `.vscode/settings.json` set `"emulator.noSandbox": true` and press F5 again ([why](../README.md#linux-the-sandbox-of-electron)). |
 | *the emulator is running with another board* | Close the window of the emulator and press F5 again. |
+| The terminal does not find `ch32v003-emulator` | The application is not installed, or it is the AppImage: put the full path of its file in `"emulator.command"` in `.vscode/settings.json` ([more](../README.md#what-you-need)). |
 | *Node.js 22.12.0 or newer is needed* | VS Code uses an older Node.js. The message says which one and what to do ([more](../README.md#an-older-nodejs)). |
-| *the emulator is not installed* | Run `pnpm install` in the main folder of the emulator. |
+| *the emulator is not installed* | The emulator is the one of the repository: run `pnpm install` in its main folder. |
 | The board did not change after an edit of `board.json` | Close the window of the emulator and press F5: the board is read when the emulator starts. |
 
 ## Next
