@@ -7,7 +7,7 @@
 // 2. It runs: load the firmware the board file names into its chips again (`monitor elf`, docs/GDB.md), so that the chip and the window have the new
 //    build. The path goes to the emulator from here and not from launch.json: Cortex-Debug sends commands to GDB without escaping `\`, which breaks a
 //    Windows path.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
@@ -101,6 +101,15 @@ export function monitor(port, command, timeoutMs = REPLY_TIMEOUT_MS) {
 /** Which board this script started the emulator on a port with: loading a firmware into another board would only confuse. */
 export const stateFile = (port) => path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.json`);
 
+function lives(pid) {
+  try {
+    process.kill(pid, 0); // only asks; throws when there is no such process
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Null when the emulator that runs was started in another way (`pnpm dev`, the menu of the system): nothing is known about its board. The process has to
  * live: the file outlives the emulator, and another one may have the port now.
@@ -108,8 +117,7 @@ export const stateFile = (port) => path.join(os.tmpdir(), `ch32v003-emulator-${o
 export function startedBoard(port) {
   try {
     const { board, pid } = JSON.parse(readFileSync(stateFile(port), 'utf8'));
-    process.kill(pid, 0); // only asks; throws when there is no such process
-    return board;
+    return lives(pid) ? board : null;
   } catch {
     return null;
   }
@@ -133,6 +141,21 @@ function application(noSandbox) {
   return { command: process.execPath, args: [cli, 'dev'], cwd: desktop };
 }
 
+/**
+ * Start the installed application on Windows; returns its process number. Not by `spawn`: a new process inherits every inheritable handle, and unlike
+ * Node.js itself Electron run as Node.js leaves the handles of its console inheritable. The emulator would hold the console of the task of VS Code, which
+ * then never ends, and the debugger waits for it. `Start-Process` starts the program as the Explorer does, with no handles.
+ */
+function startOnWindows(command, args, cwd, env) {
+  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+  const script = `$ErrorActionPreference = 'Stop'; (Start-Process -PassThru -FilePath $env:EMU_APP ${args.length > 0 ? `-ArgumentList '${args.join(' ')}'` : ''}).Id`;
+  // Electron would also join the console of the process that started it
+  const r = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], { cwd, env: { ...env, EMU_APP: command, ELECTRON_NO_ATTACH_CONSOLE: '1' }, encoding: 'utf8', windowsHide: true });
+  const pid = Number(r.stdout);
+  if (!(pid > 0)) throw new Error(`the emulator did not start: ${r.error?.message ?? r.stderr}`);
+  return pid;
+}
+
 async function start(boardFile, port, noSandbox) {
   const { command, args, cwd } = application(noSandbox);
   const env = { ...process.env, EMU_BOARD: boardFile };
@@ -141,14 +164,22 @@ async function start(boardFile, port, noSandbox) {
   if (noSandbox) env.NO_SANDBOX = '1';
   const log = path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.log`);
   const out = openSync(log, 'w');
-  const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', out, out], windowsHide: true });
-  closeSync(out);
   let failed = null;
-  child.once('error', (e) => (failed = e.message));
-  child.once('exit', (code) => (failed ??= `it ended with code ${code}`));
+  let pid;
+  if (installed && process.platform === 'win32') {
+    pid = startOnWindows(command, args, cwd, env);
+  } else {
+    const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', out, out], windowsHide: true });
+    child.once('error', (e) => (failed = e.message));
+    child.once('exit', (code) => (failed ??= `it ended with code ${code}`));
+    child.unref();
+    pid = child.pid;
+  }
+  closeSync(out);
   say(`starting with ${boardFile} (log: ${log})`);
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!(await portTaken(port))) {
+    if (failed === null && pid !== undefined && !lives(pid)) failed = 'it ended';
     if (failed === null && Date.now() > deadline) failed = `port ${port} did not open in ${START_TIMEOUT_MS / 1000} s`;
     if (failed !== null) {
       const text = readFileSync(log, 'utf8');
@@ -156,8 +187,7 @@ async function start(boardFile, port, noSandbox) {
     }
     await sleep(200);
   }
-  child.unref();
-  writeFileSync(stateFile(port), JSON.stringify({ board: boardFile, pid: child.pid }));
+  writeFileSync(stateFile(port), JSON.stringify({ board: boardFile, pid }));
   say(`ready, GDB server on ${HOST}:${port}`);
 }
 

@@ -53,8 +53,8 @@ const inMain = (frame) => frame.name.startsWith('main');
 
 async function pressF5(folder, what) {
   const stop = nextStop(what, inMain);
-  stop.catch(() => {}); // reported below
-  if (!(await vscode.debug.startDebugging(folder, CONFIGURATION))) say(`     ${what}: VS Code did not start the debugger`);
+  // not awaited alone: it waits for the tasks, also for one that never ends
+  void vscode.debug.startDebugging(folder, CONFIGURATION).then((started) => started || say(`     ${what}: VS Code did not start the debugger`), () => {});
   const at = await stop;
   say(`OK   ${what}: stopped in main(), line ${at.line}`);
   return at;
