@@ -18,8 +18,9 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 function runApp(extra, marker) {
   return new Promise((resolve) => {
     const env = { ...process.env, ...extra };
-    if (process.platform === 'linux') env.EMU_NO_SANDBOX = '1';
-    const child = spawn(electronBin, ['.'], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
+    // on the command line: without a usable sandbox (Ubuntu 24.04 and newer, CI) Electron ends before the application could read EMU_NO_SANDBOX
+    const args = process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'];
+    const child = spawn(electronBin, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
     let out = '';
     child.stdout.on('data', (d) => {
       out += d;

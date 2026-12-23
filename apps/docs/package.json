@@ -10,8 +10,8 @@
     "dev": "pnpm gen && vitepress dev",
     "build": "pnpm gen && vitepress build",
     "preview": "vitepress preview",
-    "test": "vitest run",
-    "typecheck": "vue-tsc -p tsconfig.json --noEmit"
+    "test": "pnpm gen && vitest run",
+    "typecheck": "pnpm gen && vue-tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@ch32v003/core": "workspace:*",
