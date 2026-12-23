@@ -1,6 +1,6 @@
 # Uživatelské rozhraní (stav M12)
 
-Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v liště čipu (vedle jména firmwaru; nahrává do toho čipu). Pod Linuxem s AppArmor `EMU_NO_SANDBOX=1`.
+Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_ELF=$PWD/firmware/prebuilt/debugprintfdemo.elf pnpm dev` (absolutní cesta: `pnpm dev` běží v `apps/desktop`), nebo tlačítko **Open ELF…** v liště čipu (vedle jména firmwaru; nahrává do toho čipu). Pod Linuxem s AppArmor `NO_SANDBOX=1`.
 
 ## Hlavní okno
 
@@ -47,7 +47,7 @@ Obsah hlavního okna je komponenta **`EmulatorView.vue`** (lišta desky, deska, 
 
 ### Kontrolní seznam ručního ověření M10 (zapsat výsledek do `docs/QUESTIONS.md`, Q-010)
 
-Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm dev` (`EMU_NO_SANDBOX=1` jen v terminálu bez povoleného `userns`); VS Code má v `.vscode/launch.json` konfigurace „board: chip A / B“ a `compounds` „board A + B“.
+Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm dev` (`NO_SANDBOX=1` jen v terminálu bez povoleného `userns`); VS Code má v `.vscode/launch.json` konfigurace „board: chip A / B“ a `compounds` „board A + B“.
 
 1. Hlavní okno ukazuje **dva čipy A a B**, dva dráty (`AB`, `BA`), v liště profil a semínko; **Run**: v konzolích obou čipů (přepínač čipů) přibývá text, v **logickém analyzátoru** (vybrat `AB`, `BA`) je vidět průběh UART a dekodér ukáže bajty `a`…`e`.
 2. VS Code, `compounds` z `docs/GDB.md`: **breakpoint v `USART1_IRQHandler` čipu A** → zastaví **celá deska**; panel čipu B v aplikaci ukazuje jeho **zdrojový řádek a registry ve stejném okamžiku** (stejný čas desky v hlavičkách obou panelů).
@@ -63,7 +63,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/uart-ping-dev.json pnpm
 
 ### Kontrolní seznam ručního ověření M11 (Q-011) — ověřeno zadavatelem 2026-11-30
 
-Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
+Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
 
 1. **Run**, po ≈ 100 ms (firmware A čeká na `Delay_Ms(100)`) v panelu čipu A vybrat v **Peripherals** TIM1 a **live**: `CTLR1 = CEN`, `CNT` se mění, `CCER = CC1E CC1P CC1NE CC1NP`, `BDTR = DTG=… MOE` (hodnota DTG se mění po 20 ms), `CH1CVR = 5000`, `ATRLR = 10000`, `PSC = 9`.
 2. V **Logic analyzer** (**show**, zaškrtnout sítě `PWM` a `CH1N`, okno 10 ms): `PWM` má periodu 2,083 ms a střídu 50 %, `CH1N` je jeho doplněk s mezerou (mrtvá doba).
@@ -78,7 +78,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm d
 
 #### Kontrolní seznam ručního ověření M12 (Q-011) — ověřeno zadavatelem 2026-11-30
 
-Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
+Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 
 1. **Run**; po ≈ 100 ms se v konzoli objevují řádky `Count: N adc: 310` (1,0 V · 1023 / 3,3).
 2. V pohledu na desku přetáhnout **posuvník** `pot` na ≈ 2,5 V: v následujících řádcích je `adc: 775`.
@@ -95,7 +95,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 
 #### Kontrolní seznam ručního ověření M13 (Q-014)
 
-1. `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/i2c-oled.json pnpm dev`, **Run**: po ≈ 0,3 s je na panelu `oled` (128 × 32) binární vzor, po ≈ 2,2 s dvě úhlopříčky (X), dál čáry, kružnice, obrázek bomby, text; v konzoli `initializing i2c oled...done.` a názvy režimů. **Peripherals → I2C1** (live): `CTLR1 = PE ACK`, `CKCFGR: CCR = 1, DUTY, F/S = fast`, za běhu `STAR2: MSL BUSY TRA`.
+1. `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/i2c-oled.json pnpm dev`, **Run**: po ≈ 0,3 s je na panelu `oled` (128 × 32) binární vzor, po ≈ 2,2 s dvě úhlopříčky (X), dál čáry, kružnice, obrázek bomby, text; v konzoli `initializing i2c oled...done.` a názvy režimů. **Peripherals → I2C1** (live): `CTLR1 = PE ACK`, `CKCFGR: CCR = 1, DUTY, F/S = fast`, za běhu `STAR2: MSL BUSY TRA`.
 2. `EMU_BOARD=$PWD/docs/boards/spi-oled.json`: **Run**, po ≈ 0,3 s náhodný obraz 128 × 64, pak se mění (hra Life). **Peripherals → SPI1**: `CTLR1 = MSTR, BR = /2, SPE, SSI, SSM, BIDIOE, BIDIMODE`.
 3. `EMU_BOARD=$PWD/docs/boards/i2c-sensor.json`: v konzoli řádky `id=a5 value=1234 …` (firmware tiskne každé 2 ms); u součástky `sensor` za běhu přepsat **temp** na 777 a potvrdit Enter (nebo opustit pole; Esc zahodí): pole se během psaní nepřepisuje, další řádky mají `value=777`. **Pause** zastaví do desetin sekundy.
 4. `EMU_BOARD=$PWD/docs/boards/i2c-slave.json`: LED `led` svítí 500 ms a 500 ms je zhasnutá (emulovaného času; skriptovaný master zapisuje registr 0 = 1 / 0 a mezitím ho čte), u `master` roste počet transakcí a poslední čtení je `01 00 00` / `00 00 00`. Mimo přenosy běží deska zhruba 0,6× reálného času.
@@ -110,7 +110,7 @@ Příprava: `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 
 #### Kontrolní seznam ručního ověření M15 (Q-017)
 
-1. `EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/button-pullup.json pnpm dev` (nebo `docs/boards/blink-leds.json`), **Run** asi 3 s, kliknout na tlačítko `sw1` (u button), **Pause**. V liště je posuvník a počet kontrolních bodů > 1.
+1. `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/button-pullup.json pnpm dev` (nebo `docs/boards/blink-leds.json`), **Run** asi 3 s, kliknout na tlačítko `sw1` (u button), **Pause**. V liště je posuvník a počet kontrolních bodů > 1.
 2. **◀ Step back** v panelu čipu 3×: `pc` v registrech se vrací o instrukci, `t` čipu klesá; **Step** 3× vrátí stejná `pc`. Tlačítko je zašedlé na začátku záznamu.
 3. Posuvník na ≈ ⅓: deska stojí, odznak **in the past**; konzole **neopakuje** už vypsané řádky; **Run** pokračuje (tlačítko se přehrává a po dosažení konce odznak zmizí).
 4. U čipu nastavit breakpoint (klik v disassembly nebo zdroji), **Run** do zásahu, **Run** znovu do dalšího zásahu, pak **◀◀ Continue back**: deska stojí na předchozím zásahu (chip `breakpoint`).

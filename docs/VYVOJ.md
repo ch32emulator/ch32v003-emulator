@@ -27,7 +27,7 @@ pnpm dev
 Poznámky:
 
 - Repozitář nepatří na síťový disk bez podpory symlinků (SMB/gvfs): `pnpm install` symlinky potřebuje.
-- Chromium v Electronu může na novějších Ubuntu selhat na sandboxu (AppArmor omezuje user namespaces). Pro vývoj spusť s `EMU_NO_SANDBOX=1 pnpm dev`.
+- Chromium v Electronu může na novějších Ubuntu selhat na sandboxu (AppArmor omezuje user namespaces). Pro vývoj spusť s `NO_SANDBOX=1 pnpm dev` (`EMU_NO_SANDBOX=1` se přečte až po startu Electronu, na Ubuntu 24.04 a novějším nestačí).
 - Bez grafické relace (CI, SSH): `xvfb-run -a pnpm --filter @ch32v003/desktop smoke` (headless test ping/pong a ukončení utility procesu; `sudo apt install xvfb`).
 - Měření na skutečném čipu (`minichlink`, WCH-LinkE): `docs/CALIBRATION.md` (od M1).
 

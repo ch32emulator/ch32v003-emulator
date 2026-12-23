@@ -10,14 +10,14 @@ git status -sb          # očekávané: větev f5, bez změn
 pnpm install            # jen když je čerstvý klon
 ```
 
-Každý běh níže spouští aplikaci z kořene repozitáře. Pod Linuxem s AppArmor (Electron se nespustí kvůli sandboxu) přidej `EMU_NO_SANDBOX=1` před `pnpm dev`. Aplikaci ukonči zavřením okna (utility proces se ukončí s ním).
+Každý běh níže spouští aplikaci z kořene repozitáře. Pod Linuxem s AppArmor (Electron se nespustí kvůli sandboxu) přidej `NO_SANDBOX=1` před `pnpm dev`. Aplikaci ukonči zavřením okna (utility proces se ukončí s ním).
 
 ---
 
 ## A. M11: dva čipy, PWM a záchyt (`tim-capture.json`)
 
 ```bash
-EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev
+NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev
 ```
 
 | # | Akce | Očekávání | OK |
@@ -41,7 +41,7 @@ Selhání poznamenej s číslem kroku a tím, co je vidět (u A3 hodnoty registr
 Předchozí aplikaci zavři a spusť:
 
 ```bash
-EMU_NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev
+NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev
 ```
 
 | # | Akce | Očekávání | OK |

@@ -31,7 +31,7 @@ pnpm install
 pnpm dev
 ```
 
-Press **? Lessons** in the window: five short lessons show the emulator on ready-made boards. If the window does not open on Ubuntu because of the sandbox, start it with `EMU_NO_SANDBOX=1 pnpm dev`.
+Press **? Lessons** in the window: five short lessons show the emulator on ready-made boards. If the window does not open on Ubuntu because of the sandbox, start it with `NO_SANDBOX=1 pnpm dev`.
 
 ## Write your own program in VS Code
 
