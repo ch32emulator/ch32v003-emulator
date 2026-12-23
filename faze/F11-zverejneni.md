@@ -1,6 +1,6 @@
 # Fáze F11: Zveřejnění (M25–M27)
 
-> Zdroj pravdy je `ZADANI.md`. **Stav: návrh, čeká na schválení zadavatelem.** Podklady: `docs/NAVRH-PO-F10.md`.
+> Zdroj pravdy je `ZADANI.md`. **Stav: schváleno 2026-12-23** (M25 a M26 v provozu, vydaná verze 1.0.0 bez instalátoru; M27 se vyvíjí ve větvi `baleni`). Podklady: `docs/NAVRH-PO-F10.md`.
 
 **Cíl fáze:** kdokoli emulátor najde, vyzkouší v prohlížeči a nainstaluje bez Node.js a pnpm.
 
@@ -34,8 +34,10 @@
 **Úkoly:**
 - `electron-builder`: AppImage a instalátor NSIS, každý na vlastním stroji v CI (§3.1), web nápovědy uvnitř. Vydání na GitHubu z tagu, s kontrolními součty.
 - Licence knihoven třetích stran přibalit.
-- `examples/vscode` umí spustit nainstalovanou aplikaci (`scripts/emulator.mjs`), bez Node.js a pnpm kromě toho, co potřebuje VS Code samo. Projekty ke stažení jako ZIP u vydání.
+- **Projekty pro VS Code zůstanou jedny** (rozhodnutí zadavatele 2026-12-23), žádné klony: ZIP pro uživatele aplikace z nich vyrobí CI při vydání a liší se jen nastavením. V repozitáři fungují dál jako dosud.
+- Aplikace dostane příkaz (např. `ch32v003-emulator --board board.json`), který dělá totéž co `scripts/emulator.mjs`: neběží-li, spustí ji s deskou a počká na port; běží-li, nahraje nové sestavení. Bez Node.js a pnpm. `launch.json` se nemění.
+- Nejdřív prototyp: spouštění příkazem z úlohy VS Code na Windows, na Linuxu cesta k AppImage a balíček `.deb`.
 - Návod: co Windows ukáže u nepodepsaného instalátoru a jak ověřit kontrolní součet; sandbox na Ubuntu.
-- Verze aplikace (první `0.1.0`) viditelná v okně.
+- Verze aplikace viditelná v okně; první vydání s instalátorem je `1.1.0`.
 
 **Hotovo, když:** na počítači bez vývojových nástrojů jde aplikaci nainstalovat, projít lekci 1 a z projektu `develop` se spustí F5. Ruční ověření zadavatelem na Windows a Ubuntu (`docs/QUESTIONS.md`).
