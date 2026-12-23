@@ -47,7 +47,7 @@ Without any extension: *Terminal → Run Task… → GDB in a terminal* (`blink`
 
 - The emulator: Node.js 22.12 or newer, pnpm, and `pnpm install` in the root of this repository.
 - **Linux (Ubuntu):** `sudo apt install gcc-riscv64-unknown-elf make gdb-multiarch`
-- **Windows:** `make` and the compiler, see [below](#windows). The projects have settings for it, but they have not been tried on Windows yet.
+- **Windows:** `make` and the compiler, see [below](#windows). The projects have their settings for it (tried on Windows 10 with Node.js 26).
 
 ch32fun does not have to be installed: the folder [`ch32fun`](ch32fun) has the part the projects need.
 
