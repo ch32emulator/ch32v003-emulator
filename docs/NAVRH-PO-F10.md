@@ -43,8 +43,19 @@ A, B, H, G (S) → D (S–M) → C, F, I, J, L, N (M) → E, M (M–L) → K (L)
 2. **Druhá: E + D.** Vlastní zapojení bez ruční úpravy JSON, a to i v prohlížeči.
 3. **Třetí: F + I**, G a H přidat kdykoli mezi tím.
 
+## Rozhodnutí zadavatele (2026-12-23)
+
+- **GitHub:** účet si založí zadavatel, projekt bude **veřejný**.
+- **Licence:** **MIT**.
+- **Podpis pro Windows:** neřeší se (instalátor bude nepodepsaný, návod varování popíše).
+
+## Před zveřejněním
+
+- Všechny commity kromě prvního nesou **soukromý e-mail zadavatele**. Do zveřejnění rozhodnout: (a) zveřejnit kopii historie s adresou `noreply` GitHubu (změní hashe; 33 hashů zmíněných v dokumentech a 25 tagů se převede podle mapy, původní repozitář zůstane beze změny), (b) začít na GitHubu jedním commitem bez historie, (c) nechat adresu viditelnou. Doporučení: (a).
+- Tajné údaje (tokeny, klíče) hledání podle běžných vzorů v historii nenašlo. Cizí kód v repozitáři je ch32fun (MIT, `LICENSE` přiložená). Cesty `/home/otik` a sériová čísla programátorů v protokolech jsou neškodné.
+- Přístup agenta: přes účet zadavatele (`gh auth login` v Ubuntu, oprávnění `workflow` kvůli `.github/workflows`). `push` dál jen na pokyn (ZADANI.md §0).
+
 ## Otázky k rozhodnutí
 
-1. Souhlasí první fáze (A + B + C)?
-2. Účet na GitHubu: má tam projekt být, veřejně, nebo soukromě?
-3. Licence (např. MIT, jakou má ch32fun)?
+1. E-mail v historii: (a), (b), nebo (c)?
+2. Jméno do licence (`Copyright (c) 2026 …`): skutečné, nebo přezdívka?
