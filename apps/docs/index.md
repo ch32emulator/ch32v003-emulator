@@ -7,7 +7,7 @@ hero:
   tagline: An emulator of the CH32V003 microcontroller with several chips, components and nets on one common time axis. Everything on this site runs on the real emulator.
   actions:
     - theme: brand
-      text: Getting started
+      text: Try it in your browser
       link: /getting-started
     - theme: alt
       text: Take the lessons

@@ -2,6 +2,8 @@
 
 Run and debug firmware for the CH32V003 microcontroller on your computer, on a simulated board with buttons, LEDs, displays and more chips. No hardware needed.
 
+**[Try it in your browser](https://ch32emulator.github.io/ch32v003-emulator/getting-started)**: nothing to install, with lessons, and it runs your own `.elf` too.
+
 > [!IMPORTANT]
 > **This is an unofficial project.** It is not made, endorsed or supported by WCH (Nanjing Qinheng Microelectronics), the maker of the CH32V003. Names of products belong to their owners.
 >
@@ -46,7 +48,7 @@ Open one of these folders in VS Code and press **F5**. Each has a README with th
 
 ## Documentation
 
-- **Users:** [`apps/docs`](apps/docs/getting-started.md), a site with a live emulator in the browser. Run it with `pnpm --filter @ch32v003/docs dev`; in the application it is under *Help → Documentation*.
+- **Users:** [the site with a live emulator](https://ch32emulator.github.io/ch32v003-emulator/). Its sources are in [`apps/docs`](apps/docs/getting-started.md); run it locally with `pnpm --filter @ch32v003/docs dev`; in the application it is under *Help → Documentation*.
 - **Developers:** [`docs/`](docs) and the specification [`ZADANI.md`](ZADANI.md) are in Czech. Start with [`docs/VYVOJ.md`](docs/VYVOJ.md).
 
 ## License

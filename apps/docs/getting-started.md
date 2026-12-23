@@ -33,6 +33,12 @@ The console prints, for example (this text was produced by the emulator when the
 
 The LED changes every 100 ms of firmware time, so one full blink takes <EmuOutput name="blinkPeriodMs" /> ms. Time in the emulator is *board time*: it does not depend on how fast your computer is (the *emulated / real* number under the buttons says how fast the emulation runs). Press **Pause**, then **Step** in the bar of the chip to execute one instruction, or **Step back** to undo it.
 
+### Your own program in the browser
+
+Click **Open ELF…** in the bar of the chip, choose the `.elf` of your program and press **Run**. The file is read by the page itself and stays in your computer: it is not sent anywhere.
+
+The browser version has every panel, the breakpoints and the way back in time. VS Code and GDB, boards of your own (`board.json`) and the command line need the application.
+
 ## Install the application
 
 You need Node.js 22 and pnpm.

@@ -61,3 +61,7 @@ stránka (Vue) ── PortLike ── Worker (emulator.worker.ts) ── BoardHo
 - Hosting a doména webu: až určí zadavatel. `DOCS_BASE` je připravené.
 - Pro více živých emulátorů na jedné stránce by bylo potřeba víc instancí stores (Pinia) a víc Workerů; teď záměrně jeden.
 - Dekodéry I2C a SPI v logickém analyzátoru (zadání F5) nejsou; widget ukazuje UART.
+
+## Zveřejnění (2026-12-23)
+
+Web běží na GitHub Pages: <https://ch32emulator.github.io/ch32v003-emulator/>. Nasazuje ho `.github/workflows/pages.yml` po každém nahrání do `main` (testy `apps/docs`, sestavení s `DOCS_BASE=/ch32v003-emulator/`). Vlastní ELF zpracuje stránka ve Workeru; kód webu stahuje jen vlastní soubory (`fetch` ve `webAssets.ts` a `lessonAssets.ts`) a nic neodesílá.

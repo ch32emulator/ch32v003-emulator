@@ -23,7 +23,7 @@
 ## M26: Web s emulátorem
 
 **Úkoly:**
-- GitHub Pages z `apps/docs` (`DOCS_BASE=/ch32v003-emulator/`), sestavení a nasazení v CI po zeleném běhu hlavní větve.
+- GitHub Pages z `apps/docs` (`DOCS_BASE=/ch32v003-emulator/`), sestavení a nasazení vlastním workflow (`.github/workflows/pages.yml`) po každém nahrání do `main`, po testech a sestavení webu (na dlouhé testy `core` nečeká).
 - Úvodní stránka vede rovnou k emulátoru. Návod, jak otevřít vlastní ELF v prohlížeči; program zůstane v počítači uživatele a nikam se neodesílá (ověřit).
 - Upozornění (neoficiální, AI) na úvodní stránce i v patičce.
 
