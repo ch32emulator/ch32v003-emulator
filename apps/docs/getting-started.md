@@ -7,6 +7,10 @@ aside: false
 
 The emulator runs firmware built for the **CH32V003** (a 48 MHz RISC-V microcontroller with 16 KB of flash and 2 KB of RAM) and puts it on a **board**: chips, components such as buttons and LEDs, and the wires between them. You see what the firmware prints, what its pins do, and you can stop it, step through it and go back in time.
 
+::: info Unofficial, created with AI
+This emulator is not made, endorsed or supported by WCH, the maker of the chip. Its code and documentation were written by the AI Claude, directed and checked by a human who measured the real chips. Test your firmware on real hardware before you rely on it.
+:::
+
 ## Try it here
 
 This is the real emulator, running in your browser: the same window as the application, with every panel. Press **Run**: the firmware of lesson 1 blinks an LED on pin PD6 and prints a line at every change.
@@ -34,8 +38,8 @@ The LED changes every 100 ms of firmware time, so one full blink takes <EmuOutpu
 You need Node.js 22 and pnpm.
 
 ```bash
-git clone <repository>
-cd <repository>
+git clone https://github.com/ch32emulator/ch32v003-emulator.git
+cd ch32v003-emulator
 pnpm install
 pnpm dev
 ```

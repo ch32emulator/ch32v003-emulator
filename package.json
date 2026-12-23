@@ -2,6 +2,7 @@
   "name": "ch32v003-emulator",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "description": "CH32V003 emulator with board simulation (ZADANI.md)",
   "type": "module",
   "packageManager": "pnpm@12.21.0",

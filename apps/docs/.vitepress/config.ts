@@ -64,7 +64,10 @@ export default defineConfig({
     ],
     search: { provider: 'local' },
     outline: { level: [2, 3] },
-    footer: { message: 'Every output on these pages was produced by the emulator when the site was built.' },
+    footer: {
+      message: 'An unofficial project, not affiliated with WCH. Created with the AI Claude. Every output on these pages was produced by the emulator when the site was built.',
+      copyright: 'MIT License, Copyright © 2026 ch32emulator',
+    },
   },
   // the lesson pages come from one template: each takes its title from its lesson
   transformPageData(pageData) {

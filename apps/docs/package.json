@@ -1,6 +1,7 @@
 {
   "name": "@ch32v003/docs",
   "version": "0.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Documentation site with the live emulator (ZADANI.md \u00a712.2)",
