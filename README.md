@@ -24,6 +24,12 @@ Only the CH32V003 has been measured. Other chips of the CH32V00x family are [exp
 
 ## Start
 
+Download the application from the [latest release](https://github.com/ch32emulator/ch32v003-emulator/releases/latest): an installer for Windows, a `.deb` package or an AppImage for Linux. The installer is not signed, so Windows warns: *More info → Run anyway* ([details and checksums](https://ch32emulator.github.io/ch32v003-emulator/getting-started#install-the-application)).
+
+Press **? Lessons** in the window: five short lessons show the emulator on ready-made boards.
+
+### From the source code
+
 You need [Node.js](https://nodejs.org) 22.12 or newer and [pnpm](https://pnpm.io). Tried on Ubuntu and Windows 10.
 
 ```bash
@@ -33,11 +39,11 @@ pnpm install
 pnpm dev
 ```
 
-Press **? Lessons** in the window: five short lessons show the emulator on ready-made boards. If the window does not open on Ubuntu because of the sandbox, start it with `NO_SANDBOX=1 pnpm dev`.
+If the window does not open on Ubuntu because of the sandbox, start it with `NO_SANDBOX=1 pnpm dev`.
 
 ## Write your own program in VS Code
 
-Open one of these folders in VS Code and press **F5**. Each has a README with the steps; [what to install](examples/vscode/README.md#what-you-need) is the same for all.
+With the installed application download also `…-vscode-projects.zip` from the [release](https://github.com/ch32emulator/ch32v003-emulator/releases/latest) and unpack it; with the source code the projects are in `examples/vscode`. Open one of these folders in VS Code and press **F5**. Each has a README with the steps; [what to install](examples/vscode/README.md#what-you-need) is the same for all.
 
 | Project | What it is for |
 |---|---|
@@ -54,4 +60,4 @@ Open one of these folders in VS Code and press **F5**. Each has a README with th
 
 ## License
 
-[MIT](LICENSE). The repository contains parts of [ch32fun](https://github.com/cnlohr/ch32fun), also under the MIT license ([`firmware/vendor/ch32fun/LICENSE`](firmware/vendor/ch32fun/LICENSE)).
+[MIT](LICENSE). The licenses of the libraries are in *Help → About* of the application and [on the site](https://ch32emulator.github.io/ch32v003-emulator/third-party-licenses.txt). The repository contains parts of [ch32fun](https://github.com/cnlohr/ch32fun), also under the MIT license ([`firmware/vendor/ch32fun/LICENSE`](firmware/vendor/ch32fun/LICENSE)).

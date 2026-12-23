@@ -2,6 +2,11 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## Balení aplikace (2026-12-23, větev `baleni` veřejného repozitáře, M27)
+
+- Pracuje se v `~/ch32v003-emulator` (veřejná historie, adresa `noreply`). Všechno o balíčcích, projektech ze ZIPu a vydání je v [BALENI.md](BALENI.md); ruční ověření Q-043.
+- **Pasti:** zkušební emulátor spuštěný pod `xvfb-run` se na ploše s Waylandem otevře uživateli na obrazovce, pokud se nezruší `WAYLAND_DISPLAY` a nenastaví `XDG_SESSION_TYPE=x11`. Skript `emulator.mjs` si k desce pamatuje i číslo procesu, starý záznam po zavřeném emulátoru proto neplatí.
+
 ## Ukázkové desky ve verzi 2, dokumentace projektů a Windows (2026-12-22, větev `desky-v2`)
 
 - **Desky:** všech 23 zbývajících `docs/boards/*.json` má `formatVersion` 2 a výslovně `"part": "CH32V003F4P6"` (dřívější výchozí díl). Každá se proti verzi 1 postavila a běžela 200 µs se stejným stavem (`describeBoard`). Verze 1 se dál čte (`packages.test.ts`); že ji ukázkové desky nemají, hlídá `loadBoard.test.ts`. Ve verzi 1 zůstávají desky lekcí 1 až 5, generátory `uart-ring.gen.mjs` a `i2c-bus.gen.mjs` a desky v `mockHost.ts` (nezadané).

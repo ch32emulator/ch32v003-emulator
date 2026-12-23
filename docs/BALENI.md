@@ -1,6 +1,6 @@
 # Balení aplikace (M27)
 
-Stav 2026-12-23: prototyp ve větvi `baleni`. Nastavení `apps/desktop/electron-builder.yml`, sestavení `pnpm --filter @ch32v003/docs build` a `pnpm --filter @ch32v003/desktop run package`, výstup `apps/desktop/dist/`. V CI `.github/workflows/package.yml` (Ubuntu a Windows, balíček se nainstaluje a vyzkouší).
+Stav 2026-12-23: hotové ve větvi `baleni`, čeká na ruční ověření (Q-043). Nastavení `apps/desktop/electron-builder.yml`, sestavení `pnpm --filter @ch32v003/docs build` a `pnpm --filter @ch32v003/desktop run package`, výstup `apps/desktop/dist/`. V CI `.github/workflows/package.yml` (Ubuntu a Windows, balíček se nainstaluje a vyzkouší).
 
 ## Aplikace jako příkaz
 
@@ -18,10 +18,31 @@ Stav 2026-12-23: prototyp ve větvi `baleni`. Nastavení `apps/desktop/electron-
 
 ## Výsledek zkoušky v CI (2026-12-23, `d50546c`)
 
-Ubuntu (`.deb` skutečně nainstalovaný, AppImage) i Windows (instalátor NSIS nainstalovaný potichu do `%LOCALAPPDATA%\Programs\ch32v003-emulator`): příkaz spustí aplikaci s deskou, druhé volání nahraje nové sestavení, chybný soubor hlásí srozumitelně, GDB server odpovídá. Všechno bez Node.js v `PATH`. F5 z VS Code se zabalenou aplikací vyzkoušené není.
+Ubuntu (`.deb` skutečně nainstalovaný, AppImage) i Windows (instalátor NSIS nainstalovaný potichu do `%LOCALAPPDATA%\Programs\ch32v003-emulator`): příkaz spustí aplikaci s deskou, druhé volání nahraje nové sestavení, chybný soubor hlásí srozumitelně, GDB server odpovídá. Všechno bez Node.js v `PATH`.
+
+## Projekty pro VS Code
+
+Projekty jsou jedny (`examples/vscode`). `scripts/package-projects.mjs` z nich vyrobí `ch32v003-emulator-<verze>-vscode-projects.zip`: liší se jen `.vscode/settings.json` (`emulator.command` místo `emulator.root` a `emulator.node`) a úloha *emulator* v `.vscode/tasks.json`; ostatní soubory jsou bajt po bajtu stejné (`apps/desktop/test/packaging.test.ts`). `README.md` projektů popisují obě cesty. Když se nastavení v repozitáři změní tak, že převod neví jak dál, skript skončí chybou.
+
+`apps/desktop/scripts/vscode-trial.mjs` zkouší F5 ve skutečném VS Code s vlastním profilem: sestavení, spuštění aplikace, zastavení v `main()`, krok, změna kódu a druhé F5. Místně trvá asi 30 s:
+
+```bash
+xvfb-run -a node apps/desktop/scripts/vscode-trial.mjs /snap/code/current/usr/share/code/code "<složka projektů ze ZIPu>" <složka s rozšířením Cortex-Debug>
+```
+
+## Verze, ikona, licence, nastavení
+
+- Verze je v titulku okna a v *Help → About* (`src/main/about.ts`), bere se z `apps/desktop/package.json`. Větev má `1.1.0-beta.1`; na `1.1.0` se změní ve všech `package.json` až při vydání.
+- Ikona: zdroj `apps/desktop/build/icon.svg`, `icon.png` z něj kreslí `scripts/icon.mjs`, `.ico` vyrobí `electron-builder`.
+- Licence: doplněk Vite `scripts/third-party-licenses.mjs` zapíše balíčky, jejichž moduly jsou opravdu v sestavení (aplikace i web), k nim písmo Inter a ch32fun. Licence Electronu a Chromia přidává `electron-builder` sám. AppImage začíná běhovým prostředím [type2-runtime](https://github.com/AppImage/type2-runtime) (MIT).
+- `emulator-settings.json` zůstává ve složce aplikace (požadavek zadavatele 2026-12-05). Nainstalovaná aplikace ho zapisuje i do adresáře uživatelských dat, aby nastavení přežilo aktualizaci; platí novější soubor.
+
+## Vydání
+
+Workflow `package.yml` po zkouškách složí artefakt `release-files` (instalátor, `.deb`, AppImage, ZIP projektů, `SHA256SUMS.txt`). U tagu `v*` navíc založí **koncept** vydání s textem z `CHANGELOG.md`; zveřejní se ručně. Tag musí souhlasit s verzí v `apps/desktop/package.json`.
+
+Postup pro 1.1.0 (na pokyn zadavatele): potvrzené Q-043, verze a datum v `package.json` a `CHANGELOG.md`, sloučit `baleni` do `main`, tag `v1.1.0`, zkontrolovat a zveřejnit koncept. Web se nasadí sám z `main`; odkazy na stažení vedou na poslední vydání, takže koncept zveřejnit hned po sloučení.
 
 ## Zbývá
 
-- ZIP s projekty pro VS Code vyrobený z `examples/vscode` (jiné nastavení úlohy *emulator*), nahrání souborů k vydání s kontrolními součty.
-- Verze v okně, ikona, licence knihoven třetích stran, umístění `emulator-settings.json` u nainstalované aplikace.
-- Ruční ověření zadavatelem (F5 z VS Code na Windows a Ubuntu).
+- Ruční ověření zadavatelem: Q-043 ([QUESTIONS.md](QUESTIONS.md)).

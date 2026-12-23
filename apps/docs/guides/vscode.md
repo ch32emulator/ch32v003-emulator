@@ -6,7 +6,12 @@ What you debug in VS Code and what you see in the emulator window is the same ch
 
 ## Ready-made projects
 
-The folder `examples/vscode` of the repository has complete projects with their `.vscode` settings. Open the folder of one of them in VS Code and press F5: the project is built, **the emulator starts with the board of the project** (or gets the new build when it already runs), and the debugger stops at `main()`.
+Complete projects with their `.vscode` settings come in two forms, with the same files and different settings of how the emulator starts:
+
+- **For the installed application:** `ch32v003-emulator-…-vscode-projects.zip` of the [release](https://github.com/ch32emulator/ch32v003-emulator/releases/latest). Unpack it anywhere. With the AppImage of Linux put the full path of its file in `emulator.command` in `.vscode/settings.json`.
+- **For the source code:** the folder `examples/vscode` of the repository.
+
+Open the folder of one of them in VS Code and press F5: the project is built, **the emulator starts with the board of the project** (or gets the new build when it already runs), and the debugger stops at `main()`.
 
 | Project | What it is for |
 |---|---|
@@ -15,9 +20,19 @@ The folder `examples/vscode` of the repository has complete projects with their 
 | `two-chips` | two chips on a UART, a debug session for each |
 | `platformio` | the blink program built by PlatformIO |
 
-*Run and Debug* offers Cortex-Debug, Native Debug, the C/C++ extension of Microsoft, and joining a program that already runs. Each project has a `README.md` with the steps; what to install (on Linux and Windows) and how to copy a project elsewhere is in `examples/vscode/README.md`. VS Code has to use Node.js 22.12 or newer; when it finds an older one, F5 stops and says so, and the setting `emulator.node` of the project can name another.
+*Run and Debug* offers Cortex-Debug, Native Debug, the C/C++ extension of Microsoft, and joining a program that already runs. Each project has a `README.md` with the steps; what to install (on Linux and Windows) and how to copy a project elsewhere is in the `README.md` beside them. The installed application needs no Node.js. With the source code VS Code has to use Node.js 22.12 or newer; when it finds an older one, F5 stops and says so, and the setting `emulator.node` of the project can name another.
 
 While VS Code debugs, start the program with **Continue** in VS Code: **Run** in the emulator does not start it until the debugging ends, and a note beside the button says so. **Pause** works from both sides. When you stop debugging, the program runs on and **Run** works again.
+
+### The emulator as a command
+
+The projects start the emulator with a command you can use in your own `tasks.json` too:
+
+```bash
+ch32v003-emulator --board board.json
+```
+
+When the emulator does not run, it opens with the board and the command ends as soon as the debugger can connect. When it runs, its chips get the new builds that `board.json` names. On Windows the command is `%LOCALAPPDATA%\Programs\ch32v003-emulator\ch32v003-emulator.cmd`, with the source code `node scripts/emulator.mjs --board board.json`.
 
 The rest of this page is for a project you set up yourself.
 
@@ -118,7 +133,7 @@ The extension *C/C++* of Microsoft works too:
 ```
 
 ::: warning Windows
-Cortex-Debug sends its commands to GDB without escaping `\`, so `monitor elf ${workspaceFolder}/…` gets a broken path there. Write the path with `/` by hand, or load the program with the script the example projects use (`scripts/emulator.mjs`).
+Cortex-Debug sends its commands to GDB without escaping `\`, so `monitor elf ${workspaceFolder}/…` gets a broken path there. Write the path with `/` by hand, or load the program with the script the example projects use ([the emulator as a command](#the-emulator-as-a-command)).
 :::
 
 ## Several chips

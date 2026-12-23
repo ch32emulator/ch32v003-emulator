@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## 1.1.0 (not released yet)
+
+**The emulator can be installed.** Node.js and pnpm are needed only for the source code.
+
+### New
+
+- An installer for Windows, a `.deb` package and an AppImage for Linux. The installer is not signed: Windows warns, see [how to install](https://ch32emulator.github.io/ch32v003-emulator/getting-started#install-the-application). `SHA256SUMS.txt` has the checksums.
+- The example projects of VS Code for the installed application (`…-vscode-projects.zip`): F5 builds the program, starts the emulator and stops at `main()`.
+- The application is a command too: `ch32v003-emulator --board board.json` starts it with a board, or gives the running one the new build.
+- The version in the title of the window, *Help → About*, an icon, and the licenses of the libraries.
+
+### Fixed
+
+- After the emulator was closed and opened in another way, F5 could say that it runs with another board.
+
 ## 1.0.0 (2026-12-23)
 
 The first public release of the **unofficial** CH32V003 emulator, created with the AI Claude.

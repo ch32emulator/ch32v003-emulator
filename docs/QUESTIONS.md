@@ -15,6 +15,22 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-043: Ověření nainstalované aplikace na Windows a Ubuntu (M27)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Balíčky a projekty pro VS Code z nich ([BALENI.md](BALENI.md)). CI je na obou systémech nainstaluje, vyzkouší příkaz a F5 ve skutečném VS Code (`blink`, Cortex-Debug). Nikdo zatím neviděl: varování Windows u nepodepsaného instalátoru, okno a ikonu na skutečné ploše, `.deb` na běžném Ubuntu (profil AppArmor), ostatní projekty a způsoby ladění s nainstalovanou aplikací.
+- **Soubory:** artefakt `release-files` posledního zeleného běhu *Packages* větve `baleni` na GitHubu (je potřeba přihlášení), verze `1.1.0-beta.1`.
+- **A. Windows:**
+  1. Zavřít běžící emulátor. Spustit `…-win-x64.exe`; u varování *Další informace → Přesto spustit*. Zapsat, co Windows (a prohlížeč při stahování) ukázaly.
+  2. V nabídce Start je *CH32V003 Emulator* s modrou ikonou čipu, v titulku okna `CH32V003 emulator 1.1.0-beta.1`. *Help → About* ukáže verzi, tlačítko *Licenses of the libraries* otevře soubor.
+  3. **? Lessons**: projít lekci 1. *Help → Documentation* se otevře.
+  4. Přepnout téma na *dark*, zavřít okno, spustit instalátor znovu: téma zůstalo.
+  5. Zavřít okno. Rozbalit `…-vscode-projects.zip` (třeba na plochu), ve VS Code otevřít `develop`, F5: emulátor se spustí s tlačítkem a LED, ladění stojí na `main()`. Změnit kód a F5 znovu: stejné okno, nové sestavení. Neotevře se navíc prázdné okno konzole.
+  6. Zavřít okno, otevřít `two-chips`, F5; pak totéž `platformio` podle jeho `README.md`.
+- **B. Ubuntu:** `sudo apt install ./ch32v003-emulator-…-linux-amd64.deb`, pak body 2, 3 a 5. `"emulator.noSandbox"` zůstává `false`. AppImage (nepovinné): `chmod +x`, spustit; v `develop/.vscode/settings.json` dát do `"emulator.command"` celou cestu k souboru a F5.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak (u F5 text z terminálu úlohy).
+- **Doporučení:** (a), pokud A a B sedí; potom sloučit `baleni` do `main` a vydat 1.1.0.
+- **Blokuje:** vydání 1.1.0 a tag `m27`.
+
 ### Q-042: Ověření na Windows (testy, aplikace, projekty pro VS Code)
 - **Stav:** zodpovězená: ověřeno zadavatelem na Windows 10, 2026-12-23 („všechny vscode examples jsem projel podle daného readme.md a vše funguje jak je psáno“, Node.js 26 přes nvm, na `fcaba2f`)
 - **Kontext:** Naposledy na Windows prošly testy 2026-12-12 (`767b29c`). Okno aplikace (`pnpm dev`, smoke test) a projekty `examples/vscode` tam nikdo nezkoušel. Složka: `E:\NET\a\vyvoj\ch32v003`, větev `f10`.

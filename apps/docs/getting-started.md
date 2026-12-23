@@ -41,7 +41,25 @@ The browser version has every panel, the breakpoints and the way back in time. V
 
 ## Install the application
 
-You need Node.js 22 and pnpm.
+Download the file for your system from the [latest release](https://github.com/ch32emulator/ch32v003-emulator/releases/latest). Nothing else is needed to run it.
+
+| System | File | How |
+|---|---|---|
+| Windows 10 and 11 | `…-win-x64.exe` | Run it. It installs the emulator for you alone and needs no administrator. |
+| Ubuntu, Debian | `…-linux-amd64.deb` | `sudo apt install ./ch32v003-emulator-…-linux-amd64.deb` in the folder with the file |
+| Other Linux | `…-linux-x86_64.AppImage` | `chmod +x` the file and run it. Nothing is installed. |
+
+::: warning Windows warns about the installer
+The installer is not signed, because a certificate costs money every year. Windows says *Windows protected your PC*: click **More info**, then **Run anyway**. The browser may ask first whether to keep the file.
+
+To make sure that you have the file from the release, compare its checksum with `SHA256SUMS.txt` of the release: in PowerShell `Get-FileHash .\ch32v003-emulator-…-win-x64.exe`, on Linux `sha256sum --check --ignore-missing SHA256SUMS.txt`.
+:::
+
+The title of the window shows the version, *Help → About* the rest. A newer version is installed over the old one; your settings stay.
+
+### From the source code
+
+For changes of the emulator itself, or for a system without a package. You need Node.js 22.12 or newer and pnpm.
 
 ```bash
 git clone https://github.com/ch32emulator/ch32v003-emulator.git
@@ -50,7 +68,9 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts the application. It opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** in the panel of the chip and press **Run**. The menu next to the name of the chip chooses another part.
+### The first start
+
+The application opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** in the panel of the chip and press **Run**. The menu next to the name of the chip chooses another part.
 
 Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)); the application has no editor for them. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
 
@@ -76,7 +96,7 @@ make build        # in a ch32fun project: build the .elf, do not flash a chip
 
 In the application choose **Open ELF…** in the panel of the chip that is to run it (click a chip on the Board panel to show its panel). For a source-level view the firmware needs debug information (`-g`); the emulator reads the DWARF line table and shows the current source line.
 
-To write and debug a program in VS Code, open the folder `examples/vscode/develop` there and press F5: it builds the program, starts the emulator and stops at `main()`. Its `README.md` leads you through the first session step by step. See [Debugging in VS Code](/guides/vscode), also for connecting a project you already have.
+To write and debug a program in VS Code, download `…-vscode-projects.zip` from the [release](https://github.com/ch32emulator/ch32v003-emulator/releases/latest), unpack it, open its folder `develop` in VS Code and press F5 (with the source code the folder is `examples/vscode/develop`): it builds the program, starts the emulator and stops at `main()`. Its `README.md` leads you through the first session step by step. See [Debugging in VS Code](/guides/vscode), also for connecting a project you already have.
 
 ## What next
 
