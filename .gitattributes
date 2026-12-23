@@ -6,3 +6,4 @@
 *.jpg binary
 *.ico binary
 *.emusession binary
+*.cmd text eol=crlf

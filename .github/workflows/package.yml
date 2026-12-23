@@ -1,0 +1,59 @@
+# Packages of the application, each system on its own runner (ZADANI.md §3.1). Every package is installed and tried as a user of the example projects
+# would use it: as a command, without Node.js (apps/desktop/scripts/package-trial.mjs).
+name: Packages
+
+on:
+  push:
+    branches: [baleni]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ch32v003/docs build
+      - run: pnpm --filter @ch32v003/desktop run package
+      - name: install and try the .deb and the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb ./apps/desktop/dist/*.deb
+          Xvfb :77 -screen 0 1280x900x24 & export DISPLAY=:77
+          sleep 2
+          node apps/desktop/scripts/package-trial.mjs ch32v003-emulator
+          pkill -f 'CH32V003 Emulator' || true
+          sleep 3
+          node apps/desktop/scripts/package-trial.mjs "$(ls "$PWD"/apps/desktop/dist/*.AppImage)"
+      - name: install and try the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem apps/desktop/dist/*.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $cmd = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter ch32v003-emulator.cmd)[0].FullName
+          Write-Output "installed: $cmd"
+          node apps/desktop/scripts/package-trial.mjs $cmd
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ runner.os }}
+          path: |
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+            apps/desktop/dist/*.exe
+          if-no-files-found: error

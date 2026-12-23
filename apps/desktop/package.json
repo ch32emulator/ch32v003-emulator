@@ -2,6 +2,9 @@
   "name": "@ch32v003/desktop",
   "version": "1.0.0",
   "license": "MIT",
+  "description": "Unofficial emulator of the CH32V003 microcontroller with a simulated board",
+  "homepage": "https://github.com/ch32emulator/ch32v003-emulator",
+  "author": "ch32emulator <372788686+ch32emulator@users.noreply.github.com>",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
@@ -9,6 +12,7 @@
     "build": "electron-vite build && node scripts/copy-docs.mjs",
     "preview": "electron-vite preview",
     "smoke": "node scripts/smoke.mjs",
+    "package": "pnpm build && electron-builder",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && vue-tsc -p tsconfig.web.json --noEmit",
     "postinstall": "node scripts/ensure-electron.mjs",
@@ -24,6 +28,7 @@
     "@ch32v003/docs": "workspace:*",
     "@vitejs/plugin-vue": "^6.0.11",
     "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "vite": "^8.3.8",
     "vue-tsc": "^3.3.14"

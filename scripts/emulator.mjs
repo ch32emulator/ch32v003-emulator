@@ -21,7 +21,10 @@ const DEFAULT_PORT = 3333; // + index of the chip (docs/BOARD-JSON.md)
 const START_TIMEOUT_MS = 120_000;
 const REPLY_TIMEOUT_MS = 10_000;
 
-const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../apps/desktop');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const desktop = path.resolve(here, '../apps/desktop');
+/** This script lies in the installed application (`resources/cli`, electron-builder.yml): its own executable runs it as Node.js and is what it starts. */
+const installed = path.basename(path.dirname(here)) === 'resources';
 const say = (text) => console.log(`emulator: ${text}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -110,7 +113,10 @@ const SANDBOX_HELP = `This Linux does not let Electron use its sandbox. To start
   "emulator.noSandbox": true
 in .vscode/settings.json of the project (README.md, "Linux: the sandbox of Electron").`;
 
-async function start(boardFile, port, noSandbox) {
+/** How to start the application: the installed one, or the one of the repository by its build tool. */
+function application(noSandbox) {
+  // an AppImage is mounted only while it runs: the new process has to come from the file itself
+  if (installed) return { command: process.env.APPIMAGE ?? process.execPath, args: noSandbox ? ['--no-sandbox'] : [], cwd: os.homedir() };
   const require = createRequire(path.join(desktop, 'package.json'));
   let cli;
   try {
@@ -118,13 +124,18 @@ async function start(boardFile, port, noSandbox) {
   } catch {
     throw new Error(`the emulator is not installed: run "pnpm install" in ${path.resolve(desktop, '../..')}`);
   }
+  return { command: process.execPath, args: [cli, 'dev'], cwd: desktop };
+}
+
+async function start(boardFile, port, noSandbox) {
+  const { command, args, cwd } = application(noSandbox);
   const env = { ...process.env, EMU_BOARD: boardFile };
   delete env.ELECTRON_RUN_AS_NODE; // set by some terminals inside Electron applications; the emulator would not open a window
   delete env.EMU_ELF;
   if (noSandbox) env.NO_SANDBOX = '1';
   const log = path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.log`);
   const out = openSync(log, 'w');
-  const child = spawn(process.execPath, [cli, 'dev'], { cwd: desktop, env, detached: true, stdio: ['ignore', out, out], windowsHide: true });
+  const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', out, out], windowsHide: true });
   closeSync(out);
   let failed = null;
   child.once('error', (e) => (failed = e.message));
@@ -145,9 +156,11 @@ async function start(boardFile, port, noSandbox) {
 }
 
 async function main() {
-  const { engines } = JSON.parse(readFileSync(path.join(desktop, '../../package.json'), 'utf8'));
-  const problem = nodeProblem(process.versions.node, engines.node, process.execPath);
-  if (problem !== null) throw new Error(problem);
+  if (!installed) {
+    const { engines } = JSON.parse(readFileSync(path.join(desktop, '../../package.json'), 'utf8'));
+    const problem = nodeProblem(process.versions.node, engines.node, process.execPath);
+    if (problem !== null) throw new Error(problem);
+  }
   const { values } = parseArgs({ options: { board: { type: 'string' }, 'no-sandbox': { type: 'string', default: 'false' } } });
   if (!values.board) throw new Error('usage: node scripts/emulator.mjs --board <board.json> [--no-sandbox=true]');
   const boardFile = path.resolve(values.board);

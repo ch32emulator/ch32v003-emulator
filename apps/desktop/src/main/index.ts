@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, nativeTheme, shell, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
@@ -6,6 +7,23 @@ import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_
 import type { SmokeResult, UtilityControl } from '../shared/ipc';
 import { parseTheme } from '../shared/theme';
 import { openDocs, registerDocsScheme, smokeDocs } from './docs';
+
+/**
+ * `ch32v003-emulator --board <board.json>`: the installed application as a command for the task of VS Code. The work is done by the same script the
+ * repository uses (scripts/emulator.mjs, `resources/cli`), run by this executable as Node.js; no window opens in this process.
+ * (Windows has `ch32v003-emulator.cmd` for it: a program with a window has no output in a terminal there.)
+ */
+const isCommand = app.isPackaged && process.argv.includes('--board');
+if (isCommand) {
+  const args = process.argv.slice(1).filter((a) => a !== '--no-sandbox');
+  if (process.argv.includes('--no-sandbox')) args.push('--no-sandbox=true');
+  const child = spawn(process.execPath, [path.join(process.resourcesPath, 'cli', 'emulator.mjs'), ...args], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'inherit' });
+  child.once('error', (e) => {
+    console.error(`emulator: ${e.message}`);
+    app.exit(1);
+  });
+  child.once('exit', (code) => app.exit(code ?? 1));
+}
 
 const smoke = process.env['EMU_SMOKE'] === '1';
 
@@ -191,6 +209,7 @@ app.on('before-quit', (event) => {
 app.on('window-all-closed', () => app.quit());
 
 void app.whenReady().then(() => {
+  if (isCommand) return;
   if (process.env['EMU_SMOKE_DOCS'] === '1') {
     // smoke test of the documentation in the application: no board, no utility process
     void smokeDocs().then((r) => {

@@ -8,3 +8,5 @@ allowBuilds:
   electron: true
   # esbuild's postinstall only checks that its platform binary runs; the binary itself comes from the optional platform package
   esbuild: false
+  # Squirrel installers for Windows; the installer here is NSIS
+  electron-winstaller: false

@@ -1,0 +1,41 @@
+# Packages of the application (faze/F11-zverejneni.md, M27). Build: pnpm --filter @ch32v003/docs build, then pnpm --filter @ch32v003/desktop package
+appId: io.github.ch32emulator.ch32v003emulator
+productName: CH32V003 Emulator
+copyright: Copyright (c) 2026 ch32emulator
+artifactName: ch32v003-emulator-${version}-${os}-${arch}.${ext}
+# the name of the workspace package has a slash, which a file and a Debian package cannot have
+extraMetadata:
+  name: ch32v003-emulator
+directories:
+  output: dist
+# everything the application needs is bundled in out/ (electron.vite.config.ts): no node_modules
+files:
+  - out/**
+  - package.json
+  - '!node_modules/**'
+extraResources:
+  - from: ../../scripts/emulator.mjs
+    to: cli/emulator.mjs
+  - from: ../../LICENSE
+    to: LICENSE.txt
+toolsets:
+  # the default runtime of an AppImage needs libfuse2, which Ubuntu does not install any more; this one is static
+  appimage: 1.0.3
+linux:
+  executableName: ch32v003-emulator
+  category: Development
+  synopsis: Unofficial emulator of the CH32V003 microcontroller with a simulated board
+  target: [AppImage, deb]
+deb:
+  packageName: ch32v003-emulator
+  maintainer: ch32emulator <372788686+ch32emulator@users.noreply.github.com>
+win:
+  executableName: ch32v003-emulator
+  target: [nsis]
+  extraFiles:
+    - from: build/ch32v003-emulator.cmd
+      to: ch32v003-emulator.cmd
+nsis:
+  oneClick: true
+  perMachine: false
+publish: null
