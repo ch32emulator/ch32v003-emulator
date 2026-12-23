@@ -38,6 +38,7 @@ Chip A sends a number over a UART, chip B answers with its double. You debug bot
 |---|---|
 | *This Linux does not let Electron use its sandbox* | In `.vscode/settings.json` set `"emulator.noSandbox": true` and press F5 again ([why](../README.md#linux-the-sandbox-of-electron)). |
 | *the emulator is running with another board* | Close the window of the emulator and press F5 again. |
+| *Node.js 22.12.0 or newer is needed* | VS Code uses an older Node.js. The message says which one and what to do ([more](../README.md#an-older-nodejs)). |
 | *the emulator is not installed* | Run `pnpm install` in the main folder of the emulator. |
 | Nothing moves after Continue | The other chip is still stopped: choose it in *Call Stack* and press Continue. |
 | *Selected thread is running* with Native Debug | Harmless, it can appear at the start. |

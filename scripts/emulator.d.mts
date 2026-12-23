@@ -4,6 +4,7 @@ export interface ChipOfBoard {
   readonly port: number;
   readonly firmware: string | null;
 }
+export function nodeProblem(version: string, range: string, executable: string): string | null;
 export function chipsOf(boardFile: string): ChipOfBoard[];
 export function packet(text: string): string;
 export function monitor(port: number, command: string, timeoutMs?: number): Promise<string>;

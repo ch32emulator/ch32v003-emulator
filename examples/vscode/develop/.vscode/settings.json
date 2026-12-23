@@ -1,6 +1,8 @@
 {
   // Where the repository of the emulator is, relative to this folder or absolute. Change it when you copy the project elsewhere.
   "emulator.root": "../../..",
+  // The Node.js that starts the emulator, 22.12 or newer. When your default one is older, put the path of a newer one here.
+  "emulator.node": "node",
   // Linux only: true starts the emulator without the sandbox of Electron (see README.md of the examples, "Linux: the sandbox of Electron")
   "emulator.noSandbox": false,
   "files.associations": { "*.h": "c" }

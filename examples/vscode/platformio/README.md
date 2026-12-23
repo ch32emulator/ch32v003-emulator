@@ -32,6 +32,7 @@ While VS Code is debugging, start the program with **Continue in VS Code**. The 
 | You see | Do this |
 |---|---|
 | *Connection timed out* or *could not connect* | The emulator is not running: step 4. |
+| *Node.js 22.12.0 or newer is needed* | VS Code uses an older Node.js. The message says which one and what to do ([more](../README.md#an-older-nodejs)). |
 | *the firmware of chip chip0 is not built* | Build the program first: step 3. |
 | *This Linux does not let Electron use its sandbox* | In `.vscode/settings.json` set `"emulator.noSandbox": true` and run the task again ([why](../README.md#linux-the-sandbox-of-electron)). |
 | *the emulator is running with another board* | Close the window of the emulator and run the task again. |

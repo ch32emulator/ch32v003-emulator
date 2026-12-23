@@ -5,7 +5,7 @@
       "label": "emulator",
       "detail": "Start the emulator with board.json (once, before F5; the project has to be built)",
       "type": "process",
-      "command": "node",
+      "command": "${config:emulator.node}",
       "args": [
         "${config:emulator.root}/scripts/emulator.mjs",
         "--board",

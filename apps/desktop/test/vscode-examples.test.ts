@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Board, parseBoardJson } from '@ch32v003/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { chipsOf, monitor, packet } from '../../../scripts/emulator.mjs';
+import { chipsOf, monitor, nodeProblem, packet } from '../../../scripts/emulator.mjs';
 import { BoardController } from '../src/utility/controller';
 import { GdbServers } from '../src/utility/gdbServers';
 import { fakeEnv } from './fakeEnv';
@@ -45,7 +45,7 @@ for (const project of projects) {
       for (const c of launch.configurations) {
         const port = Number((c.gdbTarget ?? c.target ?? c.miDebuggerServerAddress)!.split(':')[1]);
         const chip = chips.find((x) => x.port === port);
-        expect((c.executable ?? c.program)!.replace('${workspaceFolder}', path.join(root, project)), c.name).toBe(chip?.firmware?.split(path.sep).join('/'));
+        expect(path.resolve((c.executable ?? c.program)!.replace('${workspaceFolder}', path.join(root, project))), c.name).toBe(chip?.firmware);
       }
     });
 
@@ -72,6 +72,19 @@ for (const project of projects) {
 }
 
 describe('examples/vscode', () => {
+  it('the emulator starts with the Node.js of the setting, and the C/C++ extension finds the compiler of each system', () => {
+    for (const project of [...projects, 'platformio']) {
+      expect(read<Record<string, unknown>>(project, 'settings.json')['emulator.node'], project).toBe('node');
+      const task = read<{ tasks: Array<{ label: string; command?: string }> }>(project, 'tasks.json').tasks.find((t) => t.label === 'emulator');
+      expect(task?.command, project).toBe('${config:emulator.node}');
+    }
+    for (const project of projects) {
+      // "Linux" and "Win32" are the names the extension chooses by the system
+      const { configurations } = read<{ configurations: Array<{ name: string; compilerPath: string }> }>(project, 'c_cpp_properties.json');
+      expect(Object.fromEntries(configurations.map((c) => [c.name, c.compilerPath])), project).toEqual({ Linux: 'riscv64-unknown-elf-gcc', Win32: 'riscv-none-elf-gcc' });
+    }
+  });
+
   it('every project has a README, its links lead somewhere and the configurations it names exist', () => {
     for (const project of ['.', ...projects, 'platformio']) {
       const dir = path.join(root, project);
@@ -102,6 +115,12 @@ describe('examples/vscode', () => {
 });
 
 describe('scripts/emulator.mjs', () => {
+  it('an old Node.js is refused with what to do, a new one is not', () => {
+    const { engines } = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as { engines: { node: string } };
+    for (const old of ['18.17.1', '22.11.9']) expect(nodeProblem(old, engines.node, 'C:\\nvm\\node.exe'), old).toMatch(/22\.12\.0 or newer is needed, but VS Code uses .*nvm.*"emulator\.node"/s);
+    for (const good of ['22.12.0', '22.20.5', '24.0.0', process.versions.node]) expect(nodeProblem(good, engines.node, 'node'), good).toBeNull();
+  });
+
   let cleanup: Array<() => Promise<unknown> | void> = [];
   afterEach(async () => {
     for (const f of cleanup.reverse()) await f();

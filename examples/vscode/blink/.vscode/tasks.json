@@ -23,7 +23,7 @@
       "label": "emulator",
       "detail": "Start the emulator with board.json, or load the new build into the running one",
       "type": "process",
-      "command": "node",
+      "command": "${config:emulator.node}",
       "args": [
         "${config:emulator.root}/scripts/emulator.mjs",
         "--board",

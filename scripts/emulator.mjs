@@ -25,6 +25,21 @@ const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../a
 const say = (text) => console.log(`emulator: ${text}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * What to do when this Node.js is too old for the emulator, or null when it is not (`engines` of package.json). The application is started with the
+ * same Node.js as this script; an old one fails deep inside the build tools with an error that says nothing to the user.
+ */
+export function nodeProblem(version, range, executable) {
+  const numbers = (v) => v.replace(/^\D*/, '').split('.').map(Number);
+  const [have, need] = [numbers(version), numbers(range)];
+  const i = need.findIndex((n, k) => n !== have[k]);
+  if (i < 0 || have[i] > need[i]) return null;
+  return `Node.js ${need.join('.')} or newer is needed, but VS Code uses ${version} (${executable}).
+Either make a newer one the default (with nvm: "nvm install 22", then "nvm use 22") and open VS Code again,
+or set "emulator.node" in .vscode/settings.json of the project to the path of a newer one, for example
+  ${path.sep === '\\' ? '"emulator.node": "C:/Program Files/nodejs/node.exe"' : '"emulator.node": "/usr/local/bin/node"'}`;
+}
+
 /** The chips of a board file with their GDB port and the absolute path of their firmware. */
 export function chipsOf(boardFile) {
   const board = JSON.parse(readFileSync(boardFile, 'utf8'));
@@ -130,6 +145,9 @@ async function start(boardFile, port, noSandbox) {
 }
 
 async function main() {
+  const { engines } = JSON.parse(readFileSync(path.join(desktop, '../../package.json'), 'utf8'));
+  const problem = nodeProblem(process.versions.node, engines.node, process.execPath);
+  if (problem !== null) throw new Error(problem);
   const { values } = parseArgs({ options: { board: { type: 'string' }, 'no-sandbox': { type: 'string', default: 'false' } } });
   if (!values.board) throw new Error('usage: node scripts/emulator.mjs --board <board.json> [--no-sandbox=true]');
   const boardFile = path.resolve(values.board);

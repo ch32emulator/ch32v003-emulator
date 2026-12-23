@@ -57,9 +57,16 @@ ch32fun does not have to be installed: the folder [`ch32fun`](ch32fun) has the p
 2. **Compiler and GDB:** download `xpack-riscv-none-elf-gcc-…-win32-x64.zip` from the [releases of the xPack](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases) and unpack it to a short path without spaces, for example `C:\xpack`.
 3. Add the folder `bin` of the unpacked compiler to `PATH`: *Start → Edit environment variables for your account → Path → Edit → New*.
 4. Close every window of VS Code and open it again: it reads `PATH` only when it starts.
-5. Check it in a new terminal: `make --version`, `riscv-none-elf-gcc --version` and `riscv-none-elf-gdb --version` each print a version.
+5. Check it in a new terminal: `make --version`, `riscv-none-elf-gcc --version` and `riscv-none-elf-gdb --version` each print a version, and `node --version` prints 22.12 or newer.
 
 The project `platformio` needs neither: PlatformIO brings its own tools.
+
+### An older Node.js
+
+The emulator needs Node.js 22.12 or newer, and VS Code may use another one than your terminal. When it is too old, F5 stops with *Node.js 22.12.0 or newer is needed* and names the one it found. Do one of these:
+
+- **Make a newer one the default.** With nvm: `nvm install 22`, then `nvm use 22`. Close VS Code and open it again.
+- **Keep your default** and set `"emulator.node"` in `.vscode/settings.json` of the project to the path of a newer one. `nvm root` prints the folder where nvm keeps them. On Windows write the path with `/`, for example `"C:/nvm/v22.12.0/node.exe"`.
 
 ### Linux: the sandbox of Electron
 
