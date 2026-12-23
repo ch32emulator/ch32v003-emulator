@@ -4,7 +4,7 @@ title: CH32V003 emulator
 hero:
   name: CH32V003 emulator
   text: Run, debug and rewind firmware — on a simulated board
-  tagline: An emulator of the CH32V003 microcontroller with several chips, components and nets on one common time axis. Everything on this site runs on the real emulator.
+  tagline: An unofficial emulator of the CH32V003 microcontroller, created with the AI Claude, with several chips, components and nets on one common time axis. Everything on this site runs on the real emulator.
   actions:
     - theme: brand
       text: Try it in your browser
