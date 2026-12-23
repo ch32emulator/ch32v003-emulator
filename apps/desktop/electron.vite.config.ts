@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import vue from '@vitejs/plugin-vue';
+import { thirdPartyLicenses } from '../../scripts/third-party-licenses.mjs';
 
 // `@ch32v003/*` workspace packages are consumed as TypeScript source, so they
 // must be bundled instead of externalized (a plain `require` could not load .ts).
@@ -8,6 +9,7 @@ const bundleWorkspace = { exclude: ['@ch32v003/core', '@ch32v003/gdb'] };
 
 export default defineConfig({
   main: {
+    plugins: [thirdPartyLicenses()],
     build: {
       externalizeDeps: bundleWorkspace,
       rollupOptions: {
@@ -27,7 +29,7 @@ export default defineConfig({
     },
   },
   renderer: {
-    plugins: [vue()],
+    plugins: [vue(), thirdPartyLicenses()],
     root: resolve(import.meta.dirname, 'src/renderer'),
     // the in-page mock host (mockHost.ts) reads the prebuilt firmware images of the repository
     server: { fs: { allow: [resolve(import.meta.dirname, '../..')] } },

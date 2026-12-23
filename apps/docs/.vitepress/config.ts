@@ -1,18 +1,21 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
+import { licenseBlock, thirdPartyLicenses } from '../../../scripts/third-party-licenses.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The sources of the application: the live emulator reuses its stores and components (ZADANI.md §12.2). */
 const desktop = path.resolve(here, '../../desktop/src');
 const repo = path.resolve(here, '../../..');
 
+// the site is shipped inside the application and served from its own address there: the base is a build setting (DOCS_BASE), never a literal
+const base = process.env['DOCS_BASE'] ?? '/';
+
 export default defineConfig({
   title: 'CH32V003 emulator',
   description: 'An emulator of the CH32V003 microcontroller with a simulated board: run firmware, debug it, go back in time, connect several chips.',
   lang: 'en-US',
-  // the site is shipped inside the application and served from its own address there: the base is a build setting (DOCS_BASE), never a literal
-  base: process.env['DOCS_BASE'] ?? '/',
+  base,
   cleanUrls: true,
   // a dead link is an error of the build (ZADANI.md §12.2)
   ignoreDeadLinks: false,
@@ -66,7 +69,7 @@ export default defineConfig({
     outline: { level: [2, 3] },
     footer: {
       message: 'An unofficial project, not affiliated with WCH. Created with the AI Claude. Every output on these pages was produced by the emulator when the site was built.',
-      copyright: 'MIT License, Copyright © 2026 ch32emulator',
+      copyright: `MIT License, Copyright © 2026 ch32emulator · <a href="${base}third-party-licenses.txt">Licenses of the libraries</a>`,
     },
   },
   // the lesson pages come from one template: each takes its title from its lesson
@@ -78,6 +81,12 @@ export default defineConfig({
     }
   },
   vite: {
+    plugins: [
+      thirdPartyLicenses([
+        licenseBlock('Inter, the font of the site (OFL-1.1)', path.join(here, 'inter-license.txt')),
+        licenseBlock('ch32fun, in the example programs and their firmware (MIT)', path.join(repo, 'firmware/vendor/ch32fun/LICENSE')),
+      ]),
+    ],
     resolve: { alias: { '@desktop': desktop } },
     server: { fs: { allow: [repo] } },
     build: { chunkSizeWarningLimit: 4000 },
