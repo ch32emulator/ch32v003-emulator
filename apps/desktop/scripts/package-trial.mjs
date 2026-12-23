@@ -21,17 +21,21 @@ env.PATH = windows ? `${process.env.SystemRoot}\\System32;${process.env.SystemRo
 
 function run(what, args, expected) {
   const t = Date.now();
-  // a .cmd needs the shell; the line is quoted as cmd.exe wants it
+  // a .cmd needs the shell; Node.js puts the quotes cmd.exe wants around the whole line itself
   const r = windows
-    ? spawnSync(`"${[command, ...args].map((a) => `"${a}"`).join(' ')}"`, { cwd: dir, env, shell: true, encoding: 'utf8', timeout: 90_000 })
+    ? spawnSync([command, ...args].map((a) => `"${a}"`).join(' '), { cwd: dir, env, shell: true, encoding: 'utf8', timeout: 90_000 })
     : spawnSync(command, args, { cwd: dir, env, encoding: 'utf8', timeout: 90_000 });
   const said = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.includes('emulator')).join('\n');
   const ok = expected.test(said);
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${what} (exit ${r.status}, ${Date.now() - t} ms)\n${said}`);
-  if (!ok) process.exitCode = 1;
+  if (!ok) {
+    console.log(`everything it printed: ${r.error?.message ?? ''}\n${r.stdout}${r.stderr}`);
+    process.exitCode = 1;
+  }
 }
 run('starts the application with the board', ['--board', 'board.json', ...more], /ready, GDB server on 127\.0\.0\.1:3333/);
 run('gives the running one the new build', ['--board', 'board.json', ...more], /chip chip0: loaded app\.elf/);
 run('says what is wrong', ['--board', 'missing.json', ...more], /ENOENT/);
+if (process.exitCode === 1) process.exit();
 console.log(`the GDB server answers: ${(await monitor(3333, 'help')).split('\n')[0]}`);
 process.exit();
