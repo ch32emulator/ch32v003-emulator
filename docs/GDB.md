@@ -46,6 +46,8 @@ Pro nové uživatele jsou v [`examples/vscode`](../examples/vscode/README.md) ce
 - **Native Debug a cppdbg:** `stopAtConnect` (u cppdbg `stopAtEntry`) je `false` a po `monitor reset halt` následuje `maintenance flush register-cache` a `tbreak main`. Jinak rozšíření po připojení ukazovala místo, kde program běžel před resetem.
 - **Výchozí volba F5:** VS Code v novém projektu vybere první nabízenou konfiguraci a řadí jednotlivé před `compounds`. Členové `compounds` v `two-chips` proto mají `presentation.hidden` (emulátor nespouštějí) a `compounds` první skupinu; hlídá to test.
 - **Objdump:** `riscv64-unknown-elf-objdump` z překladače stačí i na sekci *Global* v Cortex-Debug, `binutils-multiarch` pak není potřeba.
+- **Node.js:** úloha *emulator* spouští `${config:emulator.node}` (výchozí `node`) a skript nejdřív porovná verzi s `engines` v `package.json`; starší odmítne s návodem (na Windows měl zadavatel ve VS Code přes nvm verzi 18.17.1).
+- **IntelliSense:** `c_cpp_properties.json` má konfigurace `Linux` a `Win32`; rozšíření C/C++ si vybere podle systému.
 - **Sandbox Electronu na Ubuntu:** nastavení `emulator.noSandbox` projektu (výchozí `false`) spustí emulátor s `NO_SANDBOX=1`; bez něj skript vypíše, co nastavit.
 - ch32fun je v `examples/vscode/ch32fun` jako kopie potřebných souborů ze stejného commitu (hlídá test `apps/desktop/test/vscode-examples.test.ts`).
 

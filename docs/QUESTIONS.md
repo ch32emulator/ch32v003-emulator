@@ -18,6 +18,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ### Q-042: Ověření na Windows (testy, aplikace, projekty pro VS Code)
 - **Stav:** čeká na ruční ověření zadavatelem
 - **Kontext:** Naposledy na Windows prošly testy 2026-12-12 (`1f1dec1`). Okno aplikace (`pnpm dev`, smoke test) a projekty `examples/vscode` tam nikdo nezkoušel. Složka: `E:\NET\a\vyvoj\ch32v003`, větev `f10`.
+- **Průběh (2026-12-23, na `e10f389`):** B v pořádku. A: `core` 1606 (5 přeskočených), cli 45, docs 14, gdb 52 (9 přeskočených) zelené; `desktop` 267 z 272, spadly 3 testy `vscode-examples.test.ts` (test čekal v cestě `/`, opraveno). C: nástroje nainstalované, `blink` se přeložil, ale F5 emulátor nespustilo: VS Code použilo Node.js 18.17.1 (nvm). Opraveno: srozumitelná hláška, nastavení `emulator.node`, konfigurace `Win32` pro IntelliSense. **Zbývá:** C od `blink` s Node.js 22.12 nebo novějším a znovu testy `desktop`.
 - **A. Testy** (terminál ve složce projektu; pořadí jako v `.github/workflows/ci.yml`):
   1. `git status` (čisto, `f10`), `node --version` (22.12 nebo novější), `pnpm install`
   2. `pnpm lint`, `pnpm check:generated`, `pnpm typecheck`
