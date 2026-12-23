@@ -132,6 +132,12 @@ export default tseslint.config(
     ],
     languageOptions: { globals: { ...globals.node } },
   },
+  // Runs inside VS Code, which loads it as CommonJS.
+  {
+    files: ['apps/desktop/scripts/vscode-trial/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
   // Tests may use `any` for loosely typed JSON mutation.
   {
     files: ['packages/*/test/**/*.ts', 'apps/*/test/**/*.ts'],

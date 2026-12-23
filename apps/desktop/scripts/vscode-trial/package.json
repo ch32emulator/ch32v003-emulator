@@ -1,0 +1,8 @@
+{
+  "name": "emulator-trial",
+  "publisher": "ch32emulator",
+  "version": "0.0.0",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./trial.cjs"
+}

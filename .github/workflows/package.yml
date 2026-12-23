@@ -1,5 +1,6 @@
 # Packages of the application, each system on its own runner (ZADANI.md §3.1). Every package is installed and tried as a user of the example projects
-# would use it: as a command, without Node.js (apps/desktop/scripts/package-trial.mjs).
+# would use it: as a command, without Node.js (apps/desktop/scripts/package-trial.mjs), and then by F5 in VS Code with the projects made for it
+# (apps/desktop/scripts/vscode-trial.mjs). A tag also puts the files into a draft of the release; a human publishes it.
 name: Packages
 
 on:
@@ -49,11 +50,103 @@ jobs:
           Write-Output "installed: $cmd"
           node apps/desktop/scripts/package-trial.mjs $cmd
           exit $LASTEXITCODE
+      - name: update over the running application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\ch32v003-emulator"
+          Set-Content "$dir\marker.txt" 'was here before the update'
+          Start-Process (Get-ChildItem apps/desktop/dist/*.exe)[0].FullName -ArgumentList '/S' -Wait
+          Write-Output "a file beside the program outlives the update: $(Test-Path "$dir\marker.txt")"
+          if (-not (Test-Path "$dir\ch32v003-emulator.cmd")) { exit 1 }
+      - name: projects of VS Code for the installed application
+        if: runner.os == 'Linux'
+        run: node scripts/package-projects.mjs apps/desktop/dist
       - uses: actions/upload-artifact@v7
         with:
           name: packages-${{ runner.os }}
+          retention-days: 14
           path: |
             apps/desktop/dist/*.AppImage
             apps/desktop/dist/*.deb
             apps/desktop/dist/*.exe
+            apps/desktop/dist/*.zip
           if-no-files-found: error
+
+  vscode:
+    name: F5 in VS Code (${{ matrix.os }})
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: files
+      - name: the tools of examples/vscode/README.md, VS Code, the emulator (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL -o code.deb https://update.code.visualstudio.com/latest/linux-deb-x64/stable
+          sudo apt-get update && sudo apt-get install -y xvfb gcc-riscv64-unknown-elf make gdb-multiarch ./code.deb ./files/*.deb
+          unzip -q files/*-vscode-projects.zip -d 'my projects'
+          code --extensions-dir "$PWD/extensions" --install-extension marus25.cortex-debug
+      - name: F5 (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s '-screen 0 1400x900x24' node apps/desktop/scripts/vscode-trial.mjs /usr/share/code/code "$(ls -d 'my projects'/*)" extensions
+      - name: the tools of examples/vscode/README.md, VS Code, the emulator (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          choco install vscode make -y --no-progress
+          gh release download -R xpack-dev-tools/riscv-none-elf-gcc-xpack -p '*win32-x64.zip' -O xpack.zip
+          7z x xpack.zip -oC:\xpack -y | Select-Object -Last 3
+          (Get-ChildItem C:\xpack\*\bin)[0].FullName | Out-File -Append $env:GITHUB_PATH
+          Start-Process (Get-ChildItem files/*.exe)[0].FullName -ArgumentList '/S' -Wait
+          Expand-Archive (Get-ChildItem files/*-vscode-projects.zip)[0].FullName 'my projects'
+          & 'C:\Program Files\Microsoft VS Code\bin\code.cmd' --extensions-dir "$PWD\extensions" --install-extension marus25.cortex-debug
+          exit $LASTEXITCODE
+      - name: F5 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          node apps/desktop/scripts/vscode-trial.mjs 'C:\Program Files\Microsoft VS Code\Code.exe' (Get-ChildItem 'my projects')[0].FullName extensions
+          exit $LASTEXITCODE
+
+  release:
+    name: files of the release
+    needs: [package, vscode]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: files
+      - run: cd files && sha256sum * | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: files
+          retention-days: 14
+      - name: draft of the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./apps/desktop/package.json').version")"
+          # the part of the changelog that belongs to this version
+          awk -v v="## ${GITHUB_REF_NAME#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --draft --title "CH32V003 emulator ${GITHUB_REF_NAME#v}" --notes-file notes.md
