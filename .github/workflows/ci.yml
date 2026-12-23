@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # branches only: a tag is put on a commit of main, whose run is there already
   push:
+    branches: ['**']
   pull_request:
 
 jobs:
