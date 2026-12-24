@@ -2,9 +2,9 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## Dokončení M25 (2026-12-24, větev `m25`)
+## Dokončení M25 (2026-12-24)
 
-- Stav a ověření jsou v [F11](../faze/F11-zverejneni.md) u M25. Čeká na slovo zadavatele: sloučení do `main` (nasadí web a zapne formuláře pro hlášení chyb) a tagy `m25` až `m27`.
+- Stav a ověření jsou v [F11](../faze/F11-zverejneni.md) u M25. Na slovo zadavatele sloučeno do `main` a označeno tagem `m25`; tagy `m26` a `m27` nastavené nejsou.
 - **Části testů `core` v CI:** `pnpm --filter @ch32v003/core test --shard=1/3`. Vitest sám dělí soubory jen podle počtu; vyrovnané části dělá `packages/core/vitest.config.ts` podle tabulky změřených časů. Nový pomalý soubor (nad 20 s) do ní přidej; když tam chybí, testuje se také, jen části nevyjdou stejně dlouhé. Bez `--shard` se nic nemění, místní `pnpm test` běží jako dosud.
 - **Past:** části v `ci.yml` (`1/3`, `2/3`, `3/3`) musí být všechny. Vynechaná část znamená testy, které neběží, a CI zůstane zelené.
 
