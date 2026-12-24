@@ -56,6 +56,7 @@ With the installed application download also `…-vscode-projects.zip` from the 
 
 - **What is new:** [`CHANGELOG.md`](CHANGELOG.md) and [releases](https://github.com/ch32emulator/ch32v003-emulator/releases).
 - **Users:** [the site with a live emulator](https://ch32emulator.github.io/ch32v003-emulator/). Its sources are in [`apps/docs`](apps/docs/getting-started.md); run it locally with `pnpm --filter @ch32v003/docs dev`; in the application it is under *Help → Documentation*.
+- **Report a problem or help:** [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **Developers:** [`docs/`](docs) and the specification [`ZADANI.md`](ZADANI.md) are in Czech. Start with [`docs/VYVOJ.md`](docs/VYVOJ.md).
 
 ## License
