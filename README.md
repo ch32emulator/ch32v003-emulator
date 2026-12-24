@@ -7,7 +7,7 @@ Run and debug firmware for the CH32V003 microcontroller on your computer, on a s
 > [!IMPORTANT]
 > **This is an unofficial project.** It is not made, endorsed or supported by WCH (Nanjing Qinheng Microelectronics), the maker of the CH32V003. Names of products belong to their owners.
 >
-> **It was created with AI.** The code, tests and documentation were written by [Claude](https://claude.com), the AI of Anthropic, directed and checked by a human who also measured the real chips. Anthropic does not endorse or support the project either.
+> **It was created with AI.** [Claude](https://claude.com), the AI of Anthropic, wrote the code, tests and documentation and measured the real chips, directed and checked by a human. Anthropic does not endorse or support the project either.
 >
 > An emulator is not the chip: test your firmware on real hardware before you rely on it.
 

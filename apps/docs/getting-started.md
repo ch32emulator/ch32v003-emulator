@@ -8,7 +8,7 @@ aside: false
 The emulator runs firmware built for the **CH32V003** (a 48 MHz RISC-V microcontroller with 16 KB of flash and 2 KB of RAM) and puts it on a **board**: chips, components such as buttons and LEDs, and the wires between them. You see what the firmware prints, what its pins do, and you can stop it, step through it and go back in time.
 
 ::: info Unofficial, created with AI
-This emulator is not made, endorsed or supported by WCH, the maker of the chip. Its code and documentation were written by the AI Claude, directed and checked by a human who measured the real chips. Test your firmware on real hardware before you rely on it.
+This emulator is not made, endorsed or supported by WCH, the maker of the chip. The AI Claude wrote its code and documentation and measured the real chips, directed and checked by a human. Test your firmware on real hardware before you rely on it.
 :::
 
 ## Try it here
