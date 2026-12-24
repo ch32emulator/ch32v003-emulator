@@ -2,6 +2,12 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## Dokončení M25 (2026-12-24, větev `m25`)
+
+- Stav a ověření jsou v [F11](../faze/F11-zverejneni.md) u M25. Čeká na slovo zadavatele: sloučení do `main` (nasadí web a zapne formuláře pro hlášení chyb) a tagy `m25` až `m27`.
+- **Části testů `core` v CI:** `pnpm --filter @ch32v003/core test --shard=1/3`. Vitest sám dělí soubory jen podle počtu; vyrovnané části dělá `packages/core/vitest.config.ts` podle tabulky změřených časů. Nový pomalý soubor (nad 20 s) do ní přidej; když tam chybí, testuje se také, jen části nevyjdou stejně dlouhé. Bez `--shard` se nic nemění, místní `pnpm test` běží jako dosud.
+- **Past:** části v `ci.yml` (`1/3`, `2/3`, `3/3`) musí být všechny. Vynechaná část znamená testy, které neběží, a CI zůstane zelené.
+
 ## Balení aplikace (2026-12-23, větev `baleni` veřejného repozitáře, M27)
 
 - Pracuje se v `~/ch32v003-emulator` (veřejná historie, adresa `noreply`). Všechno o balíčcích, projektech ze ZIPu a vydání je v [BALENI.md](BALENI.md); ruční ověření Q-043.

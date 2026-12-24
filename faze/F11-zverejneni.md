@@ -1,6 +1,6 @@
 # Fáze F11: Zveřejnění (M25–M27)
 
-> Zdroj pravdy je `ZADANI.md`. **Stav: schváleno 2026-12-23** (M25 a M26 v provozu, M27 vydané 2026-12-24 jako 1.1.0; z M25 zbývá rozdělení testů v CI, šablona hlášení chyb a `CONTRIBUTING.md`). Podklady: `docs/NAVRH-PO-F10.md`.
+> Zdroj pravdy je `ZADANI.md`. **Stav: schváleno 2026-12-23** (M26 v provozu, M27 vydané 2026-12-24 jako 1.1.0; M25 splněné 2026-12-24 ve větvi `m25`, na sloučení do `main` a tag čeká slovo zadavatele). Podklady: `docs/NAVRH-PO-F10.md`.
 
 **Cíl fáze:** kdokoli emulátor najde, vyzkouší v prohlížeči a nainstaluje bez Node.js a pnpm.
 
@@ -19,6 +19,13 @@
 - CI (`.github/workflows/ci.yml`) na Ubuntu a Windows. Testy `core` trvají asi 35 minut: rozdělit je na části, které běží souběžně, žádný test nevynechat.
 
 **Hotovo, když:** CI je zelené na obou systémech, `git clone` + `pnpm install` + `pnpm dev` funguje podle `README.md` na čistém počítači a v celé zveřejněné historii není soukromá adresa.
+
+**Stav 2026-12-24 (větev `m25`):**
+- Témata repozitáře nastavená: `ch32v003`, `emulator`, `risc-v`, `wch`, `microcontroller`, `simulator`, `gdb`, `ch32fun`.
+- Formuláře pro hlášení chyby a pro návrh nebo dotaz (`.github/ISSUE_TEMPLATE/`), GitHub je přečetl bez chyby; nabízet je začne až po sloučení do `main`. `CONTRIBUTING.md` je odkázaný z `README.md`.
+- CI rozdělené: testy `core` ve třech souběžných částech, ostatní kontroly zvlášť. Běh 51532565230 zelený na Ubuntu i Windows za 12 minut (dřív 29). Soubory i počty testů jsou v každém souboru stejné jako v nerozděleném běhu 51414843248: `core` 105 souborů a 1611 testů, celkem 142 souborů. Dolní mez určuje jediný test `twoboard-i2c-chip.test.ts`.
+- Čerstvý `git clone`, `pnpm install` a `pnpm dev` podle `README.md`: okno se otevře a připojí k emulátoru, vyzkoušeno na Ubuntu pod `xvfb`. Na vývojovém počítači, ne na čistém; na čistých strojích se v CI instaluje, testuje a na Ubuntu spouští sestavená aplikace.
+- Historie: autoři, commiteři i tagy mají jen adresu `noreply`; ve zprávách, názvech souborů a obsahu všech verzí souborů soukromý e-mail není.
 
 ## M26: Web s emulátorem
 
