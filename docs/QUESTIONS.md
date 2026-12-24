@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-043: Ověření nainstalované aplikace na Windows a Ubuntu (M27)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-24 na Windows i Ubuntu (instalace v pořádku; projekty `develop` a `two-chips` ze ZIPu přes F5 spustily nainstalovaný emulátor). Zadavatel povolil sloučit do `main` a vydat 1.1.0. Lekci 1, `platformio`, AppImage a ostatní způsoby ladění výslovně nezmínil.
 - **Kontext:** Balíčky a projekty pro VS Code z nich ([BALENI.md](BALENI.md)). CI je na obou systémech nainstaluje, vyzkouší příkaz a F5 ve skutečném VS Code (`blink`, Cortex-Debug). Nikdo zatím neviděl: varování Windows u nepodepsaného instalátoru, okno a ikonu na skutečné ploše, `.deb` na běžném Ubuntu (profil AppArmor), ostatní projekty a způsoby ladění s nainstalovanou aplikací.
 - **Soubory:** artefakt `release-files` na <https://github.com/ch32emulator/ch32v003-emulator/actions/runs/51414843060> dole v *Artifacts* (je potřeba přihlášení na GitHub, uložený 14 dní; pak poslední zelený běh *Packages* větve `baleni`), verze `1.1.0-beta.1`.
 - **A. Windows:**

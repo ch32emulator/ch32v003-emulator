@@ -1,6 +1,6 @@
 # Fáze F11: Zveřejnění (M25–M27)
 
-> Zdroj pravdy je `ZADANI.md`. **Stav: schváleno 2026-12-23** (M25 a M26 v provozu, vydaná verze 1.0.0 bez instalátoru; M27 se vyvíjí ve větvi `baleni`). Podklady: `docs/NAVRH-PO-F10.md`.
+> Zdroj pravdy je `ZADANI.md`. **Stav: schváleno 2026-12-23** (M25 a M26 v provozu, M27 vydané 2026-12-24 jako 1.1.0; z M25 zbývá rozdělení testů v CI, šablona hlášení chyb a `CONTRIBUTING.md`). Podklady: `docs/NAVRH-PO-F10.md`.
 
 **Cíl fáze:** kdokoli emulátor najde, vyzkouší v prohlížeči a nainstaluje bez Node.js a pnpm.
 

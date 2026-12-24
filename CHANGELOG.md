@@ -2,9 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## 1.1.0 (not released yet)
+## 1.1.0 (2026-12-24)
 
 **The emulator can be installed.** Node.js and pnpm are needed only for the source code.
+
+This is an **unofficial** emulator of the CH32V003, not made or supported by WCH, and it was created with the AI Claude. You can also [try it in the browser](https://ch32emulator.github.io/ch32v003-emulator/) without installing anything.
 
 ### New
 

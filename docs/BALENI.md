@@ -1,6 +1,6 @@
 # Balení aplikace (M27)
 
-Stav 2026-12-23: hotové ve větvi `baleni`, čeká na ruční ověření (Q-043). Nastavení `apps/desktop/electron-builder.yml`, sestavení `pnpm --filter @ch32v003/docs build` a `pnpm --filter @ch32v003/desktop run package`, výstup `apps/desktop/dist/`. V CI `.github/workflows/package.yml` (Ubuntu a Windows, balíček se nainstaluje a vyzkouší).
+Stav 2026-12-24: vydané jako 1.1.0, vyvinuté ve větvi `baleni`. Nastavení `apps/desktop/electron-builder.yml`, sestavení `pnpm --filter @ch32v003/docs build` a `pnpm --filter @ch32v003/desktop run package`, výstup `apps/desktop/dist/`. V CI `.github/workflows/package.yml` (Ubuntu a Windows, balíček se nainstaluje a vyzkouší).
 
 ## Aplikace jako příkaz
 
@@ -37,7 +37,7 @@ xvfb-run -a node apps/desktop/scripts/vscode-trial.mjs /snap/code/current/usr/sh
 
 ## Verze, ikona, licence, nastavení
 
-- Verze je v titulku okna a v *Help → About* (`src/main/about.ts`), bere se z `apps/desktop/package.json`. Větev má `1.1.0-beta.1`; na `1.1.0` se změní ve všech `package.json` až při vydání.
+- Verze je v titulku okna a v *Help → About* (`src/main/about.ts`), bere se z `apps/desktop/package.json`. Mění se ve všech `package.json` naráz.
 - Ikona: zdroj `apps/desktop/build/icon.svg`, `icon.png` z něj kreslí `scripts/icon.mjs`, `.ico` vyrobí `electron-builder`.
 - Licence: doplněk Vite `scripts/third-party-licenses.mjs` zapíše balíčky, jejichž moduly jsou opravdu v sestavení (aplikace i web), k nim písmo Inter a ch32fun. Licence Electronu a Chromia přidává `electron-builder` sám. AppImage začíná běhovým prostředím [type2-runtime](https://github.com/AppImage/type2-runtime) (MIT).
 - `emulator-settings.json` zůstává ve složce aplikace (požadavek zadavatele 2026-12-05). Nainstalovaná aplikace ho zapisuje i do adresáře uživatelských dat, aby nastavení přežilo aktualizaci; platí novější soubor.
@@ -46,8 +46,6 @@ xvfb-run -a node apps/desktop/scripts/vscode-trial.mjs /snap/code/current/usr/sh
 
 Workflow `package.yml` po zkouškách složí artefakt `release-files` (instalátor, `.deb`, AppImage, ZIP projektů, `SHA256SUMS.txt`). U tagu `v*` navíc založí **koncept** vydání s textem z `CHANGELOG.md`; zveřejní se ručně. Tag musí souhlasit s verzí v `apps/desktop/package.json`.
 
-Postup pro 1.1.0 (na pokyn zadavatele): potvrzené Q-043, verze a datum v `package.json` a `CHANGELOG.md`, sloučit `baleni` do `main`, tag `v1.1.0`, zkontrolovat a zveřejnit koncept. Web se nasadí sám z `main`; odkazy na stažení vedou na poslední vydání, takže koncept zveřejnit hned po sloučení.
+Postup (vydání jen na pokyn zadavatele): verze ve všech `package.json`, verze a datum v `CHANGELOG.md`, commit, nahrát nejdřív jen tag `vX.Y.Z`. Až workflow doběhne, zkontrolovat a zveřejnit koncept a teprve potom nahrát `main`: web se z něj nasadí sám a odkazuje na poslední vydání.
 
-## Zbývá
-
-- Ruční ověření zadavatelem: Q-043 ([QUESTIONS.md](QUESTIONS.md)).
+Ruční ověření zadavatelem: Q-043 ([QUESTIONS.md](QUESTIONS.md)), 2026-12-24.
