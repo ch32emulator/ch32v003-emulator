@@ -1,0 +1,65 @@
+name: Something does not work
+description: The emulator fails, or it behaves differently from the real chip.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. This is an unofficial project, WCH cannot help with it. Fill in what you know; you can leave out what is not marked as required.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Copy the text of an error message, or add a picture.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open the board …
+        2. Press Run
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Your program and board
+      description: |
+        Put the `.elf` file (and `board.json`, if you have one: **Save board…** writes it) into a ZIP and drag it here. The source code helps too.
+        Everybody can see and download the files, so do not add a program that you want to keep private. The name of a built-in example or lesson is enough if it happens there.
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run the emulator?
+      options:
+        - In the browser (the documentation site)
+        - Windows installer
+        - Linux .deb package
+        - Linux AppImage
+        - From the source code (pnpm dev)
+        - Command line (pnpm emu)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In the application it is under *Help → About*. For the browser write the name of the browser, for the source code the commit.
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, Ubuntu 24.04, …
+    validations:
+      required: true
+  - type: textarea
+    id: chip
+    attributes:
+      label: What does the real chip do?
+      description: Only if you tried the same program on a real CH32V003. Write which part or board it is and what you saw or measured.
