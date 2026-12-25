@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-044: Pravidla pro rezistor, napájení a dvouvývodové součástky (M28)
-- **Stav:** otevřená, návrh 2026-12-25 čeká na souhlas zadavatele
+- **Stav:** zodpovězená: zadavatel 2026-12-25 schválil pravidla i K1 (a) a K2 (a)
 - **Kontext:** `faze/F12-editor-desky.md`, M28. Emulátor nepočítá proudy: na síti je silný budič (výstup, spínač), slabý budič (pull-up, pull-down) nebo nic. Pravidla níže převádějí nakreslené součástky na tyto budiče **jednou při stavbě desky**. Výpočet sítí za běhu ani plánovač se nemění.
 
 **1. `gnd` a `vdd`** (vývod `p`, `vdd` má `volts`, výchozí 3,3): silný budič 0 a 1. Každý symbol platí samostatně, stejné symboly se kreslením propojovat nemusí. Výstup čipu proti nim je zkrat jako dosud (A-016). Napětí `vdd` vstupuje do kontroly přepětí (ERC-005).
@@ -51,7 +51,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   - (a) ve verzích 1 a 2 zůstane dnešní význam. Ve verzi 3 je nezapojený vývod opravdu nezapojený a upozorní se na něj; zkratka se píše výslovně (`"to": "gnd"` u tlačítka i LED). Při uložení staré desky do verze 3 se doplní sama.
   - (b) dnešní význam i ve verzi 3.
   - Doporučení: **(a)**.
-- **Blokuje:** kód M28 (rezistor, LED, tlačítko, napájení, formát verze 3).
+- **Blokuje:** nic (kód M28 může začít).
 
 ### Q-043: Ověření nainstalované aplikace na Windows a Ubuntu (M27)
 - **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-24 na Windows i Ubuntu (instalace v pořádku; projekty `develop` a `two-chips` ze ZIPu přes F5 spustily nainstalovaný emulátor). Zadavatel povolil sloučit do `main` a vydat 1.1.0. Lekci 1, `platformio`, AppImage a ostatní způsoby ladění výslovně nezmínil.
