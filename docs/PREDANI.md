@@ -2,7 +2,16 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M28: napájení, rezistor, katalog součástek (2026-12-25, větev `f12-zadani`)
+## M29: okno editoru (2026-12-25, větev `f12-zadani`)
+
+- **Kde co je a proč vlastní SVG místo Vue Flow:** [UI.md](UI.md) „Editor desky (M29)“.
+- **Past, protokol:** odpověď editoru (`boardReply`) přijde až po `boardReplaced`. Jestli běží deska z editoru, se pozná podle počítadla `emu.boardGeneration`, ne podle pořadí sledovačů ve Vue.
+- **Past, zavírání:** stránka editoru se se změnami brání znovunačtení (`beforeunload`), proto ji hlavní proces po odpovědi uživatele pouští přes `will-prevent-unload`. Při ukončení aplikace jde dotaz na změny **před** ukončením utility procesu, jinak by nebylo čím uložit.
+- **Past, vedení drátů:** tvar drátu bez ohybů závisí na okolí (jiné dráty a součástky). Kdo ho potřebuje pevný (uzel na drátu), musí si body uložit, jak to dělá `branch` v `edits.ts`.
+- **Kroky zpět** jsou hotové v `history.ts` a ve `stores/editor.ts` (`back`, `forth`), okno je zatím nenabízí: to je M30, spolu s výběrem oblastí a schránkou.
+- **Nálezy při kreslení** (`resolveWiring` s `refs`) jsou M31. Do té doby je uživatel vidí po **Apply** v panelu Warnings, zkrat napájení jako chybu dole v editoru.
+
+## M28: napájení, rezistor, katalog součástek (2026-12-25, větev `f12-zadani`, tag `m28`)
 
 - **Kde co je:** pravidla zapojení `core/src/board/wiring.ts` (čistá funkce `resolveWiring`, vrací sítě, budiče, nálezy a chyby; použije ji i editor), katalog `core/src/components/catalog.ts` (`COMPONENT_CATALOG`, `newComponentSpec`, `paramProblems`), kresba `core/src/board/layout.ts`. Popis: [BOARD-JSON.md](BOARD-JSON.md), pravidla Q-044, domněnky A-059 a A-060, nálezy `ERC-009` až `ERC-011`.
 - **Past, staré relace:** `BoardConfig` bez `openTerminals` znamená „LED bez katody a tlačítko bez druhého vývodu jsou na zemi“. Tak ho mají soubory relací z dřívějška i testy, které staví `Board` přímo. `specToBoardConfig` nastavuje `openTerminals: true` a `parseBoardJson` starým deskám `"to": "gnd"` doplní.

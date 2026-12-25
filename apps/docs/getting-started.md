@@ -72,7 +72,7 @@ pnpm dev
 
 The application opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** in the panel of the chip and press **Run**. The menu next to the name of the chip chooses another part.
 
-Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)); the application has no editor for them. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
+Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)). In the application you can draw them: **Edit board…** opens the board that is open now in a window of its own, **New board** starts with one chip. Drag parts from the list, click a pin and then another one to join them, and press **Apply to emulator**. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
 
 ## Learn it by doing
 

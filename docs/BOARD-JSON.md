@@ -64,7 +64,7 @@ Pravidla schválil zadavatel v Q-044; vyhodnotí se jednou při stavbě desky (`
 }
 ```
 
-Souřadnice jsou celá čísla v krocích mřížky, `x` doprava, `y` dolů. **Emulátor kresbu nečte** (`specToBoardConfig` ji vynechá), není proto ani v souboru relace a běh nemění. Kontroluje se jen tvar. Při rozporu platí `nets`: neznámé jméno v kresbě není chyba, srovná to editor (M29).
+Souřadnice jsou celá čísla v krocích mřížky, `x` doprava, `y` dolů; `x`, `y` v `items` je **levý horní roh součástky tak, jak je natočená**. **Emulátor kresbu nečte** (`specToBoardConfig` ji vynechá), není proto ani v souboru relace a běh nemění. Kontroluje se jen tvar. Při rozporu platí `nets`: neznámé jméno v kresbě není chyba, srovná to editor (M29).
 
 ## Součástky
 

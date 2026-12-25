@@ -31,7 +31,7 @@ Schéma a kontrola jsou v `chips/chip.ts` (`validateChip`): **chybějící i nez
 | `clock` | jmenovité HSI a HSE, doby náběhu |
 | `timingTable` | jméno tabulky časování (`timing/index.ts`) |
 | `electrical` | rozsah napájení, meze vstupního napětí, 5V tolerantní piny (pro pravidla ERC v M23) |
-| `packages`, `parts`, `defaultPart` | pouzdro: číslo vývodu → seznam GPIO (víc GPIO = sdružený vývod) nebo `VDD`/`VSS`; díl → pouzdro |
+| `packages`, `parts`, `defaultPart` | pouzdro: číslo vývodu → seznam GPIO (víc GPIO = sdružený vývod) nebo `VDD`/`VSS`; díl → pouzdro. `sides` pouzdra je počet stran s vývody pro kresbu v editoru: 2 (výchozí, SOP a TSSOP) nebo 4 (QFN); vývod `0` je ploška pod čipem |
 
 **Periferie:** `type` (vybírá třídu v `peripherals/`), `name`, `key` (klíč stavu ve snímku), `base`, `size`, `variant` (rozdíly uvnitř typu), `irq` (požadavek → jméno přerušení), `clock` a `reset` (sběrnice a bit v RCC), `remap` (bity `AFIO_PCFR1`, které tvoří číslo mapování, od nejnižšího), `pins` (signál → pin pro každé mapování), `dma` (požadavek → kanál od 1), `params` (čísla: počet kanálů DMA, bity ADC, pořadí časovače `unit`, kód portu v `EXTICR`).
 

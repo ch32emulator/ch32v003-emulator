@@ -23,6 +23,39 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 
 Obsah hlavního okna je komponenta **`EmulatorView.vue`** (lišta desky, deska, panel vybraného čipu, logický analyzátor, varování). `App.vue` k ní přidá panel Lessons, zvýraznění a klávesy F5–F11; web dokumentace (`apps/docs`, `LiveEmulator.vue`) ukazuje tutéž `EmulatorView` s panelem Lessons a zvýrazněním (bez kláves: F5 v prohlížeči obnoví stránku). V prohlížeči (web, mock) `lib/host.ts` skryje, co bez Electronu nejde: servery GDB („stop all GDB sessions“, odznak portu), odtržení panelu, Open board…, mapování adresáře zdrojů (panel Source místo něj řekne, že zdroj kódu kompilátoru tu není, a odkáže na Disassembly). Panel Source na desce s více čipy ukazuje, čí je (*chip A*), a řádek bez kódu ohlásí výrazně i s firmwarem čipu. Panely čipu se v úzkém místě složí do jednoho sloupce (`@container`, pod 720 px). Na webu se rámeček „Show me“ a panel Lessons kreslí pod pevnou navigací stránky; `LiveEmulator.vue` předá `TourOverlay` výšku navigace (`topInset`), rámeček se na ní ořízne a prvek pod ní se nejdřív odroluje.
 
+## Editor desky (M29)
+
+Zadání: [../faze/F12-editor-desky.md](../faze/F12-editor-desky.md). Tlačítka **Edit board…** (deska, která právě běží) a **New board** (jeden čip) v liště otevřou jedno samostatné okno. Vlevo je seznam součástek, uprostřed plocha, vpravo vlastnosti.
+
+**Knihovna, nebo vlastní plocha (rozhodnuto prototypem 2026-12-25): vlastní plocha v SVG.** Zkoušel jsem `@xyflow/vue` 2.1.0 (oficiální Vue Flow, MIT, stabilní od 16. 11. 2026; starší `@vue-flow/core` 1.48.2 nemá vydání od ledna 2026).
+
+| Co editor potřebuje | Vue Flow |
+|---|---|
+| posun, zvětšení, mřížka, výběr oblastí „celé uvnitř“, přesun | umí |
+| natočený čip s 20 vývody | jde, polohy vývodů se ale měří ze stránky a drát končí mimo mřížku (o velikost kolečka) |
+| drát kliknutím s ohyby po cestě | neumí: kliknutí do prázdna rozdělaný drát zruší |
+| pravoúhlé dráty s ohyby | jen vlastní kresbou hrany |
+| napojení na existující drát | neumí (hrana není cíl) |
+| okno bez Node.js a s přísným CSP | běží |
+
+Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovny by se musel držet shodný s dokumentem editoru, na kterém stojí kroky zpět. Žádná závislost nepřibyla.
+
+**Kde co je**
+- `src/editor/` je logika bez okna, Electronu a Node.js (R4), celá testovaná v `test/editor-logic.test.ts`: `document.ts` (neměnný dokument, sítě z drátů `withNets`), `edits.ts` (úpravy, každá vrací nový dokument), `history.ts` (kroky), `layout.ts` (otevření desky, samočinné rozmístění), `geometry.ts` (tvary a vedení drátů), `hit.ts` (co je pod ukazatelem), `values.ts` (pole vlastností).
+- `renderer/src/stores/editor.ts` je stav okna a řeč s hostitelem, `renderer/src/components/editor/` komponenty, `main/editorWindow.ts` okno a dotaz na neuložené změny, `shared/editorText.ts` všechny texty.
+- Protokol: `boardGet`, `boardApply`, `boardSave`, odpověď `boardReply` se stejným `reqId`.
+
+**Pravidla**
+- **Sítě vždy plynou z drátů.** Samočinné jméno je `N1`, `N2`, …; každé jiné je od uživatele a při spojení i rozdělení se zachová (ze dvou takových vyhraje to, které je v desce dřív, a okno to napíše). Síť s jedním vývodem nemá drát, je to jméno vývodu.
+- **Dráty bez ohybů vede editor sám** a drží je dál od součástek a od drátů jiných sítí, aby nic nevypadalo spojené, co spojené není. Drát s ohybem vede tudy, kudy ho nakreslil uživatel. Cestu celou deskou nehledá, na to je ohyb.
+- **Programy čipů** patří k dokumentu, ale drží je okno. Když uživatel v hlavním okně nahraje jiný ELF do čipu desky, která je v editoru, editor ho převezme a **Apply** ho nevrátí zpátky.
+- **Neuloženo** se měří proti souboru, ne proti emulátoru: Apply desku neuloží. Hostitel si to pamatuje (`unsaved`), takže to ví i znovu otevřený editor.
+- Nový čip ani součástka nepotřebují změnu editoru: čip se kreslí z popisu (`packages`, `sides`), součástka z katalogu. Vlastní značku mají jen `gnd`, `vdd`, `resistor`, `button`, `led`, `pullup` a `pulldown` (`SYMBOLS` v `geometry.ts`), ostatní jsou obdélník s vývody.
+
+**Ovládání:** kliknutí na vývod začne drát, kliknutí do prázdna ho ohne, kliknutí na vývod nebo drát ho ukončí (jde i tažením), Esc ruší. Kolečko zvětšuje, prostřední tlačítko nebo mezerník s tažením posouvá. R natočí, Delete smaže. Výběr oblastí, schránka a Ctrl+Z jsou M30.
+
+**Vyzkoušení bez Electronu:** `?mock&editor=new`, `?mock&editor=edit&demo=oled`. **Zkouška okna:** třetí část `pnpm --filter @ch32v003/desktop smoke` (`main/smokeEditor.ts`) kreslí desku skutečným ukazatelem, spustí ji a zavře okno se změnami; `EMU_SMOKE_SHOT=<soubor.png>` uloží obrázek okna, když zkouška selže.
+
 ## Vývoj bez Electronu
 
 `pnpm --filter @ch32v003/desktop mock` spustí jen renderer (Vite, port 5173). Stránka `http://localhost:5173/?mock&elf=debugprintfdemo.elf` v běžném prohlížeči provozuje desku přímo ve stránce (`src/renderer/src/mockHost.ts`, stejný `BoardController` jako v utility procesu). Je to pomůcka pro vývoj a ladění UI; aplikace ji nenačítá.
