@@ -1,6 +1,6 @@
 # Fáze F12: Editor desky (M28–M31)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-25 včetně R1 až R4.** Milník M28 začíná návrhem pravidel (Q-044), kód až po jeho odsouhlasení. Podklady: `docs/NAVRH-PO-F10.md` (položka E) a rozhodnutí zadavatele níže.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-25 včetně R1 až R4.** M28 je na větvi `f12-zadani` (pravidla Q-044 schválená 2026-12-25 s K1 (a) a K2 (a)); tag `m28` a sloučení na slovo zadavatele. Podklady: `docs/NAVRH-PO-F10.md` (položka E) a rozhodnutí zadavatele níže.
 
 **Cíl fáze:** uživatel si v samostatném okně sestaví desku myší, propojí vývody dráty a hned na ní spustí svůj firmware, bez ruční úpravy JSON.
 
@@ -50,7 +50,7 @@
 }
 ```
 
-- Ukázka je zkrácená (v `layout` chybí část položek). Souřadnice jsou celá čísla v krocích mřížky. Názvy v `layout` jsou návrh; konečné určí M28 a popíše `docs/BOARD-JSON.md`.
+- Ukázka je zkrácená (v `layout` chybí část položek). Souřadnice jsou celá čísla v krocích mřížky. Konečný tvar `layout` (přibyly uzly `junctions`) popisuje `docs/BOARD-JSON.md`.
 - **Při rozporu platí `nets`** (soubor mohl někdo upravit ručně): chybějící drát editor dokreslí, přebytečný vynechá a řekne to. Deska bez `layout` se rozmístí automaticky, takže editor otevře i všechny dosavadní desky.
 
 ## Na co myslet kvůli dalším fázím

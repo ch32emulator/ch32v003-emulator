@@ -1,12 +1,12 @@
-# Formát `board.json` (verze 2)
+# Formát `board.json` (verze 3)
 
-Příklady: `docs/boards/*.json` (všechny ve verzi 2 s `part`, od 2026-12-22) a `examples/vscode/*/board.json` (desky projektů pro VS Code).
+Příklady: `docs/boards/*.json` (ve verzi 2 s `part`, nové součástky ukazuje `button-two-leds.json` ve verzi 3) a `examples/vscode/*/board.json` (desky projektů pro VS Code).
 
-Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dostává jako data (`parseBoardJson` → `BoardSpec` → `specToBoardConfig` → `new Board(...)`); soubory (JSON i firmware, který zmiňuje) čte desktop (`apps/desktop/src/utility/loadBoard.ts`) nebo `apps/cli` (M8). Aplikace desku s chybějícím souborem firmwaru otevře bez něj (chyba v liště a varování `W-ELF` u čipu), `apps/cli` skončí chybou. **Save board…** (`saveBoard.ts`) zapíše cesty relativně k nově zvolenému místu; obraz bez vlastního souboru (příklad, lekce) uloží do složky `<jméno desky>.firmware` vedle `board.json`. Formát se verzuje polem `formatVersion`: **2** (od M20, pole `part`); **verze 1 se čte dál** a znamená totéž co verze 2 bez `part`. Jiná verze je srozumitelná chyba. Příklady: `docs/boards/*.json`. Spuštění: `EMU_BOARD=docs/boards/blink-leds.json pnpm dev`, nebo **Open board…** v hlavním okně.
+Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dostává jako data (`parseBoardJson` → `BoardSpec` → `specToBoardConfig` → `new Board(...)`); soubory (JSON i firmware, který zmiňuje) čte desktop (`apps/desktop/src/utility/loadBoard.ts`) nebo `apps/cli` (M8). Aplikace desku s chybějícím souborem firmwaru otevře bez něj (chyba v liště a varování `W-ELF` u čipu), `apps/cli` skončí chybou. **Save board…** (`saveBoard.ts`) zapíše cesty relativně k nově zvolenému místu; obraz bez vlastního souboru (příklad, lekce) uloží do složky `<jméno desky>.firmware` vedle `board.json`. Formát se verzuje polem `formatVersion`: **3** (od M28: napájecí symboly, rezistor, druhý vývod LED a tlačítka, napájecí vývody, kresba `layout`). **Verze 1 a 2 se čtou dál** beze změny významu (1 = 2 bez `part`); co patří až do verze 3, je v nich chyba. Ukládá se vždy verze 3. Jiná verze je srozumitelná chyba. Příklady: `docs/boards/*.json`. Spuštění: `EMU_BOARD=docs/boards/blink-leds.json pnpm dev`, nebo **Open board…** v hlavním okně.
 
 ```jsonc
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "volitelný název",
   "profile": "dev",               // dev (výchozí) | standalone, ZADANI.md §6.8
   "seed": 0,                      // semínko desky (losování, §6.8)
@@ -30,8 +30,9 @@ Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dost
   ],
   "components": [ /* viz níže */ ],
   "nets": [
-    { "id": "BTN", "pins": ["chip0.PD3", "pu.a", "sw1.a"] }   // chipId.PXn nebo komponenta.vývod
-  ]
+    { "id": "BTN", "pins": ["chip0.PD3", "pu.a", "sw1.a"] }   // chipId.PXn, chipId.VDD / chipId.VSS nebo komponenta.vývod
+  ],
+  "layout": { /* kresba editoru, nepovinná, viz níže */ }
 }
 ```
 
@@ -41,13 +42,42 @@ Síť je ideální drát (bez zpoždění a délky, ZADANI.md §6.3). Členem je
 
 Hodnota sítě: silný budič (push-pull, součástka) převáží slabý (pull-up/pull-down, vstup s pull režimem). Dva silné budiče s různou hodnotou jsou **zkrat** (A-016: varování, v přísném režimu zastavení čipu s důvodem `fault`; čte se nízká úroveň). Síť bez budiče (plovoucí vstup) čte 0 s varováním A-015.
 
+## Napájení, rezistory, LED a tlačítka (verze 3)
+
+Pravidla schválil zadavatel v Q-044; vyhodnotí se jednou při stavbě desky (`core/src/board/wiring.ts`), emulátor nepočítá proudy ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-059, A-060).
+
+- **`gnd`, `vdd`:** silný budič 0 a 1, na desce jich smí být libovolně.
+- **`resistor`:** k napájecímu symbolu je to pull-up nebo pull-down druhého konce; mezi dvěma signály **obě sítě spojí** do jedné. Ta má jméno sítě s vývodem čipu (jinak té, která je v souboru dřív) a ostatní jména se ukazují u ní. Dělič napětí se nepočítá (`ERC-009`).
+- **`led`** s `a` a `k`: svítí, když je anoda buzená do 1 a katoda do 0.
+- **`button`** s `a` a `b`: jeden vývod na `gnd` nebo `vdd` (i přes rezistor), stisk budí druhý. Mezi dvěma signály nedělá nic (`ERC-010`).
+- **Nezapojený vývod je nezapojený** a `ERC-010` to řekne. Zkrácený zápis bez symbolu je `"to": "gnd"` (LED), `"to": "gnd"` nebo `"vdd"` (tlačítko); spolu se zapojeným druhým vývodem je to chyba. Ve verzích 1 a 2 chybějící `to` znamená `gnd` a při uložení se doplní.
+- **Napájení:** `chip0.VDD` a `chip0.VSS`, u zařízení vývody `vdd` a `gnd`. Nezapojené se bere jako napájené. Čip zapojený na `vdd` má jeho napětí (`chips[].vdd` pak neplatí, `ERC-011`).
+- **Deska se nepostaví**, když je na jedné síti `gnd` a `vdd`, dvě různá napětí, VDD čipu na zemi nebo VSS na napájení. Soubor jako takový je v pořádku a jde uložit.
+
+## Kresba (`layout`, verze 3)
+
+```jsonc
+"layout": {
+  "items": { "chip0": { "x": 10, "y": 8 }, "led1": { "x": 30, "y": 8, "rotate": 90 } },   // čipy a součástky podle id; rotate 0 (výchozí), 90, 180, 270 po směru hodin
+  "wires": [{ "from": "chip0.PD6", "to": "#j1", "points": [[20, 9], [20, 12]] }],          // konce jako v nets, nebo #jméno uzlu; points jsou ohyby od from k to
+  "junctions": { "j1": { "x": 20, "y": 15 } }                                              // místa, kde se dráty potkají mimo vývod
+}
+```
+
+Souřadnice jsou celá čísla v krocích mřížky, `x` doprava, `y` dolů. **Emulátor kresbu nečte** (`specToBoardConfig` ji vynechá), není proto ani v souboru relace a běh nemění. Kontroluje se jen tvar. Při rozporu platí `nets`: neznámé jméno v kresbě není chyba, srovná to editor (M29).
+
 ## Součástky
+
+Typy, vývody, parametry s mezemi a výchozími hodnotami jsou jako data v katalogu `core/src/components/catalog.ts` (`COMPONENT_CATALOG`). Čte ho kontrola souboru (parametry od verze 3) i editor desky. **Nová součástka = záznam v katalogu a její model**; shodu hlídá `wiring.test.ts`.
 
 | `type` | Vývody | Parametry | Popis |
 |---|---|---|---|
+| `gnd` | `p` | | zem (verze 3) |
+| `vdd` | `p` | `volts` (1,8–5,5, výchozí 3,3) | napájení (verze 3) |
+| `resistor` | `a`, `b` | `ohms` (jen informativní, výchozí 10 000) | pull-up, pull-down, nebo spojení dvou signálů (verze 3) |
 | `pullup`, `pulldown` | `a` | `ohms` (jen informativní) | slabý budič na VDD / GND |
-| `button` | `a` | `to`: `gnd` (výchozí) / `vdd` | tlačítko (spínač) mezi `a` a GND / VDD; stisknuté budí silně, uvolněné nic. Stav z UI přes deník vstupů, mění se na hranici dávky (§6.6) |
-| `led` | `a` (anoda) | `color` | jen vizualizace (jas = podíl posledních 50 ms ve stavu 1); nebudí síť |
+| `button` | `a`, `b` (verze 3) | `to`: `gnd` / `vdd`, jen když `b` není zapojené | tlačítko (spínač) mezi signálem a GND / VDD; stisknuté budí silně, uvolněné nic. Stav z UI přes deník vstupů, mění se na hranici dávky (§6.6) |
+| `led` | `a` (anoda), `k` (katoda, verze 3) | `color`, `to`: `gnd`, jen když `k` není zapojené | jen vizualizace (jas = podíl posledních 50 ms, kdy svítí); nebudí síť |
 | `generator` | `out` | `waveform` | silný budič, čistá funkce času desky |
 | `gate` | `a` (vstup), `y` (výstup) | `fn`: `buf` (výchozí) / `not`, `delayNs` (celé ≥ 1, výchozí 10) | hradlo se zpožděním (transportní: kratší puls projde zpožděný), výstup push-pull. Součástka s chováním (Q-013): dopočítává se na požádání ve shluku |
 | `i2c-device` | `scl`, `sda` | `address` (7 bit, 0x08–0x77), `size` (≤ 256), `registers` (`{"0x10": 85}` nebo pole od 0), `autoIncrement` (výchozí `true`), `values` (`[{ "name", "reg", "bytes" 1–4, "value", "order": "msb"/"lsb" }]`), `holdNs` (50), `stretchNs` (0) | obecné zařízení I2C s mapou registrů (docs/I2C.md); první zapsaný bajt je ukazatel registru, čtení od ukazatele; zdroje hodnot mění UI (`setDeviceValue`) |
@@ -69,7 +99,7 @@ Pořadí událostí ve stejné nanosekundě určuje klíč `(čas, index, pořad
 
 ## Vstupy z UI a deník
 
-Součástka, která budí síť (`generator`, `button` k VDD, `pullup`, `gate`), může mít `"vdd": 5` (napájení v V): zdroj pravidla `ERC-005` (přepětí na vstupu, [CHIPS.md](CHIPS.md)); čip má `vdd` v položce `chips[]` (výchozí 3,3 V). **Díl** čipu je `part` (CH32V003F4P6 výchozí, CH32V002F4P6, CH32V004F6P1, CH32V005F6P6, CH32V006F8P7, CH32V007E8R6 a další, seznam v [CHIPS.md](CHIPS.md) a [V00X.md](V00X.md)); firmware musí být přeložený pro jádro dílu.
+Součástka, která budí síť (`generator`, `button` k VDD, `pullup`, `gate`) a není zapojená na symbol `vdd`, může mít `"vdd": 5` (napájení v V): zdroj pravidla `ERC-005` (přepětí na vstupu, [CHIPS.md](CHIPS.md)); čip má `vdd` v položce `chips[]` (výchozí 3,3 V). **Díl** čipu je `part` (CH32V003F4P6 výchozí, CH32V002F4P6, CH32V004F6P1, CH32V005F6P6, CH32V006F8P7, CH32V007E8R6 a další, seznam v [CHIPS.md](CHIPS.md) a [V00X.md](V00X.md)); firmware musí být přeložený pro jádro dílu.
 
 VDD čipu (`setChipVdd(čip, V)`: reference ADC a PVD, M14) a selhání krystalu HSE (`failHse(čip)`: clock security system) se zapisují do deníku jako `{ kind: 'vdd', chipId, volts }` a `{ kind: 'hseFail', chipId }` a platí od nejbližší hranice dávky.
 

@@ -70,6 +70,11 @@ Hodnota `variant` říká, ve kterém chování je periferie: `v003` = jako CH32
 | `ERC-006` | výstup open-drain (GPIO nebo AF) na síti bez pull-upu; linky periferie I2C mají `ERC-004` | dynamické |
 | `ERC-007` | zapnutá linka EXTI nebo přijímač USART (UE a RE) na pinu, na jehož síti není nic dalšího (součástka ani pin jiného čipu) a který nemá vlastní pull ani ho sám nebudí (výstup, jehož hrany hlídá EXTI, nález nedává); plovoucí vstup čte neurčitou úroveň | dynamické |
 | `ERC-008` | síť spojuje čipy s různým napájením (`vdd`) bez převodníku úrovní (součástka později); i po změně `vdd` z UI | statické i dynamické |
+| `ERC-009` | dělič napětí: na síti je rezistor k napájení i k zemi (A-059) | statické |
+| `ERC-010` | tlačítko nebo LED zapojené tak, že nic nedělají: nezapojený vývod, tlačítko mezi dvěma signály, LED obráceně nebo dvě v sérii (A-060) | statické |
+| `ERC-011` | napájecí vývod čipu nebo zařízení není na svém symbolu, nebo `vdd` čipu odporuje zapojení | statické |
+
+`ERC-009` až `ERC-011` vznikají v `board/wiring.ts` (jediná implementace i pro editor desky) a ukážou se hned po otevření desky. Zkrat napájení se zemí, dvě různá napětí na síti a přepólovaný čip nejsou nález, ale chyba: deska se nepostaví (`WiringError`).
 
 Součástky mohou mít v `board.json` položku `"vdd"` (V): napájení, ze kterého budí síť; je to zdroj pro `ERC-005` (generátor, tlačítko k VDD, pull-up, hradlo). Čip má `vdd` v konfiguraci (výchozí 3,3 V) a z UI se mění (`Board.setChipVdd`, deník vstupů).
 

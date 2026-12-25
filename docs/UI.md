@@ -71,6 +71,10 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/tim-capture.json pnpm dev`.
 4. **Pause**, panel Peripherals se po zastavení obnoví a ukazuje stav v okamžiku zastavení u obou čipů (A i B).
 5. V okně Electronu přepnout **Detach** na čipu B: panel Peripherals je i v odtrženém okně.
 
+### Rezistory, napájení a spojené sítě (M28)
+
+- Pohled na desku neukazuje symboly `gnd` a `vdd`, u rezistoru ukáže hodnotu. Jméno sítě u LED, tlačítka a rezistoru je to, na kterém je vývod čipu. Síť spojená rezistory má v seznamu drátů všechna jména (`MOSI + MISO`), v logickém analyzátoru po najetí myší. Ukázka: Examples → `button-two-leds`.
+
 ### Analogový zdroj a DMA / ADC panely (M12, Q-011)
 
 - **Posuvník analogového zdroje** v pohledu na desku (`BoardView.vue`, komponenta `analog`): tažení posílá `setAnalog` (deník vstupů, platí od nejbližší hranice dávky). Ukázky: `?mock&demo=adc`, `docs/boards/adc-pot.json`.

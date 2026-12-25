@@ -513,7 +513,8 @@ Datasheet CH32V003 V1.1, tab. 2-1 (pinout podle pouzder), ověřeno 2026-12-06:
 - **Konfigurace desky** (`board.json`, formát zdokumentuj v `docs/` a verzuj polem `formatVersion`):
   - čipy (`id`, **díl `part`** (5.13.2, od M20; výchozí `CH32V003F4P6`), název, ELF/HEX/BIN, hodinová konfigurace včetně skutečné frekvence HSI/HSE v celých Hz pro simulaci odchylek a dob náběhu PLL/HSE (výchozí z datasheetu), UID, port GDB, model časování, `debuggerAttached`),
   - sítě (seznam pinů `chipId.PXn` a vývodů součástek),
-  - součástky (M4: pull-up/pull-down rezistor, tlačítko, LED, generátor průběhu; M12: analogový zdroj; M13: zařízení na I2C/SPI).
+  - součástky (M4: pull-up/pull-down rezistor, tlačítko, LED, generátor průběhu; M12: analogový zdroj; M13: zařízení na I2C/SPI; M28: symboly napájení a země, rezistor, LED a tlačítko se dvěma vývody podle pravidel Q-044; seznam a parametry jsou data v `core/src/components/catalog.ts`),
+  - nepovinná kresba `layout` (M28), na emulaci nemá vliv.
   - Pro jeden čip bez souboru se použije implicitní konfigurace. Testy jednoho čipu smí používat `board.json` s jedním čipem a součástkami.
 - Core dostává konfiguraci jako data; soubory čte desktop nebo `apps/cli` (ten umí konfiguraci i vygenerovat skriptem, 6.9).
 - **Součástky s chováním** (generátor, zařízení I2C/SPI) jsou budiči a čtenáři sítí stejně jako piny, mají vlastní plánované události (data, ne closures), serializovatelný stav a deklarovaný lookahead (6.4). Rozhraní součástky navrhni v M4 tak, aby M12 a M13 nevyžadovaly přepis.
@@ -697,7 +698,7 @@ Cíl: **výsledek shodný s lockstepem** (6.7) bit po bitu, ale s rychlostí bl�
   - povolené EXTI nebo vstup periferie na plovoucí síti.
 - Výsledek jde do logu varování s ID `ERC-xxx` (11, deduplikace), u desky i v `apps/cli` (`--expect noerc`). V přísném režimu **přepětí** zastaví desku (poškození čipu); ostatní pravidla jsou varování i v přísném režimu.
 - Každé pravidlo má zdroj (kapitola datasheetu nebo RM) a test. Pravidla jsou jedna implementace pro UI i CLI (`board/erc.ts`), výsledek nezávisí na plánovači (vyhodnocuje se v klíčích událostí jako ostatní výstupy, 6.5).
-- M20 zavádí rámec a pravidla pouzder; M23 pravidla napětí, open-drain a plovoucích vstupů.
+- M20 zavádí rámec a pravidla pouzder; M23 pravidla napětí, open-drain a plovoucích vstupů; M28 pravidla zapojení součástek (dělič napětí, tlačítko a LED, které nic nedělají, napájecí vývody; `board/wiring.ts`, Q-044). Zkrat napájení a přepólovaný čip jsou od M28 chyba: deska se nepostaví.
 
 ---
 
