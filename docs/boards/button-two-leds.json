@@ -1,0 +1,23 @@
+{
+  "formatVersion": 3,
+  "name": "a button with a pull-up resistor, one LED to the ground and one to the supply",
+  "chips": [{ "id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/lesson_button.elf" }],
+  "components": [
+    { "id": "vdd1", "type": "vdd", "volts": 3.3 },
+    { "id": "gnd1", "type": "gnd" },
+    { "id": "r1", "type": "resistor", "ohms": 10000 },
+    { "id": "sw1", "type": "button" },
+    { "id": "r2", "type": "resistor", "ohms": 1000 },
+    { "id": "green", "type": "led", "color": "limegreen" },
+    { "id": "r3", "type": "resistor", "ohms": 1000 },
+    { "id": "red", "type": "led", "color": "red" }
+  ],
+  "nets": [
+    { "id": "VDD", "pins": ["vdd1.p", "chip0.VDD", "r1.a", "red.a"] },
+    { "id": "GND", "pins": ["gnd1.p", "chip0.VSS", "sw1.b", "green.k"] },
+    { "id": "BUTTON", "pins": ["chip0.PD3", "r1.b", "sw1.a"] },
+    { "id": "LED", "pins": ["chip0.PC1", "r2.a", "r3.a"] },
+    { "id": "N1", "pins": ["r2.b", "green.a"] },
+    { "id": "N2", "pins": ["r3.b", "red.k"] }
+  ]
+}

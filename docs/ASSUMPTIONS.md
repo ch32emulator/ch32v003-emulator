@@ -467,3 +467,17 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** RM CH32V00x 17.2 (vzorce, obrázky), TRM CH32V003 kap. 17, `examples/adc_dma_opamp`.
 - **Ověření na HW:** `HWCHECK.OPA` (CH32V006 / V007): zisk PGA, sledovač, nasycení, práh CMP2, hystereze CMP1; `HWCHECK.OPA003` (CH32V003): výstup OPA při sledovači.
 - **Výsledek ověření:** OPA CH32V003 jako komparátor **změřen a přenesen** 2026-12-16 (`ADCPROBE opa.*`, desky A i B): `OPA_NSEL` podle datasheetu, výstup budí PD4 v každém vstupním režimu i s pullem a vidí ho `INDR`, EXTI a časovače, v analogovém režimu pinu ne. O stejných napětích rozhoduje ofset kusu, zpoždění je 0,4 µs nahoru a 0,9 µs dolů (nemodeluje se). Neměřeno: kladný vstup PD7 (NRST), sledovač a zesílení (není zdroj napětí, Q-027), OPA a CMP CH32V00x
+
+### A-059: Rezistory a napájecí symboly bez výpočtu proudů (M28)
+- **Popis:** `board.json` verze 3 zná symboly `gnd` a `vdd`, rezistor a vývody VDD a VSS čipů. Emulátor má na síti jen silný budič, slabý budič nebo nic, proudy ani napětí uzlů nepočítá.
+- **Zvolené chování (Q-044, schváleno zadavatelem 2026-12-25):** `gnd` a `vdd` jsou silné budiče 0 a 1. Rezistor k takové síti je pull-down nebo pull-up druhého konce, mezi dvěma signály obě sítě spojí, jinak nedělá nic. **Velikost odporu výsledek neovlivní**, ani proti vnitřnímu pullu čipu: pull-up 1 kΩ proti vnitřnímu pull-downu je dál plovoucí síť (A-015). Dělič je plovoucí síť, ADC na ní čte 0 V (`ERC-009`). ADC na síti buzené do 1 čte VDD svého čipu, i když symbol má jiné napětí. Dva výstupy proti sobě přes rezistor se hlásí jako zkrat (A-016) s vysvětlením, že na skutečné desce by to zkrat nebyl. Nezapojené VDD a VSS se berou jako napájené. Pravidla se vyhodnotí jednou při stavbě desky (`board/wiring.ts`).
+- **Zdroj nejistoty:** zjednodušení, ne neznalost čipu.
+- **Ověření na HW:** bez ověření (dohodnuté pravidlo emulátoru).
+- **Výsledek ověření:** dohodnuté pravidlo emulátoru, hlídá ho `wiring.test.ts`.
+
+### A-060: Kdy svítí LED (M28)
+- **Popis:** LED s anodou `a` a katodou `k` může být zapojená proti zemi i proti napájení. Síť, kterou nic nebudí, se čte jako 0 (A-015), ale proud do ní neteče.
+- **Zvolené chování (Q-044):** LED svítí, když je anoda **buzená** do 1 a katoda **buzená** do 0, silně nebo slabě; jas je podíl posledních 50 ms, kdy platí obojí. LED nic nebudí, takže dvě v sérii nesvítí (`ERC-010`). Svítí i přes slabý vnitřní pull, i když na desce by byla sotva vidět. Bez rezistoru se nic neděje. LED se zkratkou `"to": "gnd"` (a každá LED ve verzích 1 a 2) má katodu na zemi a chová se jako dosud: jas je podíl času, kdy je síť v 1.
+- **Zdroj nejistoty:** zjednodušení, ne neznalost čipu.
+- **Ověření na HW:** bez ověření (dohodnuté pravidlo emulátoru).
+- **Výsledek ověření:** dohodnuté pravidlo emulátoru, hlídá ho `wiring.test.ts`.

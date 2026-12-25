@@ -88,6 +88,57 @@ describe('Save board', () => {
   });
 });
 
+describe('board.json version 3 (M28)', () => {
+  it('an older board is saved in version 3 with the ground of its LEDs and buttons written down', () => {
+    const t = host();
+    t.send({ type: 'loadBoard', path: path.join(repo, 'docs/boards/blink-leds.json') });
+    const target = path.join(dir, 'v3.json');
+    t.send({ type: 'saveBoard', path: target });
+    const saved = JSON.parse(readFileSync(target, 'utf8')) as { formatVersion: number; components: unknown[] };
+    expect(saved.formatVersion).toBe(3);
+    expect(saved.components[0]).toEqual({ id: 'led_pd6', type: 'led', color: 'orange', to: 'gnd' });
+    t.send({ type: 'loadBoard', path: target });
+    expect(t.errors()).toEqual([]);
+  });
+
+  it('the drawing and the wiring survive saving and another package', () => {
+    const t = host();
+    const source = path.join(dir, 'source.json');
+    const board = JSON.parse(readFileSync(path.join(repo, 'docs/boards/button-two-leds.json'), 'utf8')) as Record<string, unknown> & { chips: Array<{ firmware: string }> };
+    board.chips[0]!.firmware = prebuilt('lesson_button.elf');
+    const layout = { items: { chip0: { x: 10, y: 8 }, green: { x: 30, y: 8, rotate: 90 } }, wires: [{ from: 'chip0.PC1', to: 'r2.a', points: [[20, 9]] }] };
+    writeFileSync(source, JSON.stringify({ ...board, layout }));
+    t.send({ type: 'loadBoard', path: source });
+    t.send({ type: 'setPart', chipId: 'chip0', part: 'CH32V003F4U6' });
+    const target = path.join(dir, 'drawn.json');
+    t.send({ type: 'saveBoard', path: target });
+    expect(t.errors()).toEqual([]);
+    const saved = JSON.parse(readFileSync(target, 'utf8')) as Record<string, unknown>;
+    expect(saved['layout']).toEqual(layout);
+    expect(saved['nets']).toEqual(board['nets']);
+    expect(saved['components']).toEqual(board['components']);
+  });
+
+  it('the example with two LEDs: a press swaps the lit one, the wiring gives no finding', () => {
+    const { board } = loadBoardFile(path.join(repo, 'docs/boards/button-two-leds.json'));
+    const lit = (): number[] => ['green', 'red'].map((id) => board.pinsView().components.find((c) => c.id === id)!.level);
+    board.runUntilTime(10_000_000);
+    expect(lit()).toEqual([0, 1]);
+    board.setButton('sw1', true);
+    board.runUntilTime(20_000_000);
+    expect(lit()).toEqual([1, 0]);
+    expect(board.warnings().map((w) => w.id)).toEqual(['A-015']); // the unused pins of port D float, as in lesson 3; the wiring gives no finding
+  });
+
+  it('a short circuit of the supply: the board is not opened, the one before stays', () => {
+    const t = host();
+    const before = t.h.controller.board;
+    t.send({ type: 'openBoard', board: JSON.stringify({ formatVersion: 3, chips: [{ id: 'c' }], components: [{ id: 'g', type: 'gnd' }, { id: 'v', type: 'vdd' }], nets: [{ id: 'X', pins: ['g.p', 'v.p'] }] }), firmware: [] });
+    expect(t.errors()).toEqual(['net "X" joins the supply (vdd) and the ground (gnd): a short circuit of the supply']);
+    expect(t.h.controller.board).toBe(before);
+  });
+});
+
 describe('a board file whose firmware is missing', () => {
   const write = (): string => {
     const file = path.join(dir, 'broken.json');

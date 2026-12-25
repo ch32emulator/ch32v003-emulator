@@ -7,7 +7,8 @@
 // (§6.5) with the console output and warnings released only up to it, and the input journal (§7.1).
 import type { WarningRecord } from '../assumptions';
 import { createComponent } from '../components/parts';
-import { Button } from '../components/parts';
+import { Button, Led, Resistor } from '../components/parts';
+import { componentDesc } from '../components/catalog';
 import { AnalogSource } from '../components/analog';
 import { TouchPad } from '../components/touchpad';
 import type { Component, ComponentSpec, ComponentView } from '../components/component';
@@ -29,6 +30,7 @@ import type { PinMode } from '../peripherals/gpio';
 import { partNames, partOf } from '../chips';
 import { runCausal } from './causal';
 import { BoardErc } from './erc';
+import { WiringError, resolveWiring } from './wiring';
 import { cutLimitNs } from './lockstep';
 import type { CausalOptions, CausalStats } from './causal';
 import { runLockstep } from './lockstep';
@@ -67,6 +69,11 @@ export interface BoardConfig {
   readonly components?: readonly ComponentSpec[];
   /** Nets joining chip pins (`chipId.PXn`) and component terminals (`componentId.terminal`); every other pin has a net of its own. */
   readonly nets?: ReadonlyArray<{ readonly id: string; readonly pins: readonly string[] }>;
+  /**
+   * An LED without a cathode and a button without its other side are open there (`board.json` since version 3 says `"to": "gnd"` when they are on
+   * the ground). Absent: they are on the ground, as in the boards and session files before.
+   */
+  readonly openTerminals?: boolean;
   /** Memory limit of the net histories: changes kept per driver (§6.3, default 100 000). */
   readonly netHistoryMaxEntries?: number;
   /** GDB settings of the board (`board.json` `gdb`). */
@@ -238,6 +245,10 @@ export class Board {
   private readonly stimuli = new Map<string, BoundaryDriver>();
   private readonly historyMax: number;
   private readonly terminalNets = new Map<string, Net>();
+  /** The terminals of a component that have a net: all but the optional ones that are not wired. */
+  private readonly terminalsOf = new Map<Component, readonly string[]>();
+  /** Supply pins of the chips on the nets of the board (`chip0.VDD`); they drive nothing. */
+  private readonly supplyPins = new Map<string, Net>();
   /** The variation mode as resolved from the profile and the configuration (§6.8). */
   readonly variations: ResolvedVariations;
   /** What the variation mode drew for every chip at power-on. */
@@ -290,8 +301,12 @@ export class Board {
     const parts = config.chips.map((c) => partOf(c.part));
     // 1. nets of the configuration; every member pin is assigned before the chips create their drivers
     const memberOfComponent = new Map<string, Net>();
-    for (const n of config.nets ?? []) {
+    // what the supply symbols, resistors, buttons and LEDs on the nets mean (Q-044); a board without them keeps its nets as they are
+    const wiring = resolveWiring({ chips: config.chips.map((c, i) => ({ id: chipIds[i]!, part: parts[i]!, vdd: c.vdd })), components: specs, nets: config.nets ?? [], openTerminals: config.openTerminals === true });
+    if (wiring.errors.length > 0) throw new WiringError(wiring.errors);
+    for (const n of wiring.nets) {
       const net = this.nets.addNet(n.id);
+      if (n.joined.length > 0) this.nets.join(net, n.joined, n.resistors);
       for (const ref of n.pins) {
         const dot = ref.indexOf('.');
         const owner = ref.slice(0, dot);
@@ -299,6 +314,10 @@ export class Board {
         const ci = chipIds.indexOf(owner);
         if (ci >= 0) {
           const part = parts[ci]!;
+          if (part.package.pins.some((p) => p.supply === pin)) {
+            this.supplyPins.set(ref, net);
+            continue;
+          }
           if (!part.hasGpio(pin)) throw new Error(`net "${n.id}": chip "${owner}" (${part.name}) has no pin "${pin}" (${part.gpioText()})`);
           const lead = part.pinOf(pin);
           if (lead === null) throw new Error(`net "${n.id}": ${pin} of the ${part.chip.family} is not brought out in the package ${part.package.name} (${part.name}, chip "${owner}")`);
@@ -321,7 +340,9 @@ export class Board {
     });
     // 2. chips (they attach their pin drivers to the nets)
     this.variations = resolveVariations(PROFILES[this.profile].variations, config.variations);
-    this.chips = config.chips.map((c, index) => {
+    this.chips = config.chips.map((given, index) => {
+      const volts = wiring.chipVdd.get(chipIds[index]!);
+      const c = volts === undefined ? given : { ...given, vdd: volts };
       // HSI of the chip: drawn once at power-on unless the configuration fixes it (explicit settings win)
       let chip = c;
       const nominal = c.clock?.hsiHz ?? parts[index]!.chip.clock.hsiHz;
@@ -352,9 +373,14 @@ export class Board {
     });
     // 3. components: key index N + order (§6.2); their drivers join the nets of their terminals
     specs.forEach((spec, k) => {
-      const comp = createComponent(spec, { index: this.chips.length + k, batchEnd: () => this.nets.batchEndNs });
+      const wired = wiring.components.get(spec.id);
+      const comp = createComponent(spec, { index: this.chips.length + k, batchEnd: () => this.nets.batchEndNs, ...(wired !== undefined ? { wiring: wired } : {}) });
       this.components.push(comp);
-      for (const term of comp.terminals) {
+      // an optional terminal (the cathode of an LED, a supply pin) is there only when it is wired
+      const optional = (componentDesc(comp.type)?.terminals ?? []).flatMap((t) => (t.optional === true && memberOfComponent.has(`${comp.id}.${t.name}`) ? [t.name] : []));
+      const terminals = [...comp.terminals, ...optional];
+      this.terminalsOf.set(comp, terminals);
+      for (const term of terminals) {
         const ref = `${comp.id}.${term}`;
         const net = memberOfComponent.get(ref) ?? this.nets.addNet(ref);
         this.terminalNets.set(ref, net);
@@ -379,7 +405,9 @@ export class Board {
       (d) => this.inputCoveredNs(d),
     );
     // electrical rules (§6.10): the wiring now, the pins while the firmware runs
-    const erc = (this.erc = new BoardErc({ chips: this.chips, nets: this.nets, components: this.components, netOf: (c, t) => this.terminalNets.get(`${c.id}.${t}`)!, warn: (subject, id, message) => this.componentWarnings.warnAbout(subject, id, message) }));
+    const erc = (this.erc = new BoardErc({ chips: this.chips, nets: this.nets, components: this.components, netOf: (c, t) => this.terminalNets.get(`${c.id}.${t}`)!, terminalsOf: (c) => this.terminalsOf.get(c)!, voltsOf: (c, t) => wiring.components.get(c.id)?.volts?.[t], warn: (subject, id, message) => this.componentWarnings.warnAbout(subject, id, message) }));
+    // (true before the board runs: shown at once)
+    for (const f of wiring.warnings) this.componentWarnings.warnAbout(f.subject, f.id, f.message, undefined, undefined, true);
     erc.checkBoard();
     erc.attach();
     for (const chip of this.chips) {
@@ -961,7 +989,7 @@ export class Board {
   }
 
   /** The nets with their members (`chip.PD5`, `component.terminal`), for the board view and the logic analyzer. */
-  netList(): Array<{ name: string; members: string[] }> {
+  netList(): Array<{ name: string; members: string[]; joined?: readonly string[] }> {
     const members = new Map<string, string[]>();
     for (const [i, chip] of this.chips.entries()) {
       for (const g of chip.ports) {
@@ -974,12 +1002,21 @@ export class Board {
         }
       }
     }
-    for (const [ref, net] of this.terminalNets) {
+    for (const [ref, net] of [...this.supplyPins, ...this.terminalNets]) {
       let a = members.get(net.name);
       if (!a) members.set(net.name, (a = []));
       a.push(ref);
     }
-    return this.nets.nets.filter((n) => members.has(n.name)).map((n) => ({ name: n.name, members: members.get(n.name)! }));
+    return this.nets.nets.filter((n) => members.has(n.name)).map((n) => ({ name: n.name, members: members.get(n.name)!, ...(n.joined.length > 0 ? { joined: n.joined } : {}) }));
+  }
+
+  /** The net the UI names at a component: the one of its first terminal, or of the terminal with a chip on it (an LED from the supply to a pin). */
+  private shownNet(c: Component): Net | null {
+    const first = this.terminalNets.get(`${c.id}.${c.terminals[0]!}`) ?? null;
+    const terminals = this.terminalsOf.get(c)!;
+    if (!(c instanceof Led || c instanceof Button || c instanceof Resistor) || terminals.length < 2) return first;
+    const nets = terminals.map((t) => this.terminalNets.get(`${c.id}.${t}`)!);
+    return nets.find((n) => n.inputs.length > 0) ?? first;
   }
 
   /** State of the pins and components at the confirmed time, for the UI (§12). */
@@ -1012,8 +1049,13 @@ export class Board {
       return { chipId: chip.config.chipId!, pins };
     });
     const components = this.components.map((c) => {
-      const term = c.terminals[0]!;
-      const net = this.terminalNets.get(`${c.id}.${term}`) ?? null;
+      const net = this.shownNet(c);
+      if (c instanceof Led && c.cathode !== 'gnd') {
+        const a = this.terminalNets.get(`${c.id}.a`);
+        const k = this.terminalNets.get(`${c.id}.k`);
+        const wired = a !== undefined && k !== undefined;
+        return { ...c.view(), net: net?.name ?? null, level: wired && this.nets.lit(a, k, t, 0, 0) ? 1 : 0, duty: wired ? this.nets.litFraction(a, k, from, t) : 0 };
+      }
       const code = net ? this.nets.read(net, t, 0, 0) : 0;
       return { ...c.view(), net: net ? net.name : null, level: code & 1, duty: net ? this.nets.highFraction(net, from, t) : 0 };
     });
@@ -1060,7 +1102,7 @@ export class Board {
   warnings(): WarningRecord[] {
     const out: WarningRecord[] = [];
     for (const c of this.chips) for (const w of c.warnings.records) if (w.atLoad || w.timeNs < this.confirmedTimeNs) out.push(w);
-    for (const w of this.componentWarnings.records) if (w.timeNs < this.confirmedTimeNs) out.push(w);
+    for (const w of this.componentWarnings.records) if (w.atLoad || w.timeNs < this.confirmedTimeNs) out.push(w);
     return out.sort((a, b) => a.timeNs - b.timeNs);
   }
 

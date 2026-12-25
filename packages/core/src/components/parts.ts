@@ -1,9 +1,9 @@
-// The components of M4 (ZADANI.md §6.1): pull-up / pull-down resistor, button (switch), LED (visualisation) and
-// waveform generator. I2C/SPI devices (M13) and the analog source (M12) will implement the same `Component`.
+// The simple components of the board (ZADANI.md §6.1): supply symbols, resistors, button (switch), LED (visualisation), waveform generator and
+// gate. What a resistor, a button or an LED does follows from what it is wired to: `board/wiring.ts` decides it once (`ComponentEnv.wiring`).
 import { BoundaryDriver, ConstantDriver, WaveformDriver } from '../nets/drivers';
 import { Drive } from '../nets/history';
 import type { NetDriver } from '../nets/driver';
-import type { Component, ComponentEnv, ComponentSpec, ComponentView } from './component';
+import type { Component, ComponentEnv, ComponentSpec, ComponentView, ComponentWiring } from './component';
 import { AnalogSource } from './analog';
 import { TouchPad } from './touchpad';
 import { ClusterDriver } from './cluster';
@@ -46,21 +46,71 @@ export class PullResistor implements Component {
   visitState(): void {} // no state
 }
 
+/** Supply symbol (`gnd`, `vdd`) on terminal `p`: a strong driver of the level 0 or 1 (A-059). */
+export class SupplySymbol implements Component {
+  readonly terminals = ['p'] as const;
+  private readonly drv: ConstantDriver;
+  constructor(
+    readonly id: string,
+    readonly type: 'gnd' | 'vdd',
+    env: ComponentEnv,
+    readonly volts: number,
+  ) {
+    this.drv = new ConstantDriver(`${id}.p`, env.index, type === 'vdd' ? Drive.HIGH : Drive.LOW);
+  }
+  driver(): NetDriver {
+    return this.drv;
+  }
+  view(): ComponentView {
+    return { id: this.id, type: this.type, props: { volts: this.volts } };
+  }
+  visitState(): void {} // no state
+}
+
 /**
- * Push button / switch between terminal `a` and GND (`to: "gnd"`, default) or VDD (`to: "vdd"`). Pressed it drives
- * the net strongly (an ideal switch); released it does not drive at all. The state comes from the UI through the
+ * Resistor between terminals `a` and `b` (A-059). With one end on a supply symbol it is a pull-up or a pull-down of the other end, a weak driver.
+ * Between two signals it drives nothing: the wiring has joined their nets. The value has no effect.
+ */
+export class Resistor implements Component {
+  readonly type = 'resistor';
+  readonly terminals = ['a', 'b'] as const;
+  private readonly drv: ConstantDriver | null;
+  constructor(
+    readonly id: string,
+    env: ComponentEnv,
+    readonly ohms: number,
+    private readonly pull: ComponentWiring['pull'],
+  ) {
+    this.drv = pull === undefined ? null : new ConstantDriver(`${id}.${pull.terminal}`, env.index, pull.to === 'vdd' ? Drive.WHIGH : Drive.WLOW);
+  }
+  driver(terminal: string): NetDriver | null {
+    return terminal === this.pull?.terminal ? this.drv : null;
+  }
+  view(): ComponentView {
+    return { id: this.id, type: this.type, props: { ohms: this.ohms } };
+  }
+  visitState(): void {} // no state
+}
+
+/**
+ * Push button / switch between a signal and GND or VDD. Pressed it drives the net of the signal strongly (an ideal switch); released it does not
+ * drive at all. In the short form the signal is on terminal `a` and the other side is `to` ("gnd" by default); with both terminals wired
+ * the wiring says which one is the signal, or that the button can do nothing (Q-044). The state comes from the UI through the
  * input journal and changes only at batch boundaries (ZADANI.md §6.6, §7.1).
  */
 export class Button implements Component {
   readonly type = 'button';
   readonly terminals = ['a'] as const;
   readonly drv: BoundaryDriver;
+  readonly to: 'gnd' | 'vdd';
   constructor(
     readonly id: string,
     env: ComponentEnv,
-    readonly to: 'gnd' | 'vdd',
+    /** Terminal it drives and the level; null: it does nothing, the UI can still press it. */
+    private readonly wiring: { readonly terminal: 'a' | 'b'; readonly to: 'gnd' | 'vdd' } | null,
   ) {
-    this.drv = new BoundaryDriver(`${id}.a`, env.index, env.batchEnd);
+    this.to = wiring?.to ?? 'gnd';
+    this.drv = new BoundaryDriver(`${id}.${wiring?.terminal ?? 'a'}`, env.index, env.batchEnd);
   }
   get pressed(): boolean {
     return this.drv.state !== Drive.Z;
@@ -69,8 +119,8 @@ export class Button implements Component {
   setPressed(t: number, pressed: boolean): void {
     this.drv.set(t, pressed ? (this.to === 'gnd' ? Drive.LOW : Drive.HIGH) : Drive.Z);
   }
-  driver(): NetDriver {
-    return this.drv;
+  driver(terminal: string): NetDriver | null {
+    return terminal === this.wiring?.terminal ? this.drv : null;
   }
   view(): ComponentView {
     return { id: this.id, type: this.type, props: { pressed: this.pressed, to: this.to } };
@@ -80,13 +130,17 @@ export class Button implements Component {
   }
 }
 
-/** LED between terminal `a` (anode) and GND: a pure visualisation, it reads the net and never drives it. */
+/**
+ * LED with the anode on terminal `a` and the cathode on the optional terminal `k`: a pure visualisation, it reads its nets and never drives them.
+ * `cathode` says where `k` is (`ComponentWiring`); the board works out when it lights (`Board.pinsView`, A-060).
+ */
 export class Led implements Component {
   readonly type = 'led';
   readonly terminals = ['a'] as const;
   constructor(
     readonly id: string,
     readonly color: string,
+    readonly cathode: 'gnd' | 'net' | 'open' = 'gnd',
   ) {}
   driver(): null {
     return null;
@@ -240,13 +294,24 @@ function createByType(spec: ComponentSpec, env: ComponentEnv): Component {
     case 'pullup':
     case 'pulldown':
       return new PullResistor(spec.id, spec.type, env, num(spec, 'ohms', 50_000));
+    case 'gnd':
+      return new SupplySymbol(spec.id, 'gnd', env, 0);
+    case 'vdd': {
+      const volts = env.wiring?.volts?.['p'] ?? num(spec, 'volts', 3.3);
+      if (!(volts >= 1.8 && volts <= 5.5)) throw new Error(`vdd "${spec.id}": "volts" must be between 1.8 and 5.5`);
+      return new SupplySymbol(spec.id, 'vdd', env, volts);
+    }
+    case 'resistor':
+      return new Resistor(spec.id, env, num(spec, 'ohms', 10_000), env.wiring?.pull);
     case 'button': {
       const to = str(spec, 'to', 'gnd');
       if (to !== 'gnd' && to !== 'vdd') throw new Error(`button "${spec.id}": "to" must be "gnd" or "vdd"`);
-      return new Button(spec.id, env, to);
+      return new Button(spec.id, env, env.wiring?.button !== undefined ? env.wiring.button : { terminal: 'a', to });
     }
-    case 'led':
-      return new Led(spec.id, str(spec, 'color', 'red'));
+    case 'led': {
+      if (spec['to'] !== undefined && spec['to'] !== 'gnd') throw new Error(`led "${spec.id}": "to" must be "gnd" (or wire the cathode, terminal k)`);
+      return new Led(spec.id, str(spec, 'color', 'red'), env.wiring?.cathode);
+    }
     case 'generator':
       return new Generator(spec.id, env, spec);
     case 'analog':

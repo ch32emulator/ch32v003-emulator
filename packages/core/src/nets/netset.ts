@@ -24,6 +24,9 @@ export class Net {
   readonly inputs: InputNet[] = [];
   /** A net seen through the input of a pin: 0 is read while the gate drives LOW (the Schmitt trigger is off), null: a plain net. */
   readonly gate: NetDriver | null = null;
+  /** Nets of the board file that resistors between signals have joined into this one, and those resistors (A-059); empty: a plain net. */
+  joined: readonly string[] = [];
+  resistors: readonly string[] = [];
   constructor(
     readonly id: number,
     readonly name: string,
@@ -67,6 +70,16 @@ export interface NetSetConfig {
   shortLevel?: 0 | 1;
 }
 
+/** Is a net with this code of `NetSet.read` held low by something? (Two outputs against each other pull it low as well, A-016.) */
+const isDrivenLow = (code: number): boolean => (code & 1) === 0 && ((code >> 1) & NetFlag.FLOATING) === 0;
+
+/** For the message about a short circuit: a net that resistors have joined, where the two outputs may be at different ends (Q-044, K1). */
+export function joinedText(net: Net): string {
+  if (net.joined.length === 0) return '';
+  const list = (x: readonly string[]): string => x.map((n) => `"${n}"`).join(', ');
+  return ` (the net joins ${list([net.name, ...net.joined])} through ${net.resistors.length === 1 ? 'the resistor' : 'the resistors'} ${list(net.resistors)}: between outputs at different ends of a resistor there is no short circuit on a real board, which the emulator does not compute)`;
+}
+
 export class NetSet {
   readonly nets: Net[] = [];
   private readonly byName = new Map<string, Net>();
@@ -95,6 +108,16 @@ export class NetSet {
 
   net(name: string): Net | undefined {
     return this.byName.get(name);
+  }
+
+  /** The nets `names` of the board file are part of `net`: the `resistors` join them. They can be asked for by their names, too. */
+  join(net: Net, names: readonly string[], resistors: readonly string[]): void {
+    for (const name of names) {
+      if (this.byName.has(name)) throw new Error(`duplicate net "${name}"`);
+      this.byName.set(name, net);
+    }
+    net.joined = names;
+    net.resistors = resistors;
   }
 
   /** The net of a chip pin; every pin has one (created on demand: pins of a lone chip are nets too, §6.3). */
@@ -139,6 +162,8 @@ export class NetSet {
   addInput(net: Net, gate: NetDriver): InputNet {
     const n = new InputNet(net, gate);
     n.external = net.external;
+    n.joined = net.joined; // (`join` comes first: the chips are created after the nets of the board)
+    n.resistors = net.resistors;
     net.inputs.push(n);
     return n;
   }
@@ -308,6 +333,32 @@ export class NetSet {
       if (w[k]!.code & 1) high += b - a;
     }
     return high / (t1 - t0);
+  }
+
+  /**
+   * Does an LED between `anode` and `cathode` light at the key (t, index, seq)? Both nets must be DRIVEN (strongly or weakly), the anode high and the
+   * cathode low: a net that nothing drives reads 0, but no current flows into it (A-060).
+   */
+  lit(anode: Net, cathode: Net, t: number, index: number, seq: number): boolean {
+    return this.read(anode, t, index, seq) === 1 && isDrivenLow(this.read(cathode, t, index, seq));
+  }
+
+  /** Fraction of [t0, t1) in which the LED between `anode` and `cathode` lights. */
+  litFraction(anode: Net, cathode: Net, t0: number, t1: number): number {
+    if (t1 <= t0) return this.lit(anode, cathode, t0, -1, -1) ? 1 : 0;
+    const a = this.waveform(anode, t0, t1);
+    const k = this.waveform(cathode, t0, t1);
+    let i = 0;
+    let j = 0;
+    let on = 0;
+    for (let t = t0; t < t1; ) {
+      while (i + 1 < a.length && a[i + 1]!.timeNs <= t) i++;
+      while (j + 1 < k.length && k[j + 1]!.timeNs <= t) j++;
+      const next = Math.min(t1, a[i + 1]?.timeNs ?? t1, k[j + 1]?.timeNs ?? t1);
+      if (a[i]!.code === 1 && isDrivenLow(k[j]!.code)) on += next - t;
+      t = next;
+    }
+    return on / (t1 - t0);
   }
 
   /** Everything that keeps a history of its own: the drivers of the nets and the gates of the inputs. */

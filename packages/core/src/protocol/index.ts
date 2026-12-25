@@ -136,6 +136,8 @@ export interface BoardStateEvent {
 export interface NetInfo {
   readonly name: string;
   readonly members: readonly string[];
+  /** Other nets of the board file that resistors join with this one. */
+  readonly joined?: readonly string[];
 }
 
 /** The level of a net over time for the logic analyzer: the level at `fromNs` and every change after it. */
@@ -170,10 +172,10 @@ export interface ComponentInfo {
   readonly id: string;
   readonly type: string;
   readonly props: Readonly<Record<string, string | number | boolean>>;
-  /** Net of its first terminal. */
+  /** Net of its first terminal (of an LED, a button and a resistor: of the terminal with a chip on it). */
   readonly net: string | null;
   readonly level: number;
-  /** Fraction of the last 50 ms of board time the net was high (an LED blinking fast looks dimmed). */
+  /** Fraction of the last 50 ms of board time the net was high; of an LED: it was lit (an LED blinking fast looks dimmed). */
   readonly duty: number;
 }
 

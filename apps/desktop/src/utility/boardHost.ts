@@ -1,7 +1,7 @@
 // The board of a process (the utility process, the browser mock, a test) and the commands that REPLACE it: opening a board file, a board given
 // as data (`openBoard`, examples and lessons, M17) and a session file. Everything else goes to the controller of the current board.
 // Node-free; what differs between the hosts (reading a file from disk, starting GDB servers) comes in through the constructor.
-import { Board, parseSession, specToBoardConfig } from '@ch32v003/core';
+import { BOARD_FORMAT_VERSION, Board, parseSession, specToBoardConfig } from '@ch32v003/core';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { DriverEnv } from './boardDriver';
 import { loadBoardData } from './boardData';
@@ -15,7 +15,7 @@ export function loadSessionText(text: string): LoadedBoard {
   const board = Board.fromSession(session, { reverse: true });
   return {
     board,
-    spec: { formatVersion: 2, chips: [], components: [], nets: [] },
+    spec: { formatVersion: BOARD_FORMAT_VERSION, chips: [], components: [], nets: [] },
     firmware: new Map(session.chips.filter((c) => c.firmware.name !== '').map((c) => [c.id, c.firmware.name])),
     gdbPorts: new Map(),
   };

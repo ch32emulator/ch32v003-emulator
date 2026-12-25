@@ -10,6 +10,20 @@ export interface ComponentEnv {
   readonly index: number;
   /** End of the running batch (ns): components that react only to the UI change at its boundaries (§6.6). */
   batchEnd(): number;
+  /** What the wiring of the board says about this component (`board/wiring.ts`); absent for a component created on its own. */
+  readonly wiring?: ComponentWiring;
+}
+
+/** What the wiring of the board makes of one component (`resolveWiring`); only what concerns its type is there. */
+export interface ComponentWiring {
+  /** Resistor to a supply symbol: the terminal on the signal, and where it is pulled. */
+  readonly pull?: { readonly terminal: 'a' | 'b'; readonly to: 'gnd' | 'vdd' };
+  /** Button: the terminal it drives while pressed, and the level; null: it is wired so that it does nothing. */
+  readonly button?: { readonly terminal: 'a' | 'b'; readonly to: 'gnd' | 'vdd' } | null;
+  /** LED: the cathode is on the ground (short form), on a net, or nowhere. */
+  readonly cathode?: 'gnd' | 'net' | 'open';
+  /** Voltage of a high level that the component gives to a terminal, where the wiring says it (ERC-005). */
+  readonly volts?: Readonly<Record<string, number>>;
 }
 
 /** What the UI needs to draw a component. */

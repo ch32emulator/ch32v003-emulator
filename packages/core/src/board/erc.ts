@@ -34,6 +34,9 @@ export const ERC_RULES: readonly ErcRule[] = [
   { id: 'ERC-006', title: 'An open-drain output has no pull-up on its net', ref: 'RM 7.2 (GPIO output modes: an open-drain output only pulls the line low, the high level needs a resistor)' },
   { id: 'ERC-007', title: 'An EXTI line or a USART receiver listens to a net that nothing drives', ref: 'RM 7.2 (a floating input reads an undefined level), chapter 6 (EXTI)' },
   { id: 'ERC-008', title: 'A net joins chips with different supply voltages', ref: 'datasheets table 3-1 and 3-2 (VDD, VIN max VDD + 0.3 V)' },
+  { id: 'ERC-009', title: 'A net has resistors to the supply and to the ground: voltage dividers are not computed', ref: 'A-059 (a net is a logic level, the emulator computes no currents)' },
+  { id: 'ERC-010', title: 'A button or an LED is wired so that it does nothing', ref: 'A-059, A-060 (what the emulator makes of buttons and LEDs)' },
+  { id: 'ERC-011', title: 'A supply pin is not wired to its supply', ref: 'datasheet table 2-1 (VDD and VSS of the packages), A-059' },
 ];
 
 /** Is this the id of a finding of the rule check? */
@@ -193,6 +196,10 @@ export class BoardErc {
       readonly nets: NetSet;
       readonly components: readonly Component[];
       netOf(component: Component, terminal: string): Net;
+      /** The terminals of a component that have a net. */
+      terminalsOf(component: Component): readonly string[];
+      /** Voltage of a high level that the wiring gives to a terminal (`ComponentWiring.volts`). */
+      voltsOf(component: Component, terminal: string): number | undefined;
       /** Log of the findings that belong to no chip. */
       warn(subject: string, id: string, message: string): void;
     },
@@ -212,7 +219,7 @@ export class BoardErc {
         }
       }
     }
-    for (const c of this.env.components) for (const t of c.terminals) of(this.env.netOf(c, t)).terminals.push({ component: c, terminal: t });
+    for (const c of this.env.components) for (const t of this.env.terminalsOf(c)) of(this.env.netOf(c, t)).terminals.push({ component: c, terminal: t });
     return (this.members = map);
   }
 
@@ -282,7 +289,7 @@ export class BoardErc {
     for (const [net, m] of this.build()) {
       this.checkSupplies(net, m);
       for (const t of m.terminals) {
-        const v = vddOf(t.component);
+        const v = vddOf(t.component) ?? this.env.voltsOf(t.component, t.terminal);
         if (v !== undefined) this.overvoltage(net, v, () => `component "${t.component.id}" (${v} V)`, null, (message) => this.env.warn(`net ${net.name} overvoltage`, 'ERC-005', message));
       }
     }

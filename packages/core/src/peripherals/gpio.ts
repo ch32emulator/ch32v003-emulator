@@ -26,7 +26,7 @@ import { Peripheral32 } from '../bus/peripheral';
 import { PinDriver } from '../nets/drivers';
 import { Drive } from '../nets/history';
 import type { Net } from '../nets/netset';
-import { NetFlag } from '../nets/netset';
+import { NetFlag, joinedText } from '../nets/netset';
 import type { ChipContext } from './context';
 import type { HistoryState } from '../nets/history';
 import type { StateArchive } from '../snapshot/state';
@@ -296,7 +296,7 @@ export class Gpio extends Peripheral32 {
     if (net.drivers.length < 2) return;
     // the new change is visible to a read just behind it; drivers that are not valid yet cannot be judged now (the chip's own always can)
     if (net.external && !this.ownShort(net) && this.ctx.nets.firstInvalid(net, t, this.ctx.index, seq + 1) !== null) return;
-    if (this.ownShort(net) || (this.ctx.nets.read(net, t, this.ctx.index, seq + 1) >> 1) & NetFlag.SHORT) this.ctx.shortCircuit(`short circuit on net "${net.name}": two strong drivers disagree (pin P${this.port}${i}); the net reads ${this.ctx.nets.shortLevel}`);
+    if (this.ownShort(net) || (this.ctx.nets.read(net, t, this.ctx.index, seq + 1) >> 1) & NetFlag.SHORT) this.ctx.shortCircuit(`short circuit on net "${net.name}": two strong drivers disagree (pin P${this.port}${i}); the net reads ${this.ctx.nets.shortLevel}${joinedText(net)}`);
   }
 
   /** Do two pins of this chip on `net` (bonded to one pin of the package, or joined by the board) drive different strong levels? */
@@ -320,6 +320,7 @@ export class Gpio extends Peripheral32 {
     let v = 0;
     let floating = '';
     let shorted = '';
+    let joined = '';
     for (let i = 0; i < 8; i++) {
       const net = this.inputs[i];
       if (!net) continue;
@@ -338,11 +339,14 @@ export class Gpio extends Peripheral32 {
       if (report) {
         const flags = code >> 1;
         if (flags & NetFlag.FLOATING) floating += ` ${i}`;
-        if (flags & NetFlag.SHORT) shorted += ` ${i}`;
+        if (flags & NetFlag.SHORT) {
+          shorted += ` ${i}`;
+          joined ||= joinedText(net);
+        }
       }
     }
     if (floating) ctx.warn('A-015', `${this.name}->INDR: pin(s)${floating} are floating (nothing drives them); read as ${ctx.nets.floatingLevel}`);
-    if (shorted) ctx.shortCircuit(`short circuit seen on ${this.name} pin(s)${shorted}`);
+    if (shorted) ctx.shortCircuit(`short circuit seen on ${this.name} pin(s)${shorted}${joined}`);
     return v;
   }
 

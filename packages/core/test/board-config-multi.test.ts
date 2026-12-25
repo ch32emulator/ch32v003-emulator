@@ -38,7 +38,7 @@ describe('board.json with several chips', () => {
     ['an LSI far outside the datasheet', { chips: [{ id: 'a', clock: { lsiHz: 32_768 } }] }, /clock.lsiHz must be a whole number between 50000 and 300000/],
     ['an unknown clock setting', { chips: [{ id: 'a', clock: { turbo: 1 } }] }, /unknown clock setting "turbo"/],
     ['a bad RAM pattern', { chips: [{ id: 'a', ramInit: { mode: 'sparkle' } }] }, /ramInit must be/],
-    ['a wrong format version', { formatVersion: 3, chips: chips(1) }, /unsupported formatVersion 3/],
+    ['a wrong format version', { formatVersion: 4, chips: chips(1) }, /unsupported formatVersion 4/],
   ])('%s is a clear error', (_name, body, message) => {
     expect(() => parseBoardJson({ formatVersion: 1, ...body })).toThrow(BoardConfigError);
     expect(() => parseBoardJson({ formatVersion: 1, ...body })).toThrow(message);

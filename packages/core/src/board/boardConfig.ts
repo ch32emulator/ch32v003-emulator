@@ -2,6 +2,9 @@
 // (the JSON itself, the firmware images named in it) are read by the desktop app or `apps/cli`. The format is
 // versioned (`formatVersion`) and documented in docs/BOARD-JSON.md.
 import type { ComponentSpec } from '../components/component';
+import { componentDesc, paramProblems } from '../components/catalog';
+import { parseLayout } from './layout';
+import type { BoardLayout } from './layout';
 import type { MachineConfig, RamInit } from '../machine';
 import type { ClockConfig } from '../peripherals/rcc';
 import type { OptionBytesConfig } from '../peripherals/optionbytes';
@@ -13,7 +16,11 @@ import { partNames, partOf } from '../chips';
 import { TIMING_TABLE_IDS, defaultTimingTable, validateTimingTable } from '../timing';
 import type { TimingTable } from '../timing';
 
-export const BOARD_FORMAT_VERSION = 2;
+/**
+ * 1: before M20; 2: `part` of a chip; 3 (M28): supply symbols, resistors, both terminals of LEDs and buttons, supply pins, `layout`.
+ * All of them are read, version 3 is written.
+ */
+export const BOARD_FORMAT_VERSION = 3;
 
 /** `timing` of a chip in its long form: a model and another table (a shipped id, a file the program reads, or the table as data). */
 export interface TimingSpec {
@@ -45,7 +52,7 @@ export interface ChipSpec {
 
 export interface NetSpec {
   readonly id: string;
-  /** Members: `chipId.PXn` (a chip pin) or `componentId.terminal`. */
+  /** Members: `chipId.PXn` (a chip pin), `chipId.VDD` / `chipId.VSS`, or `componentId.terminal`. */
   readonly pins: readonly string[];
 }
 
@@ -69,6 +76,8 @@ export interface BoardSpec {
   readonly chips: readonly ChipSpec[];
   readonly components: readonly ComponentSpec[];
   readonly nets: readonly NetSpec[];
+  /** The drawing of the board editor; it has no effect on the emulation, which knows only `nets`. */
+  readonly layout?: BoardLayout;
 }
 
 export class BoardConfigError extends Error {
@@ -103,9 +112,11 @@ export function parseBoardJson(data: unknown): BoardSpec {
   if (!isObj(raw)) throw new BoardConfigError('the root must be an object');
   // version 1 (before M20) is version 2 without `part`: it stays readable for ever (ZADANI.md §1.2 bod 6)
   const version = raw['formatVersion'];
-  if (version !== 1 && version !== BOARD_FORMAT_VERSION) {
-    throw new BoardConfigError(`unsupported formatVersion ${String(version)} (this version reads 1 and ${BOARD_FORMAT_VERSION})`);
+  if (version !== 1 && version !== 2 && version !== BOARD_FORMAT_VERSION) {
+    throw new BoardConfigError(`unsupported formatVersion ${String(version)} (this version reads 1 to ${BOARD_FORMAT_VERSION})`);
   }
+  /** What exists since version 3 in a file that says it is older: its writer meant something else, or the version is wrong. */
+  const needs3 = (what: string): BoardConfigError => new BoardConfigError(`${what} needs formatVersion 3`);
   const chipsRaw = raw['chips'];
   if (!Array.isArray(chipsRaw) || chipsRaw.length < 1) throw new BoardConfigError('"chips" must be a non-empty array');
   const ids = new Set<string>();
@@ -181,6 +192,15 @@ export function parseBoardJson(data: unknown): BoardSpec {
     if (ids.has(id)) throw new BoardConfigError(`duplicate id "${id}"`);
     ids.add(id);
     if (typeof c['type'] !== 'string') throw new BoardConfigError(`component "${id}": "type" is required`);
+    const desc = componentDesc(c['type']); // (an unknown type is an error of the board, which knows what it can create)
+    if (version !== 3) {
+      if (desc?.since === 3) throw needs3(`component "${id}": type "${c['type']}"`);
+      // before version 3 the other side of an LED and of a button was on the ground when nothing else was said: say it (Q-044, K2)
+      const short = (c['type'] === 'led' || c['type'] === 'button') && c['to'] === undefined;
+      components.push((short ? { ...c, to: 'gnd' } : c) as unknown as ComponentSpec);
+      continue;
+    }
+    for (const p of paramProblems(c as unknown as ComponentSpec)) throw new BoardConfigError(`component "${id}": "${p.param}" ${p.message}`);
     components.push(c as unknown as ComponentSpec);
   }
   const nets: NetSpec[] = [];
@@ -204,12 +224,15 @@ export function parseBoardJson(data: unknown): BoardSpec {
       const chip = chips.find((c) => c.id === owner);
       if (chip !== undefined) {
         const part = partOf(chip.part);
-        if (!part.hasGpio(pin)) throw new BoardConfigError(`net "${id}": chip "${owner}" has no pin "${pin}" (${part.gpioText()})`);
-        if (part.pinOf(pin) === null) throw new BoardConfigError(`net "${id}": ${pin} is not brought out in the package ${part.package.name} of the ${part.name} (chip "${owner}")`);
+        const isSupply = part.package.pins.some((p) => p.supply === pin);
+        if (isSupply && version !== 3) throw needs3(`net "${id}": the supply pin "${ref}"`);
+        if (!isSupply && !part.hasGpio(pin)) throw new BoardConfigError(`net "${id}": chip "${owner}" has no pin "${pin}" (${part.gpioText()})`);
+        if (!isSupply && part.pinOf(pin) === null) throw new BoardConfigError(`net "${id}": ${pin} is not brought out in the package ${part.package.name} of the ${part.name} (chip "${owner}")`);
       } else {
         const comp = components.find((c) => c.id === owner);
         if (!comp) throw new BoardConfigError(`net "${id}": "${owner}" is neither a chip nor a component`);
-        void pin; // the terminal names are checked by the board when the component is created
+        const terminal = componentDesc(comp.type)?.terminals.find((t) => t.name === pin); // (an unknown one is an error of the board)
+        if (terminal?.since === 3 && version !== 3) throw needs3(`net "${id}": terminal "${ref}"`);
       }
       const prev = members.get(ref);
       if (prev !== undefined) throw new BoardConfigError(`"${ref}" is on two nets ("${prev}" and "${id}")`);
@@ -217,6 +240,14 @@ export function parseBoardJson(data: unknown): BoardSpec {
     }
     nets.push({ id, pins: pins as string[] });
   }
+  for (const c of components) {
+    const other = c.type === 'led' ? 'k' : c.type === 'button' ? 'b' : null;
+    if (version === 3 && other !== null && c['to'] !== undefined && members.has(`${c.id}.${other}`)) {
+      throw new BoardConfigError(`component "${c.id}": "to" says where terminal "${other}" is, but it is wired to the net "${members.get(`${c.id}.${other}`)!}"; use one of them`);
+    }
+  }
+  if (raw['layout'] !== undefined && version !== 3) throw needs3('"layout"');
+  const layout = parseLayout(raw['layout'], (m) => new BoardConfigError(m));
   const profile = raw['profile'];
   if (profile !== undefined && profile !== 'dev' && profile !== 'standalone') throw new BoardConfigError('profile must be "dev" or "standalone"');
   const seed = raw['seed'];
@@ -240,6 +271,7 @@ export function parseBoardJson(data: unknown): BoardSpec {
     chips,
     components,
     nets,
+    ...(layout !== undefined ? { layout } : {}),
   };
 }
 
@@ -334,5 +366,6 @@ export function specToBoardConfig(spec: BoardSpec, defaults: { readonly reverse?
     ...(spec.gdb !== undefined ? { gdb: spec.gdb } : {}),
     components: spec.components,
     nets: spec.nets,
+    openTerminals: true, // (`parseBoardJson` has written the short form into the boards of the older versions)
   };
 }
