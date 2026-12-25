@@ -58,3 +58,9 @@ A, B, H, G (S) → D (S–M) → C, F, I, J, L, N (M) → E, M (M–L) → K (L)
 ## Rozhodnuto dodatečně (2026-12-23)
 
 E-mail: varianta (a), adresa `noreply` GitHubu. Jméno v licenci `ch32emulator`, projekt `ch32emulator/ch32v003-emulator`. Repozitář i web musí říkat, že je emulátor neoficiální a vytvořený pomocí AI Claude. Zadání první fáze: [../faze/F11-zverejneni.md](../faze/F11-zverejneni.md) (čeká na schválení).
+
+## Rozhodnutí zadavatele (2026-12-25)
+
+- **D (odkaz s deskou) se teď nedělá**, možná později. Desky se sdílejí jako soubory.
+- **E (úprava desky v okně) je další fáze**, jako vlastní editor v samostatném okně: [../faze/F12-editor-desky.md](../faze/F12-editor-desky.md) (čeká na schválení). KiCad nejde vložit do aplikace, zůstává jako možný import (J).
+- Projekt je oznámený.

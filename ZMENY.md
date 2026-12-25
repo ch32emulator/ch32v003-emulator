@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Návrh fáze F12: editor desky (2026-12-25, verze zadání zůstává 3.0)
+
+Zadavatel chce sestavovat desku myší v samostatném okně. Přibyl návrh fáze F12 (`faze/F12-editor-desky.md`, §14), čeká na schválení. Sdílení desky odkazem (položka D v `docs/NAVRH-PO-F10.md`) zadavatel odložil, desky se sdílejí jako soubory.
+
 ## Zveřejnění (2026-12-23, verze zadání zůstává 3.0)
 
 Zadavatel rozhodl: projekt bude veřejný na GitHubu (`ch32emulator/ch32v003-emulator`), licence MIT, instalátor pro Windows bez podpisu. Repozitář musí jasně říkat, že jde o neoficiální emulátor vytvořený pomocí AI Claude. Přibyl návrh fáze F11 (`faze/F11-zverejneni.md`, §14). `README.md` je teď anglicky pro uživatele, dřívější obsah je v `docs/VYVOJ.md`.
