@@ -17,9 +17,11 @@ Components are the parts around the chips:
 
 | Component | What it does |
 |---|---|
-| `button` | connects its terminal to ground (or supply) while it is pressed |
-| `pullup`, `pulldown` | a weak driver to supply or ground |
-| `led` | shows the level of the net (a fast blink looks dimmer) |
+| `gnd`, `vdd` | the ground and the supply |
+| `button` | connects a signal to ground (or supply) while it is pressed |
+| `resistor` | a pull-up or a pull-down; between two signals it joins them (see [the rules](/reference/board-json#supply-resistors-leds-and-buttons)) |
+| `pullup`, `pulldown` | the same as a resistor to supply or ground, in one part |
+| `led` | lights while current could flow through it (a fast blink looks dimmer) |
 | `generator` | a square wave or a list of edges, driving a net |
 | `analog` | a voltage you set with a slider, read by the ADC |
 | `i2c-device`, `spi-device`, `ssd1306-*`, `eeprom-24c02` | devices on an I2C or SPI bus, including an OLED display you can see |

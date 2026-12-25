@@ -82,3 +82,5 @@ Warnings that start with **ERC** come from the electrical rule check. Their id i
 Open the example **j4m6-conflict** to see them. They never stop the board; on the command line `--expect noerc` makes them fail a run.
 
 The electrical rule check also looks at voltages and floating inputs: `ERC-005` an input gets more than it takes, `ERC-006` an open-drain output without a pull-up, `ERC-007` an interrupt line or a serial receiver on a net that nothing drives, `ERC-008` a net between chips with different supplies.
+
+Three rules look at what you wired: `ERC-009` a voltage divider (it is not computed), `ERC-010` a button or an LED that does nothing (an open terminal, an LED the wrong way round), `ERC-011` a supply pin that is not on its supply. They appear as soon as the board is opened. See [supply, resistors, LEDs and buttons](/reference/board-json#supply-resistors-leds-and-buttons).

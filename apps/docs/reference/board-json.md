@@ -1,10 +1,10 @@
 # board.json
 
-A board file describes **chips, components and nets**. Open it with **Open board…** in the application, with `EMU_BOARD=<file> pnpm dev`, or run it from the [command line](/reference/cli). Examples are in `docs/boards/`; the [example projects for VS Code](/guides/vscode#ready-made-projects) have a `board.json` next to the program it runs. The file has a `formatVersion`, currently `2`. Version `1` files still open: they mean the same without `part`. Any other version is a clear error.
+A board file describes **chips, components and nets**. Open it with **Open board…** in the application, with `EMU_BOARD=<file> pnpm dev`, or run it from the [command line](/reference/cli). Examples are in `docs/boards/`; the [example projects for VS Code](/guides/vscode#ready-made-projects) have a `board.json` next to the program it runs. The file has a `formatVersion`, currently `3`. Files of the versions `1` and `2` still open and mean what they always did; **Save board…** writes version `3`. Any other version is a clear error.
 
 ```jsonc
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "name": "an optional name",
   "profile": "dev",             // dev (default) | standalone, see Profiles and seeds
   "seed": 0,                    // seed of the board
@@ -30,8 +30,9 @@ A board file describes **chips, components and nets**. Open it with **Open board
   ],
   "components": [ /* see below */ ],
   "nets": [
-    { "id": "BTN", "pins": ["chip0.PD3", "pu.a", "sw1.a"] }   // chipId.PXn or componentId.terminal
-  ]
+    { "id": "BTN", "pins": ["chip0.PD3", "pu.a", "sw1.a"] }   // chipId.PXn, chipId.VDD, chipId.VSS or componentId.terminal
+  ],
+  "layout": { /* an optional drawing, see below */ }
 }
 ```
 
@@ -60,13 +61,48 @@ A member of a net is a pin of a chip (`chipId.PXn`: PA1–PA2, PC0–PC7, PD0–
 
 A strong driver (push-pull, a component) overrides a weak one (pull-up, pull-down, an input with a pull resistor). Two strong drivers with different values are a **short**: a warning (strict mode stops the chip), the net reads low. A net without a driver floats: it reads 0 with a warning.
 
+## Supply, resistors, LEDs and buttons
+
+The emulator computes no currents. When the board is opened, it turns what you wired into simple rules:
+
+- **`gnd` and `vdd`** are the ground and the supply. Place as many symbols as you like.
+- **A resistor** to `vdd` or `gnd` is a pull-up or a pull-down of its other end. Between two signals (an LED, a series resistor in a line) it **joins them** into one net. Its value has no effect.
+- **A voltage divider is not computed:** the net floats and the ADC reads 0 V. Use the component `analog` instead.
+- **An LED** lights while its anode `a` is driven high and its cathode `k` is driven low, so it can sit between the pin and the ground or between the supply and the pin.
+- **A button** has one terminal on `gnd` or `vdd` (a resistor in between is fine) and drives the other one while pressed. Between two signals, as in a matrix keyboard, it does nothing.
+- **Supply pins** (`chip0.VDD`, `chip0.VSS`, `vdd` and `gnd` of the devices) need not be wired. A chip whose VDD is on a `vdd` symbol runs at its voltage.
+
+```jsonc
+"components": [
+  { "id": "vdd1", "type": "vdd" }, { "id": "gnd1", "type": "gnd" },
+  { "id": "r1", "type": "resistor", "ohms": 10000 }, { "id": "sw1", "type": "button" },
+  { "id": "r2", "type": "resistor", "ohms": 1000 }, { "id": "led1", "type": "led", "color": "red" }
+],
+"nets": [
+  { "id": "VDD", "pins": ["vdd1.p", "r1.a", "led1.a"] },
+  { "id": "GND", "pins": ["gnd1.p", "sw1.b"] },
+  { "id": "BUTTON", "pins": ["chip0.PD3", "r1.b", "sw1.a"] },
+  { "id": "LED", "pins": ["chip0.PC1", "r2.a"] },
+  { "id": "N1", "pins": ["r2.b", "led1.k"] }
+]
+```
+
+The short form needs no symbols: `"to": "gnd"` on an LED, `"to": "gnd"` or `"to": "vdd"` on a button, and the components `pullup` and `pulldown`. Since version `3` a terminal that is neither wired nor given by `to` is open, and a warning says so; in older files it is on the ground.
+
+A board with the supply and the ground on one net, or with a chip wired the wrong way round, does not start. Everything else is a [warning](/reference/panels#warnings).
+
+Two outputs that drive different levels at the two ends of a resistor are reported as a short, because the resistor has joined their nets. On a real board that is not one; the message says so.
+
 ## Components
 
 | `type` | Terminals | Parameters | Description |
 |---|---|---|---|
+| `gnd` | `p` | | the ground |
+| `vdd` | `p` | `volts` (1.8–5.5, default 3.3) | the supply |
+| `resistor` | `a`, `b` | `ohms` (informative) | a pull-up, a pull-down, or a joint of two signals |
 | `pullup`, `pulldown` | `a` | `ohms` (informative) | weak driver to supply / ground |
-| `button` | `a` | `to`: `gnd` (default) / `vdd` | a switch between `a` and ground / supply; drives strongly while pressed |
-| `led` | `a` (anode) | `color` | display only; its brightness is the share of the last 50 ms the net was high |
+| `button` | `a`, `b` | `to`: `gnd` / `vdd`, only when `b` is not wired | a switch between a signal and ground / supply; drives strongly while pressed |
+| `led` | `a` (anode), `k` (cathode) | `color`, `to`: `gnd`, only when `k` is not wired | display only; its brightness is the share of the last 50 ms it was lit |
 | `generator` | `out` | `waveform` | a strong driver, a pure function of the board time |
 | `analog` | `out` | `volts`, `min`, `max` | a voltage set with a slider; read by the ADC |
 | `gate` | `a`, `y` | `fn`: `buf` / `not`, `delayNs` | a gate with a delay (a shorter pulse passes, delayed) |
@@ -82,6 +118,20 @@ A strong driver (push-pull, a component) overrides a weak one (pull-up, pull-dow
 
 - `{ "kind": "square", "periodNs": 1000000, "duty": 50, "offsetNs": 0, "startLevel": 0 }`, or
 - `{ "kind": "edges", "initial": 0, "edges": [{ "tNs": 100000, "level": 1 }], "repeatNs": 0 }`: a list of edges with increasing times.
+
+## Drawing
+
+`layout` holds the places of the parts and the course of the wires. It has **no effect on the emulation**: the board is wired by `nets` alone, and a net that the drawing shows in another way is still what `nets` says.
+
+```jsonc
+"layout": {
+  "items": { "chip0": { "x": 10, "y": 8 }, "led1": { "x": 30, "y": 8, "rotate": 90 } },   // chips and components; rotate: 0, 90, 180, 270
+  "wires": [{ "from": "chip0.PC1", "to": "#j1", "points": [[20, 9], [20, 12]] }],         // the ends as in nets, or #name of a junction
+  "junctions": { "j1": { "x": 20, "y": 15 } }
+}
+```
+
+Coordinates are whole steps of a grid, `x` to the right and `y` down.
 
 ## Inputs from the window
 
