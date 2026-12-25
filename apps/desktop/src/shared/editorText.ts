@@ -1,0 +1,110 @@
+// Texts of the board editor (faze/F12-editor-desky.md, M29) for its window, its logic and the dialogs of the main process: in one place, so that they
+// can be translated (ZADANI.md §1.2 bod 5). Names and descriptions of the components are in the catalog of `core`.
+
+const list = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]!}`);
+const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** Why something cannot be done. */
+export const editorErrors = {
+  noWire: 'That wire is not there any more.',
+  noPin: (pin: string): string => `There is no pin ${pin}.`,
+  noType: (type: string): string => `There is no component "${type}".`,
+  alreadyJoined: 'These two are joined already.',
+  lastChip: 'A board needs at least one chip.',
+  badId: 'A name starts with a letter and has only letters, digits, - and _.',
+  takenId: (id: string): string => `The name ${id} is taken.`,
+  emptyNet: 'A net needs a name.',
+  takenNet: (id: string): string => `There is another net ${id}.`,
+  wired: (terminal: string): string => `Terminal ${terminal} is wired: the wire says where it is.`,
+  notJson: 'This is not valid JSON.',
+  notNumber: 'must be a number',
+} as const;
+
+export const editorText = {
+  title: (name: string, dirty: boolean): string => `${dirty ? '● ' : ''}${name} – board editor – CH32V003 emulator`,
+  untitled: 'New board',
+  editBoard: 'Edit board…',
+  editBoardTitle: 'Draw the board: open the editor with the board that is open now',
+  newBoard: 'New board',
+  newBoardTitle: 'Draw a new board: open the editor with one chip and nothing else',
+
+  apply: 'Apply to emulator',
+  applyTitle: 'Build the board in the emulator again as it is drawn here. It starts from the time 0; the programs stay in the chips.',
+  save: 'Save',
+  saveTitle: (file: string | null): string => (file === null ? 'Save the board as a board.json' : `Save the board to ${file}`),
+  saveAs: 'Save as…',
+  saveAsTitle: 'Save the board as another board.json',
+  fit: 'Fit',
+  fitTitle: 'Show the whole board',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  boardName: 'Board',
+  boardNameHint: 'no name',
+  unsaved: 'not saved',
+  applied: 'This board is in the emulator.',
+  notApplied: 'This drawing is not in the emulator yet: press Apply to emulator.',
+  appliedNow: 'The board is in the emulator, at the time 0. Press Run in its window.',
+  saved: (path: string, copied: number): string => `Saved to ${path}${copied > 0 ? ` (${count(copied, 'firmware file')} written beside it)` : ''}`,
+  drawingFixed: (added: number, removed: number): string =>
+    `The drawing in the file did not agree with its nets, which are right: ${[added > 0 ? `${count(added, 'wire')} added` : '', removed > 0 ? `${count(removed, 'wire')} left out` : ''].filter((x) => x !== '').join(', ')}.`,
+  netsJoined: (lost: string, now: string): string => `The nets ${lost} and ${now} are one net now, called ${now}.`,
+  waiting: 'Waiting for the board…',
+
+  partsTitle: 'Parts',
+  search: 'Search',
+  nothingFound: 'No such part.',
+  chips: 'Chips',
+  chipDescription: (part: string, pkg: string): string => `${part} in the package ${pkg}. Another package can be chosen later.`,
+  partsHint: 'Drag a part onto the board, or click it.',
+
+  wireHint: 'Click a pin, wire or an empty place for a bend. Esc cancels.',
+  idleHint: 'Click a pin to start a wire. Wheel: zoom, middle button or Space and drag: move the view.',
+
+  properties: 'Properties',
+  nothingSelected: 'Select a part or a wire to see its properties.',
+  name: 'Name',
+  package: 'Package',
+  program: 'Program',
+  noProgram: 'no program',
+  programMissing: (name: string): string => `${name} (the file was not found)`,
+  openElf: 'Open ELF…',
+  openElfTitle: (chip: string): string => `Choose the program (.elf) of ${chip}`,
+  rotate: 'Rotate',
+  rotateTitle: 'Turn by 90° (R)',
+  remove: 'Delete',
+  removeTitle: 'Delete (Del)',
+  net: 'Net',
+  netHint: 'The logic analyzer shows the net under this name.',
+  netPins: 'Joins',
+  wire: 'Wire',
+  notSet: 'not set',
+  defaultValue: (text: string): string => `default ${text}`,
+  asWired: 'as it is wired',
+
+  changePackage: (part: string): string => `Change to ${part}?`,
+  missingPins: 'This package does not bring out these pins. Their wires will be removed:',
+  joinedPins: 'These pins are one pin of the package. Their nets will become one:',
+  missingPin: (pin: string, net: string): string => `${pin} (net ${net})`,
+  joinedPin: (pins: readonly string[], nets: readonly string[]): string => `${list(pins)} (nets ${list(nets)})`,
+  change: 'Change',
+  cancel: 'Cancel',
+
+  discard: 'This board has changes that are not saved.',
+  discardDetail: 'Opening another board in the editor loses them.',
+  keepEditing: 'Keep editing',
+  dontSave: "Don't save",
+
+  steps: {
+    add: (id: string): string => `Add ${id}`,
+    move: (id: string): string => `Move ${id}`,
+    rotate: (id: string): string => `Rotate ${id}`,
+    remove: (id: string): string => `Delete ${id}`,
+    wire: 'Draw a wire',
+    removeWire: 'Delete a wire',
+    rename: (from: string, to: string): string => `Rename ${from} to ${to}`,
+    param: (id: string, title: string): string => `${title} of ${id}`,
+    part: (id: string, part: string): string => `Change ${id} to ${part}`,
+    program: (id: string): string => `Program of ${id}`,
+    boardName: 'Name of the board',
+  },
+} as const;
