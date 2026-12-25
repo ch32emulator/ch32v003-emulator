@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import type { BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
+import type { BoardPayload, BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
 import { saveTextFile } from '../lib/download';
 import { inApplication } from '../lib/host';
@@ -22,6 +22,9 @@ export interface WaveformReply {
   readonly confirmedNs: number;
   readonly nets: readonly WaveformInfo[];
 }
+
+/** Answer to a request of the board editor (M29). */
+export type BoardReply = Extract<EmuEvent, { type: 'boardReply' }>;
 
 export interface PongInfo {
   readonly seq: number;
@@ -50,6 +53,9 @@ export const useEmuStore = defineStore('emu', () => {
   const memoryWaiters = new Map<number, (bytes: Uint8Array) => void>();
   const sourceWaiters = new Map<number, (r: SourceReply) => void>();
   const waveWaiters = new Map<number, (r: WaveformReply) => void>();
+  const boardWaiters = new Map<number, (r: BoardReply) => void>();
+  /** Counts what the host said about the programs of the chips: the board editor then asks which ones run now. */
+  const programGeneration = ref(0);
   /** Chips whose panel lives in a window of its own (ZADANI.md §12): the main window does not show them. */
   const detached = ref<readonly string[]>([]);
   /** Source root mappings of the utility process (ZADANI.md §9: the UI maps the root of the sources). */
@@ -115,6 +121,12 @@ export const useEmuStore = defineStore('emu', () => {
         w?.({ fromNs: event.fromNs, toNs: event.toNs, confirmedNs: event.confirmedNs, nets: event.nets });
         break;
       }
+      case 'boardReply': {
+        const w = boardWaiters.get(event.reqId);
+        boardWaiters.delete(event.reqId);
+        w?.(event);
+        break;
+      }
       case 'sessionFile':
       case 'boardFile':
         saveTextFile(event.name, event.text);
@@ -127,6 +139,7 @@ export const useEmuStore = defineStore('emu', () => {
         lastError.value = event.message;
         break;
       default:
+        if (event.type === 'chipInfo') programGeneration.value++;
         useChipsStore().onEvent(event);
     }
   }
@@ -193,6 +206,18 @@ export const useEmuStore = defineStore('emu', () => {
   /** Open a board given as data (an example, a lesson): its `board.json` text, the firmware per chip and the source files (M17). */
   const openBoard = (board: string, firmware: ReadonlyArray<{ chipId: string; name: string; bytes: ArrayBuffer }>, sources: ReadonlyArray<{ name: string; text: string }> = []): void => send({ type: 'openBoard', board, firmware, sources });
 
+  function boardRequest(make: (reqId: number) => EmuCommand): Promise<BoardReply> {
+    return new Promise((resolve) => {
+      const reqId = ++reqCounter;
+      boardWaiters.set(reqId, resolve);
+      send(make(reqId));
+    });
+  }
+  // the board editor (M29): the board that runs, starting the board of the editor, writing it to a file
+  const boardGet = (): Promise<BoardReply> => boardRequest((reqId) => ({ type: 'boardGet', reqId }));
+  const boardApply = (board: BoardPayload): Promise<BoardReply> => boardRequest((reqId) => ({ type: 'boardApply', reqId, board }));
+  const boardSave = (board: BoardPayload, running: boolean, path?: string): Promise<BoardReply> => boardRequest((reqId) => ({ type: 'boardSave', reqId, board, running, ...(path !== undefined ? { path } : {}) }));
+
   /** Read memory of a chip (no side effects). Resolves when the utility process answers. */
   function readMemory(chipId: string, addr: number, len: number): Promise<Uint8Array> {
     return new Promise((resolve) => {
@@ -240,6 +265,7 @@ export const useEmuStore = defineStore('emu', () => {
   }
 
   return {
+    boardGet, boardApply, boardSave, programGeneration,
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, busy, waitingFor, heldByDebugger,
     attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,

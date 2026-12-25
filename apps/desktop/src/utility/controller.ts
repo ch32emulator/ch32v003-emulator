@@ -153,7 +153,10 @@ export class BoardController {
       case 'loadBoard':
         throw new Error('loadBoard is handled by the utility process entry');
       case 'openBoard':
-        throw new Error('openBoard is handled by the board host');
+      case 'boardGet':
+      case 'boardApply':
+      case 'boardSave':
+        throw new Error(`${c.type} is handled by the board host`);
       case 'setStopAll':
         b.stopAllSessions = c.enabled;
         this.broadcast(this.boardState());

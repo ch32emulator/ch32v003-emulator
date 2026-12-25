@@ -37,5 +37,5 @@ export function loadBoardFile(file: string): LoadedBoard {
   }
   const gdbPorts = new Map<string, number>();
   for (const c of spec.chips) if (c.gdbPort !== undefined) gdbPorts.set(c.id, c.gdbPort);
-  return { board, spec, firmware, gdbPorts, files, problems };
+  return { board, spec, firmware, gdbPorts, files, problems, file: path.resolve(file) };
 }

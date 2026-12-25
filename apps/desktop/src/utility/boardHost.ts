@@ -2,9 +2,9 @@
 // as data (`openBoard`, examples and lessons, M17) and a session file. Everything else goes to the controller of the current board.
 // Node-free; what differs between the hosts (reading a file from disk, starting GDB servers) comes in through the constructor.
 import { BOARD_FORMAT_VERSION, Board, parseSession, specToBoardConfig } from '@ch32v003/core';
-import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import type { BoardPayload, EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { DriverEnv } from './boardDriver';
-import { loadBoardData } from './boardData';
+import { loadBoardData, loadBoardPayload, payloadToSave } from './boardData';
 import type { BoardToSave, LoadedBoard } from './boardData';
 import { BoardController } from './controller';
 import type { LayeredSources } from './layeredSources';
@@ -72,7 +72,7 @@ export class BoardHost {
       const image = this.controller.board.firmwareImage(c.id);
       if (image !== null) board.loadFirmware(c.id, image.bytes, image.name);
     }
-    return { board, spec, firmware: new Map(now.names), gdbPorts: cur.gdbPorts, files: new Map(now.files) };
+    return { board, spec, firmware: new Map(now.names), gdbPorts: cur.gdbPorts, files: new Map(now.files), unsaved: true, ...(cur.file !== undefined ? { file: cur.file } : {}) };
   }
 
   /**
@@ -94,6 +94,38 @@ export class BoardHost {
     }
     const chips = cur.spec.chips.map(({ firmware: _old, ...chip }) => chip);
     return { spec: { ...cur.spec, chips }, firmware };
+  }
+
+  /** The board that runs as data for the editor (M29): the parts and the programs as they are now. */
+  private payload(): BoardPayload {
+    const { spec, firmware } = this.boardToSave();
+    const programs = firmware.map((f) => {
+      const image = this.controller.board.firmwareImage(f.chipId);
+      return 'file' in f ? { chipId: f.chipId, name: baseName(f.file), path: f.file, bytes: image?.bytes ?? null } : { chipId: f.chipId, name: baseName(f.name), path: null, bytes: f.bytes };
+    });
+    return { text: JSON.stringify(spec), file: this.loaded.file ?? null, unsaved: this.loaded.unsaved === true, programs };
+  }
+
+  /** The text of a board file for a host without a file system: the firmware named by file name, to be put beside the board file. */
+  private textOf(board: BoardToSave): string {
+    const names = new Map(board.firmware.map((f) => [f.chipId, baseName('file' in f ? f.file : f.name)]));
+    const chips = board.spec.chips.map((c) => (names.has(c.id) ? { ...c, firmware: names.get(c.id)! } : c));
+    return JSON.stringify({ ...board.spec, chips }, null, 2) + '\n';
+  }
+
+  /** The requests of the board editor; the answer always comes, with an error or without. */
+  private editorRequest(c: Extract<EmuCommand, { type: 'boardGet' | 'boardApply' | 'boardSave' }>): Partial<Extract<EmuEvent, { type: 'boardReply' }>> {
+    if (c.type === 'boardGet') return { board: this.payload() };
+    if (c.type === 'boardApply') {
+      this.install(loadBoardPayload(c.board));
+      return {};
+    }
+    const board = payloadToSave(c.board);
+    if (c.path === undefined) return { text: this.textOf(board) };
+    if (!this.options.saveBoardFile) throw new Error('this host cannot write files');
+    const copied = this.options.saveBoardFile(c.path, board);
+    if (c.running) this.loaded = { ...this.loaded, file: c.path, unsaved: false };
+    return { copied };
   }
 
   /** Replace the board by another one: every window gets the new state (the windows ask with `refresh`, or the host does it for them). */
@@ -127,14 +159,25 @@ export class BoardHost {
         case 'saveBoard': {
           const board = this.boardToSave();
           if (command.path === undefined) {
-            // no file system: the text only, the firmware named by file name (to be put beside the board file)
-            const names = new Map(board.firmware.map((f) => [f.chipId, baseName('file' in f ? f.file : f.name)]));
-            const chips = board.spec.chips.map((c) => (names.has(c.id) ? { ...c, firmware: names.get(c.id)! } : c));
-            reply({ type: 'boardFile', name: 'board.json', text: JSON.stringify({ ...board.spec, chips }, null, 2) + '\n' });
+            reply({ type: 'boardFile', name: 'board.json', text: this.textOf(board) });
             return;
           }
           if (!this.options.saveBoardFile) throw new Error('this host cannot write files');
           reply({ type: 'boardSaved', path: command.path, copied: this.options.saveBoardFile(command.path, board) });
+          this.loaded = { ...this.loaded, file: command.path, unsaved: false };
+          return;
+        }
+        case 'boardGet':
+        case 'boardApply':
+        case 'boardSave': {
+          let answer: ReturnType<BoardHost['editorRequest']> = {};
+          let error: string | null = null;
+          try {
+            answer = this.editorRequest(command);
+          } catch (e) {
+            error = e instanceof Error ? e.message : String(e);
+          }
+          reply({ type: 'boardReply', reqId: command.reqId, error, ...answer });
           return;
         }
         case 'importSession':

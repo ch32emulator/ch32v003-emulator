@@ -89,8 +89,8 @@ export interface Harness {
   send(c: EmuCommand): void;
 }
 
-/** `options`: what the host of the application has besides (opening a board file from disk). */
-export function createHarness(options: Pick<BoardHostOptions, 'loadBoardFile'> = {}): Harness {
+/** `options`: what the host of the application has besides (board files on disk). */
+export function createHarness(options: Pick<BoardHostOptions, 'loadBoardFile' | 'saveBoardFile'> = {}): Harness {
   setActivePinia(createPinia());
   const clock = fakeClock(5);
   const sources = new LayeredSources(null);
