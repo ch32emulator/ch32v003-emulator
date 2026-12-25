@@ -87,6 +87,8 @@ export interface PackagePin {
 
 export interface PackageDesc {
   readonly name: string;
+  /** Sides of the body with pins: 2 (SOP, TSSOP; when the description says nothing) or 4 (QFN). Numbered counter-clockwise from the top left corner. */
+  readonly sides: 2 | 4;
   readonly pins: readonly PackagePin[];
 }
 
@@ -414,7 +416,9 @@ export function validateChip(data: unknown): ChipDesc {
 
   const packages = new Map<string, PackageDesc>();
   for (const [name, v] of Object.entries(isObj(d['packages']) ? d['packages'] : {})) {
-    const o = obj(v, `packages.${name}`, 'pins ref');
+    const o = obj(v, `packages.${name}`, 'pins sides? ref');
+    const sides = o['sides'] ?? 2;
+    if (sides !== 2 && sides !== 4) throw new ChipDescError(`packages.${name}.sides must be 2 or 4`);
     str(o['ref'], `packages.${name}.ref`);
     const seen = new Set<string>();
     const pins = Object.entries(record(o['pins'], `packages.${name}.pins`, (x) => x)).map(([number, list]): PackagePin => {
@@ -428,7 +432,7 @@ export function validateChip(data: unknown): ChipDesc {
       }
       return { number, gpio, supply: null };
     });
-    packages.set(name, { name, pins });
+    packages.set(name, { name, sides, pins });
   }
   const parts = new Map<string, { readonly package: string }>();
   for (const [name, v] of Object.entries(isObj(d['parts']) ? d['parts'] : {})) {

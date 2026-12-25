@@ -36,6 +36,8 @@ interface ParamBase {
   readonly name: string;
   readonly title: string;
   readonly hint?: string;
+  /** It says where this terminal is when it is not wired; together with a wired terminal it is an error. */
+  readonly unlessWired?: string;
 }
 export interface NumberParam extends ParamBase {
   readonly kind: 'number';
@@ -152,7 +154,7 @@ export const COMPONENT_CATALOG: readonly ComponentDesc[] = [
       { name: 'a', title: 'A', kind: 'passive' },
       { name: 'b', title: 'B', kind: 'passive', optional: true, since: 3 },
     ],
-    params: [{ name: 'to', title: 'Other side', kind: 'choice', choices: ['gnd', 'vdd'], hint: 'Only when terminal B is not wired: what it is joined to.' }, VOLTS],
+    params: [{ name: 'to', title: 'Other side', kind: 'choice', choices: ['gnd', 'vdd'], unlessWired: 'b', hint: 'Only when terminal B is not wired: what it is joined to.' }, VOLTS],
   },
   {
     type: 'analog', group: 'inputs', name: 'Analog source', prefix: 'pot',
@@ -185,7 +187,7 @@ export const COMPONENT_CATALOG: readonly ComponentDesc[] = [
     ],
     params: [
       { name: 'color', title: 'Colour', kind: 'color', default: 'red' },
-      { name: 'to', title: 'Cathode', kind: 'choice', choices: ['gnd'], hint: 'Only when the cathode is not wired: it is on the ground.' },
+      { name: 'to', title: 'Cathode', kind: 'choice', choices: ['gnd'], unlessWired: 'k', hint: 'Only when the cathode is not wired: it is on the ground.' },
     ],
   },
   {

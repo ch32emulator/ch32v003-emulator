@@ -82,6 +82,13 @@ export type EmuCommand =
    * The window needs no file system for it, so the same data open a board in the application and in the browser (M18).
    */
   | { readonly type: 'openBoard'; readonly board: string; readonly firmware: ReadonlyArray<{ readonly chipId: ChipId; readonly name: string; readonly bytes: ArrayBuffer }>; readonly sources?: ReadonlyArray<{ readonly name: string; readonly text: string }> }
+  // --- board editor (faze/F12-editor-desky.md, M29): each of them is answered by `boardReply` with the same `reqId`, to the window that asked
+  /** The data of the board that runs: its description and the programs of its chips. */
+  | { readonly type: 'boardGet'; readonly reqId: number }
+  /** Build the board again from what the editor has and start it from the time 0 (R1); the source files of an example stay. */
+  | { readonly type: 'boardApply'; readonly reqId: number; readonly board: BoardPayload }
+  /** Write the board of the editor to `path`; without a path the reply has the text. `running`: it is the board that runs, which has this file from now on. */
+  | { readonly type: 'boardSave'; readonly reqId: number; readonly board: BoardPayload; readonly path?: string; readonly running: boolean }
   // --- several chips (ZADANI.md §6.4, §10.4, §12, M10)
   /** Mode "stop all sessions" of the GDB servers: the stop of one chip sends a stop reply to every waiting session (A-014). */
   | { readonly type: 'setStopAll'; readonly enabled: boolean }
@@ -165,6 +172,27 @@ export interface PinInfo {
   readonly shared: readonly string[];
   /** What the UI forces on the pin. */
   readonly forced: 'z' | '0' | '1';
+}
+
+/** The program of a chip as it travels between the board editor and the host. */
+export interface BoardProgram {
+  readonly chipId: ChipId;
+  readonly name: string;
+  /** The file of this computer it was read from; null: the image alone (an example, a lesson). */
+  readonly path: string | null;
+  /** The ELF; null: the file could not be read. */
+  readonly bytes: Uint8Array | null;
+}
+
+/** A whole board as data (the board editor, M29). */
+export interface BoardPayload {
+  /** Text of a `board.json`; the firmware is in `programs`. */
+  readonly text: string;
+  /** The board file it was opened from or saved to. */
+  readonly file: string | null;
+  /** It differs from that file: changed in the editor or in the window since. */
+  readonly unsaved: boolean;
+  readonly programs: readonly BoardProgram[];
 }
 
 /** One component of the board as the UI draws it. */
@@ -264,6 +292,8 @@ export type EmuEvent =
   | { readonly type: 'boardFile'; readonly name: string; readonly text: string }
   /** `saveBoard` with a path is done: the board file and the firmware images copied beside it (paths relative to the board file). */
   | { readonly type: 'boardSaved'; readonly path: string; readonly copied: readonly string[] }
+  /** The answer to a request of the board editor; `error` says why it could not be done. */
+  | { readonly type: 'boardReply'; readonly reqId: number; readonly error: string | null; readonly board?: BoardPayload; readonly text?: string; readonly copied?: readonly string[] }
   /** The session file asked for by `exportSession` (text of the file, a name to save it under). */
   | { readonly type: 'sessionFile'; readonly name: string; readonly text: string }
   /** A time jump (`stepBack`, `reverseContinue`, `seek`) is finished: the board stands where it was asked to (the replay can take seconds, the UI waits for this). */

@@ -241,9 +241,11 @@ export function parseBoardJson(data: unknown): BoardSpec {
     nets.push({ id, pins: pins as string[] });
   }
   for (const c of components) {
-    const other = c.type === 'led' ? 'k' : c.type === 'button' ? 'b' : null;
-    if (version === 3 && other !== null && c['to'] !== undefined && members.has(`${c.id}.${other}`)) {
-      throw new BoardConfigError(`component "${c.id}": "to" says where terminal "${other}" is, but it is wired to the net "${members.get(`${c.id}.${other}`)!}"; use one of them`);
+    if (version !== 3) break;
+    for (const { name, unlessWired: other } of componentDesc(c.type)?.params ?? []) {
+      if (other !== undefined && c[name] !== undefined && members.has(`${c.id}.${other}`)) {
+        throw new BoardConfigError(`component "${c.id}": "${name}" says where terminal "${other}" is, but it is wired to the net "${members.get(`${c.id}.${other}`)!}"; use one of them`);
+      }
     }
   }
   if (raw['layout'] !== undefined && version !== 3) throw needs3('"layout"');

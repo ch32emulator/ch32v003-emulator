@@ -428,6 +428,7 @@
       "ref": "datasheet 2.1 (CH32V003F4P6), table 2-1"
     },
     "QFN20": {
+      "sides": 4,
       "pins": {
         "0": ["VSS"],
         "1": ["PD7"],

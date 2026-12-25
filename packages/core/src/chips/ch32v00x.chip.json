@@ -1873,6 +1873,7 @@
       "ref": "datasheet CH32V006/005 table 2-1-1, 2-2 (F8P7 / F6P6); note 4: PA4 and PD7 are one pin"
     },
     "QFN20@CH32V002,CH32V004": {
+      "sides": 4,
       "pins": {
         "0": [
           "VSS"
@@ -1941,6 +1942,7 @@
       "ref": "datasheet CH32V002 / CH32V004 table 2-1 (F4U6 / F6U1 = QFN20L); 0 = exposed pad"
     },
     "QFN20@CH32V005,CH32V006,CH32V006F4": {
+      "sides": 4,
       "pins": {
         "0": [
           "VSS"
@@ -2095,6 +2097,7 @@
       "ref": "datasheet CH32V002 table 2-1 (J4M6), notes 3, 4: PA1 and PD6 are one pin, PD1, PD4 and PD5 are one pin"
     },
     "QFN12@CH32V002": {
+      "sides": 4,
       "pins": {
         "0": [
           "VSS"
@@ -2139,6 +2142,7 @@
       "ref": "datasheet CH32V002 table 2-1 (D4U6); 0 = exposed pad"
     },
     "QFN12@CH32V005,CH32V006": {
+      "sides": 4,
       "pins": {
         "0": [
           "VSS"
@@ -2262,6 +2266,7 @@
       "ref": "datasheet CH32V006/005 table 2-1-1, 2-2 (E8R, E6R6), CH32V007 table 2-1 (E8R); note 3: PA1 and PA6 are one pin; PC5 is the reset pin of this package (note 5)"
     },
     "QFN32@CH32V006,CH32V007": {
+      "sides": 4,
       "pins": {
         "0": [
           "VSS"

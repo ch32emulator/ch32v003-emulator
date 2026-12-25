@@ -86,6 +86,7 @@ describe('format of a description', () => {
     ['a mapping without a pin', (d: any): void => void d.peripherals.find((p: any) => p.name === 'USART1').pins.TX.pop(), /one pin for each of the 4 mappings/],
     ['two peripherals of one name', (d: any): void => void (d.peripherals[1].name = 'PFIC'), /duplicate peripheral "PFIC"/],
     ['a GPIO on two pins of a package', (d: any): void => void (d.packages.SOP8.pins['3'] = ['PD6']), /SOP8, pin 3: PD6 is on two pins/],
+    ['a package with three sides', (d: any): void => void (d.packages.QFN20.sides = 3), /QFN20\.sides must be 2 or 4/],
     ['a part in an unknown package', (d: any): void => void (d.parts.CH32V003F4P6.package = 'BGA'), /unknown package "BGA"/],
   ] as const)('%s is an error', (_name, f, message) => {
     expect(() => validateChip(change(f))).toThrow(message);

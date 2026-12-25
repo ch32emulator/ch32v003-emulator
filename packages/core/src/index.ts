@@ -6,6 +6,8 @@ export type {
   ChipRunState,
   ChipStateEvent,
   ComponentInfo,
+  BoardPayload,
+  BoardProgram,
   PinInfo,
   HoldInfo,
   NetInfo,
