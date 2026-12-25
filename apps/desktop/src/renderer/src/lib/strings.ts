@@ -78,6 +78,15 @@ export const chipBarText = {
 } as const;
 
 /** Texts about the package of a chip and the electrical rule check (M20). */
+/** Resistance as it is written on a schematic: `330 Ω`, `4.7 kΩ`, `1 MΩ`. */
+export const ohmsText = (ohms: number): string => (ohms >= 1e6 ? `${ohms / 1e6} MΩ` : ohms >= 1000 ? `${ohms / 1000} kΩ` : `${ohms} Ω`);
+
+/** A net and the nets of the board file that resistors join with it (`NetInfo.joined`). */
+export const netText = {
+  name: (n: { readonly name: string; readonly joined?: readonly string[] | undefined }): string => [n.name, ...(n.joined ?? [])].join(' + '),
+  members: (n: { readonly members: readonly string[]; readonly joined?: readonly string[] | undefined }): string => n.members.join(', ') + (n.joined !== undefined ? ` (with the nets ${n.joined.join(', ')}, joined by resistors)` : ''),
+};
+
 export const partText = {
   package: (part: string, pkg: string): string => `${part} in the package ${pkg}`,
   pinHead: 'no.',

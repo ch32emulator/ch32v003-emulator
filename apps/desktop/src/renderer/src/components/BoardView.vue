@@ -2,16 +2,18 @@
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
+import { componentDesc } from '@ch32v003/core';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
-import { partText } from '../lib/strings';
+import { netText, ohmsText, partText } from '../lib/strings';
 import OledDisplay from './OledDisplay.vue';
 import DeviceValueInput from './DeviceValueInput.vue';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
 const list = computed(() => chips.views);
-const comps = computed(() => chips.components);
+/** Supply symbols are part of the wiring, there is nothing to see or to set on them. */
+const comps = computed(() => chips.components.filter((c) => componentDesc(c.type)?.group !== 'power'));
 
 /** Nets that join something: chip pins that share a net with a component (the board's wiring in text form). */
 const wiring = computed(() => {
@@ -111,13 +113,14 @@ const open = usePanelOpen('board');
           <span class="mono small">{{ c.type }}: {{ c.props['transactions'] }} ×</span>
           <span class="mono small" data-testid="master-last">{{ c.props['last'] }}</span>
         </template>
+        <span v-else-if="c.type === 'resistor'" class="mono small">{{ ohmsText(Number(c.props['ohms'])) }}</span>
         <span v-else class="mono small">{{ c.props['waveform'] ?? c.type }}</span>
         <span class="small muted">{{ c.id }}<template v-if="c.net"> → {{ c.net }}</template></span>
       </div>
     </div>
     <div v-if="chips.wires.length" class="mono small" data-testid="wires">
       <div v-for="w in chips.wires" :key="w.name" class="wire">
-        <span class="muted">{{ w.name }}:</span> {{ w.pins.join(' ⟷ ') }}<template v-if="w.others.length"> ⟷ {{ w.others.join(', ') }}</template>
+        <span class="muted">{{ netText.name(w) }}:</span> {{ w.pins.join(' ⟷ ') }}<template v-if="w.others.length"> ⟷ {{ w.others.join(', ') }}</template>
       </div>
     </div>
     <div v-if="wiring.length" class="mono small muted">

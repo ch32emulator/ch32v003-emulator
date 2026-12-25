@@ -229,7 +229,7 @@ export const useChipsStore = defineStore('chips', () => {
   /** Wires between chips: nets that join pins of at least two different chips. */
   const wires = computed(() =>
     nets.value
-      .map((n) => ({ name: n.name, pins: n.members.filter((m) => chipIds.value.includes(m.slice(0, m.indexOf('.')))), others: n.members.filter((m) => !chipIds.value.includes(m.slice(0, m.indexOf('.')))) }))
+      .map((n) => ({ name: n.name, joined: n.joined, pins: n.members.filter((m) => chipIds.value.includes(m.slice(0, m.indexOf('.')))), others: n.members.filter((m) => !chipIds.value.includes(m.slice(0, m.indexOf('.')))) }))
       .filter((n) => new Set(n.pins.map((p) => p.slice(0, p.indexOf('.')))).size >= 2),
   );
 

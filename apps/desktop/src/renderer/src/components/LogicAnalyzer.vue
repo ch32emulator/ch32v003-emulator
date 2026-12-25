@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useAnalyzerStore } from '../stores/analyzer';
 import { decodeUart } from '../lib/uart';
+import { netText } from '../lib/strings';
 
 /** Logic analyzer (ZADANI.md §12): nets of all chips on the common time axis of the board, a cursor at the stop of the board, optional UART decoder. */
 const emu = useEmuStore();
@@ -87,7 +88,7 @@ watch([() => an.selected, () => an.windowNs, () => an.endNs, open, () => emu.boa
     </div>
     <div v-if="open" class="body">
       <div class="row nets" data-tour="analyzer-nets" data-testid="la-nets">
-        <label v-for="n in nets" :key="n.name" class="net" :title="n.members.join(', ')">
+        <label v-for="n in nets" :key="n.name" class="net" :title="netText.members(n)">
           <input type="checkbox" :checked="an.selected.includes(n.name)" @change="an.toggle(n.name)" /> {{ n.name }}
         </label>
         <label class="net muted"><input v-model="allPins" type="checkbox" /> all pins</label>
