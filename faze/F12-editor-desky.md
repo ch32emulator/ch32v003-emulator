@@ -1,6 +1,6 @@
 # Fáze F12: Editor desky (M28–M31)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh z 2026-12-25, čeká na schválení zadavatelem; do té doby se nic neprogramuje.** Podklady: `docs/NAVRH-PO-F10.md` (položka E) a rozhodnutí zadavatele níže.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-25 včetně R1 až R4.** Milník M28 začíná návrhem pravidel (Q-044), kód až po jeho odsouhlasení. Podklady: `docs/NAVRH-PO-F10.md` (položka E) a rozhodnutí zadavatele níže.
 
 **Cíl fáze:** uživatel si v samostatném okně sestaví desku myší, propojí vývody dráty a hned na ní spustí svůj firmware, bez ruční úpravy JSON.
 
@@ -14,9 +14,9 @@
 - **Kopírování a vkládání** jedné součástky (výběr kliknutím) i skupiny (výběr oblastí na ploše), jak je zvykem ve Visiu nebo v editoru formulářů v Delphi.
 - Desky se sdílejí **jako soubory**. Sdílení odkazem se teď nedělá.
 
-## K potvrzení při schválení
+## Rozhodnuto při schválení (R1 až R4, 2026-12-25)
 
-| ID | Otázka | Doporučení (platí, když zadavatel neřekne jinak) |
+| ID | Otázka | Rozhodnutí |
 |---|---|---|
 | R1 | Co se stane s běžící deskou, když ji v editoru změním? | Změny se projeví až tlačítkem **Apply to emulator**. Deska se postaví znovu a běží od času 0, programy v čipech zůstanou (stejně se dnes chová změna dílu, `setPart`). Úprava za běhu by rozbila záznam času a krok zpět. |
 | R2 | Musí uživatel zapojit napájení čipu? | Ne. Nezapojené VDD a VSS se berou jako napájené, aby začátečník nenarazil a staré desky fungovaly. Zapojit je jde. |

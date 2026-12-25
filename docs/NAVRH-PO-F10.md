@@ -62,5 +62,5 @@ E-mail: varianta (a), adresa `noreply` GitHubu. Jméno v licenci `ch32emulator`,
 ## Rozhodnutí zadavatele (2026-12-25)
 
 - **D (odkaz s deskou) se teď nedělá**, možná později. Desky se sdílejí jako soubory.
-- **E (úprava desky v okně) je další fáze**, jako vlastní editor v samostatném okně: [../faze/F12-editor-desky.md](../faze/F12-editor-desky.md) (čeká na schválení). KiCad nejde vložit do aplikace, zůstává jako možný import (J).
+- **E (úprava desky v okně) je další fáze**, jako vlastní editor v samostatném okně: [../faze/F12-editor-desky.md](../faze/F12-editor-desky.md) (schváleno 2026-12-25). KiCad nejde vložit do aplikace, zůstává jako možný import (J).
 - Projekt je oznámený.

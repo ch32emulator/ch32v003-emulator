@@ -15,6 +15,44 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-044: Pravidla pro rezistor, napájení a dvouvývodové součástky (M28)
+- **Stav:** otevřená, návrh 2026-12-25 čeká na souhlas zadavatele
+- **Kontext:** `faze/F12-editor-desky.md`, M28. Emulátor nepočítá proudy: na síti je silný budič (výstup, spínač), slabý budič (pull-up, pull-down) nebo nic. Pravidla níže převádějí nakreslené součástky na tyto budiče **jednou při stavbě desky**. Výpočet sítí za běhu ani plánovač se nemění.
+
+**1. `gnd` a `vdd`** (vývod `p`, `vdd` má `volts`, výchozí 3,3): silný budič 0 a 1. Každý symbol platí samostatně, stejné symboly se kreslením propojovat nemusí. Výstup čipu proti nim je zkrat jako dosud (A-016). Napětí `vdd` vstupuje do kontroly přepětí (ERC-005).
+
+**2. `resistor`** (vývody `a`, `b`, `ohms`):
+
+| Zapojení | Co z něj emulátor udělá |
+|---|---|
+| jeden vývod na síti s `gnd` nebo `vdd`, druhý na signálu | pull-down nebo pull-up toho signálu, totéž co dnešní `pulldown` a `pullup` |
+| oba vývody na signálech | obě sítě se spojí v jednu (LED, sériový odpor v lince). Platí i pro víc rezistorů za sebou |
+| síť, na které je jen rezistor k `gnd` nebo `vdd` a vývod tlačítka | odpor v sérii s tlačítkem: tlačítko spíná, jako by bylo na `gnd` nebo `vdd` přímo |
+| oba vývody na `gnd` nebo `vdd`, oba na téže síti, nebo jeden nezapojený | nic nedělá |
+
+- Velikost odporu výsledek neovlivní, ani proti vnitřnímu pull-upu čipu (jako dnes; zapíše se do `docs/ASSUMPTIONS.md`).
+- Spojená síť má jméno té, na které je vývod čipu, jinak té, která je v souboru dřív. Ostatní jména se ukážou u ní.
+- **Dělič** (síť s rezistorem k `vdd` i ke `gnd`) se nepočítá: síť je plovoucí a ADC na ní čte 0 V. Upozornění to řekne a poradí součástku `analog`.
+
+**3. `led`** (`a`, `k`): svítí, když je anoda **buzená** do 1 a katoda **buzená** do 0, silně nebo slabě. Nebuzená síť se jinde čte jako 0, tady ale nesmí platit za zem: LED proti napájení na vypnutém open-drain výstupu by jinak svítila. Jas je podíl času, kdy platí obojí. LED nic nebudí, dvě LED v sérii proto nesvítí.
+
+**4. `button`** (`a`, `b`): jeden vývod na `gnd` nebo `vdd`, stisk budí druhý silně. Mezi dvěma signály nebo mezi `gnd` a `vdd` nedělá nic a upozornění řekne proč.
+
+**5. Napájení čipů a zařízení:** do sítě jde zapsat `chip0.VDD` a `chip0.VSS`, u displejů, EEPROM a dalších zařízení vývody `vdd` a `gnd`. Nezapojené se bere jako napájené (R2). Čip zapojený na `vdd` dostane jeho napětí; jiné napětí v `chips[].vdd` je upozornění a platí zapojení. Napájecí vývod na něčem jiném než symbolu (třeba na výstupu čipu) je upozornění a čip běží s výchozím napětím.
+
+**6. Chyba, nebo upozornění.** Deska se **nespustí** jen u zapojení, které by na stole shořelo nebo nemá smysl: `gnd` a `vdd` na jedné síti, dvě různá napětí `vdd` na jedné síti, VDD čipu na zemi nebo VSS na napájení. Uložit ji jde. Všechno ostatní je upozornění a deska běží.
+
+**K rozhodnutí:**
+- **K1, dva výstupy proti sobě přes rezistor** (třeba MOSI a MISO spojené odporem). Na stole to zkrat není, každá strana čte svou úroveň. Po spojení sítí ho emulátor za zkrat označí.
+  - (a) nechat, ale hlášení řekne, že je mezi nimi rezistor a na skutečné desce by to zkrat nebyl. V přísném režimu se čip zastaví.
+  - (b) počítat obě strany zvlášť. Znamená to zásah do výpočtu sítí, který běží při každém čtení pinu, a do plánovače.
+  - Doporučení: **(a)**.
+- **K2, nezapojená katoda LED a druhý vývod tlačítka.** Dnes chybějící katoda znamená „na zemi“. V editoru by tak svítila i LED, kterou uživatel zapomněl připojit.
+  - (a) ve verzích 1 a 2 zůstane dnešní význam. Ve verzi 3 je nezapojený vývod opravdu nezapojený a upozorní se na něj; zkratka se píše výslovně (`"to": "gnd"` u tlačítka i LED). Při uložení staré desky do verze 3 se doplní sama.
+  - (b) dnešní význam i ve verzi 3.
+  - Doporučení: **(a)**.
+- **Blokuje:** kód M28 (rezistor, LED, tlačítko, napájení, formát verze 3).
+
 ### Q-043: Ověření nainstalované aplikace na Windows a Ubuntu (M27)
 - **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-24 na Windows i Ubuntu (instalace v pořádku; projekty `develop` a `two-chips` ze ZIPu přes F5 spustily nainstalovaný emulátor). Zadavatel povolil sloučit do `main` a vydat 1.1.0. Lekci 1, `platformio`, AppImage a ostatní způsoby ladění výslovně nezmínil.
 - **Kontext:** Balíčky a projekty pro VS Code z nich ([BALENI.md](BALENI.md)). CI je na obou systémech nainstaluje, vyzkouší příkaz a F5 ve skutečném VS Code (`blink`, Cortex-Debug). Nikdo zatím neviděl: varování Windows u nepodepsaného instalátoru, okno a ikonu na skutečné ploše, `.deb` na běžném Ubuntu (profil AppArmor), ostatní projekty a způsoby ladění s nainstalovanou aplikací.
