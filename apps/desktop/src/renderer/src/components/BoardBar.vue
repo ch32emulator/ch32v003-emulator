@@ -7,6 +7,7 @@ import { barText as T, measuredText } from '../lib/strings';
 import { useChipsStore } from '../stores/chips';
 import { useSettingsStore } from '../stores/settings';
 import { parseTheme, THEMES } from '../../../shared/theme';
+import { editorText } from '../../../shared/editorText';
 import PanelToggle from './PanelToggle.vue';
 
 const emu = useEmuStore();
@@ -53,6 +54,8 @@ const stateText = computed(() => {
   if (b.stopped) return `stopped (${b.stopped})`;
   return 'paused';
 });
+
+const openEditor = (mode: 'edit' | 'new'): void => window.emuHost?.openEditor(mode);
 
 function onBoardFile(e: Event): void {
   const input = e.target as HTMLInputElement;
@@ -111,6 +114,10 @@ function onBoardFile(e: Event): void {
       <button v-if="windowHasHost" type="button" class="secondary" :disabled="!emu.connected || !boardInput" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
       <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
       <button type="button" class="secondary" :disabled="!emu.connected" data-testid="save-board" :title="T.saveBoardTitle" @click="emu.saveBoard()">{{ T.saveBoard }}</button>
+      <template v-if="windowHasHost">
+        <button type="button" class="secondary" :disabled="!emu.connected" data-tour="edit-board" data-testid="edit-board" :title="editorText.editBoardTitle" @click="openEditor('edit')">{{ editorText.editBoard }}</button>
+        <button type="button" class="secondary" :disabled="!emu.connected" data-tour="new-board" data-testid="new-board" :title="editorText.newBoardTitle" @click="openEditor('new')">{{ editorText.newBoard }}</button>
+      </template>
       <!-- the last thing in the row: the buttons stay where they are when it comes and goes -->
       <span v-if="held" class="badge warn" data-testid="held-by-debugger" :title="T.heldByDebuggerTitle">{{ held }}</span>
     </div>

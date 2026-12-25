@@ -3,10 +3,12 @@ import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, nativeTheme, shell, utilityProcess } from 'electron';
 import type { UtilityProcess } from 'electron';
 import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
-import type { SmokeResult, UtilityControl } from '../shared/ipc';
+import type { EditorMode, SmokeResult, UtilityControl } from '../shared/ipc';
 import { parseTheme } from '../shared/theme';
 import { appTitle, showAbout } from './about';
 import { openDocs, registerDocsScheme, smokeDocs } from './docs';
+import { EditorWindow } from './editorWindow';
+import { smokeEditor } from './smokeEditor';
 import { readSettings, writeSettings } from './settingsFile';
 import type { SettingsPlaces } from './settingsFile';
 
@@ -93,7 +95,7 @@ function openPanelWindow(chipId: string): void {
     existing.focus();
     return;
   }
-  const win = createWindow(chipId);
+  const win = createWindow({ panelOf: chipId });
   panelWindows.set(chipId, win);
   // closing the window gives the panel back to the main window
   win.on('closed', () => {
@@ -103,10 +105,13 @@ function openPanelWindow(chipId: string): void {
   win.webContents.on('did-finish-load', broadcastDetached);
 }
 
-function createWindow(panelOf?: string): BrowserWindow {
+/** The board editor (M29). */
+const editor = new EditorWindow((mode) => createWindow({ editor: mode }));
+
+function createWindow({ panelOf, editor: editorMode }: { readonly panelOf?: string; readonly editor?: EditorMode } = {}): BrowserWindow {
   const win = new BrowserWindow({
-    width: panelOf ? 900 : 1100,
-    height: 720,
+    width: panelOf ? 900 : editorMode ? 1280 : 1100,
+    height: editorMode ? 800 : 720,
     title: panelOf ? `chip ${panelOf} – CH32V003 emulator` : appTitle(),
     // Windows takes the icon from the program, Linux from the window (an AppImage has no menu entry to take it from)
     ...(process.platform === 'linux' && app.isPackaged ? { icon: path.join(process.resourcesPath, 'icon.png') } : {}),
@@ -115,15 +120,24 @@ function createWindow(panelOf?: string): BrowserWindow {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,
-      additionalArguments: [...(smoke ? ['--emu-smoke'] : []), ...(panelOf ? [`--emu-panel=${panelOf}`] : [])],
+      additionalArguments: [...(smoke ? ['--emu-smoke'] : []), ...(panelOf ? [`--emu-panel=${panelOf}`] : []), ...(editorMode ? [`--emu-editor=${editorMode}`] : [])],
     },
   });
   win.on('page-title-updated', (event) => event.preventDefault()); // the page has one title for every window
-  if (!panelOf) {
+  if (!panelOf && !editorMode) {
     mainWindow = win;
+    // the editor closes with the main window, after a question about its changes
+    win.on('close', (event) => {
+      if (!editor.hasChanges) return;
+      event.preventDefault();
+      void editor.mayClose().then((yes) => {
+        if (yes && !win.isDestroyed()) win.close();
+      });
+    });
     // the panels live and die with the main window
     win.on('closed', () => {
       mainWindow = null;
+      editor.close();
       for (const w of panelWindows.values()) if (!w.isDestroyed()) w.close();
     });
   }
@@ -176,9 +190,13 @@ function buildMenu(): Menu {
 
 app.on('before-quit', (event) => {
   if (shuttingDown) return;
-  shuttingDown = true;
   event.preventDefault();
-  void stopUtility().then(() => app.quit());
+  // the question about the changes in the editor comes first: saving needs the utility process
+  void editor.mayClose().then((yes) => {
+    if (!yes || shuttingDown) return;
+    shuttingDown = true;
+    void stopUtility().then(() => app.quit());
+  });
 });
 app.on('window-all-closed', () => app.quit());
 
@@ -213,8 +231,8 @@ void app.whenReady().then(() => {
     if (writeSettings(settingsPlaces(), settings).length === 0) console.error('settings could not be saved');
   });
   ipcMain.on(DOCS_OPEN_CHANNEL, (_event, page: unknown) => openDocs(page));
-  ipcMain.handle(BOARD_SAVE_DIALOG_CHANNEL, async (event, title: unknown) => {
-    const options = { title: typeof title === 'string' ? title : undefined, defaultPath: 'board.json', filters: [{ name: 'board.json', extensions: ['json'] }] };
+  ipcMain.handle(BOARD_SAVE_DIALOG_CHANNEL, async (event, title: unknown, file: unknown) => {
+    const options = { title: typeof title === 'string' ? title : undefined, defaultPath: typeof file === 'string' && file !== '' ? file : 'board.json', filters: [{ name: 'board.json', extensions: ['json'] }] };
     const owner = BrowserWindow.fromWebContents(event.sender);
     const r = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options);
     return r.canceled || !r.filePath ? null : r.filePath;
@@ -223,5 +241,16 @@ void app.whenReady().then(() => {
   ipcMain.on(DETACH_CHIP_CHANNEL, (_event, chipId: unknown) => {
     if (typeof chipId === 'string' && chipId.length > 0 && mainWindow) openPanelWindow(chipId);
   });
-  createWindow();
+  editor.listen();
+  const main = createWindow();
+  const editorSmoke = process.env['EMU_SMOKE_EDITOR'];
+  if (editorSmoke) {
+    // smoke test of the board editor with this firmware
+    void smokeEditor(main, editorSmoke, () => editor.window).then((r) => {
+      console.log(`SMOKE EDITOR ${r.ok ? 'OK' : 'FAIL'}: ${r.detail}`);
+      process.exitCode = r.ok ? 0 : 1;
+      editor.close();
+      app.quit();
+    });
+  }
 });

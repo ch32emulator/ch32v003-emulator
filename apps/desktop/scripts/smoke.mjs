@@ -41,4 +41,6 @@ function runApp(extra, marker) {
 const boardOk = await runApp({ EMU_SMOKE: '1', EMU_ELF: path.resolve(root, '../../firmware/prebuilt/blink.elf') }, 'SMOKE');
 // 2. the documentation shipped with the application: a lesson page and its live emulator in a Web Worker, offline (M18); needs `pnpm --filter @ch32v003/docs build`
 const docsOk = await runApp({ EMU_SMOKE_DOCS: '1' }, 'SMOKE DOCS');
-process.exit(boardOk && docsOk ? 0 : 1);
+// 3. the board editor: a board drawn with the pointer, applied, run and saved (M29)
+const editorOk = await runApp({ EMU_SMOKE_EDITOR: path.resolve(root, '../../firmware/prebuilt/blink.elf') }, 'SMOKE EDITOR');
+process.exit(boardOk && docsOk && editorOk ? 0 : 1);

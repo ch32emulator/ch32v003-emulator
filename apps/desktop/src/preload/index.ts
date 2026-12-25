@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
-import type { SmokeResult } from '../shared/ipc';
+import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EDITOR_OPEN_CHANNEL, EDITOR_REQUEST_CHANNEL, EDITOR_SAVED_CHANNEL, EDITOR_SAVE_CHANNEL, EDITOR_STATE_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import type { EditorMode, SmokeResult } from '../shared/ipc';
 
 // The preload only forwards the MessagePort to the page (contextIsolation
 // forbids handing over ports through contextBridge). The renderer store wraps it.
@@ -14,7 +14,18 @@ contextBridge.exposeInMainWorld('emuHost', {
   /** Path of a file picked in an <input type=file> (File.path is gone in current Electron). */
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   /** Where to save the board (`Save board…`); null when the user cancels. */
-  saveBoardDialog: (title: string) => ipcRenderer.invoke(BOARD_SAVE_DIALOG_CHANNEL, title) as Promise<string | null>,
+  saveBoardDialog: (title: string, file?: string) => ipcRenderer.invoke(BOARD_SAVE_DIALOG_CHANNEL, title, file) as Promise<string | null>,
+  /** The board editor (M29): this window is it (`--emu-editor=edit|new`), or null. */
+  editor: (process.argv.find((a) => a.startsWith('--emu-editor='))?.replace('--emu-editor=', '') ?? null) as EditorMode | null,
+  openEditor: (mode: EditorMode) => ipcRenderer.send(EDITOR_REQUEST_CHANNEL, mode),
+  onEditorOpen: (callback: (mode: EditorMode) => void) => {
+    ipcRenderer.on(EDITOR_OPEN_CHANNEL, (_event, mode: EditorMode) => callback(mode));
+  },
+  setEditorState: (state: { readonly name: string; readonly dirty: boolean }) => ipcRenderer.send(EDITOR_STATE_CHANNEL, state),
+  onEditorSave: (callback: () => void) => {
+    ipcRenderer.on(EDITOR_SAVE_CHANNEL, () => callback());
+  },
+  editorSaved: (ok: boolean) => ipcRenderer.send(EDITOR_SAVED_CHANNEL, ok),
   detachChip: (chipId: string) => ipcRenderer.send(DETACH_CHIP_CHANNEL, chipId),
   onDetached: (callback: (chipIds: readonly string[]) => void) => {
     ipcRenderer.on(DETACHED_CHANNEL, (_event, ids: readonly string[]) => callback(ids));

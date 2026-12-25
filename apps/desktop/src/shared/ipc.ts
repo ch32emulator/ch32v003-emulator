@@ -29,3 +29,17 @@ export const LESSONS_OPEN_CHANNEL = 'emu-open-lessons';
 /** The documentation is served to its window under this scheme (from the files shipped with the application). */
 export const DOCS_SCHEME = 'ch32docs';
 export const DOCS_ORIGIN = `${DOCS_SCHEME}://app`;
+
+// --- board editor (faze/F12-editor-desky.md, M29)
+/** What the editor opens: the board that runs, or a new one. */
+export type EditorMode = 'edit' | 'new';
+/** renderer → main: open the window of the editor. */
+export const EDITOR_REQUEST_CHANNEL = 'emu-editor-request';
+/** main → editor: the window is open already and shall show this board. */
+export const EDITOR_OPEN_CHANNEL = 'emu-editor-open';
+/** editor → main: name of the board and whether it has changes that are not saved. */
+export const EDITOR_STATE_CHANNEL = 'emu-editor-state';
+/** main → editor: save the board, the window is closing; `EDITOR_SAVED_CHANNEL` answers. */
+export const EDITOR_SAVE_CHANNEL = 'emu-editor-save';
+/** editor → main: the board was saved (true), or not. */
+export const EDITOR_SAVED_CHANNEL = 'emu-editor-saved';
