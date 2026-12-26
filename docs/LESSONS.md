@@ -92,6 +92,10 @@ Validace (`parseLesson`) odmítne neznámé pole, špatný druh podmínky a nepo
 | `openPanel` | `panel` | rozbalí panel |
 | `showNets` | `nets` | zapne sítě v logickém analyzátoru |
 
+## Příklady součástek
+
+`src/lessons/partExamples.ts` má pro každou součástku katalogu jednu desku z `docs/boards` a dva texty: jak je zapojená a co udělá. Z téhož souboru je seznam **One part at a time** v záložce Examples i stránka webu `reference/parts.md` (`PartGuide.vue`: kresba desky, vývody a nastavení z katalogu). **Nová součástka potřebuje záznam a oddíl stránky**; `part-examples.test.ts` to hlídá, každý příklad spustí a zkontroluje, že udělá, co text slibuje.
+
 ## Kotvy `data-tour`
 
 Prvky UI, na které lekce odkazují, mají **stálou kotvu** (ZADANI.md §1.2 bod 4); lekce odkazují na kotvy, ne na texty ani pořadí prvků. Kotva se nepřejmenovává bez úpravy lekcí; test (`lessons-format.test.ts`) čte komponenty a hlídá, že každá kotva z lekcí existuje, a že ID kotvy (`chip-tab@B`, `component@sw1`, `source-gutter@29`) patří desce lekce.

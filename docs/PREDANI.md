@@ -31,7 +31,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Kde co je:** pravidla zapojení `core/src/board/wiring.ts` (čistá funkce `resolveWiring`, vrací sítě, budiče, nálezy a chyby; použije ji i editor), katalog `core/src/components/catalog.ts` (`COMPONENT_CATALOG`, `newComponentSpec`, `paramProblems`), kresba `core/src/board/layout.ts`. Popis: [BOARD-JSON.md](BOARD-JSON.md), pravidla Q-044, domněnky A-059 a A-060, nálezy `ERC-009` až `ERC-011`.
 - **Past, staré relace:** `BoardConfig` bez `openTerminals` znamená „LED bez katody a tlačítko bez druhého vývodu jsou na zemi“. Tak ho mají soubory relací z dřívějška i testy, které staví `Board` přímo. `specToBoardConfig` nastavuje `openTerminals: true` a `parseBoardJson` starým deskám `"to": "gnd"` doplní.
 - **Past, čísla sítí:** soubor relace odkazuje na sítě pořadím. Nepovinný vývod (`led.k`, `button.b`, napájení zařízení) proto dostane síť, jen když je zapojený; jinak by se čísla posunula a staré relace by se přehrály špatně.
-- **Ukázkové desky** zůstaly ve verzi 2, aby je otevřela i starší aplikace; verzi 3 má jen `button-two-leds.json`. **Save board…** ukládá vždy verzi 3, kterou aplikace 1.1.0 odmítne.
+- **Ukázkové desky** zůstaly ve verzi 2, aby je otevřela i starší aplikace; verzi 3 mají jen desky s novými součástkami nebo s kresbou (`button-two-leds.json` a příklady součástek, docs/LESSONS.md). **Save board…** ukládá vždy verzi 3, kterou aplikace 1.1.0 odmítne.
 - **Kontroly:** všech 37 desek z `docs/boards`, `examples/vscode` a lekcí běželo 25 ms (s tlačítky) se stejným stavem jako na kódu před změnou a relace nahrané starým kódem se přehrály na stejný stav.
 
 ## Dokončení M25 (2026-12-24)

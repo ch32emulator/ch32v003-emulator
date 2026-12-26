@@ -1,6 +1,6 @@
 # Formát `board.json` (verze 3)
 
-Příklady: `docs/boards/*.json` (ve verzi 2 s `part`, nové součástky ukazuje `button-two-leds.json` ve verzi 3) a `examples/vscode/*/board.json` (desky projektů pro VS Code).
+Příklady: `docs/boards/*.json` (ve verzi 2 s `part`, nové součástky ukazuje `button-two-leds.json` ve verzi 3; příklad pro každou součástku určuje `apps/desktop/src/lessons/partExamples.ts`) a `examples/vscode/*/board.json` (desky projektů pro VS Code).
 
 Konfigurace desky (ZADANI.md §6.1): čipy, součástky a sítě. `core` ji dostává jako data (`parseBoardJson` → `BoardSpec` → `specToBoardConfig` → `new Board(...)`); soubory (JSON i firmware, který zmiňuje) čte desktop (`apps/desktop/src/utility/loadBoard.ts`) nebo `apps/cli` (M8). Aplikace desku s chybějícím souborem firmwaru otevře bez něj (chyba v liště a varování `W-ELF` u čipu), `apps/cli` skončí chybou. **Save board…** (`saveBoard.ts`) zapíše cesty relativně k nově zvolenému místu; obraz bez vlastního souboru (příklad, lekce) uloží do složky `<jméno desky>.firmware` vedle `board.json`. Formát se verzuje polem `formatVersion`: **3** (od M28: napájecí symboly, rezistor, druhý vývod LED a tlačítka, napájecí vývody, kresba `layout`). **Verze 1 a 2 se čtou dál** beze změny významu (1 = 2 bez `part`); co patří až do verze 3, je v nich chyba. Ukládá se vždy verze 3. Jiná verze je srozumitelná chyba. Příklady: `docs/boards/*.json`. Spuštění: `EMU_BOARD=docs/boards/blink-leds.json pnpm dev`, nebo **Open board…** v hlavním okně.
 
