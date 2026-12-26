@@ -1,0 +1,61 @@
+{
+  "formatVersion": 3,
+  "name": "firmware/touch_key: a touch pad on PD4 of a CH32V006, the LED is on while it is touched",
+  "chips": [
+    {
+      "id": "chip0",
+      "part": "CH32V006F8P7",
+      "firmware": "../../firmware/prebuilt/touch_key.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "pad1",
+      "type": "touch-pad"
+    },
+    {
+      "id": "r1",
+      "type": "resistor",
+      "ohms": 330
+    },
+    {
+      "id": "led1",
+      "type": "led",
+      "color": "red"
+    },
+    {
+      "id": "gnd1",
+      "type": "gnd"
+    }
+  ],
+  "nets": [
+    {
+      "id": "PAD",
+      "pins": [
+        "chip0.PD4",
+        "pad1.out"
+      ]
+    },
+    {
+      "id": "LED",
+      "pins": [
+        "chip0.PC1",
+        "r1.a"
+      ]
+    },
+    {
+      "id": "N1",
+      "pins": [
+        "r1.b",
+        "led1.a"
+      ]
+    },
+    {
+      "id": "GND",
+      "pins": [
+        "led1.k",
+        "gnd1.p"
+      ]
+    }
+  ]
+}

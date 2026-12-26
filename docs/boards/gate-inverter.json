@@ -1,0 +1,91 @@
+{
+  "formatVersion": 3,
+  "name": "blink with an inverter: two LEDs take turns",
+  "chips": [
+    {
+      "id": "chip0",
+      "part": "CH32V003F4P6",
+      "firmware": "../../firmware/prebuilt/blink.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "gate1",
+      "type": "gate",
+      "fn": "not"
+    },
+    {
+      "id": "r1",
+      "type": "resistor",
+      "ohms": 330
+    },
+    {
+      "id": "direct",
+      "type": "led",
+      "color": "orange"
+    },
+    {
+      "id": "gnd1",
+      "type": "gnd"
+    },
+    {
+      "id": "r2",
+      "type": "resistor",
+      "ohms": 330
+    },
+    {
+      "id": "inverted",
+      "type": "led",
+      "color": "limegreen"
+    },
+    {
+      "id": "gnd2",
+      "type": "gnd"
+    }
+  ],
+  "nets": [
+    {
+      "id": "PD6",
+      "pins": [
+        "chip0.PD6",
+        "gate1.a",
+        "r1.a"
+      ]
+    },
+    {
+      "id": "INV",
+      "pins": [
+        "gate1.y",
+        "r2.a"
+      ]
+    },
+    {
+      "id": "N1",
+      "pins": [
+        "r1.b",
+        "direct.a"
+      ]
+    },
+    {
+      "id": "N2",
+      "pins": [
+        "r2.b",
+        "inverted.a"
+      ]
+    },
+    {
+      "id": "N3",
+      "pins": [
+        "direct.k",
+        "gnd1.p"
+      ]
+    },
+    {
+      "id": "N4",
+      "pins": [
+        "inverted.k",
+        "gnd2.p"
+      ]
+    }
+  ]
+}

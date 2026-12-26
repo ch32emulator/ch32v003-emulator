@@ -1,0 +1,43 @@
+{
+  "formatVersion": 3,
+  "name": "button to the supply with a pull-down on PD3",
+  "chips": [
+    {
+      "id": "chip0",
+      "part": "CH32V003F4P6",
+      "firmware": "../../firmware/prebuilt/button_input.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "sw1",
+      "type": "button"
+    },
+    {
+      "id": "vdd1",
+      "type": "vdd"
+    },
+    {
+      "id": "pd1",
+      "type": "pulldown",
+      "ohms": 10000
+    }
+  ],
+  "nets": [
+    {
+      "id": "BTN",
+      "pins": [
+        "chip0.PD3",
+        "sw1.a",
+        "pd1.a"
+      ]
+    },
+    {
+      "id": "VDD",
+      "pins": [
+        "sw1.b",
+        "vdd1.p"
+      ]
+    }
+  ]
+}

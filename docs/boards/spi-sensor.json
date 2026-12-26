@@ -1,0 +1,59 @@
+{
+  "formatVersion": 3,
+  "name": "firmware/spi_sensor_read: a generic SPI device, the value \"temp\" from the UI",
+  "chips": [
+    {
+      "id": "chip0",
+      "part": "CH32V003F4P6",
+      "firmware": "../../firmware/prebuilt/spi_sensor_read.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "sensor",
+      "type": "spi-device",
+      "registers": {
+        "0x00": 165
+      },
+      "values": [
+        {
+          "name": "temp",
+          "reg": 16,
+          "bytes": 2,
+          "value": 1234,
+          "order": "msb"
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "id": "SCK",
+      "pins": [
+        "chip0.PC5",
+        "sensor.sck"
+      ]
+    },
+    {
+      "id": "MOSI",
+      "pins": [
+        "chip0.PC6",
+        "sensor.mosi"
+      ]
+    },
+    {
+      "id": "MISO",
+      "pins": [
+        "chip0.PC7",
+        "sensor.miso"
+      ]
+    },
+    {
+      "id": "CS",
+      "pins": [
+        "chip0.PC4",
+        "sensor.cs"
+      ]
+    }
+  ]
+}

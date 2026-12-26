@@ -196,7 +196,7 @@ fi
 for own in lesson_blink lesson_button; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
-for own in i2c_sensor_read i2c_eeprom wdg_margin; do
+for own in i2c_sensor_read i2c_eeprom spi_sensor_read touch_key wdg_margin; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi

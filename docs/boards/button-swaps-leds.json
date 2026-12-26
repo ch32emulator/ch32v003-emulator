@@ -1,0 +1,275 @@
+{
+  "formatVersion": 3,
+  "name": "a button swaps two LEDs, drawn with supply and ground symbols",
+  "chips": [
+    {
+      "id": "chip0",
+      "part": "CH32V003F4P6",
+      "firmware": "../../firmware/prebuilt/lesson_button.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "vdd1",
+      "type": "vdd",
+      "volts": 3.3
+    },
+    {
+      "id": "r1",
+      "type": "resistor",
+      "ohms": 10000
+    },
+    {
+      "id": "sw1",
+      "type": "button"
+    },
+    {
+      "id": "gnd1",
+      "type": "gnd"
+    },
+    {
+      "id": "r2",
+      "type": "resistor",
+      "ohms": 1000
+    },
+    {
+      "id": "green",
+      "type": "led",
+      "color": "limegreen"
+    },
+    {
+      "id": "gnd2",
+      "type": "gnd"
+    },
+    {
+      "id": "r3",
+      "type": "resistor",
+      "ohms": 1000
+    },
+    {
+      "id": "red",
+      "type": "led",
+      "color": "red"
+    },
+    {
+      "id": "vdd2",
+      "type": "vdd",
+      "volts": 3.3
+    },
+    {
+      "id": "vdd3",
+      "type": "vdd",
+      "volts": 3.3
+    },
+    {
+      "id": "gnd3",
+      "type": "gnd"
+    }
+  ],
+  "nets": [
+    {
+      "id": "BUTTON",
+      "pins": [
+        "chip0.PD3",
+        "r1.b",
+        "sw1.a"
+      ]
+    },
+    {
+      "id": "LED",
+      "pins": [
+        "chip0.PC1",
+        "r2.a",
+        "r3.a"
+      ]
+    },
+    {
+      "id": "N1",
+      "pins": [
+        "vdd1.p",
+        "r1.a"
+      ]
+    },
+    {
+      "id": "N2",
+      "pins": [
+        "sw1.b",
+        "gnd1.p"
+      ]
+    },
+    {
+      "id": "N3",
+      "pins": [
+        "r2.b",
+        "green.a"
+      ]
+    },
+    {
+      "id": "N4",
+      "pins": [
+        "green.k",
+        "gnd2.p"
+      ]
+    },
+    {
+      "id": "N5",
+      "pins": [
+        "r3.b",
+        "red.k"
+      ]
+    },
+    {
+      "id": "N6",
+      "pins": [
+        "red.a",
+        "vdd2.p"
+      ]
+    },
+    {
+      "id": "N7",
+      "pins": [
+        "chip0.VDD",
+        "vdd3.p"
+      ]
+    },
+    {
+      "id": "N8",
+      "pins": [
+        "chip0.VSS",
+        "gnd3.p"
+      ]
+    }
+  ],
+  "layout": {
+    "items": {
+      "chip0": {
+        "x": 0,
+        "y": 0
+      },
+      "vdd1": {
+        "x": 15,
+        "y": -12
+      },
+      "r1": {
+        "x": 15,
+        "y": -7,
+        "rotate": 90
+      },
+      "sw1": {
+        "x": 22,
+        "y": 1
+      },
+      "gnd1": {
+        "x": 31,
+        "y": 5
+      },
+      "r2": {
+        "x": 20,
+        "y": 19
+      },
+      "green": {
+        "x": 30,
+        "y": 19
+      },
+      "gnd2": {
+        "x": 37,
+        "y": 22
+      },
+      "r3": {
+        "x": 20,
+        "y": 31
+      },
+      "red": {
+        "x": 30,
+        "y": 31,
+        "rotate": 180
+      },
+      "vdd2": {
+        "x": 37,
+        "y": 27
+      },
+      "vdd3": {
+        "x": -9,
+        "y": 12
+      },
+      "gnd3": {
+        "x": -5,
+        "y": 15
+      }
+    },
+    "wires": [
+      {
+        "from": "chip0.PD3",
+        "to": "#j1"
+      },
+      {
+        "from": "#j1",
+        "to": "sw1.a"
+      },
+      {
+        "from": "r1.b",
+        "to": "#j1"
+      },
+      {
+        "from": "vdd1.p",
+        "to": "r1.a"
+      },
+      {
+        "from": "sw1.b",
+        "to": "gnd1.p"
+      },
+      {
+        "from": "chip0.PC1",
+        "to": "#j2"
+      },
+      {
+        "from": "#j2",
+        "to": "r2.a"
+      },
+      {
+        "from": "#j2",
+        "to": "r3.a",
+        "points": [
+          [
+            16,
+            32
+          ]
+        ]
+      },
+      {
+        "from": "r2.b",
+        "to": "green.a"
+      },
+      {
+        "from": "green.k",
+        "to": "gnd2.p"
+      },
+      {
+        "from": "r3.b",
+        "to": "red.k"
+      },
+      {
+        "from": "red.a",
+        "to": "vdd2.p"
+      },
+      {
+        "from": "chip0.VDD",
+        "to": "vdd3.p"
+      },
+      {
+        "from": "chip0.VSS",
+        "to": "gnd3.p"
+      }
+    ],
+    "junctions": {
+      "j1": {
+        "x": 16,
+        "y": 2
+      },
+      "j2": {
+        "x": 16,
+        "y": 20
+      }
+    }
+  }
+}

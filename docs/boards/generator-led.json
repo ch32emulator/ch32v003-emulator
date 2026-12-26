@@ -1,0 +1,67 @@
+{
+  "formatVersion": 3,
+  "name": "a generator presses the button: a 2.5 Hz square wave on PD3 switches an LED",
+  "chips": [
+    {
+      "id": "chip0",
+      "part": "CH32V003F4P6",
+      "firmware": "../../firmware/prebuilt/lesson_button.elf"
+    }
+  ],
+  "components": [
+    {
+      "id": "gen1",
+      "type": "generator",
+      "waveform": {
+        "kind": "square",
+        "periodNs": 400000000,
+        "duty": 50,
+        "startLevel": 1
+      }
+    },
+    {
+      "id": "r1",
+      "type": "resistor",
+      "ohms": 330
+    },
+    {
+      "id": "led1",
+      "type": "led",
+      "color": "red"
+    },
+    {
+      "id": "gnd1",
+      "type": "gnd"
+    }
+  ],
+  "nets": [
+    {
+      "id": "PD3",
+      "pins": [
+        "chip0.PD3",
+        "gen1.out"
+      ]
+    },
+    {
+      "id": "LED",
+      "pins": [
+        "chip0.PC1",
+        "r1.a"
+      ]
+    },
+    {
+      "id": "N1",
+      "pins": [
+        "r1.b",
+        "led1.a"
+      ]
+    },
+    {
+      "id": "GND",
+      "pins": [
+        "led1.k",
+        "gnd1.p"
+      ]
+    }
+  ]
+}
