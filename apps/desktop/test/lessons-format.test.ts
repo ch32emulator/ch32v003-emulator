@@ -13,6 +13,8 @@ import { lineAddresses } from '../src/lessons/conditions';
 import { repoRoot, createHarness } from './lessonHarness';
 
 const lessons = allLessons();
+/** The components of a lesson: those of its board and those the user draws in it (by the names the editor gives them). */
+const componentsOf = (l: Lesson): string[] => [l.board, ...l.steps.flatMap((s) => s.solution.flatMap((a) => (a.do === 'applyBoard' ? [a.board] : [])))].flatMap((b) => b.components.map((c) => c.id));
 const componentsDir = path.join(repoRoot, 'apps/desktop/src/renderer/src');
 
 /** Files below `dir` with the extension. */
@@ -48,7 +50,7 @@ describe('the anchors of the lessons', () => {
         if (id === null) continue;
         const name = anchorName(step.anchor);
         if (name === 'chip-tab') expect(lesson.board.chips.map((c) => c.id)).toContain(id);
-        else if (name === 'component') expect(lesson.board.components.map((c) => c.id)).toContain(id);
+        else if (name === 'component') expect(componentsOf(lesson)).toContain(id);
         else if (name === 'source-gutter') expect(Number.isInteger(Number(id)) && Number(id) >= 1).toBe(true);
         else throw new Error(`${lesson.id}/${step.id}: the anchor "${name}" has no ids`);
       }
@@ -72,7 +74,7 @@ describe('what a lesson names exists on its board', () => {
     it(`${lesson.id}: chips, nets, pins, components and panels of the conditions and actions`, () => {
       const chipIds = new Set(lesson.board.chips.map((c) => c.id));
       const netIds = new Set(lesson.board.nets.map((n) => n.id));
-      const compIds = new Set(lesson.board.components.map((c) => c.id));
+      const compIds = new Set(componentsOf(lesson));
       for (const step of lesson.steps) {
         const where = `${lesson.id}/${step.id}`;
         const r = refsOf(step.done);

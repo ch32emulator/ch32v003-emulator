@@ -27,6 +27,8 @@ export interface LessonState {
   timeline(): Timeline | null;
   pinLevel(pin: string): 0 | 1 | null;
   component(id: string): ComponentInfo | null;
+  /** The components of the type on the net of the pin. */
+  componentsOn(type: string, pin: string): readonly ComponentInfo[];
   /** Edges of the net so far, or null while unknown. */
   netEdges(net: string): number | null;
   /** Value of a variable, or null while unknown. */
@@ -154,6 +156,8 @@ export function evaluate(c: Condition, s: LessonState): boolean {
       const v = s.variable(c.chip, c.symbol, c.size ?? 4);
       return v !== null && compare(c.op, v, c.value);
     }
+    case 'componentOn':
+      return s.componentsOn(c.type, c.pin).some((x) => c.lit === undefined || (x.duty > 0) === c.lit);
     case 'buttonPressed':
       return s.component(c.component)?.props['pressed'] === c.pressed;
     case 'panelOpen':
@@ -240,6 +244,7 @@ export function refsOf(c: Condition, into: Refs = { chips: new Set(), nets: new 
       into.nets.add(c.net);
       break;
     case 'pinLevel':
+    case 'componentOn':
       into.pins.add(c.pin);
       break;
     case 'buttonPressed':

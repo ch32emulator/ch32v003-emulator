@@ -9,6 +9,7 @@ import type { LessonAssets } from '../../../lessons/assets';
 import { allExamples, allLessons } from '../../../lessons/registry';
 import type { Example } from '../../../lessons/registry';
 import { boardIsMeasured } from '../../../shared/measured';
+import { inApplication } from '../lib/host';
 import { useAnalyzerStore } from './analyzer';
 import { useChipsStore } from './chips';
 import { useEmuStore } from './emu';
@@ -58,9 +59,9 @@ export const useGuideStore = defineStore('guide', () => {
 
   /**
    * The lessons and the examples the panel offers: those on chips measured on a chip, all of them with the setting "Show unmeasured chips"
-   * (ZADANI.md §1.1, P31 a). A lesson that is hidden can still be opened by its id (a page of the documentation does).
+   * (ZADANI.md §1.1, P31 a); a lesson about the board editor only where there is one. A lesson that is hidden can still be opened by its id (a page of the documentation does).
    */
-  const shownLessons = computed(() => (settings.showUnmeasured ? lessons.value : lessons.value.filter((l) => boardIsMeasured(l.board))));
+  const shownLessons = computed(() => lessons.value.filter((l) => (settings.showUnmeasured || boardIsMeasured(l.board)) && (!l.application || inApplication())));
   const shownExamples = computed(() => (settings.showUnmeasured ? examples.value : examples.value.filter((e) => boardIsMeasured(e.board))));
 
   const lesson = computed(() => lessons.value.find((l) => l.id === lessonId.value) ?? null);
@@ -129,6 +130,11 @@ export const useGuideStore = defineStore('guide', () => {
       return p === undefined ? null : p.level;
     },
     component: (id) => chips.components.find((c) => c.id === id) ?? null,
+    componentsOn(type, pin) {
+      const dot = pin.indexOf('.');
+      const net = chips.pins.find((c) => c.chipId === pin.slice(0, dot))?.pins.find((x) => x.name === pin.slice(dot + 1))?.net;
+      return net === undefined ? [] : chips.components.filter((c) => c.type === type && c.net === net);
+    },
     netEdges: (net) => edgeCounts.value[net] ?? null,
     variable: (chipId, symbol, size) => variableValues.value[`${chipId}|${symbol}|${size}`] ?? null,
     panelOpen: (panel) => settings.isOpen(panel),
@@ -231,6 +237,10 @@ export const useGuideStore = defineStore('guide', () => {
       }
       case 'selectChip':
         chips.selected = a.chip;
+        break;
+      case 'applyBoard':
+        // what Apply of the board editor does: the programs stay in the chips
+        void emu.boardGet().then((r) => r.board && emu.boardApply({ text: JSON.stringify(a.board), file: null, unsaved: true, programs: r.board.programs }));
         break;
       case 'openPanel':
         settings.setOpen(a.panel, true);

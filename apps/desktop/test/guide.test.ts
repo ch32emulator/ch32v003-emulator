@@ -224,6 +224,7 @@ function fake(over: Partial<{ chips: Record<string, ChipFacts>; running: boolean
     timeline: () => o.timeline,
     pinLevel: (p) => o.pins[p] ?? null,
     component: (id) => o.comps[id] ?? null,
+    componentsOn: (type, p) => Object.values(o.comps).filter((c) => c.type === type && c.net === p),
     netEdges: (n) => o.edges[n] ?? null,
     variable: (c, s, z) => o.vars[`${c}|${s}|${z}`] ?? null,
     panelOpen: (p) => o.open.includes(p),
@@ -300,6 +301,12 @@ describe('conditions', () => {
     expect(ev({ kind: 'variable', chip: 'c', symbol: 'g', size: 2, op: 'eq', value: 9 }, s)).toBe(false);
     expect(ev({ kind: 'buttonPressed', component: 'sw', pressed: true }, s)).toBe(true);
     expect(ev({ kind: 'buttonPressed', component: 'sw', pressed: false }, s)).toBe(false);
+    const led = fake({ comps: { d1: { id: 'd1', type: 'led', props: {}, net: 'c.PD6', level: 1, duty: 0.4 } } });
+    expect(ev({ kind: 'componentOn', type: 'led', pin: 'c.PD6' }, led)).toBe(true);
+    expect(ev({ kind: 'componentOn', type: 'led', pin: 'c.PD6', lit: true }, led)).toBe(true);
+    expect(ev({ kind: 'componentOn', type: 'led', pin: 'c.PD6', lit: false }, led)).toBe(false);
+    expect(ev({ kind: 'componentOn', type: 'led', pin: 'c.PD5' }, led)).toBe(false);
+    expect(ev({ kind: 'componentOn', type: 'button', pin: 'c.PD6' }, led)).toBe(false);
     expect(ev({ kind: 'panelOpen', panel: 'console' }, s)).toBe(true);
     expect(ev({ kind: 'panelOpen', panel: 'memory' }, s)).toBe(false);
     expect(ev({ kind: 'chipSelected', chip: 'B' }, s)).toBe(true);

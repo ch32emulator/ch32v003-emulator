@@ -48,7 +48,9 @@ export type Condition =
   | { readonly kind: 'register'; readonly chip: string; readonly reg: string; readonly op: CompareOp; readonly value: number }
   /** A variable of the firmware (an object symbol; `size` 1, 2 or 4 bytes, unsigned, little endian) compared with a number. */
   | { readonly kind: 'variable'; readonly chip: string; readonly symbol: string; readonly size?: 1 | 2 | 4; readonly op: CompareOp; readonly value: number }
-  /** A button component is held down / released. */
+  /** A component of the type is wired to the pin (also through a resistor); `lit`: an LED that lights / does not. Its name does not matter: the user draws it. */
+  | { readonly kind: 'componentOn'; readonly type: string; readonly pin: string; readonly lit?: boolean }
+  /** A button is held / released. */
   | { readonly kind: 'buttonPressed'; readonly component: string; readonly pressed: boolean }
   /** The panel (`registers`, `console`, …: the ids of the fold arrows) is open. */
   | { readonly kind: 'panelOpen'; readonly panel: string }
@@ -75,6 +77,8 @@ export type SolutionAction =
   /** Go to a point of the recording: `fraction` 0 = its start, 1 = its end (the slider). */
   | { readonly do: 'seek'; readonly fraction: number }
   | { readonly do: 'selectChip'; readonly chip: string }
+  /** The board the user draws in this step, with the programs that are in the chips (the board editor, M31). */
+  | { readonly do: 'applyBoard'; readonly board: BoardSpec }
   | { readonly do: 'openPanel'; readonly panel: string }
   | { readonly do: 'showNets'; readonly nets: readonly string[] };
 
@@ -100,6 +104,8 @@ export interface Lesson {
   readonly id: string;
   readonly title: string;
   readonly summary: string;
+  /** The lesson needs a window that only the application has (the board editor): the web does not offer it. */
+  readonly application: boolean;
   /** The board: the text of a `board.json`; a chip's `firmware` is a file name in `firmware/prebuilt` (the directory does not matter). */
   readonly board: BoardSpec;
   /** The same board as the text of a `board.json` (what `openBoard` carries). */
@@ -142,6 +148,11 @@ function oneOf<T extends string>(o: Obj, key: string, allowed: readonly T[], whe
   const v = o[key];
   if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) throw new LessonFormatError(`${where}: "${key}" must be one of ${allowed.join(', ')}`);
   return v as T;
+}
+function pinOf(o: Obj, where: string): string {
+  const pin = str(o, 'pin', where);
+  if (!/^[A-Za-z][A-Za-z0-9_-]*\.P[A-Z][0-9]+$/.test(pin)) throw new LessonFormatError(`${where}: "pin" must look like chip0.PD6`);
+  return pin;
 }
 function lineRef(v: unknown, where: string): LineRef {
   if (!isObj(v)) throw new LessonFormatError(`${where}: "line" must be {file, line}`);
@@ -216,8 +227,7 @@ export function parseCondition(raw: unknown, where: string): Condition {
       return { kind, net: str(raw, 'net', w), op: oneOf(raw, 'op', COMPARE_OPS, w), value: num(raw, 'value', w) };
     case 'pinLevel': {
       KNOWN(raw, ['kind', 'pin', 'level'], w);
-      const pin = str(raw, 'pin', w);
-      if (!/^[A-Za-z][A-Za-z0-9_-]*\.P[A-Z][0-9]+$/.test(pin)) throw new LessonFormatError(`${w}: "pin" must look like chip0.PD6`);
+      const pin = pinOf(raw, w);
       const level = num(raw, 'level', w);
       if (level !== 0 && level !== 1) throw new LessonFormatError(`${w}: "level" must be 0 or 1`);
       return { kind, pin, level };
@@ -231,6 +241,9 @@ export function parseCondition(raw: unknown, where: string): Condition {
       if (size !== undefined && size !== 1 && size !== 2 && size !== 4) throw new LessonFormatError(`${w}: "size" must be 1, 2 or 4`);
       return { kind, chip: str(raw, 'chip', w), symbol: str(raw, 'symbol', w), ...(size !== undefined ? { size } : {}), op: oneOf(raw, 'op', COMPARE_OPS, w), value: num(raw, 'value', w) };
     }
+    case 'componentOn':
+      KNOWN(raw, ['kind', 'type', 'pin', 'lit'], w);
+      return { kind, type: str(raw, 'type', w), pin: pinOf(raw, w), ...(raw['lit'] !== undefined ? { lit: bool(raw, 'lit', w) } : {}) };
     case 'buttonPressed':
       KNOWN(raw, ['kind', 'component', 'pressed'], w);
       return { kind, component: str(raw, 'component', w), pressed: bool(raw, 'pressed', w) };
@@ -278,6 +291,13 @@ function parseAction(raw: unknown, where: string): SolutionAction {
     case 'selectChip':
       KNOWN(raw, ['do', 'chip'], w);
       return { do: 'selectChip', chip: str(raw, 'chip', w) };
+    case 'applyBoard':
+      KNOWN(raw, ['do', 'board'], w);
+      try {
+        return { do: 'applyBoard', board: parseBoardJson(raw['board']) };
+      } catch (e) {
+        throw new LessonFormatError(`${w}: the board is wrong: ${e instanceof Error ? e.message : String(e)}`);
+      }
     case 'openPanel':
       KNOWN(raw, ['do', 'panel'], w);
       return { do: 'openPanel', panel: str(raw, 'panel', w) };
@@ -296,7 +316,7 @@ function parseAction(raw: unknown, where: string): SolutionAction {
 export function parseLesson(data: unknown): Lesson {
   const raw: unknown = typeof data === 'string' ? JSON.parse(data) : data;
   if (!isObj(raw)) throw new LessonFormatError('the root must be an object');
-  KNOWN(raw, ['formatVersion', 'id', 'title', 'summary', 'board', 'sources', 'speed', 'steps'], 'lesson');
+  KNOWN(raw, ['formatVersion', 'id', 'title', 'summary', 'application', 'board', 'sources', 'speed', 'steps'], 'lesson');
   if (raw['formatVersion'] !== LESSON_FORMAT_VERSION) throw new LessonFormatError(`unsupported formatVersion ${String(raw['formatVersion'])} (this version reads ${LESSON_FORMAT_VERSION})`);
   const id = str(raw, 'id', 'lesson');
   if (!ID.test(id)) throw new LessonFormatError(`"id" must be lower-case words and digits joined by - (got "${id}")`);
@@ -326,7 +346,7 @@ export function parseLesson(data: unknown): Lesson {
     if (!Array.isArray(sol) || sol.length === 0) throw new LessonFormatError(`${where}: "solution" must be a non-empty list of actions`);
     return { id: sid, title: str(s, 'title', where), text: str(s, 'text', where), anchor, done: parseCondition(s['done'], `${where}.done`), advance: s['advance'] === undefined ? 'auto' : oneOf(s, 'advance', ['auto', 'manual'], where), solution: sol.map((a, i) => parseAction(a, `${where}.solution[${i}]`)) };
   });
-  return { formatVersion: 1, id, title: str(raw, 'title', 'lesson'), summary: str(raw, 'summary', 'lesson'), board, boardText: JSON.stringify(raw['board']), sources: sourcesRaw as string[], speed, steps };
+  return { formatVersion: 1, id, title: str(raw, 'title', 'lesson'), summary: str(raw, 'summary', 'lesson'), application: raw['application'] !== undefined && bool(raw, 'application', 'lesson'), board, boardText: JSON.stringify(raw['board']), sources: sourcesRaw as string[], speed, steps };
 }
 
 /** The anchor name without the `@id` part. */

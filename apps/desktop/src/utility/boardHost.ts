@@ -117,7 +117,9 @@ export class BoardHost {
   private editorRequest(c: Extract<EmuCommand, { type: 'boardGet' | 'boardApply' | 'boardSave' }>): Partial<Extract<EmuEvent, { type: 'boardReply' }>> {
     if (c.type === 'boardGet') return { board: this.payload() };
     if (c.type === 'boardApply') {
+      const { mode, factor } = this.controller.driver.state;
       this.install(loadBoardPayload(c.board));
+      this.controller.driver.setSpeed(mode, factor); // the speed is a setting of the user, not of the board
       return {};
     }
     const board = payloadToSave(c.board);

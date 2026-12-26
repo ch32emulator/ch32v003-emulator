@@ -6,7 +6,7 @@ import { withBase } from 'vitepress';
 import { allLessons } from '@desktop/lessons/registry';
 import { boardIsMeasured } from '@desktop/shared/measured';
 
-const lessons = allLessons().filter((l) => boardIsMeasured(l.board));
+const lessons = allLessons().filter((l) => boardIsMeasured(l.board) && !l.application); // (a lesson with the board editor is only in the application)
 </script>
 
 <template>
