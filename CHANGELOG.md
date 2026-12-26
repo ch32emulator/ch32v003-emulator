@@ -2,6 +2,22 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+**Draw your own board.** The application has an editor for boards: **New board** and **Edit board…** in the top bar. The guide [Draw your own board](https://ch32emulator.github.io/ch32v003-emulator/guides/draw-a-board) leads you through it, and the lesson of the same name watches what you do.
+
+### New
+
+- The board editor in a window of its own: drag chips, LEDs, buttons, displays and devices from a list and join their pins with wires. The CH32V003 is offered in every package; when you change it, the wires stay at their pins.
+- Select by an area, copy and paste (also into another board), align, undo and redo.
+- The editor shows what would not work where it is: an open terminal, a missing pull-up, a voltage a pin does not take, two devices with one I2C address, an LED without a resistor, a short circuit of the supply.
+- Supply and ground symbols, resistors between any two nets, and LEDs and buttons with both terminals: an LED can go to the supply, too.
+- The example board `button-two-leds`.
+
+### Changed
+
+- **Save board…** and the editor write `board.json` in the format version 3. The application 1.1.0 and older do not read it. Boards in the versions 1 and 2 open as before.
+
 ## 1.1.0 (2026-12-24)
 
 **The emulator can be installed.** Node.js and pnpm are needed only for the source code.

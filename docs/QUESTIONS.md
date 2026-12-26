@@ -15,6 +15,22 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-045: Ruční ověření editoru desky (M31)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Editor je hotový (M28 až M31). Na Linuxu ho zkouší automaticky skutečné okno (kreslení, Apply, schránka, kroky zpět, uložení, zavření), na Windows zatím nic: neprošly tam ani testy.
+- **Jak spustit:** Ubuntu ve složce projektu `NO_SANDBOX=1 pnpm dev`. Windows potřebuje kód nebo balíček z GitHubu, tedy nahrání větve `f12-zadani` (na slovo zadavatele); nahrání zároveň spustí testy na obou systémech.
+- **Postup (na obou systémech):**
+  1. **Lekce:** *? Lessons → Draw your own board*, projít celou a kreslit myší. Okno editoru a hlavní okno mít vedle sebe.
+  2. **Od nuly:** *New board*, deska podle vlastní chuti, *Open ELF…*, *Apply to emulator*, *Run*.
+  3. **Skupina:** tažením vybrat tlačítko, rezistor a zem, Ctrl+C, Ctrl+V, zapojit na jiný pin, Ctrl+Z a Ctrl+Y.
+  4. **Pouzdro:** přepnout čip na SOP8. Editor vypíše, které vývody chybí; dráty na ostatních zůstanou.
+  5. **Soubor:** *Save as…*, zavřít aplikaci, *Open board…*, *Edit board…*: kresba je stejná. Zavřít editor s neuloženou změnou a zkusit všechna tři tlačítka.
+  6. **Chyby:** odpojit rezistor u LED, spojit zem s napájením. Seznam dole a trojúhelníky ukazují správné místo.
+  7. **Vzhled:** světlé i tmavé téma; ve Windows větší písmo (*Nastavení → Usnadnění → Velikost textu*) a měřítko 125 % nebo 150 %.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom sloučení do `main` a vydání nové verze.
+- **Blokuje:** tag `m31`.
+
 ### Q-044: Pravidla pro rezistor, napájení a dvouvývodové součástky (M28)
 - **Stav:** zodpovězená: zadavatel 2026-12-25 schválil pravidla i K1 (a) a K2 (a)
 - **Kontext:** `faze/F12-editor-desky.md`, M28. Emulátor nepočítá proudy: na síti je silný budič (výstup, spínač), slabý budič (pull-up, pull-down) nebo nic. Pravidla níže převádějí nakreslené součástky na tyto budiče **jednou při stavbě desky**. Výpočet sítí za běhu ani plánovač se nemění.

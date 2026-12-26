@@ -698,7 +698,7 @@ Cíl: **výsledek shodný s lockstepem** (6.7) bit po bitu, ale s rychlostí bl�
   - povolené EXTI nebo vstup periferie na plovoucí síti.
 - Výsledek jde do logu varování s ID `ERC-xxx` (11, deduplikace), u desky i v `apps/cli` (`--expect noerc`). V přísném režimu **přepětí** zastaví desku (poškození čipu); ostatní pravidla jsou varování i v přísném režimu.
 - Každé pravidlo má zdroj (kapitola datasheetu nebo RM) a test. Pravidla jsou jedna implementace pro UI i CLI (`board/erc.ts`), výsledek nezávisí na plánovači (vyhodnocuje se v klíčích událostí jako ostatní výstupy, 6.5).
-- M20 zavádí rámec a pravidla pouzder; M23 pravidla napětí, open-drain a plovoucích vstupů; M28 pravidla zapojení součástek (dělič napětí, tlačítko a LED, které nic nedělají, napájecí vývody; `board/wiring.ts`, Q-044). Zkrat napájení a přepólovaný čip jsou od M28 chyba: deska se nepostaví.
+- M20 zavádí rámec a pravidla pouzder; M23 pravidla napětí, open-drain a plovoucích vstupů; M28 pravidla zapojení součástek (dělič napětí, tlačítko a LED, které nic nedělají, napájecí vývody; `board/wiring.ts`, Q-044). Zkrat napájení a přepólovaný čip jsou od M28 chyba: deska se nepostaví. M31 přidává kontrolu kresby v editoru (`board/check.ts`): statická pravidla nad popisem desky a jen pro kresbu nezapojený vývod, stejnou adresu I2C a LED bez rezistoru.
 
 ---
 

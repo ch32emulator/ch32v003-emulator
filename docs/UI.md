@@ -60,6 +60,10 @@ Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovn
 - **Vkládá se** ke kurzoru, jinak vedle originálu, vždy na nejbližší místo, kde nic neleží.
 - **Kroky:** každá úprava je jeden krok s názvem (ukáže ho bublina tlačítek Undo a Redo), tažení i řada stisků šipek je jeden. Historie přežije Save i Apply; po otevření jiné desky začíná znovu. Při kreslení drátu bere Ctrl+Z zpět ohyby.
 
+**Nálezy (M31):** seznam dole a trojúhelníky u vývodů. Nálezy kresby počítá `checkDrawing` z jádra po každé úpravě, nálezy běžící desky (`ERC-…`, `A-016`) se přidají, jen dokud běží právě tahle kresba; totéž dvakrát se neukáže. Kliknutí v seznamu místo ukáže, uložení nic nebrání.
+
+**Návod a obrázky:** `apps/docs/guides/draw-a-board.md`, otevře ho i `?` v editoru. Obrázky dělá `pnpm --filter @ch32v003/desktop images` ze skutečného editoru (bez displeje pod `xvfb-run -a`); po změně vzhledu editoru je udělej znovu.
+
 **Vyzkoušení bez Electronu:** `?mock&editor=new`, `?mock&editor=edit&demo=oled`. **Zkouška okna:** třetí část `pnpm --filter @ch32v003/desktop smoke` (`main/smokeEditor.ts`) kreslí desku skutečným ukazatelem, spustí ji, zkouší oblast, schránku, nabídku a kroky a zavře okno se změnami; `EMU_SMOKE_SHOT=<soubor.png>` uloží obrázek okna, když zkouška selže.
 
 ## Vývoj bez Electronu

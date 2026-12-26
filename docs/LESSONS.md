@@ -17,6 +17,10 @@ ZADANI.md §12.1. Nový uživatel se naučí emulátor na připravených deskác
 
 `src/lessons/*` nemá závislost na Vue, DOM ani Node: web dokumentace (M18) je použije beze změny.
 
+## Lekce jen pro aplikaci (M31)
+
+Lekce s `"application": true` potřebuje okno, které web nemá (editor desky): aplikace ji nabízí, web ne (`guide.shownLessons`, `LessonList.vue`, `[id].paths.ts`). Lekce 7 *Draw your own board* tak učí kreslit desku. Průvodce zůstává v hlavním okně a pozná výsledek po **Apply to emulator** podmínkou `componentOn`; vzorové řešení je akce `applyBoard`.
+
 ## Jak aplikace otevře desku z dat
 
 Příkaz protokolu **`openBoard { board, firmware, sources }`** (`packages/core/src/protocol`): text `board.json`, obraz firmwaru pro každý čip (podle id čipu) a zdrojové soubory pro zdrojový pohled. Okno nepotřebuje souborový systém, proto totéž otevře desku v Electronu, v prohlížeči (mock) i na webu (M18). Stará se o to `BoardHost` (`utility/boardHost.ts`): vymění desku (`Board`, řidič, kontrolér), pošle událost **`boardReplaced`** (okna zapomenou všechno o staré desce) a hned celý stav nové desky; proces utility pak znovu spustí GDB servery.
@@ -67,6 +71,7 @@ Validace (`parseLesson`) odmítne neznámé pole, špatný druh podmínky a nepo
 | `pinLevel` | `pin: "chip0.PD6"`, `level` | úroveň pinu |
 | `register` | `chip`, `reg` (`a0`, `x10`, `pc`, …), `op`, `value` | hodnota registru |
 | `variable` | `chip`, `symbol`, `size?` 1\|2\|4, `op`, `value` | hodnota proměnné z ELF (čte se `readMemory`) |
+| `componentOn` | `type`, `pin`, `lit` | na síti pinu je součástka toho typu, i přes rezistor (`lit`: LED, která svítí); na jménu nezáleží, kreslí ji uživatel |
 | `buttonPressed` | `component`, `pressed` | tlačítko je drženo / puštěno |
 | `panelOpen` | `panel` | panel není sbalený (`id` ze šipky panelu) |
 | `chipSelected` | `chip` | panel ukazuje tento čip |
@@ -83,6 +88,7 @@ Validace (`parseLesson`) odmítne neznámé pole, špatný druh podmínky a nepo
 | `breakAtSymbol` | `chip`, `symbol` | breakpoint na funkci |
 | `seek` | `fraction` 0…1 | skok v záznamu (0 = začátek, 1 = konec; posuvník) |
 | `selectChip` | `chip` | panel ukáže tento čip |
+| `applyBoard` | `board` | deska, kterou uživatel v kroku kreslí v editoru, s programy, které v čipech jsou |
 | `openPanel` | `panel` | rozbalí panel |
 | `showNets` | `nets` | zapne sítě v logickém analyzátoru |
 

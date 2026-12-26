@@ -1,6 +1,6 @@
 # Fáze F12: Editor desky (M28–M31)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-25 včetně R1 až R4.** M28 (tag `m28`, pravidla Q-044 schválená 2026-12-25 s K1 (a) a K2 (a)), M29 (tag `m29`) a M30 jsou na větvi `f12-zadani`; tag `m30` a sloučení na slovo zadavatele. Podklady: `docs/NAVRH-PO-F10.md` (položka E) a rozhodnutí zadavatele níže.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-25 včetně R1 až R4.** M28 (tag `m28`, pravidla Q-044 schválená 2026-12-25 s K1 (a) a K2 (a)), M29 (tag `m29`), M30 (tag `m30`) a M31 jsou na větvi `f12-zadani`. Tag `m31` čeká na ruční ověření zadavatelem (Q-045), sloučení na jeho slovo. Podklady: `docs/NAVRH-PO-F10.md` (položka E) a rozhodnutí zadavatele níže.
 
 **Cíl fáze:** uživatel si v samostatném okně sestaví desku myší, propojí vývody dráty a hned na ní spustí svůj firmware, bez ruční úpravy JSON.
 
