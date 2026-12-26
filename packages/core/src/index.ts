@@ -69,6 +69,8 @@ export * from './board/profiles';
 export * from './board/boardConfig';
 export * from './board/layout';
 export * from './board/wiring';
+export { checkDrawing, refsOfWarning } from './board/check';
+export type { BoardFinding } from './board/check';
 export * from './components/component';
 export * from './components/catalog';
 export * from './components/parts';

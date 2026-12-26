@@ -266,6 +266,8 @@ export interface WarningInfo {
   readonly timeNs: number;
   readonly message: string;
   readonly count: number;
+  /** What it is about (`WarningRecord.subject`), when the rules of the board know it. */
+  readonly subject?: string;
 }
 
 export type EmuEvent =

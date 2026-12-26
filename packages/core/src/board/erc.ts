@@ -15,7 +15,7 @@ import { ConstantDriver } from '../nets/drivers';
 import { Drive } from '../nets/history';
 import type { Net, NetSet } from '../nets/netset';
 import { HaltReason } from '../cpu/cpu';
-import type { Pin, PortName } from '../chips';
+import type { PartDesc, Pin, PortName } from '../chips';
 import { pinName } from '../chips';
 
 export interface ErcRule {
@@ -37,6 +37,10 @@ export const ERC_RULES: readonly ErcRule[] = [
   { id: 'ERC-009', title: 'A net has resistors to the supply and to the ground: voltage dividers are not computed', ref: 'A-059 (a net is a logic level, the emulator computes no currents)' },
   { id: 'ERC-010', title: 'A button or an LED is wired so that it does nothing', ref: 'A-059, A-060 (what the emulator makes of buttons and LEDs)' },
   { id: 'ERC-011', title: 'A supply pin is not wired to its supply', ref: 'datasheet table 2-1 (VDD and VSS of the packages), A-059' },
+  // found only while a board is drawn (`checkDrawing`, M31): the board runs with them, but on a bench it would not work or would not last
+  { id: 'ERC-012', title: 'A terminal of a component is not wired', ref: 'the terminals of the components in the catalog (components/catalog.ts); an open input reads an undefined level (RM 7.2)' },
+  { id: 'ERC-013', title: 'Two devices on one I2C bus have the same address', ref: 'NXP UM10204 (I2C-bus specification), rev. 7, features of the bus: every device is addressed by a unique address' },
+  { id: 'ERC-014', title: 'An LED has no resistor', ref: 'CH32V003 datasheet table 3-1 (an I/O pin gives and takes at most 20 mA); nothing else limits the current of an LED' },
 ];
 
 /** Is this the id of a finding of the rule check? */
@@ -56,6 +60,76 @@ export interface ErcHooks {
   i2cLines(pins: readonly Pin[]): void;
   /** The receiver of a peripheral (`what`, e.g. the USART RX) listens to pin `i` of `port`. */
   inputEnabled(port: PortName, i: number, what: string): void;
+}
+
+// ------------------------------------------------ static rules: one implementation for the board and for the drawing (`checkDrawing`)
+
+/** A net as the static rules see it, whether it comes from a board that was built or from a description. */
+export interface StaticNet {
+  readonly name: string;
+  readonly pins: ReadonlyArray<{ readonly chipId: string; readonly name: string; readonly part: PartDesc; readonly vdd: number }>;
+  /** `volts`: the high level that the component drives, when it is known. */
+  readonly terminals: ReadonlyArray<{ readonly component: string; readonly terminal: string; readonly volts: number | undefined }>;
+  /** A pull-up resistor sits on it. */
+  readonly pullUp: boolean;
+}
+/** SCL or SDA of an I2C device or of the scripted master. */
+export interface I2cLine {
+  readonly component: string;
+  readonly terminal: string;
+  readonly net: StaticNet;
+}
+export interface StaticFinding {
+  readonly subject: string;
+  readonly id: string;
+  readonly message: string;
+  /** Pins and terminals (`owner.pin`) it is about. */
+  readonly refs: readonly string[];
+  readonly net: StaticNet;
+}
+
+export const isI2cLine = (terminal: string): boolean => terminal === 'scl' || terminal === 'sda';
+
+/** Highest voltage the input `name` takes (RM / datasheet: 5.5 V on a pin FT, else VDD + 0.3 V). */
+function inputLimit(part: PartDesc, vdd: number, name: string): number {
+  const e = part.chip.electrical;
+  return e.fiveVoltTolerant.includes(name) ? e.inputMax.fiveVoltTolerant : vdd + e.inputMax.othersAboveVdd;
+}
+
+const refsOf = (net: StaticNet): string[] => [...net.pins.map((p) => `${p.chipId}.${p.name}`), ...net.terminals.map((t) => `${t.component}.${t.terminal}`)];
+
+/** ERC-008: a net with the pins of chips whose supply voltages differ. */
+export function supplyFinding(net: StaticNet): StaticFinding | null {
+  const chips = net.pins.filter((p, k) => net.pins.findIndex((q) => q.chipId === p.chipId) === k);
+  if (chips.length < 2 || chips.every((c) => c.vdd === chips[0]!.vdd)) return null;
+  return { net, subject: `net ${net.name} supplies`, id: 'ERC-008', refs: net.pins.map((p) => `${p.chipId}.${p.name}`), message: `net "${net.name}" joins chips with different supply voltages (${chips.map((c) => `"${c.chipId}" ${c.vdd} V`).join(', ')}) without a level shifter: the higher chip drives levels the lower one may not take, the lower one may not reach the high threshold of the higher one` };
+}
+
+/** ERC-005 for a source of `volts` (`who`, a pin of the chip `source` or a component): the pins of the other chips on the net that do not take it. */
+export function overvoltageFindings(net: StaticNet, volts: number, who: () => string, source: string | null): StaticFinding[] {
+  return net.pins.flatMap((p) => {
+    if (p.chipId === source) return [];
+    const limit = inputLimit(p.part, p.vdd, p.name);
+    if (volts <= limit + 1e-9) return [];
+    return [{ net, subject: `net ${net.name} overvoltage`, id: 'ERC-005', refs: [`${p.chipId}.${p.name}`], message: `${who()} drives net "${net.name}" to ${volts} V, but ${p.name} of chip "${p.chipId}" (${p.part.name}, VDD ${p.vdd} V) takes at most ${Number(limit.toFixed(2))} V: the input is damaged on a real board` }];
+  });
+}
+
+/** The static rules over the whole wiring, in the order of the nets and of the components. */
+export function staticFindings(nets: readonly StaticNet[], lines: readonly I2cLine[]): StaticFinding[] {
+  const out: StaticFinding[] = [];
+  for (const net of nets) {
+    const s = supplyFinding(net);
+    if (s !== null) out.push(s);
+    for (const t of net.terminals) if (t.volts !== undefined) out.push(...overvoltageFindings(net, t.volts, () => `component "${t.component}" (${t.volts!} V)`, null));
+  }
+  const reported = new Set<StaticNet>();
+  for (const { component, terminal, net } of lines) {
+    if (net.pullUp || reported.has(net)) continue;
+    reported.add(net);
+    out.push({ net, subject: `net ${net.name}`, id: 'ERC-004', refs: refsOf(net), message: `${terminal.toUpperCase()} of "${component}" (net "${net.name}") has no pull-up: an open-drain line without one never goes high. Add a component "pullup" to the net` });
+  }
+  return out;
 }
 
 /** What is on a net: pins of the chips and terminals of the components. */
@@ -241,66 +315,64 @@ export class BoardErc {
     return net !== undefined && this.membersOf(net).pins.some((p) => p.chip !== chip);
   }
 
-  /** Highest voltage the input `name` of `chip` takes (RM / datasheet: 5.5 V on a pin FT, else VDD + 0.3 V). */
-  private limitOf(chip: Machine, name: string): number {
-    const e = chip.part.chip.electrical;
-    return e.fiveVoltTolerant.includes(name) ? e.inputMax.fiveVoltTolerant : chip.vdd + e.inputMax.othersAboveVdd;
-  }
+  private readonly described = new Map<Net, StaticNet>();
 
-  /** ERC-005 for a source of `volts` on `net`: the pins of the chips on it that do not take it (`source` is not one of them). */
-  private overvoltage(net: Net, volts: number, who: () => string, source: Machine | null, report: (message: string) => void): void {
-    for (const p of this.membersOf(net).pins) {
-      if (p.chip === source) continue;
-      const limit = this.limitOf(p.chip, p.name);
-      if (volts <= limit + 1e-9) continue;
-      report(`${who()} drives net "${net.name}" to ${volts} V, but ${p.name} of chip "${p.chip.config.chipId}" (${p.chip.part.name}, VDD ${p.chip.vdd} V) takes at most ${Number(limit.toFixed(2))} V: the input is damaged on a real board`);
-    }
+  /** The net for the static rules. The wiring is fixed, so it is made once (`drivesHigh` runs at every edge of a line between chips); the supply is read when it is asked for. */
+  private describe(net: Net): StaticNet {
+    let d = this.described.get(net);
+    if (d !== undefined) return d;
+    const m = this.membersOf(net);
+    d = {
+      name: net.name,
+      pins: m.pins.map((p) => ({
+        chipId: p.chip.config.chipId!,
+        name: p.name,
+        part: p.chip.part,
+        get vdd(): number {
+          return p.chip.vdd;
+        },
+      })),
+      terminals: m.terminals.map((t) => ({ component: t.component.id, terminal: t.terminal, volts: vddOf(t.component) ?? this.env.voltsOf(t.component, t.terminal) })),
+      pullUp: hasPullUp(net),
+    };
+    this.described.set(net, d);
+    return d;
   }
 
   /** ERC-005, dynamic: pin `name` of `chip` drives a high level. */
   drivesHigh(chip: Machine, name: string): void {
     const net = this.env.nets.assignedNet(chip.config.index, name);
     if (net === undefined) return;
-    this.overvoltage(net, chip.vdd, () => `${name} of chip "${chip.config.chipId}" (VDD ${chip.vdd} V)`, chip, (message) => {
-      chip.warnings.warnAbout(`net ${net.name} overvoltage`, 'ERC-005', message, chip.config.chipId, chip.cpu.pc);
+    for (const f of overvoltageFindings(this.describe(net), chip.vdd, () => `${name} of chip "${chip.config.chipId}" (VDD ${chip.vdd} V)`, chip.config.chipId!)) {
+      chip.warnings.warnAbout(f.subject, f.id, f.message, chip.config.chipId, chip.cpu.pc);
       if (chip.config.strict === true) chip.cpu.halt(HaltReason.FAULT); // strict mode stops the board: the chip would be damaged (§6.10)
-    });
+    }
   }
 
   /** The supply of `chip` changed (a board input): the nets between chips with different supplies and the outputs that drive a high level are looked at again. */
   vddChanged(chip: Machine): void {
     for (const [net, m] of this.build()) {
-      if (m.pins.some((p) => p.chip === chip)) this.checkSupplies(net, m);
+      const f = m.pins.some((p) => p.chip === chip) ? supplyFinding(this.describe(net)) : null;
+      if (f !== null) this.env.warn(f.subject, f.id, f.message);
     }
     for (const [port, pins] of chip.part.chip.ports) {
       for (const k of pins) if (chip.gpio[port].driverOf(k)?.state === Drive.HIGH) this.drivesHigh(chip, pinName([port, k]));
     }
   }
 
-  /** ERC-008: a net with the pins of chips whose supply voltages differ. */
-  private checkSupplies(net: Net, m: Members): void {
-    const chips = [...new Set(m.pins.map((p) => p.chip))];
-    if (chips.length < 2 || chips.every((c) => c.vdd === chips[0]!.vdd)) return;
-    this.env.warn(`net ${net.name} supplies`, 'ERC-008', `net "${net.name}" joins chips with different supply voltages (${chips.map((c) => `"${c.config.chipId}" ${c.vdd} V`).join(', ')}) without a level shifter: the higher chip drives levels the lower one may not take, the lower one may not reach the high threshold of the higher one`);
-  }
-
   /** Static rules: the wiring as it is in the configuration. Call once, when chips and components are on their nets. */
   checkBoard(): void {
-    for (const [net, m] of this.build()) {
-      this.checkSupplies(net, m);
-      for (const t of m.terminals) {
-        const v = vddOf(t.component) ?? this.env.voltsOf(t.component, t.terminal);
-        if (v !== undefined) this.overvoltage(net, v, () => `component "${t.component.id}" (${v} V)`, null, (message) => this.env.warn(`net ${net.name} overvoltage`, 'ERC-005', message));
-      }
-    }
-    for (const c of this.env.components) {
-      for (const t of c.terminals) {
-        if (t !== 'scl' && t !== 'sda') continue; // the terminals of the I2C devices and of the scripted master
-        const net = this.env.netOf(c, t);
-        if (hasPullUp(net) || this.reported.has(net)) continue;
-        this.reported.add(net);
-        this.env.warn(`net ${net.name}`, 'ERC-004', `${t.toUpperCase()} of "${c.id}" (net "${net.name}") has no pull-up: an open-drain line without one never goes high. Add a component "pullup" to the net`);
-      }
+    const live = new Map<StaticNet, Net>();
+    const of = (net: Net): StaticNet => {
+      const d = this.describe(net);
+      live.set(d, net);
+      return d;
+    };
+    const nets = [...this.build().keys()].map(of);
+    const lines = this.env.components.flatMap((c) => c.terminals.filter(isI2cLine).map((terminal): I2cLine => ({ component: c.id, terminal, net: of(this.env.netOf(c, terminal)) })));
+    for (const f of staticFindings(nets, lines)) {
+      if (f.id === 'ERC-004') this.reported.add(live.get(f.net)!); // (the rule of the running chip does not say it again)
+      this.env.warn(f.subject, f.id, f.message);
     }
   }
 
