@@ -13,10 +13,10 @@
 - Nejasnost → otázka do `docs/QUESTIONS.md` (ID, kontext, možnosti, doporučení) a zastav jen dotčenou část. Nehádej.
 - Postupuj po milnících, nepředbíhej. Milník uzavři splněním akceptačních kritérií a tagem `mN`.
 - Git: malé commity v angličtině (Conventional Commits). Žádný `push`, žádné PR, žádné přepisování historie bez pokynu zadavatele.
-- Co spustit před commitem (rozhodnutí zadavatele 2026-12-14):
+- Co spustit před commitem (rozhodnutí zadavatele 2026-12-14, upraveno 2026-12-26):
   - jen dokumentace (`docs/`, `*.md` mimo web nápovědy `apps/docs`): nic;
   - během práce: testy dotčené oblasti;
-  - commit, který mění kód: `pnpm lint`, `pnpm typecheck` a testy balíčku `core` (`pnpm --filter @ch32v003/core test`), při změně jiného balíčku nebo aplikace i jeho testy;
+  - commit, který mění kód: `pnpm lint`, `pnpm typecheck` a testy jen těch oblastí, kterých se změna týká: změněný balíček nebo aplikace a ti, kdo změněný kód používají. Testy `core` (desítky minut) jen při zásahu do `packages/core`;
   - sloučení do hlavní větve a přenos na sdílení: všechno (`pnpm test`, `pnpm lint`, `pnpm typecheck`).
 
 ## Tvrdá pravidla kódu

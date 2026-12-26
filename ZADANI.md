@@ -23,7 +23,7 @@
 4. **Při nejasnostech se ptej.** Neodhaduj, jak věci fungují.
    - **Autonomní režim (bez obsluhy):** otázku zapiš do `docs/QUESTIONS.md` (ID `Q-001`…, kontext, možnosti, tvé doporučení). Práci na části, která na odpovědi závisí, zastav. Pokračuj jen na částech, které na ní nezávisí a nepředbíhají milník. Nerozhoduj za zadavatele.
 5. **Git: agent smí commitovat.** Pravidla:
-   - Commituj průběžně, po každém uceleném kroku, který prochází testy (`pnpm test`, lint, typecheck). Nikdy necommituj rozbitý stav.
+   - Commituj průběžně, po každém uceleném kroku, který prochází lintem, typecheckem a testy oblastí, kterých se změna týká (před sloučením do `main` všemi, `pnpm test`). Nikdy necommituj rozbitý stav.
    - Commity malé a popisné, zprávy v angličtině ve formátu Conventional Commits (`feat(core): …`, `fix(gdb): …`, `test(cpu): …`, `docs: …`, `chore: …`).
    - Uzavření milníku označ tagem `m0`, `m1`, … na commitu, kterým milník splnil akceptační kritéria.
    - Necommituj build výstupy, `node_modules` ani lokální konfiguraci (`.gitignore` založ v M0). Výjimka: předpřeložené testovací `.elf` ve `firmware/` (sekce 13).

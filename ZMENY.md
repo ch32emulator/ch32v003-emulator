@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Testy před commitem (2026-12-26, verze zadání zůstává 3.0)
+
+Zadavatel rozhodl: před commitem se testují jen oblasti, kterých se změna týká, k tomu lint a kontrola typů. Před sloučením do `main` se kontroluje všechno. Změněno: ZADANI.md §0, `CLAUDE.md`.
+
 ## Fáze F12: editor desky (2026-12-25, verze zadání zůstává 3.0)
 
 Zadavatel chce sestavovat desku myší v samostatném okně. Přibyla fáze F12 (`faze/F12-editor-desky.md`, §14), schválená 2026-12-25 včetně R1 až R4. Sdílení desky odkazem (položka D v `docs/NAVRH-PO-F10.md`) zadavatel odložil, desky se sdílejí jako soubory.
