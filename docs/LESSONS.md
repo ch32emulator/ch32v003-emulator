@@ -107,7 +107,8 @@ Prvky UI, na které lekce odkazují, mají **stálou kotvu** (ZADANI.md §1.2 bo
 | `chip-tab` (`@chipId`) | blok čipu v panelu desky |
 | `chip-part` (`@chipId`) | díl a pouzdro v bloku čipu |
 | `part-select` | seznam dílů v panelu čipu (M23) |
-| `component` (`@componentId`) | součástka (LED, tlačítko, …) |
+| `component` (`@componentId`) | součástka (LED, tlačítko, …); v lekci vždy s ID |
+| `push-button` (`@componentId`) | samotné tlačítko; bez ID první na desce, pro lekci, kde si desku kreslí uživatel (jméno součástky není předem známé) |
 | `chip-panel`, `chip-state` | panel čipu, štítek stavu |
 | `step-back`, `step`, `step-over`, `step-out`, `halt`, `continue`, `reset-chip` | tlačítka čipu |
 | `console`, `console-input` | konzole a její vstup |

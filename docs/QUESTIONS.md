@@ -27,6 +27,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   5. **Soubor:** *Save as…*, zavřít aplikaci, *Open board…*, *Edit board…*: kresba je stejná. Zavřít editor s neuloženou změnou a zkusit všechna tři tlačítka.
   6. **Chyby:** odpojit rezistor u LED, spojit zem s napájením. Seznam dole a trojúhelníky ukazují správné místo.
   7. **Vzhled:** světlé i tmavé téma; ve Windows větší písmo (*Nastavení → Usnadnění → Velikost textu*) a měřítko 125 % nebo 150 %.
+- **Nálezy zadavatele (Ubuntu, 2026-12-26), opravené:** (1) krok lekce *Press your button* zvýraznil rezistor místo tlačítka; (2) deska s generátorem 1 kHz na PD3 (1000 řádků konzole za sekundu) po 15 s zadusila okno: historie konzole se po naplnění mazala po jednom znaku.
 - **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
 - **Doporučení:** (a), pokud vše sedí; potom sloučení do `main` a vydání nové verze.
 - **Blokuje:** tag `m31`.

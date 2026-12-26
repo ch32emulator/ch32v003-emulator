@@ -323,7 +323,7 @@
       "id": "press",
       "title": "Press your button",
       "text": "Press the button in the **Board** panel. The LED you have drawn lights up.\n\nDoes it stay dark? Look at the list under the drawing in the editor: an LED the wrong way round or a missing wire is named there.\n\nKeep the board with **Save** in the editor. **Open board…** opens the file again, with the drawing.",
-      "anchor": "component",
+      "anchor": "push-button",
       "done": {
         "kind": "componentOn",
         "type": "led",

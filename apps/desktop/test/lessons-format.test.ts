@@ -44,6 +44,11 @@ describe('the anchors of the lessons', () => {
       }
     });
 
+    it(`${lesson.id}: an anchor that every component has names one of them`, () => {
+      // without an id the first component of the board would be lit, whatever the step is about
+      for (const step of lesson.steps) if (anchorName(step.anchor) === 'component') expect(anchorId(step.anchor), `${lesson.id}/${step.id}`).not.toBeNull();
+    });
+
     it(`${lesson.id}: the id of an anchor names a chip, a component or a source line of this lesson`, () => {
       for (const step of lesson.steps) {
         const id = anchorId(step.anchor);
