@@ -2,13 +2,19 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M29: okno editoru (2026-12-25, větev `f12-zadani`)
+## M30: výběr, schránka a kroky zpět (2026-12-26, větev `f12-zadani`)
+
+- **Kde co je:** [UI.md](UI.md) „Editor desky“, oddíl M30. Logika `src/editor/groups.ts` a `clipboard.ts`, klávesy a schránka v `EditorWindow.vue`, nabídka `EditorMenu.vue`.
+- **Past, Ctrl+C a Ctrl+V:** nechodí jako klávesy, ale jako události `copy`, `cut` a `paste`; tak fungují i z nabídky *Edit* aplikace. Nabídka pravého tlačítka čte schránku přes `navigator.clipboard`.
+- **Past, výběr drátů:** drát se pozná jen podle pořadí, proto se po úpravě, která mění jejich počet, výběr drátů zruší.
+- **Past, prázdný čip v testech:** čip bez programu se emuluje pomalu (samé výjimky), test s během mu má dát `blink.elf`.
+
+## M29: okno editoru (2026-12-25, větev `f12-zadani`, tag `m29`)
 
 - **Kde co je a proč vlastní SVG místo Vue Flow:** [UI.md](UI.md) „Editor desky (M29)“.
 - **Past, protokol:** odpověď editoru (`boardReply`) přijde až po `boardReplaced`. Jestli běží deska z editoru, se pozná podle počítadla `emu.boardGeneration`, ne podle pořadí sledovačů ve Vue.
 - **Past, zavírání:** stránka editoru se se změnami brání znovunačtení (`beforeunload`), proto ji hlavní proces po odpovědi uživatele pouští přes `will-prevent-unload`. Při ukončení aplikace jde dotaz na změny **před** ukončením utility procesu, jinak by nebylo čím uložit.
 - **Past, vedení drátů:** tvar drátu bez ohybů závisí na okolí (jiné dráty a součástky). Kdo ho potřebuje pevný (uzel na drátu), musí si body uložit, jak to dělá `branch` v `edits.ts`.
-- **Kroky zpět** jsou hotové v `history.ts` a ve `stores/editor.ts` (`back`, `forth`), okno je zatím nenabízí: to je M30, spolu s výběrem oblastí a schránkou.
 - **Nálezy při kreslení** (`resolveWiring` s `refs`) jsou M31. Do té doby je uživatel vidí po **Apply** v panelu Warnings, zkrat napájení jako chybu dole v editoru.
 
 ## M28: napájení, rezistor, katalog součástek (2026-12-25, větev `f12-zadani`, tag `m28`)

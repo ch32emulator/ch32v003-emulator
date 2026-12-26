@@ -41,7 +41,7 @@ Zadání: [../faze/F12-editor-desky.md](../faze/F12-editor-desky.md). Tlačítka
 Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovny by se musel držet shodný s dokumentem editoru, na kterém stojí kroky zpět. Žádná závislost nepřibyla.
 
 **Kde co je**
-- `src/editor/` je logika bez okna, Electronu a Node.js (R4), celá testovaná v `test/editor-logic.test.ts`: `document.ts` (neměnný dokument, sítě z drátů `withNets`), `edits.ts` (úpravy, každá vrací nový dokument), `history.ts` (kroky), `layout.ts` (otevření desky, samočinné rozmístění), `geometry.ts` (tvary a vedení drátů), `hit.ts` (co je pod ukazatelem), `values.ts` (pole vlastností).
+- `src/editor/` je logika bez okna, Electronu a Node.js (R4), celá testovaná v `test/editor-logic.test.ts`: `document.ts` (neměnný dokument, sítě z drátů `withNets`), `edits.ts` (úpravy, každá vrací nový dokument), `history.ts` (kroky), `layout.ts` (otevření desky, samočinné rozmístění), `geometry.ts` (tvary a vedení drátů), `hit.ts` (co je pod ukazatelem), `groups.ts` (skupiny), `clipboard.ts` (kopírování), `values.ts` (pole vlastností).
 - `renderer/src/stores/editor.ts` je stav okna a řeč s hostitelem, `renderer/src/components/editor/` komponenty, `main/editorWindow.ts` okno a dotaz na neuložené změny, `shared/editorText.ts` všechny texty.
 - Protokol: `boardGet`, `boardApply`, `boardSave`, odpověď `boardReply` se stejným `reqId`.
 
@@ -52,9 +52,15 @@ Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovn
 - **Neuloženo** se měří proti souboru, ne proti emulátoru: Apply desku neuloží. Hostitel si to pamatuje (`unsaved`), takže to ví i znovu otevřený editor.
 - Nový čip ani součástka nepotřebují změnu editoru: čip se kreslí z popisu (`packages`, `sides`), součástka z katalogu. Vlastní značku mají jen `gnd`, `vdd`, `resistor`, `button`, `led`, `pullup` a `pulldown` (`SYMBOLS` v `geometry.ts`), ostatní jsou obdélník s vývody.
 
-**Ovládání:** kliknutí na vývod začne drát, kliknutí do prázdna ho ohne, kliknutí na vývod nebo drát ho ukončí (jde i tažením), Esc ruší. Kolečko zvětšuje, prostřední tlačítko nebo mezerník s tažením posouvá. R natočí, Delete smaže. Výběr oblastí, schránka a Ctrl+Z jsou M30.
+**Ovládání:** kliknutí na vývod začne drát, kliknutí do prázdna ho ohne, kliknutí na vývod nebo drát ho ukončí (jde i tažením), Esc ruší. Kolečko zvětšuje, prostřední tlačítko nebo mezerník s tažením posouvá. R natočí, Delete smaže. Všechny klávesy vypíše `?`.
 
-**Vyzkoušení bez Electronu:** `?mock&editor=new`, `?mock&editor=edit&demo=oled`. **Zkouška okna:** třetí část `pnpm --filter @ch32v003/desktop smoke` (`main/smokeEditor.ts`) kreslí desku skutečným ukazatelem, spustí ji a zavře okno se změnami; `EMU_SMOKE_SHOT=<soubor.png>` uloží obrázek okna, když zkouška selže.
+**Výběr, schránka a kroky zpět (M30)**
+- **Výběr** jsou součástky podle jména a dráty podle pořadí (`groups.ts`). Tažení z prázdného místa vybere, co je celé uvnitř (R3); Shift nebo Ctrl přidává a ubírá. Přesun, natočení a zarovnání berou s sebou dráty mezi vybranými součástkami i jejich uzly; dráty ven se jen natáhnou.
+- **Schránka** (`clipboard.ts`) je systémová a nese text JSON se značkou, deskou a programy čipů. Vložení ho zkontroluje stejně jako soubor desky, cizí nebo poškozený text neudělá nic. **Cesta k programu v textu není** (nemá co odcházet z počítače); při vložení v témže okně si ji editor pamatuje sám. Kopírují se jen dráty mezi vybranými součástkami, vlastní jméno sítě dostane další volné číslo (`BTN` → `BTN2`) a čip nový port GDB i UID.
+- **Vkládá se** ke kurzoru, jinak vedle originálu, vždy na nejbližší místo, kde nic neleží.
+- **Kroky:** každá úprava je jeden krok s názvem (ukáže ho bublina tlačítek Undo a Redo), tažení i řada stisků šipek je jeden. Historie přežije Save i Apply; po otevření jiné desky začíná znovu. Při kreslení drátu bere Ctrl+Z zpět ohyby.
+
+**Vyzkoušení bez Electronu:** `?mock&editor=new`, `?mock&editor=edit&demo=oled`. **Zkouška okna:** třetí část `pnpm --filter @ch32v003/desktop smoke` (`main/smokeEditor.ts`) kreslí desku skutečným ukazatelem, spustí ji, zkouší oblast, schránku, nabídku a kroky a zavře okno se změnami; `EMU_SMOKE_SHOT=<soubor.png>` uloží obrázek okna, když zkouška selže.
 
 ## Vývoj bez Electronu
 
