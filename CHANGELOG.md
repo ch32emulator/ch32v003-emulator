@@ -18,6 +18,10 @@ Versions follow [semantic versioning](https://semver.org).
 
 - **Save board…** and the editor write `board.json` in the format version 3. The application 1.1.0 and older do not read it. Boards in the versions 1 and 2 open as before.
 
+### Fixed
+
+- A firmware that prints a lot (about 400 000 characters, 15 seconds at 1000 lines per second) no longer freezes the window.
+
 ## 1.1.0 (2026-12-24)
 
 **The emulator can be installed.** Node.js and pnpm are needed only for the source code.

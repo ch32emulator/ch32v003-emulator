@@ -24,6 +24,8 @@ export interface ChipView {
 const CONSOLE_LIMIT = 100_000;
 /** Console history kept per chip so that the console can be shown as of an earlier board time (characters). */
 const LOG_LIMIT = 400_000;
+/** The history may grow over the limit by this much before its oldest part is dropped at once (characters). */
+const LOG_SLACK = 40_000;
 /** Console text is put into the views at most this often (ms). */
 const CONSOLE_FLUSH_MS = 100;
 
@@ -58,7 +60,7 @@ export const useChipsStore = defineStore('chips', () => {
   }
 
   /**
-   * All console output received per chip with its board time (oldest first, up to `LOG_LIMIT` characters). The console shows the output of the
+   * All console output received per chip with its board time (oldest first, about `LOG_LIMIT` characters). The console shows the output of the
    * time the board stands at: after a step back or a jump on the time axis the later output is hidden, and it is back when the board goes on (M15).
    */
   const logs = new Map<string, Array<{ t: number; text: string }>>();
@@ -85,7 +87,12 @@ export const useChipsStore = defineStore('chips', () => {
     }
     log.push({ t, text });
     chars += text.length;
-    while (chars > LOG_LIMIT && log.length > 1) chars -= log.shift()!.text.length;
+    if (chars > LOG_LIMIT + LOG_SLACK) {
+      // the debug printf delivers single characters: hundreds of thousands of pieces, and `shift()` of such a list moves all of them
+      let k = 0;
+      while (chars > LOG_LIMIT && k < log.length - 1) chars -= log[k++]!.text.length;
+      log.splice(0, k);
+    }
     logChars.set(chipId, chars);
     if (!rebuild.has(chipId) && t < displayLimit) pending.set(chipId, (pending.get(chipId) ?? '') + text);
   }

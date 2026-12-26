@@ -63,6 +63,30 @@ describe('chips store', () => {
     expect(c.endsWith('\n')).toBe(true);
   });
 
+  it('a long history made of single characters does not get slower once it is full (the debug printf; it froze the window after 15 s)', () => {
+    const s = useChipsStore();
+    s.onEvent(state({}));
+    // 1000 lines per second of the board, one piece per character, in messages of 1000 pieces: more than twice the history (400 000 characters)
+    const line = new TextEncoder().encode('button pressed 1234 times\n');
+    const total = 900_000;
+    const t0 = performance.now();
+    for (let from = 0; from < total; from += 1000) {
+      const bytes = Uint8Array.from({ length: 1000 }, (_, k) => line[(from + k) % line.length]!);
+      s.onEvent({ type: 'console', chipId: 'chip0', timeNs: from, bytes, parts: Array.from(bytes, (_, k) => [from + k, 1] as const) });
+    }
+    // about 0.3 s; dropping the oldest pieces one by one took minutes
+    expect(performance.now() - t0).toBeLessThan(10_000);
+    s.flushConsole();
+    expect(s.current!.console).toContain('button pressed 1234 times\n');
+    // the history still reaches 400 000 characters back, and what is older is gone
+    s.setBoardView(total - 390_000, true);
+    s.flushConsole();
+    expect(s.current!.console.length).toBeGreaterThan(5000);
+    s.setBoardView(total - 450_000, true);
+    s.flushConsole();
+    expect(s.current!.console).toBe('');
+  });
+
   it('console output is decoded as UTF-8 even when a character is split between chunks', () => {
     const s = useChipsStore();
     const euro = new TextEncoder().encode('€');
