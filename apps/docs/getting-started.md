@@ -72,7 +72,7 @@ pnpm dev
 
 The application opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** in the panel of the chip and press **Run**. The menu next to the name of the chip chooses another part.
 
-Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)). In the application you can draw them: **Edit board…** opens the board that is open now in a window of its own, **New board** starts with one chip. Drag parts from the list, click a pin and then another one to join them, and press **Apply to emulator**. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
+Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)). In the application you draw them with the mouse: **New board** opens the board editor with one chip, **Edit board…** with the board that is open now. The guide [Draw your own board](/guides/draw-a-board) leads you through it. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
 
 ## Learn it by doing
 
@@ -83,6 +83,8 @@ Press **? Lessons** at the top of the window. The five lessons teach the emulato
 3. [A button, an interrupt and the logic analyzer](/lessons/03-button-exti-analyzer): press a button wired to a pin and watch the signals.
 4. [Two chips on one board](/lessons/04-two-chips): a breakpoint on one chip stops the whole board.
 5. [Going back in time](/lessons/05-going-back-in-time): step back, continue back, drag the time slider.
+
+The application has one more, **Draw your own board**, with the [board editor](/guides/draw-a-board).
 
 The same lessons are on this site, next to a live emulator: see [all lessons](/lessons/). (A sixth lesson, with a chip that has not been measured, is on the page [Experimental: other chips](/concepts/experimental-chips).) The **Examples** tab of the Lessons panel opens ready-made boards (an OLED display, a button with a pull-up, two chips on a UART, …).
 

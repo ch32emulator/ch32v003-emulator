@@ -8,4 +8,6 @@ Five lessons teach the emulator on ready-made boards. Each opens the full emulat
 
 <LessonList />
 
+The application has one more, *Draw your own board*: it uses the board editor, which is not on this site. The guide [Draw your own board](/guides/draw-a-board) shows the same step by step.
+
 Lessons are data: see the [lesson format](/reference/lesson-format). A sixth lesson, *A mixed board*, uses a chip that has not been measured on a real chip; it is on the page [Experimental: other chips](/concepts/experimental-chips).

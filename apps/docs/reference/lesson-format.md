@@ -9,6 +9,7 @@ A lesson is data: a JSON file `apps/desktop/lessons/<id>/lesson.json`. The appli
   "title": "2. Breakpoints, stepping and registers",
   "summary": "one line for the list",
   "speed": "realtime",                        // or "max": the speed of the board in the lesson
+  "application": false,                       // true: only in the application (it needs the board editor)
   "sources": ["debug_target/debug_target.c"], // source files for the source view (paths below firmware/)
   "board": { "formatVersion": 1, /* a board.json; the firmware of a chip is just a file name */ },
   "steps": [
@@ -47,6 +48,7 @@ On this site there are no anchors (there is no application to highlight): a step
 | `pinLevel` | `pin` (`chip0.PD6`), `level` | the level of a pin |
 | `register` | `chip`, `reg`, `op`, `value` | a register (`a0`, `x10`, `pc`, …) compared with a number |
 | `variable` | `chip`, `symbol`, `size`, `op`, `value` | a variable of the firmware compared with a number |
+| `componentOn` | `type`, `pin`, `lit` | a component of the type is wired to the pin, also through a resistor (`lit`: an LED that lights) |
 | `buttonPressed` | `component`, `pressed` | a button is held / released |
 | `panelOpen` | `panel` | a panel of the window is not folded |
 | `chipSelected` | `chip` | the panel shows this chip |
@@ -63,6 +65,7 @@ On this site there are no anchors (there is no application to highlight): a step
 | `breakAtSymbol` | `chip`, `symbol` | a breakpoint on a function |
 | `seek` | `fraction` | go to a point of the recording (0 start, 1 end) |
 | `selectChip` | `chip` | show the panel of the chip |
+| `applyBoard` | `board` | the board the user draws in this step (the board editor), with the programs that are in the chips |
 | `openPanel` | `panel` | unfold a panel |
 | `showNets` | `nets` | show nets in the logic analyzer |
 

@@ -43,7 +43,7 @@ describe('the pages of the site', () => {
     for (const n of [
       'getting-started.md',
       'concepts/board-and-nets.md', 'concepts/board-time-and-cuts.md', 'concepts/checkpoints-and-reverse-debugging.md', 'concepts/profiles-and-seeds.md', 'concepts/timing-models.md',
-      'guides/vscode.md', 'guides/platformio.md', 'guides/emu-run-and-sweep.md', 'guides/measuring-a-chip.md',
+      'guides/draw-a-board.md', 'guides/vscode.md', 'guides/platformio.md', 'guides/emu-run-and-sweep.md', 'guides/measuring-a-chip.md',
       'reference/board-json.md', 'reference/cli.md', 'reference/monitor-commands.md', 'reference/lesson-format.md', 'reference/panels.md', 'reference/chip-vs-documentation.md',
       'lessons/index.md', 'lessons/[id].md',
     ]) expect(names, n).toContain(n);
@@ -52,7 +52,9 @@ describe('the pages of the site', () => {
   it('every lesson of the application has a page (the paths of the dynamic route are the lessons)', async () => {
     const mod = (await import(pathToFileURL(path.join(docs, 'lessons/[id].paths.ts')).href)) as { default: { paths(): Array<{ params: { id: string; title: string } }> } };
     const paths = mod.default.paths();
-    expect(paths.map((p) => p.params.id).sort()).toEqual([...lessonIds].sort());
+    const inApplication = lessonIds.filter((id) => (JSON.parse(readFileSync(path.join(repo, 'apps/desktop/lessons', id, 'lesson.json'), 'utf8')) as { application?: boolean }).application === true);
+    expect(inApplication).toEqual(['07-draw-a-board']);
+    expect(paths.map((p) => p.params.id).sort()).toEqual(lessonIds.filter((id) => !inApplication.includes(id)).sort());
     for (const p of paths) expect(p.params.title.length).toBeGreaterThan(3);
   });
 

@@ -4,7 +4,7 @@ The **?** button in the corner of a panel of the application opens its section o
 
 ## Top bar {#toolbar}
 
-The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RAM survives) and **Cold start** (a power cycle: RAM and registers get the start-up pattern), the speed menu (*real time* or *max speed*), **Open board…** (opens a [`board.json`](/reference/board-json)), **Save board…** (writes one, with the parts chosen and the firmware of the chips), **Edit board…** and **New board** (in the application: draw the board with the mouse in a window of its own), the *profile* and *seed* of the board (see [Profiles and seeds](/concepts/profiles-and-seeds)), and the *scheduler* (see [Board time and cuts](/concepts/board-time-and-cuts)).
+The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RAM survives) and **Cold start** (a power cycle: RAM and registers get the start-up pattern), the speed menu (*real time* or *max speed*), **Open board…** (opens a [`board.json`](/reference/board-json)), **Save board…** (writes one, with the parts chosen and the firmware of the chips), **Edit board…** and **New board** (in the application: [draw the board](/guides/draw-a-board) with the mouse in a window of its own), the *profile* and *seed* of the board (see [Profiles and seeds](/concepts/profiles-and-seeds)), and the *scheduler* (see [Board time and cuts](/concepts/board-time-and-cuts)).
 
 **Save board…** in the application asks where to save and names the firmware by paths relative to the file you chose. Firmware that has no file of its own (an example, a lesson) is written into a folder `<name>.firmware` beside it. On this site the button downloads the board file only, with the file names of the firmware.
 
