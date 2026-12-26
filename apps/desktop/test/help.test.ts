@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { docsFileFor, isDocsUrl, sanitizeDocsPage } from '../src/main/docsPath';
-import { HELP_PAGES } from '../src/renderer/src/lib/help';
+import { EDITOR_GUIDE, HELP_PAGES } from '../src/renderer/src/lib/help';
 import { repoRoot } from './lessonHarness';
 
 const docs = path.join(repoRoot, 'apps/docs');
@@ -35,7 +35,7 @@ describe('the ? of a panel leads to an existing page of the documentation', () =
     for (const id of Object.keys(HELP_PAGES)) expect(panelIds, `help for ${id}`).toContain(id);
   });
 
-  for (const [id, page] of Object.entries(HELP_PAGES)) {
+  for (const [id, page] of Object.entries({ ...HELP_PAGES, 'the editor': EDITOR_GUIDE })) {
     it(`${id} → ${page}`, () => {
       expect(sanitizeDocsPage(page)).toBe(page);
       const [p, fragment] = page.split('#') as [string, string | undefined];

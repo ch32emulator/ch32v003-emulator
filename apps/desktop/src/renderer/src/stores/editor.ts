@@ -1,11 +1,11 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
-import { parseBoardJson } from '@ch32v003/core';
-import type { BoardPayload } from '@ch32v003/core';
+import { checkDrawing, parseBoardJson, refsOfWarning } from '@ch32v003/core';
+import type { BoardFinding, BoardPayload } from '@ch32v003/core';
 import { editorText as T } from '../../../shared/editorText';
 import { EditError, addPart, addWire, joinedWith, partChange, renameBoard, renameNet, renamePart, setParam, setPart, setProgram } from '../../../editor/edits';
 import type { PartChange, WireTarget } from '../../../editor/edits';
-import { lostNames, toText } from '../../../editor/document';
+import { keyOf, lostNames, toSpec, toText } from '../../../editor/document';
 import type { EditorDoc } from '../../../editor/document';
 import { cutOut, paste, readClip, writeClip } from '../../../editor/clipboard';
 import { NOTHING_SELECTED, alignGroup, everything, moveGroup, removeGroup, rotateGroup, spreadGroup } from '../../../editor/groups';
@@ -17,6 +17,7 @@ import { newBoard, openBoard } from '../../../editor/layout';
 import type { Point } from '../../../editor/geometry';
 import { saveTextFile } from '../lib/download';
 import { inApplication } from '../lib/host';
+import { useChipsStore } from './chips';
 import { useEmuStore } from './emu';
 
 /** The program of a chip; the document names it, so that a step back also takes back a chosen program. */
@@ -24,6 +25,11 @@ export interface ProgramImage {
   readonly name: string;
   readonly path: string | null;
   readonly bytes: Uint8Array | null;
+}
+/** Something the user should look at: found in the drawing, or said by the board while it runs. */
+export interface Problem extends BoardFinding {
+  readonly key: string;
+  readonly running: boolean;
 }
 export type EditorMode = 'edit' | 'new';
 /** What a part of the list makes: a chip of a part, or a component of a type. */
@@ -72,6 +78,28 @@ export const useEditorStore = defineStore('editor', () => {
   const selectPart = (id: string): void => void (selection.value = { parts: [id], wires: [] });
   const count = computed(() => selection.value.parts.length + selection.value.wires.length);
 
+  // ------------------------------------------------------------ problems (M31)
+
+  /** The problem the user has chosen in the list. */
+  const shownProblem = ref<string | null>(null);
+  const drawn = computed(() => (ready.value ? checkDrawing(toSpec(doc.value)) : []));
+  /** The findings of the drawing, then those of the running board, as long as it is this drawing that runs. */
+  const problems = computed((): Problem[] => {
+    const d = doc.value;
+    const pins = (refs: readonly string[]): string[] => [...new Set(refs.map((r) => keyOf(d, r) ?? r))];
+    const out = drawn.value.map((f, k): Problem => ({ ...f, refs: pins(f.refs), key: `${f.id} ${k}`, running: false }));
+    if (!running.value) return out;
+    const spec = toSpec(d);
+    for (const w of useChipsStore().warnings) {
+      if (!w.id.startsWith('ERC-') && w.id !== 'A-016') continue;
+      const refs = pins(refsOfWarning(spec, w));
+      // the board says again what the drawing says already
+      if (out.some((p) => p.id === w.id && (p.message === w.message || p.refs.some((r) => refs.includes(r))))) continue;
+      out.push({ id: w.id, severity: 'warning', message: w.message, refs, key: `run ${w.id} ${w.chipId ?? ''} ${w.message}`, running: true });
+    }
+    return out;
+  });
+
   const say = (text: string, bad = false): void => void (message.value = { text, bad });
   const imageOf = (chipId: string): ProgramImage | null => images.value[doc.value.programs[chipId] ?? ''] ?? null;
   function keep(image: ProgramImage): string {
@@ -87,6 +115,7 @@ export const useEditorStore = defineStore('editor', () => {
     applied.value = of.running ? next : null;
     appliedGeneration.value = of.running ? emu.boardGeneration : -1;
     selection.value = NOTHING_SELECTED;
+    shownProblem.value = null;
     draft.value = null;
     preview.value = null;
     waitingPart.value = null;
@@ -385,6 +414,7 @@ export const useEditorStore = defineStore('editor', () => {
   return {
     doc, shown, ready, opened, file, name, dirty, running, images, imageOf, selection, draft, preview, message, busy, waitingMode, waitingPart, history,
     open, answerOpen, edit, add, drag, drop, cancelDrag, rotate, remove, startWire, bend, endWire, cancelWire, rename, nameNet, param, nameBoard, choosePart, confirmPart, openElf, back, forth, backLabel, forthLabel, apply, save, joinedWith,
+    problems, shownProblem,
     count, selectPart, selectAll, nudge, align, spread, copyText, pasteText, duplicate,
   };
 });

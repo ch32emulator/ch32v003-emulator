@@ -115,6 +115,10 @@ export async function smokeEditor(main: BrowserWindow, firmware: string, editorO
     dialog.showSaveDialog = (() => Promise.resolve({ canceled: false, filePath: file })) as typeof dialog.showSaveDialog;
     dialog.showMessageBox = (() => (questions++, Promise.resolve({ response: answer, checkboxChecked: false }))) as unknown as typeof dialog.showMessageBox;
     await until('the board in the main window', () => js(main, `document.querySelector('[data-testid=new-board]')?.disabled === false`));
+    // the lesson about the editor is offered where there is an editor
+    await click(main, '[data-testid=help-lessons]');
+    await until('the lesson about the editor', () => js(main, `document.body.innerText.includes('Draw your own board')`));
+    await click(main, '[data-testid=help-lessons]');
     await click(main, '[data-testid=new-board]');
     await until('the window of the editor', () => editorOf() !== null);
     const win = editorOf()!;
@@ -125,11 +129,14 @@ export async function smokeEditor(main: BrowserWindow, firmware: string, editorO
       await until(id, () => js(win, `document.querySelector('[data-part=${id}]') !== null`));
       await drag(win, `[data-part=${id}] .lines`, { x, y });
     }
+    // three parts without wires are three problems (M31), and none is left when they are wired
+    await until('the problems', async () => (await js(win, `document.querySelectorAll('[data-problem]').length`)) === 3);
     for (const [a, b] of [['chip0.PD6', 'r1.b'], ['r1.a', 'led1.a'], ['led1.k', 'gnd1.p']] as const) {
       await click(win, `[data-pin="${a}"]`);
       await click(win, `[data-pin="${b}"]`);
     }
     await until('three wires', async () => (await js(win, `document.querySelectorAll('[data-wire]').length`)) === 3);
+    await until('no problem', async () => (await js(win, `document.querySelectorAll('[data-problem], [data-trouble]').length`)) === 0);
     await click(win, '[data-part=chip0] .body');
     const elf = readFileSync(firmware).toString('base64');
     await js(win, `(() => { const t = new DataTransfer(); t.items.add(new File([Uint8Array.from(atob('${elf}'), (c) => c.charCodeAt(0))], 'blink.elf')); const i = document.querySelector('[data-testid=editor-elf-input]'); i.files = t.files; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);

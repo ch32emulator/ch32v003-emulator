@@ -16,6 +16,9 @@ export const HELP_PAGES: Readonly<Record<string, string>> = {
   warnings: '/reference/panels#warnings',
 };
 
+/** The guide of the board editor (its **?**). */
+export const EDITOR_GUIDE = '/guides/draw-a-board';
+
 /** Where the documentation lives when the application is a plain page (development: `pnpm --filter @ch32v003/docs preview`). */
 const DEV_DOCS_URL: string = (import.meta.env['VITE_DOCS_URL'] as string | undefined) ?? 'http://localhost:4173';
 

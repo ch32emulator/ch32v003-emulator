@@ -415,7 +415,7 @@ export class BoardController {
   }
 
   private warningList(): WarningInfo[] {
-    return this.board.warnings().map((w) => ({ id: w.id, ...(w.chipId !== undefined ? { chipId: w.chipId } : {}), ...(w.pc !== undefined ? { pc: w.pc } : {}), timeNs: w.timeNs, message: w.message, count: w.count }));
+    return this.board.warnings().map((w) => ({ id: w.id, ...(w.chipId !== undefined ? { chipId: w.chipId } : {}), ...(w.pc !== undefined ? { pc: w.pc } : {}), timeNs: w.timeNs, message: w.message, count: w.count, ...(w.subject !== undefined && w.subject !== w.message ? { subject: w.subject } : {}) }));
   }
 
   /** Waveforms of nets up to the CONFIRMED time (ZADANI.md §6.5, §12): what the logic analyzer shows never gets undone. */

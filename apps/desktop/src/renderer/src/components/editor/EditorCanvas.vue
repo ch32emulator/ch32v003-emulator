@@ -13,7 +13,7 @@ import type { Selection } from '../../../../editor/groups';
 import { extent, groupAt, hitAt } from '../../../../editor/hit';
 import type { Hit } from '../../../../editor/hit';
 import { OUTWARD, wirePath } from '../../../../editor/geometry';
-import type { Point, WireEnd } from '../../../../editor/geometry';
+import type { Point, Side, WireEnd } from '../../../../editor/geometry';
 import { STEP, colorOf, isComponent, linePath, terminalMarks, valueLines } from '../../lib/editorView';
 import PartSymbol from './PartSymbol.vue';
 
@@ -72,6 +72,26 @@ const chosen = computed((): Selection => {
 });
 const selectedParts = computed(() => new Set(chosen.value.parts));
 const selectedWires = computed(() => new Set(chosen.value.wires));
+
+/** Marks of the problems: at the pins they are about; the chosen one is ringed. */
+const troubled = computed(() => {
+  const out = new Map<string, { bad: boolean; text: string; on: boolean }>();
+  for (const p of editor.problems) {
+    for (const key of p.refs) {
+      const old = out.get(key);
+      out.set(key, { bad: old?.bad === true || p.severity === 'error', text: old === undefined ? p.message : `${old.text}\n${p.message}`, on: old?.on === true || editor.shownProblem === p.key });
+    }
+  }
+  return [...out].flatMap(([key, t]) => {
+    const p = placed.value.pins.get(key);
+    // the mark stands beside the pin, outside of the part, so that it covers neither the wire nor the number of the pin
+    return p === undefined ? [] : [{ key, ...t, x: p.x, y: p.y, side: p.shape.side }];
+  });
+});
+const markAt = (m: { x: number; y: number; side: Side }): string => {
+  const o = OUTWARD[m.side];
+  return `translate(${(m.x + o.x * 1.1 + (o.x === 0 ? -1.1 : 0)) * STEP} ${(m.y + o.y * 1.1 + (o.y === 0 ? 1 : 0)) * STEP})`;
+};
 
 /** Names of nets the user gave: at the longest part of a wire, or at the pin of a net without wires. */
 const netLabels = computed(() =>
@@ -230,6 +250,22 @@ function fit(): void {
   view.value = { zoom, x: el.clientWidth / 2 - (b.x + b.w / 2) * STEP * zoom, y: el.clientHeight / 2 - (b.y + b.h / 2) * STEP * zoom };
 }
 
+/** Bring pins into view: nothing moves when they are seen already. */
+function show(refs: readonly string[]): void {
+  const el = svg.value;
+  const list = refs.map((r) => placed.value.pins.get(r)).filter((p) => p !== undefined);
+  if (el === null || list.length === 0) return;
+  const { x, y, zoom } = view.value;
+  const edge = 40;
+  const seen = list.every((p) => {
+    const [px, py] = [p.x * STEP * zoom + x, p.y * STEP * zoom + y];
+    return px > edge && py > edge && px < el.clientWidth - edge && py < el.clientHeight - edge;
+  });
+  if (seen) return;
+  const c = { x: list.reduce((s, p) => s + p.x, 0) / list.length, y: list.reduce((s, p) => s + p.y, 0) / list.length };
+  view.value = { zoom, x: el.clientWidth / 2 - c.x * STEP * zoom, y: el.clientHeight / 2 - c.y * STEP * zoom };
+}
+
 /** The point of the board in the middle of what is seen. */
 const center = (): Point => {
   const r = svg.value!.getBoundingClientRect();
@@ -272,7 +308,7 @@ const ghosts = computed(() => (editor.preview === null ? [] : editor.selection.p
 const inside = ref(false);
 const pointer = (): Point | null => (inside.value ? cursor.value : null);
 
-defineExpose({ fit, zoomBy, center, pointer });
+defineExpose({ fit, zoomBy, center, pointer, show });
 </script>
 
 <template>
@@ -311,6 +347,10 @@ defineExpose({ fit, zoomBy, center, pointer });
       <template v-for="d in parts" :key="d.item.id">
         <circle v-for="p in d.item.pins" :key="p.shape.number ?? p.key" class="pin" :class="pinClass(p.key)" :cx="p.x * STEP" :cy="p.y * STEP" r="2.6" :data-pin="p.key" :data-tour="p.shape.twin ? undefined : 'editor-pin'" :data-tour-id="p.key" />
       </template>
+      <g v-for="m in troubled" :key="m.key" class="trouble" :class="{ bad: m.bad }" :data-trouble="m.key">
+        <circle v-if="m.on" class="ring" :cx="m.x * STEP" :cy="m.y * STEP" r="7" />
+        <g :transform="markAt(m)"><title>{{ m.text }}</title><path d="M0 -4.5L5 4H-5Z" /><text y="3" text-anchor="middle">!</text></g>
+      </g>
       <text v-for="n in netLabels" :key="n.id" class="net" :class="{ alone: n.alone }" :x="n.x * STEP" :y="n.y * STEP" :text-anchor="n.anchor">{{ n.id }}</text>
       <path v-if="draftPath" class="wire draft" :d="draftPath" data-testid="editor-draft" />
       <rect v-if="area" class="area" :x="Math.min(area.from.x, area.to.x) * STEP" :y="Math.min(area.from.y, area.to.y) * STEP" :width="Math.abs(area.from.x - area.to.x) * STEP" :height="Math.abs(area.from.y - area.to.y) * STEP" data-testid="editor-area" />
@@ -336,6 +376,11 @@ defineExpose({ fit, zoomBy, center, pointer });
 .pin.hot { fill: var(--accent); stroke: var(--accent); }
 .selected { fill: none; stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .ghost { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; opacity: 0.5; }
+.trouble path { fill: var(--warn); }
+.trouble.bad path { fill: var(--bad); }
+.trouble text { fill: var(--card); font: bold 7px var(--mono); pointer-events: none; }
+.ring { fill: none; stroke: var(--warn); stroke-width: 2; }
+.bad .ring { stroke: var(--bad); }
 .area { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent); vector-effect: non-scaling-stroke; }
 .net { font-family: var(--mono); font-size: 9px; fill: var(--ok); user-select: none; pointer-events: none; }
 .net.alone { fill: var(--muted); }

@@ -80,6 +80,7 @@ export const editorText = {
   help: '?',
   helpTitle: 'Mouse and keys (?)',
   close: 'Close',
+  guide: 'Guide: Draw your own board',
   shortcuts: [
     ['Click a pin, then another pin or a wire', 'Draw a wire; a click on an empty place bends it'],
     ['Click', 'Select a part or a wire'],
@@ -99,6 +100,11 @@ export const editorText = {
     ['Delete', 'Delete'],
     ['Esc', 'Cancel the wire or the move, then the selection'],
   ],
+
+  problems: (n: number): string => (n === 0 ? 'No problems found in the wiring' : count(n, 'problem')),
+  problemError: 'The board does not start with this mistake.',
+  problemErrorShort: 'error',
+  problemRunning: 'while running:',
 
   properties: 'Properties',
   nothingSelected: 'Select a part or a wire to see its properties.',

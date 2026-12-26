@@ -362,3 +362,69 @@ describe('copying and steps in the window (M30)', () => {
     expect([editor.draft, editor.history.past.length]).toEqual([null, 4]);
   });
 });
+
+describe('problems of the wiring (M31)', () => {
+  const ids = (editor: ReturnType<typeof useEditorStore>): string[] => editor.problems.map((p) => `${p.running ? 'run ' : ''}${p.id} ${p.refs.join(' ')}`);
+
+  it('come and go with the drawing and never keep it from being saved', async () => {
+    const { editor } = setup();
+    await editor.open('new');
+    expect(editor.problems).toEqual([]);
+    editor.add({ type: 'led' }, { x: 40, y: 0 }, false);
+    editor.add({ type: 'gnd' }, { x: 60, y: 10 }, false);
+    expect(ids(editor)).toEqual(['ERC-010 led1.a led1.k', 'ERC-012 gnd1.p']);
+    const wire = (a: string, b: string): void => {
+      editor.startWire({ pin: a });
+      editor.endWire({ pin: b });
+    };
+    wire('chip0.PD6', 'led1.a');
+    wire('led1.k', 'gnd1.p');
+    expect(ids(editor)).toEqual(['ERC-014 led1.a led1.k']);
+    editor.add({ type: 'vdd' }, { x: 80, y: 10 }, false);
+    wire('vdd1.p', 'gnd1.p');
+    expect(editor.problems[0]).toMatchObject({ id: 'short', severity: 'error', running: false });
+    answer = path.join(dir, 'bad.json');
+    expect(await editor.save()).toBe(true);
+    editor.back();
+    editor.back();
+    expect(ids(editor)).toEqual(['ERC-014 led1.a led1.k']);
+  });
+
+  it('of the running board stand at their pins while this drawing runs, and go with the first edit', async () => {
+    const { h, editor } = setup();
+    await editor.open('new');
+    await editor.openElf('chip0', elf('i2c_sensor_read.elf'));
+    await editor.apply();
+    expect(editor.problems).toEqual([]);
+    h.emu.run();
+    await h.run(100);
+    expect(ids(editor)).toEqual(expect.arrayContaining(['run ERC-004 chip0.PC2', 'run ERC-004 chip0.PC1']));
+    editor.add({ type: 'gnd' }, { x: 60, y: 10 }, false);
+    expect(ids(editor)).toEqual(['ERC-012 gnd1.p']);
+    editor.back();
+    expect(ids(editor).length).toBeGreaterThan(1);
+  });
+
+  it('said by the drawing and by the board are one', async () => {
+    const { h, editor } = setup();
+    open(h, 'i2c-oled.json');
+    await editor.open('edit');
+    editor.selection = { parts: editor.doc.components.filter((c) => c.type === 'pullup').map((c) => c.id), wires: [] };
+    editor.remove();
+    expect(editor.problems.map((p) => p.id)).toEqual(['ERC-004', 'ERC-004']);
+    await editor.apply();
+    h.emu.run();
+    await h.run(100);
+    expect(h.chips.warnings.filter((w) => w.id === 'ERC-004').length).toBeGreaterThan(1);
+    expect(editor.problems.map((p) => [p.id, p.running])).toEqual([['ERC-004', false], ['ERC-004', false]]);
+  });
+
+  it('the example boards have none', async () => {
+    const { h, editor } = setup();
+    for (const file of ['blink-leds.json', 'button-pullup.json', 'button-two-leds.json', 'i2c-oled.json', 'spi-oled.json', 'uart-ping.json', 'adc-pot.json']) {
+      open(h, file);
+      await editor.open('edit');
+      expect(editor.problems.map((p) => p.message), file).toEqual([]);
+    }
+  });
+});

@@ -16,7 +16,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && vue-tsc -p tsconfig.web.json --noEmit",
     "postinstall": "node scripts/ensure-electron.mjs",
-    "mock": "vite --config vite.mock.config.ts"
+    "mock": "vite --config vite.mock.config.ts",
+    "images": "node scripts/editor-images.mjs"
   },
   "dependencies": {
     "@ch32v003/core": "workspace:*",

@@ -6,11 +6,13 @@ import { useEditorStore } from '../../stores/editor';
 import type { EditorMode, NewPart } from '../../stores/editor';
 import { useEmuStore } from '../../stores/emu';
 import { editorText as T } from '../../../../shared/editorText';
+import { EDITOR_GUIDE, openHelp } from '../../lib/help';
 import { NOTHING_SELECTED } from '../../../../editor/groups';
 import type { Point } from '../../../../editor/geometry';
 import EditorCanvas from './EditorCanvas.vue';
 import EditorMenu from './EditorMenu.vue';
 import PartsList from './PartsList.vue';
+import ProblemsList from './ProblemsList.vue';
 import PropertiesPanel from './PropertiesPanel.vue';
 
 const props = defineProps<{ mode: EditorMode }>();
@@ -136,7 +138,7 @@ onUnmounted(() => {
       <button type="button" class="secondary" :title="T.fitTitle" data-testid="editor-fit" @click="canvas?.fit()">{{ T.fit }}</button>
       <button type="button" class="secondary" :title="T.helpTitle" data-tour="editor-keys" data-testid="editor-help" @click="help = true">{{ T.help }}</button>
       <span class="sep" />
-      <strong class="cut" :title="editor.name" data-testid="editor-board">{{ editor.name }}</strong>
+      <strong class="cut boardname" :title="editor.name" data-testid="editor-board">{{ editor.name }}</strong>
       <span class="badge warn" :class="{ ghost: !editor.dirty }" data-testid="editor-dirty">{{ T.unsaved }}</span>
       <span v-if="editor.ready" class="muted cut" data-testid="editor-running">{{ editor.running ? T.applied : T.notApplied }}</span>
     </header>
@@ -144,6 +146,7 @@ onUnmounted(() => {
     <EditorCanvas v-if="editor.ready" ref="canvas" @menu="openMenu" />
     <p v-else class="muted wait">{{ T.waiting }}</p>
     <PropertiesPanel />
+    <ProblemsList @show="canvas?.show($event)" />
     <footer :class="{ bad: status.bad }" data-testid="editor-status">{{ status.text }}</footer>
 
     <EditorMenu v-if="menu" :key="`${menu.x},${menu.y}`" :x="menu.x" :y="menu.y" @close="menu = null" @run="runMenu($event, menuAt)" />
@@ -151,7 +154,7 @@ onUnmounted(() => {
       <section class="card question keys" role="dialog" data-testid="editor-keys">
         <strong>{{ T.helpTitle }}</strong>
         <table><tbody><tr v-for="[keys, what] in T.shortcuts" :key="keys"><td>{{ keys }}</td><td class="muted">{{ what }}</td></tr></tbody></table>
-        <div class="row"><button type="button" data-testid="editor-keys-close" @click="help = false">{{ T.close }}</button></div>
+        <div class="row"><button type="button" data-testid="editor-keys-close" @click="help = false">{{ T.close }}</button><button type="button" class="secondary" data-testid="editor-guide" @click="openHelp(EDITOR_GUIDE)">{{ T.guide }}</button></div>
       </section>
     </div>
     <div v-if="editor.waitingPart" class="veil">
@@ -186,9 +189,10 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.editor { height: 100vh; display: grid; grid-template: auto minmax(0, 1fr) auto / 230px minmax(0, 1fr) 240px; }
+.editor { height: 100vh; display: grid; grid-template: auto minmax(0, 1fr) auto auto / 230px minmax(0, 1fr) 240px; }
 .bar { flex-wrap: nowrap; white-space: nowrap; min-width: 0; grid-column: 1 / -1; padding: 6px 10px; border-bottom: 1px solid var(--border); }
 .cut { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.boardname { flex-shrink: 0; max-width: 34%; }
 .sep { flex: none; width: 1px; align-self: stretch; background: var(--border); }
 .wait { padding: 20px; margin: 0; }
 footer { grid-column: 1 / -1; padding: 4px 10px; border-top: 1px solid var(--border); color: var(--muted); min-height: 26px; }
