@@ -1,11 +1,11 @@
 // The edits of a board (faze/F12-editor-desky.md, M29): functions from a document to the next one. Every document they return is a board file that
 // can be read (`parseBoardJson`); what cannot be done throws an `EditError` with a sentence for the user.
 import { CHIPS, DEFAULT_PART, componentDesc, newComponentSpec, paramProblem, partOf } from '@ch32v003/core';
-import type { ChipSpec, ComponentSpec, LayoutPoint, LayoutRotation, LayoutWire } from '@ch32v003/core';
+import type { ChipSpec, ComponentSpec, LayoutPoint, LayoutWire } from '@ch32v003/core';
 import { editorErrors as E } from '../shared/editorText';
 import { chipOf, componentOf, freeName, isJunction, keyOf, netAt, ownerOf, shapeOf, viewOf, wireGroups, withNets } from './document';
 import type { EditorDoc } from './document';
-import { nearestOn, simplify, turned } from './geometry';
+import { nearestOn, simplify } from './geometry';
 import type { Point } from './geometry';
 import { completeWires, freeSpot, roomOf } from './layout';
 
@@ -122,7 +122,7 @@ function detach(doc: EditorDoc, pins: ReadonlyArray<{ readonly key: string } & P
 // ------------------------------------------------------------ parts
 
 /** GDB ports (3333 + index of the chip unless the file says another one) must differ: a chip that got into a conflict takes the next free one. */
-function withPorts(chips: readonly ChipSpec[]): ChipSpec[] {
+export function withPorts(chips: readonly ChipSpec[]): ChipSpec[] {
   const used = new Set(chips.flatMap((c) => (c.gdbPort !== undefined ? [c.gdbPort] : [])));
   const seen = new Set<number>();
   return chips.map((c, k) => {
@@ -170,23 +170,6 @@ export function removePart(doc: EditorDoc, id: string): EditorDoc {
   if (chipOf(doc, id) !== undefined && doc.chips.length === 1) throw new EditError(E.lastChip);
   const loose = detach(doc, viewOf(doc).items.get(id)?.pins.filter((p) => p.shape.twin !== true) ?? []);
   return withNets(tidy({ ...loose, chips: withPorts(doc.chips.filter((c) => c.id !== id)), components: doc.components.filter((c) => c.id !== id), items: without(doc.items, id), programs: without(doc.programs, id) }));
-}
-
-export function movePart(doc: EditorDoc, id: string, to: Point): EditorDoc {
-  const at = doc.items[id];
-  if (at === undefined || (at.x === to.x && at.y === to.y)) return doc;
-  return { ...doc, items: { ...doc.items, [id]: { ...at, x: to.x, y: to.y } } };
-}
-
-/** A quarter of a turn clockwise about the middle. */
-export function rotatePart(doc: EditorDoc, id: string): EditorDoc {
-  const at = doc.items[id];
-  const owner = chipOf(doc, id) ?? componentOf(doc, id);
-  if (at === undefined || owner === undefined) return doc;
-  const { w, h } = turned(shapeOf(owner), at.rotate ?? 0);
-  const rotate = (((at.rotate ?? 0) + 90) % 360) as LayoutRotation;
-  const { rotate: _old, ...rest } = at;
-  return { ...doc, items: { ...doc.items, [id]: { ...rest, x: at.x + (w - h) / 2, y: at.y + (h - w) / 2, ...(rotate !== 0 ? { rotate } : {}) } } };
 }
 
 /** What is wrong with a name of a chip or a component, or null. */

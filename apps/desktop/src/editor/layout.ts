@@ -33,7 +33,7 @@ export function freeSpot(shape: Shape, want: Point, boxes: readonly Box[], aside
   return { x: Math.max(0, ...boxes.map((b) => b.x + b.w)) + 4, y: at.y };
 }
 /** Offsets with the larger of |dx|, |dy| equal to `r`, below and to the right first. */
-function ring(r: number): Array<readonly [number, number]> {
+export function ring(r: number): Array<readonly [number, number]> {
   if (r === 0) return [[0, 0]];
   const out: Array<readonly [number, number]> = [];
   for (let k = 0; k <= r; k++) for (const s of k === 0 ? [1] : [1, -1]) out.push([s * k, r], [s * k, -r], [r, s * k], [-r, s * k]);

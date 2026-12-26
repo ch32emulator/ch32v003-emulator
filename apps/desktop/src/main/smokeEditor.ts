@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { dialog } from 'electron';
+import { clipboard, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
 import type { SmokeResult } from '../shared/ipc';
 
@@ -39,6 +39,67 @@ async function drag(win: BrowserWindow, selector: string, to: { x: number; y: nu
   for (let k = 1; k <= 5; k++) win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x + ((to.x - p.x) * k) / 5), y: Math.round(p.y + ((to.y - p.y) * k) / 5), button: 'left' });
   win.webContents.sendInputEvent({ type: 'mouseUp', ...to, button: 'left', clickCount: 1 });
   await wait(60);
+}
+
+/** A key with the modifiers, the way a user presses it. */
+async function press(win: BrowserWindow, keyCode: string, ...modifiers: Array<'control' | 'shift'>): Promise<void> {
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
+  await wait(80);
+}
+
+/** Selecting by an area, the clipboard of the system, the menu and the steps (M30), on the board drawn before. */
+async function smokeGroups(win: BrowserWindow): Promise<void> {
+  const count = async (selector: string): Promise<number> => (await js(win, `document.querySelectorAll(${JSON.stringify(selector)}).length`)) as number;
+  const expectCount = (what: string, selector: string, n: number): Promise<void> => until(`${what}: ${n} × ${selector}`, async () => (await count(selector)) === n);
+  await click(win, '[data-testid=editor-fit]');
+  // an area from an empty place around the resistor, the LED and the ground, but not the chip
+  const all = (await js(win, `(() => { const r = [...document.querySelectorAll('[data-part=r1], [data-part=led1], [data-part=gnd1]')].map((e) => e.getBoundingClientRect()); return { x1: Math.min(...r.map((b) => b.left)), y1: Math.min(...r.map((b) => b.top)), x2: Math.max(...r.map((b) => b.right)), y2: Math.max(...r.map((b) => b.bottom)) }; })()`)) as { x1: number; y1: number; x2: number; y2: number };
+  const from = { x: Math.round(all.x1 - 14), y: Math.round(all.y1 - 14) };
+  win.webContents.sendInputEvent({ type: 'mouseMove', ...from });
+  win.webContents.sendInputEvent({ type: 'mouseDown', ...from, button: 'left', clickCount: 1 });
+  for (let k = 1; k <= 4; k++) win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(from.x + ((all.x2 + 14 - from.x) * k) / 4), y: Math.round(from.y + ((all.y2 + 14 - from.y) * k) / 4), button: 'left' });
+  await until('the area', () => js(win, `document.querySelector('[data-testid=editor-area]') !== null`));
+  win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(all.x2 + 14), y: Math.round(all.y2 + 14), button: 'left', clickCount: 1 });
+  await expectCount('selected by the area', '.selected', 3);
+  // copy and paste through the clipboard of the system (what Ctrl+C and Ctrl+V of the application menu do)
+  win.webContents.copy();
+  await until('the clipboard', async () => (await clipboard.readText()).includes('board part'));
+  win.webContents.paste();
+  await expectCount('pasted', '[data-part]', 7);
+  await expectCount('the wires between them', '[data-wire]', 5);
+  await expectCount('the pasted parts are selected', '.selected', 3);
+  await press(win, 'z', 'control');
+  await expectCount('a step back', '[data-part]', 4);
+  await press(win, 'y', 'control');
+  await expectCount('a step forth', '[data-part]', 7);
+  // (after a step nothing new is selected) everything again, and the pasted parts deleted
+  await press(win, 'z', 'control');
+  win.webContents.paste();
+  await expectCount('pasted again', '[data-part]', 7);
+  await press(win, 'Delete');
+  await expectCount('deleted', '[data-part]', 4);
+  await press(win, 'z', 'control');
+  await press(win, 'z', 'control');
+  await expectCount('two steps back', '[data-part]', 4);
+  // the menu of the right button on the LED: duplicate, then paste from the menu
+  const led = await at(win, '[data-part=led1] .lines');
+  win.webContents.sendInputEvent({ type: 'mouseMove', ...led });
+  win.webContents.sendInputEvent({ type: 'mouseDown', ...led, button: 'right', clickCount: 1 });
+  win.webContents.sendInputEvent({ type: 'mouseUp', ...led, button: 'right', clickCount: 1 });
+  await expectCount('the menu', '[data-testid=editor-menu]', 1);
+  await click(win, '[data-menu=duplicate]');
+  await expectCount('duplicated from the menu', '[data-part=led2]', 1);
+  win.webContents.sendInputEvent({ type: 'mouseMove', x: led.x, y: led.y });
+  win.webContents.sendInputEvent({ type: 'mouseDown', ...led, button: 'right', clickCount: 1 });
+  win.webContents.sendInputEvent({ type: 'mouseUp', ...led, button: 'right', clickCount: 1 });
+  await expectCount('the menu again', '[data-testid=editor-menu]', 1);
+  await click(win, '[data-menu=paste]');
+  await expectCount('pasted from the menu', '[data-part]', 8);
+  await press(win, 'z', 'control');
+  await press(win, 'z', 'control');
+  await expectCount('back at the saved board', '[data-part]', 4);
+  await until('nothing to save', () => !win.getTitle().startsWith('●'));
 }
 
 /** `firmware`: an ELF that blinks an LED on PD6; `editorOf` gives the window of the editor while it is open. */
@@ -92,6 +153,7 @@ export async function smokeEditor(main: BrowserWindow, firmware: string, editorO
     const again = editorOf()!;
     await until('the same drawing', async () => (await js(again, `document.querySelectorAll('[data-wire]').length`)) === 3);
     await until('its title', () => again.getTitle().startsWith('drawn.json'));
+    await smokeGroups(again);
     // closing the main window with changes in the editor: Cancel keeps both windows, Don't save lets the editor go
     await click(again, '[data-part-type=gnd]');
     await until('the change', () => again.getTitle().startsWith('●'));
@@ -104,7 +166,7 @@ export async function smokeEditor(main: BrowserWindow, firmware: string, editorO
     again.close();
     await until('the editor closed without saving', () => editorOf() === null);
     if (readFileSync(file, 'utf8').includes('gnd2')) throw new Error("Don't save has saved the board");
-    return { ok: true, detail: 'a board drawn, applied, run, saved on closing, opened again; Cancel and Don\'t save do what they say' };
+    return { ok: true, detail: 'a board drawn, applied, run, saved on closing, opened again; area, clipboard, menu and steps; Cancel and Don\'t save do what they say' };
   } catch (e) {
     // EMU_SMOKE_SHOT=<file.png>: how the window looked when it failed
     const shot = process.env['EMU_SMOKE_SHOT'];

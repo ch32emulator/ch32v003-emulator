@@ -256,3 +256,109 @@ describe('fields of the properties', () => {
     expect(readParam(data, '')).toEqual({ problem: 'is required' });
   });
 });
+
+describe('copying and steps in the window (M30)', () => {
+  it('a copied group of a button, a resistor and the supply works at another pin, independent of the original', async () => {
+    const { h, editor } = setup();
+    await editor.open('new');
+    for (const type of ['button', 'gnd', 'resistor', 'vdd']) editor.add({ type }, { x: 50, y: 10 }, false);
+    const wire = (from: string, to: string): void => {
+      editor.startWire({ pin: from });
+      editor.endWire({ pin: to });
+      expect(editor.message, `${from} ${to}`).toBeNull();
+    };
+    wire('sw1.b', 'gnd1.p');
+    wire('r1.a', 'vdd1.p');
+    wire('r1.b', 'sw1.a');
+    wire('sw1.a', 'chip0.PD3');
+    editor.selection = { parts: ['sw1', 'gnd1', 'r1', 'vdd1'], wires: [] };
+    const text = editor.copyText()!;
+    expect(editor.pasteText(text, { x: 80, y: 60 })).toBe(true);
+    expect([...editor.selection.parts].sort()).toEqual(['gnd2', 'r2', 'sw2', 'vdd2']);
+    wire('chip0.PD2', 'sw2.a');
+    await editor.openElf('chip0', elf('blink.elf'));
+    expect(await editor.apply()).toBe(true);
+    h.emu.run();
+    await h.run(100);
+    const level = (pin: string): number => h.chips.pins[0]!.pins.find((p) => p.name === pin)!.level;
+    expect([level('PD3'), level('PD2')]).toEqual([1, 1]);
+    h.emu.setButton('sw2', true);
+    await h.run(200);
+    expect([level('PD3'), level('PD2')]).toEqual([1, 0]);
+    h.emu.setButton('sw2', false);
+    h.emu.setButton('sw1', true);
+    await h.run(200);
+    expect([level('PD3'), level('PD2')]).toEqual([0, 1]);
+  });
+
+  it('a chip copied into another board takes its program along; from the same board also its file', async () => {
+    const { h, editor } = setup();
+    open(h, 'blink-leds.json');
+    await editor.open('edit');
+    editor.selectPart('chip0');
+    const text = editor.copyText()!;
+    expect(text).not.toContain(path.dirname(prebuilt('blink.elf'))); // nothing about this computer in the clipboard
+    editor.pasteText(text, null);
+    expect(editor.imageOf('chip1')).toEqual(editor.imageOf('chip0'));
+    expect(editor.imageOf('chip1')!.path).toBe(prebuilt('blink.elf'));
+    await editor.apply();
+    expect(h.host.controller.board.chips).toHaveLength(2);
+    expect(h.host.controller.firmware().names.get('chip1')).toBe('blink.elf');
+    await editor.open('new');
+    await editor.answerOpen('discard');
+    editor.pasteText(text, null);
+    expect(editor.imageOf('chip1')!.bytes).toEqual(new Uint8Array(readFileSync(prebuilt('blink.elf'))));
+  });
+
+  it('a foreign text does nothing at all; duplicate leaves the clipboard alone', async () => {
+    const { editor } = setup();
+    await editor.open('new');
+    const doc = editor.doc;
+    expect(editor.pasteText('hello', null)).toBe(false);
+    expect([editor.doc, editor.message, editor.dirty]).toEqual([doc, null, false]);
+    expect(editor.copyText()).toBeNull();
+    editor.add({ type: 'led' }, { x: 40, y: 0 }, false);
+    editor.duplicate();
+    expect(editor.doc.components.map((c) => c.id)).toEqual(['led1', 'led2']);
+    expect(editor.selection.parts).toEqual(['led2']);
+  });
+
+  it('every edit is one step with a name; the steps outlive Save and Apply', async () => {
+    const { editor } = setup();
+    await editor.open('new');
+    const first = editor.doc;
+    expect([editor.backLabel, editor.forthLabel]).toEqual([null, null]);
+    editor.add({ type: 'resistor' }, { x: 40, y: 0 }, false);
+    editor.param('r1', 'ohms', 'Resistance', 330);
+    expect(editor.backLabel).toBe('Resistance of r1');
+    // dragging is one step, however long it was; so are the arrows pressed in a row
+    editor.drag({ x: 1, y: 1 });
+    editor.drag({ x: 5, y: 9 });
+    editor.drop({ x: 5, y: 9 });
+    const x = editor.doc.items['r1']!.x;
+    for (let k = 0; k < 6; k++) editor.nudge({ x: 1, y: 0 });
+    expect(editor.doc.items['r1']!.x).toBe(x + 6);
+    expect(editor.history.past).toHaveLength(4);
+    answer = path.join(dir, 'steps.json');
+    await editor.save();
+    await editor.apply();
+    expect([editor.dirty, editor.running]).toEqual([false, true]);
+    // the arrows after Save are another step, so that a step back is the saved board again
+    editor.nudge({ x: 0, y: 1 });
+    expect(editor.history.past).toHaveLength(5);
+    editor.back();
+    expect([editor.dirty, editor.running]).toEqual([false, true]);
+    for (let k = 0; k < 4; k++) editor.back();
+    expect(editor.doc).toBe(first);
+    expect([editor.dirty, editor.selection.parts, editor.forthLabel]).toEqual([true, [], 'Add r1']);
+    for (let k = 0; k < 4; k++) editor.forth();
+    expect(editor.dirty).toBe(false);
+    // while a wire is drawn, a step back takes its last bend, then the wire
+    editor.startWire({ pin: 'r1.a' });
+    editor.bend({ x: 0, y: 0 });
+    editor.back();
+    expect(editor.draft!.bends).toEqual([]);
+    editor.back();
+    expect([editor.draft, editor.history.past.length]).toEqual([null, 4]);
+  });
+});

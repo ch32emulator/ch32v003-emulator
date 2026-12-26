@@ -4,11 +4,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPONENT_CATALOG, PartDesc, parseBoardJson, partNames, partOf, resolveWiring, specToBoardConfig, validateChip } from '@ch32v003/core';
 import type { BoardSpec } from '@ch32v003/core';
-import { addPart, addWire, joinedWith, movePart, partChange, removePart, removeWire, renameNet, renamePart, rotatePart, setParam, setPart } from '../src/editor/edits';
+import { addPart, addWire, joinedWith, partChange, removePart, removeWire, renameNet, renamePart, setParam, setPart } from '../src/editor/edits';
 import type { WireTarget } from '../src/editor/edits';
 import { keyOf, lostNames, netAt, toSpec, toText, viewOf, wireGroups } from '../src/editor/document';
 import type { EditorDoc } from '../src/editor/document';
 import { chipShape, overlaps, turned, wirePath } from '../src/editor/geometry';
+import { cutOut, paste, readClip, writeClip } from '../src/editor/clipboard';
+import { alignGroup, boxAround, everything, insideArea, moveGroup, removeGroup, rotateGroup, spreadGroup, toggled } from '../src/editor/groups';
 import { commit, redo, startHistory, undo } from '../src/editor/history';
 import { newBoard, openBoard } from '../src/editor/layout';
 import { repoRoot } from './lessonHarness';
@@ -30,7 +32,7 @@ function check(doc: EditorDoc): BoardSpec {
   const spec = parseBoardJson(toText(doc));
   const view = viewOf(doc);
   for (const p of view.paths) {
-    expect(p.length).toBeGreaterThan(1);
+    expect(p.length).toBeGreaterThan(0); // (one point: two pins lie on each other)
     for (let k = 1; k < p.length; k++) expect(p[k - 1]!.x === p[k]!.x || p[k - 1]!.y === p[k]!.y, 'right angles').toBe(true);
     for (const q of p) expect(Number.isInteger(q.x) && Number.isInteger(q.y)).toBe(true);
   }
@@ -301,19 +303,24 @@ describe('steps', () => {
         const d = h.doc;
         const ids = [...d.chips, ...d.components].map((o) => o.id);
         const id = ids[random(ids.length)]!;
+        const group = ids.filter((x) => x === id || random(3) === 0);
         const keys = [...viewOf(d).pins.keys()];
         const target = (): WireTarget => (d.wires.length > 0 && random(3) === 0 ? { wire: random(d.wires.length), at: viewOf(d).paths[0]![0]! } : { pin: keys[random(keys.length)]! });
         const somewhere = { x: random(120) - 20, y: random(100) - 20 };
         let next = d;
         try {
-          switch (random(9)) {
+          switch (random(14)) {
             case 0: next = addPart(d, { type: types[random(types.length)]! }, somewhere).doc; break;
             case 1: next = removePart(d, id); break;
-            case 2: next = movePart(d, id, somewhere); break;
-            case 3: next = rotatePart(d, id); break;
+            case 2: next = moveGroup(d, group, somewhere); break;
+            case 3: next = rotateGroup(d, group); break;
             case 4: next = renamePart(d, id, `x${k}`); break;
             case 5: next = d.wires.length > 0 ? removeWire(d, random(d.wires.length)) : d; break;
             case 6: next = setPart(d, d.chips[random(d.chips.length)]!.id, parts[random(parts.length)]!); break;
+            case 7: next = removeGroup(d, { parts: group.filter((x) => !d.chips.some((c) => c.id === x)), wires: d.wires.map((_, w) => w).filter(() => random(4) === 0) }); break;
+            case 8: next = alignGroup(d, group, (['left', 'center', 'right', 'top', 'middle', 'bottom'] as const)[random(6)]!); break;
+            case 9: next = spreadGroup(d, group, random(2) === 0 ? 'x' : 'y'); break;
+            case 10: next = ids.length < 40 ? paste(d, readClip(writeClip({ doc: cutOut(d, group), programs: {} }))!.doc, { x: random(20) - 10, y: random(20) - 10 }).doc : removeGroup(d, { parts: group.filter((x) => x !== d.chips[0]!.id), wires: [] }); break;
             default: next = addWire(d, target(), random(2) === 0 ? [somewhere] : [], target());
           }
         } catch (e) {
@@ -352,5 +359,139 @@ describe('wires that nobody bent', () => {
     }
     expect(wires).toBeGreaterThan(60);
     expect(bad).toBe(0);
+  });
+});
+
+describe('groups', () => {
+  /** `button-two-leds.json`: the button, two LEDs and their resistors, already drawn. */
+  const board = (): EditorDoc => openBoard(parseBoardJson(readFileSync(path.join(repoRoot, 'docs/boards/button-two-leds.json'), 'utf8'))).doc;
+
+  it('a move takes the wires between the parts along and pulls the ones that lead out', () => {
+    let doc = board();
+    // a wire with a bend inside the group, and a branch on it
+    doc = removeWire(doc, doc.wires.findIndex((w) => [w.from, w.to].includes('r2.b')));
+    doc = addWire(doc, pin('r2.b'), [{ x: 60, y: 90 }, { x: 70, y: 90 }], pin('green.a'));
+    const k = doc.wires.length - 1;
+    const by = { x: 7, y: -4 };
+    const next = moveGroup(doc, ['r2', 'green'], by);
+    check(next);
+    expect(next.wires[k]!.points).toEqual(doc.wires[k]!.points!.map(([x, y]) => [x + 7, y - 4]));
+    expect(next.nets).toEqual(doc.nets);
+    const out = doc.wires.findIndex((w) => [w.from, w.to].includes('r2.a'));
+    expect(next.wires[out]).toEqual(doc.wires[out]);
+    expect(next.items['chip0']).toEqual(doc.items['chip0']);
+    expect(moveGroup(next, ['r2', 'green'], { x: -7, y: 4 })).toEqual(doc);
+  });
+
+  it('four quarters of a turn give the group back, and one keeps the parts to each other', () => {
+    const doc = board();
+    const all = everything(doc).parts;
+    const once = rotateGroup(doc, all);
+    check(once);
+    const [a, b] = [boxAround(doc, all)!, boxAround(once, all)!];
+    expect([b.w, b.h]).toEqual([a.h, a.w]);
+    let t = once;
+    for (let i = 0; i < 3; i++) t = rotateGroup(t, all);
+    const d = { x: t.items['chip0']!.x - doc.items['chip0']!.x, y: t.items['chip0']!.y - doc.items['chip0']!.y };
+    expect(Math.abs(d.x) + Math.abs(d.y)).toBeLessThanOrEqual(2); // the middle of a group may lie between two steps
+    expect(moveGroup(t, all, { x: -d.x, y: -d.y }).items).toEqual(doc.items);
+  });
+
+  it('align and spread', () => {
+    let doc = newBoard();
+    for (const [x, y] of [[40, 0], [47, 20], [60, 70]] as const) doc = addPart(doc, { type: 'resistor' }, { x, y }, true).doc;
+    const ids = ['r1', 'r2', 'r3'];
+    const at = (d: EditorDoc, key: 'x' | 'y'): number[] => ids.map((id) => d.items[id]![key]);
+    expect(new Set(at(alignGroup(doc, ids, 'left'), 'x'))).toEqual(new Set([at(doc, 'x')[0]]));
+    expect(new Set(at(alignGroup(doc, ids, 'right'), 'x'))).toEqual(new Set([at(doc, 'x')[2]]));
+    expect(at(alignGroup(doc, ids, 'left'), 'y')).toEqual(at(doc, 'y'));
+    const y = at(spreadGroup(doc, ids, 'y'), 'y');
+    expect(y[1]! - y[0]!).toBe(y[2]! - y[1]!);
+    expect([y[0], y[2]]).toEqual([at(doc, 'y')[0], at(doc, 'y')[2]]);
+  });
+
+  it('the area takes what lies wholly inside (R3)', () => {
+    const doc = board();
+    const box = viewOf(doc).items.get('r2')!.box;
+    const corner = { x: box.x + box.w, y: box.y + box.h };
+    expect(insideArea(doc, box, corner)).toEqual({ parts: ['r2'], wires: [] });
+    expect(insideArea(doc, corner, box).parts).toEqual(['r2']);
+    expect(insideArea(doc, { x: box.x + 1, y: box.y }, corner)).toEqual({ parts: [], wires: [] });
+    expect(insideArea(doc, { x: -1000, y: -1000 }, { x: 1000, y: 1000 })).toEqual(everything(doc));
+    expect(toggled({ parts: ['a', 'b'], wires: [1] }, { parts: ['b', 'c'], wires: [] })).toEqual({ parts: ['a', 'c'], wires: [1] });
+  });
+
+  it('deleting parts and wires together', () => {
+    const doc = board();
+    const next = removeGroup(doc, { parts: ['r2', 'green', 'red'], wires: [0] });
+    check(next);
+    expect(next.components.map((c) => c.id)).toEqual(['vdd1', 'gnd1', 'r1', 'sw1', 'r3']);
+    expect(() => removeGroup(doc, everything(doc))).toThrow(/at least one chip/);
+  });
+});
+
+describe('copying', () => {
+  const board = (): EditorDoc => openBoard(parseBoardJson(readFileSync(path.join(repoRoot, 'docs/boards/button-two-leds.json'), 'utf8'))).doc;
+  const through = (doc: EditorDoc, parts: readonly string[]): EditorDoc => readClip(writeClip({ doc: cutOut(doc, parts), programs: {} }))!.doc;
+
+  it('a group: new names, nets of its own, the same values and places to each other, over nothing', () => {
+    // a second ground for the group, with a net that has a name
+    let doc = addPart(board(), { type: 'gnd' }, { x: 90, y: 60 }).doc;
+    doc = addPart(doc, { type: 'button' }, { x: 80, y: 50 }).doc;
+    doc = renameNet(addWire(doc, pin('sw2.b'), [], pin('gnd2.p')), 'N3', 'BACK');
+    const group = ['r2', 'green', 'sw2', 'gnd2'];
+    const r = paste(doc, through(doc, group), { x: 2, y: 2 });
+    check(r.doc);
+    expect([...r.names]).toEqual([['r2', 'r4'], ['green', 'green2'], ['gnd2', 'gnd3'], ['sw2', 'sw3']]);
+    expect(r.doc.nets.slice(0, doc.nets.length)).toEqual(doc.nets);
+    // the wires that lead out (r2.a to the chip, green.k to the ground) are not copied, nor are the names of their nets
+    expect(r.doc.nets.slice(doc.nets.length)).toEqual([{ id: 'N3', pins: ['r4.b', 'green2.a'] }, { id: 'BACK2', pins: ['sw3.b', 'gnd3.p'] }]);
+    expect(r.doc.components.find((c) => c.id === 'r4')).toEqual({ id: 'r4', type: 'resistor', ohms: 1000 });
+    const d = (x: EditorDoc, a: string, b: string): number[] => [x.items[a]!.x - x.items[b]!.x, x.items[a]!.y - x.items[b]!.y];
+    expect(d(r.doc, 'r4', 'green2')).toEqual(d(doc, 'r2', 'green'));
+    // again and again: nothing lies over anything
+    let next = r.doc;
+    for (let k = 0; k < 4; k++) next = paste(next, through(doc, group), { x: 2, y: 2 }).doc;
+    check(next);
+    const boxes = [...viewOf(next).items.values()].map((i) => i.box);
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
+  });
+
+  it('one part alone, and a part whose only wire leads out', () => {
+    const doc = board();
+    expect(through(doc, ['sw1'])).toMatchObject({ nets: [], wires: [], components: [{ id: 'sw1', type: 'button' }] });
+    check(paste(doc, through(doc, ['sw1']), { x: 2, y: 2 }).doc);
+  });
+
+  it('into another board with the same names; free names stay', () => {
+    const doc = board();
+    const other = addPart(newBoard(), { type: 'resistor' }, { x: 40, y: 0 }).doc;
+    const r = paste(other, through(doc, ['chip0', 'r1', 'r2', 'green']), { x: 0, y: 0 });
+    check(r.doc);
+    expect([...r.names]).toEqual([['chip0', 'chip1'], ['r1', 'r2'], ['r2', 'r3'], ['green', 'green']]);
+    expect(netAt(r.doc, 'chip1.PC1')!.pins).toContain('r3.a');
+  });
+
+  it('a copy of a chip has its part and program, but not its GDB port and UID', () => {
+    const doc = openBoard(parseBoardJson({ formatVersion: 3, chips: [{ id: 'chip0', part: 'CH32V003J4M6', gdbPort: 4000, uid: [1, 2, 3] }], components: [], nets: [] }), { chip0: 'image1' }).doc;
+    const text = writeClip({ doc: cutOut(doc, ['chip0']), programs: { chip0: { name: 'a.elf', bytes: new Uint8Array([1, 2, 255]) } } });
+    const clip = readClip(text)!;
+    expect(clip.programs).toEqual({ chip0: { name: 'a.elf', bytes: new Uint8Array([1, 2, 255]) } });
+    const r = paste(doc, clip.doc, { x: 0, y: 0 }, { chip0: 'image2' });
+    expect(r.doc.chips[1]).toEqual({ id: 'chip1', part: 'CH32V003J4M6' });
+    expect(r.doc.programs).toEqual({ chip0: 'image1', chip1: 'image2' });
+    check(r.doc);
+  });
+
+  it('other texts and damaged ones are left alone', () => {
+    const good = JSON.parse(writeClip({ doc: cutOut(board(), ['r1', 'sw1']), programs: {} })) as { board: { components: Array<Record<string, unknown>> } };
+    const damaged = (f: (d: typeof good) => void): string => {
+      const d = structuredClone(good);
+      f(d);
+      return JSON.stringify(d);
+    };
+    expect(readClip(JSON.stringify(good))).not.toBeNull();
+    for (const text of ['', 'hello', '{"board": 1}', '{', readFileSync(path.join(repoRoot, 'docs/boards/button-two-leds.json'), 'utf8'), JSON.stringify(good).slice(0, -9),
+      damaged((d) => (d.board.components[0]!['ohms'] = 'much')), damaged((d) => (d.board.components[0]!['type'] = 'nothing')), damaged((d) => (d.board.components = []))]) expect(readClip(text), text.slice(0, 60)).toBeNull();
   });
 });

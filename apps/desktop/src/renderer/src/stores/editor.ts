@@ -3,10 +3,14 @@ import { defineStore } from 'pinia';
 import { parseBoardJson } from '@ch32v003/core';
 import type { BoardPayload } from '@ch32v003/core';
 import { editorText as T } from '../../../shared/editorText';
-import { EditError, addPart, addWire, joinedWith, movePart, partChange, removePart, removeWire, renameBoard, renameNet, renamePart, rotatePart, setParam, setPart, setProgram } from '../../../editor/edits';
+import { EditError, addPart, addWire, joinedWith, partChange, renameBoard, renameNet, renamePart, setParam, setPart, setProgram } from '../../../editor/edits';
 import type { PartChange, WireTarget } from '../../../editor/edits';
 import { lostNames, toText } from '../../../editor/document';
 import type { EditorDoc } from '../../../editor/document';
+import { cutOut, paste, readClip, writeClip } from '../../../editor/clipboard';
+import { NOTHING_SELECTED, alignGroup, everything, moveGroup, removeGroup, rotateGroup, spreadGroup } from '../../../editor/groups';
+import type { AlignTo, Selection } from '../../../editor/groups';
+import { extent } from '../../../editor/hit';
 import { commit, redo, startHistory, undo } from '../../../editor/history';
 import type { History } from '../../../editor/history';
 import { newBoard, openBoard } from '../../../editor/layout';
@@ -22,7 +26,6 @@ export interface ProgramImage {
   readonly bytes: Uint8Array | null;
 }
 export type EditorMode = 'edit' | 'new';
-export type Selection = { readonly kind: 'part'; readonly id: string } | { readonly kind: 'wire'; readonly index: number };
 /** What a part of the list makes: a chip of a part, or a component of a type. */
 export type NewPart = { readonly part: string } | { readonly type: string };
 
@@ -44,7 +47,7 @@ export const useEditorStore = defineStore('editor', () => {
   /** The image that runs in a chip of the emulator, by the id of the chip there. */
   let slots = new Map<string, string>();
   let imageCount = 0;
-  const selection = shallowRef<Selection | null>(null);
+  const selection = shallowRef<Selection>(NOTHING_SELECTED);
   /** The wire that is being drawn. */
   const draft = shallowRef<{ readonly from: WireTarget; readonly bends: readonly Point[] } | null>(null);
   /** The document while a part is dragged; it becomes one step when the part is dropped. */
@@ -56,10 +59,18 @@ export const useEditorStore = defineStore('editor', () => {
   /** Another package of a chip that waits for a confirmation, because it takes wires away. */
   const waitingPart = shallowRef<{ readonly id: string; readonly part: string; readonly change: PartChange } | null>(null);
 
+  /** What was copied here last: the programs of its chips with the files they came from, which the text in the clipboard does not have. */
+  let copied: { readonly text: string; readonly programs: Readonly<Record<string, ProgramImage>> } | null = null;
+  /** The last step was made with the arrows by this group: the next press belongs to it. */
+  let nudged: { readonly doc: EditorDoc; readonly parts: string } | null = null;
+
   const shown = computed(() => preview.value ?? doc.value);
   const dirty = computed(() => ready.value && doc.value !== saved.value);
   const running = computed(() => applied.value === doc.value && appliedGeneration.value === emu.boardGeneration);
   const name = computed(() => doc.value.rest.name ?? file.value?.split(/[\\/]/).pop() ?? T.untitled);
+
+  const selectPart = (id: string): void => void (selection.value = { parts: [id], wires: [] });
+  const count = computed(() => selection.value.parts.length + selection.value.wires.length);
 
   const say = (text: string, bad = false): void => void (message.value = { text, bad });
   const imageOf = (chipId: string): ProgramImage | null => images.value[doc.value.programs[chipId] ?? ''] ?? null;
@@ -75,7 +86,7 @@ export const useEditorStore = defineStore('editor', () => {
     saved.value = of.saved ? next : null;
     applied.value = of.running ? next : null;
     appliedGeneration.value = of.running ? emu.boardGeneration : -1;
-    selection.value = null;
+    selection.value = NOTHING_SELECTED;
     draft.value = null;
     preview.value = null;
     waitingPart.value = null;
@@ -152,7 +163,7 @@ export const useEditorStore = defineStore('editor', () => {
       preview.value = null;
       if (after === before) return true;
       history.value = commit(history.value, label, after);
-      if (after.wires !== before.wires && selection.value?.kind === 'wire') selection.value = null;
+      if (after.wires.length !== before.wires.length) selection.value = { ...selection.value, wires: [] }; // (a wire is known by its place in the list)
       const lost = lostNames(before, after)[0];
       message.value = lost === undefined ? null : { text: T.netsJoined(lost.lost, lost.now), bad: false };
       return true;
@@ -172,27 +183,88 @@ export const useEditorStore = defineStore('editor', () => {
       return r.doc;
     };
     const label = addPart(doc.value, what, at, exact).id;
-    if (edit(T.steps.add(label), next)) selection.value = { kind: 'part', id };
+    if (edit(T.steps.add(label), next)) selectPart(id);
   }
-  /** A part under the pointer while it is dragged (`drop` makes the step). */
-  const drag = (id: string, to: Point): void => void (preview.value = movePart(doc.value, id, to));
-  function drop(id: string): void {
-    const at = preview.value?.items[id];
-    if (at !== undefined) edit(T.steps.move(id), (d) => movePart(d, id, at));
+  /** The selected parts under the pointer while they are dragged (`drop` makes the step). */
+  const drag = (by: Point): void => void (preview.value = moveGroup(doc.value, selection.value.parts, by));
+  function drop(by: Point): void {
+    const { parts } = selection.value;
+    edit(T.steps.move(names(parts)), (d) => moveGroup(d, parts, by));
+    preview.value = null;
   }
   const cancelDrag = (): void => void (preview.value = null);
-  function rotate(): void {
-    const s = selection.value;
-    if (s?.kind === 'part') edit(T.steps.rotate(s.id), (d) => rotatePart(d, s.id));
+  /** `r1`, or `3 parts`. */
+  const names = (parts: readonly string[]): string => (parts.length === 1 ? parts[0]! : T.parts(parts.length));
+
+  /** Move by the arrows; presses in a row are one step. */
+  function nudge(by: Point): void {
+    const { parts } = selection.value;
+    if (parts.length === 0) return;
+    const again = nudged !== null && nudged.doc === doc.value && nudged.parts === parts.join() && saved.value !== doc.value && applied.value !== doc.value;
+    const last = history.value.past[history.value.past.length - 1];
+    if (again && last !== undefined) {
+      const after = moveGroup(doc.value, parts, by);
+      history.value = { doc: after, past: [...history.value.past.slice(0, -1), { ...last, after }], future: [] };
+    } else edit(T.steps.move(names(parts)), (d) => moveGroup(d, parts, by));
+    nudged = { doc: doc.value, parts: parts.join() };
   }
-  function remove(): void {
+
+  function rotate(): void {
+    const { parts } = selection.value;
+    if (parts.length > 0) edit(T.steps.rotate(names(parts)), (d) => rotateGroup(d, parts));
+  }
+  const align = (to: AlignTo): boolean => edit(T.steps.align, (d) => alignGroup(d, selection.value.parts, to));
+  const spread = (along: 'x' | 'y'): boolean => edit(T.steps.spread, (d) => spreadGroup(d, selection.value.parts, along));
+  function remove(): boolean {
     const s = selection.value;
-    if (s === null) return;
-    if (s.kind === 'part' ? edit(T.steps.remove(s.id), (d) => removePart(d, s.id)) : edit(T.steps.removeWire, (d) => removeWire(d, s.index))) selection.value = null;
+    if (count.value === 0) return false;
+    if (!edit(s.parts.length > 0 ? T.steps.remove(names(s.parts)) : T.steps.removeWire, (d) => removeGroup(d, s))) return false;
+    selection.value = NOTHING_SELECTED;
+    return true;
+  }
+  const selectAll = (): void => void (selection.value = everything(doc.value));
+
+  // ------------------------------------------------------------ copying
+
+  /** The selected parts as text for the clipboard, or null when no part is selected. */
+  function copyText(): string | null {
+    const { parts } = selection.value;
+    if (parts.length === 0) return null;
+    const clip = cutOut(doc.value, parts);
+    const programs = Object.fromEntries(clip.chips.flatMap((c) => (imageOf(c.id) === null ? [] : [[c.id, imageOf(c.id)!]])));
+    const text = writeClip({ doc: clip, programs });
+    copied = { text, programs };
+    return text;
+  }
+  /** Put the parts of the text with their middle at `at`, or beside the place they came from; a foreign text does nothing. */
+  function pasteText(text: string, at: Point | null, label: (n: string) => string = T.steps.paste): boolean {
+    const clip = readClip(text);
+    if (clip === null) return false;
+    const box = extent(clip.doc)!;
+    const by = at === null ? { x: 2, y: 2 } : { x: at.x - box.x - box.w / 2, y: at.y - box.y - box.h / 2 };
+    // the same text as copied here: the programs are referred to by their files
+    const known = copied?.text === text ? copied.programs : {};
+    const programs = Object.fromEntries(Object.entries(clip.programs).map(([id, p]) => [id, keep(known[id] ?? { ...p, path: null })]));
+    let added: string[] = [];
+    const n = clip.doc.chips.length + clip.doc.components.length;
+    const done = edit(label(n === 1 ? (clip.doc.chips[0] ?? clip.doc.components[0])!.id : T.parts(n)), (d) => {
+      const r = paste(d, clip.doc, by, programs);
+      added = [...r.names.values()];
+      return r.doc;
+    });
+    if (done) selection.value = { parts: added, wires: doc.value.wires.flatMap((w, k) => ([w.from, w.to].every((e) => added.includes(e.slice(0, Math.max(0, e.indexOf('.'))))) ? [k] : [])) };
+    return done;
+  }
+  /** A copy beside the original; the clipboard keeps what it has. */
+  function duplicate(): void {
+    const before = copied;
+    const text = copyText();
+    if (text !== null) pasteText(text, null, T.steps.duplicate);
+    copied = before;
   }
 
   function startWire(from: WireTarget): void {
-    selection.value = null;
+    selection.value = NOTHING_SELECTED;
     message.value = null;
     draft.value = { from, bends: [] };
   }
@@ -207,7 +279,7 @@ export const useEditorStore = defineStore('editor', () => {
   const cancelWire = (): void => void (draft.value = null);
 
   const rename = (id: string, to: string): void => {
-    if (id !== to && edit(T.steps.rename(id, to), (d) => renamePart(d, id, to))) selection.value = { kind: 'part', id: to };
+    if (id !== to && edit(T.steps.rename(id, to), (d) => renamePart(d, id, to))) selectPart(to);
   };
   const nameNet = (id: string, to: string): boolean => edit(T.steps.rename(id, to), (d) => renameNet(d, id, to));
   const param = (id: string, key: string, title: string, value: unknown): boolean => edit(T.steps.param(id, title), (d) => setParam(d, id, key, value));
@@ -231,8 +303,24 @@ export const useEditorStore = defineStore('editor', () => {
     edit(T.steps.program(chipId), (d) => setProgram(d, chipId, key));
   }
 
-  const back = (): void => void (history.value = undo(history.value));
-  const forth = (): void => void (history.value = redo(history.value));
+  /** After a step back or forth: what is not there any more is not selected. */
+  function goTo(h: History): void {
+    if (h === history.value) return;
+    history.value = h;
+    preview.value = null;
+    message.value = null;
+    waitingPart.value = null;
+    selection.value = { parts: selection.value.parts.filter((id) => h.doc.items[id] !== undefined), wires: [] };
+  }
+  /** While a wire is drawn, a step back takes its last bend away, then the wire. */
+  function back(): void {
+    const w = draft.value;
+    if (w === null) goTo(undo(history.value));
+    else draft.value = w.bends.length > 0 ? { ...w, bends: w.bends.slice(0, -1) } : null;
+  }
+  const forth = (): void => void (draft.value === null && goTo(redo(history.value)));
+  const backLabel = computed(() => history.value.past[history.value.past.length - 1]?.label ?? null);
+  const forthLabel = computed(() => history.value.future[0]?.label ?? null);
 
   // ------------------------------------------------------------ host
 
@@ -296,6 +384,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   return {
     doc, shown, ready, opened, file, name, dirty, running, images, imageOf, selection, draft, preview, message, busy, waitingMode, waitingPart, history,
-    open, answerOpen, edit, add, drag, drop, cancelDrag, rotate, remove, startWire, bend, endWire, cancelWire, rename, nameNet, param, nameBoard, choosePart, confirmPart, openElf, back, forth, apply, save, joinedWith,
+    open, answerOpen, edit, add, drag, drop, cancelDrag, rotate, remove, startWire, bend, endWire, cancelWire, rename, nameNet, param, nameBoard, choosePart, confirmPart, openElf, back, forth, backLabel, forthLabel, apply, save, joinedWith,
+    count, selectPart, selectAll, nudge, align, spread, copyText, pasteText, duplicate,
   };
 });

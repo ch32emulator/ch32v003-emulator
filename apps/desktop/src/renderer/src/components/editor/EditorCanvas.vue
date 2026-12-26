@@ -5,9 +5,11 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import { DEFAULT_PART } from '@ch32v003/core';
 import { useEditorStore } from '../../stores/editor';
 import type { NewPart } from '../../stores/editor';
-import { isAutoName, joinsOf, netAt, placeItem, viewOf } from '../../../../editor/document';
+import { isAutoName, joinsOf, netAt, viewOf } from '../../../../editor/document';
 import type { PlacedItem } from '../../../../editor/document';
 import { joinedWith } from '../../../../editor/edits';
+import { NOTHING_SELECTED, insideArea, toggled } from '../../../../editor/groups';
+import type { Selection } from '../../../../editor/groups';
 import { extent, groupAt, hitAt } from '../../../../editor/hit';
 import type { Hit } from '../../../../editor/hit';
 import { OUTWARD, wirePath } from '../../../../editor/geometry';
@@ -15,6 +17,7 @@ import type { Point, WireEnd } from '../../../../editor/geometry';
 import { STEP, colorOf, isComponent, linePath, terminalMarks, valueLines } from '../../lib/editorView';
 import PartSymbol from './PartSymbol.vue';
 
+const emit = defineEmits<{ menu: [at: { x: number; y: number }] }>();
 const editor = useEditorStore();
 const svg = ref<SVGSVGElement | null>(null);
 /** The view: a point of the board (steps) `p` is drawn at `p * STEP * zoom + (x, y)`. */
@@ -59,8 +62,16 @@ const parts = computed(() =>
 const hot = computed(() => groupAt(doc.value, editor.draft !== null && 'pin' in editor.draft.from ? { kind: 'pin', key: editor.draft.from.pin } : hover.value));
 /** While a wire is drawn: the pins it cannot end at, because they are joined with its beginning. */
 const taken = computed(() => (editor.draft === null ? null : joinedWith(doc.value, editor.draft.from)));
-const selectedPart = computed(() => (editor.selection?.kind === 'part' ? editor.selection.id : null));
-const selectedWire = computed(() => (editor.selection?.kind === 'wire' ? editor.selection.index : null));
+/** The area that is being drawn, and what it would select. */
+const area = shallowRef<{ readonly from: Point; readonly to: Point; readonly add: boolean } | null>(null);
+const chosen = computed((): Selection => {
+  const a = area.value;
+  if (a === null) return editor.selection;
+  const s = insideArea(doc.value, a.from, a.to);
+  return a.add ? { parts: [...new Set([...editor.selection.parts, ...s.parts])], wires: [...new Set([...editor.selection.wires, ...s.wires])] } : s;
+});
+const selectedParts = computed(() => new Set(chosen.value.parts));
+const selectedWires = computed(() => new Set(chosen.value.wires));
 
 /** Names of nets the user gave: at the longest part of a wire, or at the pin of a net without wires. */
 const netLabels = computed(() =>
@@ -107,7 +118,8 @@ const draftPath = computed(() => {
 
 type Press =
   | { readonly kind: 'pan'; readonly x: number; readonly y: number; readonly view: { x: number; y: number; zoom: number } }
-  | { readonly kind: 'part'; readonly id: string; readonly x: number; readonly y: number; readonly grab: Point; moved: boolean }
+  | { readonly kind: 'part'; readonly id: string; readonly x: number; readonly y: number; readonly from: Point; moved: boolean }
+  | { readonly kind: 'area'; readonly x: number; readonly y: number; readonly from: Point; readonly add: boolean }
   | { readonly kind: 'wire'; readonly x: number; readonly y: number; readonly first: boolean };
 let press: Press | null = null;
 const panning = ref(false);
@@ -122,15 +134,20 @@ function onDown(e: PointerEvent): void {
   } else if (e.button === 0) {
     const p = toBoard(e);
     const h = hitUnder(p);
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
     if (editor.draft !== null) press = { kind: 'wire', x: e.clientX, y: e.clientY, first: false };
     else if (h?.kind === 'pin') {
       editor.startWire({ pin: h.key });
       press = { kind: 'wire', x: e.clientX, y: e.clientY, first: true };
     } else if (h?.kind === 'part') {
-      editor.selection = { kind: 'part', id: h.id };
-      const { box } = placed.value.items.get(h.id)!;
-      press = { kind: 'part', id: h.id, x: e.clientX, y: e.clientY, grab: { x: p.x - box.x, y: p.y - box.y }, moved: false };
-    } else editor.selection = h === null ? null : { kind: 'wire', index: h.index };
+      // a part of the selection keeps it, for the whole group may be dragged; a click without a move selects the part alone (`onUp`)
+      if (add) editor.selection = toggled(editor.selection, { parts: [h.id], wires: [] });
+      else if (!editor.selection.parts.includes(h.id)) editor.selectPart(h.id);
+      if (editor.selection.parts.includes(h.id)) press = { kind: 'part', id: h.id, x: e.clientX, y: e.clientY, from: p, moved: false };
+    } else if (h?.kind === 'wire') {
+      const wire = { parts: [], wires: [h.index] };
+      editor.selection = add ? toggled(editor.selection, wire) : wire;
+    } else press = { kind: 'area', x: e.clientX, y: e.clientY, from: p, add };
   }
   if (press !== null) svg.value!.setPointerCapture(e.pointerId);
 }
@@ -141,8 +158,11 @@ function onMove(e: PointerEvent): void {
   if (press?.kind === 'pan') view.value = { ...press.view, x: press.view.x + e.clientX - press.x, y: press.view.y + e.clientY - press.y };
   else if (press?.kind === 'part') {
     if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) < SLACK) return;
+    if (press.moved && editor.preview === null) return void (press = null); // Esc has cancelled the move
     press.moved = true;
-    editor.drag(press.id, onGrid({ x: p.x - press.grab.x, y: p.y - press.grab.y }));
+    editor.drag(onGrid({ x: p.x - press.from.x, y: p.y - press.from.y }));
+  } else if (press?.kind === 'area') {
+    if (area.value !== null || Math.hypot(e.clientX - press.x, e.clientY - press.y) >= SLACK) area.value = { from: press.from, to: p, add: press.add };
   } else hover.value = hitUnder(p);
 }
 
@@ -150,7 +170,17 @@ function onUp(e: PointerEvent): void {
   const was = press;
   press = null;
   panning.value = false;
-  if (was?.kind === 'part' && was.moved) editor.drop(was.id);
+  if (was?.kind === 'part') {
+    const p = toBoard(e);
+    if (!was.moved) {
+      if (!(e.shiftKey || e.ctrlKey || e.metaKey)) editor.selectPart(was.id);
+    } else if (editor.preview !== null) editor.drop(onGrid({ x: p.x - was.from.x, y: p.y - was.from.y })); // (Esc has cancelled the move)
+  }
+  if (was?.kind === 'area') {
+    if (area.value !== null) editor.selection = chosen.value;
+    else if (!was.add) editor.selection = NOTHING_SELECTED;
+    area.value = null;
+  }
   if (was?.kind !== 'wire') return;
   // the press that started the wire ends it only when it was a drag; every other click ends the wire or bends it
   if (was.first && Math.hypot(e.clientX - was.x, e.clientY - was.y) < SLACK) return;
@@ -165,7 +195,17 @@ function onUp(e: PointerEvent): void {
 function onCancel(): void {
   press = null;
   panning.value = false;
+  area.value = null;
   editor.cancelDrag();
+}
+
+/** The menu of the right button is about what is under the pointer, or about the selection when that belongs to it. */
+function onMenu(e: MouseEvent): void {
+  if (editor.draft !== null) return editor.cancelWire();
+  const h = hitUnder(toBoard(e));
+  if (h?.kind === 'part' && !editor.selection.parts.includes(h.id)) editor.selectPart(h.id);
+  if (h?.kind === 'wire' && !editor.selection.wires.includes(h.index)) editor.selection = { parts: [], wires: [h.index] };
+  emit('menu', { x: e.clientX, y: e.clientY });
 }
 
 function onWheel(e: WheelEvent): void {
@@ -226,9 +266,13 @@ watch(() => editor.opened, () => void nextTick(fit), { immediate: true });
 
 /** A pin for the tests and the highlight of the lessons: `chip0.PD6`. */
 const pinClass = (key: string): Record<string, boolean> => ({ hot: hot.value.keys.has(key), target: taken.value !== null && !taken.value.has(key), wired: netAt(doc.value, key) !== undefined });
-const ghost = computed(() => (editor.preview !== null && selectedPart.value !== null && editor.doc.items[selectedPart.value] !== undefined ? placeItem([...editor.doc.chips, ...editor.doc.components].find((o) => o.id === selectedPart.value)!, editor.doc.items[selectedPart.value]!).box : null));
+/** Where the dragged parts were. */
+const ghosts = computed(() => (editor.preview === null ? [] : editor.selection.parts.flatMap((id) => viewOf(editor.doc).items.get(id)?.box ?? [])));
+/** Where the pointer is over the board, or null: it is somewhere else. */
+const inside = ref(false);
+const pointer = (): Point | null => (inside.value ? cursor.value : null);
 
-defineExpose({ fit, zoomBy, center });
+defineExpose({ fit, zoomBy, center, pointer });
 </script>
 
 <template>
@@ -243,11 +287,12 @@ defineExpose({ fit, zoomBy, center });
     @pointermove="onMove"
     @pointerup="onUp"
     @pointercancel="onCancel"
-    @pointerleave="hover = null"
+    @pointerenter="inside = true"
+    @pointerleave="hover = null; inside = false"
     @wheel.prevent="onWheel"
     @dragover.prevent
     @drop.prevent="onDrop"
-    @contextmenu.prevent
+    @contextmenu.prevent="onMenu"
   >
     <defs>
       <pattern id="editor-grid" :width="2 * STEP" :height="2 * STEP" patternUnits="userSpaceOnUse" :patternTransform="`translate(${view.x} ${view.y}) scale(${view.zoom})`">
@@ -256,18 +301,19 @@ defineExpose({ fit, zoomBy, center });
     </defs>
     <rect v-if="view.zoom > 0.45" width="100%" height="100%" fill="url(#editor-grid)" />
     <g :transform="`translate(${view.x} ${view.y}) scale(${view.zoom})`">
-      <rect v-if="ghost" class="ghost" :x="ghost.x * STEP" :y="ghost.y * STEP" :width="ghost.w * STEP" :height="ghost.h * STEP" />
+      <rect v-for="(g, k) in ghosts" :key="k" class="ghost" :x="g.x * STEP" :y="g.y * STEP" :width="g.w * STEP" :height="g.h * STEP" />
       <g v-for="d in parts" :key="d.item.id" class="part" :data-part="d.item.id" :transform="`translate(${d.item.box.x * STEP} ${d.item.box.y * STEP})`">
-        <rect v-if="selectedPart === d.item.id" class="selected" x="-4" y="-4" :width="d.item.box.w * STEP + 8" :height="d.item.box.h * STEP + 8" rx="5" />
+        <rect v-if="selectedParts.has(d.item.id)" class="selected" x="-4" y="-4" :width="d.item.box.w * STEP + 8" :height="d.item.box.h * STEP + 8" rx="5" />
         <PartSymbol :shape="d.item.shape" :rotate="d.rotate" :name="d.item.shape.kind === 'gnd' || d.item.shape.kind === 'vdd' ? '' : d.item.id" :lines="d.lines" :color="d.color" :marks="d.marks" />
       </g>
-      <path v-for="(p, k) in placed.paths" :key="k" class="wire" :class="{ hot: hot.wires.has(k), sel: selectedWire === k }" :data-wire="k" :d="linePath(p)" />
+      <path v-for="(p, k) in placed.paths" :key="k" class="wire" :class="{ hot: hot.wires.has(k), sel: selectedWires.has(k) }" :data-wire="k" :d="linePath(p)" />
       <circle v-for="(j, name) in doc.junctions" :key="name" class="junction" :cx="j.x * STEP" :cy="j.y * STEP" r="3" />
       <template v-for="d in parts" :key="d.item.id">
         <circle v-for="p in d.item.pins" :key="p.shape.number ?? p.key" class="pin" :class="pinClass(p.key)" :cx="p.x * STEP" :cy="p.y * STEP" r="2.6" :data-pin="p.key" :data-tour="p.shape.twin ? undefined : 'editor-pin'" :data-tour-id="p.key" />
       </template>
       <text v-for="n in netLabels" :key="n.id" class="net" :class="{ alone: n.alone }" :x="n.x * STEP" :y="n.y * STEP" :text-anchor="n.anchor">{{ n.id }}</text>
       <path v-if="draftPath" class="wire draft" :d="draftPath" data-testid="editor-draft" />
+      <rect v-if="area" class="area" :x="Math.min(area.from.x, area.to.x) * STEP" :y="Math.min(area.from.y, area.to.y) * STEP" :width="Math.abs(area.from.x - area.to.x) * STEP" :height="Math.abs(area.from.y - area.to.y) * STEP" data-testid="editor-area" />
     </g>
   </svg>
 </template>
@@ -290,6 +336,7 @@ defineExpose({ fit, zoomBy, center });
 .pin.hot { fill: var(--accent); stroke: var(--accent); }
 .selected { fill: none; stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .ghost { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; opacity: 0.5; }
+.area { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent); vector-effect: non-scaling-stroke; }
 .net { font-family: var(--mono); font-size: 9px; fill: var(--ok); user-select: none; pointer-events: none; }
 .net.alone { fill: var(--muted); }
 </style>

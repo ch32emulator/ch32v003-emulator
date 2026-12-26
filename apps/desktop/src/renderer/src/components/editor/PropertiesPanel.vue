@@ -6,6 +6,7 @@ import { useEditorStore } from '../../stores/editor';
 import { useSettingsStore } from '../../stores/settings';
 import { chipOf, componentOf, keyOf, netAt, wireGroups } from '../../../../editor/document';
 import { idProblem, netNameProblem } from '../../../../editor/edits';
+import type { AlignTo } from '../../../../editor/groups';
 import { editorText as T } from '../../../../shared/editorText';
 import { isMeasuredPart, offeredParts } from '../../../../shared/measured';
 import { measuredText } from '../../lib/strings';
@@ -14,7 +15,9 @@ import ParamField from './ParamField.vue';
 
 const editor = useEditorStore();
 const settings = useSettingsStore();
-const id = computed(() => (editor.selection?.kind === 'part' ? editor.selection.id : null));
+/** One part or one wire has properties; of more of them only what can be done with a group. */
+const single = computed(() => editor.count === 1);
+const id = computed(() => (single.value ? (editor.selection.parts[0] ?? null) : null));
 const chip = computed(() => (id.value === null ? undefined : chipOf(editor.doc, id.value)));
 const component = computed(() => (id.value === null ? undefined : componentOf(editor.doc, id.value)));
 const desc = computed(() => (component.value === undefined ? undefined : componentDesc(component.value.type)));
@@ -35,9 +38,9 @@ function onElf(e: Event): void {
 
 /** The net of the selected wire. */
 const wireNet = computed(() => {
-  const s = editor.selection;
-  if (s?.kind !== 'wire') return undefined;
-  const key = wireGroups(editor.doc).find((g) => g.wires.includes(s.index))?.keys[0];
+  const wire = editor.selection.wires[0];
+  if (!single.value || wire === undefined) return undefined;
+  const key = wireGroups(editor.doc).find((g) => g.wires.includes(wire))?.keys[0];
   return key === undefined ? undefined : netAt(editor.doc, key);
 });
 /** The nets at the pins of the selected part. */
@@ -50,6 +53,7 @@ const partNets = computed(() => {
   });
 });
 const isWired = (terminal: string): boolean => id.value !== null && netAt(editor.doc, keyOf(editor.doc, `${id.value}.${terminal}`) ?? '') !== undefined;
+const ALIGN = Object.keys(T.align) as AlignTo[];
 const checkId = (text: string): string | null => idProblem(editor.doc, text, id.value ?? '');
 const checkNet = (current: string) => (text: string): string | null => netNameProblem(editor.doc, text, current);
 </script>
@@ -91,13 +95,24 @@ const checkNet = (current: string) => (text: string): string | null => netNamePr
       <NameField :key="`net-${wireNet.id}`" :label="T.net" :value="wireNet.id" :check="checkNet(wireNet.id)" :hint="T.netHint" testid="editor-net-name" @change="editor.nameNet(wireNet.id, $event)" />
       <div class="field"><span class="muted">{{ T.netPins }}</span><span v-for="p in wireNet.pins" :key="p" class="mono">{{ p }}</span></div>
     </template>
+    <template v-else-if="editor.count > 1">
+      <h3 data-testid="editor-selected">{{ T.selected(editor.selection.parts.length, editor.selection.wires.length) }}</h3>
+      <div v-if="editor.selection.parts.length > 1" class="field">
+        <span class="muted">{{ T.alignTitle }}</span>
+        <div class="align"><button v-for="a in ALIGN" :key="a" type="button" class="secondary" :data-align="a" @click="editor.align(a)">{{ T.align[a] }}</button></div>
+        <div class="align" :title="T.spreadTitle">
+          <button type="button" class="secondary" :disabled="editor.selection.parts.length < 3" data-testid="editor-spread-x" @click="editor.spread('x')">{{ T.spreadX }}</button>
+          <button type="button" class="secondary" :disabled="editor.selection.parts.length < 3" data-testid="editor-spread-y" @click="editor.spread('y')">{{ T.spreadY }}</button>
+        </div>
+      </div>
+    </template>
     <template v-else>
       <h3>{{ T.properties }}</h3>
       <NameField :label="T.boardName" :value="editor.doc.rest.name ?? ''" :check="() => null" :placeholder="T.boardNameHint" testid="editor-board-name" @change="editor.nameBoard($event)" />
       <p class="muted">{{ T.nothingSelected }}</p>
     </template>
-    <div v-if="chip || component || wireNet" class="row">
-      <button v-if="!wireNet" type="button" class="secondary" :title="T.rotateTitle" data-testid="editor-rotate" @click="editor.rotate()">{{ T.rotate }}</button>
+    <div v-if="editor.count > 0" class="row">
+      <button v-if="editor.selection.parts.length > 0" type="button" class="secondary" :title="T.rotateTitle" data-testid="editor-rotate" @click="editor.rotate()">{{ T.rotate }}</button>
       <button type="button" class="secondary" :title="T.removeTitle" data-testid="editor-delete" @click="editor.remove()">{{ T.remove }}</button>
     </div>
     <div v-if="partNets.length > 0" class="nets">
@@ -113,5 +128,7 @@ h3 { margin: 0; font-size: 13px; }
 p { margin: 0; }
 .small { font-size: 11px; }
 .field { display: flex; flex-direction: column; gap: 2px; align-items: stretch; }
+.align { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 4px; }
+.align button { padding: 3px 4px; }
 .nets { display: flex; flex-direction: column; gap: 1px; }
 </style>
