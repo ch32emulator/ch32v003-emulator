@@ -95,6 +95,8 @@ Two outputs that drive different levels at the two ends of a resistor are report
 
 ## Components
 
+How to use each of them, with an example: [Parts of a board](/reference/parts).
+
 | `type` | Terminals | Parameters | Description |
 |---|---|---|---|
 | `gnd` | `p` | | the ground |

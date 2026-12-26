@@ -1,0 +1,209 @@
+# Parts of a board
+
+What every part of the [board editor](/guides/draw-a-board) is for, how to wire it, and what the emulator makes of it. Every part has an example with a program you can run: **? Lessons → Examples → One part at a time**, in the application or in the live emulator of any [lesson](/lessons/) on this site. In the application, **Edit board…** then shows how the example is wired, and you can change it.
+
+In the editor, select a part and press **How to use it** to get to its section here.
+
+## Before you start
+
+- **Settings** are on the right side of the editor. They take effect with **Apply to emulator**, which builds the board again at the time 0. Buttons, sliders, touch pads and the values of devices are different: you use them in the **Board** panel while the program runs.
+- **Time is in nanoseconds:** 1 ms is `1000000`, 1 s is `1000000000`. It is the time of the board, which may run slower or faster than your clock.
+- **No currents are computed.** A wire is high, low, or driven by nobody. A resistor pulls or joins, whatever its value is. See [the rules](/reference/board-json#supply-resistors-leds-and-buttons).
+- **Two outputs on one wire** that disagree are a short circuit, and a warning says so. That also holds for a generator on a pin your program uses as an output.
+- **Supply voltage** (`vdd`) of a part says which level it drives. The emulator only compares it with what the pins of the chip take ([`ERC-005`](/reference/panels#warnings)). Leave it empty on a 3.3 V board. Devices with a VDD terminal can be wired to a supply symbol instead.
+
+## The chip {#chip}
+
+The CH32V003 with your program. Choose the **package** and load the program with **Open ELF…** in its properties. A board can have several chips; each has its own program and its own debugger port.
+
+- Pins with a name such as PD3 can be joined with anything. VDD and VSS need no wires: a chip that is not wired to a supply runs at 3.3 V.
+- A small package does not bring out every pin, and in SOP8 some pins share one lead: see [Parts and packages](/reference/board-json#parts-and-packages).
+- A pin does only what your program sets it to. A pin that is an input and is wired to nothing reads 0, and a warning says that it floats.
+
+## Power
+
+### Ground {#gnd}
+
+The 0 V of the board. Place one wherever you need it; the symbols belong together without a wire. Joining a ground with a supply is a short circuit, and such a board does not start.
+
+<PartGuide type="gnd" />
+
+### Supply {#vdd}
+
+The positive supply, 3.3 V unless you change it. As with the ground, all the symbols belong together. A chip whose VDD is wired to the symbol runs at its voltage, which is also the reference of its ADC.
+
+<PartGuide type="vdd" />
+
+## Resistors
+
+### Resistor {#resistor}
+
+What it does depends on where its ends are:
+
+- **one end on the supply or the ground:** a pull-up or a pull-down of the other end,
+- **between two signals:** it joins them, as a wire would. That is the resistor of an LED, or one in series with a line.
+
+Two resistors as a voltage divider do not work, because no voltages are computed: use an [analog source](#analog). The editor reports an LED without a resistor, because a real one would be overloaded.
+
+<PartGuide type="resistor" />
+
+### Pull-up resistor {#pullup}
+
+A resistor whose other end is on the supply already. It keeps a wire high while nobody drives it: a button to the ground needs one, and so do both lines of an I2C bus. The pull-up inside the chip (`GPIO_CNF_IN_PUPD`) does the same for a button.
+
+<PartGuide type="pullup" />
+
+### Pull-down resistor {#pulldown}
+
+The opposite: it keeps a wire low while nobody drives it, for a button to the supply for example.
+
+<PartGuide type="pulldown" />
+
+## Inputs
+
+### Button {#button}
+
+Joins its two sides while it is pressed. Wire one side to a pin and the other one to the ground, with a pull-up on the pin; or to the supply, with a pull-down.
+
+In the Board panel, hold the mouse button on **press**, or tick **hold** to keep it pressed. It does not bounce: a program that works here may still need debouncing on a real board. A button between two signals, as in a matrix keyboard, does nothing.
+
+<PartGuide type="button" />
+
+### Analog source {#analog}
+
+A voltage for an input of the ADC, in the place of a potentiometer or an analog sensor. You move it with a slider in the Board panel. The ADC reads it against the supply of the chip; an ordinary digital input does not see it and reads 0.
+
+For a voltage that changes by itself, fill in *Steps in time*. This one jumps to 1 V after 1 ms and to 2.5 V after 5 ms:
+
+```json
+[{ "tNs": 1000000, "volts": 1 }, { "tNs": 5000000, "volts": 2.5 }]
+```
+
+<PartGuide type="analog" />
+
+### Touch pad {#touch-pad}
+
+A capacitive pad for the touch key unit, which the CH32V003 does not have. It works with some of the [experimental chips](/concepts/experimental-chips) only, so the example is in the list when *Show unmeasured chips* is on. The two charging constants say how slowly the pad charges: a finger makes it slower, and the number the program measures is lower.
+
+<PartGuide type="touch-pad" />
+
+## Lights and displays
+
+### LED {#led}
+
+Lights while its anode is high **and** its cathode is low, so there are two ways to wire it: from the pin through a resistor to the ground (a high pin lights it), or from the supply through a resistor to the pin (a low pin lights it). The other way round it stays dark, and the editor says so.
+
+Its brightness is the part of the last 50 ms it was lit, so PWM dims it. A pulse of a few microseconds is too short to be seen: use the logic analyzer for it.
+
+<PartGuide type="led" />
+
+### OLED display SSD1306, I2C {#ssd1306-i2c}
+
+The common small display with 128 × 64 or 128 × 32 pixels; its picture is in the Board panel. Both lines need a pull-up. The address is `0x3C`, or `0x3D` for the second display on a bus. Scrolling by the display itself is not emulated, and a warning says so.
+
+<PartGuide type="ssd1306-i2c" />
+
+### OLED display SSD1306, SPI {#ssd1306-spi}
+
+The same display on SPI. CS is low during a transfer, D/C says whether a byte is a command (low) or a part of the picture (high), and RES resets the display while it is low. Nothing can be read from it, so it has no MISO.
+
+<PartGuide type="ssd1306-spi" />
+
+## Signal sources
+
+### Signal generator {#generator}
+
+Drives a wire by itself: a clock, pulses to measure, or presses of a button that come at the same time in every run. Its setting *Waveform* is one of these two:
+
+```json
+{ "kind": "square", "periodNs": 1000000, "duty": 25, "startLevel": 1, "offsetNs": 0 }
+```
+
+A square wave, here 1 kHz. `duty` is how many percent of the period it stays at `startLevel`. `startLevel` is 0 when you leave it out, and then `duty` is the **low** part: for a signal that is high for 25 % of the time, write `"startLevel": 1` as above. `offsetNs` is the time of the first edge.
+
+```json
+{ "kind": "edges", "initial": 1, "edges": [{ "tNs": 5000000, "level": 0 }, { "tNs": 8000000, "level": 1 }], "repeatNs": 20000000 }
+```
+
+A list of edges: high, low after 5 ms, high again after 8 ms, and all of it again every 20 ms. Without `repeatNs` it happens once.
+
+Mind the speed: 1 kHz in the place of a button is a thousand presses a second, and a program that prints a line for each one fills the console.
+
+<PartGuide type="generator" />
+
+### I2C master {#i2c-master}
+
+Talks to your chip when the chip is an I2C **slave**. It does what its setting *Transfers* says, one after another:
+
+```json
+[{ "address": 9, "write": [0, 1] }, { "address": 9, "write": [0], "read": 3, "delayNs": 5000000 }]
+```
+
+The first transfer writes the bytes 0 and 1 to the address 9. The second one waits 5 ms, writes the byte 0 and reads 3 bytes. Numbers in JSON are decimal: the address 0x40 is `64`. `delayNs` is the pause before a transfer (0.1 ms when left out); the first one starts at *First transfer at*. With *Repeat* the list starts again at its end.
+
+The Board panel shows the number of transfers, whether the last one was acknowledged, and what it has read. Both lines need a pull-up.
+
+<PartGuide type="i2c-master" />
+
+### SPI master {#spi-master}
+
+The same for a chip that is an SPI **slave**. CS goes low, the bytes of `write` go out, then as many zeros as `read` says while the answer comes in, and CS goes high:
+
+```json
+[{ "write": [1, 65], "read": 2, "delayNs": 500000 }]
+```
+
+*SPI mode* has to be the one of your program. The Board panel shows the answer to the last transfer.
+
+<PartGuide type="spi-master" />
+
+## Logic
+
+### Buffer or inverter {#gate}
+
+One input A, one output Y. With the function `buf` Y follows A, with `not` it is the opposite, always *Delay* later. A pulse shorter than the delay is not lost, it only comes later.
+
+<PartGuide type="gate" />
+
+## I2C and SPI devices
+
+### I2C device {#i2c-device}
+
+A stand-in for any I2C device with registers: a sensor, a clock, an expander. It has no behaviour of its own: it stores what is written and returns it. Look up in the data sheet of your device which registers the program reads, and give them their values.
+
+It works as most such chips do: the first byte written after the address chooses the register, the next ones are stored from there on, and a read starts at the chosen register.
+
+*Registers* are the values at the start, the register as text:
+
+```json
+{ "0x00": 165, "0x10": 4 }
+```
+
+*Values* are registers you change in the Board panel while the program runs, whole numbers of 1 to 4 bytes. `order` is `msb` (the high byte first, the default) or `lsb`:
+
+```json
+[{ "name": "temp", "reg": 16, "bytes": 2, "value": 1234, "order": "msb" }]
+```
+
+Both lines need a pull-up. Two devices on one bus need different addresses.
+
+<PartGuide type="i2c-device" />
+
+### EEPROM 24C02 {#eeprom-24c02}
+
+A memory of 256 bytes. It is empty (every byte `ff`) unless you give it an *Initial content*, a text such as `"00 01 02"` or a list of numbers. As the real one it
+
+- writes at most 8 bytes at once, inside one page (0 to 7, 8 to 15, and so on); longer data starts again at the beginning of the page,
+- does not answer for 5 ms after a write. A program has to wait, or ask until the memory answers.
+
+A reset of the board keeps the content. **Apply to emulator** starts with the initial content again.
+
+<PartGuide type="eeprom-24c02" />
+
+### SPI device {#spi-device}
+
+The same stand-in on SPI. The first byte after CS goes low is a command: bit 7 says read (1) or write (0), the other bits are the register. The bytes after it are the data, each in the next register. To read register 0x10, send `0x90` and then a zero for every byte you want.
+
+*Registers* and *Values* are written as for the [I2C device](#i2c-device). A real chip with another kind of command needs a program changed for the test.
+
+<PartGuide type="spi-device" />

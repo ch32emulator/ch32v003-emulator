@@ -90,8 +90,19 @@ const canContinue = (id: string): boolean => {
       </ul>
       <template v-else>
         <p class="muted small">{{ T.examplesIntro }}</p>
+        <h3 class="group">{{ T.onePart }}</h3>
+        <ul class="list" data-testid="guide-parts">
+          <li v-for="p in guide.partExamples" :key="p.type" :data-part-example="p.type">
+            <div class="row">
+              <strong class="grow">{{ p.name }}</strong>
+              <button type="button" class="secondary" :data-testid="`open-part-${p.type}`" @click="guide.openExample(p.example)">{{ T.openExample }}</button>
+            </div>
+            <div class="muted small">{{ p.wiring }} {{ p.result }}</div>
+          </li>
+        </ul>
+        <h3 class="group">{{ T.wholeBoards }}</h3>
         <ul class="list" data-testid="guide-examples">
-          <li v-for="ex in guide.shownExamples" :key="ex.id" :data-example="ex.id">
+          <li v-for="ex in guide.boardExamples" :key="ex.id" :data-example="ex.id">
             <div class="row">
               <span class="grow">{{ ex.title }}</span>
               <button type="button" class="secondary" :data-testid="`open-${ex.id}`" @click="guide.openExample(ex)">{{ T.openExample }}</button>
@@ -122,4 +133,5 @@ const canContinue = (id: string): boolean => {
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .list li { display: flex; flex-direction: column; gap: 3px; }
 .tabs { gap: 6px; }
+.group { margin: 6px 0; font-size: 13px; }
 </style>

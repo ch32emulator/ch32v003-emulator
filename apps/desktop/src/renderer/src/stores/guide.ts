@@ -1,11 +1,13 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
+import { componentDesc } from '@ch32v003/core';
 import type { EmuCommand } from '@ch32v003/core';
 import { evaluate, lineAddresses, needsOf, symbolAddress } from '../../../lessons/conditions';
 import type { ChipFacts, LessonState } from '../../../lessons/conditions';
 import { anchorName, boardFirmware } from '../../../lessons/format';
 import type { Lesson, LessonStep, SolutionAction } from '../../../lessons/format';
 import type { LessonAssets } from '../../../lessons/assets';
+import { PART_EXAMPLES } from '../../../lessons/partExamples';
 import { allExamples, allLessons } from '../../../lessons/registry';
 import type { Example } from '../../../lessons/registry';
 import { boardIsMeasured } from '../../../shared/measured';
@@ -63,6 +65,14 @@ export const useGuideStore = defineStore('guide', () => {
    */
   const shownLessons = computed(() => lessons.value.filter((l) => (settings.showUnmeasured || boardIsMeasured(l.board)) && (!l.application || inApplication())));
   const shownExamples = computed(() => (settings.showUnmeasured ? examples.value : examples.value.filter((e) => boardIsMeasured(e.board))));
+  /** The example of every component of the board editor, and the boards that are not one of them. */
+  const partExamples = computed(() =>
+    PART_EXAMPLES.flatMap((p) => {
+      const example = shownExamples.value.find((e) => e.id === p.board);
+      return example === undefined ? [] : [{ ...p, name: componentDesc(p.type)!.name, example }];
+    }),
+  );
+  const boardExamples = computed(() => shownExamples.value.filter((e) => !PART_EXAMPLES.some((p) => p.board === e.id)));
 
   const lesson = computed(() => lessons.value.find((l) => l.id === lessonId.value) ?? null);
   const step = computed<LessonStep | null>(() => (finished.value ? null : (lesson.value?.steps[stepIndex.value] ?? null)));
@@ -402,7 +412,7 @@ export const useGuideStore = defineStore('guide', () => {
   const progressOf = (id: string): { step: number; done: boolean } | null => settings.lessonProgress[id] ?? null;
 
   return {
-    lessons, examples, shownLessons, shownExamples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
+    lessons, examples, shownLessons, shownExamples, partExamples, boardExamples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
     init, openLesson, openLessonBoard, openExample, closeLesson, next, back, doIt, showMe, hideHighlight, fastForward, resetProgress, progressOf, anchorName,
   };
 });

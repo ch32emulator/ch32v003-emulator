@@ -54,6 +54,7 @@ export default defineConfig({
       {
         text: 'Reference',
         items: [
+          { text: 'Parts of a board', link: '/reference/parts' },
           { text: 'board.json', link: '/reference/board-json' },
           { text: 'Command line (emu)', link: '/reference/cli' },
           { text: 'The window and its panels', link: '/reference/panels' },

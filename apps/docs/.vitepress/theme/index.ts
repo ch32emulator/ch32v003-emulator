@@ -4,6 +4,7 @@ import { createPinia } from 'pinia';
 import LessonList from './LessonList.vue';
 import LiveEmulator from './LiveEmulator.vue';
 import EmuOutput from './EmuOutput.vue';
+import PartGuide from './PartGuide.vue';
 import UnmeasuredNote from './UnmeasuredNote.vue';
 import './widget.css';
 
@@ -15,6 +16,7 @@ export default {
     app.component('LiveEmulator', LiveEmulator);
     app.component('LessonList', LessonList);
     app.component('EmuOutput', EmuOutput);
+    app.component('PartGuide', PartGuide);
     app.component('UnmeasuredNote', UnmeasuredNote);
   },
 } satisfies Theme;

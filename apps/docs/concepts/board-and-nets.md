@@ -13,7 +13,7 @@ A chip is a CH32V003 with its own firmware, memory, peripherals and clock. Every
 
 ## Components
 
-Components are the parts around the chips:
+Components are the parts around the chips ([how to use each of them](/reference/parts)):
 
 | Component | What it does |
 |---|---|

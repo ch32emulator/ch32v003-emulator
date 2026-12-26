@@ -44,7 +44,7 @@ describe('the pages of the site', () => {
       'getting-started.md',
       'concepts/board-and-nets.md', 'concepts/board-time-and-cuts.md', 'concepts/checkpoints-and-reverse-debugging.md', 'concepts/profiles-and-seeds.md', 'concepts/timing-models.md',
       'guides/draw-a-board.md', 'guides/vscode.md', 'guides/platformio.md', 'guides/emu-run-and-sweep.md', 'guides/measuring-a-chip.md',
-      'reference/board-json.md', 'reference/cli.md', 'reference/monitor-commands.md', 'reference/lesson-format.md', 'reference/panels.md', 'reference/chip-vs-documentation.md',
+      'reference/parts.md', 'reference/board-json.md', 'reference/cli.md', 'reference/monitor-commands.md', 'reference/lesson-format.md', 'reference/panels.md', 'reference/chip-vs-documentation.md',
       'lessons/index.md', 'lessons/[id].md',
     ]) expect(names, n).toContain(n);
   });

@@ -28,6 +28,8 @@ export const guideText = {
   resetProgress: 'Reset my progress',
   openExample: 'Open',
   examplesIntro: 'Boards from the documentation, with their firmware. Opening one replaces the current board.',
+  onePart: 'One part at a time',
+  wholeBoards: 'More boards',
   loading: 'Loading…',
   noLessons: 'No lessons were found.',
 } as const;

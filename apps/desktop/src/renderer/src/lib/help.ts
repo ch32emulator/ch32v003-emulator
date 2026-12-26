@@ -19,6 +19,9 @@ export const HELP_PAGES: Readonly<Record<string, string>> = {
 /** The guide of the board editor (its **?**). */
 export const EDITOR_GUIDE = '/guides/draw-a-board';
 
+/** The section about a component (its type in the catalog) or about the chip. */
+export const partHelp = (type: string): string => `/reference/parts#${type}`;
+
 /** Where the documentation lives when the application is a plain page (development: `pnpm --filter @ch32v003/docs preview`). */
 const DEV_DOCS_URL: string = (import.meta.env['VITE_DOCS_URL'] as string | undefined) ?? 'http://localhost:4173';
 

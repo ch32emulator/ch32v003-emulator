@@ -12,7 +12,9 @@ Versions follow [semantic versioning](https://semver.org).
 - Select by an area, copy and paste (also into another board), align, undo and redo.
 - The editor shows what would not work where it is: an open terminal, a missing pull-up, a voltage a pin does not take, two devices with one I2C address, an LED without a resistor, a short circuit of the supply.
 - Supply and ground symbols, resistors between any two nets, and LEDs and buttons with both terminals: an LED can go to the supply, too.
-- The example board `button-two-leds`.
+- The page [Parts of a board](https://ch32emulator.github.io/ch32v003-emulator/reference/parts): what every part is for, how to wire it, its settings and an example. **How to use it** in the editor opens it.
+- An example you can run for every part: **? Lessons → Examples → One part at a time**.
+- The example boards `button-two-leds`, `button-swaps-leds`, `button-pulldown`, `generator-led`, `gate-inverter`, `spi-sensor` and `touch-pad`.
 
 ### Changed
 
@@ -21,6 +23,7 @@ Versions follow [semantic versioning](https://semver.org).
 ### Fixed
 
 - A firmware that prints a lot (about 400 000 characters, 15 seconds at 1000 lines per second) no longer freezes the window.
+- The examples open on the web site, too: their programs were missing there.
 
 ## 1.1.0 (2026-12-24)
 

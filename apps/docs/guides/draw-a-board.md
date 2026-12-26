@@ -15,7 +15,7 @@ The chip is drawn as its package, with the numbers of the pins. Click it to see 
 
 ## 2. Put parts on the board
 
-Drag a **Resistor**, an **LED** and a **Ground** from the list onto the board. A click on a part in the list puts it into the middle. The field *Search* finds a part by its name.
+Drag a **Resistor**, an **LED** and a **Ground** from the list onto the board. A click on a part in the list puts it into the middle. The field *Search* finds a part by its name. **How to use it** in the properties of a part opens its section of [Parts of a board](/reference/parts), with an example you can run.
 
 Click the resistor and type its value into the field *Resistance*: `330`, or `4.7k`.
 

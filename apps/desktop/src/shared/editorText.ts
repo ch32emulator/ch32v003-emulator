@@ -107,6 +107,7 @@ export const editorText = {
   problemRunning: 'while running:',
 
   properties: 'Properties',
+  partHelp: 'How to use it',
   nothingSelected: 'Select a part or a wire to see its properties.',
   name: 'Name',
   package: 'Package',

@@ -9,6 +9,7 @@ import { idProblem, netNameProblem } from '../../../../editor/edits';
 import type { AlignTo } from '../../../../editor/groups';
 import { editorText as T } from '../../../../shared/editorText';
 import { isMeasuredPart, offeredParts } from '../../../../shared/measured';
+import { openHelp, partHelp } from '../../lib/help';
 import { measuredText } from '../../lib/strings';
 import NameField from './NameField.vue';
 import ParamField from './ParamField.vue';
@@ -62,6 +63,7 @@ const checkNet = (current: string) => (text: string): string | null => netNamePr
   <aside class="props" data-tour="editor-properties" data-testid="editor-properties">
     <template v-if="chip">
       <h3>{{ partOf(chip.part ?? DEFAULT_PART).chip.family }}</h3>
+      <button type="button" class="secondary" data-testid="editor-part-help" @click="openHelp(partHelp('chip'))">{{ T.partHelp }}</button>
       <NameField :key="`id-${chip.id}`" :label="T.name" :value="chip.id" :check="checkId" testid="editor-name" @change="editor.rename(chip.id, $event)" />
       <label class="field">
         <span class="muted">{{ T.package }}</span>
@@ -79,6 +81,7 @@ const checkNet = (current: string) => (text: string): string | null => netNamePr
     <template v-else-if="component && desc">
       <h3>{{ desc.name }}</h3>
       <p class="muted small">{{ desc.description }}</p>
+      <button type="button" class="secondary" data-testid="editor-part-help" @click="openHelp(partHelp(desc.type))">{{ T.partHelp }}</button>
       <NameField :key="`id-${component.id}`" :label="T.name" :value="component.id" :check="checkId" testid="editor-name" @change="editor.rename(component.id, $event)" />
       <ParamField
         v-for="p in desc.params"

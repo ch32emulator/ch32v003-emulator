@@ -1,0 +1,38 @@
+// An example board for every component of the catalog (faze/F12-editor-desky.md): the section "One part at a time" of the examples and the page
+// "Parts of a board" of the documentation show the same boards and the same texts. A test runs every one of them and checks the result it promises.
+// User-facing texts, English, in one place (ZADANI.md §1.2 bod 5).
+
+export interface PartExample {
+  /** Type of the component (`COMPONENT_CATALOG`). */
+  readonly type: string;
+  /** The example board (`docs/boards/<board>.json`). */
+  readonly board: string;
+  /** How the part is wired there. */
+  readonly wiring: string;
+  /** What to do and what happens then. */
+  readonly result: string;
+}
+
+const twoLeds = 'Press Run, then the button. Every press swaps the LEDs: one goes on, the other one off.';
+
+/** In the order of the catalog. */
+export const PART_EXAMPLES: readonly PartExample[] = [
+  { type: 'gnd', board: 'button-swaps-leds', wiring: 'The other side of the button and the cathode of the green LED are on the ground.', result: twoLeds },
+  { type: 'vdd', board: 'button-swaps-leds', wiring: 'The pull-up resistor of the button and the anode of the red LED are on the supply.', result: twoLeds },
+  { type: 'resistor', board: 'button-swaps-leds', wiring: 'r1 goes from PD3 to the supply: a pull-up. r2 and r3 are in series with the LEDs.', result: twoLeds },
+  { type: 'pullup', board: 'button-pullup', wiring: 'PD3 is joined with the button and the pull-up.', result: 'Press Run, then the button. The console says PD3=0 while it is pressed and PD3=1 when you let go: the pull-up holds the pin high.' },
+  { type: 'pulldown', board: 'button-pulldown', wiring: 'PD3 is joined with the button and the pull-down. The other side of the button is on the supply.', result: 'Press Run, then the button. The console says PD3=1 while it is pressed and PD3=0 when you let go: the pull-down holds the pin low.' },
+  { type: 'button', board: 'button-swaps-leds', wiring: 'Terminal A is on PD3 with a pull-up resistor, terminal B on the ground.', result: twoLeds },
+  { type: 'analog', board: 'adc-pot', wiring: 'OUT is on PD4, which is the input A7 of the ADC.', result: 'Press Run and move the slider. The console prints the result of the ADC five times a second: 0 at 0 V, about 310 at 1 V, 1023 at 3.3 V.' },
+  { type: 'touch-pad', board: 'touch-pad', wiring: 'OUT is on PD4 of a CH32V006, an LED on PC1.', result: 'Press Run and hold the pad. The LED lights and the console says touched, with the lower number the touch key unit has measured.' },
+  { type: 'led', board: 'blink-leds', wiring: 'The anodes are on PD6 and PC0, the cathodes on the ground.', result: 'Press Run. Both LEDs blink.' },
+  { type: 'ssd1306-i2c', board: 'i2c-oled', wiring: 'SCL is on PC2 and SDA on PC1, each with a pull-up.', result: 'Press Run. After a moment the display goes through test pictures: patterns, lines, circles and text.' },
+  { type: 'ssd1306-spi', board: 'spi-oled', wiring: 'SCK is on PC5, MOSI on PC6, CS on PC3, D/C on PC4 and RES on PC2.', result: 'Press Run. After a moment the display goes through test pictures: patterns, lines, circles and text.' },
+  { type: 'generator', board: 'generator-led', wiring: 'OUT is on PD3, in the place of a button.', result: 'Press Run. The generator "presses" 2.5 times a second: the console counts the presses, and each one switches the LED.' },
+  { type: 'i2c-master', board: 'i2c-slave', wiring: 'SCL is on PC2 and SDA on PC1, each with a pull-up. The chip is the slave with the address 0x09.', result: 'Press Run. The master writes 1 and 0 into a register of the chip: the LED goes on and off twice in two seconds. The Board panel shows its last transfer, ACK 01 00 00 for example.' },
+  { type: 'spi-master', board: 'spi-slave', wiring: 'SCK is on PC5, MOSI on PC6, MISO on PC7 and CS on PC1. The chip is the slave.', result: 'Press Run. The console prints what the chip received and answered, and the Board panel the last answer the master has read: 01 41 be ef.' },
+  { type: 'gate', board: 'gate-inverter', wiring: 'A is on PD6 together with the orange LED, the green LED is on Y. The function is not.', result: 'Press Run. The LEDs take turns: the green one lights while PD6 is low.' },
+  { type: 'i2c-device', board: 'i2c-sensor', wiring: 'SCL is on PC2 and SDA on PC1, each with a pull-up.', result: 'Press Run and type another number into the field temp in the Board panel. The console prints it as value=.' },
+  { type: 'eeprom-24c02', board: 'i2c-eeprom', wiring: 'SCL is on PC2 and SDA on PC1, each with a pull-up.', result: 'Press Run. The program writes 8 bytes, waits until the memory answers again, and prints the first 16: 8 empty ones (ff), then 1122334455667788.' },
+  { type: 'spi-device', board: 'spi-sensor', wiring: 'SCK is on PC5, MOSI on PC6, MISO on PC7 and CS on PC4.', result: 'Press Run and type another number into the field temp in the Board panel. The console prints it as temp=.' },
+];

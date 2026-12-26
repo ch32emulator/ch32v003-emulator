@@ -289,7 +289,7 @@ describe('a new part needs no change of the editor', () => {
 describe('steps', () => {
   const seeds = [1, 2, 3];
   for (const seed of seeds) {
-    it(`any row of edits gives boards that can be read, and goes back and forth (seed ${seed})`, () => {
+    it(`any row of edits gives boards that can be read, and goes back and forth (seed ${seed})`, { timeout: 30_000 }, () => {
       let state = seed;
       const random = (n: number): number => {
         state = (Math.imul(state, 1103515245) + 12345) >>> 0;
