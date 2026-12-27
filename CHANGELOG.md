@@ -7,6 +7,7 @@ Versions follow [semantic versioning](https://semver.org).
 ### New
 
 - When a board is too busy for the window for about three seconds, the emulator pauses it and asks what to do. The question names the chip that prints the most and the part that switches the most. You can continue, continue with less console output, or leave the board paused. The result of the emulation stays the same. **Ask when the board is too busy** in the top bar switches the question off. See [A board that is too busy](https://ch32emulator.github.io/ch32v003-emulator/reference/panels#too-busy).
+- A window or an emulator that does not answer for ten seconds no longer means the end of the application: it asks and starts the part again. The board stays, and so does a drawing in the board editor that has not been saved. An emulator that has ended is started again with the same board. The live emulator on the site does the same. See [When something stops answering](https://ch32emulator.github.io/ch32v003-emulator/reference/panels#stuck).
 
 ### Fixed
 

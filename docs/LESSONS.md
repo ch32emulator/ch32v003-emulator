@@ -108,6 +108,7 @@ Prvky UI, na které lekce odkazují, mají **stálou kotvu** (ZADANI.md §1.2 bo
 | `help-lessons` | tlačítko „? Lessons“ |
 | `ask-when-busy` | zaškrtávátko „Ask when the board is too busy“ (M33) |
 | `busy-question`, `busy-causes`, `busy-continue`, `busy-less-output`, `busy-leave`, `busy-help` | otázka při zahlcení okna, její příčina a tlačítka (M33) |
+| `stuck-question`, `stuck-wait`, `stuck-restart` | otázka na webu, když emulátor neodpovídá (M34); aplikace má dialog systému |
 | `open-example` | záložka Examples |
 | `board` | panel desky |
 | `chip-tab` (`@chipId`) | blok čipu v panelu desky |

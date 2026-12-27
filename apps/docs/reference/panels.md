@@ -28,6 +28,17 @@ The pause does not change what the board does: it goes on from the same moment. 
 
 To make a board less busy, slow the generator down, print only every hundredth value, or print only when something changes. A board that is merely slow (*emulated / real* below 1) is not paused, and neither is one whose window is minimized or in a background tab. With **Ask when the board is too busy** off in the top bar, the board is never paused for this reason.
 
+## When something stops answering {#stuck}
+
+If a window or the emulator does not answer for ten seconds, the application asks. **Wait** asks again after half a minute. The question closes by itself when the part works again.
+
+- **Reload the window** loads the stuck window again. The board stays as it is, with the newest console output. The board editor gets its drawing back, also one that has not been saved, but the steps before cannot be undone any more.
+- **Restart the emulator** starts a new emulator with the same board and the same programs. It stands at the time 0. The recording and the breakpoints are lost, and a debugger has to connect again. The same happens without a question when the emulator ends by itself.
+
+On this site the page watches its emulator the same way. A page that is stuck itself can only be closed by the browser.
+
+A long jump back in a recording can also take more than ten seconds; then choose **Wait**.
+
 ## Board {#board}
 
 The **Board** panel shows the chips as blocks with their [part and package](/reference/board-json#parts-and-packages) (click one to show its panels; the menu next to the name of the chip in its panel changes the part, the board is built again with the same firmware, and **Save board…** in the bar saves it as a `board.json`), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
