@@ -1,6 +1,6 @@
 # Fáze F13: Ochrana před zahlcením (M32–M34)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-27 včetně R1 až R7** podle sloupce Rozhodnutí. M32 je hotový (verze 1.2.1), M33 a M34 jsou hotové (tagy `m33` a `m34`, do `main` nesloučené; ve Windows zatím nevyzkoušeno). Pracuje se na větvi `f13-zahlceni`; sloučení a vydání jen na slovo zadavatele.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-27 včetně R1 až R7** podle sloupce Rozhodnutí. M32 je hotový (verze 1.2.1), M33 a M34 jsou hotové (tagy `m33` a `m34`, verze 1.3.0). Zveřejnění vydání jen na slovo zadavatele.
 
 **Cíl fáze:** žádná deska, ani nesmyslně nastavená, neudělá z emulátoru nepoužitelný program. Okno vždycky odpovídá, a když emulace okno přetěžuje, deska se sama pozastaví a uživatel se dozví proč a rozhodne, co dál.
 
@@ -93,7 +93,7 @@ Tag `m33`.
 
 ## M34: Pojistka a ověření
 
-> **Stav: hotovo, ručně ověřeno zadavatelem 2026-12-27 na Ubuntu (Q-048).** Popis: `docs/UI.md` „Pojistka“, výsledky pokusů: `docs/PREDANI.md` „M34“. Ve Windows zatím nevyzkoušeno.
+> **Stav: hotovo, ručně ověřeno zadavatelem 2026-12-27 na Ubuntu (Q-048).** Popis: `docs/UI.md` „Pojistka“, výsledky pokusů: `docs/PREDANI.md` „M34“. Ve Windows prošla automatická zkouška v CI, ručně zatím nevyzkoušeno.
 
 **Úkoly:**
 - **Zamrzlé okno (aplikace):** emulátor pozná, že okno nepotvrzuje, desku pozastaví a řekne to hlavnímu procesu. Ten se zeptá systémovým dialogem (**Wait** / **Reload the window**) a okno načte znovu (`forcefullyCrashRenderer()` a `reload()`). Deska, konzole od posledního stavu a kresba editoru (R7) zůstanou.
