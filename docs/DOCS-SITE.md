@@ -43,11 +43,11 @@ stránka (Vue) ── PortLike ── Worker (emulator.worker.ts) ── BoardHo
 
 ## V aplikaci (offline)
 
-- `apps/desktop/scripts/copy-docs.mjs` (po `electron-vite build`) zkopíruje web do `apps/desktop/out/docs`; `pnpm dev` bez sestaveného webu použije `apps/docs/.vitepress/dist` (nebo napíše, jak ho sestavit).
+- `apps/desktop/scripts/copy-docs.mjs` (po `electron-vite build`) zkopíruje web do `apps/desktop/out/docs`; ve vývoji má přednost `apps/docs/.vitepress/dist`, protože `pnpm dev` kopii neobnovuje (bez obojího aplikace napíše, jak web sestavit). Po změně stránek je potřeba web sestavit znovu.
 - `src/main/docs.ts`: vlastní schéma **`ch32docs://app/`** (`protocol.handle`, standardní a bezpečné, aby fungoval Worker a `fetch`), `src/main/docsPath.ts` (čistá funkce: URL → soubor, `cleanUrls`, nic mimo adresář webu). Odkaz ven (`http(s)`) se otevře v systémovém prohlížeči (`setWindowOpenHandler`, `will-navigate`); totéž platí v hlavním okně.
 - Menu **Help → Documentation** (F1) a **Help → Lessons**. Tlačítko **?** v rohu každého panelu (`PanelToggle.vue`, tabulka `lib/help.ts`) otevře stránku `reference/panels#<panel>`; v obyčejném prohlížeči (`?mock`) otevře `VITE_DOCS_URL` (výchozí `http://localhost:4173`, `pnpm --filter @ch32v003/docs preview`).
 - Smoke test (`pnpm --filter @ch32v003/desktop smoke`, druhá fáze, `EMU_SMOKE_DOCS=1`): stránka lekce se načte ze schématu `ch32docs`, živý emulátor ve Workeru nastartuje, spustí se a konzole ukáže výstup firmwaru. Vyžaduje sestavený web.
-- Balení: `out/docs` je součástí `out/` (stejně jako `out/main`, `out/renderer`), takže po zabalení aplikace (electron-builder, zatím není nastavený) půjde do balíčku s ní; `docs.ts` hledá `__dirname/../docs`, tedy `out/docs` ve vývoji i po zabalení. Při nastavení balení ověřit, že `out/docs` v balíčku je (a že Electron čte z `app.asar` přes `net.fetch(file://…)`).
+- Balení: `out/docs` je součástí `out/` (stejně jako `out/main`, `out/renderer`), takže po zabalení aplikace (electron-builder, zatím není nastavený) půjde do balíčku s ní; `docs.ts` hledá `__dirname/../docs`, tedy `out/docs` po zabalení (ve vývoji až jako druhou možnost). Při nastavení balení ověřit, že `out/docs` v balíčku je (a že Electron čte z `app.asar` přes `net.fetch(file://…)`).
 
 ## Testy
 

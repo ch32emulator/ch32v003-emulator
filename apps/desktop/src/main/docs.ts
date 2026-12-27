@@ -12,9 +12,13 @@ export function registerDocsScheme(): void {
   protocol.registerSchemesAsPrivileged([{ scheme: DOCS_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 }
 
-/** The directory of the built site: shipped next to the application (`out/docs`, copied by `scripts/copy-docs.mjs`), or in development the output of `apps/docs`. */
+/**
+ * The directory of the built site. The installed application has it in `out/docs` (copied by `scripts/copy-docs.mjs`). In development the output of `apps/docs`
+ * comes first: `pnpm dev` does not renew the copy, and an old one lacks the sections the application refers to.
+ */
 function docsRoot(): string | null {
-  const candidates = [path.join(__dirname, '../docs'), path.join(app.getAppPath(), '../docs/.vitepress/dist')];
+  const shipped = path.join(__dirname, '../docs');
+  const candidates = app.isPackaged ? [shipped] : [path.join(app.getAppPath(), '../docs/.vitepress/dist'), shipped];
   return candidates.find((c) => existsSync(path.join(c, 'index.html'))) ?? null;
 }
 
