@@ -1,6 +1,6 @@
 # Fáze F13: Ochrana před zahlcením (M32–M34)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh z 2026-12-27.** Zadavatel souhlasí se směrem (tři vrstvy níže); rozhodnutí R1 až R7 čekají na jeho schválení. Začít až po uzavření M31.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-27 včetně R1 až R7** podle sloupce Rozhodnutí. Pracuje se na větvi `f13-zahlceni`; tag milníku a začátek dalšího jen na slovo zadavatele.
 
 **Cíl fáze:** žádná deska, ani nesmyslně nastavená, neudělá z emulátoru nepoužitelný program. Okno vždycky odpovídá, a když emulace okno přetěžuje, deska se sama pozastaví a uživatel se dozví proč a rozhodne, co dál.
 
@@ -28,9 +28,9 @@ Zadavatel 2026-12-26 připojil na PD3 generátor 1 kHz místo tlačítka (`lesso
 | okno / stránka | emulátor desku pozastaví; hlavní proces se zeptá a okno může znovu načíst, **deska přežije** | emulátor ve Web Workeru desku pozastaví; zamrzlou stránku ukončí jen prohlížeč |
 | emulátor | hlavní proces utility proces ukončí a spustí nový, deska začne od času 0 | stránka worker ukončí (`terminate()`) a spustí nový, deska začne od času 0 |
 
-## K rozhodnutí (R1 až R7)
+## Rozhodnutí R1 až R7 (schválená 2026-12-27)
 
-| ID | Otázka | Návrh |
+| ID | Otázka | Rozhodnutí |
 |---|---|---|
 | R1 | Co udělá **Continue**, když okno nestíhá dál? | Na téhle desce se už neptá, dokud se nepostaví znovu (Apply, jiná deska). Jinak by otázka vyskakovala každých pár sekund. Vrstva 1 chrání dál. |
 | R2 | Co znamená **Continue with less console output**? | Emulátor pošle oknu nejvýš daný počet znaků za sekundu a vynechané nahradí řádkem `… 950 lines skipped …`. Vynechaný text se nikam neukládá. Program v čipu běží stejně jako předtím. |
