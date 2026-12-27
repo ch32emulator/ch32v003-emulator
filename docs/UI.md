@@ -4,7 +4,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
 
 ## Hlavní okno
 
-- Lišta desky: profil a semínko (trvale viditelné, ZADANI.md §6.8), Run / Pause, Reset (SRAM přežije) a Cold start (zapnutí: SRAM a registry dostanou počáteční vzor), rychlost (reálný čas / maximum), čas desky (jen potvrzený, §6.5), poměr emulovaného a reálného času, a **na koho deska čeká** (§10.2: relace GDB, UI). V pravém horním rohu lišty je `?` (sekce *Top bar* nápovědy). **Téma** (jen v aplikaci): *system* / *light* / *dark*, uložené v `emulator-settings.json` (`theme`); hlavní proces ho nastaví jako `nativeTheme.themeSource`, takže ho přes `prefers-color-scheme` převezmou všechna okna (odtržené panely, okno dokumentace) i nativní prvky. Web má vlastní přepínač VitePress, proto se tam přepínač aplikace neukazuje.
+- Lišta desky: profil a semínko (trvale viditelné, ZADANI.md §6.8), Run / Pause, Reset (SRAM přežije) a Cold start (zapnutí: SRAM a registry dostanou počáteční vzor), rychlost (reálný čas / maximum), čas desky (jen potvrzený, §6.5), poměr emulovaného a reálného času, a **na koho deska čeká** (§10.2: relace GDB, UI). V pravém horním rohu lišty je `?` (sekce *Top bar* nápovědy). **Téma** (jen v aplikaci): *system* / *light* / *dark*, uložené v `emulator-settings.json` (`theme`); hlavní proces ho nastaví jako `nativeTheme.themeSource`, takže ho přes `prefers-color-scheme` převezmou všechna okna (odtržené panely, okno dokumentace) i nativní prvky. Web má vlastní přepínač VitePress, proto se tam přepínač aplikace neukazuje. **Ask when the board is too busy** (`askWhenBusy`, M33) je i na webu.
 - Pohled na desku: čipy jako bloky (zatím jeden).
 - Panel čipu:
   - stav (běží / spí / zastaveno + důvod: breakpoint, ebreak, krok, pauza, reset), HCLK, počet taktů, kdo čip drží;
@@ -80,6 +80,18 @@ Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovn
 - Ze stavů čeká jen nejnovější. Konzole čeká celá, nejvýš 100 000 bajtů na čip (tolik ukazuje i panel Console); při přetečení se vynechají nejstarší celé řádky a v konzoli je místo nich `… 950 lines skipped …`.
 - Odpovědi na požadavky, chyby a `boardReplaced` jdou hned. Stav nové desky na potvrzení nečeká, okno je do té doby prázdné.
 - Měření ve skutečném okně: `pnpm --filter @ch32v003/desktop window-load` (`scripts/window-load.mjs`, po `build`), čísla v [BENCHMARKS.md](BENCHMARKS.md).
+
+**Otázka při zahlcení (F13, M33).** Když okno dlouhodobě nestíhá, emulátor desku pozastaví a okno se zeptá. Všechny meze jsou v `src/utility/overload.ts`.
+
+- **Metrika** (`ConfirmTimes`, jedna v každém `WindowFeed`): publikace potvrzená později než za 500 ms je pozdní. Okno nestíhá, když pozdní publikace zabraly přes polovinu posledních 3 s. Jedna samotná nestačí, pokud nezabrala celé 3 s (otevření panelu, úklid paměti).
+- **Pomalá deska se nepočítá jako pomalé okno (R4).** Potvrzení, které přijde během výpočtu dávky, přečte emulátor až po ní. Doba se proto počítá jen do předposledního pohledu, kdy potvrzení ještě jistě nebylo.
+- **Kdy se neměří:** 1 s po spuštění desky, připojení okna, jeho zobrazení a po mezeře delší než 1 s mezi pohledy (uspaný počítač, dávka delší než 1 s); vůbec na skrytém okně (`windowVisible`, posílá `emuLink.ts` podle `visibilitychange`), když deska stojí, a ve vývojovém `?mock` (`sameThread`).
+- **Příčina** (`BusyLog`): poslední sekunda skutečného času. Nejvýš jeden čip (od 1000 znaků za sekundu), jedna součástka (od 100 změn) a nová upozornění (od 20); vypíšou se nejvýš dvě nejsilnější. Změny součástek se čtou z budičů sítí, `core` se kvůli tomu neměnil (jen typy protokolu).
+- **Pozastavení** zastaví jen smyčku desky mezi dávkami (`driver.pause()`), čipy se nezastaví a GDB nic nedostane (R5). Otázka je součást stavu desky (`boardState.overload`), takže ji ukazuje každé okno i okno znovu načtené a odpověď v jednom ji zavře ve všech.
+- **Odpovědi** (`overloadAnswer`): *Continue* a *Continue with less console output* se na téže desce už neptají (R1). *Leave it paused* je od té chvíle běžné *Pause* (čipy zastavené, jdou krokovat, GDB dostane zastavení); další *Run* měří znovu. *Run* z jiného okna nebo z GDB otázku zavře.
+- **Méně výstupu (R2):** okno dostane konzoli nejvýš jednou za sekundu, dohromady nejvýš 1000 bajtů, rozdělených rovným dílem mezi čipy, které něco vypsaly. Zůstává nejnovější text; když deska zastaví, přijde konec výpisu hned. Platí do nového postavení desky.
+- **Okno:** `BusyQuestion.vue`, texty `busyText` v `lib/strings.ts`, nastavení `askWhenBusy` (zaškrtávátko v horní liště, výchozí zapnuto, R3).
+- **Zkouška ve skutečném okně:** `window-load question hidden` a `window-load boards` (všechny ukázky a lekce v obou rychlostech bez otázky; `--part 1/3` rozdělí práci, `--throttle 4` zpomalí procesor okna).
 
 ## Deska s více čipy (M10)
 

@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### New
+
+- When a board is too busy for the window for about three seconds, the emulator pauses it and asks what to do. The question names the chip that prints the most and the part that switches the most. You can continue, continue with less console output, or leave the board paused. The result of the emulation stays the same. **Ask when the board is too busy** in the top bar switches the question off. See [A board that is too busy](https://ch32emulator.github.io/ch32v003-emulator/reference/panels#too-busy).
+
 ## 1.2.1 (2026-12-27)
 
 **A busy board no longer overloads the window.**

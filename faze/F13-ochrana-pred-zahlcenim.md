@@ -1,6 +1,6 @@
 # Fáze F13: Ochrana před zahlcením (M32–M34)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-27 včetně R1 až R7** podle sloupce Rozhodnutí. M32 je hotový (verze 1.2.1). Pracuje se na větvi `f13-zahlceni`; tag milníku a začátek dalšího jen na slovo zadavatele.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-27 včetně R1 až R7** podle sloupce Rozhodnutí. M32 je hotový (verze 1.2.1), M33 je hotový v kódu a čeká na ruční ověření (Q-047). Pracuje se na větvi `f13-zahlceni`; tag milníku a začátek dalšího jen na slovo zadavatele.
 
 **Cíl fáze:** žádná deska, ani nesmyslně nastavená, neudělá z emulátoru nepoužitelný program. Okno vždycky odpovídá, a když emulace okno přetěžuje, deska se sama pozastaví a uživatel se dozví proč a rozhodne, co dál.
 
@@ -71,6 +71,8 @@ Tag `m32`.
 ---
 
 ## M33: Metriky a otázka
+
+> **Stav: hotovo v kódu, čeká na ruční ověření zadavatelem (Q-047).** Popis: `docs/UI.md` „Architektura“, měření: `docs/BENCHMARKS.md` „M33“.
 
 **Úkoly:**
 - **Hlavní metrika:** doba od odeslání publikace k potvrzení. Výchozí mez k ověření měřením: přes 500 ms po většinu posledních 3 s. Meze jsou na jednom místě.

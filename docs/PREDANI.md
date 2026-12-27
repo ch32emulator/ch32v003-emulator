@@ -2,9 +2,18 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M33: metriky a otázka (2026-12-27, větev `f13-zahlceni`, bez tagu)
+
+- **Stav:** hotové v kódu, čeká na ruční ověření Q-047. Tag `m33`, sloučení, vydání i začátek M34 jen na slovo zadavatele.
+- **Kde co je:** [UI.md](UI.md) „Otázka při zahlcení“. Meze a metrika `src/utility/overload.ts`, rozhodnutí `controller.ts` (`checkWindows`, `answerOverload`), okna `boardHost.ts` (`WindowWatch`), dialog `BusyQuestion.vue`. Testy `overload*.test.ts` a `busy-question.test.ts`, zpomalené okno pro testy `slowWindow.ts`.
+- **Doplněno k fázi:** *Leave it paused* je běžné *Pause* (jinak by nešlo krokovat); jedna pozdní publikace otázku nevyvolá; *Continue with less console output* se už také neptá. K potvrzení v Q-047.
+- **Pro M34:** okno, které nepotvrzuje vůbec, desku pozastaví do 5 s samo (`ConfirmTimes`), hlavnímu procesu to ale nikdo neříká. Skryté okno se neměří, zamrzlé skryté okno tedy emulátor nepozná.
+- **Past, testy s hostitelem:** okno, které v testu nepotvrzuje publikace déle než 4 s falešného času, desku pozastaví. Kdo nechává desku běžet dlouho najednou, musí mezitím potvrzovat (`h.run` po kratších úsecích).
+- **Past, nový stav desky:** otázka je v `boardState`, ne samostatná událost. Kdo skládá `boardState` jinde, přišel by o ni.
+
 ## M32: potvrzování publikací (2026-12-27, tag `m32`, sloučeno do `main` jako verze 1.2.1)
 
-- **Stav:** ruční ověření Q-046 zadavatel potvrdil 2026-12-27 na Ubuntu. Další je M33, začne na jeho slovo.
+- **Stav:** ruční ověření Q-046 zadavatel potvrdil 2026-12-27 na Ubuntu i ve Windows.
 - **Kde co je:** [UI.md](UI.md) „Architektura“, `src/utility/windowFeed.ts`, `BoardHost.connect`, `emuLink.ts`, testy `window-feed.test.ts`, měření `scripts/window-load.mjs`.
 - **Odchylka od fáze:** stav nové desky po `boardReplaced` na potvrzení nečeká, aby odpověď editoru (`boardReply`) přišla dál až po něm. Na jednu otevřenou desku tak smí být před oknem o publikaci víc.
 - **Pro M33:** doba od odeslání k potvrzení se dá měřit ve `WindowFeed` (`publish`, `confirm`), hodiny jen přes `DriverEnv`. Vykreslení konzole běží v okně až 100 ms po zprávě, do potvrzení se tedy promítne až u další publikace.
