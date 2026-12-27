@@ -2,7 +2,9 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.3.0 (2026-12-27)
+
+**The emulator says when it cannot keep up, and gets up again when a part of it stops answering.**
 
 ### New
 
