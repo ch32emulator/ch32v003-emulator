@@ -2,12 +2,22 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M34: pojistka (2026-12-27, větev `f13-zahlceni`, bez tagu)
+
+- **Stav:** hotové v kódu, čeká na ruční ověření Q-048. S ním je F13 celá. Tag `m34`, sloučení a vydání jen na slovo zadavatele. Před sloučením pustit všechny testy.
+- **Kde co je:** [UI.md](UI.md) „Pojistka“. Hlavní proces `main/emulatorProcess.ts`, společné `shared/guard.ts`, web `workerPort.ts`. Testy `guard.test.ts` a `worker-guard.test.ts`, skutečné okno `main/smokeGuard.ts`.
+- **Co se vyzkoušelo předem (Linux, Electron 45):** `utilityProcess.kill()` ukončí i nekonečnou smyčku (13 ms, kód 0), zastavený proces ale ne, proto po 2 s následuje `SIGKILL`. Událost `unresponsive` za 16 s nepřišla ani po kliknutí. Každé okno má vlastní proces, editor tedy s hlavním oknem nespadne.
+- **Past, nové načtení okna:** `reload()` hned po `forcefullyCrashRenderer()` nic neudělá, musí se počkat na `render-process-gone`.
+- **Past, zpráva s portem:** nese i důvod (`PortReason`). Kdo ji posílá sám (`window-load.mjs`), musí poslat `'new'`.
+- **Past, nový údaj o desce:** co má přežít pád emulátoru, patří do `KeptBoard`; host ho pošle při `chipInfo`, uložení a změně rychlosti (`keepSoon`).
+- **Windows:** nevyzkoušeno. CI pouští `smoke` nově i tam, výsledek bude až po nahrání.
+- **`core` se neměnilo.**
+
 ## M33: metriky a otázka (2026-12-27, větev `f13-zahlceni`, tag `m33`)
 
 - **Stav:** ruční ověření Q-047 zadavatel potvrdil 2026-12-27 na Ubuntu, ve Windows nevyzkoušeno. Do `main` nesloučeno; sloučení, vydání i začátek M34 jen na slovo zadavatele. Před sloučením pustit všechny testy.
 - **Kde co je:** [UI.md](UI.md) „Otázka při zahlcení“. Meze a metrika `src/utility/overload.ts`, rozhodnutí `controller.ts` (`checkWindows`, `answerOverload`), okna `boardHost.ts` (`WindowWatch`), dialog `BusyQuestion.vue`. Testy `overload*.test.ts` a `busy-question.test.ts`, zpomalené okno pro testy `slowWindow.ts`.
 - **Doplněno k fázi:** *Leave it paused* je běžné *Pause* (jinak by nešlo krokovat); jedna pozdní publikace otázku nevyvolá; *Continue with less console output* se už také neptá. Zadavatel k tomu v Q-047 neměl výhrady.
-- **Pro M34:** okno, které nepotvrzuje vůbec, desku pozastaví do 5 s samo (`ConfirmTimes`), hlavnímu procesu to ale nikdo neříká. Skryté okno se neměří, zamrzlé skryté okno tedy emulátor nepozná.
 - **Past, testy s hostitelem:** okno, které v testu nepotvrzuje publikace déle než 4 s falešného času, desku pozastaví. Kdo nechává desku běžet dlouho najednou, musí mezitím potvrzovat (`h.run` po kratších úsecích).
 - **Past, zkouška otázky:** zpomalení 20× v DevTools je na hraně, okno se po prvních sekundách zahřeje a stíhá. Spolehlivě pomůže *show all* v konzoli ([BENCHMARKS.md](BENCHMARKS.md) „M33“).
 - **Past, okna:** se zavřeným hlavním oknem se zavřou všechna ostatní (`main/index.ts`). Okno, které by zůstalo, drží běžící emulátor a porty GDB.

@@ -93,6 +93,17 @@ Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovn
 - **Okno:** `BusyQuestion.vue`, texty `busyText` v `lib/strings.ts`, nastavení `askWhenBusy` (zaškrtávátko v horní liště, výchozí zapnuto, R3).
 - **Zkouška ve skutečném okně:** `window-load question hidden` a `window-load boards` (všechny ukázky a lekce v obou rychlostech bez otázky; `--part 1/3` rozdělí práci, `--throttle 4` zpomalí procesor okna).
 
+**Pojistka (F13, M34).** Část, která neodpovídá, se po otázce spustí znovu. Meze (`STUCK_MS` 10 s, `ASK_AGAIN_MS` 30 s) a počítání ticha (`Silence`) jsou v `src/shared/guard.ts`, texty v `src/shared/guardText.ts`.
+
+- **Kdo koho hlídá:** okno hlídá emulátor (`WindowFeed.stuck`, i u stojící desky: každou sekundu pošle prázdnou publikaci), emulátor hlídá hlavní proces (`guard-ping`), na webu stránka (`workerPort.ts`). Mezera v pohledech se počítá nejvýš jako 1 s, takže uspaný počítač otázku nevyvolá.
+- **Okno** (`main/emulatorProcess.ts`): emulátor ohlásí `guard-window`, hlavní proces se zeptá systémovým dialogem (**Wait** / **Reload the window**), ukončí proces stránky, počká na `render-process-gone` a teprve potom ji načte. Na skryté okno se ptá, až je vidět. Událost `unresponsive` se nepoužívá, sama nepřišla.
+- **Deska zamrzlého okna** se pozastaví podle M33 (do 5 s, i s otázkou); s vypnutou otázkou nebo po *Continue* běží dál. Znovu načtené okno dostane posledních 100 000 bajtů konzole každého čipu (`BoardHost.history`); totéž dostane i nově odtržený panel, který dřív začínal prázdný.
+- **Emulátor:** při každé změně desky, programu, souboru nebo rychlosti pošle `guard-kept` (`KeptBoard`: deska s programy, zdrojové soubory ukázky, kořeny zdrojů, rychlost; u záznamu text souboru). Nový proces z toho desku postaví dřív, než se k němu připojí okna. Po neočekávaném konci se spustí hned, bez otázky.
+- **Pád hned po startu** (do 5 s): podruhé za sebou se spustí s prázdnou deskou, potřetí aplikace skončí s vysvětlením.
+- **Editor (R7):** po každém kroku pošle kresbu hlavnímu procesu (`EditorDraft`, jen v paměti) a po novém načtení ji sám otevře. Kroky zpět se neobnoví.
+- **Okno po restartu emulátoru:** `emu.attach(port, 'restarted')` zahodí starou desku a dokončí všechny čekající požadavky, aby v panelech nic nezůstalo viset.
+- **Zkouška:** čtvrtá část `pnpm --filter @ch32v003/desktop smoke` (`main/smokeGuard.ts`): nekonečná smyčka v okně, v editoru a v emulátoru, ukončený a na Linuxu i zastavený proces.
+
 ## Deska s více čipy (M10)
 
 - **Pohled na desku**: čipy jako dlaždice (u desítek čipů mřížka s hustým rozložením, stav a čas každého čipu), **dráty mezi čipy** (sítě z `board.json` s úrovní, seznam vodičů `čip.pin ⟷ čip.pin`), součástky. Klik na čip ho vybere pro panel; tlačítko **detach** (⧉) u panelu čipu ho **odtrhne do samostatného okna** (vlastní `BrowserWindow`, vlastní `MessagePort` do utility procesu a vlastní Pinia; zavření okna panel vrátí do hlavního okna). Se zavřením hlavního okna se zavřou i odtržené panely, editor a nápověda a aplikace skončí.

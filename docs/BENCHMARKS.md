@@ -446,3 +446,17 @@ Skutečné okno Electronu pod `xvfb`, `window-load` po `build`. Meze jsou v `app
 - **Mez 500 ms sedí:** `boards` běžely ve třech oknech naráz a vedle nich testy `core` a sestavení webu, tedy na přetíženém počítači. Běžná deska má k mezi stále daleko, protože se nepočítá jedno dlouhé potvrzení, ale většina času.
 - ***Pause* u okna zpomaleného o 300 ms na zprávu** (`generator-slow`): emulátor zastaví do 0,2 s, okno to ukáže střídavě za 0,5 a za 2,1 s. Sestavení z 1.2.1 se chová stejně (tři střídavé běhy), M33 to tedy nezměnil; příčinu jsem nehledal. Měření M32 zachytilo jen kratší hodnotu.
 - **Běžné desky nezpomalily** (střídavě s 1.2.1, po dvou bězích, vedle testů `core`): 1 čip 0,303 a 0,329× proti 0,306 a 0,305×, 16 čipů 0,017 a 0,018× proti 0,018 a 0,017×.
+
+## M34: pojistka (2026-12-27)
+
+Skutečná aplikace pod `xvfb` na Ubuntu, `smoke` (čtvrtá část). Čas od zamrznutí po použitelnou aplikaci, z toho 10 s je mez `STUCK_MS`; otázku test potvrdí hned.
+
+| Zkouška | Výsledek |
+|---|---|
+| nekonečná smyčka v hlavním okně | 11,0 s, deska na stejném čase, konzole stejná |
+| nekonečná smyčka v editoru | 11,3 s, neuložená kresba zpátky |
+| nekonečná smyčka v emulátoru | 10,8 s, táž deska na čase 0, jde spustit |
+| ukončený proces emulátoru | 0,3 s, bez otázky |
+| zastavený proces (`SIGSTOP`) | 12,8 s (2 s se čeká na `SIGTERM`) |
+| konec aplikace se zamrzlým hlavním oknem | křížkem 0,5 s; *Quit* také skončí |
+| sestavený web, smyčka ve Workeru, dvakrát po sobě | otázka za 10,6 a 10,3 s, po restartu 0,3 a 0,4 s |

@@ -15,6 +15,29 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-048: Vyzkoušení pojistky (M34)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Ve skutečném okně na Ubuntu to prošlo automaticky (`smoke`, [BENCHMARKS.md](BENCHMARKS.md) „M34“) a na sestaveném webu také. Ve Windows to nikdo nezkoušel; CI tam `smoke` pustí po nahrání větve na GitHub (na slovo zadavatele).
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f13-zahlceni`, `NO_SANDBOX=1 pnpm dev`.
+- **Postup:**
+  1. **Zamrzlé okno:** otevřít ukázku, *Run*, počkat na výpis v konzoli, *Pause*. *View → Toggle Developer Tools → Console*, napsat `for(;;);` a Enter. Asi za 10 s se aplikace zeptá *The window does not answer*. **Wait**: zeptá se znovu asi za půl minuty. **Reload the window**: okno se načte, deska stojí na stejném čase a konzole má výpis.
+  2. **Běžící deska:** totéž bez *Pause*. Po načtení je deska pozastavená s otázkou z M33 a po *Continue* běží dál.
+  3. **Editor:** *Edit board…*, něco přidat a neuložit, v okně editoru totéž `for(;;);`. Po načtení je kresba zpátky i s *not saved* a hlavní okno mezitím funguje.
+  4. **Zamrzlý emulátor:** v druhém terminálu `pkill -STOP -f 'NodeService.*@ch32v003/desktop'`. Asi za 10 s přijde otázka *The emulator does not answer*. **Restart the emulator**: do 3 s stojí tatáž deska na čase 0 a jde spustit.
+  5. **Otázka se zavře sama:** znovu `pkill -STOP …`, počkat na otázku a dát `pkill -CONT -f 'NodeService.*@ch32v003/desktop'`.
+  6. **Ukončený emulátor:** `pkill -KILL -f 'NodeService.*@ch32v003/desktop'`. Deska se postaví znovu hned, bez otázky, a lišta to řekne.
+  7. **Web v Chromu:** `pnpm --filter @ch32v003/docs preview`, stránka lekce, *Run*. V DevTools → *Console* přepnout z *top* na `emulator.worker` a napsat `for(;;);`. Za 10 s se stránka zeptá, *Restart the emulator* postaví desku znovu.
+  8. **Běžné používání:** otázka nesmí přijít sama, ani po minimalizaci okna nebo uspání počítače.
+  9. **Windows:** body 1 až 3 stejně; emulátor zastavit v Sledování prostředků (*resmon* → *Pozastavit proces*, ten s deskou) nebo ukončit ve Správci úloh.
+- **K potvrzení, fáze to neříká výslovně:**
+  - Kresba editoru se po načtení okna otevře sama a řekne to. Fáze píše „nabídne“; další otázka by jen zdržovala.
+  - Emulátor, který sám skončí, se spustí hned bez otázky. Ptá se jen ten, který neodpovídá.
+  - S vypnutým *Ask when the board is too busy* se deska při zamrzlém okně nepozastaví, běží dál (R3).
+  - Navíc: nově odtržený panel čipu ukáže poslední výpis konzole, dřív začínal prázdný.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m34` a sloučení celé F13.
+- **Blokuje:** tag `m34`.
+
 ### Q-047: Vyzkoušení otázky při zahlcení okna (M33)
 - **Stav:** zodpovězená: (a), ručně ověřeno zadavatelem 2026-12-27 na Ubuntu; body 3, 4 a 8 po opravách („prošlo“). K bodům k potvrzení neměl výhrady. Ve Windows nevyzkoušeno
 - **Kontext:** Kritéria M33 jsou splněná v testech a ve skutečném okně na Ubuntu ([BENCHMARKS.md](BENCHMARKS.md) „M33“). Běžné okno desku nezahltí, pro zkoušku se proto zpomalí ručně. Na sestaveném webu otázka přišla také (automatická zkouška v čistém okně Chromia). Ve Windows to nikdo nezkoušel.
