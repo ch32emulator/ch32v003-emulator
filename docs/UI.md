@@ -74,6 +74,13 @@ Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovn
 
 `renderer (Pinia: emu, chips)` ⇄ `emuLink` (jediné místo s MessagePortem) ⇄ `utility: BoardController` (`Board` + `BoardDriver`). Protokol `EmuCommand` / `EmuEvent` je v `packages/core/src/protocol`. Výstupy (konzole, varování, stavy čipů) odcházejí jen do potvrzeného času; stav čipu při běhu 30× za sekundu, při zastavení okamžitě.
 
+**Potvrzování (F13, M32).** Každé okno má v `BoardHost` vlastní `WindowFeed` (`src/utility/windowFeed.ts`), stejný pro utility proces, Web Worker i mock:
+
+- Stavy (deska, čipy, vývody, sítě, varování) a konzole jdou v jedné zprávě `publication` s pořadovým číslem. Okno ji potvrdí příkazem `published`, až ji zpracovalo a Vue obnovilo stránku (`emuLink.ts`, přes `MessageChannel`, protože na skrytém okně `requestAnimationFrame` stojí a `setTimeout` je zpomalený). Dokud potvrzení nepřijde, další publikace nejde.
+- Ze stavů čeká jen nejnovější. Konzole čeká celá, nejvýš 100 000 bajtů na čip (tolik ukazuje i panel Console); při přetečení se vynechají nejstarší celé řádky a v konzoli je místo nich `… 950 lines skipped …`.
+- Odpovědi na požadavky, chyby a `boardReplaced` jdou hned. Stav nové desky na potvrzení nečeká, okno je do té doby prázdné.
+- Měření ve skutečném okně: `pnpm --filter @ch32v003/desktop window-load` (`scripts/window-load.mjs`, po `build`), čísla v [BENCHMARKS.md](BENCHMARKS.md).
+
 ## Deska s více čipy (M10)
 
 - **Pohled na desku**: čipy jako dlaždice (u desítek čipů mřížka s hustým rozložením, stav a čas každého čipu), **dráty mezi čipy** (sítě z `board.json` s úrovní, seznam vodičů `čip.pin ⟷ čip.pin`), součástky. Klik na čip ho vybere pro panel; tlačítko **detach** (⧉) u panelu čipu ho **odtrhne do samostatného okna** (vlastní `BrowserWindow`, vlastní `MessagePort` do utility procesu a vlastní Pinia; zavření okna panel vrátí do hlavního okna).

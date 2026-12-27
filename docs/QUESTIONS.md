@@ -15,6 +15,19 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-046: Vyzkoušení potvrzování publikací (M32)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Kritéria M32 jsou splněná a změřená ve skutečném okně na Ubuntu ([BENCHMARKS.md](BENCHMARKS.md) „M32“). Ve Windows a rukou to nikdo nezkoušel.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f13-zahlceni`, `NO_SANDBOX=1 pnpm dev`.
+- **Postup:**
+  1. **Generátor:** *? Lessons → Examples → More boards → generator-input*, *Run*, nechat běžet aspoň minutu. Konzole přibývá, okno jde posouvat a klikat, *Pause* zabere hned.
+  2. **Zpomalené okno:** za běhu *View → Toggle Developer Tools → Performance*, *CPU* na 20× (nebo nejvyšší nabízené) zpomalení. Okno se překresluje trhaně, *Pause* ale do chvíle zabere a po *Run* vše jede dál.
+  3. **Víc oken:** *Detach* čipu a otevřený editor desky, deska běží ve všech; jedno okno minimalizovat, chvíli počkat a obnovit, ukáže aktuální stav. Odtržené okno zavřít, hlavní běží dál.
+  4. **Lekce:** rozdělanou lekci 2 zavřít a pokračovat tlačítkem *Continue at step …* (dřív zůstalo viset).
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m32` a začátek M33.
+- **Blokuje:** tag `m32`.
+
 ### Q-045: Ruční ověření editoru desky (M31)
 - **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-27 na Ubuntu i Windows („vše funguje“)
 - **Kontext:** Editor je hotový (M28 až M31). Na Linuxu ho zkouší automaticky skutečné okno (kreslení, Apply, schránka, kroky zpět, uložení, zavření), na Windows prošly testy, instalace a F5 ve VS Code v CI (2026-12-27).

@@ -2,6 +2,16 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M32: potvrzování publikací (2026-12-27, větev `f13-zahlceni`, bez tagu)
+
+- **Stav:** hotovo v kódu, čeká na vyzkoušení (Q-046) a na slovo zadavatele k tagu `m32` a k začátku M33. Úplné testy před sloučením do `main` neběžely (`core`, `gdb` a `cli` ne: v `core` se změnily jen typy protokolu).
+- **Kde co je:** [UI.md](UI.md) „Architektura“, `src/utility/windowFeed.ts`, `BoardHost.connect`, `emuLink.ts`, testy `window-feed.test.ts`, měření `scripts/window-load.mjs`.
+- **Odchylka od fáze:** stav nové desky po `boardReplaced` na potvrzení nečeká, aby odpověď editoru (`boardReply`) přišla dál až po něm. Na jednu otevřenou desku tak smí být před oknem o publikaci víc.
+- **Pro M33:** doba od odeslání k potvrzení se dá měřit ve `WindowFeed` (`publish`, `confirm`), hodiny jen přes `DriverEnv`. Vykreslení konzole běží v okně až 100 ms po zprávě, do potvrzení se tedy promítne až u další publikace.
+- **Past, testy oken:** co příkaz změnil, přijde až s další publikací; test po příkazu čeká `await h.settle()` (`lessonHarness.ts`). Kdo připojuje okno sám, musí publikace potvrzovat, jinak dostane jen první.
+- **Past, nová událost:** stav (platí jen nejnovější) patří do seznamu ve `WindowFeed.send`, jinak jde hned a mimo potvrzování.
+- **Opraveno cestou:** *Continue at step …* u lekce 2 v aplikaci 1.2.0 zůstalo viset (`guide.ts` nečekal na desku, testy to se synchronním portem neviděly).
+
 ## M31: kontrola zapojení, návod a lekce (2026-12-26, tag `m31`, sloučeno do `main` 2026-12-27 jako verze 1.2.0)
 
 - **Kde co je:** pravidla `core/src/board/check.ts` a společná část v `erc.ts` ([CHIPS.md](CHIPS.md) „Kontrola kresby“), okno [UI.md](UI.md) „Nálezy“, lekce [LESSONS.md](LESSONS.md) „Lekce jen pro aplikaci“, návod `apps/docs/guides/draw-a-board.md`.
@@ -10,7 +20,6 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Past, skript v Electronu:** soubor `.mjs` spuštěný Electronem nesmí na nejvyšší úrovni čekat na `app.whenReady()`, start se zasekne (`scripts/editor-images.mjs`).
 - **Rychlost při Apply** zůstává, jak ji uživatel nastavil (`boardHost.ts`).
 - **Ruční ověření** Q-045 zadavatel potvrdil 2026-12-27 na Ubuntu i Windows. Vydání 1.2.0 na GitHubu jen na jeho slovo ([BALENI.md](BALENI.md)).
-- **Další práce:** návrh fáze F13 (`faze/F13-ochrana-pred-zahlcenim.md`), začne na slovo zadavatele.
 
 ## M30: výběr, schránka a kroky zpět (2026-12-26, větev `f12-zadani`, tag `m30`)
 

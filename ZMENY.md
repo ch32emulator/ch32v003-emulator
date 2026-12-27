@@ -4,7 +4,7 @@ Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Ne
 
 ## Fáze F13: ochrana před zahlcením (2026-12-27, verze zadání zůstává 3.0)
 
-Deska s generátorem 1 kHz zadusila okno aplikace. Zadavatel nechce desky předem zakazovat, ale měřit za běhu, desku pozastavit a zeptat se. Přibyla fáze F13 (`faze/F13-ochrana-pred-zahlcenim.md`, §14), schválená 2026-12-27 včetně R1 až R7.
+Deska s generátorem 1 kHz zadusila okno aplikace. Zadavatel nechce desky předem zakazovat, ale měřit za běhu, desku pozastavit a zeptat se. Přibyla fáze F13 (`faze/F13-ochrana-pred-zahlcenim.md`, §14), schválená 2026-12-27 včetně R1 až R7. V §4 přibylo potvrzování dávek (M32).
 
 ## Testy před commitem (2026-12-26, verze zadání zůstává 3.0)
 

@@ -52,6 +52,8 @@ Zadavatel 2026-12-26 připojil na PD3 generátor 1 kHz místo tlačítka (`lesso
 
 ## M32: Potvrzování
 
+> **Stav: hotovo v kódu 2026-12-27**, čeká na vyzkoušení zadavatelem (Q-046) a na jeho slovo k tagu. Měření: `docs/BENCHMARKS.md`, popis: `docs/UI.md` „Architektura“.
+
 **Úkoly:**
 - **Protokol** (`core/src/protocol/index.ts`): publikace dostane pořadové číslo a okno ji potvrdí, až ji **zpracovalo a překreslilo** (po obnově Vue v další úloze; ne `requestAnimationFrame`, ten na skrytém okně stojí).
 - **Každé okno zvlášť** (hlavní, oddělené panely čipů, editor): počítá se podle portu. Pomalé nebo zavřené okno nesmí brzdit ostatní.
@@ -120,7 +122,7 @@ Tag `m34`.
 | `apps/docs/.vitepress/theme/emulator.worker.ts`, `workerPort.ts` | totéž na webu |
 
 **Pasti:**
-- `boardState` se posílá i mimo `publish()` (z řidiče, asi 10× za sekundu).
+- `boardState` se posílal i mimo `publish()` (z řidiče, změřeno asi 80× za sekundu). Od M32 je při běhu jen součástí publikace; mimo ni jde jen při spuštění, zastavení a změně rychlosti.
 - Podmínky lekcí čtou text konzole. Vynechaný výstup nesmí lekci rozbít.
 - Vývojová stránka `?mock` má emulátor i okno v jednom vlákně, tam hlídat nejde.
 - Testy pod zátěží překračují 5 s; meze v testech dělat z falešných hodin, ne ze skutečného času.

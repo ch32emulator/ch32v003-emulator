@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- The emulator waits until the window has shown the last state before it sends the next one. A board that is too busy for the window is drawn less often, and **Pause** shows at once. When the console cannot keep up, a line such as `… 950 lines skipped …` stands in the place of the oldest output left out.
+
+### Fixed
+
+- **Continue at step …** of a lesson no longer hangs when a step before it sets a breakpoint.
+
 ## 1.2.0 (2026-12-27)
 
 **Draw your own board.** The application has an editor for boards: **New board** and **Edit board…** in the top bar. The guide [Draw your own board](https://ch32emulator.github.io/ch32v003-emulator/guides/draw-a-board) leads you through it, and the lesson of the same name watches what you do.
