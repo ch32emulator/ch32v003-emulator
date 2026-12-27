@@ -27,6 +27,8 @@ export const useSettingsStore = defineStore('settings', () => {
    * default). A board file with such a chip opens either way (`shared/measured.ts`).
    */
   const showUnmeasured = ref(false);
+  /** Pause a board that is too busy for the window and ask (M33, R3). */
+  const askWhenBusy = ref(true);
   const loaded = ref(false);
 
   async function load(): Promise<void> {
@@ -52,11 +54,12 @@ export const useSettingsStore = defineStore('settings', () => {
     if (typeof data['guideHighlight'] === 'boolean') guideHighlight.value = data['guideHighlight'];
     theme.value = parseTheme(data['theme']);
     showUnmeasured.value = data['showUnmeasured'] === true;
+    askWhenBusy.value = data['askWhenBusy'] !== false;
     loaded.value = true;
   }
 
   function persist(): void {
-    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value, theme: theme.value, showUnmeasured: showUnmeasured.value };
+    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value, theme: theme.value, showUnmeasured: showUnmeasured.value, askWhenBusy: askWhenBusy.value };
     try {
       const host = window.emuHost?.settings;
       if (host) host.set(patch);
@@ -103,5 +106,10 @@ export const useSettingsStore = defineStore('settings', () => {
     persist();
   }
 
-  return { theme, setTheme, showUnmeasured, setShowUnmeasured, folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
+  function setAskWhenBusy(on: boolean): void {
+    askWhenBusy.value = on;
+    persist();
+  }
+
+  return { theme, setTheme, showUnmeasured, setShowUnmeasured, askWhenBusy, setAskWhenBusy, folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
 });

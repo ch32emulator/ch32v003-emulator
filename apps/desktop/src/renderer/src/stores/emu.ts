@@ -1,12 +1,13 @@
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
-import type { BoardPayload, BoardStateEvent, EmuCommand, EmuEvent, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
+import type { BoardPayload, BoardStateEvent, EmuCommand, EmuEvent, OverloadAnswer, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
 import { saveTextFile } from '../lib/download';
 import { inApplication } from '../lib/host';
 import { barText } from '../lib/strings';
 import type { EmuLink, PortLike } from '../emuLink';
 import { useChipsStore } from './chips';
+import { useSettingsStore } from './settings';
 
 /** Answer to a request for a source file. */
 export interface SourceReply {
@@ -72,6 +73,16 @@ export const useEmuStore = defineStore('emu', () => {
 
   /** The chips a debugger (GDB session) keeps stopped: Run does not move them, Continue in the debugger does (ZADANI.md §10.4). */
   const heldByDebugger = computed(() => (board.value?.holds ?? []).filter((h) => h.owner === 'gdb').map((h) => h.chipId));
+
+  /** The board was paused because a window does not keep up: what kept it busy; the user is asked what to do (M33). Null: no question. */
+  const overload = computed(() => board.value?.overload ?? null);
+  const answerOverload = (answer: OverloadAnswer): void => send({ type: 'overloadAnswer', answer });
+  const settings = useSettingsStore();
+  watch(
+    () => [link.value, settings.loaded, settings.askWhenBusy] as const,
+    ([, loaded, enabled]) => loaded && send({ type: 'askWhenBusy', enabled }),
+    { flush: 'sync' },
+  );
 
   function onEvent(event: EmuEvent): void {
     switch (event.type) {
@@ -267,7 +278,7 @@ export const useEmuStore = defineStore('emu', () => {
   return {
     boardGet, boardApply, boardSave, programGeneration,
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
-    connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, busy, waitingFor, heldByDebugger,
+    connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, busy, waitingFor, heldByDebugger, overload, answerOverload,
     attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

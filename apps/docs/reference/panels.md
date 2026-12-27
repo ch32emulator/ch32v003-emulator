@@ -14,6 +14,20 @@ The line below it belongs to the recording: **Continue back**, the **time slider
 
 **? Lessons** opens the lessons panel. In the application, **Show unmeasured chips (CH32V00x, experimental)** (off at first) adds the chips that have not been measured on a real chip to the parts menu, with their lesson and example boards ([Experimental: other chips](/concepts/experimental-chips)); a board that has such a chip names it in a line of the bar, whatever the setting. The *theme* menu switches the colours of every window, the documentation included: *system* follows the setting of the operating system, *light* and *dark* keep their colours. On this site the switch in the navigation bar does the same.
 
+**Ask when the board is too busy** (on at first) is explained in [A board that is too busy](#too-busy).
+
+## A board that is too busy {#too-busy}
+
+A board can do more than a window can show: a generator of 1 kHz in the place of a button makes a program print a thousand lines a second. The emulator then draws the window less often. If the window still does not keep up for about three seconds, the emulator pauses the board and asks. The question names the chip that prints the most and the part that switches the most, if one of them stands out.
+
+- **Continue** goes on as before. You are not asked again until the board is built again (another board, **Apply to emulator**, another part for a chip).
+- **Continue with less console output** shows about 1000 characters a second, for all chips together, and a line such as `… 950 lines skipped …` in the place of the rest. What was left out is not kept. The program runs the same and does not know about it. This holds until the board is built again.
+- **Leave it paused** is the same as **Pause**. The next **Run** measures anew.
+
+The pause does not change what the board does: it goes on from the same moment. A debugger notices nothing until you choose *Leave it paused*.
+
+To make a board less busy, slow the generator down, print only every hundredth value, or print only when something changes. A board that is merely slow (*emulated / real* below 1) is not paused, and neither is one whose window is minimized or in a background tab. With **Ask when the board is too busy** off in the top bar, the board is never paused for this reason.
+
 ## Board {#board}
 
 The **Board** panel shows the chips as blocks with their [part and package](/reference/board-json#parts-and-packages) (click one to show its panels; the menu next to the name of the chip in its panel changes the part, the board is built again with the same firmware, and **Save board…** in the bar saves it as a `board.json`), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
@@ -22,7 +36,7 @@ The badge next to the firmware name says which [timing table](/guides/calibratio
 
 ## Console {#console}
 
-What the firmware prints with `printf` through the debug mailbox. The console shows the output of the board time the board stands at: after a step back it hides the output that has not happened yet. The input line sends text to the firmware (it reads it with `handle_debug_input`). Only the last lines are shown while the output is long (*show all* lifts that).
+What the firmware prints with `printf` through the debug mailbox. The console shows the output of the board time the board stands at: after a step back it hides the output that has not happened yet. The input line sends text to the firmware (it reads it with `handle_debug_input`). Only the last lines are shown while the output is long (*show all* lifts that). `… 950 lines skipped …` stands in the place of output that was too much for the window ([a board that is too busy](#too-busy)).
 
 ## Source {#source}
 

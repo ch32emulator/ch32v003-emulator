@@ -5,6 +5,7 @@
 // One emulator per page (the stores hold one board).
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { withBase } from 'vitepress';
+import BusyQuestion from '@desktop/renderer/src/components/BusyQuestion.vue';
 import EmulatorView from '@desktop/renderer/src/components/EmulatorView.vue';
 import GuidePanel from '@desktop/renderer/src/components/GuidePanel.vue';
 import TourOverlay from '@desktop/renderer/src/components/TourOverlay.vue';
@@ -126,6 +127,7 @@ onBeforeUnmount(() => {
       </div>
       <GuidePanel />
       <TourOverlay :top-inset="navBottom" />
+      <BusyQuestion />
     </div>
     <template #fallback>
       <div class="muted">The live emulator needs JavaScript.</div>

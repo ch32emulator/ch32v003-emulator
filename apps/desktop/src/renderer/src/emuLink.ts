@@ -45,9 +45,15 @@ export function createEmuLink(port: PortLike, onEvent: (event: EmuEvent) => void
     }
   };
   port.start?.();
+  // the browser slows a hidden window down: the emulator must not take that for a board that is too busy (M33)
+  const page = typeof document === 'undefined' ? null : document;
+  const tellVisible = (): void => port.postMessage({ type: 'windowVisible', visible: page!.visibilityState !== 'hidden' } satisfies EmuCommand);
+  page?.addEventListener('visibilitychange', tellVisible);
+  if (page?.visibilityState === 'hidden') tellVisible();
   return {
     send: (command) => port.postMessage(command),
     close: () => {
+      page?.removeEventListener('visibilitychange', tellVisible);
       updated.close();
       port.close();
     },

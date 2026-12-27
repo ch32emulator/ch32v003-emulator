@@ -2,6 +2,7 @@
 import { defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue';
 import { useEmuStore } from './stores/emu';
 import { useChipsStore } from './stores/chips';
+import BusyQuestion from './components/BusyQuestion.vue';
 import ChipPanel from './components/ChipPanel.vue';
 import EmulatorView from './components/EmulatorView.vue';
 import GuidePanel from './components/GuidePanel.vue';
@@ -28,7 +29,7 @@ const EditorWindow = defineAsyncComponent(() => import('./components/editor/Edit
  * Shift+F8 continue back. They act on the chip whose panel is shown and are off while a time jump is running.
  */
 function onKey(e: KeyboardEvent): void {
-  if (editorMode || e.ctrlKey || e.altKey || e.metaKey || emu.busy !== null) return;
+  if (editorMode || e.ctrlKey || e.altKey || e.metaKey || emu.busy !== null || emu.overload !== null) return;
   const chipId = panelOf ?? chips.current?.chipId;
   if (!chipId || !/^F\d+$/.test(e.key)) return;
   const { canStep, canHalt } = chipControl(chips.views.find((v) => v.chipId === chipId)?.state?.state, emu.board?.running === true);
@@ -125,6 +126,8 @@ watch(
     <GuidePanel />
     <TourOverlay />
   </main>
+  <!-- in every window: whichever the user looks at -->
+  <BusyQuestion />
 </template>
 
 <style scoped>

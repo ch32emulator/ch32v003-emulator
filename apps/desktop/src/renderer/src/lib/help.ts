@@ -16,6 +16,9 @@ export const HELP_PAGES: Readonly<Record<string, string>> = {
   warnings: '/reference/panels#warnings',
 };
 
+/** What to do with a board that is too busy for the window (`BusyQuestion.vue`). */
+export const BUSY_HELP = '/reference/panels#too-busy';
+
 /** The guide of the board editor (its **?**). */
 export const EDITOR_GUIDE = '/guides/draw-a-board';
 

@@ -127,7 +127,7 @@ A square wave, here 1 kHz. `duty` is how many percent of the period it stays at 
 
 A list of edges: high, low after 5 ms, high again after 8 ms, and all of it again every 20 ms. Without `repeatNs` it happens once.
 
-Mind the speed: 1 kHz in the place of a button is a thousand presses a second, and a program that prints a line for each one fills the console.
+Mind the speed: 1 kHz in the place of a button is a thousand presses a second, and a program that prints a line for each one fills the console. If that is too much for the window, the emulator pauses the board and asks: see [A board that is too busy](/reference/panels#too-busy).
 
 <PartGuide type="generator" />
 

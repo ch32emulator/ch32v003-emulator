@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useGuideStore } from '../stores/guide';
 import { inApplication } from '../lib/host';
-import { barText as T, measuredText } from '../lib/strings';
+import { barText as T, busyText, measuredText } from '../lib/strings';
 import { useChipsStore } from '../stores/chips';
 import { useSettingsStore } from '../stores/settings';
 import { parseTheme, THEMES } from '../../../shared/theme';
@@ -50,6 +50,7 @@ const stateText = computed(() => {
   const b = emu.board;
   if (!b) return '–';
   if (b.running) return 'running';
+  if (b.overload) return busyText.state;
   if (b.stopped === 'held' || b.holds.length > 0) return `stopped, waiting for ${emu.waitingFor.join(', ')}`;
   if (b.stopped) return `stopped (${b.stopped})`;
   return 'paused';
@@ -92,6 +93,9 @@ function onBoardFile(e: Event): void {
       </label>
       <label v-if="windowHasHost" class="badge" data-tour="show-unmeasured" data-testid="show-unmeasured" :title="measuredText.settingTitle">
         <input type="checkbox" :checked="settings.showUnmeasured" data-testid="show-unmeasured-input" @change="settings.setShowUnmeasured(($event.target as HTMLInputElement).checked)" /> {{ measuredText.setting }}
+      </label>
+      <label class="badge" data-tour="ask-when-busy" data-testid="ask-when-busy" :title="busyText.settingTitle">
+        <input type="checkbox" :checked="settings.askWhenBusy" data-testid="ask-when-busy-input" @change="settings.setAskWhenBusy(($event.target as HTMLInputElement).checked)" /> {{ busyText.setting }}
       </label>
       <span class="muted">{{ emu.status }}</span>
     </div>

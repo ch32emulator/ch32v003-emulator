@@ -106,6 +106,8 @@ Prvky UI, na které lekce odkazují, mají **stálou kotvu** (ZADANI.md §1.2 bo
 | `profile`, `seed`, `scheduler` | štítky profilu, semínka a plánovače |
 | `timeline`, `reverse-continue`, `export-session` | posuvník času, Continue back, export relace |
 | `help-lessons` | tlačítko „? Lessons“ |
+| `ask-when-busy` | zaškrtávátko „Ask when the board is too busy“ (M33) |
+| `busy-question`, `busy-causes`, `busy-continue`, `busy-less-output`, `busy-leave`, `busy-help` | otázka při zahlcení okna, její příčina a tlačítka (M33) |
 | `open-example` | záložka Examples |
 | `board` | panel desky |
 | `chip-tab` (`@chipId`) | blok čipu v panelu desky |

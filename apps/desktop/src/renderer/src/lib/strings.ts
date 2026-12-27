@@ -51,6 +51,29 @@ export const consoleText = {
   skipped: (lines: number, bytes: number): string => (lines > 0 ? `… ${lines} ${lines === 1 ? 'line' : 'lines'} skipped …` : `… ${bytes} characters skipped …`),
 };
 
+const number = (n: number): string => n.toLocaleString('en-US');
+
+/** Texts of the question about a board that is too busy for the window (F13, M33). */
+export const busyText = {
+  title: 'Your board is too busy for the window',
+  what: 'The window could not keep up, so the emulator has paused the board. Nothing is lost: it goes on from where it stands.',
+  causes: 'What kept it busy in the last second:',
+  console: (chipId: string, lines: number, chars: number): string => `Chip ${chipId} printed ${lines > 0 ? `${number(lines)} ${lines === 1 ? 'line' : 'lines'} (${number(chars)} characters)` : `${number(chars)} characters`} to the console.`,
+  component: (id: string, name: string, changes: number): string => `${id} (${name}) changed its wire ${number(changes)} times.`,
+  warnings: (count: number): string => `${number(count)} new warnings came up.`,
+  noCause: 'No chip and no part of the board stands out as the cause.',
+  notAgain: 'If you continue, you are not asked again until the board is built again.',
+  continue: 'Continue',
+  lessOutput: 'Continue with less console output',
+  lessOutputTitle: 'The console shows only a part of the output and says how much was left out. The program runs the same.',
+  leave: 'Leave it paused',
+  help: 'What can I do?',
+  /** The state of the board in the top bar. */
+  state: 'paused, too busy for the window',
+  setting: 'Ask when the board is too busy',
+  settingTitle: 'Pause the board and ask when the window does not keep up with it. Off: the board goes on and the window is drawn less often.',
+} as const;
+
 /** Texts of the Registers panel (the groups: lib/registerGroups.ts). */
 export const registerText = {
   title: 'Registers',
