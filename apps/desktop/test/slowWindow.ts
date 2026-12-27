@@ -53,4 +53,8 @@ export function start(loaded: LoadedBoard, ms: number, cost = 25) {
 
 const firmware = (chipId: string, name: string) => ({ chipId, name, bytes: new Uint8Array(readFileSync(path.join(repoRoot, 'firmware/prebuilt', name))).buffer as ArrayBuffer });
 /** `generator-input`: 1 kHz on PD3, the program prints a line for every edge. */
-export const generatorBoard = (): LoadedBoard => loadBoardData(readFileSync(path.join(repoRoot, 'docs/boards/generator-input.json'), 'utf8'), [firmware('chip0', 'button_input.elf')]);
+export const generatorExample = () => ({ board: readFileSync(path.join(repoRoot, 'docs/boards/generator-input.json'), 'utf8'), firmware: [firmware('chip0', 'button_input.elf')] });
+export const generatorBoard = (): LoadedBoard => {
+  const { board, firmware: images } = generatorExample();
+  return loadBoardData(board, images);
+};

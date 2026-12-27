@@ -2,7 +2,7 @@
 import type { EmuEvent } from '@ch32v003/core';
 import { describe, expect, it } from 'vitest';
 import { LESS_OUTPUT } from '../src/utility/overload';
-import { NOTICED_MS, generatorBoard, start } from './slowWindow';
+import { NOTICED_MS, generatorBoard, generatorExample, start } from './slowWindow';
 
 describe('a board that is too busy for the window', () => {
   it('is paused within 5 s, and the question names the chip and the component; nothing is halted', async () => {
@@ -49,6 +49,20 @@ describe('a board that is too busy for the window', () => {
     t.send({ type: 'run' });
     await t.run(NOTICED_MS, () => t.question() !== undefined);
     expect(t.question()).toBeDefined();
+  }, 60_000);
+
+  it.each(['continue', 'lessOutput'] as const)('after "%s", opening the same example asks again', async (answer) => {
+    const t = start(generatorBoard(), 700);
+    const { board, firmware } = generatorExample();
+    for (let i = 0; i < 3; i++) {
+      t.send({ type: 'openBoard', board, firmware });
+      t.send({ type: 'run' });
+      await t.run(NOTICED_MS, () => t.question() !== undefined);
+      expect(t.question(), `opened for the ${i + 1}. time`).toBeDefined();
+      t.send({ type: 'overloadAnswer', answer });
+      await t.run(1000);
+      expect(t.running()).toBe(true);
+    }
   }, 60_000);
 
   it('Leave it paused is a pause like any other; the next Run asks again', async () => {

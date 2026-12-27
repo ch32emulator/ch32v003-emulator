@@ -20,7 +20,7 @@ The line below it belongs to the recording: **Continue back**, the **time slider
 
 A board can do more than a window can show: a generator of 1 kHz in the place of a button makes a program print a thousand lines a second. The emulator then draws the window less often. If the window still does not keep up for about three seconds, the emulator pauses the board and asks. The question names the chip that prints the most and the part that switches the most, if one of them stands out.
 
-- **Continue** goes on as before. You are not asked again until the board is built again (another board, **Apply to emulator**, another part for a chip).
+- **Continue** goes on as before. You are not asked again until a board is opened (the same example or lesson counts, too) or built again (**Apply to emulator**, another part for a chip). If the window keeps up then, there is no question.
 - **Continue with less console output** shows about 1000 characters a second, for all chips together, and a line such as `… 950 lines skipped …` in the place of the rest. What was left out is not kept. The program runs the same and does not know about it. This holds until the board is built again.
 - **Leave it paused** is the same as **Pause**. The next **Run** measures anew.
 

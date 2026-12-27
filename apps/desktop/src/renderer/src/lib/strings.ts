@@ -62,7 +62,7 @@ export const busyText = {
   component: (id: string, name: string, changes: number): string => `${id} (${name}) changed its wire ${number(changes)} times.`,
   warnings: (count: number): string => `${number(count)} new warnings came up.`,
   noCause: 'No chip and no part of the board stands out as the cause.',
-  notAgain: 'If you continue, you are not asked again until the board is built again.',
+  notAgain: 'If you continue, you are not asked again while this board is open. Opening a board, even the same one, starts afresh.',
   continue: 'Continue',
   lessOutput: 'Continue with less console output',
   lessOutputTitle: 'The console shows only a part of the output and says how much was left out. The program runs the same.',
