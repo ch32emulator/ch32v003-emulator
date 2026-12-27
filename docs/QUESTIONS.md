@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-047: Vyzkoušení otázky při zahlcení okna (M33)
-- **Stav:** čeká na ruční ověření zadavatelem; body 1, 2, 5, 6 a 7 potvrdil 2026-12-27 na Ubuntu, body 3, 4 a 8 čekají na nové vyzkoušení
+- **Stav:** zodpovězená: (a), ručně ověřeno zadavatelem 2026-12-27 na Ubuntu; body 3, 4 a 8 po opravách („prošlo“). K bodům k potvrzení neměl výhrady. Ve Windows nevyzkoušeno
 - **Kontext:** Kritéria M33 jsou splněná v testech a ve skutečném okně na Ubuntu ([BENCHMARKS.md](BENCHMARKS.md) „M33“). Běžné okno desku nezahltí, pro zkoušku se proto zpomalí ručně. Na sestaveném webu otázka přišla také (automatická zkouška v čistém okně Chromia). Ve Windows to nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f13-zahlceni`, `NO_SANDBOX=1 pnpm dev`.
 - **Postup:**

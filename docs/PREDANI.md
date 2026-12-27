@@ -2,11 +2,11 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M33: metriky a otázka (2026-12-27, větev `f13-zahlceni`, bez tagu)
+## M33: metriky a otázka (2026-12-27, větev `f13-zahlceni`, tag `m33`)
 
-- **Stav:** hotové v kódu, čeká na ruční ověření Q-047. Tag `m33`, sloučení, vydání i začátek M34 jen na slovo zadavatele.
+- **Stav:** ruční ověření Q-047 zadavatel potvrdil 2026-12-27 na Ubuntu, ve Windows nevyzkoušeno. Do `main` nesloučeno; sloučení, vydání i začátek M34 jen na slovo zadavatele. Před sloučením pustit všechny testy.
 - **Kde co je:** [UI.md](UI.md) „Otázka při zahlcení“. Meze a metrika `src/utility/overload.ts`, rozhodnutí `controller.ts` (`checkWindows`, `answerOverload`), okna `boardHost.ts` (`WindowWatch`), dialog `BusyQuestion.vue`. Testy `overload*.test.ts` a `busy-question.test.ts`, zpomalené okno pro testy `slowWindow.ts`.
-- **Doplněno k fázi:** *Leave it paused* je běžné *Pause* (jinak by nešlo krokovat); jedna pozdní publikace otázku nevyvolá; *Continue with less console output* se už také neptá. K potvrzení v Q-047.
+- **Doplněno k fázi:** *Leave it paused* je běžné *Pause* (jinak by nešlo krokovat); jedna pozdní publikace otázku nevyvolá; *Continue with less console output* se už také neptá. Zadavatel k tomu v Q-047 neměl výhrady.
 - **Pro M34:** okno, které nepotvrzuje vůbec, desku pozastaví do 5 s samo (`ConfirmTimes`), hlavnímu procesu to ale nikdo neříká. Skryté okno se neměří, zamrzlé skryté okno tedy emulátor nepozná.
 - **Past, testy s hostitelem:** okno, které v testu nepotvrzuje publikace déle než 4 s falešného času, desku pozastaví. Kdo nechává desku běžet dlouho najednou, musí mezitím potvrzovat (`h.run` po kratších úsecích).
 - **Past, zkouška otázky:** zpomalení 20× v DevTools je na hraně, okno se po prvních sekundách zahřeje a stíhá. Spolehlivě pomůže *show all* v konzoli ([BENCHMARKS.md](BENCHMARKS.md) „M33“).
