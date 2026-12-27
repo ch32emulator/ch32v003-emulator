@@ -2,14 +2,15 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M31: kontrola zapojení, návod a lekce (2026-12-26, větev `f12-zadani`)
+## M31: kontrola zapojení, návod a lekce (2026-12-26, tag `m31`, sloučeno do `main` 2026-12-27 jako verze 1.2.0)
 
 - **Kde co je:** pravidla `core/src/board/check.ts` a společná část v `erc.ts` ([CHIPS.md](CHIPS.md) „Kontrola kresby“), okno [UI.md](UI.md) „Nálezy“, lekce [LESSONS.md](LESSONS.md) „Lekce jen pro aplikaci“, návod `apps/docs/guides/draw-a-board.md`.
 - **Past, nové pravidlo:** statické pravidlo patří do `staticFindings`, aby ho měla deska i kresba. Pravidlo, které by hlásilo zjednodušené desky, patří jen do `checkDrawing`.
 - **Past, místo nálezu:** `refsOfWarning` čte `subject` varování, které skládají `erc.ts` a `wiring.ts`. Kdo tam změní tvar textu, musí změnit i jeho; hlídá to `check.test.ts`.
 - **Past, skript v Electronu:** soubor `.mjs` spuštěný Electronem nesmí na nejvyšší úrovni čekat na `app.whenReady()`, start se zasekne (`scripts/editor-images.mjs`).
 - **Rychlost při Apply** zůstává, jak ji uživatel nastavil (`boardHost.ts`).
-- **Čeká na zadavatele:** ruční ověření Q-045, pak tag `m31`, sloučení a vydání na jeho slovo.
+- **Ruční ověření** Q-045 zadavatel potvrdil 2026-12-27 na Ubuntu i Windows. Vydání 1.2.0 na GitHubu jen na jeho slovo ([BALENI.md](BALENI.md)).
+- **Další práce:** návrh fáze F13 (`faze/F13-ochrana-pred-zahlcenim.md`), začne na slovo zadavatele.
 
 ## M30: výběr, schránka a kroky zpět (2026-12-26, větev `f12-zadani`, tag `m30`)
 

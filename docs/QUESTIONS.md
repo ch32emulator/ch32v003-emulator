@@ -16,10 +16,10 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-045: Ruční ověření editoru desky (M31)
-- **Stav:** čeká na ruční ověření zadavatelem na Windows; Ubuntu zadavatel potvrdil 2026-12-27 („je to opravené a v pořádku“)
-- **Kontext:** Editor je hotový (M28 až M31). Na Linuxu ho zkouší automaticky skutečné okno (kreslení, Apply, schránka, kroky zpět, uložení, zavření), na Windows zatím nic: neprošly tam ani testy.
+- **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-27 na Ubuntu i Windows („vše funguje“)
+- **Kontext:** Editor je hotový (M28 až M31). Na Linuxu ho zkouší automaticky skutečné okno (kreslení, Apply, schránka, kroky zpět, uložení, zavření), na Windows prošly testy, instalace a F5 ve VS Code v CI (2026-12-27).
 - **Jak spustit:** Ubuntu ve složce projektu `NO_SANDBOX=1 pnpm dev`. Windows potřebuje kód nebo balíček z GitHubu, tedy nahrání větve `f12-zadani` (na slovo zadavatele); nahrání zároveň spustí testy na obou systémech.
-- **Postup (zbývá Windows):**
+- **Postup:**
   1. **Lekce:** *? Lessons → Draw your own board*, projít celou a kreslit myší. Okno editoru a hlavní okno mít vedle sebe.
   2. **Od nuly:** *New board*, deska podle vlastní chuti, *Open ELF…*, *Apply to emulator*, *Run*.
   3. **Skupina:** tažením vybrat tlačítko, rezistor a zem, Ctrl+C, Ctrl+V, zapojit na jiný pin, Ctrl+Z a Ctrl+Y.
