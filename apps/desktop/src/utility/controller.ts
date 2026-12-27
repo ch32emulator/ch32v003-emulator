@@ -70,7 +70,8 @@ export class BoardController {
     const b = this.board;
     switch (c.type) {
       case 'ping':
-        break; // answered by the transport (it knows the host name)
+      case 'published':
+        break; // answered by the connection of the window (BoardHost)
       case 'run':
         this.run();
         break;
@@ -301,7 +302,6 @@ export class BoardController {
       throw e;
     }
     if (r.kind === 'unavailable') reply({ type: 'error', message: r.message });
-    this.broadcast(this.boardState(this.driver.state));
     this.publish();
     reply({ type: 'reverseDone', ok: r.kind !== 'unavailable' });
   }
@@ -330,8 +330,8 @@ export class BoardController {
   // -------------------------------------------------------------- state
 
   private onDriverState(s: DriverState): void {
-    this.broadcast(this.boardState(s));
     if (this.lastRunning && !s.running) this.publish();
+    else this.broadcast(this.boardState(s));
     this.lastRunning = s.running;
   }
 
@@ -341,13 +341,11 @@ export class BoardController {
       // a halt that did not come from the loop itself (GDB Ctrl-C, step): the loop must not go on
       if (this.driver.state.running) this.driver.pause();
       // a stop caused by GDB shows in the UI, like a stop caused by the UI shows in GDB (§10.4)
-      this.broadcast(this.boardState(this.driver.state));
       this.publish();
       return;
     }
     if (e.type === 'jumped') {
       // a jump in time started from outside the UI (reverse-stepi / reverse-continue in a GDB session): show where the board stands now
-      this.broadcast(this.boardState(this.driver.state));
       this.publish();
       return;
     }
@@ -366,9 +364,10 @@ export class BoardController {
     if (nowMs - this.lastPublish >= PUBLISH_PERIOD_MS) this.publish();
   }
 
-  /** Publish console output, chip states and warnings (all of them confirmed by the board). */
-  publish(_force = true): void {
+  /** Publish the state of the board and the chips, console output and warnings (all of them confirmed by the board). */
+  publish(): void {
     this.lastPublish = this.now();
+    this.broadcast(this.boardState());
     // one message per chip and publication: the debug printf delivers a line in many small pieces (Q-014)
     const merged = new Map<string, { timeNs: number; parts: Uint8Array[]; times: Array<readonly [number, number]>; size: number }>();
     for (const o of this.board.takeConfirmedOutput()) {

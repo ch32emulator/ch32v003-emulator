@@ -1,5 +1,6 @@
 // The ONLY module that touches the MessagePort to the utility process.
 // Components and stores use the typed API below (ZADANI.md §3, §4).
+import { nextTick } from 'vue';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
 
 /** Minimal port surface (a DOM MessagePort or a Node MessagePort in tests). */
@@ -15,12 +16,41 @@ export interface EmuLink {
   close(): void;
 }
 
+/**
+ * Runs `fn` when Vue has updated the page, in a task of its own, so that a click that waits goes first. Not `requestAnimationFrame` and not
+ * `setTimeout`: in a hidden window the first stands still and the second is slowed down to a second and more.
+ */
+function afterUpdates(): { run(fn: () => void): void; close(): void } {
+  const { port1, port2 } = new MessageChannel();
+  const due: Array<() => void> = [];
+  port1.onmessage = () => due.shift()?.();
+  (port1 as { unref?: () => void }).unref?.(); // in Node (the tests) an open port would keep the process alive
+  const queue = (fn: () => void): void => {
+    due.push(fn);
+    port2.postMessage(null);
+  };
+  return { run: (fn) => void nextTick().then(() => queue(fn), () => queue(fn)), close: () => port1.close() };
+}
+
 export function createEmuLink(port: PortLike, onEvent: (event: EmuEvent) => void): EmuLink {
-  port.onmessage = (e) => onEvent(e.data as EmuEvent);
+  const updated = afterUpdates();
+  port.onmessage = (e) => {
+    const event = e.data as EmuEvent;
+    if (event.type !== 'publication') return onEvent(event);
+    try {
+      for (const x of event.events) onEvent(x);
+    } finally {
+      // the emulator sends the next publication only after this (M32); without it the window would stand still for ever
+      updated.run(() => port.postMessage({ type: 'published', seq: event.seq } satisfies EmuCommand));
+    }
+  };
   port.start?.();
   return {
     send: (command) => port.postMessage(command),
-    close: () => port.close(),
+    close: () => {
+      updated.close();
+      port.close();
+    },
   };
 }
 

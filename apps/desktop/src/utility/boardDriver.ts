@@ -49,6 +49,7 @@ export class BoardDriver {
   constructor(
     private readonly board: Board,
     private readonly env: DriverEnv,
+    /** Called when the board starts or stops and when the speed changes; the time and the ratio go out with the slices. */
     private readonly onState: (state: DriverState) => void = () => {},
     /** Called after every slice of the loop and when the loop stops: the owner publishes output and state. */
     private readonly onSlice: () => void = () => {},
@@ -148,7 +149,6 @@ export class BoardDriver {
         this.winWallMs = now;
         this.winBoardNs = this.board.timeNs;
       }
-      this.publish();
     }
   }
 

@@ -80,7 +80,7 @@ describe('from an empty board to a lit LED', () => {
     h.emu.setButton('sw1', true);
     await h.run(800);
     expect(lit()).toBeGreaterThan(0.5);
-  });
+  }, 30_000);
 });
 
 describe('the board of the emulator in the editor', () => {

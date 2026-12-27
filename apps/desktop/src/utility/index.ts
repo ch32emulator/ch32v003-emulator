@@ -2,7 +2,7 @@
 // arrive over its own MessagePort; board state is broadcast to all of them.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import type { EmuCommand } from '@ch32v003/core';
 import type { UtilityControl } from '../shared/ipc';
 import { nodeEnv } from './nodeEnv';
 import { defaultBoard } from './boardData';
@@ -18,10 +18,6 @@ import { saveBoardFile } from './saveBoard';
 const host = `utility:${process.pid}`;
 const ports = new Set<Electron.MessagePortMain>();
 
-function broadcast(event: EmuEvent): void {
-  for (const port of ports) port.postMessage(event);
-}
-
 /** The source roots outlive the board: they describe this machine, not the firmware. The overlay holds the sources of an example or a lesson (M17).
  *  A file that is not on this computer is taken from the copies built into the application (the firmware of the repository). */
 const sources = new LayeredSources(new FallbackSources(new FileSources(), BUNDLED_SOURCES));
@@ -30,7 +26,7 @@ const gdb = new GdbServers();
 
 // The default board (`defaultBoard`): profile `dev` (ZADANI.md §6.8) is tolerant mode, calibrated timing, SRAM filled from the draw with seed 0,
 // debugger attached.
-const boardHost = new BoardHost(defaultBoard(), nodeEnv, broadcast, sources, {
+const boardHost = new BoardHost(defaultBoard(), nodeEnv, sources, {
   loadBoardFile,
   saveBoardFile,
   // a new board (a board file, an example, a session): its GDB servers, and every window gets the new state
@@ -42,8 +38,8 @@ const current = (): BoardController => boardHost.controller;
 /** (Re)start the GDB servers of the board of `c`; a taken port is shown in the UI, the board runs on without it. */
 async function startGdb(c: BoardController = current(), ports: ReadonlyMap<string, number> = new Map()): Promise<void> {
   const error = await gdb.start(c, ports);
-  if (error !== null) broadcast({ type: 'error', message: error });
-  for (const e of c.snapshotEvents()) broadcast(e);
+  if (error !== null) boardHost.broadcast({ type: 'error', message: error });
+  for (const e of c.snapshotEvents()) boardHost.broadcast(e);
 }
 
 // Development aids: EMU_ELF=<firmware .elf> for the default board, EMU_BOARD=<board.json>
@@ -57,7 +53,7 @@ if (boardPath) {
   } catch (err) {
     const message = `EMU_BOARD ${boardPath}: ${err instanceof Error ? err.message : String(err)}`;
     console.error(message);
-    void startGdb().then(() => broadcast({ type: 'error', message }));
+    void startGdb().then(() => boardHost.broadcast({ type: 'error', message }));
   }
 } else void startGdb();
 
@@ -67,14 +63,14 @@ process.parentPort.on('message', (event) => {
     const port = event.ports[0];
     if (!port) return;
     ports.add(port);
-    port.on('message', (e) => {
-      const command = e.data as EmuCommand;
-      if (command.type === 'ping') port.postMessage({ type: 'pong', seq: command.seq, host } satisfies EmuEvent);
-      boardHost.handle(command, (reply) => port.postMessage(reply));
+    const window = boardHost.connect((event) => port.postMessage(event), host);
+    port.on('message', (e) => window.receive(e.data as EmuCommand));
+    port.on('close', () => {
+      window.close();
+      ports.delete(port);
     });
-    port.on('close', () => ports.delete(port));
     port.start();
-    for (const e of current().snapshotEvents()) port.postMessage(e);
+    window.receive({ type: 'refresh' });
   } else if (control.type === 'shutdown') {
     current().driver.dispose();
     for (const port of ports) port.close();

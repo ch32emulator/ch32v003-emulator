@@ -34,6 +34,7 @@ describe('LayeredSources: the sources of a lesson', () => {
 describe('openBoard: a board given as data replaces the board of the host (M17)', () => {
   it('the windows are told the board was replaced, the old chips are gone, the new ones are there with their firmware and line table', async () => {
     const h = createHarness();
+    await h.settle();
     expect(h.chips.chipIds).toEqual(['chip0']);
     await h.guide.openLesson('04-two-chips');
     expect(h.chips.chipIds.sort()).toEqual(['A', 'B']);
@@ -97,6 +98,7 @@ describe('the guide store', () => {
     expect(h.guide.step?.id).toBe('breakpoint');
     expect(h.settings.lessonProgress['02-breakpoints-and-registers']).toEqual({ step: 0, done: false });
     h.guide.doIt();
+    await h.settle();
     expect(h.guide.stepIndex).toBe(1); // the breakpoint is set: the guide goes on
     expect(h.settings.lessonProgress['02-breakpoints-and-registers']).toEqual({ step: 1, done: false });
     // the user can also go on and back by hand
@@ -143,6 +145,7 @@ describe('the guide store', () => {
     h.emu.setSpeed('max');
     expect(h.guide.step?.advance).toBe('auto');
     h.guide.doIt(); // Run
+    await h.settle();
     expect(h.guide.stepIndex).toBe(1);
     expect(h.guide.step?.advance).toBe('manual');
     expect(await h.waiter(() => h.guide.stepDone)).toBe(true);
@@ -164,6 +167,7 @@ describe('the guide store', () => {
     h.guide.autoAdvanceMs = 40;
     await h.guide.openLesson('01-blink-and-printf');
     h.guide.doIt(); // run
+    await h.settle();
     expect(h.guide.stepDone).toBe(true);
     expect(h.guide.stepIndex).toBe(0);
     await new Promise((r) => setTimeout(r, 120));
@@ -181,8 +185,10 @@ describe('the guide store', () => {
     const line = (): number | undefined => view().lines!.addrToLine(view().state!.regs[16]!)?.line;
     expect(line()).toBe(29);
     h.emu.step('chip0');
+    await h.settle();
     expect(line()).toBe(29); // `mv a1, s0`: the same line, pc moved
     h.emu.step('chip0');
+    await h.settle();
     expect(line()).toBe(21); // inside add()
     expect(h.guide.step?.id).toBe('step-out'); // the step is done: the guide has gone on
   }, 60_000);

@@ -8,6 +8,7 @@ import { loadBoardData, loadBoardPayload, payloadToSave } from './boardData';
 import type { BoardToSave, LoadedBoard } from './boardData';
 import { BoardController } from './controller';
 import type { LayeredSources } from './layeredSources';
+import { WindowFeed } from './windowFeed';
 
 /** A session file (the text): the board of the recording, standing at its start, replaying it when it runs (ZADANI.md §7.4). */
 export function loadSessionText(text: string): LoadedBoard {
@@ -39,21 +40,48 @@ export interface BoardHostOptions {
   readonly onInstall?: (controller: BoardController, loaded: LoadedBoard) => void;
 }
 
+/** The host's end of the connection to one window. */
+export interface BoardWindow {
+  /** A message of the window. */
+  receive(command: EmuCommand): void;
+  /** The window is gone. */
+  close(): void;
+}
+
 export class BoardHost {
   controller: BoardController;
+  private readonly feeds = new Set<WindowFeed>();
   /** The board as it was opened: its data (for `setPart` and `saveBoard`). */
   private loaded: LoadedBoard;
 
   constructor(
     initial: LoadedBoard,
     private readonly env: DriverEnv,
-    private readonly broadcast: (event: EmuEvent) => void,
     readonly sources: LayeredSources,
     private readonly options: BoardHostOptions = {},
   ) {
     this.loaded = initial;
-    this.controller = new BoardController(initial.board, env, broadcast, sources);
+    this.controller = new BoardController(initial.board, env, this.broadcast, sources);
     this.controller.setFirmware(initial.firmware, initial.files);
+  }
+
+  /** Send an event to every window. */
+  readonly broadcast = (event: EmuEvent): void => {
+    for (const feed of this.feeds) feed.send(event);
+  };
+
+  /** Connect a window that gets its messages through `post`; it asks for the state of the board with `refresh`. `name` is what a ping is answered with. */
+  connect(post: (event: EmuEvent) => void, name: string): BoardWindow {
+    const feed = new WindowFeed(post);
+    this.feeds.add(feed);
+    return {
+      receive: (command) => {
+        if (command.type === 'published') feed.confirm(command.seq);
+        else if (command.type === 'ping') feed.send({ type: 'pong', seq: command.seq, host: name });
+        else this.handle(command, (event) => feed.send(event));
+      },
+      close: () => void this.feeds.delete(feed),
+    };
   }
 
   /**

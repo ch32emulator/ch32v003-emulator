@@ -21,6 +21,8 @@ export type SpeedMode = 'max' | 'realtime';
 export type EmuCommand =
   /** Liveness check renderer → utility. `seq` is echoed back in `pong`. */
   | { readonly type: 'ping'; readonly seq: number }
+  /** The window has worked through the `publication` with this number and updated itself: the next one may come (F13, M32). */
+  | { readonly type: 'published'; readonly seq: number }
   // --- board (no chipId): run control (ZADANI.md §6.6)
   | { readonly type: 'run' }
   | { readonly type: 'pause' }
@@ -273,6 +275,11 @@ export interface WarningInfo {
 export type EmuEvent =
   /** Answer to `ping`; `host` identifies the answering process. */
   | { readonly type: 'pong'; readonly seq: number; readonly host: string }
+  /**
+   * What has changed since the last publication: states of the board, the chips and the pins, warnings, console output. A window gets the next one
+   * only after it has confirmed this one (`published`), so they never pile up in front of a slow window (F13, M32).
+   */
+  | { readonly type: 'publication'; readonly seq: number; readonly events: readonly EmuEvent[] }
   | BoardStateEvent
   | ChipStateEvent
   | ChipInfoEvent
@@ -284,6 +291,8 @@ export type EmuEvent =
       readonly bytes: Uint8Array;
       /** The pieces `bytes` is made of, `[board time, length in bytes]` in order: the UI shows the console as of the time the board stands at (M15). */
       readonly parts?: ReadonlyArray<readonly [timeNs: number, length: number]>;
+      /** Output left out right before `bytes`, because the window did not keep up: from which board time, how many ends of lines and bytes (M32). */
+      readonly skipped?: { readonly timeNs: number; readonly lines: number; readonly bytes: number };
     } & ChipScoped)
   | ({ readonly type: 'memory'; readonly reqId: number; readonly addr: number; readonly bytes: Uint8Array } & ChipScoped)
   /** A source file: `text` null when it could not be read (`message` says why); `resolved` is the path that was read. */

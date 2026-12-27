@@ -45,6 +45,12 @@ export const sourceText = {
   seeDisasm: 'The Disassembly panel shows its instructions; Step out returns to your code.',
 };
 
+/** Texts of the Console panel. */
+export const consoleText = {
+  /** Stands in the console where output was left out because the window did not keep up. */
+  skipped: (lines: number, bytes: number): string => (lines > 0 ? `… ${lines} ${lines === 1 ? 'line' : 'lines'} skipped …` : `… ${bytes} characters skipped …`),
+};
+
 /** Texts of the Registers panel (the groups: lib/registerGroups.ts). */
 export const registerText = {
   title: 'Registers',

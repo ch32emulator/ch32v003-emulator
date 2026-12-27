@@ -2,6 +2,7 @@ import { computed, markRaw, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { LineTable } from '@ch32v003/core';
 import { isMeasuredPart } from '../../../shared/measured';
+import { consoleText } from '../lib/strings';
 import type { ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, NetInfo, PinInfo, WarningInfo } from '@ch32v003/core';
 
 /** Everything the panels of one chip show (ZADANI.md §12). */
@@ -196,6 +197,12 @@ export const useChipsStore = defineStore('chips', () => {
         break;
       }
       case 'console': {
+        if (e.skipped !== undefined) {
+          // a line of its own in the place of what the emulator left out (M32); a character cut in two by it is not waited for
+          decoders.delete(e.chipId);
+          const before = logs.get(e.chipId)?.at(-1)?.text ?? '\n';
+          addPiece(e.chipId, e.skipped.timeNs, `${before.endsWith('\n') ? '' : '\n'}${consoleText.skipped(e.skipped.lines, e.skipped.bytes)}\n`);
+        }
         let d = decoders.get(e.chipId);
         if (!d) decoders.set(e.chipId, (d = new TextDecoder('utf-8')));
         // a chatty firmware sends many small pieces: they are collected and put into the views at most every CONSOLE_FLUSH_MS (every

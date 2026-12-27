@@ -22,8 +22,9 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 function host() {
   const events: EmuEvent[] = [];
-  const h = new BoardHost(defaultBoard(), { now: () => 0, yieldThen: () => {}, later: () => () => {} }, (e) => events.push(e), new LayeredSources(null), { loadBoardFile, saveBoardFile });
-  const send = (command: EmuCommand): void => h.handle(command, (e) => events.push(e));
+  const h = new BoardHost(defaultBoard(), { now: () => 0, yieldThen: () => {}, later: () => () => {} }, new LayeredSources(null), { loadBoardFile, saveBoardFile });
+  const window = h.connect((e) => events.push(e), 'test');
+  const send = (command: EmuCommand): void => window.receive(command);
   return { h, events, send, errors: () => events.flatMap((e) => (e.type === 'error' ? [e.message] : [])) };
 }
 

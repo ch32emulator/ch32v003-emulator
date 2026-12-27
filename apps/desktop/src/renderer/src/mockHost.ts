@@ -1,7 +1,7 @@
 // Browser-only demo host (`?mock&elf=blink.elf`): the board runs inside the page instead of the
 // utility process. Used to look at and test the UI in a plain browser (no Electron); the Electron app
 // never loads this module. The controller is the very same code as in the utility process.
-import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import type { EmuCommand } from '@ch32v003/core';
 import { defaultBoard, loadBoardData } from '../../utility/boardData';
 import { BoardHost } from '../../utility/boardHost';
 import type { BoardController } from '../../utility/controller';
@@ -167,17 +167,13 @@ class FetchSources implements SourceProvider {
 export async function startMock(attach: (port: PortLike) => void, elf: string | null, demo: string | null = null): Promise<BoardController> {
   const port: PortLike = {
     onmessage: null,
-    postMessage(m) {
-      const c = m as EmuCommand;
-      if (c.type === 'ping') deliver({ type: 'pong', seq: c.seq, host: 'in-page mock' });
-      host.handle(c, deliver);
-    },
+    postMessage: (m) => window.receive(m as EmuCommand),
     close() {},
   };
-  const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
   const d = demo ? DEMOS[demo] : undefined;
   // the host replaces the board on `openBoard` (examples, lessons) like the utility process does
-  const host = new BoardHost(d ? loadBoardData(JSON.stringify(d.board), []) : defaultBoard(), browserEnv, deliver, new LayeredSources(new FetchSources()));
+  const host = new BoardHost(d ? loadBoardData(JSON.stringify(d.board), []) : defaultBoard(), browserEnv, new LayeredSources(new FetchSources()));
+  const window = host.connect((e) => port.onmessage?.({ data: e }), 'in-page mock');
   const controller = host.controller;
   if (d) {
     for (const [chipId, file] of Object.entries(d.firmware)) {
@@ -189,6 +185,6 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
     if (bytes) controller.loadElf('chip0', bytes, elf);
   }
   attach(port);
-  for (const e of controller.snapshotEvents()) deliver(e);
+  window.receive({ type: 'refresh' });
   return host.controller;
 }

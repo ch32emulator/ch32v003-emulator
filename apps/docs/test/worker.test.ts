@@ -20,12 +20,17 @@ function lesson(id: string) {
   return { boardText: JSON.stringify(l.board), firmware };
 }
 
-// ---- the scope of a Worker
+// ---- the scope of a Worker, and the page behind it: it takes the publications apart and confirms them
 const events: EmuEvent[] = [];
 let scope: { postMessage(m: unknown): void; onmessage: ((e: { data: unknown }) => void) | null };
 beforeAll(async () => {
   scope = {
-    postMessage: (m) => events.push(structuredClone(m) as EmuEvent),
+    postMessage: (m) => {
+      const e = structuredClone(m) as EmuEvent;
+      if (e.type !== 'publication') return void events.push(e);
+      events.push(...e.events);
+      setTimeout(() => scope.onmessage?.({ data: { type: 'published', seq: e.seq } }), 0);
+    },
     onmessage: null,
   };
   (globalThis as unknown as { self: unknown }).self = scope;
@@ -90,9 +95,10 @@ function reference(id: string, toNs: number, nets: string[]) {
 }
 
 describe('the Web Worker is the emulator of the application behind a port', () => {
-  it('answers a ping and describes its first board on refresh', () => {
+  it('answers a ping and describes its first board on refresh', async () => {
     send({ type: 'ping', seq: 3 });
     send({ type: 'refresh' });
+    await sleep(10);
     expect(events).toContainEqual({ type: 'pong', seq: 3, host: 'web worker' });
     expect(events.some((e) => e.type === 'boardState')).toBe(true);
     expect(events.some((e) => e.type === 'chipInfo' && e.chipId === 'chip0')).toBe(true);
@@ -131,12 +137,12 @@ describe('the Web Worker is the emulator of the application behind a port', () =
     }, 120_000);
   }
 
-  it('a board that cannot be opened is an error event, not a dead Worker', () => {
+  it('a board that cannot be opened is an error event, not a dead Worker', async () => {
     events.length = 0;
     send({ type: 'openBoard', board: '{ nope', firmware: [] });
     expect(events.some((e) => e.type === 'error')).toBe(true);
     events.length = 0;
     send({ type: 'refresh' });
-    expect(events.some((e) => e.type === 'boardState')).toBe(true);
+    await until(() => events.some((e) => e.type === 'boardState'), 5_000);
   });
 });

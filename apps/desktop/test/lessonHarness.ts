@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPinia, setActivePinia } from 'pinia';
-import type { Board, EmuCommand, EmuEvent } from '@ch32v003/core';
+import type { Board, EmuCommand } from '@ch32v003/core';
 import type { DriverEnv } from '../src/utility/boardDriver';
 import { defaultBoard } from '../src/utility/boardData';
 import { BoardHost } from '../src/utility/boardHost';
@@ -83,6 +83,8 @@ export interface Harness {
   readonly commands: EmuCommand[];
   /** Let the board run (fake wall time) for `ms` and deliver what it published. */
   run(ms: number): Promise<void>;
+  /** The window works through everything the host has for it (what a command changed comes with the next publication, M32). */
+  settle(): Promise<void>;
   /** A waiter for `guide.fastForward`: moves the fake clock until the predicate holds. */
   waiter: Waiter;
   /** Send a command like a window does. */
@@ -95,44 +97,52 @@ export function createHarness(options: Pick<BoardHostOptions, 'loadBoardFile' | 
   const clock = fakeClock(5);
   const sources = new LayeredSources(null);
   const commands: EmuCommand[] = [];
+  /** The window has not confirmed the last publication yet. */
+  let working = false;
   const port: PortLike = {
     onmessage: null,
     postMessage(m) {
       const c = m as EmuCommand;
-      commands.push(c);
-      if (c.type === 'ping') deliver({ type: 'pong', seq: c.seq, host: 'test host' });
-      host.handle(c, deliver);
+      if (c.type === 'published') working = false;
+      else commands.push(c);
+      window.receive(c);
     },
     close() {},
   };
-  const deliver = (e: EmuEvent): void => port.onmessage?.({ data: e });
   const initial = defaultBoard();
   clock.wrap(initial.board);
-  const host = new BoardHost(initial, clock.env, deliver, sources, { ...options, onInstall: (c) => clock.wrap(c.board) });
+  const host = new BoardHost(initial, clock.env, sources, { ...options, onInstall: (c) => clock.wrap(c.board) });
+  const window = host.connect((e) => {
+    if (e.type === 'publication') working = true;
+    port.onmessage?.({ data: e });
+  }, 'test host');
   const emu = useEmuStore();
   const chips = useChipsStore();
   const guide = useGuideStore();
   const analyzer = useAnalyzerStore();
   const settings = useSettingsStore();
   emu.attach(port);
-  for (const e of host.controller.snapshotEvents()) deliver(e);
+  window.receive({ type: 'refresh' });
   guide.init(fsAssets);
   guide.autoAdvanceMs = 0;
 
+  const settle = async (): Promise<void> => {
+    do await tick();
+    while (working);
+    chips.flushConsole();
+  };
   const run = async (ms: number): Promise<void> => {
     clock.advance(clock.wallNow() + ms);
-    chips.flushConsole();
-    await tick();
+    await settle();
   };
   const waiter: Waiter = async (pred, timeoutMs = 20_000) => {
     const end = clock.wallNow() + timeoutMs;
     for (;;) {
-      chips.flushConsole();
-      await tick();
+      await settle();
       if (pred()) return true;
       if (clock.wallNow() >= end) return false;
       clock.advance(clock.wallNow() + 20);
     }
   };
-  return { emu, chips, guide, analyzer, settings, host, clock, commands, run, waiter, send: (c) => emu.send(c) };
+  return { emu, chips, guide, analyzer, settings, host, clock, commands, run, settle, waiter, send: (c) => emu.send(c) };
 }
