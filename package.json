@@ -1,7 +1,7 @@
 {
   "name": "ch32v003-emulator",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT",
   "description": "CH32V003 emulator with board simulation (ZADANI.md)",
   "type": "module",

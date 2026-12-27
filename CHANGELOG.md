@@ -2,7 +2,9 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.2.1 (2026-12-27)
+
+**A busy board no longer overloads the window.**
 
 ### Changed
 
