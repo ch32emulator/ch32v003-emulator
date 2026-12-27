@@ -402,3 +402,20 @@ Rozhodnutí zadavatele 2026-12-20 (Q-039): pravidla Q1 až Q4 jen pro CH32V003, 
 - **CH32V00x má zase rychlost z `766d4f7`** (tentýž kód, rozdíly v rozptylu); U4 ho zpomaloval stejně jako V003.
 - Výstupy: `bench.out`, `bench2.out` ve složce poznámek koordinační session (`/home/otik/.config/Claude/side-session-notes/local_354190ea-aee3-436f-af90-a5a0e51bd08d/`).
 
+## M32: potvrzování publikací (2026-12-27)
+
+`pnpm --filter @ch32v003/desktop window-load` po `build` (`apps/desktop/scripts/window-load.mjs`): sestavený emulátor a skutečné okno Electronu pod `xvfb`, skript mezi nimi počítá zprávy. Fronta = odeslané a oknem ještě nezpracované zprávy. Před = 1.2.0 (`07b3e48`), oba kódy střídavě, dva běhy po 10 s.
+
+| Deska | | Rychlost | Zpráv/s | Nejdelší fronta | Potvrzení (medián / nejvíc) | *Pause* vidět v okně za |
+|---|---|---|---|---|---|---|
+| 1 čip `lesson_blink`, plná rychlost | před | 0,397 až 0,400× | 140 | 4 | – | 22 až 33 ms |
+| | po | 0,399 až 0,405× | 26 | 1 | 4 / 77 ms | 15 až 22 ms |
+| 16 čipů `lesson_blink`, plná rychlost | před | 0,022× | 380 až 391 | 19 až 32 | – | 60 až 188 ms (5 běhů) |
+| | po | 0,023× | 23 | 1 | 6 / 89 ms | 69 až 322 ms (5 běhů) |
+| `generator-input` (1 kHz), okno zpomalené o 300 ms na zprávu | před | 0,339× | 181 | asi 1090 po 6 s | – | nedočkalo se (přes 10 s) |
+| | po | 0,271× | 3 | 1 | 320 / 346 ms | 601 ms |
+
+- **`generator-input` 60 s v běžném okně:** fronta 1, potvrzení 5 ms (nejvíc 91 ms), stránka odpovídá do 14 ms, *Pause* vidět za 16 ms. Deska přitom běží 0,36× reálného času, tedy asi 720 řádků konzole za skutečnou sekundu.
+- **Běžné desky nezpomalily** (rozdíly v rozptylu). Pokles 0,339 → 0,271× u zpomaleného okna není srovnatelný: běh „po“ šel současně s 60s měřením na témže počítači.
+- **Příkaz *Pause* dorazil k emulátoru i před změnou** do 50 ms, Chromium kliknutí předřadí. Okno ho ale ukázalo, až když zpracovalo celou frontu.
+- Zpráv ubylo hlavně proto, že `boardState` chodil z řidiče desky asi 80× za sekundu navíc.
