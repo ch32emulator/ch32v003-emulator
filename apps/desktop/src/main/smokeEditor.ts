@@ -124,13 +124,18 @@ export async function smokeEditor(main: BrowserWindow, firmware: string, editorO
     const win = editorOf()!;
     await until('the drawing', () => js(win, `document.querySelector('[data-pin="chip0.PD6"]') !== null`));
     if ((await js(win, `typeof require + typeof process`)) !== 'undefinedundefined') throw new Error('the page of the editor has access to Node.js');
-    for (const [type, id, x, y] of [['resistor', 'r1', 400, 150], ['led', 'led1', 400, 300], ['gnd', 'gnd1', 300, 450]] as const) {
+    // The window may be small (Windows makes it fit the screen, 1024 × 768 in CI): Fit brings everything into view, a new part, too, and the places are
+    // counted from the chip. A fixed place in the window may be on the chip or below the drawing.
+    for (const [type, id, left, down] of [['resistor', 'r1', 0.32, 0.03], ['led', 'led1', 0.32, 0.43], ['gnd', 'gnd1', 0.45, 0.65]] as const) {
       await click(win, `[data-part-type=${type}]`);
       await until(id, () => js(win, `document.querySelector('[data-part=${id}]') !== null`));
-      await drag(win, `[data-part=${id}] .lines`, { x, y });
+      await click(win, '[data-testid=editor-fit]');
+      const chip = (await js(win, `(() => { const b = document.querySelector('[data-part=chip0] .body').getBoundingClientRect(); return { x: b.x, y: b.y, height: b.height }; })()`)) as { x: number; y: number; height: number };
+      await drag(win, `[data-part=${id}] .lines`, { x: Math.round(chip.x - left * chip.height), y: Math.round(chip.y + down * chip.height) });
     }
     // three parts without wires are three problems (M31), and none is left when they are wired
     await until('the problems', async () => (await js(win, `document.querySelectorAll('[data-problem]').length`)) === 3);
+    await click(win, '[data-testid=editor-fit]');
     for (const [a, b] of [['chip0.PD6', 'r1.b'], ['r1.a', 'led1.a'], ['led1.k', 'gnd1.p']] as const) {
       await click(win, `[data-pin="${a}"]`);
       await click(win, `[data-pin="${b}"]`);
