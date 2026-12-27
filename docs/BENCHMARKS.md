@@ -419,3 +419,22 @@ Rozhodnutí zadavatele 2026-12-20 (Q-039): pravidla Q1 až Q4 jen pro CH32V003, 
 - **Běžné desky nezpomalily** (rozdíly v rozptylu). Pokles 0,339 → 0,271× u zpomaleného okna není srovnatelný: běh „po“ šel současně s 60s měřením na témže počítači.
 - **Příkaz *Pause* dorazil k emulátoru i před změnou** do 50 ms, Chromium kliknutí předřadí. Okno ho ale ukázalo, až když zpracovalo celou frontu.
 - Zpráv ubylo hlavně proto, že `boardState` chodil z řidiče desky asi 80× za sekundu navíc.
+
+## M33: meze otázky při zahlcení (2026-12-27)
+
+Skutečné okno Electronu pod `xvfb`, `window-load` po `build`. Meze jsou v `apps/desktop/src/utility/overload.ts`: pozdní je potvrzení po 500 ms, okno nestíhá, když pozdní publikace zabraly přes polovinu posledních 3 s.
+
+| Zkouška | Výsledek |
+|---|---|
+| `question`: `generator-input`, okno zpomalené o 700 ms na zprávu | pozastaveno 3,2 s po *Run*, po *Leave it paused* a novém *Run* za 4,2 s; otázka jmenuje `gen` a `chip0` a ukáže se do 0,8 s |
+| *Continue with less console output*, dalších 9 s | deska běží, v konzoli řádky `… lines skipped …`, bez další otázky |
+| `hidden`: totéž okno skryté, 9 s | bez otázky |
+| `boards`: všech 41 ukázek a lekcí, reálný čas i plná rychlost po 5 s | bez otázky; medián potvrzení do 37 ms, nejdelší 363 ms |
+| `boards --throttle 4`: 7 z nich, procesor okna zpomalený 4× | bez otázky; medián do 61 ms, nejdelší 295 ms |
+| `generator --throttle 6` | bez otázky; medián 60 ms, nejdelší 325 ms |
+| `generator --throttle 20` | pozastaveno za 3,1 s (medián 943 ms) |
+| Sestavený web v čistém okně, stránka blokovaná po 700 ms | bez blokování žádná otázka, s ním za 2,9 s; po *Continue* běží dál |
+
+- **Mez 500 ms sedí:** `boards` běžely ve třech oknech naráz a vedle nich testy `core` a sestavení webu, tedy na přetíženém počítači. Běžná deska má k mezi stále daleko, protože se nepočítá jedno dlouhé potvrzení, ale většina času.
+- ***Pause* u okna zpomaleného o 300 ms na zprávu** (`generator-slow`): emulátor zastaví do 0,2 s, okno to ukáže střídavě za 0,5 a za 2,1 s. Sestavení z 1.2.1 se chová stejně (tři střídavé běhy), M33 to tedy nezměnil; příčinu jsem nehledal. Měření M32 zachytilo jen kratší hodnotu.
+- **Běžné desky nezpomalily** (střídavě s 1.2.1, po dvou bězích, vedle testů `core`): 1 čip 0,303 a 0,329× proti 0,306 a 0,305×, 16 čipů 0,017 a 0,018× proti 0,018 a 0,017×.
