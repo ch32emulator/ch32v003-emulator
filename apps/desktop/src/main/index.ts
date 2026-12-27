@@ -134,11 +134,12 @@ function createWindow({ panelOf, editor: editorMode }: { readonly panelOf?: stri
         if (yes && !win.isDestroyed()) win.close();
       });
     });
-    // the panels live and die with the main window
+    // every other window (panels, the documentation) lives and dies with the main window: one that stayed would keep the application running without
+    // a board to show, and its GDB servers would hold the ports of the application that is started next
     win.on('closed', () => {
       mainWindow = null;
       editor.close();
-      for (const w of panelWindows.values()) if (!w.isDestroyed()) w.close();
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.close();
     });
   }
   // Every window gets its own MessagePort into the utility process.

@@ -95,7 +95,7 @@ Dráty, ohyby, uzly i zásah myší by tedy byly stejně vlastní a stav knihovn
 
 ## Deska s více čipy (M10)
 
-- **Pohled na desku**: čipy jako dlaždice (u desítek čipů mřížka s hustým rozložením, stav a čas každého čipu), **dráty mezi čipy** (sítě z `board.json` s úrovní, seznam vodičů `čip.pin ⟷ čip.pin`), součástky. Klik na čip ho vybere pro panel; tlačítko **detach** (⧉) u panelu čipu ho **odtrhne do samostatného okna** (vlastní `BrowserWindow`, vlastní `MessagePort` do utility procesu a vlastní Pinia; zavření okna panel vrátí do hlavního okna).
+- **Pohled na desku**: čipy jako dlaždice (u desítek čipů mřížka s hustým rozložením, stav a čas každého čipu), **dráty mezi čipy** (sítě z `board.json` s úrovní, seznam vodičů `čip.pin ⟷ čip.pin`), součástky. Klik na čip ho vybere pro panel; tlačítko **detach** (⧉) u panelu čipu ho **odtrhne do samostatného okna** (vlastní `BrowserWindow`, vlastní `MessagePort` do utility procesu a vlastní Pinia; zavření okna panel vrátí do hlavního okna). Se zavřením hlavního okna se zavřou i odtržené panely, editor a nápověda a aplikace skončí.
 - **Source: tlačítko „Current line“** vrátí panel na řádek pc zastaveného čipu (i do jiného souboru); panel se při zastavení posouvá jen uvnitř vlastního okna kódu, nikdy neposouvá celou stránku.
 - **Reset / Cold start** (lišta desky): Reset = SYSRESET všech čipů (SRAM přežije), Cold start = výpadek napájení (SRAM a registry dostanou startovací vzorek, §6.8). Žádné z nich nenuluje čas desky ani historii drátů: čas jen roste.
 - **Přepínač čipů** se při zastavení sám přepne na čip, který právě zastavil na breakpointu, `ebreak` nebo po kroku (VS Code a okno ukazují stejný čip); Pause ani opakované zveřejnění téhož zastavení volbu uživatele nemění.
