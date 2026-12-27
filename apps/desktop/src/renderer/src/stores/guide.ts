@@ -343,10 +343,13 @@ export const useGuideStore = defineStore('guide', () => {
       edgeCounts.value = {};
       variableValues.value = {};
       view.value = 'lesson';
+      const generation = emu.boardGeneration;
       emu.openBoard(l.boardText, fw, sources);
       emu.setSpeed(l.speed === 'max' ? 'max' : 'realtime');
       if (from > 0) {
         emu.setSpeed('max');
+        // the solutions look up lines and symbols in the programs of the chips: the board has to be there first
+        await realWaiter(() => emu.boardGeneration > generation && chips.views.some((v) => v.info !== null), 10_000);
         const problem = await fastForward(Math.min(from, l.steps.length - 1));
         emu.setSpeed(l.speed === 'max' ? 'max' : 'realtime');
         if (problem !== null) message.value = problem;
