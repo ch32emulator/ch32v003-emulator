@@ -2,6 +2,7 @@
 // `EmuEvent` out) and the same host (`BoardHost`: board, driver, controller) as the utility process of the application. The page talks to it
 // through `workerPort.ts`; nothing here knows about the page.
 import type { EmuCommand } from '@ch32v003/core';
+import type { FromEmulator, ToEmulator } from '@desktop/shared/guard';
 import { defaultBoard } from '@desktop/utility/boardData';
 import { BoardHost } from '@desktop/utility/boardHost';
 import { LayeredSources } from '@desktop/utility/layeredSources';
@@ -14,7 +15,13 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope;
 
 // The first board is the default board of the application (one chip, recording on); the page opens its own with `openBoard`.
-const host = new BoardHost(defaultBoard(), createWorkerEnv(), new LayeredSources(null));
+const tellPage = (message: FromEmulator): void => scope.postMessage(message);
+const host = new BoardHost(defaultBoard(), createWorkerEnv(), new LayeredSources(null), { onKept: (kept) => tellPage({ type: 'guard-kept', kept }) });
 const page = host.connect((event) => scope.postMessage(event), 'web worker');
 
-scope.onmessage = (event): void => page.receive(event.data as EmuCommand);
+scope.onmessage = (event): void => {
+  const message = event.data as EmuCommand | ToEmulator;
+  if (message.type === 'guard-ping') tellPage({ type: 'guard-alive' });
+  else if (message.type === 'guard-restore') host.restore(message.kept);
+  else if (message.type !== 'guard-hang') page.receive(message);
+};

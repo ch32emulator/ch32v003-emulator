@@ -15,7 +15,9 @@ import { useChipsStore } from '@desktop/renderer/src/stores/chips';
 import { useEmuStore } from '@desktop/renderer/src/stores/emu';
 import { useGuideStore } from '@desktop/renderer/src/stores/guide';
 import { useSettingsStore } from '@desktop/renderer/src/stores/settings';
-import { startEmulatorWorker } from './workerPort';
+import { guardText } from '@desktop/shared/guardText';
+import { EmulatorWorkerPort } from './workerPort';
+import type { WorkerLike } from './workerPort';
 import { webAssets } from './webAssets';
 
 const props = defineProps<{
@@ -39,7 +41,13 @@ const state = ref<'loading' | 'ready' | 'error'>('loading');
 const error = ref('');
 /** Milliseconds from the mount to a board that stands ready (shown, and measured for docs/BENCHMARKS.md). */
 const loadMs = ref<number | null>(null);
-let stop: (() => void) | null = null;
+/** The Worker does not answer: the user is asked (M34). */
+const stuck = ref(false);
+let worker: EmulatorWorkerPort | null = null;
+function restart(): void {
+  emu.attach(worker!.restart(), 'restarted');
+  emu.send({ type: 'refresh' });
+}
 
 /** How much of the top of the window the bars of the site cover that stay there while the page scrolls (the navigation, on a narrow window also the local one). */
 function navBottom(): number {
@@ -73,9 +81,13 @@ onMounted(async () => {
   try {
     setHelpBase(window.location.origin + withBase('/'));
     await settings.load();
-    const worker = await startEmulatorWorker();
-    stop = worker.terminate;
-    emu.attach(worker.port);
+    // browser only: never during the build of the page
+    const { default: EmulatorWorker } = await import('./emulator.worker?worker');
+    worker = new EmulatorWorkerPort(
+      () => new EmulatorWorker() as WorkerLike,
+      (now) => (stuck.value = now),
+    );
+    emu.attach(worker.port());
     emu.send({ type: 'refresh' });
     guide.init(webAssets);
     const generation = emu.boardGeneration;
@@ -113,7 +125,7 @@ const stopWatch = watch(
 onBeforeUnmount(() => {
   stopWatch();
   guide.visible = false;
-  stop?.();
+  worker?.terminate();
 });
 </script>
 
@@ -128,6 +140,16 @@ onBeforeUnmount(() => {
       <GuidePanel />
       <TourOverlay :top-inset="navBottom" />
       <BusyQuestion />
+      <div v-if="stuck" class="busy-veil">
+        <section class="card question" role="alertdialog" aria-modal="true" :aria-label="guardText.emulatorStuck" data-tour="stuck-question" data-testid="stuck-question">
+          <strong>{{ guardText.emulatorStuck }}</strong>
+          <p>{{ guardText.emulatorStuckDetail }}</p>
+          <div class="row">
+            <button type="button" data-tour="stuck-wait" data-testid="stuck-wait" @click="worker?.wait()">{{ guardText.wait }}</button>
+            <button type="button" class="secondary" data-tour="stuck-restart" data-testid="stuck-restart" @click="restart()">{{ guardText.restart }}</button>
+          </div>
+        </section>
+      </div>
     </div>
     <template #fallback>
       <div class="muted">The live emulator needs JavaScript.</div>
@@ -139,4 +161,8 @@ onBeforeUnmount(() => {
 .pad { padding: 8px 12px; }
 .err { color: var(--bad); }
 .shell { display: flex; flex-direction: column; gap: 8px; }
+/* as BusyQuestion.vue */
+.busy-veil { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; padding: 12px; }
+.question { padding: 14px 18px; max-width: 660px; }
+.question p { margin: 8px 0; }
 </style>
