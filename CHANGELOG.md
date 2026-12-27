@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.2.0 (2026-12-27)
 
 **Draw your own board.** The application has an editor for boards: **New board** and **Edit board…** in the top bar. The guide [Draw your own board](https://ch32emulator.github.io/ch32v003-emulator/guides/draw-a-board) leads you through it, and the lesson of the same name watches what you do.
 
