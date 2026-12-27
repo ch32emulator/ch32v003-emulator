@@ -16,17 +16,19 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-047: Vyzkoušení otázky při zahlcení okna (M33)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** čeká na ruční ověření zadavatelem; body 1, 2, 5, 6 a 7 potvrdil 2026-12-27 na Ubuntu, body 3, 4 a 8 čekají na nové vyzkoušení
 - **Kontext:** Kritéria M33 jsou splněná v testech a ve skutečném okně na Ubuntu ([BENCHMARKS.md](BENCHMARKS.md) „M33“). Běžné okno desku nezahltí, pro zkoušku se proto zpomalí ručně. Na sestaveném webu otázka přišla také (automatická zkouška v čistém okně Chromia). Ve Windows to nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f13-zahlceni`, `NO_SANDBOX=1 pnpm dev`.
 - **Postup:**
   1. **Otázka:** *? Lessons → Examples → More boards → generator-input*, *Run*. Potom *View → Toggle Developer Tools → Performance*, *CPU* na 20× zpomalení. Do 5 s se deska pozastaví a otázka jmenuje generátor `gen` a čip `chip0`.
   2. **Leave it paused:** deska stojí a čip jde krokovat (*Step*). Po *Run* se okno zeptá znovu.
-  3. **Continue with less console output:** deska běží dál, v konzoli jsou řádky `… lines skipped …` a otázka už nepřijde. Po novém otevření téže ukázky přijde zase.
-  4. **What can I do?** otevře nápovědu *A board that is too busy*.
+  3. **Continue with less console output:** deska běží dál, v konzoli jsou řádky `… lines skipped …` a otázka už nepřijde. Potom ukázku otevřít znovu, dát *Run* a zaškrtnout *show all* v konzoli: otázka přijde zase, a to po každém otevření. (Bez *show all* je 20× na hraně: okno se po prvním běhu zrychlí a začne stíhat.)
+  4. **What can I do?** otevře nápovědu na kapitole *A board that is too busy* (stránka *The window and its panels*).
   5. **Skryté okno:** nová ukázka, *Run*, okno i se zpomalením hned minimalizovat, po 10 s obnovit. Do obnovení se deska nesmí pozastavit; se zapnutým zpomalením se okno zeptá až několik sekund po něm.
   6. **Vypnutí:** odškrtnout *Ask when the board is too busy* v horní liště a zopakovat bod 1: otázka nepřijde. Potom zase zapnout.
   7. **Bez zpomalení:** zpomalení vypnout a projít pár ukázek a lekcí, i na *max speed*. Otázka nesmí přijít.
+  8. **Zavření:** otevřít nápovědu (F1) a zavřít hlavní okno. Zavře se i nápověda a aplikace skončí. Po novém spuštění a otevření ukázky nepřijde hláška o obsazeném portu GDB.
+- **Nálezy zadavatele (Ubuntu, 2026-12-27):** (1) po *Continue* a novém otevření téže ukázky otázka nepřišla. Emulátor si odpověď nepamatuje, okno opravdu stíhalo ([BENCHMARKS.md](BENCHMARKS.md) „M33“); upravený je text otázky, nápověda a postup, přibyl test. (2) Kapitola v nápovědě chyběla: `pnpm dev` bral starou kopii webu, opravené. (3) Se zavřeným hlavním oknem a otevřenou nápovědou aplikace běžela dál a držela porty GDB, opravené (chyba je i ve verzi 1.2.1).
 - **K potvrzení, fáze to neříká výslovně:**
   - *Leave it paused* se chová jako tlačítko *Pause*: čipy se zastaví a připojené GDB dostane zastavení. Při samotném pozastavení GDB nic nedostane (R5).
   - Po *Continue with less console output* se okno na téže desce už neptá, stejně jako po *Continue* (R1).

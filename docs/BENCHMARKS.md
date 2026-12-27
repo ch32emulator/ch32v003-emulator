@@ -435,6 +435,14 @@ Skutečné okno Electronu pod `xvfb`, `window-load` po `build`. Meze jsou v `app
 | `generator --throttle 20` | pozastaveno za 3,1 s (medián 943 ms) |
 | Sestavený web v čistém okně, stránka blokovaná po 700 ms | bez blokování žádná otázka, s ním za 2,9 s; po *Continue* běží dál |
 
+- **Znovu otevřená ukázka** (nález zadavatele, Q-047): `generator-input` otevřený v téže aplikaci několikrát za sebou, *Run*, po otázce *Continue*. Emulátor si odpověď nepamatuje, zpomalení 20× je ale na hraně.
+
+| Zpomalení | Otázka po otevření |
+|---|---|
+| 20× | nestálá: jednou přišla po 1. a 2. otevření a po 3. a 4. ne, podruhé vůbec; okno po prvních sekundách potvrzuje za 200 až 300 ms (dřív přes 500 ms) |
+| 20× a v konzoli *show all* | 4 ze 4 (3,4 až 5,7 s) |
+| 40× | 4 ze 4 po *Continue*, 4 ze 4 po *Continue with less console output* (3,9 až 5,7 s) |
+
 - **Mez 500 ms sedí:** `boards` běžely ve třech oknech naráz a vedle nich testy `core` a sestavení webu, tedy na přetíženém počítači. Běžná deska má k mezi stále daleko, protože se nepočítá jedno dlouhé potvrzení, ale většina času.
 - ***Pause* u okna zpomaleného o 300 ms na zprávu** (`generator-slow`): emulátor zastaví do 0,2 s, okno to ukáže střídavě za 0,5 a za 2,1 s. Sestavení z 1.2.1 se chová stejně (tři střídavé běhy), M33 to tedy nezměnil; příčinu jsem nehledal. Měření M32 zachytilo jen kratší hodnotu.
 - **Běžné desky nezpomalily** (střídavě s 1.2.1, po dvou bězích, vedle testů `core`): 1 čip 0,303 a 0,329× proti 0,306 a 0,305×, 16 čipů 0,017 a 0,018× proti 0,018 a 0,017×.

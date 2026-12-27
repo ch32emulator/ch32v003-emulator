@@ -9,6 +9,8 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Doplněno k fázi:** *Leave it paused* je běžné *Pause* (jinak by nešlo krokovat); jedna pozdní publikace otázku nevyvolá; *Continue with less console output* se už také neptá. K potvrzení v Q-047.
 - **Pro M34:** okno, které nepotvrzuje vůbec, desku pozastaví do 5 s samo (`ConfirmTimes`), hlavnímu procesu to ale nikdo neříká. Skryté okno se neměří, zamrzlé skryté okno tedy emulátor nepozná.
 - **Past, testy s hostitelem:** okno, které v testu nepotvrzuje publikace déle než 4 s falešného času, desku pozastaví. Kdo nechává desku běžet dlouho najednou, musí mezitím potvrzovat (`h.run` po kratších úsecích).
+- **Past, zkouška otázky:** zpomalení 20× v DevTools je na hraně, okno se po prvních sekundách zahřeje a stíhá. Spolehlivě pomůže *show all* v konzoli ([BENCHMARKS.md](BENCHMARKS.md) „M33“).
+- **Past, okna:** se zavřeným hlavním oknem se zavřou všechna ostatní (`main/index.ts`). Okno, které by zůstalo, drží běžící emulátor a porty GDB.
 - **Past, nový stav desky:** otázka je v `boardState`, ne samostatná událost. Kdo skládá `boardState` jinde, přišel by o ni.
 
 ## M32: potvrzování publikací (2026-12-27, tag `m32`, sloučeno do `main` jako verze 1.2.1)
