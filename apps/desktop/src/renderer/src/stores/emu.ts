@@ -1,6 +1,8 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import type { BoardPayload, BoardStateEvent, EmuCommand, EmuEvent, OverloadAnswer, SourceRoot, SpeedMode, WaveformInfo } from '@ch32v003/core';
+import type { PortReason } from '../../../shared/guard';
+import { guardText } from '../../../shared/guardText';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
 import { saveTextFile } from '../lib/download';
 import { inApplication } from '../lib/host';
@@ -55,6 +57,10 @@ export const useEmuStore = defineStore('emu', () => {
   const sourceWaiters = new Map<number, (r: SourceReply) => void>();
   const waveWaiters = new Map<number, (r: WaveformReply) => void>();
   const boardWaiters = new Map<number, (r: BoardReply) => void>();
+  /** Every request that waits: what to do when its answer cannot come any more. */
+  const unanswered = new Map<number, () => void>();
+  /** Counts the emulators that were started again with the same board (M34). */
+  const restarts = ref(0);
   /** Counts what the host said about the programs of the chips: the board editor then asks which ones run now. */
   const programGeneration = ref(0);
   /** Chips whose panel lives in a window of its own (ZADANI.md §12): the main window does not show them. */
@@ -96,13 +102,7 @@ export const useEmuStore = defineStore('emu', () => {
         break;
       case 'boardReplaced':
         // another board: what the windows hold about the old one is gone (its state follows)
-        board.value = null;
-        busy.value = null;
-        lastError.value = null;
-        notice.value = null;
-        sourceRoots.value = [];
-        useChipsStore().onEvent(event);
-        boardGeneration.value++;
+        forgetBoard(event);
         break;
       case 'pong': {
         const t0 = sentAt.get(event.seq);
@@ -155,10 +155,45 @@ export const useEmuStore = defineStore('emu', () => {
     }
   }
 
-  function attach(port: PortLike): void {
+  function forgetBoard(event: Extract<EmuEvent, { type: 'boardReplaced' }>): void {
+    board.value = null;
+    busy.value = null;
+    lastError.value = null;
+    notice.value = null;
+    sourceRoots.value = [];
+    useChipsStore().onEvent(event);
+    boardGeneration.value++;
+  }
+
+  /** `reason`: the emulator behind the port is a new one (M34); what was asked of the old one is never answered. */
+  function attach(port: PortLike, reason: PortReason = 'new'): void {
     link.value?.close();
+    if (reason === 'restarted' || reason === 'lost') {
+      forgetBoard({ type: 'boardReplaced', chipIds: [] });
+      if (reason === 'restarted') restarts.value++;
+      const waiting = [...unanswered.values()];
+      unanswered.clear();
+      for (const giveUp of waiting) giveUp();
+    }
+    if (reason !== 'new') notice.value = guardText[reason];
     link.value = createEmuLink(port, onEvent);
     connected.value = true;
+  }
+
+  /** Send a request and wait for its answer in `waiters`; `none` is the answer when the emulator is started again before it comes. */
+  function request<T>(waiters: Map<number, (answer: T) => void>, make: (reqId: number) => EmuCommand, none: (reqId: number) => T): Promise<T> {
+    return new Promise((resolve) => {
+      const reqId = ++reqCounter;
+      waiters.set(reqId, (answer) => {
+        unanswered.delete(reqId);
+        resolve(answer);
+      });
+      unanswered.set(reqId, () => {
+        waiters.delete(reqId);
+        resolve(none(reqId));
+      });
+      send(make(reqId));
+    });
   }
 
   function send(command: EmuCommand): void {
@@ -217,44 +252,22 @@ export const useEmuStore = defineStore('emu', () => {
   /** Open a board given as data (an example, a lesson): its `board.json` text, the firmware per chip and the source files (M17). */
   const openBoard = (board: string, firmware: ReadonlyArray<{ chipId: string; name: string; bytes: ArrayBuffer }>, sources: ReadonlyArray<{ name: string; text: string }> = []): void => send({ type: 'openBoard', board, firmware, sources });
 
-  function boardRequest(make: (reqId: number) => EmuCommand): Promise<BoardReply> {
-    return new Promise((resolve) => {
-      const reqId = ++reqCounter;
-      boardWaiters.set(reqId, resolve);
-      send(make(reqId));
-    });
-  }
+  const boardRequest = (make: (reqId: number) => EmuCommand): Promise<BoardReply> => request(boardWaiters, make, (reqId) => ({ type: 'boardReply', reqId, error: guardText.noAnswer }));
   // the board editor (M29): the board that runs, starting the board of the editor, writing it to a file
   const boardGet = (): Promise<BoardReply> => boardRequest((reqId) => ({ type: 'boardGet', reqId }));
   const boardApply = (board: BoardPayload): Promise<BoardReply> => boardRequest((reqId) => ({ type: 'boardApply', reqId, board }));
   const boardSave = (board: BoardPayload, running: boolean, path?: string): Promise<BoardReply> => boardRequest((reqId) => ({ type: 'boardSave', reqId, board, running, ...(path !== undefined ? { path } : {}) }));
 
   /** Read memory of a chip (no side effects). Resolves when the utility process answers. */
-  function readMemory(chipId: string, addr: number, len: number): Promise<Uint8Array> {
-    return new Promise((resolve) => {
-      const reqId = ++reqCounter;
-      memoryWaiters.set(reqId, resolve);
-      send({ type: 'readMemory', chipId, addr, len, reqId });
-    });
-  }
+  const readMemory = (chipId: string, addr: number, len: number): Promise<Uint8Array> => request(memoryWaiters, (reqId) => ({ type: 'readMemory', chipId, addr, len, reqId }), () => new Uint8Array(len));
 
   /** Read a source file named by the line table of a chip; the utility process applies the source roots. */
-  function readSource(chipId: string, path: string): Promise<SourceReply> {
-    return new Promise((resolve) => {
-      const reqId = ++reqCounter;
-      sourceWaiters.set(reqId, resolve);
-      send({ type: 'readSource', chipId, path, reqId });
-    });
-  }
+  const readSource = (chipId: string, path: string): Promise<SourceReply> => request(sourceWaiters, (reqId) => ({ type: 'readSource', chipId, path, reqId }), () => ({ text: null, resolved: null, message: guardText.noAnswer }));
 
   /** Waveforms of nets of all chips on the board time axis, up to the confirmed time (logic analyzer). */
-  function readWaveforms(nets: readonly string[], fromNs: number, toNs: number): Promise<WaveformReply> {
-    return new Promise((resolve) => {
-      const reqId = ++reqCounter;
-      waveWaiters.set(reqId, resolve);
-      send({ type: 'readWaveforms', nets: [...nets], fromNs, toNs, reqId }); // a plain array: a reactive proxy cannot be posted
-    });
-  }
+  const readWaveforms = (nets: readonly string[], fromNs: number, toNs: number): Promise<WaveformReply> =>
+    // a plain array: a reactive proxy cannot be posted
+    request(waveWaiters, (reqId) => ({ type: 'readWaveforms', nets: [...nets], fromNs, toNs, reqId }), () => ({ fromNs, toNs: fromNs, confirmedNs: 0, nets: [] }));
 
   const setStopAll = (enabled: boolean): void => send({ type: 'setStopAll', enabled });
   const setScheduler = (scheduler: 'causal' | 'lockstep'): void => send({ type: 'setScheduler', scheduler });
@@ -278,7 +291,7 @@ export const useEmuStore = defineStore('emu', () => {
   return {
     boardGet, boardApply, boardSave, programGeneration,
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
-    connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, busy, waitingFor, heldByDebugger, overload, answerOverload,
+    connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, restarts, busy, waitingFor, heldByDebugger, overload, answerOverload,
     attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

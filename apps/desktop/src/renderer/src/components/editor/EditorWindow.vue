@@ -3,7 +3,7 @@
 // in `stores/editor.ts` and `src/editor`; files and windows go through `window.emuHost`, so that a plain page can show the editor too (R4).
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useEditorStore } from '../../stores/editor';
-import type { EditorMode, NewPart } from '../../stores/editor';
+import type { EditorDraft, EditorMode, NewPart } from '../../stores/editor';
 import { useEmuStore } from '../../stores/emu';
 import { editorText as T } from '../../../../shared/editorText';
 import { EDITOR_GUIDE, openHelp } from '../../lib/help';
@@ -99,7 +99,13 @@ function openMenu(at: { x: number; y: number }): void {
 }
 
 // the first board is opened as soon as the host answers
-watch(() => emu.connected, (on) => void (on && !editor.ready && editor.open(props.mode)), { immediate: true });
+watch(() => emu.connected, (on) => void (on && !editor.ready && begin()), { immediate: true });
+async function begin(): Promise<void> {
+  const draft = ((await window.emuHost?.draft?.()) ?? null) as EditorDraft | null;
+  if (draft !== null) editor.restore(draft);
+  else await editor.open(props.mode);
+}
+watch(() => editor.keptDraft, (draft) => void (draft !== null && window.emuHost?.keepDraft?.(draft)));
 watch([() => editor.name, () => editor.dirty], ([name, dirty]) => window.emuHost?.setEditorState?.({ name, dirty }), { immediate: true });
 
 /** A reload must not lose changes; closing the window asks first (main/editorWindow.ts). */

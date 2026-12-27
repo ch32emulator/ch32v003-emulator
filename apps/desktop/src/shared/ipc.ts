@@ -1,13 +1,13 @@
+import type { ToEmulator } from './guard';
+
 // Names shared by main, preload and renderer (not part of the emulator core).
 
 /** main → renderer: delivers the MessagePort connected to the utility process. */
 export const EMU_PORT_CHANNEL = 'emu-port';
 /** renderer → main: result of the headless smoke test (EMU_SMOKE=1). */
 export const SMOKE_RESULT_CHANNEL = 'emu-smoke-result';
-/** main → utility: first message of a freshly forked utility process. */
-export interface UtilityControl {
-  readonly type: 'attach-port' | 'shutdown';
-}
+/** main → utility: a window (its id) with its port, the end of the application, or a message of the guard (M34). */
+export type UtilityControl = { readonly type: 'attach-port'; readonly window: number } | { readonly type: 'shutdown' } | ToEmulator;
 export interface SmokeResult {
   readonly ok: boolean;
   readonly detail: string;
@@ -43,3 +43,7 @@ export const EDITOR_STATE_CHANNEL = 'emu-editor-state';
 export const EDITOR_SAVE_CHANNEL = 'emu-editor-save';
 /** editor → main: the board was saved (true), or not. */
 export const EDITOR_SAVED_CHANNEL = 'emu-editor-saved';
+/** editor → main: the drawing after every step (`EditorDraft`), so that it survives a window that is loaded again (R7). Never written to disk. */
+export const EDITOR_DRAFT_CHANNEL = 'emu-editor-draft';
+/** editor → main (invoke): the drawing of this window before it was loaded again, or null. */
+export const EDITOR_DRAFT_GET_CHANNEL = 'emu-editor-draft-get';

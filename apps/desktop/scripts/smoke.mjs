@@ -43,4 +43,6 @@ const boardOk = await runApp({ EMU_SMOKE: '1', EMU_ELF: path.resolve(root, '../.
 const docsOk = await runApp({ EMU_SMOKE_DOCS: '1' }, 'SMOKE DOCS');
 // 3. the board editor: a board drawn with the pointer, applied, run and saved (M29)
 const editorOk = await runApp({ EMU_SMOKE_EDITOR: path.resolve(root, '../../firmware/prebuilt/blink.elf') }, 'SMOKE EDITOR');
-process.exit(boardOk && docsOk && editorOk ? 0 : 1);
+// 4. a window and the emulator that stop working (M34): endless loops in both, a process that is killed, and the end of the application with a stuck window
+const guardOk = await runApp({ EMU_SMOKE_GUARD: '1', EMU_ELF: path.resolve(root, '../../firmware/prebuilt/lesson_blink.elf') }, 'SMOKE GUARD');
+process.exit(boardOk && docsOk && editorOk && guardOk ? 0 : 1);

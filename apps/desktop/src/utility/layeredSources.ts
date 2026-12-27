@@ -16,6 +16,11 @@ export class LayeredSources implements SourceProvider {
     this.overlay = files.map((f) => ({ name: norm(f.name), text: f.text }));
   }
 
+  /** The files of the overlay (for a new emulator process, M34). */
+  files(): ReadonlyArray<{ readonly name: string; readonly text: string }> {
+    return this.overlay;
+  }
+
   read(path: string): SourceResult | Promise<SourceResult> {
     const p = norm(path);
     let best: { name: string; text: string } | null = null;

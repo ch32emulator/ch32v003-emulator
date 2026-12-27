@@ -29,6 +29,8 @@ export interface LoadedBoard {
   readonly file?: string;
   /** The board differs from the file (another part was chosen, the editor applied a change). */
   readonly unsaved?: boolean;
+  /** The text of the session file the board comes from; it has no data to build it from otherwise. */
+  readonly session?: string;
   /** What could not be done when the board was opened (a firmware file that is missing); the board is open nevertheless. */
   readonly problems?: readonly string[];
 }

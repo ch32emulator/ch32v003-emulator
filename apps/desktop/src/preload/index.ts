@@ -1,11 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EDITOR_OPEN_CHANNEL, EDITOR_REQUEST_CHANNEL, EDITOR_SAVED_CHANNEL, EDITOR_SAVE_CHANNEL, EDITOR_STATE_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EDITOR_DRAFT_CHANNEL, EDITOR_DRAFT_GET_CHANNEL, EDITOR_OPEN_CHANNEL, EDITOR_REQUEST_CHANNEL, EDITOR_SAVED_CHANNEL, EDITOR_SAVE_CHANNEL, EDITOR_STATE_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { EditorMode, SmokeResult } from '../shared/ipc';
+import type { PortReason } from '../shared/guard';
 
 // The preload only forwards the MessagePort to the page (contextIsolation
 // forbids handing over ports through contextBridge). The renderer store wraps it.
-ipcRenderer.on(EMU_PORT_CHANNEL, (event) => {
-  window.postMessage(EMU_PORT_CHANNEL, '*', [...event.ports]);
+ipcRenderer.on(EMU_PORT_CHANNEL, (event, reason: PortReason) => {
+  window.postMessage(reason === 'new' ? EMU_PORT_CHANNEL : `${EMU_PORT_CHANNEL}:${reason}`, '*', [...event.ports]);
 });
 
 contextBridge.exposeInMainWorld('emuHost', {
@@ -22,6 +23,9 @@ contextBridge.exposeInMainWorld('emuHost', {
     ipcRenderer.on(EDITOR_OPEN_CHANNEL, (_event, mode: EditorMode) => callback(mode));
   },
   setEditorState: (state: { readonly name: string; readonly dirty: boolean }) => ipcRenderer.send(EDITOR_STATE_CHANNEL, state),
+  /** The drawing after every step, and the one of this window before it was loaded again (R7); the main process only keeps it. */
+  keepDraft: (draft: unknown) => ipcRenderer.send(EDITOR_DRAFT_CHANNEL, draft),
+  draft: () => ipcRenderer.invoke(EDITOR_DRAFT_GET_CHANNEL) as Promise<unknown>,
   onEditorSave: (callback: () => void) => {
     ipcRenderer.on(EDITOR_SAVE_CHANNEL, () => callback());
   },

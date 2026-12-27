@@ -4,9 +4,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EmuCommand } from '@ch32v003/core';
 import type { UtilityControl } from '../shared/ipc';
+import { LOOK_MS } from '../shared/guard';
+import type { FromEmulator } from '../shared/guard';
 import { nodeEnv } from './nodeEnv';
 import { defaultBoard } from './boardData';
 import { BoardHost } from './boardHost';
+import type { BoardWindow } from './boardHost';
 import type { BoardController } from './controller';
 import { GdbServers } from './gdbServers';
 import { FileSources } from './sourceFiles';
@@ -17,6 +20,9 @@ import { saveBoardFile } from './saveBoard';
 
 const host = `utility:${process.pid}`;
 const ports = new Set<Electron.MessagePortMain>();
+const tellMain = (message: FromEmulator): void => process.parentPort.postMessage(message);
+/** The connected windows by their id in the main process, and whether that knows them as stuck (M34). */
+const windows = new Map<BoardWindow, { readonly id: number; stuck: boolean }>();
 
 /** The source roots outlive the board: they describe this machine, not the firmware. The overlay holds the sources of an example or a lesson (M17).
  *  A file that is not on this computer is taken from the copies built into the application (the firmware of the repository). */
@@ -31,6 +37,7 @@ const boardHost = new BoardHost(defaultBoard(), nodeEnv, sources, {
   saveBoardFile,
   // a new board (a board file, an example, a session): its GDB servers, and every window gets the new state
   onInstall: (c, loaded) => void startGdb(c, loaded.gdbPorts),
+  onKept: (kept) => tellMain({ type: 'guard-kept', kept }),
 });
 /** The controller of the current board (it changes when a board is opened). */
 const current = (): BoardController => boardHost.controller;
@@ -57,6 +64,15 @@ if (boardPath) {
   }
 } else void startGdb();
 
+setInterval(() => {
+  for (const [window, w] of windows) {
+    const stuck = window.stuck();
+    if (stuck === w.stuck) continue;
+    w.stuck = stuck;
+    tellMain({ type: 'guard-window', window: w.id, stuck });
+  }
+}, LOOK_MS);
+
 process.parentPort.on('message', (event) => {
   const control = event.data as UtilityControl;
   if (control.type === 'attach-port') {
@@ -64,13 +80,19 @@ process.parentPort.on('message', (event) => {
     if (!port) return;
     ports.add(port);
     const window = boardHost.connect((event) => port.postMessage(event), host);
+    windows.set(window, { id: control.window, stuck: false });
     port.on('message', (e) => window.receive(e.data as EmuCommand));
     port.on('close', () => {
       window.close();
+      windows.delete(window);
       ports.delete(port);
     });
     port.start();
     window.receive({ type: 'refresh' });
+  } else if (control.type === 'guard-ping') tellMain({ type: 'guard-alive' });
+  else if (control.type === 'guard-restore') boardHost.restore(control.kept);
+  else if (control.type === 'guard-hang') {
+    if (process.env['EMU_SMOKE_GUARD'] === '1') for (;;);
   } else if (control.type === 'shutdown') {
     current().driver.dispose();
     for (const port of ports) port.close();

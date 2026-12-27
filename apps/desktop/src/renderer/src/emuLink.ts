@@ -2,6 +2,7 @@
 // Components and stores use the typed API below (ZADANI.md §3, §4).
 import { nextTick } from 'vue';
 import type { EmuCommand, EmuEvent } from '@ch32v003/core';
+import type { PortReason } from '../../shared/guard';
 
 /** Minimal port surface (a DOM MessagePort or a Node MessagePort in tests). */
 export interface PortLike {
@@ -61,10 +62,11 @@ export function createEmuLink(port: PortLike, onEvent: (event: EmuEvent) => void
 }
 
 /** Waits for the port that the main process delivers via the preload script. */
-export function listenForEmuPort(onPort: (port: PortLike) => void): () => void {
+export function listenForEmuPort(onPort: (port: PortLike, reason: PortReason) => void): () => void {
   const handler = (e: MessageEvent): void => {
-    if (e.source !== window || e.data !== 'emu-port' || e.ports.length === 0) return;
-    onPort(e.ports[0] as unknown as PortLike);
+    const m = /^emu-port(?::(\w+))?$/.exec(typeof e.data === 'string' ? e.data : '');
+    if (e.source !== window || m === null || e.ports.length === 0) return;
+    onPort(e.ports[0] as unknown as PortLike, (m[1] ?? 'new') as PortReason);
   };
   window.addEventListener('message', handler);
   return () => window.removeEventListener('message', handler);

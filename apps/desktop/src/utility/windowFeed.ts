@@ -3,6 +3,7 @@
 // of it. Of a state only the newest one waits; console output waits in full up to a limit. Every window has a feed of its own, so a slow
 // one does not hold back the others. It also measures how long the window takes to confirm (`overload.ts`, M33). Runs in the utility process, in the Web Worker of the documentation and in tests: no Node, no DOM.
 import type { EmuEvent } from '@ch32v003/core';
+import { STUCK_MS, Silence } from '../shared/guard';
 import { ConfirmTimes, LESS_OUTPUT, LESS_OUTPUT_PERIOD_MS } from './overload';
 
 type ConsoleEvent = Extract<EmuEvent, { type: 'console' }>;
@@ -15,7 +16,7 @@ const CONSOLE_KEPT = 75_000;
 const NEWLINE = 10;
 
 /** Console events of a chip in order as one. */
-function merge(events: readonly ConsoleEvent[]): ConsoleEvent {
+export function merge(events: readonly ConsoleEvent[]): ConsoleEvent {
   const first = events[0]!;
   if (events.length === 1) return first;
   const bytes = new Uint8Array(events.reduce((n, e) => n + e.bytes.length, 0));
@@ -58,6 +59,7 @@ export class WindowFeed {
   private unconfirmed: number | null = null;
   private scheduled = false;
   private readonly times: ConfirmTimes;
+  private readonly silence: Silence;
   private visible = true;
   /** "Less console output": it goes out once in `LESS_OUTPUT_PERIOD_MS`, at most `LESS_OUTPUT` of it. */
   private lessOutput = false;
@@ -71,6 +73,7 @@ export class WindowFeed {
     private readonly now: () => number,
   ) {
     this.times = new ConfirmTimes(now());
+    this.silence = new Silence(now());
   }
 
   /** Can the user see the window? A hidden one is slowed down by the browser and is not measured. */
@@ -88,6 +91,17 @@ export class WindowFeed {
   overloaded(): boolean {
     const late = this.times.overloaded(this.now());
     return this.visible && late;
+  }
+
+  /**
+   * Asked every `LOOK_MS`, also while the board stands: has the window stopped answering (M34)? A window that has nothing to confirm gets a publication
+   * without anything in it. A hidden window is asked, too: it is slow, but it answers.
+   */
+  stuck(): boolean {
+    if (this.unconfirmed !== null) return this.silence.look(this.now()) >= STUCK_MS;
+    this.silence.idle(this.now());
+    this.publish(true);
+    return false;
   }
 
   /** Leave out console output that nobody could read anyway (R2), or send all of it again. */
@@ -142,6 +156,7 @@ export class WindowFeed {
     if (seq !== this.unconfirmed) return;
     this.unconfirmed = null;
     this.times.confirmed();
+    this.silence.answered();
     this.publish();
   }
 
@@ -173,10 +188,10 @@ export class WindowFeed {
     return events;
   }
 
-  private publish(): void {
+  private publish(probe = false): void {
     if (this.unconfirmed !== null) return;
     const events = [...this.states.values(), ...this.takeOutput()];
-    if (events.length === 0) return;
+    if (events.length === 0 && !probe) return;
     this.states.clear();
     this.unconfirmed = ++this.seq;
     this.times.published(this.now());

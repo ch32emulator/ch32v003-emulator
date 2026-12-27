@@ -3,13 +3,14 @@
 // Node-free; what differs between the hosts (reading a file from disk, starting GDB servers) comes in through the constructor.
 import { BOARD_FORMAT_VERSION, Board, parseSession, specToBoardConfig } from '@ch32v003/core';
 import type { BoardPayload, EmuCommand, EmuEvent } from '@ch32v003/core';
+import type { KeptBoard } from '../shared/guard';
 import type { DriverEnv } from './boardDriver';
 import { loadBoardData, loadBoardPayload, payloadToSave } from './boardData';
 import type { BoardToSave, LoadedBoard } from './boardData';
 import { BoardController } from './controller';
 import type { WindowWatch } from './controller';
 import type { LayeredSources } from './layeredSources';
-import { WindowFeed } from './windowFeed';
+import { CONSOLE_BACKLOG, WindowFeed, merge } from './windowFeed';
 
 /** A session file (the text): the board of the recording, standing at its start, replaying it when it runs (ZADANI.md §7.4). */
 export function loadSessionText(text: string): LoadedBoard {
@@ -20,6 +21,7 @@ export function loadSessionText(text: string): LoadedBoard {
     spec: { formatVersion: BOARD_FORMAT_VERSION, chips: [], components: [], nets: [] },
     firmware: new Map(session.chips.filter((c) => c.firmware.name !== '').map((c) => [c.id, c.firmware.name])),
     gdbPorts: new Map(),
+    session: text,
   };
 }
 
@@ -39,6 +41,8 @@ export interface BoardHostOptions {
   readonly saveBoardFile?: (path: string, board: BoardToSave) => string[];
   /** A new board has been installed (the utility process restarts the GDB servers here, a test wraps the board in its fake clock). */
   readonly onInstall?: (controller: BoardController, loaded: LoadedBoard) => void;
+  /** The board is another one, or its programs, file or speed are: what a new process would need to build it again (M34). */
+  readonly onKept?: (kept: KeptBoard) => void;
   /** The window runs in the same thread as the board (the browser mock): it cannot be measured, the user is never asked. */
   readonly sameThread?: boolean;
 }
@@ -49,7 +53,11 @@ export interface BoardWindow {
   receive(command: EmuCommand): void;
   /** The window is gone. */
   close(): void;
+  /** To be asked every `LOOK_MS`: does the window not answer any more (M34)? */
+  stuck(): boolean;
 }
+
+type ConsoleEvent = Extract<EmuEvent, { type: 'console' }>;
 
 export class BoardHost {
   controller: BoardController;
@@ -60,6 +68,9 @@ export class BoardHost {
   private askWhenBusy = true;
   /** The user has chosen less console output for this board (R2). */
   private lessOutput = false;
+  /** The newest console output of every chip, for a window that is connected later: one that was loaded again shows it again (M34). */
+  private readonly history = new Map<string, { events: ConsoleEvent[]; size: number }>();
+  private keeping = false;
   private readonly windows: WindowWatch = {
     restart: () => {
       for (const feed of this.feeds) feed.restart();
@@ -78,6 +89,37 @@ export class BoardHost {
     this.loaded = initial;
     this.controller = new BoardController(initial.board, env, this.broadcast, sources, this.windows);
     this.controller.setFirmware(initial.firmware, initial.files);
+    this.keepSoon();
+  }
+
+  /** Once for everything that a command changes. */
+  private keepSoon(): void {
+    if (this.keeping || !this.options.onKept) return;
+    this.keeping = true;
+    queueMicrotask(() => {
+      this.keeping = false;
+      const { mode, factor } = this.controller.driver.state;
+      const { session } = this.loaded;
+      this.options.onKept!({ board: session !== undefined ? { session } : this.payload(), overlay: this.sources.files(), roots: this.sources.roots(), speed: { mode, factor } });
+    });
+  }
+
+  /** Build the board of a process that has ended again (R6): it stands at the time 0, or at the start of its session. */
+  restore(kept: KeptBoard): void {
+    this.sources.setOverlay(kept.overlay);
+    for (const r of kept.roots) this.sources.setRoot(r.from, r.to);
+    this.install('session' in kept.board ? loadSessionText(kept.board.session) : loadBoardPayload(kept.board));
+    this.controller.driver.setSpeed(kept.speed.mode, kept.speed.factor);
+  }
+
+  private remember(event: ConsoleEvent): void {
+    let h = this.history.get(event.chipId);
+    if (!h) this.history.set(event.chipId, (h = { events: [], size: 0 }));
+    h.events.push(event);
+    h.size += event.bytes.length;
+    let k = 0;
+    while (h.size - h.events[k]!.bytes.length >= CONSOLE_BACKLOG) h.size -= h.events[k++]!.bytes.length;
+    if (k > 0) h.events.splice(0, k);
   }
 
   private setLessOutput(on: boolean): void {
@@ -87,6 +129,8 @@ export class BoardHost {
 
   /** Send an event to every window. */
   readonly broadcast = (event: EmuEvent): void => {
+    if (event.type === 'console') this.remember(event);
+    if (event.type === 'chipInfo') this.keepSoon(); // a new board or another program
     for (const feed of this.feeds) feed.send(event);
   };
 
@@ -95,6 +139,7 @@ export class BoardHost {
     const feed = new WindowFeed(post, this.env.now);
     feed.setLessOutput(this.lessOutput);
     this.feeds.add(feed);
+    for (const { events } of this.history.values()) feed.send(merge(events));
     return {
       receive: (command) => {
         if (command.type === 'published') feed.confirm(command.seq);
@@ -104,6 +149,7 @@ export class BoardHost {
         else this.handle(command, (event) => feed.send(event));
       },
       close: () => void this.feeds.delete(feed),
+      stuck: () => feed.stuck(),
     };
   }
 
@@ -177,8 +223,14 @@ export class BoardHost {
     if (c.path === undefined) return { text: this.textOf(board) };
     if (!this.options.saveBoardFile) throw new Error('this host cannot write files');
     const copied = this.options.saveBoardFile(c.path, board);
-    if (c.running) this.loaded = { ...this.loaded, file: c.path, unsaved: false };
+    if (c.running) this.savedTo(c.path);
     return { copied };
+  }
+
+  /** The board that runs has this file from now on. */
+  private savedTo(file: string): void {
+    this.loaded = { ...this.loaded, file, unsaved: false };
+    this.keepSoon();
   }
 
   /** Replace the board by another one: every window gets the new state (the windows ask with `refresh`, or the host does it for them). */
@@ -187,6 +239,7 @@ export class BoardHost {
     this.controller.driver.dispose();
     this.controller = new BoardController(loaded.board, this.env, this.broadcast, this.sources, this.windows);
     this.setLessOutput(false);
+    this.history.clear();
     this.controller.setFirmware(loaded.firmware, loaded.files);
     this.broadcast({ type: 'boardReplaced', chipIds: loaded.board.chips.map((c) => c.config.chipId!) });
     for (const e of this.controller.snapshotEvents()) this.broadcast(e);
@@ -218,7 +271,7 @@ export class BoardHost {
           }
           if (!this.options.saveBoardFile) throw new Error('this host cannot write files');
           reply({ type: 'boardSaved', path: command.path, copied: this.options.saveBoardFile(command.path, board) });
-          this.loaded = { ...this.loaded, file: command.path, unsaved: false };
+          this.savedTo(command.path);
           return;
         }
         case 'boardGet':
@@ -240,6 +293,7 @@ export class BoardHost {
           return;
         default:
           this.controller.handle(command, reply);
+          if (command.type === 'setSpeed' || command.type === 'setSourceRoot') this.keepSoon();
       }
     } catch (e) {
       reply({ type: 'error', message: e instanceof Error ? e.message : String(e) });

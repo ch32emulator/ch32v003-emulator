@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { checkDrawing, parseBoardJson, refsOfWarning } from '@ch32v003/core';
 import type { BoardFinding, BoardPayload } from '@ch32v003/core';
 import { editorText as T } from '../../../shared/editorText';
+import { guardText } from '../../../shared/guardText';
 import { EditError, addPart, addWire, joinedWith, partChange, renameBoard, renameNet, renamePart, setParam, setPart, setProgram } from '../../../editor/edits';
 import type { PartChange, WireTarget } from '../../../editor/edits';
 import { keyOf, lostNames, toSpec, toText } from '../../../editor/document';
@@ -32,6 +33,13 @@ export interface Problem extends BoardFinding {
   readonly running: boolean;
 }
 export type EditorMode = 'edit' | 'new';
+/** The drawing as the main process keeps it for a page that is loaded again (R7): plain data. */
+export interface EditorDraft {
+  readonly doc: EditorDoc;
+  readonly images: Readonly<Record<string, ProgramImage>>;
+  readonly file: string | null;
+  readonly dirty: boolean;
+}
 /** What a part of the list makes: a chip of a part, or a component of a type. */
 export type NewPart = { readonly part: string } | { readonly type: string };
 
@@ -141,6 +149,24 @@ export const useEditorStore = defineStore('editor', () => {
     slots = new Map(Object.entries(programs));
     if (b.added + b.removed > 0) say(T.drawingFixed(b.added, b.removed));
   }
+
+  /** The window was loaded again: the drawing as it was (R7), without its steps. */
+  function restore(d: EditorDraft): void {
+    images.value = d.images;
+    imageCount = Math.max(0, ...Object.keys(d.images).map((k) => Number(k.replace('image', ''))));
+    slots = new Map();
+    start(d.doc, { file: d.file, saved: !d.dirty, running: false });
+    say(guardText.drawingKept);
+  }
+  const keptDraft = computed((): EditorDraft | null => (ready.value ? { doc: doc.value, images: images.value, file: file.value, dirty: dirty.value } : null));
+  // the emulator was started again with the same board (M34): what ran before runs now
+  watch(
+    () => emu.restarts,
+    () => {
+      if (appliedGeneration.value === emu.boardGeneration - 1) appliedGeneration.value = emu.boardGeneration;
+    },
+    { flush: 'sync' },
+  );
 
   /** Open the board that runs or a new one; a board with changes is asked about first. */
   async function open(mode: EditorMode): Promise<void> {
@@ -413,7 +439,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   return {
     doc, shown, ready, opened, file, name, dirty, running, images, imageOf, selection, draft, preview, message, busy, waitingMode, waitingPart, history,
-    open, answerOpen, edit, add, drag, drop, cancelDrag, rotate, remove, startWire, bend, endWire, cancelWire, rename, nameNet, param, nameBoard, choosePart, confirmPart, openElf, back, forth, backLabel, forthLabel, apply, save, joinedWith,
+    open, restore, keptDraft, answerOpen, edit, add, drag, drop, cancelDrag, rotate, remove, startWire, bend, endWire, cancelWire, rename, nameNet, param, nameBoard, choosePart, confirmPart, openElf, back, forth, backLabel, forthLabel, apply, save, joinedWith,
     problems, shownProblem,
     count, selectPart, selectAll, nudge, align, spread, copyText, pasteText, duplicate,
   };

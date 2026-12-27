@@ -14,6 +14,9 @@ interface EmuHostApi {
   onEditorOpen(callback: (mode: 'edit' | 'new') => void): void;
   /** Name of the board and whether it has changes that are not saved: the title, and the question when the window closes. */
   setEditorState(state: { readonly name: string; readonly dirty: boolean }): void;
+  /** The main process keeps the drawing (`EditorDraft`) and gives it back when this window was loaded again; null: it was not. */
+  keepDraft(draft: unknown): void;
+  draft(): Promise<unknown>;
   /** The window is closing and the user wants the changes saved; `editorSaved` answers. */
   onEditorSave(callback: () => void): void;
   editorSaved(ok: boolean): void;

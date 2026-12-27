@@ -2,13 +2,15 @@
 // asked about before it closes. The page tells its name and whether it has changes; saving is done by the page.
 import { dialog, ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { EDITOR_OPEN_CHANNEL, EDITOR_REQUEST_CHANNEL, EDITOR_SAVED_CHANNEL, EDITOR_SAVE_CHANNEL, EDITOR_STATE_CHANNEL } from '../shared/ipc';
+import { EDITOR_DRAFT_CHANNEL, EDITOR_DRAFT_GET_CHANNEL, EDITOR_OPEN_CHANNEL, EDITOR_REQUEST_CHANNEL, EDITOR_SAVED_CHANNEL, EDITOR_SAVE_CHANNEL, EDITOR_STATE_CHANNEL } from '../shared/ipc';
 import type { EditorMode } from '../shared/ipc';
 import { editorText as T } from '../shared/editorText';
 
 export class EditorWindow {
   private win: BrowserWindow | null = null;
   private state = { name: '', dirty: false };
+  /** The drawing as the page has sent it last: a page that is loaded again gets it back (R7). */
+  private draft: unknown = null;
   /** The question that is open (or the saving after it): a second attempt to close waits for the same answer. */
   private asking: Promise<boolean> | null = null;
   /** The user has answered: the window closes without another question. */
@@ -18,6 +20,7 @@ export class EditorWindow {
 
   /** Answer the messages of the windows. */
   listen(): void {
+    this.listenForDraft();
     ipcMain.on(EDITOR_REQUEST_CHANNEL, (_event, mode: unknown) => {
       if (mode === 'edit' || mode === 'new') this.open(mode);
     });
@@ -29,6 +32,13 @@ export class EditorWindow {
     });
   }
 
+  private listenForDraft(): void {
+    ipcMain.on(EDITOR_DRAFT_CHANNEL, (event, draft: unknown) => {
+      if (event.sender === this.win?.webContents) this.draft = draft;
+    });
+    ipcMain.handle(EDITOR_DRAFT_GET_CHANNEL, (event) => (event.sender === this.win?.webContents ? this.draft : null));
+  }
+
   open(mode: EditorMode): void {
     if (this.win !== null && !this.win.isDestroyed()) {
       if (this.win.isMinimized()) this.win.restore();
@@ -38,6 +48,7 @@ export class EditorWindow {
     }
     const win = this.create(mode);
     this.win = win;
+    this.draft = null;
     this.closing = false;
     this.state = { name: '', dirty: false };
     win.on('close', (event) => {
@@ -53,6 +64,7 @@ export class EditorWindow {
     });
     win.on('closed', () => {
       this.win = null;
+      this.draft = null;
       this.state = { name: '', dirty: false };
     });
   }

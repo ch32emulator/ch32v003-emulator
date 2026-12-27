@@ -1,14 +1,15 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, nativeTheme, shell, utilityProcess } from 'electron';
-import type { UtilityProcess } from 'electron';
-import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
-import type { EditorMode, SmokeResult, UtilityControl } from '../shared/ipc';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
+import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import type { EditorMode, SmokeResult } from '../shared/ipc';
 import { parseTheme } from '../shared/theme';
 import { appTitle, showAbout } from './about';
 import { openDocs, registerDocsScheme, smokeDocs } from './docs';
 import { EditorWindow } from './editorWindow';
+import { EmulatorProcess } from './emulatorProcess';
 import { smokeEditor } from './smokeEditor';
+import { smokeGuard } from './smokeGuard';
 import { readSettings, writeSettings } from './settingsFile';
 import type { SettingsPlaces } from './settingsFile';
 
@@ -37,35 +38,9 @@ registerDocsScheme();
 // restrict them via AppArmor. Opt out explicitly (dev / CI only).
 if (process.env['EMU_NO_SANDBOX'] === '1') app.commandLine.appendSwitch('no-sandbox');
 
-let utility: UtilityProcess | null = null;
-let utilityExit: Promise<number> | null = null;
 let shuttingDown = false;
-
 /** The whole board runs in ONE utility process (ZADANI.md §4). */
-function startUtility(): UtilityProcess {
-  const child = utilityProcess.fork(path.join(__dirname, 'utility.js'), [], {
-    serviceName: 'ch32v003-board',
-    stdio: 'inherit',
-  });
-  utilityExit = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
-  return child;
-}
-
-/** Graceful shutdown (ZADANI.md §3.1 bod 7): ask, wait, then kill. */
-async function stopUtility(): Promise<number | null> {
-  const child = utility;
-  if (!child || !utilityExit) return null;
-  utility = null;
-  const control: UtilityControl = { type: 'shutdown' };
-  child.postMessage(control);
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000));
-  const code = await Promise.race([utilityExit, timeout]);
-  if (code === null) {
-    child.kill();
-    return await utilityExit;
-  }
-  return code;
-}
+const emulator = new EmulatorProcess(() => mainWindow);
 
 let settings: Record<string, unknown> = {};
 
@@ -142,14 +117,7 @@ function createWindow({ panelOf, editor: editorMode }: { readonly panelOf?: stri
       for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.close();
     });
   }
-  // Every window gets its own MessagePort into the utility process.
-  win.webContents.on('did-finish-load', () => {
-    if (!utility) return;
-    const { port1, port2 } = new MessageChannelMain();
-    const control: UtilityControl = { type: 'attach-port' };
-    utility.postMessage(control, [port1]);
-    win.webContents.postMessage(EMU_PORT_CHANNEL, null, [port2]);
-  });
+  emulator.add(win);
   win.webContents.on('did-finish-load', broadcastDetached);
   // links of the lessons and of the documentation open in the system browser, never in the window of the emulator (ZADANI.md §12.2)
   const external = (url: string): void => {
@@ -196,7 +164,11 @@ app.on('before-quit', (event) => {
   void editor.mayClose().then((yes) => {
     if (!yes || shuttingDown) return;
     shuttingDown = true;
-    void stopUtility().then(() => app.quit());
+    void emulator.stop().then(() => {
+      app.quit();
+      // a page that does not answer does not let its window close either
+      setTimeout(() => app.exit(Number(process.exitCode ?? 0)), 2000);
+    });
   });
 });
 app.on('window-all-closed', () => app.quit());
@@ -212,9 +184,9 @@ void app.whenReady().then(() => {
     });
     return;
   }
-  utility = startUtility();
+  emulator.start();
   ipcMain.on(SMOKE_RESULT_CHANNEL, (_event, result: SmokeResult) => {
-    void stopUtility().then((code) => {
+    void emulator.stop().then((code) => {
       const ok = result.ok && code === 0;
       console.log(`SMOKE ${ok ? 'OK' : 'FAIL'}: ${result.detail}; utility exit code ${code}`);
       process.exitCode = ok ? 0 : 1;
@@ -244,6 +216,17 @@ void app.whenReady().then(() => {
   });
   editor.listen();
   const main = createWindow();
+  if (process.env['EMU_SMOKE_GUARD'] === '1') {
+    // smoke test of what happens when a window or the emulator stops working (M34)
+    void smokeGuard(main, emulator, () => editor.window).then((r) => {
+      console.log(`SMOKE GUARD ${r.ok ? 'OK' : 'FAIL'}: ${r.detail}`);
+      process.exitCode = r.ok ? 0 : 1;
+      editor.close();
+      // the last check is the caller's: the application ends although its window does not answer
+      void main.webContents.executeJavaScript('for (;;);').catch(() => undefined);
+      setTimeout(() => app.quit(), 200);
+    });
+  }
   const editorSmoke = process.env['EMU_SMOKE_EDITOR'];
   if (editorSmoke) {
     // smoke test of the board editor with this firmware
