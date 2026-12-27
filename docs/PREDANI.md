@@ -2,15 +2,15 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M34: pojistka (2026-12-27, větev `f13-zahlceni`, bez tagu)
+## M34: pojistka (2026-12-27, větev `f13-zahlceni`, tag `m34`)
 
-- **Stav:** hotové v kódu, čeká na ruční ověření Q-048. S ním je F13 celá. Tag `m34`, sloučení a vydání jen na slovo zadavatele. Před sloučením pustit všechny testy.
+- **Stav:** ruční ověření Q-048 zadavatel potvrdil 2026-12-27 na Ubuntu v aplikaci i na webu, včetně bodů, které fáze neříká výslovně. Tím je F13 celá. Do `main` nesloučeno; sloučení a vydání jen na slovo zadavatele. Před sloučením pustit všechny testy.
 - **Kde co je:** [UI.md](UI.md) „Pojistka“. Hlavní proces `main/emulatorProcess.ts`, společné `shared/guard.ts`, web `workerPort.ts`. Testy `guard.test.ts` a `worker-guard.test.ts`, skutečné okno `main/smokeGuard.ts`.
 - **Co se vyzkoušelo předem (Linux, Electron 45):** `utilityProcess.kill()` ukončí i nekonečnou smyčku (13 ms, kód 0), zastavený proces ale ne, proto po 2 s následuje `SIGKILL`. Událost `unresponsive` za 16 s nepřišla ani po kliknutí. Každé okno má vlastní proces, editor tedy s hlavním oknem nespadne.
 - **Past, nové načtení okna:** `reload()` hned po `forcefullyCrashRenderer()` nic neudělá, musí se počkat na `render-process-gone`.
 - **Past, zpráva s portem:** nese i důvod (`PortReason`). Kdo ji posílá sám (`window-load.mjs`), musí poslat `'new'`.
 - **Past, nový údaj o desce:** co má přežít pád emulátoru, patří do `KeptBoard`; host ho pošle při `chipInfo`, uložení a změně rychlosti (`keepSoon`).
-- **Windows:** nevyzkoušeno. CI pouští `smoke` nově i tam, výsledek bude až po nahrání.
+- **Windows:** nevyzkoušeno, kritérium „na obou systémech“ je tedy ověřené jen na Ubuntu. CI pouští `smoke` nově i ve Windows, výsledek bude až po nahrání; počkat na něj před vydáním.
 - **`core` se neměnilo.**
 
 ## M33: metriky a otázka (2026-12-27, větev `f13-zahlceni`, tag `m33`)

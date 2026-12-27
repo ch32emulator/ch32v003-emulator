@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-048: Vyzkoušení pojistky (M34)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** zodpovězená: (a), ručně ověřeno zadavatelem 2026-12-27 na Ubuntu v aplikaci i na webu; čtyři body k potvrzení potvrdil. Ve Windows nevyzkoušeno
 - **Kontext:** Ve skutečném okně na Ubuntu to prošlo automaticky (`smoke`, [BENCHMARKS.md](BENCHMARKS.md) „M34“) a na sestaveném webu také. Ve Windows to nikdo nezkoušel; CI tam `smoke` pustí po nahrání větve na GitHub (na slovo zadavatele).
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f13-zahlceni`, `NO_SANDBOX=1 pnpm dev`.
 - **Postup:**
