@@ -5,6 +5,7 @@ import type { EmuCommand } from '@ch32v003/core';
 import type { FromEmulator, ToEmulator } from '@desktop/shared/guard';
 import { defaultBoard } from '@desktop/utility/boardData';
 import { BoardHost } from '@desktop/utility/boardHost';
+import type { BoardWindow } from '@desktop/utility/boardHost';
 import { LayeredSources } from '@desktop/utility/layeredSources';
 import { createWorkerEnv } from './workerEnv';
 
@@ -17,11 +18,12 @@ const scope = self as unknown as WorkerScope;
 // The first board is the default board of the application (one chip, recording on); the page opens its own with `openBoard`.
 const tellPage = (message: FromEmulator): void => scope.postMessage(message);
 const host = new BoardHost(defaultBoard(), createWorkerEnv(), new LayeredSources(null), { onKept: (kept) => tellPage({ type: 'guard-kept', kept }) });
-const page = host.connect((event) => scope.postMessage(event), 'web worker');
+/** Connected with its first command: a board that is restored before it is not news for the page. */
+let page: BoardWindow | null = null;
 
 scope.onmessage = (event): void => {
   const message = event.data as EmuCommand | ToEmulator;
   if (message.type === 'guard-ping') tellPage({ type: 'guard-alive' });
   else if (message.type === 'guard-restore') host.restore(message.kept);
-  else if (message.type !== 'guard-hang') page.receive(message);
+  else if (message.type !== 'guard-hang') (page ??= host.connect((e) => scope.postMessage(e), 'web worker')).receive(message);
 };
