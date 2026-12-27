@@ -16,8 +16,8 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-046: Vyzkoušení potvrzování publikací (M32)
-- **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-27 na Ubuntu („všechny body jsem prošel a nezaznamenal jsem chybu“)
-- **Kontext:** Kritéria M32 jsou splněná a změřená ve skutečném okně na Ubuntu ([BENCHMARKS.md](BENCHMARKS.md) „M32“). Ve Windows to rukou nikdo nezkoušel.
+- **Stav:** zodpovězená: ručně ověřeno zadavatelem 2026-12-27 na Ubuntu („všechny body jsem prošel a nezaznamenal jsem chybu“) i ve Windows
+- **Kontext:** Kritéria M32 jsou splněná a změřená ve skutečném okně na Ubuntu ([BENCHMARKS.md](BENCHMARKS.md) „M32“). Ve Windows M32 zadavatel potvrdil 2026-12-27 rukou, změřená tam nejsou.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f13-zahlceni`, `NO_SANDBOX=1 pnpm dev`.
 - **Postup:**
   1. **Generátor:** *? Lessons → Examples → More boards → generator-input*, *Run*, nechat běžet aspoň minutu. Konzole přibývá, okno jde posouvat a klikat, *Pause* zabere hned.
