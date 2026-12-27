@@ -26,7 +26,7 @@ const warnings = (count: number): EmuEvent => ({ type: 'warnings', warnings: [{ 
 describe('WindowFeed', () => {
   function feed() {
     const posted: EmuEvent[] = [];
-    const f = new WindowFeed((e) => posted.push(e));
+    const f = new WindowFeed((e) => posted.push(e), () => 0);
     return { f, posted, publications: () => posted.filter((e): e is Publication => e.type === 'publication') };
   }
 

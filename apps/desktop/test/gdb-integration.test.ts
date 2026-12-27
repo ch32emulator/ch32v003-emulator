@@ -10,6 +10,7 @@ import type { EmuEvent } from '@ch32v003/core';
 import { PacketParser, encodePacket } from '@ch32v003/gdb';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BoardController } from '../src/utility/controller';
+import type { WindowWatch } from '../src/utility/controller';
 import { GdbServers } from '../src/utility/gdbServers';
 import { fakeEnv } from './fakeEnv';
 
@@ -22,11 +23,11 @@ afterEach(async () => {
   cleanup = [];
 });
 
-async function setup(elf = 'debug_target.elf') {
+async function setup(elf = 'debug_target.elf', windows: WindowWatch | null = null) {
   const board = new Board({ chips: [{ chipId: 'chip0', timing: { model: 'instruction' } }] });
   const f = fakeEnv(5, board);
   const events: EmuEvent[] = [];
-  const c = new BoardController(board, f.env, (e) => events.push(e));
+  const c = new BoardController(board, f.env, (e) => events.push(e), null, windows);
   c.loadElf('chip0', fw(elf), elf);
   c.handle({ type: 'setSpeed', mode: 'max' }, () => {});
   const gdb = new GdbServers();
@@ -112,6 +113,33 @@ describe('GDB servers of the utility process', () => {
     s.c.handle({ type: 'pause' }, () => {});
     expect(await s.next()).toMatch(/^T02/);
     expect(s.last('chipState')).toMatchObject({ state: 'halted', haltReason: 'pause', heldBy: 'gdb' });
+  }, 60_000);
+
+  it('a board paused because a window does not keep up: GDB hears nothing, and after Continue its Ctrl-C still works (F13, R5)', async () => {
+    let busy = false;
+    const s = await setup('debug_target.elf', { restart: () => {}, overloaded: () => busy, lessOutput: () => {} });
+    const drive = async (until: () => boolean): Promise<void> => {
+      for (let i = 0; i < 200 && !until(); i++) {
+        s.f.advance(s.f.wallNow() + 20);
+        await new Promise((r) => setTimeout(r, 2));
+      }
+    };
+    s.send('c');
+    await drive(() => s.last('boardState').running);
+    busy = true;
+    await drive(() => s.last('boardState').overload !== undefined);
+    expect(s.last('boardState')).toMatchObject({ running: false, holds: [], overload: [] });
+    expect(s.board.chip('chip0').debug.halted).toBe(false);
+    let heard: string | null = null;
+    const stop = s.next(true).then((text) => (heard = text));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(heard).toBeNull();
+    const timeNs = s.board.timeNs;
+    s.c.handle({ type: 'overloadAnswer', answer: 'continue' }, () => {});
+    await drive(() => s.board.timeNs > timeNs);
+    expect(s.board.timeNs).toBeGreaterThan(timeNs);
+    s.sock.write(Uint8Array.of(3));
+    expect(await stop).toMatch(/^T02/);
   }, 60_000);
 
   it('detach releases the chip: it goes on with the board', async () => {

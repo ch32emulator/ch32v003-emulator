@@ -115,6 +115,7 @@ export class BoardDriver {
           const waitMs = Math.max(1, Math.min(ahead / 1e6 / this.factor, 20));
           this.updateRatio();
           this.onSlice();
+          if (gen !== this.generation) return; // the owner has paused the board
           this.cancelWait = this.env.later(() => {
             this.cancelWait = null;
             this.pass(gen);
@@ -137,7 +138,7 @@ export class BoardDriver {
     }
     this.updateRatio();
     this.onSlice();
-    this.env.yieldThen(() => this.pass(gen));
+    if (gen === this.generation) this.env.yieldThen(() => this.pass(gen));
   }
 
   private updateRatio(): void {

@@ -66,7 +66,9 @@ export function fakeClock(costPerBatchMs: number) {
     }
     if (wall < untilMs) wall = untilMs;
   };
-  return { env, wrap, advance, wallNow: () => wall };
+  /** The computer sleeps: the clock goes on, nothing runs. */
+  const sleep = (ms: number): void => void (wall += ms);
+  return { env, wrap, advance, sleep, wallNow: () => wall };
 }
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));

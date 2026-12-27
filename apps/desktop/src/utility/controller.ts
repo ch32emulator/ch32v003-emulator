@@ -2,10 +2,11 @@
 // of the GDB stubs) against the board and its driver and publishes what changed (ZADANI.md §4, §6.5).
 // Node-free, so it can be tested with a fake environment (test/controller.test.ts).
 import { HaltReason, disassemble, haltReasonName, sessionToText } from '@ch32v003/core';
-import type { Board, BoardEvent, BoardStateEvent, ReverseOutcome, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, SourceRoot, WarningInfo, WaveformInfo } from '@ch32v003/core';
+import type { Board, BoardEvent, BoardStateEvent, ReverseOutcome, ChipInfoEvent, ChipStateEvent, EmuCommand, EmuEvent, OverloadAnswer, OverloadCause, SourceRoot, WarningInfo, WaveformInfo } from '@ch32v003/core';
 import { BoardDriver } from './boardDriver';
 import type { DriverEnv, DriverState } from './boardDriver';
 import type { FirmwareFile } from './boardData';
+import { BusyLog } from './overload';
 
 /** Result of reading a source file (ZADANI.md §12): its text, or why it could not be read. */
 export interface SourceResult {
@@ -22,6 +23,16 @@ export interface SourceProvider {
   setRoot(from: string, to: string): void;
 }
 
+/** The windows as the controller sees them (`BoardHost`): do they keep up with the board (F13, M33)? */
+export interface WindowWatch {
+  /** The board starts: what was measured before does not count. */
+  restart(): void;
+  /** Asked with every publication of the running board. */
+  overloaded(): boolean;
+  /** Send less console output from now on (R2). */
+  lessOutput(): void;
+}
+
 /** Chip state and output are published at most this often while the board runs. */
 const PUBLISH_PERIOD_MS = 33;
 
@@ -35,12 +46,18 @@ export class BoardController {
   /** GDB ports per chip once the servers listen (shown by the UI). */
   readonly gdbPorts = new Map<string, number>();
   private lastRunning = false;
+  private readonly busy = new BusyLog();
+  /** The board is paused because a window does not keep up, and the user is asked what to do: why it was busy. Null: no question. */
+  private overload: readonly OverloadCause[] | null = null;
+  /** The user has said "continue": not asked again on this board (R1). */
+  private overloadAccepted = false;
 
   constructor(
     readonly board: Board,
     env: DriverEnv,
     private readonly broadcast: (event: EmuEvent) => void,
     private readonly sources: SourceProvider | null = null,
+    private readonly windows: WindowWatch | null = null,
   ) {
     this.driver = new BoardDriver(
       board,
@@ -71,7 +88,12 @@ export class BoardController {
     switch (c.type) {
       case 'ping':
       case 'published':
-        break; // answered by the connection of the window (BoardHost)
+      case 'windowVisible':
+      case 'askWhenBusy':
+        break; // for the connection of the window (BoardHost)
+      case 'overloadAnswer':
+        this.answerOverload(c.answer);
+        break;
       case 'run':
         this.run();
         break;
@@ -204,6 +226,29 @@ export class BoardController {
     this.publish();
   }
 
+  /**
+   * A window does not keep up: stop the loop between two batches and ask the user. The chips are not halted and a GDB session hears nothing (R5); the
+   * result of the emulation stays the same.
+   */
+  private checkWindows(): void {
+    if (this.windows === null || !this.windows.overloaded() || this.overloadAccepted) return;
+    this.overload = this.busy.causes(this.board);
+    this.driver.pause();
+  }
+
+  private answerOverload(answer: OverloadAnswer): void {
+    if (this.overload === null) return; // answered in another window already
+    if (answer === 'pause') {
+      // from now on it is a pause like any other: the chips stand between instructions and can be stepped
+      this.overload = null;
+      this.pause();
+      return;
+    }
+    this.overloadAccepted = true;
+    if (answer === 'lessOutput') this.windows?.lessOutput();
+    this.run();
+  }
+
   step(chipId: string): void {
     this.driver.pause();
     this.board.step(chipId);
@@ -330,6 +375,10 @@ export class BoardController {
   // -------------------------------------------------------------- state
 
   private onDriverState(s: DriverState): void {
+    if (s.running && !this.lastRunning) {
+      this.overload = null; // whoever has started it (GDB, another window)
+      this.windows?.restart();
+    }
     if (this.lastRunning && !s.running) this.publish();
     else this.broadcast(this.boardState(s));
     this.lastRunning = s.running;
@@ -361,7 +410,9 @@ export class BoardController {
   };
 
   private onSlice(nowMs: number): void {
-    if (nowMs - this.lastPublish >= PUBLISH_PERIOD_MS) this.publish();
+    if (nowMs - this.lastPublish < PUBLISH_PERIOD_MS) return;
+    this.publish();
+    if (this.driver.state.running) this.checkWindows();
   }
 
   /** Publish the state of the board and the chips, console output and warnings (all of them confirmed by the board). */
@@ -377,6 +428,7 @@ export class BoardController {
       m.times.push([o.timeNs, o.bytes.length]);
       m.size += o.bytes.length;
     }
+    const output = new Map<string, { lines: number; chars: number }>();
     for (const [chipId, m] of merged) {
       const bytes = new Uint8Array(m.size);
       let k = 0;
@@ -384,11 +436,12 @@ export class BoardController {
         bytes.set(p, k);
         k += p.length;
       }
+      output.set(chipId, { lines: bytes.reduce((n, b) => n + (b === 10 ? 1 : 0), 0), chars: m.size });
       this.broadcast({ type: 'console', chipId, timeNs: m.timeNs, bytes, parts: m.times });
     }
     for (const chip of this.board.chips) this.broadcast(this.chipState(chip.config.chipId!));
     this.publishPins();
-    this.publishWarnings();
+    this.busy.add(this.lastPublish, this.board.confirmedTimeNs, this.publishWarnings(), output);
   }
 
   /** Pins and components at the confirmed time (the UI shows pin levels, LEDs, buttons). */
@@ -405,12 +458,15 @@ export class BoardController {
     this.broadcast(this.chipState(chipId));
   }
 
-  private publishWarnings(): void {
+  /** Returns the length of the list. */
+  private publishWarnings(): number {
     const list = this.warningList();
     const signature = list.map((w) => `${w.chipId}|${w.id}|${w.pc}|${w.count}`).join(';');
-    if (signature === this.lastWarnSignature) return;
-    this.lastWarnSignature = signature;
-    this.broadcast({ type: 'warnings', warnings: list });
+    if (signature !== this.lastWarnSignature) {
+      this.lastWarnSignature = signature;
+      this.broadcast({ type: 'warnings', warnings: list });
+    }
+    return list.length;
   }
 
   private warningList(): WarningInfo[] {
@@ -461,6 +517,7 @@ export class BoardController {
       stopAll: this.board.stopAllSessions,
       drawn: this.board.drawnLines(),
       timeline: this.board.timeline(),
+      ...(this.overload !== null ? { overload: this.overload } : {}),
     };
   }
 

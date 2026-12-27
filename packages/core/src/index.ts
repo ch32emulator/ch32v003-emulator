@@ -18,6 +18,8 @@ export type {
   EmuCommand,
   EmuEvent,
   EmuMessage,
+  OverloadAnswer,
+  OverloadCause,
   SpeedMode,
 } from './protocol';
 export * from './assumptions';

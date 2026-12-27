@@ -23,6 +23,13 @@ export type EmuCommand =
   | { readonly type: 'ping'; readonly seq: number }
   /** The window has worked through the `publication` with this number and updated itself: the next one may come (F13, M32). */
   | { readonly type: 'published'; readonly seq: number }
+  // --- a board that is too busy for the window (F13, M33)
+  /** The user can see the window (it is not minimized, its tab is not in the background): a hidden one is slowed down on purpose, it is not measured. */
+  | { readonly type: 'windowVisible'; readonly visible: boolean }
+  /** The setting "ask when the board is too busy"; off: the board is never paused because of a window. */
+  | { readonly type: 'askWhenBusy'; readonly enabled: boolean }
+  /** The answer to the question of `BoardStateEvent.overload`: go on, go on with less console output, or stay paused. */
+  | { readonly type: 'overloadAnswer'; readonly answer: OverloadAnswer }
   // --- board (no chipId): run control (ZADANI.md §6.6)
   | { readonly type: 'run' }
   | { readonly type: 'pause' }
@@ -116,6 +123,17 @@ export interface HoldInfo {
   readonly owner: 'ui' | 'gdb';
 }
 
+export type OverloadAnswer = 'continue' | 'lessOutput' | 'pause';
+
+/** What kept the board busy in the last second of real time before it was paused (F13, M33); all numbers are per second. */
+export type OverloadCause =
+  /** Console output of a chip. */
+  | { readonly kind: 'console'; readonly chipId: ChipId; readonly lines: number; readonly chars: number }
+  /** Changes a component made on its nets; `component` is its type. */
+  | { readonly kind: 'component'; readonly id: string; readonly component: string; readonly changes: number }
+  /** New entries in the list of warnings. */
+  | { readonly kind: 'warnings'; readonly count: number };
+
 export interface BoardStateEvent {
   readonly type: 'boardState';
   readonly running: boolean;
@@ -127,6 +145,11 @@ export interface BoardStateEvent {
   readonly ratio: number;
   /** Why the board stopped on its own (`halted`, `held`, `timeRange`), or null. */
   readonly stopped: string | null;
+  /**
+   * The emulator has paused the board, because a window does not keep up with it, and waits for `overloadAnswer`: the causes that stand out, the
+   * strongest first (none: nothing does). Absent: there is no question.
+   */
+  readonly overload?: readonly OverloadCause[];
   /** Chips that keep the board stopped; the UI shows who is waited for (ZADANI.md §10.2). */
   readonly holds: readonly HoldInfo[];
   /** Active profile (ZADANI.md §6.8) and board seed, always visible in the UI. */

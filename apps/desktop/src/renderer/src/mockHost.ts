@@ -172,7 +172,7 @@ export async function startMock(attach: (port: PortLike) => void, elf: string | 
   };
   const d = demo ? DEMOS[demo] : undefined;
   // the host replaces the board on `openBoard` (examples, lessons) like the utility process does
-  const host = new BoardHost(d ? loadBoardData(JSON.stringify(d.board), []) : defaultBoard(), browserEnv, new LayeredSources(new FetchSources()));
+  const host = new BoardHost(d ? loadBoardData(JSON.stringify(d.board), []) : defaultBoard(), browserEnv, new LayeredSources(new FetchSources()), { sameThread: true });
   const window = host.connect((e) => port.onmessage?.({ data: e }), 'in-page mock');
   const controller = host.controller;
   if (d) {

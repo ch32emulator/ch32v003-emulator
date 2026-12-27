@@ -7,6 +7,7 @@ import type { DriverEnv } from './boardDriver';
 import { loadBoardData, loadBoardPayload, payloadToSave } from './boardData';
 import type { BoardToSave, LoadedBoard } from './boardData';
 import { BoardController } from './controller';
+import type { WindowWatch } from './controller';
 import type { LayeredSources } from './layeredSources';
 import { WindowFeed } from './windowFeed';
 
@@ -38,6 +39,8 @@ export interface BoardHostOptions {
   readonly saveBoardFile?: (path: string, board: BoardToSave) => string[];
   /** A new board has been installed (the utility process restarts the GDB servers here, a test wraps the board in its fake clock). */
   readonly onInstall?: (controller: BoardController, loaded: LoadedBoard) => void;
+  /** The window runs in the same thread as the board (the browser mock): it cannot be measured, the user is never asked. */
+  readonly sameThread?: boolean;
 }
 
 /** The host's end of the connection to one window. */
@@ -53,6 +56,18 @@ export class BoardHost {
   private readonly feeds = new Set<WindowFeed>();
   /** The board as it was opened: its data (for `setPart` and `saveBoard`). */
   private loaded: LoadedBoard;
+  /** The setting "ask when the board is too busy" (R3): the last one a window has sent. */
+  private askWhenBusy = true;
+  /** The user has chosen less console output for this board (R2). */
+  private lessOutput = false;
+  private readonly windows: WindowWatch = {
+    restart: () => {
+      for (const feed of this.feeds) feed.restart();
+    },
+    // every window is asked, so that each of them is measured all the time
+    overloaded: () => [...this.feeds].filter((feed) => feed.overloaded()).length > 0 && this.askWhenBusy && this.options.sameThread !== true,
+    lessOutput: () => this.setLessOutput(true),
+  };
 
   constructor(
     initial: LoadedBoard,
@@ -61,8 +76,13 @@ export class BoardHost {
     private readonly options: BoardHostOptions = {},
   ) {
     this.loaded = initial;
-    this.controller = new BoardController(initial.board, env, this.broadcast, sources);
+    this.controller = new BoardController(initial.board, env, this.broadcast, sources, this.windows);
     this.controller.setFirmware(initial.firmware, initial.files);
+  }
+
+  private setLessOutput(on: boolean): void {
+    this.lessOutput = on;
+    for (const feed of this.feeds) feed.setLessOutput(on);
   }
 
   /** Send an event to every window. */
@@ -72,11 +92,14 @@ export class BoardHost {
 
   /** Connect a window that gets its messages through `post`; it asks for the state of the board with `refresh`. `name` is what a ping is answered with. */
   connect(post: (event: EmuEvent) => void, name: string): BoardWindow {
-    const feed = new WindowFeed(post);
+    const feed = new WindowFeed(post, this.env.now);
+    feed.setLessOutput(this.lessOutput);
     this.feeds.add(feed);
     return {
       receive: (command) => {
         if (command.type === 'published') feed.confirm(command.seq);
+        else if (command.type === 'windowVisible') feed.setVisible(command.visible);
+        else if (command.type === 'askWhenBusy') this.askWhenBusy = command.enabled;
         else if (command.type === 'ping') feed.send({ type: 'pong', seq: command.seq, host: name });
         else this.handle(command, (event) => feed.send(event));
       },
@@ -162,7 +185,8 @@ export class BoardHost {
   install(loaded: LoadedBoard): void {
     this.loaded = loaded;
     this.controller.driver.dispose();
-    this.controller = new BoardController(loaded.board, this.env, this.broadcast, this.sources);
+    this.controller = new BoardController(loaded.board, this.env, this.broadcast, this.sources, this.windows);
+    this.setLessOutput(false);
     this.controller.setFirmware(loaded.firmware, loaded.files);
     this.broadcast({ type: 'boardReplaced', chipIds: loaded.board.chips.map((c) => c.config.chipId!) });
     for (const e of this.controller.snapshotEvents()) this.broadcast(e);

@@ -1,8 +1,9 @@
 // What one window gets, and when (faze/F13-ochrana-pred-zahlcenim.md, M32). States, warnings and console output go out in publications, and the next
 // publication only after the window has confirmed the last one: a window that does not keep up is redrawn less often, and nothing piles up in front
 // of it. Of a state only the newest one waits; console output waits in full up to a limit. Every window has a feed of its own, so a slow
-// one does not hold back the others. Runs in the utility process, in the Web Worker of the documentation and in tests: no Node, no DOM.
+// one does not hold back the others. It also measures how long the window takes to confirm (`overload.ts`, M33). Runs in the utility process, in the Web Worker of the documentation and in tests: no Node, no DOM.
 import type { EmuEvent } from '@ch32v003/core';
+import { ConfirmTimes, LESS_OUTPUT, LESS_OUTPUT_PERIOD_MS } from './overload';
 
 type ConsoleEvent = Extract<EmuEvent, { type: 'console' }>;
 
@@ -56,13 +57,51 @@ export class WindowFeed {
   /** The publication the window works on, or null: it is ready for the next one. */
   private unconfirmed: number | null = null;
   private scheduled = false;
+  private readonly times: ConfirmTimes;
+  private visible = true;
+  /** "Less console output": it goes out once in `LESS_OUTPUT_PERIOD_MS`, at most `LESS_OUTPUT` of it. */
+  private lessOutput = false;
+  private lastOutput = -Infinity;
+  /** The board runs, as the newest state says; the output of a board that stands does not wait. */
+  private running = false;
 
-  constructor(private readonly post: (event: EmuEvent) => void) {}
+  constructor(
+    private readonly post: (event: EmuEvent) => void,
+    /** Monotonic clock (ms, `DriverEnv.now`). */
+    private readonly now: () => number,
+  ) {
+    this.times = new ConfirmTimes(now());
+  }
+
+  /** Can the user see the window? A hidden one is slowed down by the browser and is not measured. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.restart();
+  }
+
+  /** Measure anew: the board starts. */
+  restart(): void {
+    this.times.restart(this.now());
+  }
+
+  /** Asked regularly while the board runs: has the window not kept up lately? */
+  overloaded(): boolean {
+    const late = this.times.overloaded(this.now());
+    return this.visible && late;
+  }
+
+  /** Leave out console output that nobody could read anyway (R2), or send all of it again. */
+  setLessOutput(on: boolean): void {
+    this.lessOutput = on;
+  }
 
   /** Send an event: a state or console output with the next publication, everything else (answers, a new board, errors) at once. */
   send(event: EmuEvent): void {
     switch (event.type) {
       case 'boardState':
+        this.running = event.running;
+        this.states.set(event.type, event);
+        break;
       case 'boardNets':
       case 'pins':
       case 'warnings':
@@ -83,6 +122,7 @@ export class WindowFeed {
           this.states.clear();
           this.output.clear();
           this.unconfirmed = null;
+          this.times.confirmed();
         }
         this.publish(); // an answer comes after the state it belongs to, when the window is ready for it
         this.post(event);
@@ -101,6 +141,7 @@ export class WindowFeed {
   confirm(seq: number): void {
     if (seq !== this.unconfirmed) return;
     this.unconfirmed = null;
+    this.times.confirmed();
     this.publish();
   }
 
@@ -109,18 +150,36 @@ export class WindowFeed {
     if (!o) this.output.set(event.chipId, (o = { events: [], size: 0 }));
     o.events.push(event);
     o.size += event.bytes.length;
-    if (o.size <= CONSOLE_BACKLOG) return;
-    const rest = dropOldest(merge(o.events), CONSOLE_KEPT);
+    if (o.size > (this.lessOutput ? 2 * LESS_OUTPUT : CONSOLE_BACKLOG)) this.keepNewest(o, this.lessOutput ? LESS_OUTPUT : CONSOLE_KEPT);
+  }
+
+  private keepNewest(o: { events: ConsoleEvent[]; size: number }, keep: number): void {
+    const rest = dropOldest(merge(o.events), keep);
     o.events = [rest];
     o.size = rest.bytes.length;
   }
 
-  private publish(): void {
-    if (this.unconfirmed !== null || (this.states.size === 0 && this.output.size === 0)) return;
-    const events = [...this.states.values(), ...[...this.output.values()].map((o) => merge(o.events))];
-    this.states.clear();
+  /** The console output that goes out now. */
+  private takeOutput(): ConsoleEvent[] {
+    if (this.output.size === 0) return [];
+    if (this.lessOutput) {
+      if (this.running && this.now() - this.lastOutput < LESS_OUTPUT_PERIOD_MS) return [];
+      this.lastOutput = this.now();
+      const share = Math.floor(LESS_OUTPUT / this.output.size); // the same for every chip: a loud one does not silence the others
+      for (const o of this.output.values()) if (o.size > share) this.keepNewest(o, share);
+    }
+    const events = [...this.output.values()].map((o) => merge(o.events));
     this.output.clear();
+    return events;
+  }
+
+  private publish(): void {
+    if (this.unconfirmed !== null) return;
+    const events = [...this.states.values(), ...this.takeOutput()];
+    if (events.length === 0) return;
+    this.states.clear();
     this.unconfirmed = ++this.seq;
+    this.times.published(this.now());
     this.post({ type: 'publication', seq: this.seq, events });
   }
 }
