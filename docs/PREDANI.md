@@ -2,9 +2,9 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M32: potvrzování publikací (2026-12-27, větev `f13-zahlceni`, bez tagu)
+## M32: potvrzování publikací (2026-12-27, tag `m32`, sloučeno do `main` jako verze 1.2.1)
 
-- **Stav:** hotovo v kódu, čeká na vyzkoušení (Q-046) a na slovo zadavatele k tagu `m32` a k začátku M33. Úplné testy před sloučením do `main` neběžely (`core`, `gdb` a `cli` ne: v `core` se změnily jen typy protokolu).
+- **Stav:** ruční ověření Q-046 zadavatel potvrdil 2026-12-27 na Ubuntu. Další je M33, začne na jeho slovo.
 - **Kde co je:** [UI.md](UI.md) „Architektura“, `src/utility/windowFeed.ts`, `BoardHost.connect`, `emuLink.ts`, testy `window-feed.test.ts`, měření `scripts/window-load.mjs`.
 - **Odchylka od fáze:** stav nové desky po `boardReplaced` na potvrzení nečeká, aby odpověď editoru (`boardReply`) přišla dál až po něm. Na jednu otevřenou desku tak smí být před oknem o publikaci víc.
 - **Pro M33:** doba od odeslání k potvrzení se dá měřit ve `WindowFeed` (`publish`, `confirm`), hodiny jen přes `DriverEnv`. Vykreslení konzole běží v okně až 100 ms po zprávě, do potvrzení se tedy promítne až u další publikace.

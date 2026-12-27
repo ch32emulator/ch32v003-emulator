@@ -1,6 +1,6 @@
 # Fáze F13: Ochrana před zahlcením (M32–M34)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-27 včetně R1 až R7** podle sloupce Rozhodnutí. Pracuje se na větvi `f13-zahlceni`; tag milníku a začátek dalšího jen na slovo zadavatele.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-27 včetně R1 až R7** podle sloupce Rozhodnutí. M32 je hotový (verze 1.2.1). Pracuje se na větvi `f13-zahlceni`; tag milníku a začátek dalšího jen na slovo zadavatele.
 
 **Cíl fáze:** žádná deska, ani nesmyslně nastavená, neudělá z emulátoru nepoužitelný program. Okno vždycky odpovídá, a když emulace okno přetěžuje, deska se sama pozastaví a uživatel se dozví proč a rozhodne, co dál.
 
@@ -52,7 +52,7 @@ Zadavatel 2026-12-26 připojil na PD3 generátor 1 kHz místo tlačítka (`lesso
 
 ## M32: Potvrzování
 
-> **Stav: hotovo v kódu 2026-12-27**, čeká na vyzkoušení zadavatelem (Q-046) a na jeho slovo k tagu. Měření: `docs/BENCHMARKS.md`, popis: `docs/UI.md` „Architektura“.
+> **Stav: hotovo, tag `m32`.** Zadavatel vyzkoušel 2026-12-27 (Q-046) a nechal sloučit do `main` jako verzi 1.2.1. Měření: `docs/BENCHMARKS.md`, popis: `docs/UI.md` „Architektura“.
 
 **Úkoly:**
 - **Protokol** (`core/src/protocol/index.ts`): publikace dostane pořadové číslo a okno ji potvrdí, až ji **zpracovalo a překreslilo** (po obnově Vue v další úloze; ne `requestAnimationFrame`, ten na skrytém okně stojí).
