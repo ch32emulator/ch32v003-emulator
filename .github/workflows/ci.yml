@@ -56,8 +56,12 @@ jobs:
       - run: pnpm --filter @ch32v003/core test --shard=${{ matrix.part }}
 
   smoke:
-    name: Electron smoke test (ubuntu, xvfb)
-    runs-on: ubuntu-latest
+    name: Electron smoke test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -66,7 +70,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y xvfb
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
       # the smoke test also opens the documentation shipped with the application (a lesson page with its live emulator in a Web Worker): build it first
       - run: pnpm --filter @ch32v003/docs build
-      - run: xvfb-run -a pnpm --filter @ch32v003/desktop smoke
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a pnpm --filter @ch32v003/desktop smoke
+      - if: runner.os == 'Windows'
+        run: pnpm --filter @ch32v003/desktop smoke

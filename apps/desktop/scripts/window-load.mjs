@@ -118,7 +118,7 @@ async function measure(name, out) {
     emulator.port2.start();
     window.port1.start();
     child.postMessage({ type: 'attach-port' }, [emulator.port1]);
-    win.webContents.postMessage('emu-port', null, [window.port2]);
+    win.webContents.postMessage('emu-port', 'new', [window.port2]);
     const command = (x) => emulator.port2.postMessage(x);
 
     await wait(2500);
