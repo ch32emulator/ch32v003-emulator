@@ -4,19 +4,19 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 
 ## M34: pojistka (2026-12-27, tag `m34`, verze 1.3.0)
 
-- **Stav:** ruční ověření Q-048 zadavatel potvrdil 2026-12-27 na Ubuntu v aplikaci i na webu, včetně bodů, které fáze neříká výslovně. Tím je F13 celá. Verzi 1.3.0 zadavatel nechal připravit týž den; zveřejnění konceptu vydání a nahrání `main` na GitHub jen na jeho slovo, až zkusí instalátor ve Windows.
+- **Stav:** ruční ověření Q-048 zadavatel potvrdil 2026-12-27 na Ubuntu v aplikaci i na webu, včetně bodů, které fáze neříká výslovně. Tím je F13 celá. Verze 1.3.0 je vydaná na GitHubu 2026-12-28 na slovo zadavatele.
 - **Kde co je:** [UI.md](UI.md) „Pojistka“. Hlavní proces `main/emulatorProcess.ts`, společné `shared/guard.ts`, web `workerPort.ts`. Testy `guard.test.ts` a `worker-guard.test.ts`, skutečné okno `main/smokeGuard.ts`.
 - **Co se vyzkoušelo předem (Linux, Electron 45):** `utilityProcess.kill()` ukončí i nekonečnou smyčku (13 ms, kód 0), zastavený proces ale ne, proto po 2 s následuje `SIGKILL`. Událost `unresponsive` za 16 s nepřišla ani po kliknutí. Každé okno má vlastní proces, editor tedy s hlavním oknem nespadne.
 - **Past, nové načtení okna:** `reload()` hned po `forcefullyCrashRenderer()` nic neudělá, musí se počkat na `render-process-gone`.
 - **Past, zpráva s portem:** nese i důvod (`PortReason`). Kdo ji posílá sám (`window-load.mjs`), musí poslat `'new'`.
 - **Past, nový údaj o desce:** co má přežít pád emulátoru, patří do `KeptBoard`; host ho pošle při `chipInfo`, uložení a změně rychlosti (`keepSoon`).
-- **Windows:** ručně nevyzkoušeno. CI tam `smoke` pouští nově, zamrzlé okno, editor i emulátor prošly (10 až 11 s).
+- **Windows:** instalátor 1.3.0 zadavatel vyzkoušel 2026-12-28 („funguje“). CI tam `smoke` pouští nově, zamrzlé okno, editor i emulátor prošly (10 až 11 s).
 - **Past, `smoke` ve Windows v CI:** obrazovka má jen 1024 × 768 a okno se jí přizpůsobí. Zkouška editoru proto dává *Fit* a místa počítá od čipu. Při pádu CI uloží snímek okna (`EMU_SMOKE_SHOT`, artefakt `smoke-Windows`).
 - **`core` se neměnilo.**
 
 ## M33: metriky a otázka (2026-12-27, tag `m33`, verze 1.3.0)
 
-- **Stav:** ruční ověření Q-047 zadavatel potvrdil 2026-12-27 na Ubuntu, ve Windows ručně nevyzkoušeno.
+- **Stav:** ruční ověření Q-047 zadavatel potvrdil 2026-12-27 na Ubuntu, ve Windows s instalátorem 1.3.0 2026-12-28.
 - **Kde co je:** [UI.md](UI.md) „Otázka při zahlcení“. Meze a metrika `src/utility/overload.ts`, rozhodnutí `controller.ts` (`checkWindows`, `answerOverload`), okna `boardHost.ts` (`WindowWatch`), dialog `BusyQuestion.vue`. Testy `overload*.test.ts` a `busy-question.test.ts`, zpomalené okno pro testy `slowWindow.ts`.
 - **Doplněno k fázi:** *Leave it paused* je běžné *Pause* (jinak by nešlo krokovat); jedna pozdní publikace otázku nevyvolá; *Continue with less console output* se už také neptá. Zadavatel k tomu v Q-047 neměl výhrady.
 - **Past, testy s hostitelem:** okno, které v testu nepotvrzuje publikace déle než 4 s falešného času, desku pozastaví. Kdo nechává desku běžet dlouho najednou, musí mezitím potvrzovat (`h.run` po kratších úsecích).
