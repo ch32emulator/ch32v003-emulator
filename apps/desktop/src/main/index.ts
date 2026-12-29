@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, shell } from 'electron';
 import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { EditorMode, SmokeResult } from '../shared/ipc';
 import { parseTheme } from '../shared/theme';
@@ -12,6 +12,8 @@ import { smokeEditor } from './smokeEditor';
 import { smokeGuard } from './smokeGuard';
 import { readSettings, writeSettings } from './settingsFile';
 import type { SettingsPlaces } from './settingsFile';
+import { smokePanels } from './smokePanels';
+import { fitPlace, placeOf, placePatch } from './windowPlaces';
 
 /**
  * `ch32v003-emulator --board <board.json>`: the installed application as a command for the task of VS Code. The work is done by the same script the
@@ -44,11 +46,17 @@ const emulator = new EmulatorProcess(() => mainWindow);
 
 let settings: Record<string, unknown> = {};
 
-const settingsPlaces = (): SettingsPlaces => ({
-  appDir: app.isPackaged ? path.dirname(process.execPath) : app.getAppPath(),
-  userData: app.getPath('userData'),
-  installed: app.isPackaged,
-});
+/** `EMU_SETTINGS_DIR`: the smoke tests keep their settings apart from those of the user. */
+const settingsPlaces = (): SettingsPlaces => {
+  const own = process.env['EMU_SETTINGS_DIR'];
+  if (own) return { appDir: own, userData: own, installed: false };
+  return { appDir: app.isPackaged ? path.dirname(process.execPath) : app.getAppPath(), userData: app.getPath('userData'), installed: app.isPackaged };
+};
+
+function saveSettings(patch: Readonly<Record<string, unknown>>): void {
+  settings = { ...settings, ...patch };
+  if (writeSettings(settingsPlaces(), settings).length === 0) console.error('settings could not be saved');
+}
 
 /** The theme the user chose (`theme` in the settings) for every window of the application (shared/theme.ts). */
 function applyTheme(): void {
@@ -72,6 +80,7 @@ function openPanelWindow(chipId: string): void {
   }
   const win = createWindow({ panelOf: chipId });
   panelWindows.set(chipId, win);
+  rememberPlace(win, chipId);
   // closing the window gives the panel back to the main window
   win.on('closed', () => {
     panelWindows.delete(chipId);
@@ -80,13 +89,34 @@ function openPanelWindow(chipId: string): void {
   win.webContents.on('did-finish-load', broadcastDetached);
 }
 
+/** Keep where the window of a chip is (M35): a moment after it was moved, so that a crash does not lose it, and when it closes. */
+function rememberPlace(win: BrowserWindow, chipId: string): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const save = (): void => {
+    clearTimeout(timer);
+    if (win.isDestroyed() || win.isMinimized()) return;
+    const patch = placePatch(settings, chipId, { ...win.getNormalBounds(), maximized: win.isMaximized() });
+    if (patch !== null) saveSettings(patch);
+  };
+  const later = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(save, 500);
+  };
+  win.on('move', later);
+  win.on('resize', later);
+  win.on('close', save);
+  win.on('closed', () => clearTimeout(timer));
+}
+
 /** The board editor (M29). */
 const editor = new EditorWindow((mode) => createWindow({ editor: mode }));
 
 function createWindow({ panelOf, editor: editorMode }: { readonly panelOf?: string; readonly editor?: EditorMode } = {}): BrowserWindow {
+  const place = panelOf ? placeOf(settings, panelOf) : null;
   const win = new BrowserWindow({
     width: panelOf ? 900 : editorMode ? 1280 : 1100,
     height: editorMode ? 800 : 720,
+    ...(place ? fitPlace(place, screen.getAllDisplays().map((d) => d.workArea), screen.getPrimaryDisplay().workArea) : {}),
     title: panelOf ? `chip ${panelOf} – CH32V003 emulator` : appTitle(),
     // Windows takes the icon from the program, Linux from the window (an AppImage has no menu entry to take it from)
     ...(process.platform === 'linux' && app.isPackaged ? { icon: path.join(process.resourcesPath, 'icon.png') } : {}),
@@ -98,6 +128,7 @@ function createWindow({ panelOf, editor: editorMode }: { readonly panelOf?: stri
       additionalArguments: [...(smoke ? ['--emu-smoke'] : []), ...(panelOf ? [`--emu-panel=${panelOf}`] : []), ...(editorMode ? [`--emu-editor=${editorMode}`] : [])],
     },
   });
+  if (place?.maximized) win.maximize();
   win.on('page-title-updated', (event) => event.preventDefault()); // the page has one title for every window
   if (!panelOf && !editorMode) {
     mainWindow = win;
@@ -199,9 +230,8 @@ void app.whenReady().then(() => {
   ipcMain.handle(SETTINGS_GET_CHANNEL, () => settings);
   ipcMain.on(SETTINGS_SET_CHANNEL, (_event, patch: unknown) => {
     if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return;
-    settings = { ...settings, ...(patch as Record<string, unknown>) };
+    saveSettings(patch as Record<string, unknown>);
     applyTheme();
-    if (writeSettings(settingsPlaces(), settings).length === 0) console.error('settings could not be saved');
   });
   ipcMain.on(DOCS_OPEN_CHANNEL, (_event, page: unknown) => openDocs(page));
   ipcMain.handle(BOARD_SAVE_DIALOG_CHANNEL, async (event, title: unknown, file: unknown) => {
@@ -225,6 +255,15 @@ void app.whenReady().then(() => {
       // the last check is the caller's: the application ends although its window does not answer
       void main.webContents.executeJavaScript('for (;;);').catch(() => undefined);
       setTimeout(() => app.quit(), 200);
+    });
+  }
+  const panelsSmoke = process.env['EMU_SMOKE_PANELS'];
+  if (panelsSmoke) {
+    // smoke test of the panels of a chip and of its own window (M35)
+    void smokePanels(main, panelsSmoke, (chipId) => panelWindows.get(chipId) ?? null).then((r) => {
+      console.log(`SMOKE PANELS ${r.ok ? 'OK' : 'FAIL'}: ${r.detail}`);
+      process.exitCode = r.ok ? 0 : 1;
+      app.quit();
     });
   }
   const editorSmoke = process.env['EMU_SMOKE_EDITOR'];

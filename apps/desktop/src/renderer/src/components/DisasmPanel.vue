@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 import { computed, nextTick, ref, watch } from 'vue';
@@ -88,16 +89,18 @@ const open = usePanelOpen('disasm');
   <section class="dis card" data-tour="disasm">
     <PanelToggle id="disasm" label="the disassembly" />
     <div class="head">
-      <strong>Disassembly</strong> <span class="muted">click the margin to toggle a breakpoint</span>
+      <strong>Disassembly</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">click the margin to toggle a breakpoint</span>
       <button type="button" class="secondary" data-testid="disasm-current" :disabled="!hasCurrent" title="Scroll to the current instruction (the pc)" @click="scrollToCurrent">Current line</button>
     </div>
     <div v-show="open" ref="codeEl" class="code mono" data-testid="disasm">
-      <div v-for="l in lines" :key="l.addr" class="line" :class="{ current: l.addr === pc }">
-        <span class="bp" :class="{ on: bps.has(l.addr) }" :data-bp="hex(l.addr)" @click="toggle(l.addr)">{{ bps.has(l.addr) ? '●' : '' }}</span>
-        <span class="addr">{{ hex(l.addr) }}</span>
-        <span class="raw muted">{{ hex(l.raw, l.len * 2) }}</span>
-        <span class="text">{{ l.text }}</span>
-        <span v-if="symbolize(l.addr) && symbolize(l.addr)!.indexOf('+') < 0" class="muted label">&lt;{{ symbolize(l.addr) }}&gt;</span>
+      <div class="lines">
+        <div v-for="l in lines" :key="l.addr" class="line" :class="{ current: l.addr === pc }">
+          <span class="bp" :class="{ on: bps.has(l.addr) }" :data-bp="hex(l.addr)" @click="toggle(l.addr)">{{ bps.has(l.addr) ? '●' : '' }}</span>
+          <span class="addr">{{ hex(l.addr) }}</span>
+          <span class="raw muted">{{ hex(l.raw, l.len * 2) }}</span>
+          <span class="text">{{ l.text }}</span>
+          <span v-if="symbolize(l.addr) && symbolize(l.addr)!.indexOf('+') < 0" class="muted label">&lt;{{ symbolize(l.addr) }}&gt;</span>
+        </div>
       </div>
       <div v-if="lines.length === 0" class="muted pad">The chip is running (or no code was read yet).</div>
     </div>
@@ -106,10 +109,13 @@ const open = usePanelOpen('disasm');
 
 <style scoped>
 .head { padding: 6px 10px; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center; }
+.head button { flex: none; }
 .code { padding: 4px 0; max-height: 360px; overflow: auto; }
+/* as wide as the longest line, so that the colour of the current line reaches to its end when the box is scrolled */
+.lines { width: max-content; min-width: 100%; }
 .line { display: flex; gap: 10px; padding: 0 8px; white-space: pre; }
 .line.current { background: var(--current); }
-.bp { width: 14px; color: var(--bad); cursor: pointer; text-align: center; user-select: none; }
+.bp { flex: none; width: 14px; color: var(--bad); cursor: pointer; text-align: center; user-select: none; }
 .bp:hover { background: var(--border); }
 .addr { color: var(--accent); }
 .raw { min-width: 72px; }

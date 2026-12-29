@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 // Console of a chip. A firmware that prints a lot (examples/input_capture: two lines per period of the PWM) must not slow the whole UI down: the cost of
@@ -80,7 +81,7 @@ const open = usePanelOpen('console');
   <section class="console card" data-tour="console">
     <PanelToggle id="console" label="the console" />
     <div class="head row">
-      <strong>Console</strong>
+      <span><strong>Console</strong> <ChipBadge :chip-id="chipId" /></span>
       <span v-if="hidden" class="muted small" data-testid="console-trimmed" title="Only the last lines are shown (a long output slows the UI down)">older output hidden</span>
       <label class="muted small"><input v-model="showAll" type="checkbox" data-testid="console-all" /> show all</label>
       <button type="button" class="secondary" @click="chips.clearConsole(chipId)">Clear</button>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 // Panel of the peripherals (ZADANI.md §12, M11): the registers of the selected peripheral decoded into fields. The registers are read with
@@ -104,6 +105,7 @@ const open = usePanelOpen('peripherals');
     <PanelToggle id="peripherals" label="the peripherals" />
     <div class="head row">
       <strong>Peripherals</strong>
+      <ChipBadge :chip-id="chipId" />
       <select v-model="selected" data-testid="periph-select">
         <option v-for="p in maps" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
@@ -131,7 +133,7 @@ const open = usePanelOpen('peripherals');
 
 <style scoped>
 .periph { display: flex; flex-direction: column; gap: 6px; }
-.head { gap: 8px; flex-wrap: wrap; align-items: center; }
+.head { padding: 6px 10px; border-bottom: 1px solid var(--border); gap: 8px; flex-wrap: wrap; align-items: center; }
 .regs { border-collapse: collapse; width: 100%; font-size: 12px; }
 .regs td { padding: 1px 6px; vertical-align: top; }
 .regs tr.changed .v { color: var(--accent, #d9822b); font-weight: 600; }

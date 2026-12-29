@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
@@ -22,7 +23,7 @@ const open = usePanelOpen('pins');
 <template>
   <section class="pins card" data-tour="pins">
     <PanelToggle id="pins" label="the pins" />
-    <div class="head"><strong>Pins</strong> <span class="muted">(an input can be forced from here)</span></div>
+    <div class="head"><strong>Pins</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">(an input can be forced from here)</span></div>
     <table v-show="open" class="mono" data-testid="pins">
       <thead>
         <tr><th>pin</th><th :title="partText.pinHeadTitle">{{ partText.pinHead }}</th><th>mode</th><th>level</th><th>net</th><th>force</th></tr>

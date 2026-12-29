@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### New
+
+- The window of a chip (**detach**) remembers its size, its position, whether it was maximised, and its own folded panels. On Linux with Wayland the system chooses the position.
+- On a board of several chips every panel of a chip says which chip it belongs to, not only **Source**.
+
+### Fixed
+
+- **Source**: all lines have the same height, and a breakpoint can be set on every line with code. The margin used to vanish on long lines. **Disassembly** had the same fault in a narrow window.
+- Two windows of the application no longer overwrite each other's settings.
+
 ## 1.3.0 (2026-12-27)
 
 **The emulator says when it cannot keep up, and gets up again when a part of it stops answering.**

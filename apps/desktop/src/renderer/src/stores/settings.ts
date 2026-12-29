@@ -14,7 +14,7 @@ export interface LessonProgress {
  * browser (the mock) they live in `localStorage`. Every panel is open until the user folds it.
  */
 export const useSettingsStore = defineStore('settings', () => {
-  /** Ids of the folded panels. */
+  /** Ids of the folded panels of this window. */
   const folded = ref<readonly string[]>([]);
   /** Progress in the lessons (M17): per lesson id the step the user has reached (0-based) and whether the lesson was finished. */
   const lessonProgress = ref<Readonly<Record<string, LessonProgress>>>({});
@@ -30,8 +30,12 @@ export const useSettingsStore = defineStore('settings', () => {
   /** Pause a board that is too busy for the window and ask (M33, R3). */
   const askWhenBusy = ref(true);
   const loaded = ref(false);
+  /** Where the folded panels of this window are kept. */
+  let foldedKey = 'foldedPanels';
 
-  async function load(): Promise<void> {
+  /** `chipId`: this is the window of that chip (M35). It keeps its own folded panels, the first time those of the main window. */
+  async function load(chipId: string | null = null): Promise<void> {
+    if (chipId !== null) foldedKey = `foldedPanels@${chipId}`;
     let data: Record<string, unknown> = {};
     try {
       const host = window.emuHost?.settings;
@@ -40,8 +44,9 @@ export const useSettingsStore = defineStore('settings', () => {
     } catch {
       /* no stored settings: the defaults */
     }
-    const f = data['foldedPanels'];
+    const f = data[foldedKey] ?? data['foldedPanels'];
     if (Array.isArray(f)) folded.value = f.filter((x): x is string => typeof x === 'string');
+    if (chipId !== null && data[foldedKey] === undefined) save({ [foldedKey]: [...folded.value] });
     const lp = data['lessonProgress'];
     if (typeof lp === 'object' && lp !== null && !Array.isArray(lp)) {
       const out: Record<string, LessonProgress> = {};
@@ -58,12 +63,12 @@ export const useSettingsStore = defineStore('settings', () => {
     loaded.value = true;
   }
 
-  function persist(): void {
-    const patch = { foldedPanels: [...folded.value], lessonProgress: { ...lessonProgress.value }, guideHighlight: guideHighlight.value, theme: theme.value, showUnmeasured: showUnmeasured.value, askWhenBusy: askWhenBusy.value };
+  /** Saves only what this window has changed: what another window saved in the meantime stays. */
+  function save(patch: Readonly<Record<string, unknown>>): void {
     try {
       const host = window.emuHost?.settings;
       if (host) host.set(patch);
-      else localStorage.setItem(LOCAL_KEY, JSON.stringify(patch));
+      else localStorage.setItem(LOCAL_KEY, JSON.stringify({ ...(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '{}') as object), ...patch }));
     } catch {
       /* the setting is kept for this session only */
     }
@@ -74,7 +79,7 @@ export const useSettingsStore = defineStore('settings', () => {
   function setOpen(id: string, open: boolean): void {
     const rest = folded.value.filter((x) => x !== id);
     folded.value = open ? rest : [...rest, id];
-    persist();
+    save({ [foldedKey]: [...folded.value] });
   }
 
   /** Remember how far the user is in a lesson (`id` null with `reset`: forget all lessons). */
@@ -83,32 +88,32 @@ export const useSettingsStore = defineStore('settings', () => {
     if (progress === null) delete next[id];
     else next[id] = progress;
     lessonProgress.value = next;
-    persist();
+    save({ lessonProgress: { ...next } });
   }
 
   function resetLessons(): void {
     lessonProgress.value = {};
-    persist();
+    save({ lessonProgress: {} });
   }
 
   function setGuideHighlight(on: boolean): void {
     guideHighlight.value = on;
-    persist();
+    save({ guideHighlight: on });
   }
 
   function setTheme(t: Theme): void {
     theme.value = t;
-    persist();
+    save({ theme: t });
   }
 
   function setShowUnmeasured(on: boolean): void {
     showUnmeasured.value = on;
-    persist();
+    save({ showUnmeasured: on });
   }
 
   function setAskWhenBusy(on: boolean): void {
     askWhenBusy.value = on;
-    persist();
+    save({ askWhenBusy: on });
   }
 
   return { theme, setTheme, showUnmeasured, setShowUnmeasured, askWhenBusy, setAskWhenBusy, folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };

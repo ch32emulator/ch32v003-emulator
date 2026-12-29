@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 import { computed, ref, watch } from 'vue';
@@ -74,6 +75,7 @@ const open = usePanelOpen('memory');
     <PanelToggle id="memory" label="the memory" />
     <div class="head row">
       <strong>Memory</strong>
+      <ChipBadge :chip-id="chipId" />
       <input v-model="target" type="text" class="mono" size="14" placeholder="0x… or symbol" data-testid="mem-addr" @keydown.enter="load" />
       <button type="button" class="secondary" @click="load">Go</button>
       <button type="button" class="secondary" @click="jump(hexAddr(chip.memory.sram.base))">SRAM</button>

@@ -45,13 +45,19 @@ The **Board** panel shows the chips as blocks with their [part and package](/ref
 
 The badge next to the firmware name says which [timing table](/guides/calibration) the chip counts with: the built-in one, your own, or one that is marked as not valid; its tooltip gives the origin and the fingerprint.
 
+## The panels of a chip {#chip-window}
+
+**Console**, **Source**, **Disassembly**, **Registers**, **Pins**, **Peripherals** and **Memory** belong to the chip selected in the Board panel. On a board of several chips each of them says which one it is (*chip A*). **Board**, **Logic analyzer** and **Warnings** belong to the whole board.
+
+In the application, **detach** opens the panels of the chip in a window of their own, so that you can watch two chips side by side. Close the window to bring them back. The window opens the next time as you left it: its size, its position and its folded panels, separately for every name of a chip. On Linux with Wayland the system chooses the position.
+
 ## Console {#console}
 
 What the firmware prints with `printf` through the debug mailbox. The console shows the output of the board time the board stands at: after a step back it hides the output that has not happened yet. The input line sends text to the firmware (it reads it with `handle_debug_input`). Only the last lines are shown while the output is long (*show all* lifts that). `… 950 lines skipped …` stands in the place of output that was too much for the window ([a board that is too busy](#too-busy)).
 
 ## Source {#source}
 
-The source file of the current line, from the DWARF line table of the firmware (build with `-g`). Click in the margin of a line to set a breakpoint on all the instructions of the line; a dot in the margin marks the lines that have code. On a board of several chips the panel says whose source it is (*chip A*): one file can be built differently for each chip, and a line that has no code in the chip shown says so.
+The source file of the current line, from the DWARF line table of the firmware (build with `-g`). Click in the margin of a line to set a breakpoint on all the instructions of the line; a dot in the margin marks the lines that have code. On a board of several chips one file can be built differently for each chip, and a line that has no code in the chip shown says so.
 
 The lessons and the examples bring their sources and the sources of the ch32fun library, so the panel shows them on any computer. For your own firmware, if a file is not where the build machine had it, map the directory: the panel asks for it (in the application; a web page cannot read the files of your computer). Code of the compiler's own library (for example the division routine) has no source here: the Disassembly panel shows it.
 

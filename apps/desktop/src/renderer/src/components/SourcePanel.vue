@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 import { computed, nextTick, ref, watch } from 'vue';
@@ -33,7 +34,7 @@ const mapFrom = ref('');
 const mapTo = ref('');
 /** The notice is a hint (a line moved), or a warning (nothing happened). */
 const noticeWarn = ref(false);
-/** A board of several chips: the panel says whose source it is (the same file can be built differently for each chip). */
+/** A board of several chips: the same file can be built differently for each chip. */
 const multiChip = computed(() => chips.views.length > 1);
 /** Only the application can read files of this computer: the plain page (documentation, browser) cannot map a directory. */
 const canMap = inApplication();
@@ -141,7 +142,7 @@ const open = usePanelOpen('source');
     <PanelToggle id="source" label="the source" />
     <div class="head row">
       <strong>Source</strong>
-      <span v-if="multiChip" class="badge" data-testid="source-chip" :title="T.chipTitle">{{ T.chip(chipId) }}</span>
+      <ChipBadge :chip-id="chipId" />
       <select v-model="file" data-testid="source-file" :disabled="files.length === 0" title="Files of the firmware that have code (DWARF .debug_line)">
         <option v-for="f in files" :key="f" :value="f">{{ short(f) }}</option>
       </select>
@@ -168,10 +169,12 @@ const open = usePanelOpen('source');
       </div>
     </div>
     <div v-else-if="text !== null" v-show="open" ref="codeEl" class="code mono" data-testid="source">
-      <div v-for="(l, i) in lines" :key="i" class="line" :class="{ current: here !== null && here.file === file && here.line === i + 1 }">
-        <span class="bp" :class="{ on: marks.set.has(i + 1), code: marks.code.has(i + 1) }" :data-line="i + 1" data-tour="source-gutter" :data-tour-id="i + 1" @click="toggle(i + 1)">{{ marks.set.has(i + 1) ? '●' : marks.code.has(i + 1) ? '·' : '' }}</span>
-        <span class="no muted">{{ i + 1 }}</span>
-        <span class="txt">{{ l }}</span>
+      <div class="lines">
+        <div v-for="(l, i) in lines" :key="i" class="line" :class="{ current: here !== null && here.file === file && here.line === i + 1 }">
+          <span class="bp" :class="{ on: marks.set.has(i + 1), 'has-code': marks.code.has(i + 1) }" :data-line="i + 1" data-tour="source-gutter" :data-tour-id="i + 1" @click="toggle(i + 1)">{{ marks.set.has(i + 1) ? '●' : marks.code.has(i + 1) ? '·' : '' }}</span>
+          <span class="no muted">{{ i + 1 }}</span>
+          <span class="txt">{{ l }}</span>
+        </div>
       </div>
     </div>
     <div v-else v-show="open" class="pad muted">Loading…</div>
@@ -187,12 +190,14 @@ const open = usePanelOpen('source');
 .head { padding: 6px 10px; border-bottom: 1px solid var(--border); gap: 8px; align-items: center; }
 .grow { flex: 1; }
 .code { padding: 4px 0; max-height: 360px; overflow: auto; }
+/* as wide as the longest line, so that the colour of the current line reaches to its end when the box is scrolled */
+.lines { width: max-content; min-width: 100%; }
 .line { display: flex; gap: 8px; padding: 0 8px; white-space: pre; }
 .line.current { background: var(--current); }
-.bp { width: 14px; color: var(--bad); cursor: pointer; text-align: center; user-select: none; }
-.bp.code:not(.on) { color: var(--muted); }
+.bp { flex: none; width: 14px; color: var(--bad); cursor: pointer; text-align: center; user-select: none; }
+.bp.has-code:not(.on) { color: var(--muted); }
 .bp:hover { background: var(--border); }
-.no { min-width: 34px; text-align: right; }
+.no { flex: none; width: 5ch; text-align: right; }
 .pad { padding: 8px 12px; }
 .notice { padding: 4px 10px; border-bottom: 1px solid var(--border); color: var(--muted); }
 .notice.warn { color: var(--warn); font-weight: 600; }

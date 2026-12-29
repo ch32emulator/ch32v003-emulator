@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
 import { usePanelOpen } from '../lib/panel';
 import { computed } from 'vue';
@@ -27,7 +28,7 @@ const open = usePanelOpen('registers');
 <template>
   <section class="regs card" data-tour="registers">
     <PanelToggle id="registers" label="the registers" />
-    <div class="head"><strong>{{ T.title }}</strong> <span class="muted">{{ T.hint }}</span></div>
+    <div class="head"><strong>{{ T.title }}</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">{{ T.hint }}</span></div>
     <div v-show="open" class="grid mono" data-testid="registers">
       <div v-for="(groups, c) in columns" :key="c">
         <div v-for="g in groups" :key="g.id" class="group" :data-group="g.id">

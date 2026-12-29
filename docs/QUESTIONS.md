@@ -15,6 +15,19 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-049: Vyzkoušení panelů a oken čipů (M35)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Ve skutečném okně to na Linuxu prošlo automaticky (`smoke`): pod X11 včetně polohy, pod Waylandem velikost, maximalizace a sbalené panely. Ve Windows to nikdo nezkoušel.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`, `NO_SANDBOX=1 pnpm dev`, potom *Open board…* a `docs/boards/spi-master-slave.json`.
+- **Postup:**
+  1. **Source:** čip `master`, soubor `spi_master_slave.c`. Řádky jsou stejně vysoké, na řádku 24 jde dát breakpoint, i v zúženém okně. Po *Run* na něm čip zastaví.
+  2. **Štítek:** všech sedm panelů čipu má v záhlaví *chip master*, po kliknutí na `slave` *chip slave*. U desky s jedním čipem štítek není.
+  3. **Okno čipu:** *detach*, změnit velikost, něco sbalit, zavřít a znovu *detach*. Okno je stejně velké a stejně sbalené, hlavní okno se nezměnilo. Totéž po zavření a novém spuštění aplikace. Zkusit i maximalizované okno.
+  4. **Windows:** body 1 až 3 a navíc okno musí být na stejném místě. Pokud máš dva monitory: okno nechat na druhém, monitor odpojit a dát *detach*, okno se otevře na hlavním. Když mají monitory různé měřítko, podívat se, jestli okno při každém otevření neroste nebo se nezmenšuje.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m35`.
+- **Blokuje:** tag `m35`.
+
 ### Q-048: Vyzkoušení pojistky (M34)
 - **Stav:** zodpovězená: (a), ručně ověřeno zadavatelem 2026-12-27 na Ubuntu v aplikaci i na webu; čtyři body k potvrzení potvrdil. Instalátor 1.3.0 ve Windows zadavatel vyzkoušel 2026-12-28 („funguje“)
 - **Kontext:** Ve skutečném okně na Ubuntu to prošlo automaticky (`smoke`, [BENCHMARKS.md](BENCHMARKS.md) „M34“) a na sestaveném webu také. Ve Windows to nikdo nezkoušel; CI tam `smoke` pustí po nahrání větve na GitHub (na slovo zadavatele).

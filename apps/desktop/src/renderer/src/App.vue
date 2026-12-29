@@ -63,7 +63,7 @@ function onKey(e: KeyboardEvent): void {
 }
 
 onMounted(() => {
-  void settings.load();
+  void settings.load(panelOf);
   if (!panelOf && !editorMode) guide.init(viteAssets);
   window.addEventListener('keydown', onKey);
   const q = new URLSearchParams(window.location.search);
