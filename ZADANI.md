@@ -165,7 +165,7 @@ Při rozporu mezi manuálem WCH a chováním ch32fun má přednost to, **co firm
 ├─ CLAUDE.md
 ├─ ZADANI.md
 ├─ ZMENY.md
-├─ faze/           # F1–F13: postup po fázích (pořadí v §14)
+├─ faze/           # F1–F14: postup po fázích (pořadí v §14)
 ├─ packages/
 │  ├─ core/        # čistý TS emulátor + simulace desky – ŽÁDNÉ závislosti na Node.js, Electronu ani DOM
 │  └─ gdb/         # GDB Remote Serial Protocol nad debug API (Node `net`), jeden server na čip
@@ -1077,6 +1077,7 @@ Design střídmý a funkční; tmavé i světlé téma.
 | F11 Zveřejnění | `faze/F11-zverejneni.md` | M25 GitHub, licence, CI · M26 Web s emulátorem · M27 Balení aplikace (schváleno 2026-12-23) |
 | F12 Editor desky | `faze/F12-editor-desky.md` | M28 Napájení, rezistor, katalog součástek · M29 Okno editoru · M30 Výběr, schránka, kroky zpět · M31 Kontrola zapojení a návod (hotovo 2026-12-27) |
 | F13 Ochrana před zahlcením | `faze/F13-ochrana-pred-zahlcenim.md` | M32 Potvrzování (hotovo 2026-12-27) · M33 Metriky a otázka (hotovo 2026-12-27) · M34 Pojistka a ověření (hotovo 2026-12-27) (schváleno 2026-12-27 včetně R1 až R7) |
+| F14 Schéma v panelu Board a editor na webu | `faze/F14-schema-a-web.md` | M35 Source, Disassembly a okna čipů · M36 Živé schéma v panelu Board · M37 Emulátor a editor na webu (návrh 2026-12-29, R1 až R5 schválené, znění čeká na schválení) |
 | — | — | **Po F10 (směr, 1.1):** RS-485, WS2812 (adresovatelné LED) a další součástky, most emulovaného UARTu do počítače (TCP / virtuální sériový port), modely dalších externích čipů, editace desky v UI, import z KiCadu, DiffTest, součástky ve WebAssembly, čipy V4. **Před zahájením předlož zadavateli návrh pořadí a rozsahu.** |
 
 **Pořadí práce (rozhodnutí zadavatele 2026-12-06):** F7 (M16) čeká na hardware zadavatele. Do té doby se dělají **F8 → F9 → F10** v pořadí milníků M17 → M24. Tagy proto nejsou souvislé (`m17` vznikne dřív než `m16`). **Aktuální milník** = první milník v pořadí M0 … M15, M17 … M24 bez tagu; M16 se zařadí, jakmile zadavatel dodá protokoly měření (rozpracovaný milník se nejdřív dokončí). Ruční ověření zadavatelem blokuje tag jako dosud (§0 bod 6).

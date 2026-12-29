@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Návrh fáze F14: schéma v panelu Board a editor na webu (2026-12-29, verze zadání zůstává 3.0)
+
+Podnět uživatelů: prázdné místo v okně, nejasné, co patří čipu a co desce, a editor desky na webu. Zadavatel po rozboru odmítl dokování, MDI i profily rozložení (okna umí skládat operační systém) a zvolil doladění: opravu panelu Source, zapamatování odpojených oken, živé needitovatelné schéma v panelu Board a editor na webu. Přibyl návrh fáze F14 (`faze/F14-schema-a-web.md`, §14); R1 až R5 jsou schválené, znění čeká na schválení.
+
 ## Fáze F13: ochrana před zahlcením (2026-12-27, verze zadání zůstává 3.0)
 
 Deska s generátorem 1 kHz zadusila okno aplikace. Zadavatel nechce desky předem zakazovat, ale měřit za běhu, desku pozastavit a zeptat se. Přibyla fáze F13 (`faze/F13-ochrana-pred-zahlcenim.md`, §14), schválená 2026-12-27 včetně R1 až R7. V §4 přibylo potvrzování dávek (M32).
