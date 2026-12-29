@@ -33,7 +33,7 @@
     {
       "id": "press",
       "title": "Press the button",
-      "text": "Press the **press** button in the Board panel and keep it down (or tick *hold*). PD3 falls to 0, the interrupt fires, and the firmware prints the count.",
+      "text": "In the drawing in the **Board** panel press the button `sw1` and keep it down (or click *hold* under it). PD3 falls to 0, the interrupt fires, and the firmware prints the count.",
       "anchor": "component@sw1",
       "done": { "kind": "console", "chip": "chip0", "text": "button pressed 1 times" },
       "solution": [{ "do": "send", "command": { "type": "setButton", "componentId": "sw1", "pressed": true } }]
@@ -41,7 +41,7 @@
     {
       "id": "release",
       "title": "Release the button",
-      "text": "Let go (untick *hold*). PD3 rises again: a second edge, a second interrupt. This one counts nothing, because the handler only counts presses.",
+      "text": "Let go (click *hold* again). PD3 rises again: a second edge, a second interrupt. This one counts nothing, because the handler only counts presses.",
       "anchor": "component@sw1",
       "done": { "kind": "netEdges", "net": "BTN", "op": "ge", "value": 2 },
       "solution": [{ "do": "send", "command": { "type": "setButton", "componentId": "sw1", "pressed": false } }]

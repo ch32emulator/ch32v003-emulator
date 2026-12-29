@@ -1,8 +1,8 @@
 // The board of a process (the utility process, the browser mock, a test) and the commands that REPLACE it: opening a board file, a board given
 // as data (`openBoard`, examples and lessons, M17) and a session file. Everything else goes to the controller of the current board.
 // Node-free; what differs between the hosts (reading a file from disk, starting GDB servers) comes in through the constructor.
-import { BOARD_FORMAT_VERSION, Board, parseSession, specToBoardConfig } from '@ch32v003/core';
-import type { BoardPayload, EmuCommand, EmuEvent } from '@ch32v003/core';
+import { BOARD_FORMAT_VERSION, Board, decodeValue, parseBoardJson, parseSession, specToBoardConfig } from '@ch32v003/core';
+import type { BoardConfig, BoardPayload, BoardSpec, EmuCommand, EmuEvent } from '@ch32v003/core';
 import type { KeptBoard } from '../shared/guard';
 import type { DriverEnv } from './boardDriver';
 import { loadBoardData, loadBoardPayload, payloadToSave } from './boardData';
@@ -12,15 +12,32 @@ import type { WindowWatch } from './controller';
 import type { LayeredSources } from './layeredSources';
 import { CONSOLE_BACKLOG, WindowFeed, merge } from './windowFeed';
 
+/** What a session file knows of its board, as a description to draw it from: the parts and the nets, without a drawing (it has none). */
+function sessionDrawing(config: BoardConfig): BoardSpec | undefined {
+  try {
+    // a board of the older versions has the open terminals of an LED and a button on the ground: `parseBoardJson` writes that down
+    return parseBoardJson({
+      formatVersion: config.openTerminals === true ? BOARD_FORMAT_VERSION : 2,
+      chips: config.chips.map((c, i) => ({ id: c.chipId ?? `chip${i}`, ...(c.part !== undefined ? { part: c.part } : {}) })),
+      components: config.components ?? [],
+      nets: config.nets ?? [],
+    });
+  } catch {
+    return undefined; // the recording can be replayed all the same, only without a drawing
+  }
+}
+
 /** A session file (the text): the board of the recording, standing at its start, replaying it when it runs (ZADANI.md §7.4). */
 export function loadSessionText(text: string): LoadedBoard {
   const session = parseSession(text);
   const board = Board.fromSession(session, { reverse: true });
+  const drawing = sessionDrawing(decodeValue(session.config as Parameters<typeof decodeValue>[0]) as BoardConfig);
   return {
     board,
     spec: { formatVersion: BOARD_FORMAT_VERSION, chips: [], components: [], nets: [] },
     firmware: new Map(session.chips.filter((c) => c.firmware.name !== '').map((c) => [c.id, c.firmware.name])),
     gdbPorts: new Map(),
+    ...(drawing !== undefined ? { drawing } : {}),
     session: text,
   };
 }
@@ -233,6 +250,12 @@ export class BoardHost {
     this.keepSoon();
   }
 
+  /** What the windows draw the board from. The paths of the programs stay here. */
+  private specEvent(): EmuEvent {
+    const { formatVersion, chips, components, nets, layout } = this.loaded.drawing ?? this.loaded.spec;
+    return { type: 'boardSpec', spec: { formatVersion, chips: chips.map(({ id, part }) => ({ id, ...(part !== undefined ? { part } : {}) })), components, nets, ...(layout !== undefined ? { layout } : {}) } };
+  }
+
   /** Replace the board by another one: every window gets the new state (the windows ask with `refresh`, or the host does it for them). */
   install(loaded: LoadedBoard): void {
     this.loaded = loaded;
@@ -242,6 +265,7 @@ export class BoardHost {
     this.history.clear();
     this.controller.setFirmware(loaded.firmware, loaded.files);
     this.broadcast({ type: 'boardReplaced', chipIds: loaded.board.chips.map((c) => c.config.chipId!) });
+    this.broadcast(this.specEvent());
     for (const e of this.controller.snapshotEvents()) this.broadcast(e);
     if (loaded.problems && loaded.problems.length > 0) this.broadcast({ type: 'error', message: loaded.problems.join(' · ') });
     this.options.onInstall?.(this.controller, loaded);
@@ -287,6 +311,10 @@ export class BoardHost {
           reply({ type: 'boardReply', reqId: command.reqId, error, ...answer });
           return;
         }
+        case 'refresh':
+          reply(this.specEvent());
+          this.controller.handle(command, reply);
+          return;
         case 'importSession':
           this.sources.setOverlay([]);
           this.install(loadSessionText(command.text));

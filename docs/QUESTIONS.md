@@ -15,6 +15,22 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-050: Vyzkoušení živého schématu (M36)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Ve skutečném okně to na Linuxu prošlo automaticky (`smoke`): stisk, hold, klávesnice, kolečko až po kliknutí, posun, Fit, výška, úrovně drátů. Ve Windows to nikdo nezkoušel.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít), potom *Open board…* a deska z `docs/boards`.
+- **Postup:**
+  1. **`button-two-leds.json`:** *Run*, stisknout tlačítko ve schématu myší i přes *hold*. LED se střídají.
+  2. **Kolečko:** nad schématem posouvá okno, po kliknutí přibližuje, po Esc nebo odjetí myší zase posouvá. **+**, **−**, **Fit**, tažení za prázdné místo.
+  3. **Výška:** zatáhnout za dolní okraj, zavřít a spustit aplikaci, výška zůstane. Dvojklik na okraj ji vrátí.
+  4. **`spi-master-slave.json`:** *Run*, *Pause*: dráty mají barvu podle úrovně. Kliknutí na čip `slave` ukáže jeho panely.
+  5. **`adc-pot.json`, `i2c-sensor.json`, `i2c-oled.json`:** kliknutí na zdroj, senzor a displej otevře posuvník, pole a větší obraz.
+  6. **Lekce 1, 3 a 7** včetně zvýraznění součástky, světlé i tmavé téma.
+  7. **Editor:** kreslí se v něm jako dřív, po *Apply to emulator* se změní i schéma v panelu Board.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m36`.
+- **Blokuje:** tag `m36`.
+
 ### Q-049: Vyzkoušení panelů a oken čipů (M35)
 - **Stav:** na Ubuntu ověřeno zadavatelem 2026-12-29 („funguje to dobře“). Windows vyzkouší, až bude hotová celá F14. Přání ze zkoušky, aby se sbalení přenášelo s čipem mezi okny, je hotové (R6) a zadavatel ho ještě neviděl
 - **Kontext:** Ve skutečném okně to na Linuxu prošlo automaticky (`smoke`): pod X11 včetně polohy, pod Waylandem velikost, maximalizace a sbalené panely. Ve Windows to nikdo nezkoušel.

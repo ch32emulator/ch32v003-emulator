@@ -2,11 +2,9 @@
 // The area of the board editor (faze/F12-editor-desky.md, M29), drawn in SVG by the application itself (why not Vue Flow: docs/UI.md). It turns the
 // pointer into edits of the store; what is under the pointer is found from the geometry (`src/editor/hit.ts`).
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
-import { DEFAULT_PART } from '@ch32v003/core';
 import { useEditorStore } from '../../stores/editor';
 import type { NewPart } from '../../stores/editor';
-import { isAutoName, joinsOf, netAt, viewOf } from '../../../../editor/document';
-import type { PlacedItem } from '../../../../editor/document';
+import { netAt, viewOf } from '../../../../editor/document';
 import { joinedWith } from '../../../../editor/edits';
 import { NOTHING_SELECTED, insideArea, toggled } from '../../../../editor/groups';
 import type { Selection } from '../../../../editor/groups';
@@ -14,16 +12,14 @@ import { extent, groupAt, hitAt } from '../../../../editor/hit';
 import type { Hit } from '../../../../editor/hit';
 import { OUTWARD, wirePath } from '../../../../editor/geometry';
 import type { Point, Side, WireEnd } from '../../../../editor/geometry';
-import { STEP, colorOf, isComponent, linePath, terminalMarks, valueLines } from '../../lib/editorView';
-import PartSymbol from './PartSymbol.vue';
+import { STEP, linePath } from '../../lib/editorView';
+import { useZoomView } from '../../lib/zoomView';
+import BoardDrawing from '../BoardDrawing.vue';
 
 const emit = defineEmits<{ menu: [at: { x: number; y: number }] }>();
 const editor = useEditorStore();
 const svg = ref<SVGSVGElement | null>(null);
-/** The view: a point of the board (steps) `p` is drawn at `p * STEP * zoom + (x, y)`. */
-const view = shallowRef({ x: 40, y: 40, zoom: 1 });
-const MIN_ZOOM = 0.2;
-const MAX_ZOOM = 5;
+const { view, toBoard, zoomBy, onWheel, fit: fitTo } = useZoomView(svg);
 /** Movement in pixels after which a press is a drag and not a click. */
 const SLACK = 4;
 
@@ -33,32 +29,13 @@ const hover = shallowRef<Hit | null>(null);
 const cursor = shallowRef<Point>({ x: 0, y: 0 });
 const space = ref(false);
 
-const toBoard = (e: { clientX: number; clientY: number }): Point => {
-  const r = svg.value!.getBoundingClientRect();
-  return { x: (e.clientX - r.left - view.value.x) / (STEP * view.value.zoom), y: (e.clientY - r.top - view.value.y) / (STEP * view.value.zoom) };
-};
 const onGrid = (p: Point): Point => ({ x: Math.round(p.x), y: Math.round(p.y) });
 const hitUnder = (p: Point): Hit | null => hitAt(doc.value, p, Math.max(0.9, 7 / (STEP * view.value.zoom)), editor.draft !== null);
 
 // ------------------------------------------------------------ what is drawn
 
-interface Drawn {
-  readonly item: PlacedItem;
-  readonly rotate: 0 | 90 | 180 | 270;
-  readonly lines: readonly string[];
-  readonly color: string | undefined;
-  readonly marks: Record<string, string>;
-}
-const parts = computed(() =>
-  [...doc.value.chips, ...doc.value.components].flatMap((o): Drawn[] => {
-    const item = placed.value.items.get(o.id);
-    if (item === undefined) return [];
-    const rotate = doc.value.items[o.id]!.rotate ?? 0;
-    if (isComponent(o)) return [{ item, rotate, lines: valueLines(o), color: colorOf(o), marks: terminalMarks(o) }];
-    const program = editor.imageOf(o.id)?.name;
-    return [{ item, rotate, lines: [o.part ?? DEFAULT_PART, ...(program !== undefined ? [program] : [])], color: undefined, marks: {} }];
-  }),
-);
+/** The program of every chip, under it. */
+const programs = computed(() => Object.fromEntries(doc.value.chips.map((c) => [c.id, editor.imageOf(c.id)?.name])));
 const hot = computed(() => groupAt(doc.value, editor.draft !== null && 'pin' in editor.draft.from ? { kind: 'pin', key: editor.draft.from.pin } : hover.value));
 /** While a wire is drawn: the pins it cannot end at, because they are joined with its beginning. */
 const taken = computed(() => (editor.draft === null ? null : joinedWith(doc.value, editor.draft.from)));
@@ -92,31 +69,6 @@ const markAt = (m: { x: number; y: number; side: Side }): string => {
   const o = OUTWARD[m.side];
   return `translate(${(m.x + o.x * 1.1 + (o.x === 0 ? -1.1 : 0)) * STEP} ${(m.y + o.y * 1.1 + (o.y === 0 ? 1 : 0)) * STEP})`;
 };
-
-/** Names of nets the user gave: at the longest part of a wire, or at the pin of a net without wires. */
-const netLabels = computed(() =>
-  doc.value.nets.flatMap((n) => {
-    if (isAutoName(n.id)) return [];
-    const { wires, pin } = joinsOf(doc.value, n);
-    if (wires.length === 0) {
-      const p = pin === null ? undefined : placed.value.pins.get(pin);
-      if (p === undefined) return [];
-      const o = OUTWARD[p.shape.side];
-      return [{ id: n.id, x: p.x + o.x * 2.4 + (o.x === 0 ? 0.6 : 0), y: p.y + o.y * 2.4, anchor: o.x < 0 ? 'end' : 'start', alone: true }];
-    }
-    let best = { x: 0, y: 0, length: -1, flat: true };
-    for (const k of wires) {
-      const path = placed.value.paths[k]!;
-      for (let i = 1; i < path.length; i++) {
-        const [a, b] = [path[i - 1]!, path[i]!];
-        const flat = a.y === b.y;
-        const length = Math.hypot(a.x - b.x, a.y - b.y) * (flat ? 2 : 1); // a name fits better on a horizontal line
-        if (length > best.length) best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, length, flat };
-      }
-    }
-    return [{ id: n.id, x: best.x + (best.flat ? 0 : 0.5), y: best.y - (best.flat ? 0.4 : 0), anchor: best.flat ? 'middle' : 'start', alone: false }];
-  }),
-);
 
 /** The wire that is being drawn, up to the pointer or to what it would be joined to. */
 const draftPath = computed(() => {
@@ -228,27 +180,7 @@ function onMenu(e: MouseEvent): void {
   emit('menu', { x: e.clientX, y: e.clientY });
 }
 
-function onWheel(e: WheelEvent): void {
-  const r = svg.value!.getBoundingClientRect();
-  zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0015)), { x: e.clientX - r.left, y: e.clientY - r.top });
-}
-
-/** Zoom about a point of the window (its middle when none is given). */
-function zoomBy(factor: number, at?: Point): void {
-  const { x, y, zoom } = view.value;
-  const c = at ?? { x: svg.value!.clientWidth / 2, y: svg.value!.clientHeight / 2 };
-  const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
-  view.value = { zoom: next, x: c.x - ((c.x - x) * next) / zoom, y: c.y - ((c.y - y) * next) / zoom };
-}
-
-function fit(): void {
-  const el = svg.value;
-  const b = extent(doc.value);
-  if (el === null || b === null || el.clientWidth === 0) return;
-  const pad = 6; // room for the names and numbers around the parts
-  const zoom = Math.min(2, Math.max(MIN_ZOOM, Math.min(el.clientWidth / ((b.w + 2 * pad) * STEP), el.clientHeight / ((b.h + 2 * pad) * STEP))));
-  view.value = { zoom, x: el.clientWidth / 2 - (b.x + b.w / 2) * STEP * zoom, y: el.clientHeight / 2 - (b.y + b.h / 2) * STEP * zoom };
-}
+const fit = (): void => fitTo(extent(doc.value));
 
 /** Bring pins into view: nothing moves when they are seen already. */
 function show(refs: readonly string[]): void {
@@ -302,6 +234,7 @@ watch(() => editor.opened, () => void nextTick(fit), { immediate: true });
 
 /** A pin for the tests and the highlight of the lessons: `chip0.PD6`. */
 const pinClass = (key: string): Record<string, boolean> => ({ hot: hot.value.keys.has(key), target: taken.value !== null && !taken.value.has(key), wired: netAt(doc.value, key) !== undefined });
+const wireClass = (k: number): Record<string, boolean> => ({ hot: hot.value.wires.has(k), sel: selectedWires.value.has(k) });
 /** Where the dragged parts were. */
 const ghosts = computed(() => (editor.preview === null ? [] : editor.selection.parts.flatMap((id) => viewOf(editor.doc).items.get(id)?.box ?? [])));
 /** Where the pointer is over the board, or null: it is somewhere else. */
@@ -338,20 +271,15 @@ defineExpose({ fit, zoomBy, center, pointer, show });
     <rect v-if="view.zoom > 0.45" width="100%" height="100%" fill="url(#editor-grid)" />
     <g :transform="`translate(${view.x} ${view.y}) scale(${view.zoom})`">
       <rect v-for="(g, k) in ghosts" :key="k" class="ghost" :x="g.x * STEP" :y="g.y * STEP" :width="g.w * STEP" :height="g.h * STEP" />
-      <g v-for="d in parts" :key="d.item.id" class="part" :data-part="d.item.id" :transform="`translate(${d.item.box.x * STEP} ${d.item.box.y * STEP})`">
-        <rect v-if="selectedParts.has(d.item.id)" class="selected" x="-4" y="-4" :width="d.item.box.w * STEP + 8" :height="d.item.box.h * STEP + 8" rx="5" />
-        <PartSymbol :shape="d.item.shape" :rotate="d.rotate" :name="d.item.shape.kind === 'gnd' || d.item.shape.kind === 'vdd' ? '' : d.item.id" :lines="d.lines" :color="d.color" :marks="d.marks" />
-      </g>
-      <path v-for="(p, k) in placed.paths" :key="k" class="wire" :class="{ hot: hot.wires.has(k), sel: selectedWires.has(k) }" :data-wire="k" :d="linePath(p)" />
-      <circle v-for="(j, name) in doc.junctions" :key="name" class="junction" :cx="j.x * STEP" :cy="j.y * STEP" r="3" />
-      <template v-for="d in parts" :key="d.item.id">
-        <circle v-for="p in d.item.pins" :key="p.shape.number ?? p.key" class="pin" :class="pinClass(p.key)" :cx="p.x * STEP" :cy="p.y * STEP" r="2.6" :data-pin="p.key" :data-tour="p.shape.twin ? undefined : 'editor-pin'" :data-tour-id="p.key" />
-      </template>
+      <BoardDrawing :doc="doc" :programs="programs" names pin-anchor="editor-pin" :wire-class="wireClass" :pin-class="pinClass">
+        <template #under="{ drawn }">
+          <rect v-if="selectedParts.has(drawn.item.id)" class="selected" x="-4" y="-4" :width="drawn.item.box.w * STEP + 8" :height="drawn.item.box.h * STEP + 8" rx="5" />
+        </template>
+      </BoardDrawing>
       <g v-for="m in troubled" :key="m.key" class="trouble" :class="{ bad: m.bad }" :data-trouble="m.key">
         <circle v-if="m.on" class="ring" :cx="m.x * STEP" :cy="m.y * STEP" r="7" />
         <g :transform="markAt(m)"><title>{{ m.text }}</title><path d="M0 -4.5L5 4H-5Z" /><text y="3" text-anchor="middle">!</text></g>
       </g>
-      <text v-for="n in netLabels" :key="n.id" class="net" :class="{ alone: n.alone }" :x="n.x * STEP" :y="n.y * STEP" :text-anchor="n.anchor">{{ n.id }}</text>
       <path v-if="draftPath" class="wire draft" :d="draftPath" data-testid="editor-draft" />
       <rect v-if="area" class="area" :x="Math.min(area.from.x, area.to.x) * STEP" :y="Math.min(area.from.y, area.to.y) * STEP" :width="Math.abs(area.from.x - area.to.x) * STEP" :height="Math.abs(area.from.y - area.to.y) * STEP" data-testid="editor-area" />
     </g>
@@ -365,15 +293,7 @@ defineExpose({ fit, zoomBy, center, pointer, show });
 .canvas.space { cursor: grab; }
 .canvas.panning { cursor: grabbing; }
 .grid { fill: var(--border); }
-.wire { fill: none; stroke: var(--ok); stroke-width: 1.6; stroke-linejoin: round; }
-.wire.hot { stroke: var(--accent); stroke-width: 2.6; }
-.wire.sel { stroke: var(--warn); stroke-width: 3; }
-.wire.draft { stroke: var(--accent); stroke-dasharray: 5 3; pointer-events: none; }
-.junction { fill: var(--ok); }
-.pin { fill: var(--card); stroke: var(--fg); stroke-width: 1.2; }
-.pin.wired { fill: var(--ok); stroke: var(--ok); }
-.pin.target { stroke: var(--accent); stroke-width: 2; }
-.pin.hot { fill: var(--accent); stroke: var(--accent); }
+.wire.draft { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 5 3; pointer-events: none; }
 .selected { fill: none; stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .ghost { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; opacity: 0.5; }
 .trouble path { fill: var(--warn); }
@@ -382,6 +302,4 @@ defineExpose({ fit, zoomBy, center, pointer, show });
 .ring { fill: none; stroke: var(--warn); stroke-width: 2; }
 .bad .ring { stroke: var(--bad); }
 .area { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent); vector-effect: non-scaling-stroke; }
-.net { font-family: var(--mono); font-size: 9px; fill: var(--ok); user-select: none; pointer-events: none; }
-.net.alone { fill: var(--muted); }
 </style>

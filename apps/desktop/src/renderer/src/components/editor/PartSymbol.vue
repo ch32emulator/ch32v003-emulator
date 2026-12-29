@@ -17,8 +17,11 @@ const props = withDefaults(
     color?: string;
     /** Where a terminal that is not wired is ("GND"). */
     marks?: Readonly<Record<string, string>>;
+    /** On the board that runs: how much the LED is lit (0 to 1), and the button is pressed. */
+    lit?: number;
+    pressed?: boolean;
   }>(),
-  { rotate: 0, name: '', lines: () => [], color: undefined, marks: () => ({}) },
+  { rotate: 0, name: '', lines: () => [], color: undefined, marks: () => ({}), lit: undefined, pressed: false },
 );
 
 const w = computed(() => props.shape.w * STEP);
@@ -62,8 +65,8 @@ const outside = (p: PinShape, far: number): { x: number; y: number; anchor: 'sta
       <template v-if="shape.kind === 'gnd'"><path d="M8 0V8M1 8H15M4 11.5H12M6.5 15H9.5" /></template>
       <template v-else-if="shape.kind === 'vdd'"><path d="M8 16V4M3 8L8 2L13 8" /></template>
       <template v-else-if="shape.kind === 'resistor'"><path d="M0 8H9M39 8H48" /><rect x="9" y="3.5" width="30" height="9" /></template>
-      <template v-else-if="shape.kind === 'button'"><path d="M0 8H14M34 8H48M12 1.5H36M24 1.5V-4M19 -4H29" /><circle cx="16" cy="8" r="2" /><circle cx="32" cy="8" r="2" /></template>
-      <template v-else-if="shape.kind === 'led'"><path d="M0 8H10M22 8H32M22 1V15M17 0L21 -5M18.5 -5H21V-2.5M23 0L27 -5M24.5 -5H27V-2.5" /><path class="fill" :style="{ fill: color }" d="M10 1V15L22 8Z" /></template>
+      <template v-else-if="shape.kind === 'button'"><path d="M0 8H14M34 8H48" /><path d="M12 1.5H36M24 1.5V-4M19 -4H29" :transform="pressed ? 'translate(0 4.5)' : undefined" /><circle cx="16" cy="8" r="2" /><circle cx="32" cy="8" r="2" /></template>
+      <template v-else-if="shape.kind === 'led'"><path d="M0 8H10M22 8H32M22 1V15M17 0L21 -5M18.5 -5H21V-2.5M23 0L27 -5M24.5 -5H27V-2.5" /><path class="fill" :style="{ fill: color, fillOpacity: lit === undefined ? 1 : 0.12 + 0.88 * lit }" d="M10 1V15L22 8Z" /></template>
       <template v-else-if="shape.kind === 'pull'">
         <template v-if="shape.pins[0]!.y > 0"><path d="M8 48V38M8 14V4M3 9L8 3L13 9" /><rect x="3.5" y="14" width="9" height="24" /></template>
         <template v-else><path d="M8 0V8M8 32V40M1 40H15M4 43.5H12M6.5 47H9.5" /><rect x="3.5" y="8" width="9" height="24" /></template>

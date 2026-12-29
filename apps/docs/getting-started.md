@@ -20,7 +20,7 @@ This is the real emulator, running in your browser: the same window as the appli
 What you see, from the top:
 
 - the **bar of the board**: Run, Pause, Reset, the speed, and the **recording** row with the time slider (the board remembers its run, see [Going back in time](/concepts/checkpoints-and-reverse-debugging));
-- the **Board** panel: the chips and components, here one chip and an LED; click a chip to show its panels;
+- the **Board** panel: the chips and the drawing of the board, here one chip and an LED; click a chip to show its panels, press a button to press it;
 - the bar of the **chip**: Step, Step over, Step out, Step back, Continue;
 - the panels of the chip: **Console**, **Source** (click the margin of a line for a breakpoint), **Disassembly**, **Registers**, **Pins**, **Peripherals**, **Memory**;
 - the **logic analyzer**: the history of the wires, here PD6.

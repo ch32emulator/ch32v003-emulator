@@ -6,6 +6,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### New
 
+- The **Board** panel shows the drawing of the board that runs. LEDs light up in it, displays show their picture, and you press buttons and touch pads or set voltages and values right in the drawing, with the mouse or the keyboard. While the board stands, the wires show their level. The boxes of the components are gone. See [Board](https://ch32emulator.github.io/ch32v003-emulator/reference/panels#board).
 - The window of a chip (**detach**) remembers its size, its position, and whether it was maximised. On Linux with Wayland the system chooses the position.
 - Folded panels belong to the chip: they stay folded when the chip goes into its own window and back. So do the file in **Source**, the address in **Memory** and the peripheral shown.
 - On a board of several chips every panel of a chip says which chip it belongs to, not only **Source**.

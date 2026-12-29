@@ -116,6 +116,7 @@ export class WindowFeed {
         this.running = event.running;
         this.states.set(event.type, event);
         break;
+      case 'boardSpec':
       case 'boardNets':
       case 'pins':
       case 'warnings':

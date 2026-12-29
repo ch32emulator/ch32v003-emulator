@@ -54,4 +54,6 @@ const guardOk = await runApp({ EMU_SMOKE_GUARD: '1', EMU_ELF: path.resolve(root,
 // 5. the panels of a chip and its own window, which opens where it was, also after a new start of the application (M35)
 const twoChips = { EMU_BOARD: path.resolve(root, '../../docs/boards/spi-master-slave.json') };
 const panelsOk = (await runApp({ EMU_SMOKE_PANELS: 'first', ...twoChips }, 'SMOKE PANELS')) && (await runApp({ EMU_SMOKE_PANELS: 'again', ...twoChips }, 'SMOKE PANELS'));
-process.exit(boardOk && docsOk && editorOk && guardOk && panelsOk ? 0 : 1);
+// 6. the drawing in the Board panel: pressing, holding, the wheel, the height (M36)
+const drawingOk = await runApp({ EMU_SMOKE_DRAWING: '1', EMU_BOARD: path.resolve(root, '../../docs/boards/button-two-leds.json') }, 'SMOKE DRAWING');
+process.exit(boardOk && docsOk && editorOk && guardOk && panelsOk && drawingOk ? 0 : 1);

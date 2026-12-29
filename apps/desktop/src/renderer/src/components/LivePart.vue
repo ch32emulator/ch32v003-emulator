@@ -1,0 +1,132 @@
+<script setup lang="ts">
+// One part in the drawing of the board that runs (M36): the picture of the editor with the state of the part, and what the user can do with it. It
+// reads its own state, so a change of one part does not draw the others again.
+import { computed, ref } from 'vue';
+import { useChipsStore } from '../stores/chips';
+import { useEmuStore } from '../stores/emu';
+import { STEP, isComponent } from '../lib/editorView';
+import type { DrawnPart } from '../lib/editorView';
+import { isOperable, livePart, opensPanel, pixelPath } from '../lib/liveParts';
+import { liveText as T } from '../lib/strings';
+import PartSymbol from './editor/PartSymbol.vue';
+
+const props = defineProps<{ drawn: DrawnPart; opened: boolean }>();
+const emit = defineEmits<{ open: [] }>();
+const emu = useEmuStore();
+const chips = useChipsStore();
+
+const id = computed(() => props.drawn.item.id);
+const isChip = computed(() => !isComponent(props.drawn.owner));
+const w = computed(() => props.drawn.item.shape.w * STEP);
+const h = computed(() => props.drawn.item.shape.h * STEP);
+const upright = computed(() => props.drawn.item.shape.kind !== 'source' && props.drawn.item.shape.kind !== 'box' && h.value > w.value);
+
+const live = computed(() => {
+  const c = isChip.value ? undefined : chips.components.find((x) => x.id === id.value);
+  return c === undefined ? {} : livePart(c);
+});
+const chipLines = computed(() => {
+  const info = chips.views.find((v) => v.chipId === id.value)?.info;
+  return [info?.part ?? props.drawn.lines[0]!, ...(info?.firmware ? [info.firmware] : [])].join('\n');
+});
+const lines = computed(() => (isChip.value ? chipLines.value.split('\n') : [...(live.value.own === true ? [] : props.drawn.lines), ...(live.value.lines ?? [])]));
+const selected = computed(() => isChip.value && chips.current?.chipId === id.value);
+const operable = computed(() => isChip.value || isOperable(live.value));
+const label = computed(() => (isChip.value ? T.chip : live.value.press ? T.press : live.value.screen ? T.screen : T.open)(id.value));
+const picture = computed(() => (live.value.screen?.on === true ? pixelPath(live.value.screen.pixels, live.value.screen.width, live.value.screen.height) : ''));
+/** The picture of a display in its box, beside the names of the terminals. */
+const screen = computed(() => {
+  const s = live.value.screen;
+  if (s === undefined) return null;
+  const left = 26;
+  const scale = Math.min((w.value - left - 4) / s.width, (h.value - 8) / s.height);
+  return { x: left + (w.value - left - 4 - s.width * scale) / 2, y: (h.value - s.height * scale) / 2, scale, width: s.width, height: s.height };
+});
+const holdAt = computed(() => (upright.value ? { x: w.value + 5, y: h.value / 2 + 4 } : { x: w.value / 2 - 14, y: h.value + 4 + lines.value.length * 11 }));
+
+/** Height of what a lesson points at: with the hold mark under it. */
+const spotHeight = computed(() => (live.value.press && !upright.value ? holdAt.value.y + 21 : h.value + 10));
+
+/** Pressed from here: by the mouse button or the key that is being held. */
+const held = ref(false);
+function press(on: boolean): void {
+  if (held.value === on) return;
+  held.value = on;
+  live.value.press?.set(emu, on);
+}
+function onDown(e: PointerEvent): void {
+  if (e.button !== 0) return;
+  if (live.value.press) {
+    // the pointer may leave the part while it is held: its release comes here all the same
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    press(true);
+  }
+}
+function act(): void {
+  if (isChip.value) chips.selected = id.value;
+  else if (opensPanel(live.value)) emit('open');
+}
+function onKey(e: KeyboardEvent): void {
+  if (e.key !== ' ' && e.key !== 'Enter') return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (live.value.press) press(e.type === 'keydown');
+  else if (e.type === 'keydown') act();
+}
+const hold = (): void => live.value.press?.set(emu, !live.value.press.on);
+</script>
+
+<template>
+  <g :data-component="isChip ? undefined : id">
+    <!-- what the lessons point at: the part itself, without the texts around it -->
+    <rect v-if="!isChip" class="spot" x="-4" y="-6" :width="w + 8" :height="spotHeight" data-tour="component" :data-tour-id="id" />
+    <rect v-if="live.press" class="spot" x="-4" y="-6" :width="w + 8" :height="spotHeight" data-tour="push-button" :data-tour-id="id" />
+    <circle v-if="live.lit !== undefined" class="glow" :cx="w / 2" :cy="h / 2" r="15" :style="{ fill: drawn.color, opacity: 0.45 * live.lit }" data-testid="led" :data-duty="live.lit.toFixed(2)" />
+    <g
+      :class="{ operable, selected }"
+      v-bind="operable ? { role: 'button', tabindex: 0, 'aria-label': label, 'aria-pressed': live.press ? live.press.on : isChip ? selected : undefined, 'aria-expanded': opensPanel(live) ? opened : undefined } : {}"
+      :data-operate="operable ? id : undefined"
+      @pointerdown="operable && ($event.stopPropagation(), onDown($event))"
+      @pointerup="press(false)"
+      @pointercancel="press(false)"
+      @lostpointercapture="press(false)"
+      @blur="press(false)"
+      @click="act"
+      @keydown="operable && onKey($event)"
+      @keyup="operable && onKey($event)"
+    >
+      <title v-if="operable">{{ label }}</title>
+      <rect class="ring" x="-4" y="-4" :width="w + 8" :height="h + 8" rx="6" />
+      <PartSymbol :shape="drawn.item.shape" :rotate="drawn.rotate" :name="drawn.name" :lines="lines" :color="drawn.color" :marks="drawn.marks" :lit="live.lit" :pressed="live.press?.on ?? false" />
+      <g v-if="screen" class="screen" :transform="`translate(${screen.x} ${screen.y}) scale(${screen.scale})`">
+        <rect :width="screen.width" :height="screen.height" />
+        <path :d="picture" data-testid="live-screen" />
+      </g>
+      <rect v-if="operable" class="hit" x="-3" :y="drawn.item.shape.kind === 'button' && !upright ? -6 : -3" :width="w + 6" :height="h + (drawn.item.shape.kind === 'button' && !upright ? 9 : 6)" />
+    </g>
+    <g v-if="live.press" class="hold" :class="{ on: live.press.on && !held }" :transform="`translate(${holdAt.x} ${holdAt.y})`" role="checkbox" tabindex="0" :aria-checked="live.press.on" :aria-label="T.holdTitle(id)" :data-hold="id" @pointerdown.stop @click="hold" @keydown.space.prevent="hold" @keydown.enter.prevent="hold">
+      <title>{{ T.holdTitle(id) }}</title>
+      <rect class="mark" width="28" height="11" rx="3" /><text x="14" y="8" text-anchor="middle">{{ T.hold }}</text>
+    </g>
+  </g>
+</template>
+
+<style scoped>
+.glow, .spot { pointer-events: none; }
+.spot { fill: none; }
+.operable { cursor: pointer; outline: none; }
+.ring { fill: none; stroke: none; stroke-width: 1.5; }
+.operable:not(.selected):hover > .ring { stroke: var(--border); }
+.selected > .ring { stroke: var(--accent); stroke-width: 2; }
+.operable:focus-visible > .ring { stroke: var(--accent); stroke-dasharray: 4 2; }
+.operable[aria-pressed='true']:not(.selected) > .ring { stroke: var(--bad); }
+.hit { fill: transparent; }
+.screen rect { fill: #080a0e; }
+.screen path { fill: #8cd2ff; }
+.hold { cursor: pointer; outline: none; }
+.mark { fill: var(--card); stroke: var(--muted); }
+.hold text { font-family: var(--mono); font-size: 8px; fill: var(--muted); user-select: none; }
+.hold:hover .mark, .hold:focus-visible .mark { stroke: var(--accent); }
+.hold.on .mark { fill: var(--bad); stroke: var(--bad); }
+.hold.on text { fill: #fff; }
+</style>

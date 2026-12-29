@@ -2,6 +2,15 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M36: živé schéma v panelu Board (2026-12-29, čeká na ruční ověření Q-050)
+
+- **Stav:** hotovo ve větvi `f14-schema-web`, nevydané. Dál následuje M37.
+- **Kde co je:** [UI.md](UI.md) „Živé schéma v panelu Board“. Test `live-board.test.ts`, skutečné okno `main/smokeDrawing.ts` (šestá část `smoke`).
+- **`core`:** přibyla jen událost `boardSpec` v protokolu, výpočet se nezměnil.
+- **Past, nová událost o stavu desky** patří do seznamu stavů ve `WindowFeed.send`. Jinak odejde sama napřed a nově otevřené okno čeká na zbytek, včetně otázky z M33, o jedno potvrzení déle.
+- **Past, Esc:** kliknutí do SVG nikomu nedá fokus, klávesu proto poslouchá dokument, ne schéma.
+- **Past, zkouška v okně:** pohyb se stisknutým tlačítkem potřebuje `modifiers: ['leftbuttondown']`, jinak zkouška kolísala (tlačítko se občas pustilo samo). Po `scrollTo` je potřeba chvíli počkat, prohlížeč hlásí pohyb stránky pod ukazatelem se zpožděním.
+
 ## M35: Source, Disassembly a okna čipů (2026-12-29, na Ubuntu ověřeno, Windows až s celou F14, Q-049)
 
 - **Stav:** hotovo ve větvi `f14-schema-web`, nevydané. F14 schválil zadavatel 2026-12-29 celou, dál následuje M36.

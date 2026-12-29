@@ -3,7 +3,7 @@ import { defineStore } from 'pinia';
 import { LineTable } from '@ch32v003/core';
 import { isMeasuredPart } from '../../../shared/measured';
 import { consoleText } from '../lib/strings';
-import type { ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, NetInfo, PinInfo, WarningInfo } from '@ch32v003/core';
+import type { BoardSpec, ChipInfoEvent, ChipStateEvent, ComponentInfo, EmuEvent, NetInfo, PinInfo, WarningInfo } from '@ch32v003/core';
 
 /** Everything the panels of one chip show (ZADANI.md §12). */
 export interface ChipView {
@@ -43,6 +43,8 @@ export const useChipsStore = defineStore('chips', () => {
   const components = shallowRef<readonly ComponentInfo[]>([]);
   /** The nets of the board with their members (the wires between chips, ZADANI.md §12). */
   const nets = shallowRef<readonly NetInfo[]>([]);
+  /** The description of the board that runs, for its drawing (M36); null until the host has sent it. */
+  const spec = shallowRef<BoardSpec | null>(null);
   const decoders = new Map<string, TextDecoder>();
   const selected = ref<string | null>(null);
 
@@ -176,6 +178,7 @@ export const useChipsStore = defineStore('chips', () => {
     pins.value = [];
     components.value = [];
     nets.value = [];
+    spec.value = null;
     selected.value = null;
   }
 
@@ -220,6 +223,9 @@ export const useChipsStore = defineStore('chips', () => {
       case 'warnings':
         warnings.value = e.warnings;
         break;
+      case 'boardSpec':
+        spec.value = e.spec;
+        break;
       case 'boardNets':
         nets.value = e.nets;
         break;
@@ -247,7 +253,7 @@ export const useChipsStore = defineStore('chips', () => {
       .filter((n) => new Set(n.pins.map((p) => p.slice(0, p.indexOf('.')))).size >= 2),
   );
 
-  return { views, warnings, pins, components, nets, wires, selected, chipIds, current, unmeasured, onEvent, clearConsole, flushConsole, setBoardView };
+  return { views, warnings, pins, components, nets, spec, wires, selected, chipIds, current, unmeasured, onEvent, clearConsole, flushConsole, setBoardView };
 });
 
 /**

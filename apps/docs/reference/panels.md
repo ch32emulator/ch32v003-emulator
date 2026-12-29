@@ -41,7 +41,24 @@ A long jump back in a recording can also take more than ten seconds; then choose
 
 ## Board {#board}
 
-The **Board** panel shows the chips as blocks with their [part and package](/reference/board-json#parts-and-packages) (click one to show its panels; the menu next to the name of the chip in its panel changes the part, the board is built again with the same firmware, and **Save board…** in the bar saves it as a `board.json`), the components (an LED, a button you can press, a slider for an analog source, an OLED display, the values of a device) and the nets that join pins of different chips.
+The **Board** panel shows the chips as blocks with their [part and package](/reference/board-json#parts-and-packages): click one to show its panels. The menu next to the name of the chip in its panel changes the part; the board is built again with the same firmware, and **Save board…** in the bar saves it as a `board.json`. Under the blocks are the nets that join pins of different chips and the nets with a component.
+
+Beside them is the **drawing of the board that runs**, the same one as in the [board editor](/guides/draw-a-board). Here you operate the board; you change it in the editor, and the drawing follows after **Apply to emulator**.
+
+| Part | What you see | What you can do |
+|---|---|---|
+| Chip | the selected one has a frame | a click shows its panels |
+| LED | lights as much as it is lit | |
+| Button, touch pad | pressed or not | press it as long as you hold the mouse button; **hold** keeps it pressed |
+| Analog source | its voltage | a click opens its slider |
+| Device with *Values* | the values | a click opens the fields |
+| OLED display | a small picture | a click shows it larger |
+| I2C or SPI master | the number of transfers and the last answer | |
+
+- **Zoom:** the wheel scrolls the page until you click the drawing; then it zooms, until the pointer leaves the drawing or you press Esc. **+** and **−** always work, **Fit** shows the whole board again. Drag an empty place to move the picture.
+- **Height:** drag the lower edge. The height is remembered; a double click gives the automatic one back.
+- **Levels:** while the board stands, the wires say their level: *high*, *low*, *floating* (dashed) or a *short circuit* (thick and dashed). A grey wire has no level the window knows: no chip is on it, or it is analog. While the board runs, all wires have one colour, because a signal is often faster than the picture.
+- **Keyboard:** Tab goes from part to part, Space or Enter presses or opens.
 
 The badge next to the firmware name says which [timing table](/guides/calibration) the chip counts with: the built-in one, your own, or one that is marked as not valid; its tooltip gives the origin and the fingerprint.
 

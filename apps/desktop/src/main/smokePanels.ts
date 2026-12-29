@@ -78,11 +78,11 @@ export async function smokePanels(main: BrowserWindow, run: string, windowOf: (c
 
     // the window of the chip: what is folded and chosen in the panels goes there with the chip, and comes back with it
     await click(main, '[data-testid=fold-pins]');
-    await js(main, `(() => { const set = (id, value, event) => { const e = document.querySelector('[data-testid=' + id + ']'); e.value = value; e.dispatchEvent(new Event(event)); }; const pick = (id, text) => { const e = document.querySelector('[data-testid=' + id + ']'); e.value = [...e.options].find((o) => o.text === text).value; e.dispatchEvent(new Event('change')); }; set('mem-addr', '0x20000040', 'input'); pick('periph-select', 'SPI1'); const s = document.querySelector('[data-testid=source-file]'); set('source-file', [...s.options].map((o) => o.value).find((f) => f.endsWith('/ch32fun.c')), 'change'); })()`);
+    await js(main, `(() => { const set = (id, value, event) => { const e = document.querySelector('[data-testid=' + id + ']'); e.value = value; e.dispatchEvent(new Event(event)); }; const pick = (id, text) => { const e = document.querySelector('[data-testid=' + id + ']'); e.value = [...e.options].find((o) => o.text === text).value; e.dispatchEvent(new Event('change')); }; set('mem-addr', 'g_ok', 'input'); pick('periph-select', 'SPI1'); const s = document.querySelector('[data-testid=source-file]'); set('source-file', [...s.options].map((o) => o.value).find((f) => f.endsWith('/ch32fun.c')), 'change'); })()`);
     await js(main, `[...document.querySelectorAll('[data-tour=memory] button')].find((b) => b.textContent === 'Go').click()`);
     await wait(200);
     const choice = await chosen(main);
-    if (choice !== '0x20000040,SPI1,ch32fun.c') throw new Error(`chosen in the main window: ${String(choice)}`);
+    if (choice !== 'g_ok,SPI1,ch32fun.c') throw new Error(`chosen in the main window: ${String(choice)}`);
     let win = await detach();
     await until('the folded panels of the main window', async () => (await isOpen(win, 'pins')) === 'false');
     await until('what was chosen in the panels', async () => (await chosen(win)) === choice);
@@ -93,7 +93,7 @@ export async function smokePanels(main: BrowserWindow, run: string, windowOf: (c
     await wait(300);
     win.close();
     await until('the end of the window', () => windowOf('master') === null);
-    await until('the panels are back as they were in the window', async () => (await isOpen(main, 'pins')) === 'true' && (await isOpen(main, 'memory')) === 'false' && (await chosen(main)) === '0x20000040,EXTI,ch32fun.c');
+    await until('the panels are back as they were in the window', async () => (await isOpen(main, 'pins')) === 'true' && (await isOpen(main, 'memory')) === 'false' && (await chosen(main)) === 'g_ok,EXTI,ch32fun.c');
     await click(main, '[data-chip=slave]');
     await until('the other chip', async () => (await js(main, `document.querySelector('[data-testid=chip-badge]')?.textContent`)) === 'chip slave');
     await click(main, '[data-chip=master]');

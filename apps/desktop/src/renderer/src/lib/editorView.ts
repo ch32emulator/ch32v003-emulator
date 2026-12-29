@@ -1,6 +1,9 @@
-// How the board editor draws the document: sizes in pixels and the texts beside a part.
-import { componentDesc } from '@ch32v003/core';
-import type { ChipSpec, ComponentSpec } from '@ch32v003/core';
+// How a board is drawn (the editor, the Board panel, the pictures of the documentation): sizes in pixels, the texts beside a part, the names of the nets.
+import { DEFAULT_PART, componentDesc } from '@ch32v003/core';
+import type { ChipSpec, ComponentSpec, LayoutRotation } from '@ch32v003/core';
+import { isAutoName, joinsOf, viewOf } from '../../../editor/document';
+import type { EditorDoc, PlacedItem } from '../../../editor/document';
+import { OUTWARD } from '../../../editor/geometry';
 import type { Point } from '../../../editor/geometry';
 import { showParam } from '../../../editor/values';
 import { ohmsText } from './strings';
@@ -33,3 +36,61 @@ export const colorOf = (c: ComponentSpec): string | undefined => {
 };
 
 export const isComponent = (o: ChipSpec | ComponentSpec): o is ComponentSpec => 'type' in o;
+
+/** A chip or a component with everything its picture needs. */
+export interface DrawnPart {
+  readonly item: PlacedItem;
+  readonly owner: ChipSpec | ComponentSpec;
+  readonly rotate: LayoutRotation;
+  /** The name above it (a supply symbol has none). */
+  readonly name: string;
+  readonly lines: readonly string[];
+  readonly color: string | undefined;
+  readonly marks: Readonly<Record<string, string>>;
+}
+
+/** `programs`: the name of the program of a chip. */
+export function drawnParts(doc: EditorDoc, programs: Readonly<Record<string, string | undefined>> = {}): DrawnPart[] {
+  const { items } = viewOf(doc);
+  return [...doc.chips, ...doc.components].flatMap((owner): DrawnPart[] => {
+    const item = items.get(owner.id);
+    if (item === undefined) return [];
+    const common = { item, owner, rotate: doc.items[owner.id]!.rotate ?? 0, name: item.shape.kind === 'gnd' || item.shape.kind === 'vdd' ? '' : owner.id };
+    if (isComponent(owner)) return [{ ...common, lines: valueLines(owner), color: colorOf(owner), marks: terminalMarks(owner) }];
+    const program = programs[owner.id];
+    return [{ ...common, lines: [owner.part ?? DEFAULT_PART, ...(program !== undefined ? [program] : [])], color: undefined, marks: {} }];
+  });
+}
+
+export interface NetLabel extends Point {
+  readonly id: string;
+  readonly anchor: 'start' | 'middle' | 'end';
+  /** The net has no wire: the name stands at its pin. */
+  readonly alone: boolean;
+}
+
+/** Names of nets the user gave: at the longest part of a wire, or at the pin of a net without wires. */
+export function netLabels(doc: EditorDoc): NetLabel[] {
+  const view = viewOf(doc);
+  return doc.nets.flatMap((n): NetLabel[] => {
+    if (isAutoName(n.id)) return [];
+    const { wires, pin } = joinsOf(doc, n);
+    if (wires.length === 0) {
+      const p = pin === null ? undefined : view.pins.get(pin);
+      if (p === undefined) return [];
+      const o = OUTWARD[p.shape.side];
+      return [{ id: n.id, x: p.x + o.x * 2.4 + (o.x === 0 ? 0.6 : 0), y: p.y + o.y * 2.4, anchor: o.x < 0 ? 'end' : 'start', alone: true }];
+    }
+    let best = { x: 0, y: 0, length: -1, flat: true };
+    for (const k of wires) {
+      const path = view.paths[k]!;
+      for (let i = 1; i < path.length; i++) {
+        const [a, b] = [path[i - 1]!, path[i]!];
+        const flat = a.y === b.y;
+        const length = Math.hypot(a.x - b.x, a.y - b.y) * (flat ? 2 : 1); // a name fits better on a horizontal line
+        if (length > best.length) best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, length, flat };
+      }
+    }
+    return [{ id: n.id, x: best.x + (best.flat ? 0 : 0.5), y: best.y - (best.flat ? 0.4 : 0), anchor: best.flat ? 'middle' : 'start', alone: false }];
+  });
+}

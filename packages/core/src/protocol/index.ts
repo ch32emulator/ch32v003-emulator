@@ -5,6 +5,7 @@
 // (run, pause, time, nets) have none. M0 only defines ping/pong, but the
 // shape is already prepared for chip-scoped messages.
 
+import type { BoardSpec } from '../board/boardConfig';
 import type { Timeline } from '../board/reverse';
 import type { LineTableData } from '../loader/dwarf';
 
@@ -334,6 +335,8 @@ export type EmuEvent =
   | { readonly type: 'reverseDone'; readonly ok: boolean }
   /** The board was replaced (a board file, an example, a lesson or a session was opened): the windows drop everything they hold about the old one; its full state follows. */
   | { readonly type: 'boardReplaced'; readonly chipIds: readonly ChipId[] }
+  /** The description of the board, without its programs: what its drawing is made of (M36). After `boardReplaced`, and to a window that asks with `refresh`. */
+  | { readonly type: 'boardSpec'; readonly spec: BoardSpec }
   /** The nets of the board (static for a loaded board). */
   | { readonly type: 'boardNets'; readonly nets: readonly NetInfo[] }
   | { readonly type: 'waveforms'; readonly reqId: number; readonly fromNs: number; readonly toNs: number; readonly confirmedNs: number; readonly nets: readonly WaveformInfo[] }

@@ -53,6 +53,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const showUnmeasured = ref(false);
   /** Pause a board that is too busy for the window and ask (M33, R3). */
   const askWhenBusy = ref(true);
+  /** Height of the drawing in the Board panel (pixels) when the user has pulled its edge; null: it follows the board (M36). */
+  const boardHeight = ref<number | null>(null);
   const loaded = ref(false);
 
   /** `chipId`: this is the window of that chip (M35). From now on it has its own folded panels: what is folded in the main window is about another one. */
@@ -91,6 +93,8 @@ export const useSettingsStore = defineStore('settings', () => {
       lessonProgress.value = out;
     }
     if (typeof data['guideHighlight'] === 'boolean') guideHighlight.value = data['guideHighlight'];
+    const height = data['boardHeight'];
+    if ('boardHeight' in data) boardHeight.value = typeof height === 'number' && height > 0 ? height : null;
     if ('theme' in data) theme.value = parseTheme(data['theme']);
     if ('showUnmeasured' in data) showUnmeasured.value = data['showUnmeasured'] === true;
     if ('askWhenBusy' in data) askWhenBusy.value = data['askWhenBusy'] !== false;
@@ -172,5 +176,10 @@ export const useSettingsStore = defineStore('settings', () => {
     save({ askWhenBusy: on });
   }
 
-  return { theme, setTheme, showUnmeasured, setShowUnmeasured, askWhenBusy, setAskWhenBusy, folded, foldedOf, loaded, load, isOpen, setOpen, panelViews, setPanelView, forgetPanelViews, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
+  function setBoardHeight(height: number | null): void {
+    boardHeight.value = height;
+    save({ boardHeight: height });
+  }
+
+  return { boardHeight, setBoardHeight, theme, setTheme, showUnmeasured, setShowUnmeasured, askWhenBusy, setAskWhenBusy, folded, foldedOf, loaded, load, isOpen, setOpen, panelViews, setPanelView, forgetPanelViews, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
 });

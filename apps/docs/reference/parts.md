@@ -65,13 +65,13 @@ The opposite: it keeps a wire low while nobody drives it, for a button to the su
 
 Joins its two sides while it is pressed. Wire one side to a pin and the other one to the ground, with a pull-up on the pin; or to the supply, with a pull-down.
 
-In the Board panel, hold the mouse button on **press**, or tick **hold** to keep it pressed. It does not bounce: a program that works here may still need debouncing on a real board. A button between two signals, as in a matrix keyboard, does nothing.
+In the drawing in the Board panel press it with the mouse, as long as you hold the mouse button, or click **hold** beside it to keep it pressed. From the keyboard: Tab to it, then Space or Enter. It does not bounce: a program that works here may still need debouncing on a real board. A button between two signals, as in a matrix keyboard, does nothing.
 
 <PartGuide type="button" />
 
 ### Analog source {#analog}
 
-A voltage for an input of the ADC, in the place of a potentiometer or an analog sensor. You move it with a slider in the Board panel. The ADC reads it against the supply of the chip; an ordinary digital input does not see it and reads 0.
+A voltage for an input of the ADC, in the place of a potentiometer or an analog sensor. Click it in the Board panel to get its slider. The ADC reads it against the supply of the chip; an ordinary digital input does not see it and reads 0.
 
 For a voltage that changes by itself, fill in *Steps in time*. This one jumps to 1 V after 1 ms and to 2.5 V after 5 ms:
 
@@ -99,7 +99,7 @@ Its brightness is the part of the last 50 ms it was lit, so PWM dims it. A pulse
 
 ### OLED display SSD1306, I2C {#ssd1306-i2c}
 
-The common small display with 128 × 64 or 128 × 32 pixels; its picture is in the Board panel. Both lines need a pull-up. The address is `0x3C`, or `0x3D` for the second display on a bus. Scrolling by the display itself is not emulated, and a warning says so.
+The common small display with 128 × 64 or 128 × 32 pixels; its picture is in the Board panel, a click shows it larger. Both lines need a pull-up. The address is `0x3C`, or `0x3D` for the second display on a bus. Scrolling by the display itself is not emulated, and a warning says so.
 
 <PartGuide type="ssd1306-i2c" />
 
@@ -179,7 +179,7 @@ It works as most such chips do: the first byte written after the address chooses
 { "0x00": 165, "0x10": 4 }
 ```
 
-*Values* are registers you change in the Board panel while the program runs, whole numbers of 1 to 4 bytes. `order` is `msb` (the high byte first, the default) or `lsb`:
+*Values* are registers you change while the program runs (click the device in the Board panel), whole numbers of 1 to 4 bytes. `order` is `msb` (the high byte first, the default) or `lsb`:
 
 ```json
 [{ "name": "temp", "reg": 16, "bytes": 2, "value": 1234, "order": "msb" }]

@@ -15,7 +15,7 @@ Aplikace: `pnpm dev` (Electron). Firmware do utility procesu při startu: `EMU_E
   - **Disassembly**: tlačítko „Current line“ vrátí okno na instrukci na pc; okolí pc se symboly z ELF (včetně XW, `c.lbu`…), klik na okraj přepíná breakpoint;
   - **Memory**: hexdump, adresa nebo název symbolu, zkratky SRAM / Flash / RCC / SysTick (čtení bez vedlejších efektů);
 - **Pins** (M4): PA/PC/PD (vstup / výstup / alternativní funkce, úroveň z **sítě** pinu, plovoucí a zkrat jsou vyznačené); u vstupu volba `–` / `0` / `1` (vynucení budičem z UI, přes deník vstupů, v čase nejbližší hranice dávky);
-- **Pohled na desku** (M4): čipy a součástky z `board.json`: **LED** (jas = podíl posledních 50 ms ve stavu 1, bliká přesně s historií sítě), **tlačítko** (stisk myší nebo „hold“), generátor a rezistory; spojení sítí v textu pod nimi. **Open board…** otevře `board.json` (`docs/BOARD-JSON.md`), **Open ELF…** firmware pro vybraný čip;
+- **Pohled na desku** (M4, od M36 se schématem, viz níže): karty čipů, spojení sítí v textu pod nimi a vedle živé schéma. **LED** svítí podle podílu posledních 50 ms, bliká přesně s historií sítě. **Open board…** otevře `board.json` (`docs/BOARD-JSON.md`), **Open ELF…** firmware pro vybraný čip;
 - **GDB** (M5): hlavička panelu ukazuje `GDB 127.0.0.1:3333`, „held by GDB session“ a „flash differs from ELF“ (po `load`); zastavení z GDB se projeví v UI a Pause v UI v GDB (`docs/GDB.md`);
 - **Warnings**: deduplikovaný log (id, čip, pc, počet), `Clear` ho vyprázdní.
 
@@ -210,6 +210,17 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 - **S čipem se přenesou i volby v panelech:** Source soubor a *follow pc*, Memory adresa, Peripherals periferie a *live*, Console *show all* (`usePanelChoice` v `lib/panel.ts`). Platí do otevření jiné desky a do souboru se neukládají.
 - **Wayland (výchozí na Ubuntu):** okno svou polohu nezná a nemůže ji nastavit, umístí ho GNOME. Velikost, maximalizace a sbalené panely fungují (Electron 45, GNOME, vyzkoušeno 2026-12-29).
 - **Nastavení:** okno ukládá jen klíč, který změnilo, proto si okna nic nepřepíšou. Hlavní proces změnu hned pošle ostatním oknům. Klíče: `foldedPanels` panely desky a výchozí stav pro nový čip, `foldedPanels@<čip>` panely čipu, `windowPlaces` polohy oken (píše jen hlavní proces), `panelView@<čip>` volby v panelech (jen v paměti). `EMU_SETTINGS_DIR` dá nastavení jinam, používá to `smoke`.
+
+### Živé schéma v panelu Board (M36)
+
+- **Jedna kresba na třech místech:** `BoardDrawing.vue` kreslí součástky, dráty, uzly a jména sítí pro editor (`EditorCanvas.vue`), panel Board (`LiveBoard.vue`) i obrázky na webu (`BoardPicture.vue`). Kdo ji použije, přidá jen svoje (výběr, stav) přes sloty a třídy.
+- **Zdroj:** událost `boardSpec` (popis desky bez programů a jejich cest) po `boardReplaced` a na `refresh`. Deska bez `layout` se rozmístí stejným `openBoard` jako v editoru. Deska ze souboru relace se popíše z nastavení v relaci (`sessionDrawing` v `utility/boardHost.ts`, U4).
+- **Součástky za běhu:** vše o typu je v `lib/liveParts.ts` (co ukazuje, co jde ovládat, jaký příkaz se pošle). Nová součástka s ovládáním potřebuje jen záznam tam, ostatní se kreslí samy. Každá si čte svůj stav (`LivePart.vue`), proto změna jedné nepřekresluje ostatní.
+- **Kolečko** posouvá okno, po kliknutí do schématu přibližuje, dokud ukazatel neodejde nebo nepřijde Esc (R1, U1). Posun a přiblížení sdílí s editorem `lib/zoomView.ts`.
+- **Úrovně drátů** jen u stojící desky (`lib/netLevels.ts`, U2). Šedý drát: žádný čip na něm není, nebo je analogový.
+- **Výška** podle desky, 170 až 285 px, tažením dolního okraje jiná (`boardHeight` v nastavení, dvojklik ji vrátí).
+- **Rozložení:** do 6 čipů karty vlevo a schéma vpravo, u víc čipů karty nahoře přes celou šířku, pod 760 px vše pod sebou.
+- **Kotvy lekcí:** `component@…` a `push-button@…` jsou na součástce ve schématu, `chip-tab@…` zůstal na kartě čipu.
 
 ## Průvodce, lekce a příklady (M17)
 

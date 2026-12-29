@@ -8,6 +8,7 @@ import { appTitle, showAbout } from './about';
 import { openDocs, registerDocsScheme, smokeDocs } from './docs';
 import { EditorWindow } from './editorWindow';
 import { EmulatorProcess } from './emulatorProcess';
+import { smokeDrawing } from './smokeDrawing';
 import { smokeEditor } from './smokeEditor';
 import { smokeGuard } from './smokeGuard';
 import { readSettings, writeSettings } from './settingsFile';
@@ -269,6 +270,14 @@ void app.whenReady().then(() => {
     // smoke test of the panels of a chip and of its own window (M35)
     void smokePanels(main, panelsSmoke, (chipId) => panelWindows.get(chipId) ?? null).then((r) => {
       console.log(`SMOKE PANELS ${r.ok ? 'OK' : 'FAIL'}: ${r.detail}`);
+      process.exitCode = r.ok ? 0 : 1;
+      app.quit();
+    });
+  }
+  if (process.env['EMU_SMOKE_DRAWING'] === '1') {
+    // smoke test of the drawing in the Board panel (M36)
+    void smokeDrawing(main, 'sw1', 'green').then((r) => {
+      console.log(`SMOKE DRAWING ${r.ok ? 'OK' : 'FAIL'}: ${r.detail}`);
       process.exitCode = r.ok ? 0 : 1;
       app.quit();
     });

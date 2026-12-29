@@ -460,3 +460,16 @@ Skutečná aplikace pod `xvfb` na Ubuntu, `smoke` (čtvrtá část). Čas od zam
 | zastavený proces (`SIGSTOP`) | 12,8 s (2 s se čeká na `SIGTERM`) |
 | konec aplikace se zamrzlým hlavním oknem | křížkem 0,5 s; *Quit* také skončí |
 | sestavený web, smyčka ve Workeru, dvakrát po sobě | otázka za 10,6 a 10,3 s, po restartu 0,3 a 0,4 s |
+
+## M36: schéma v panelu Board (2026-12-29)
+
+`window-load` jako u M32, sestavení před M36 (`f7c4d00`) a po něm střídavě, dva běhy po 10 s.
+
+| Deska | | Rychlost | Zpráv/s | Potvrzení (medián / nejvíc) | *Pause* vidět v okně za |
+|---|---|---|---|---|---|
+| 16 čipů `lesson_blink`, plná rychlost | před | 0,028× | 27 až 28 | 5 / 72 až 99 ms | 65 až 85 ms |
+| | po | 0,027 až 0,028× | 27 až 28 | 5 / 145 až 146 ms | 55 až 57 ms |
+| `generator-input` (1 kHz) | před | 0,449 až 0,452× | 28 | 4 / 54 až 57 ms | 159 až 179 ms |
+| | po | 0,450 až 0,455× | 28 | 4 / 81 až 89 ms | 16 až 24 ms |
+
+- **Běžné potvrzování se nezměnilo**, fronta je dál nejvýš 1. Nejdelší potvrzení je o 25 až 75 ms delší, nejspíš první vykreslení schématu. Mez otázky z M33 je 500 ms.

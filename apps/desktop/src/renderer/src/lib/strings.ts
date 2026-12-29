@@ -151,3 +151,22 @@ export const measuredText = {
   board: (chipIds: readonly string[]): string => `${chipIds.length === 1 ? 'Chip' : 'Chips'} ${chipIds.join(', ')}: unmeasured chip: behaviour and timing come from the datasheet, not from measurement`,
   option: (part: string): string => `${part} (unmeasured)`,
 } as const;
+
+/** The drawing in the Board panel (M36). */
+export const liveText = {
+  hint: 'click the drawing, then the wheel zooms',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  fit: 'Fit',
+  fitTitle: 'Show the whole board',
+  edge: 'Height of the drawing: drag the edge, or use the arrow keys; a double click gives the height of the board back',
+  none: 'There is no drawing of this board.',
+  hold: 'hold',
+  holdTitle: (id: string): string => `Keep ${id} pressed`,
+  press: (id: string): string => `Press ${id}`,
+  open: (id: string): string => `Set ${id}`,
+  screen: (id: string): string => `Show the picture of ${id}`,
+  chip: (id: string): string => `Show the panels of chip ${id}`,
+  close: 'Close',
+  levels: { high: 'high', low: 'low', floating: 'floating', short: 'short circuit' },
+};
