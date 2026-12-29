@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
-import { usePanelOpen } from '../lib/panel';
+import { usePanelChoice, usePanelOpen } from '../lib/panel';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -24,11 +24,13 @@ const pc = computed(() => state.value?.regs[16] ?? 0);
 const here = computed(() => (stopped.value ? (table.value?.addrToLine(pc.value) ?? null) : null));
 const bps = computed(() => new Set(state.value?.breakpoints ?? []));
 
-const file = ref<string | null>(null);
+const file = usePanelChoice(props.chipId, 'file', null);
 const text = ref<string | null>(null);
 const message = ref<string | null>(null);
 const resolved = ref<string | null>(null);
-const follow = ref(true);
+const follow = usePanelChoice(props.chipId, 'follow', true);
+/** A window that has just been opened with a file chosen before: the first place of the chip it hears of is not a new stop. */
+let chosen = file.value !== null && !view.value?.info;
 const notice = ref('');
 const mapFrom = ref('');
 const mapTo = ref('');
@@ -81,12 +83,15 @@ function goCurrent(): void {
 watch(
   files,
   (list) => {
+    if (!view.value?.info) return; // nothing is known of the firmware yet
     if (file.value === null || !list.includes(file.value)) file.value = list.find((f) => /\.(c|cpp)$/.test(f) && !/ch32fun\.c$/.test(f)) ?? list[0] ?? null;
   },
   { immediate: true },
 );
 watch(here, (h) => {
-  if (h && follow.value && h.file !== file.value) file.value = h.file;
+  const kept = chosen;
+  if (h) chosen = false;
+  if (h && follow.value && !kept && h.file !== file.value) file.value = h.file;
   else void nextTick(scrollToCurrent);
 });
 watch(file, () => void load(), { immediate: true });
@@ -134,12 +139,12 @@ const short = (p: string): string => {
   const parts = p.split('/');
   return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : p;
 };
-const open = usePanelOpen('source');
+const open = usePanelOpen('source', props.chipId);
 </script>
 
 <template>
   <section class="src card" data-tour="source">
-    <PanelToggle id="source" label="the source" />
+    <PanelToggle id="source" :chip-id="chipId" label="the source" />
     <div class="head row">
       <strong>Source</strong>
       <ChipBadge :chip-id="chipId" />

@@ -29,7 +29,8 @@ Uživatelé si 2026-12-29 stěžovali na prázdné místo a na to, že není poz
 | R2 | Co s dnešními rámečky součástek vedle čipů? | Nahradí je schéma. Karty čipů a textový seznam propojů zůstanou. |
 | R3 | Které parametry půjdou měnit? | Ty, které jdou měnit za běhu už dnes: tlačítko včetně podržení, napětí analogového zdroje, dotyková ploška, hodnoty zařízení I2C a SPI. Ostatní (odpor, barva LED, adresa) jen v editoru, protože jejich změna staví desku znovu od času 0. |
 | R4 | Jak bude vypadat editor na webu? | Samostatná celostránková stránka, kde se přepíná mezi emulátorem a editorem. Deska se ukládá jako ZIP i s programy, rozdělaná kresba zůstává v prohlížeči. Zdrojové soubory vlastního programu web nepřečte, uživatel uvidí Disassembly. |
-| R5 | Doplňky k odpojování čipů | Odpojené okno si pamatuje polohu, velikost a vlastní sbalené panely. Všechny panely čipu mají v záhlaví štítek se jménem čipu. |
+| R5 | Doplňky k odpojování čipů | Odpojené okno si pamatuje polohu, velikost a vlastní sbalené panely (sbalení změnilo R6). Všechny panely čipu mají v záhlaví štítek se jménem čipu. |
+| R6 | Sbalení při odpojení a návratu (po zkoušce M35, 2026-12-29) | Sbalené panely a volby v nich patří čipu a jdou s ním do okna i zpět. |
 
 ## Upřesnění U1 až U6 (schválená 2026-12-29)
 
@@ -66,12 +67,12 @@ Uživatelé si 2026-12-29 stěžovali na prázdné místo a na to, že není poz
 - **Source:** všechny řádky stejně vysoké jako dnešní řádky bez kódu, nic se nezalamuje, dlouhý řádek se posouvá vodorovně s celým okénkem. Okraj s breakpointem a číslo řádku mají pevnou šířku. Zvýraznění aktuálního řádku sahá přes celou šířku i po posunutí.
 - **Disassembly:** okraj má pevnou šířku i v úzkém okně.
 - **Štítek čipu** ze Source dostanou Console, Disassembly, Registers, Pins, Peripherals a Memory (U5). Jeden sdílený kousek kódu, ne sedm kopií. Panely desky (Board, Logic analyzer, Warnings) ho nemají.
-- **Odpojené okno** si pamatuje polohu, velikost, maximalizaci a sbalené panely podle jména čipu (U3). Když uložené místo není na žádném připojeném monitoru, otevře se na hlavním. Poprvé převezme sbalení z hlavního okna.
+- **Odpojené okno** si pamatuje polohu, velikost, maximalizaci podle jména čipu (U3). Sbalené panely a volby v nich se přenášejí s čipem oběma směry (R6). Když uložené místo není na žádném připojeném monitoru, otevře se na hlavním.
 - **Nastavení:** okno ukládá jen to, co změnilo, takže si okna nic nepřepíšou. Starý soubor `emulator-settings.json` se čte dál a hlavní okno po aktualizaci vypadá stejně.
 
 **Hotovo, když:**
 - v okně aplikace mají všechny řádky `spi_master_slave.c` stejnou výšku a kliknutí do okraje řádku 24 dá breakpoint na `0x75c`, i v úzkém okně (zkouška ve skutečném okně, `scripts/smoke.mjs`),
-- odpojené okno se po zavření i po novém spuštění otevře na stejném místě, stejně velké a se stejně sbalenými panely, a hlavní okno se tím nezmění,
+- odpojené okno se po zavření i po novém spuštění otevře na stejném místě, stejně velké a panely jsou sbalené tak, jak byly u čipu naposledy, ať v kterémkoli okně,
 - test nastavení: dvě okna změní každé něco jiného a obě změny zůstanou,
 - zadavatel vyzkoušel na Ubuntu i Windows, včetně odpojení monitoru, pokud ho má.
 

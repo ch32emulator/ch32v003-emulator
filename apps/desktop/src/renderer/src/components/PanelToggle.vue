@@ -6,9 +6,9 @@ import { computed } from 'vue';
 import { HELP_PAGES, openHelp } from '../lib/help';
 import { useSettingsStore } from '../stores/settings';
 
-const props = withDefaults(defineProps<{ id: string; label?: string; fold?: boolean }>(), { label: undefined, fold: true });
+const props = withDefaults(defineProps<{ id: string; label?: string; fold?: boolean; chipId?: string | null }>(), { label: undefined, chipId: null, fold: true });
 const settings = useSettingsStore();
-const open = computed(() => settings.isOpen(props.id));
+const open = computed(() => settings.isOpen(props.id, props.chipId));
 const helpPage = computed(() => HELP_PAGES[props.id] ?? null);
 </script>
 
@@ -31,7 +31,7 @@ const helpPage = computed(() => HELP_PAGES[props.id] ?? null);
     :data-testid="`fold-${id}`"
     :aria-expanded="open"
     :title="open ? `Fold ${label ?? id}` : `Unfold ${label ?? id}`"
-    @click="settings.setOpen(id, !open)"
+    @click="settings.setOpen(id, !open, chipId)"
   >
     {{ open ? '▾' : '▸' }}
   </button>

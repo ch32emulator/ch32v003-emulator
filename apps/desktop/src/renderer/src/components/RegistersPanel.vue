@@ -22,12 +22,12 @@ const columns = computed(() =>
   ),
 );
 const csrs = computed(() => Object.entries(view.value?.state?.csrs ?? {}).map(([name, value]) => ({ name, value, changed: view.value?.changedCsrs.includes(name) === true })));
-const open = usePanelOpen('registers');
+const open = usePanelOpen('registers', props.chipId);
 </script>
 
 <template>
   <section class="regs card" data-tour="registers">
-    <PanelToggle id="registers" label="the registers" />
+    <PanelToggle id="registers" :chip-id="chipId" label="the registers" />
     <div class="head"><strong>{{ T.title }}</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">{{ T.hint }}</span></div>
     <div v-show="open" class="grid mono" data-testid="registers">
       <div v-for="(groups, c) in columns" :key="c">

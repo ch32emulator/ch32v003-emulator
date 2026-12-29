@@ -147,7 +147,7 @@ export const useGuideStore = defineStore('guide', () => {
     },
     netEdges: (net) => edgeCounts.value[net] ?? null,
     variable: (chipId, symbol, size) => variableValues.value[`${chipId}|${symbol}|${size}`] ?? null,
-    panelOpen: (panel) => settings.isOpen(panel),
+    panelOpen: (panel) => settings.isOpen(panel, chips.current?.chipId ?? null),
     selectedChip: () => chips.current?.chipId ?? null,
     analyzerNets: () => analyzer.selected,
   };
@@ -253,7 +253,7 @@ export const useGuideStore = defineStore('guide', () => {
         void emu.boardGet().then((r) => r.board && emu.boardApply({ text: JSON.stringify(a.board), file: null, unsaved: true, programs: r.board.programs }));
         break;
       case 'openPanel':
-        settings.setOpen(a.panel, true);
+        settings.setOpen(a.panel, true, chips.current?.chipId ?? null);
         break;
       case 'showNets':
         for (const n of a.nets) if (!analyzer.selected.includes(n)) analyzer.toggle(n);

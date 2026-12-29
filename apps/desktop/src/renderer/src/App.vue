@@ -118,7 +118,7 @@ watch(
       <span class="mono muted">board time {{ emu.board ? (emu.board.timeNs / 1e6).toFixed(3) + ' ms' : '–' }} · {{ emu.board?.running ? 'running' : 'stopped' }}</span>
       <span v-if="emu.waitingFor.length" class="muted">waiting for {{ emu.waitingFor.join(', ') }}</span>
     </div>
-    <ChipPanel v-if="chips.views.some((v) => v.chipId === panelOf)" :key="panelOf" :chip-id="panelOf" :in-window="true" />
+    <ChipPanel v-if="settings.loaded && chips.views.some((v) => v.chipId === panelOf)" :key="panelOf" :chip-id="panelOf" :in-window="true" />
     <p v-else class="muted">Waiting for the board…</p>
   </main>
   <main v-else class="shell">

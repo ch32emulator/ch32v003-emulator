@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
-import { usePanelOpen } from '../lib/panel';
+import { usePanelChoice, usePanelOpen } from '../lib/panel';
 // Console of a chip. A firmware that prints a lot (examples/input_capture: two lines per period of the PWM) must not slow the whole UI down: the cost of
 // laying out a long `<pre>` at every update is what did that (M11 manual check, Q-011), so only the TAIL of the output is shown (`SHOW_CHARS`, "show all" lifts
 // the limit), the text is updated at most every `REFRESH_MS` and the view scrolls only when it is already at the bottom.
@@ -17,7 +17,7 @@ const emu = useEmuStore();
 const chips = useChipsStore();
 const line = ref('');
 const out = ref<HTMLElement | null>(null);
-const showAll = ref(false);
+const showAll = usePanelChoice(props.chipId, 'showAll', false);
 
 const full = computed(() => chips.views.find((v) => v.chipId === props.chipId)?.console ?? '');
 /** The text as of the last refresh (a copy that follows `full` at a limited rate). */
@@ -74,12 +74,12 @@ watch(shown, async () => {
   await nextTick();
   if (atBottom) el.scrollTop = el.scrollHeight;
 });
-const open = usePanelOpen('console');
+const open = usePanelOpen('console', props.chipId);
 </script>
 
 <template>
   <section class="console card" data-tour="console">
-    <PanelToggle id="console" label="the console" />
+    <PanelToggle id="console" :chip-id="chipId" label="the console" />
     <div class="head row">
       <span><strong>Console</strong> <ChipBadge :chip-id="chipId" /></span>
       <span v-if="hidden" class="muted small" data-testid="console-trimmed" title="Only the last lines are shown (a long output slows the UI down)">older output hidden</span>

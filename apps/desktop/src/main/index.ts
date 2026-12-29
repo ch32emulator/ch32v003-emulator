@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, shell } from 'electron';
-import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, LESSONS_OPEN_CHANNEL, PANEL_VIEW, SETTINGS_CHANGED_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { EditorMode, SmokeResult } from '../shared/ipc';
 import { parseTheme } from '../shared/theme';
 import { appTitle, showAbout } from './about';
@@ -45,6 +45,8 @@ let shuttingDown = false;
 const emulator = new EmulatorProcess(() => mainWindow);
 
 let settings: Record<string, unknown> = {};
+/** What is chosen in the panels of the chips (`PANEL_VIEW`): shared by the windows, not saved. */
+let panelViews: Record<string, unknown> = {};
 
 /** `EMU_SETTINGS_DIR`: the smoke tests keep their settings apart from those of the user. */
 const settingsPlaces = (): SettingsPlaces => {
@@ -227,11 +229,16 @@ void app.whenReady().then(() => {
   });
   settings = readSettings(settingsPlaces());
   applyTheme();
-  ipcMain.handle(SETTINGS_GET_CHANNEL, () => settings);
-  ipcMain.on(SETTINGS_SET_CHANNEL, (_event, patch: unknown) => {
+  ipcMain.handle(SETTINGS_GET_CHANNEL, () => ({ ...settings, ...panelViews }));
+  ipcMain.on(SETTINGS_SET_CHANNEL, (event, patch: unknown) => {
     if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return;
-    saveSettings(patch as Record<string, unknown>);
+    const entries = Object.entries(patch);
+    const saved = entries.filter(([key]) => !key.startsWith(PANEL_VIEW));
+    panelViews = { ...panelViews, ...Object.fromEntries(entries.filter(([key]) => key.startsWith(PANEL_VIEW))) };
+    if (saved.length > 0) saveSettings(Object.fromEntries(saved));
     applyTheme();
+    const news = Object.fromEntries(entries.filter(([, value]) => value !== null)); // null: every window forgets for itself (stores/settings.ts)
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && w.webContents !== event.sender) w.webContents.send(SETTINGS_CHANGED_CHANNEL, news);
   });
   ipcMain.on(DOCS_OPEN_CHANNEL, (_event, page: unknown) => openDocs(page));
   ipcMain.handle(BOARD_SAVE_DIALOG_CHANNEL, async (event, title: unknown, file: unknown) => {

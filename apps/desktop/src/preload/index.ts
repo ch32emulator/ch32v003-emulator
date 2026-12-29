@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EDITOR_DRAFT_CHANNEL, EDITOR_DRAFT_GET_CHANNEL, EDITOR_OPEN_CHANNEL, EDITOR_REQUEST_CHANNEL, EDITOR_SAVED_CHANNEL, EDITOR_SAVE_CHANNEL, EDITOR_STATE_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
+import { BOARD_SAVE_DIALOG_CHANNEL, DETACHED_CHANNEL, DETACH_CHIP_CHANNEL, DOCS_OPEN_CHANNEL, EDITOR_DRAFT_CHANNEL, EDITOR_DRAFT_GET_CHANNEL, EDITOR_OPEN_CHANNEL, EDITOR_REQUEST_CHANNEL, EDITOR_SAVED_CHANNEL, EDITOR_SAVE_CHANNEL, EDITOR_STATE_CHANNEL, EMU_PORT_CHANNEL, LESSONS_OPEN_CHANNEL, SETTINGS_CHANGED_CHANNEL, SETTINGS_GET_CHANNEL, SETTINGS_SET_CHANNEL, SMOKE_RESULT_CHANNEL } from '../shared/ipc';
 import type { EditorMode, SmokeResult } from '../shared/ipc';
 import type { PortReason } from '../shared/guard';
 
@@ -44,6 +44,9 @@ contextBridge.exposeInMainWorld('emuHost', {
   settings: {
     get: (): Promise<Record<string, unknown>> => ipcRenderer.invoke(SETTINGS_GET_CHANNEL) as Promise<Record<string, unknown>>,
     set: (patch: Record<string, unknown>): void => ipcRenderer.send(SETTINGS_SET_CHANNEL, patch),
+    onChange: (callback: (patch: Record<string, unknown>) => void): void => {
+      ipcRenderer.on(SETTINGS_CHANGED_CHANNEL, (_event, patch: Record<string, unknown>) => callback(patch));
+    },
   },
   /** The window of a chip's panel is opened with `?chip=<id>` (see main/index.ts). */
   panelOf: new URLSearchParams(process.argv.find((a) => a.startsWith('--emu-panel='))?.replace('--emu-panel=', 'chip=') ?? '').get('chip'),

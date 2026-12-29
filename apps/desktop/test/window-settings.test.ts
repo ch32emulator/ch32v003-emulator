@@ -1,4 +1,4 @@
-// M35: every window saves only what it has changed, the window of a chip has its own folded panels, and it opens where it was.
+// M35: every window saves only what it has changed, what is folded and chosen in the panels goes with the chip, and its window opens where it was.
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fitPlace, placeOf, placePatch } from '../src/main/windowPlaces';
@@ -16,7 +16,13 @@ describe('settings of several windows', () => {
   };
   beforeEach(() => {
     stored = {};
-    g.window = { emuHost: { settings: { get: () => Promise.resolve(structuredClone(stored)), set: (patch: Record<string, unknown>) => void (stored = { ...stored, ...structuredClone(patch) }) } } };
+    const windows: Array<(patch: Record<string, unknown>) => void> = [];
+    // what the main process does: it keeps the patch and passes it on
+    const set = (patch: Record<string, unknown>): void => {
+      stored = { ...stored, ...structuredClone(patch) };
+      for (const take of windows) take(structuredClone(patch));
+    };
+    g.window = { emuHost: { settings: { get: () => Promise.resolve(structuredClone(stored)), set, onChange: (take: (patch: Record<string, unknown>) => void) => void windows.push(take) } } };
   });
   afterEach(() => {
     delete g.window;
@@ -33,20 +39,35 @@ describe('settings of several windows', () => {
     expect(stored).toEqual({ theme: 'dark', askWhenBusy: false, foldedPanels: ['pins'], lessonProgress: { '01-first-run': { step: 2, done: false } } });
   });
 
-  it('the window of a chip takes over the folded panels of the main window once, then each has its own', async () => {
-    stored = { foldedPanels: ['pins'], theme: 'dark' }; // the file of version 1.3.0
+  it('folded panels belong to the chip, in whichever window it is; those of the board do not', async () => {
+    stored = { foldedPanels: ['pins', 'warnings'], theme: 'dark' }; // the file of version 1.3.0
     const main = await open();
-    expect([main.isOpen('pins'), main.isOpen('memory'), main.theme]).toEqual([false, true, 'dark']);
-    const a = await open('a');
-    expect(a.isOpen('pins')).toBe(false);
-    a.setOpen('memory', false);
-    main.setOpen('pins', true);
-    main.setOpen('console', false);
-    const b = await open('b');
-    b.setOpen('registers', false);
-    expect(stored).toMatchObject({ foldedPanels: ['console'], 'foldedPanels@a': ['pins', 'memory'], 'foldedPanels@b': ['console', 'registers'] });
-    expect((await open('a')).folded).toEqual(['pins', 'memory']);
-    expect((await open()).folded).toEqual(['console']);
+    const win = await open('a');
+    expect([win.isOpen('pins', 'a'), win.isOpen('memory', 'a'), win.isOpen('warnings', 'a')]).toEqual([false, true, false]);
+    win.setOpen('memory', false, 'a');
+    win.setOpen('pins', true, 'a');
+    // back in the main window; the other chip has its own
+    expect([main.isOpen('memory', 'a'), main.isOpen('pins', 'a')]).toEqual([false, true]);
+    main.setOpen('console', false, 'b');
+    expect([main.isOpen('console', 'a'), main.isOpen('console', 'b'), win.isOpen('console', 'a')]).toEqual([true, false, true]);
+    main.setOpen('warnings', true, 'b');
+    expect([main.isOpen('warnings', 'a'), main.isOpen('warnings')]).toEqual([true, true]);
+    const again = await open('a');
+    expect([again.isOpen('memory', 'a'), again.isOpen('pins', 'a'), again.isOpen('console', 'a'), again.theme]).toEqual([false, true, true, 'dark']);
+    // a chip that is new here looks like the one that was folded last
+    expect(again.isOpen('console', 'c')).toBe(false);
+  });
+
+  it('what is chosen in the panels goes with the chip, until there is another board', async () => {
+    const main = await open();
+    main.setPanelView('a', { memory: '0x20000040' });
+    main.setPanelView('a', { follow: false });
+    const win = await open('a');
+    expect(win.panelViews['a']).toEqual({ memory: '0x20000040', follow: false });
+    win.setPanelView('a', { memory: 'g_last' });
+    expect(main.panelViews['a']).toEqual({ memory: 'g_last', follow: false });
+    main.forgetPanelViews();
+    expect((await open()).panelViews['a'] ?? {}).toEqual({});
   });
 
   it('a browser keeps what is stored already, too', async () => {

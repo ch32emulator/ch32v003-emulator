@@ -49,7 +49,7 @@ The badge next to the firmware name says which [timing table](/guides/calibratio
 
 **Console**, **Source**, **Disassembly**, **Registers**, **Pins**, **Peripherals** and **Memory** belong to the chip selected in the Board panel. On a board of several chips each of them says which one it is (*chip A*). **Board**, **Logic analyzer** and **Warnings** belong to the whole board.
 
-In the application, **detach** opens the panels of the chip in a window of their own, so that you can watch two chips side by side. Close the window to bring them back. The window opens the next time as you left it: its size, its position and its folded panels, separately for every name of a chip. On Linux with Wayland the system chooses the position.
+In the application, **detach** opens the panels of the chip in a window of their own, so that you can watch two chips side by side. Close the window to bring them back. What you have folded and chosen in the panels goes with the chip, there and back. The window opens the next time where you left it and as large, separately for every name of a chip. On Linux with Wayland the system chooses the position.
 
 ## Console {#console}
 

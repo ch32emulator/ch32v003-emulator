@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
-import { usePanelOpen } from '../lib/panel';
+import { usePanelChoice, usePanelOpen } from '../lib/panel';
 // Panel of the peripherals (ZADANI.md §12, M11): the registers of the selected peripheral decoded into fields. The registers are read with
 // `peek` (the same path as the Memory panel, no side effects), while the chip is halted, on demand, or continuously ("live").
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -19,8 +19,8 @@ const chips = useChipsStore();
 const view = computed(() => chips.views.find((v) => v.chipId === props.chipId));
 /** The peripherals of this chip (its description says which and where). */
 const maps = computed(() => registerMaps(partOfInfo(view.value?.info).chip));
-const selected = ref<string>(maps.value[0]!.id);
-const live = ref(false);
+const selected = usePanelChoice(props.chipId, 'peripheral', maps.value[0]!.id);
+const live = usePanelChoice(props.chipId, 'live', false);
 const values = ref<Record<number, number>>({});
 const previous = ref<Record<number, number>>({});
 const periph = computed<PeriphDef>(() => maps.value.find((p) => p.id === selected.value) ?? maps.value[0]!);
@@ -77,7 +77,7 @@ watch(live, (on) => {
   if (timer !== null) clearInterval(timer);
   timer = on ? setInterval(() => void refresh(), 250) : null;
   if (on) void refresh(); // shows at once, not after the first period
-});
+}, { immediate: true });
 onBeforeUnmount(() => {
   if (timer !== null) clearInterval(timer);
 });
@@ -97,12 +97,12 @@ const rows = computed<Row[]>(() => periph.value.regs.map((reg) => {
     fields: value === undefined ? [] : decodeReg(reg, value).filter(([, v]) => v !== 0 || false).map(([name, v, text]) => ({ name, v, text, width: reg.fields.find((f) => f.name === name)?.width ?? 1 })),
   };
 }));
-const open = usePanelOpen('peripherals');
+const open = usePanelOpen('peripherals', props.chipId);
 </script>
 
 <template>
   <section class="periph card" data-tour="peripherals" data-testid="periph-panel">
-    <PanelToggle id="peripherals" label="the peripherals" />
+    <PanelToggle id="peripherals" :chip-id="chipId" label="the peripherals" />
     <div class="head row">
       <strong>Peripherals</strong>
       <ChipBadge :chip-id="chipId" />

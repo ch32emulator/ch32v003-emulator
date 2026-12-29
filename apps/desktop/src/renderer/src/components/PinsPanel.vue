@@ -17,12 +17,12 @@ const MODE_TEXT: Record<string, string> = {
 };
 const isInput = (mode: string): boolean => mode === 'input' || mode === 'input-pull' || mode === 'analog';
 const levelText = (p: { level: number; floating: boolean; short: boolean }): string => (p.short ? 'short' : p.floating ? `${p.level} (floating)` : String(p.level));
-const open = usePanelOpen('pins');
+const open = usePanelOpen('pins', props.chipId);
 </script>
 
 <template>
   <section class="pins card" data-tour="pins">
-    <PanelToggle id="pins" label="the pins" />
+    <PanelToggle id="pins" :chip-id="chipId" label="the pins" />
     <div class="head"><strong>Pins</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">(an input can be forced from here)</span></div>
     <table v-show="open" class="mono" data-testid="pins">
       <thead>

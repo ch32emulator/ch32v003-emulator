@@ -28,6 +28,8 @@ interface EmuHostApi {
   readonly settings: {
     get(): Promise<Record<string, unknown>>;
     set(patch: Record<string, unknown>): void;
+    /** Another window has changed these settings. */
+    onChange?(callback: (patch: Record<string, unknown>) => void): void;
   };
   /** Open a page of the documentation (`/reference/panels#console`) in its own window (the documentation is shipped with the application). */
   openDocs(page: string): void;

@@ -22,6 +22,10 @@ export const DETACHED_CHANNEL = 'emu-detached';
 export const SETTINGS_GET_CHANNEL = 'emu-settings-get';
 /** renderer → main: merge a patch into the settings and save the file. */
 export const SETTINGS_SET_CHANNEL = 'emu-settings-set';
+/** main → renderer: another window has changed these settings (a patch). */
+export const SETTINGS_CHANGED_CHANNEL = 'emu-settings-changed';
+/** Keys of the settings that hold what is chosen in the panels of a chip (`panelView@master`): the windows share them, the file does not have them (M35). */
+export const PANEL_VIEW = 'panelView@';
 /** renderer → main: open a page of the documentation (`/reference/panels#console`) in its own window (M18). */
 export const DOCS_OPEN_CHANNEL = 'emu-open-docs';
 /** main → renderer: the Help menu asks for the lessons panel. */

@@ -161,6 +161,7 @@ export const useEmuStore = defineStore('emu', () => {
     lastError.value = null;
     notice.value = null;
     sourceRoots.value = [];
+    settings.forgetPanelViews();
     useChipsStore().onEvent(event);
     boardGeneration.value++;
   }

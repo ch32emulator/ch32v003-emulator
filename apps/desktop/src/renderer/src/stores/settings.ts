@@ -1,8 +1,29 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
+import { inApplication } from '../lib/host';
+import { PANEL_VIEW } from '../../../shared/ipc';
 import { parseTheme, type Theme } from '../../../shared/theme';
 
 const LOCAL_KEY = 'ch32v003-emulator-settings';
+
+/** The panels that belong to a chip: they are folded for each chip, not for a window (M35). The others belong to the board. */
+const CHIP_PANELS: ReadonlySet<string> = new Set(['console', 'source', 'disasm', 'registers', 'pins', 'peripherals', 'memory']);
+const FOLDED = 'foldedPanels';
+const FOLDED_OF = `${FOLDED}@`;
+
+/** What the user has chosen in the panels of a chip. It goes with the chip into its own window and back, and ends with the board; it is not saved. */
+export interface PanelView {
+  /** Source: the file that is shown, and whether it follows the pc. */
+  readonly file?: string | null;
+  readonly follow?: boolean;
+  /** Memory: the address or the symbol. */
+  readonly memory?: string;
+  /** Peripherals: the one that is shown, and whether it is read all the time. */
+  readonly peripheral?: string;
+  readonly live?: boolean;
+  /** Console: all the output. */
+  readonly showAll?: boolean;
+}
 
 export interface LessonProgress {
   readonly step: number;
@@ -14,8 +35,11 @@ export interface LessonProgress {
  * browser (the mock) they live in `localStorage`. Every panel is open until the user folds it.
  */
 export const useSettingsStore = defineStore('settings', () => {
-  /** Ids of the folded panels of this window. */
+  /** Ids of the folded panels: those of the board, and those of a chip nobody has folded anything for yet (as they were folded last). */
   const folded = ref<readonly string[]>([]);
+  /** Per name of the chip: its folded panels, in whichever window it is shown. */
+  const foldedOf = ref<Readonly<Record<string, readonly string[]>>>({});
+  const panelViews = ref<Readonly<Record<string, PanelView>>>({});
   /** Progress in the lessons (M17): per lesson id the step the user has reached (0-based) and whether the lesson was finished. */
   const lessonProgress = ref<Readonly<Record<string, LessonProgress>>>({});
   /** "Show me" is on: the element a step is about is highlighted from the start of the step (the user can switch it off). */
@@ -30,12 +54,9 @@ export const useSettingsStore = defineStore('settings', () => {
   /** Pause a board that is too busy for the window and ask (M33, R3). */
   const askWhenBusy = ref(true);
   const loaded = ref(false);
-  /** Where the folded panels of this window are kept. */
-  let foldedKey = 'foldedPanels';
 
-  /** `chipId`: this is the window of that chip (M35). It keeps its own folded panels, the first time those of the main window. */
+  /** `chipId`: this is the window of that chip (M35). From now on it has its own folded panels: what is folded in the main window is about another one. */
   async function load(chipId: string | null = null): Promise<void> {
-    if (chipId !== null) foldedKey = `foldedPanels@${chipId}`;
     let data: Record<string, unknown> = {};
     try {
       const host = window.emuHost?.settings;
@@ -44,9 +65,22 @@ export const useSettingsStore = defineStore('settings', () => {
     } catch {
       /* no stored settings: the defaults */
     }
-    const f = data[foldedKey] ?? data['foldedPanels'];
-    if (Array.isArray(f)) folded.value = f.filter((x): x is string => typeof x === 'string');
-    if (chipId !== null && data[foldedKey] === undefined) save({ [foldedKey]: [...folded.value] });
+    take(data);
+    window.emuHost?.settings.onChange?.(take); // another window has changed something
+    if (chipId !== null && foldedOf.value[chipId] === undefined) saveFolded(chipId, foldedIn(chipId));
+    loaded.value = true;
+  }
+
+  const strings = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null);
+
+  /** Takes over the settings that are in `data`; the others stay. */
+  function take(data: Readonly<Record<string, unknown>>): void {
+    folded.value = strings(data[FOLDED]) ?? folded.value;
+    for (const [key, value] of Object.entries(data)) {
+      const list = key.startsWith(FOLDED_OF) ? strings(value) : null;
+      if (list !== null) foldedOf.value = { ...foldedOf.value, [key.slice(FOLDED_OF.length)]: list };
+      if (key.startsWith(PANEL_VIEW)) panelViews.value = { ...panelViews.value, [key.slice(PANEL_VIEW.length)]: (value ?? {}) as PanelView };
+    }
     const lp = data['lessonProgress'];
     if (typeof lp === 'object' && lp !== null && !Array.isArray(lp)) {
       const out: Record<string, LessonProgress> = {};
@@ -57,10 +91,9 @@ export const useSettingsStore = defineStore('settings', () => {
       lessonProgress.value = out;
     }
     if (typeof data['guideHighlight'] === 'boolean') guideHighlight.value = data['guideHighlight'];
-    theme.value = parseTheme(data['theme']);
-    showUnmeasured.value = data['showUnmeasured'] === true;
-    askWhenBusy.value = data['askWhenBusy'] !== false;
-    loaded.value = true;
+    if ('theme' in data) theme.value = parseTheme(data['theme']);
+    if ('showUnmeasured' in data) showUnmeasured.value = data['showUnmeasured'] === true;
+    if ('askWhenBusy' in data) askWhenBusy.value = data['askWhenBusy'] !== false;
   }
 
   /** Saves only what this window has changed: what another window saved in the meantime stays. */
@@ -74,12 +107,35 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  const isOpen = (id: string): boolean => !folded.value.includes(id);
+  const foldedIn = (chipId: string): readonly string[] => foldedOf.value[chipId] ?? folded.value.filter((id) => CHIP_PANELS.has(id));
+  function saveFolded(chipId: string, list: readonly string[]): void {
+    foldedOf.value = { ...foldedOf.value, [chipId]: list };
+    save({ [FOLDED_OF + chipId]: [...list] });
+  }
 
-  function setOpen(id: string, open: boolean): void {
-    const rest = folded.value.filter((x) => x !== id);
-    folded.value = open ? rest : [...rest, id];
-    save({ [foldedKey]: [...folded.value] });
+  /** `chipId`: the chip the panel belongs to, or the one that is shown; the panels of the board do not depend on it. */
+  const isOpen = (id: string, chipId: string | null = null): boolean => !(chipId !== null && CHIP_PANELS.has(id) ? foldedIn(chipId) : folded.value).includes(id);
+
+  function setOpen(id: string, open: boolean, chipId: string | null = null): void {
+    const change = (list: readonly string[]): string[] => (open ? list.filter((x) => x !== id) : [...list.filter((x) => x !== id), id]);
+    if (chipId !== null && CHIP_PANELS.has(id)) saveFolded(chipId, change(foldedIn(chipId)));
+    folded.value = change(folded.value);
+    save({ [FOLDED]: [...folded.value] });
+  }
+
+  function setPanelView(chipId: string, change: PanelView): void {
+    const next = { ...panelViews.value[chipId], ...change };
+    panelViews.value = { ...panelViews.value, [chipId]: next };
+    if (inApplication()) save({ [PANEL_VIEW + chipId]: next });
+  }
+  /**
+   * Another board: its chips are not the ones the choices were about, although they may have the same names. Every window hears of the board and
+   * forgets for itself; the main one also tells the main process, which does not pass it on (another window may have made a new choice already).
+   */
+  function forgetPanelViews(): void {
+    const ids = Object.keys(panelViews.value);
+    panelViews.value = {};
+    if (inApplication() && !window.emuHost!.panelOf && ids.length > 0) save(Object.fromEntries(ids.map((id) => [PANEL_VIEW + id, null])));
   }
 
   /** Remember how far the user is in a lesson (`id` null with `reset`: forget all lessons). */
@@ -116,5 +172,5 @@ export const useSettingsStore = defineStore('settings', () => {
     save({ askWhenBusy: on });
   }
 
-  return { theme, setTheme, showUnmeasured, setShowUnmeasured, askWhenBusy, setAskWhenBusy, folded, loaded, load, isOpen, setOpen, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
+  return { theme, setTheme, showUnmeasured, setShowUnmeasured, askWhenBusy, setAskWhenBusy, folded, foldedOf, loaded, load, isOpen, setOpen, panelViews, setPanelView, forgetPanelViews, lessonProgress, guideHighlight, setGuideHighlight, setLessonProgress, resetLessons };
 });

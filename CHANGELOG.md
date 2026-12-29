@@ -6,7 +6,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### New
 
-- The window of a chip (**detach**) remembers its size, its position, whether it was maximised, and its own folded panels. On Linux with Wayland the system chooses the position.
+- The window of a chip (**detach**) remembers its size, its position, and whether it was maximised. On Linux with Wayland the system chooses the position.
+- Folded panels belong to the chip: they stay folded when the chip goes into its own window and back. So do the file in **Source**, the address in **Memory** and the peripheral shown.
 - On a board of several chips every panel of a chip says which chip it belongs to, not only **Source**.
 
 ### Fixed

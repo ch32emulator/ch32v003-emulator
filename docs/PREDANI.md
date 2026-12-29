@@ -2,12 +2,13 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M35: Source, Disassembly a okna čipů (2026-12-29, čeká na ruční ověření Q-049)
+## M35: Source, Disassembly a okna čipů (2026-12-29, na Ubuntu ověřeno, Windows až s celou F14, Q-049)
 
 - **Stav:** hotovo ve větvi `f14-schema-web`, nevydané. F14 schválil zadavatel 2026-12-29 celou, dál následuje M36.
 - **Kde co je:** [UI.md](UI.md) „Panely a okno čipu“. Test `window-settings.test.ts`, skutečná okna `main/smokePanels.ts` (pátá část `smoke`, aplikace se v ní spustí dvakrát se stejným nastavením). Společné kliknutí a čekání zkoušek je v `main/smokeInput.ts`.
 - **Past, třída ve stylu:** značka řádku s kódem se jmenovala `code` jako celé okénko a převzala jeho styl. Teď je to `has-code`.
-- **Past, nastavení:** nový údaj, který má každé okno čipu vlastní, dát do samostatného klíče s jménem čipu. Hlavní proces slučuje jen nejvyšší úroveň, společný objekt by si okna přepsala.
+- **Sbalení a volby v panelech jdou s čipem** (R6, přání zadavatele po zkoušce). Nová volba v panelu čipu, která se má přenést do okna a zpět, patří do `PanelView` a čte se přes `usePanelChoice`.
+- **Past, nastavení:** nový údaj, který má každý čip vlastní, dát do samostatného klíče s jménem čipu. Hlavní proces slučuje jen nejvyšší úroveň, společný objekt by si okna přepsala.
 - **Past, Wayland:** `getBounds()` tam vrací polohu, která neplatí. Zkoušet jde neviditelně: `dbus-run-session` a v něm `gnome-shell --headless --wayland --virtual-monitor 1600x1000 --wayland-display <jméno>`.
 - **Past, Disassembly:** je prázdné, dokud se čip poprvé nezastaví, i když deska po otevření stojí.
 - **`core` se neměnilo.**

@@ -37,9 +37,10 @@ export async function smokePanels(main: BrowserWindow, run: string, windowOf: (c
     await until('the window of the chip', async () => windowOf('master') !== null && (await isOpen(windowOf('master')!, 'memory')) != null);
     return windowOf('master')!;
   };
+  const chosen = (win: BrowserWindow): Promise<unknown> => js(win, `[document.querySelector('[data-testid=mem-addr]')?.value, document.querySelector('[data-testid=periph-select]')?.selectedOptions[0]?.text, document.querySelector('[data-testid=source-file]')?.value.split('/').at(-1)].join()`);
   const checkWindow = async (win: BrowserWindow): Promise<void> => {
     await until('the folded panel of the window', async () => (await isOpen(win, 'memory')) === 'false');
-    if ((await isOpen(win, 'pins')) !== 'true' || (await isOpen(main, 'memory')) === 'false') throw new Error('a window has the folded panels of another one');
+    if ((await isOpen(win, 'pins')) !== 'true' ) throw new Error('the panels are not folded as they were');
     const b = win.getNormalBounds();
     if (b.width !== PLACE.width || b.height !== PLACE.height || (placed && (b.x !== PLACE.x || b.y !== PLACE.y))) throw new Error(`the window opened at ${JSON.stringify(b)}`);
   };
@@ -75,17 +76,27 @@ export async function smokePanels(main: BrowserWindow, run: string, windowOf: (c
     await wait(300);
     await checkRows(main, 'wide', 'disasm');
 
-    // the window of the chip: it takes over the folded panels of the main window once, then it has its own
+    // the window of the chip: what is folded and chosen in the panels goes there with the chip, and comes back with it
     await click(main, '[data-testid=fold-pins]');
+    await js(main, `(() => { const set = (id, value, event) => { const e = document.querySelector('[data-testid=' + id + ']'); e.value = value; e.dispatchEvent(new Event(event)); }; const pick = (id, text) => { const e = document.querySelector('[data-testid=' + id + ']'); e.value = [...e.options].find((o) => o.text === text).value; e.dispatchEvent(new Event('change')); }; set('mem-addr', '0x20000040', 'input'); pick('periph-select', 'SPI1'); const s = document.querySelector('[data-testid=source-file]'); set('source-file', [...s.options].map((o) => o.value).find((f) => f.endsWith('/ch32fun.c')), 'change'); })()`);
+    await js(main, `[...document.querySelectorAll('[data-tour=memory] button')].find((b) => b.textContent === 'Go').click()`);
+    await wait(200);
+    const choice = await chosen(main);
+    if (choice !== '0x20000040,SPI1,ch32fun.c') throw new Error(`chosen in the main window: ${String(choice)}`);
     let win = await detach();
     await until('the folded panels of the main window', async () => (await isOpen(win, 'pins')) === 'false');
+    await until('what was chosen in the panels', async () => (await chosen(win)) === choice);
     await click(win, '[data-testid=fold-pins]');
     await click(win, '[data-testid=fold-memory]');
+    await js(win, `(() => { const e = document.querySelector('[data-testid=periph-select]'); e.value = [...e.options].find((o) => o.text === 'EXTI').value; e.dispatchEvent(new Event('change')); })()`);
     win.setBounds(PLACE);
     await wait(300);
     win.close();
     await until('the end of the window', () => windowOf('master') === null);
-    await until('the panel is back', async () => (await isOpen(main, 'pins')) === 'false');
+    await until('the panels are back as they were in the window', async () => (await isOpen(main, 'pins')) === 'true' && (await isOpen(main, 'memory')) === 'false' && (await chosen(main)) === '0x20000040,EXTI,ch32fun.c');
+    await click(main, '[data-chip=slave]');
+    await until('the other chip', async () => (await js(main, `document.querySelector('[data-testid=chip-badge]')?.textContent`)) === 'chip slave');
+    await click(main, '[data-chip=master]');
     win = await detach();
     await checkWindow(win);
     return { ok: true, detail: `${checked.join(', ')}; breakpoint at ${CODE}; the window of the chip opens where it was` };

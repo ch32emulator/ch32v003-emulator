@@ -82,12 +82,12 @@ const hex = (v: number, w = 8): string => (v >>> 0).toString(16).padStart(w, '0'
 function toggle(addr: number): void {
   emu.setBreakpoint(props.chipId, addr, !bps.value.has(addr));
 }
-const open = usePanelOpen('disasm');
+const open = usePanelOpen('disasm', props.chipId);
 </script>
 
 <template>
   <section class="dis card" data-tour="disasm">
-    <PanelToggle id="disasm" label="the disassembly" />
+    <PanelToggle id="disasm" :chip-id="chipId" label="the disassembly" />
     <div class="head">
       <strong>Disassembly</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">click the margin to toggle a breakpoint</span>
       <button type="button" class="secondary" data-testid="disasm-current" :disabled="!hasCurrent" title="Scroll to the current instruction (the pc)" @click="scrollToCurrent">Current line</button>

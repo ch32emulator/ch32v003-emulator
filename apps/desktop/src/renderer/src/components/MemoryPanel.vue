@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ChipBadge from './ChipBadge.vue';
 import PanelToggle from './PanelToggle.vue';
-import { usePanelOpen } from '../lib/panel';
+import { usePanelChoice, usePanelOpen } from '../lib/panel';
 import { computed, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
@@ -17,7 +17,9 @@ const chip = computed(() => partOfInfo(view.value?.info).chip);
 const hexAddr = (a: number): string => `0x${a.toString(16)}`;
 /** Address of a peripheral of this chip. */
 const baseOf = (name: string): string => hexAddr(chip.value.peripherals.find((p) => p.name === name)?.base ?? 0);
-const target = ref(hexAddr(chip.value.memory.sram.base));
+/** What was shown last; `target` is the field, which may hold something unfinished. */
+const last = usePanelChoice(props.chipId, 'memory', hexAddr(chip.value.memory.sram.base));
+const target = ref(last.value);
 const addr = ref(chip.value.memory.sram.base);
 const bytes = ref<Uint8Array>(new Uint8Array(0));
 const error = ref('');
@@ -39,6 +41,7 @@ async function load(): Promise<void> {
     return;
   }
   error.value = '';
+  last.value = target.value;
   addr.value = a & ~0xf;
   bytes.value = await emu.readMemory(props.chipId, addr.value, SIZE);
 }
@@ -67,12 +70,12 @@ function jump(a: string): void {
   target.value = a;
   void load();
 }
-const open = usePanelOpen('memory');
+const open = usePanelOpen('memory', props.chipId);
 </script>
 
 <template>
   <section class="mem card" data-tour="memory">
-    <PanelToggle id="memory" label="the memory" />
+    <PanelToggle id="memory" :chip-id="chipId" label="the memory" />
     <div class="head row">
       <strong>Memory</strong>
       <ChipBadge :chip-id="chipId" />
