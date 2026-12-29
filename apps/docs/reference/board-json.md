@@ -1,6 +1,6 @@
 # board.json
 
-A board file describes **chips, components and nets**. Open it with **Open board…** in the application, with `EMU_BOARD=<file> pnpm dev`, or run it from the [command line](/reference/cli). Examples are in `docs/boards/`; the [example projects for VS Code](/guides/vscode#ready-made-projects) have a `board.json` next to the program it runs. The file has a `formatVersion`, currently `3`. Files of the versions `1` and `2` still open and mean what they always did; **Save board…** writes version `3`. Any other version is a clear error.
+A board file describes **chips, components and nets**. Open it with **Open board…** in the application or, with its ELF files or as a ZIP, on the page [Emulator](/emulator), with `EMU_BOARD=<file> pnpm dev`, or run it from the [command line](/reference/cli). Examples are in `docs/boards/`; the [example projects for VS Code](/guides/vscode#ready-made-projects) have a `board.json` next to the program it runs. The file has a `formatVersion`, currently `3`. Files of the versions `1` and `2` still open and mean what they always did; **Save board…** writes version `3`. Any other version is a clear error.
 
 ```jsonc
 {

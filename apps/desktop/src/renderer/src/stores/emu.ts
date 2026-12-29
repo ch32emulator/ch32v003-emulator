@@ -4,7 +4,8 @@ import type { BoardPayload, BoardStateEvent, EmuCommand, EmuEvent, OverloadAnswe
 import type { PortReason } from '../../../shared/guard';
 import { guardText } from '../../../shared/guardText';
 import { createEmuLink, listenForEmuPort } from '../emuLink';
-import { saveTextFile } from '../lib/download';
+import { webBoardText } from '../../../shared/webBoardText';
+import { saveFile, saveTextFile } from '../lib/download';
 import { inApplication } from '../lib/host';
 import { barText } from '../lib/strings';
 import type { EmuLink, PortLike } from '../emuLink';
@@ -239,10 +240,20 @@ export const useEmuStore = defineStore('emu', () => {
   const setPart = (chipId: string, part: string): void => send({ type: 'setPart', chipId, part });
   /**
    * Save the board as a `board.json`: the application asks where and the host writes it there with the firmware (`boardSaved`);
-   * a page in a browser downloads the text (`boardFile`).
+   * a page in a browser packs it into a ZIP and downloads that (M37).
    */
   const saveBoard = async (): Promise<void> => {
-    if (!inApplication()) return send({ type: 'saveBoard' });
+    if (!inApplication()) {
+      const { board: now, error } = await boardGet();
+      if (now === undefined) return void (lastError.value = error);
+      // loaded when it is needed: the pages of the lessons are not to get slower for it
+      const { boardToZip, zipName } = await import('../../../shared/boardFiles');
+      const name = zipName((JSON.parse(now.text) as { name?: string }).name);
+      saveFile(name, boardToZip(now, new Date()) as Uint8Array<ArrayBuffer>, 'application/zip');
+      lastError.value = null;
+      notice.value = webBoardText.saved(name);
+      return;
+    }
     const path = await window.emuHost!.saveBoardDialog(barText.saveBoard);
     if (path !== null) send({ type: 'saveBoard', path });
   };

@@ -473,3 +473,16 @@ Skutečná aplikace pod `xvfb` na Ubuntu, `smoke` (čtvrtá část). Čas od zam
 | | po | 0,450 až 0,455× | 28 | 4 / 81 až 89 ms | 16 až 24 ms |
 
 - **Běžné potvrzování se nezměnilo**, fronta je dál nejvýš 1. Nejdelší potvrzení je o 25 až 75 ms delší, nejspíš první vykreslení schématu. Mez otázky z M33 je 500 ms.
+
+## M37: velikost a načtení webu (2026-12-29)
+
+Sestavený web před M37 (`6b92fb6`) a po něm, Chrome bez okna, stránka lekce 1, střídavě po 7 načteních bez mezipaměti.
+
+| | před | po |
+|---|---|---|
+| Lekce připravená (medián, nejméně až nejvíc) | 126 ms (113 až 131) | 119 ms (113 až 147) |
+| Stažená data stránky | 1739 KB | 1767 KB |
+| Společný skript `theme` po kompresi gzip | 155 KB | 163 KB |
+
+- **Editor** (`EmulatorPage`, 62 KB před kompresí) se načítá jen se stránkou *Emulator*.
+- **ZIP:** vlastní kód 6 KB před kompresí, bez knihovny.

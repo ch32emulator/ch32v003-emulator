@@ -15,8 +15,25 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
-### Q-050: Vyzkoušení živého schématu (M36)
+### Q-051: Vyzkoušení emulátoru a editoru na webu (M37)
 - **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Celý postup prošel automaticky skutečnou myší v Chrome i Firefoxu na Ubuntu. Safari a Windows nikdo nezkoušel.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`: `pnpm --filter @ch32v003/docs build`, potom `pnpm --filter @ch32v003/docs preview` a otevřít `http://localhost:4173/emulator` v Chrome i Firefoxu. Po novém sestavení `preview` spustit znovu.
+- **Postup:**
+  1. **Kreslení podle návodu** *Draw your own board*: *New board*, čip, LED s rezistorem, tlačítko s pull-upem, u čipu *Open ELF…* a `firmware/prebuilt/lesson_button.elf`, *Apply to emulator*, *Run*, stisknout tlačítko ve schématu.
+  2. **Přepínání:** *Edit board…*, něco změnit, **‹ Emulator**, znovu *Edit board…*. Změna tam je.
+  3. **Uložení:** *Save* v editoru stáhne ZIP. Rozbalit a `board.json` otevřít v aplikaci.
+  4. **Otevření:** tentýž ZIP přes *Open board…* a přetažením na stránku. Zkusit i ZIP znovu zabalený ve Windows (pravé tlačítko, *Komprimovat*) nebo na Ubuntu.
+  5. **Návrat:** něco nakreslit bez uložení, zavřít kartu, otevřít stránku znovu. Zeptá se a *Continue drawing* kresbu vrátí i s programem.
+  6. **Cizí soubor:** přetáhnout na stránku třeba obrázek. Stránka řekne, že to není deska, a jede dál.
+  7. **Lekce** na webu vypadají a načítají se jako dřív, tlačítka editoru tam nejsou.
+  8. **Telefon:** stránka se jen musí rozumně zobrazit, editor jde posouvat do strany.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tagy `m35` až `m37` a na slovo sloučení a vydání.
+- **Blokuje:** tag `m37`.
+
+### Q-050: Vyzkoušení živého schématu (M36)
+- **Stav:** na Ubuntu ověřeno zadavatelem 2026-12-29 („je to v pořádku“). Windows vyzkouší, až bude hotová celá F14
 - **Kontext:** Ve skutečném okně to na Linuxu prošlo automaticky (`smoke`): stisk, hold, klávesnice, kolečko až po kliknutí, posun, Fit, výška, úrovně drátů. Ve Windows to nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít), potom *Open board…* a deska z `docs/boards`.
 - **Postup:**

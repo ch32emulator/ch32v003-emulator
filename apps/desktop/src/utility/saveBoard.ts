@@ -1,29 +1,27 @@
 // Writes a board as a `board.json` (M23): the firmware of each chip is named by a path relative to the board file, as `loadBoardFile` reads it
 // (paths only through node:path; `/` in the file, so that it opens on every system). An image with no file of its own (an example, a lesson) is
-// written into the folder `<board file name>.firmware` beside the board file, which belongs to that board file.
+// written into the folder `<board file name>.firmware` beside the board file, which belongs to that board file (`shared/boardFiles.ts`).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { boardText, imagePath } from '../shared/boardFiles';
 import type { BoardToSave } from './boardData';
 
 export function saveBoardFile(target: string, board: BoardToSave): string[] {
   const file = path.resolve(target);
   const dir = path.dirname(file);
-  const folder = path.join(dir, `${path.basename(file, path.extname(file))}.firmware`);
-  const relative = (p: string): string => path.relative(dir, p).split(path.sep).join('/');
   const firmware = new Map<string, string>();
   const copied: string[] = [];
   for (const f of board.firmware) {
     if ('file' in f) {
-      firmware.set(f.chipId, relative(f.file));
+      firmware.set(f.chipId, path.relative(dir, f.file).split(path.sep).join('/'));
       continue;
     }
-    mkdirSync(folder, { recursive: true });
-    const image = path.join(folder, `${f.chipId}-${path.basename(f.name)}`.replace(/[<>:"/\\|?*]/g, '_'));
-    writeFileSync(image, f.bytes);
-    firmware.set(f.chipId, relative(image));
-    copied.push(relative(image));
+    const image = imagePath(path.basename(file, path.extname(file)), f.chipId, f.name);
+    mkdirSync(path.dirname(path.join(dir, image)), { recursive: true });
+    writeFileSync(path.join(dir, image), f.bytes);
+    firmware.set(f.chipId, image);
+    copied.push(image);
   }
-  const chips = board.spec.chips.map((c) => (firmware.has(c.id) ? { ...c, firmware: firmware.get(c.id)! } : c));
-  writeFileSync(file, JSON.stringify({ ...board.spec, chips }, null, 2) + '\n');
+  writeFileSync(file, boardText(board.spec, firmware));
   return copied;
 }

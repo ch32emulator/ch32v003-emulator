@@ -10,6 +10,9 @@ hero:
       text: Try it in your browser
       link: /getting-started
     - theme: alt
+      text: Draw a board
+      link: /emulator
+    - theme: alt
       text: Take the lessons
       link: /lessons/
 features:

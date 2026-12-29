@@ -15,8 +15,11 @@ import { extent } from '../../../editor/hit';
 import { commit, redo, startHistory, undo } from '../../../editor/history';
 import type { History } from '../../../editor/history';
 import { newBoard, openBoard } from '../../../editor/layout';
+import type { OpenedBoard } from '../../../editor/layout';
 import type { Point } from '../../../editor/geometry';
-import { saveTextFile } from '../lib/download';
+import { boardToZip, zipName } from '../../../shared/boardFiles';
+import { webBoardText } from '../../../shared/webBoardText';
+import { saveFile } from '../lib/download';
 import { inApplication } from '../lib/host';
 import { useChipsStore } from './chips';
 import { useEmuStore } from './emu';
@@ -80,6 +83,10 @@ export const useEditorStore = defineStore('editor', () => {
 
   const shown = computed(() => preview.value ?? doc.value);
   const dirty = computed(() => ready.value && doc.value !== saved.value);
+  /** There is a step to take back or forth: the user has drawn something. */
+  const edited = computed(() => ready.value && history.value.past.length + history.value.future.length > 0);
+  /** The drawing belongs to the board that is in the emulator, with changes or without. */
+  const ofRunning = computed(() => ready.value && appliedGeneration.value === emu.boardGeneration);
   const running = computed(() => applied.value === doc.value && appliedGeneration.value === emu.boardGeneration);
   const name = computed(() => doc.value.rest.name ?? file.value?.split(/[\\/]/).pop() ?? T.untitled);
 
@@ -131,6 +138,13 @@ export const useEditorStore = defineStore('editor', () => {
     opened.value++;
   }
 
+  /** The document of a board with its programs, which are kept here from now on. */
+  function take(board: BoardPayload): OpenedBoard & { readonly programs: Record<string, string> } {
+    const spec = parseBoardJson(board.text);
+    const programs = Object.fromEntries(board.programs.map(({ chipId, ...image }) => [chipId, keep(image)]));
+    return { ...openBoard(spec, programs), programs };
+  }
+
   async function load(mode: EditorMode): Promise<void> {
     waitingMode.value = null;
     message.value = null;
@@ -143,8 +157,7 @@ export const useEditorStore = defineStore('editor', () => {
       start(newBoard(), { file: null, saved: true, running: false });
       return say(r.error ?? '', true);
     }
-    const programs = Object.fromEntries(r.board.programs.map(({ chipId, ...image }) => [chipId, keep(image)]));
-    const b = openBoard(parseBoardJson(r.board.text), programs);
+    const { programs, ...b } = take(r.board);
     start(b.doc, { file: r.board.file, saved: !r.board.unsaved, running: true });
     slots = new Map(Object.entries(programs));
     if (b.added + b.removed > 0) say(T.drawingFixed(b.added, b.removed));
@@ -157,6 +170,22 @@ export const useEditorStore = defineStore('editor', () => {
     slots = new Map();
     start(d.doc, { file: d.file, saved: !d.dirty, running: false });
     say(guardText.drawingKept);
+  }
+  /** The drawing this browser has kept (`stores/boardPage.ts`, M37). Throws when it cannot be read. */
+  function restoreBoard(board: BoardPayload): void {
+    images.value = {};
+    slots = new Map();
+    start(take(board).doc, { file: null, saved: false, running: false });
+    say(webBoardText.draftKept);
+  }
+  /** The page is left: the next one starts without a drawing. */
+  function close(): void {
+    start(newBoard(), { file: null, saved: true, running: false });
+    images.value = {};
+    slots = new Map();
+    waitingMode.value = null;
+    message.value = null;
+    ready.value = false;
   }
   const keptDraft = computed((): EditorDraft | null => (ready.value ? { doc: doc.value, images: images.value, file: file.value, dirty: dirty.value } : null));
   // the emulator was started again with the same board (M34): what ran before runs now
@@ -407,25 +436,29 @@ export const useEditorStore = defineStore('editor', () => {
     return true;
   }
 
-  /** Save to the file of the board, or ask where (`as`, or a board without a file). False when it was not saved. */
+  /** Save to the file of the board, or ask where (`as`, or a board without a file); on the site download a ZIP. False when it was not saved. */
   async function save(as = false): Promise<boolean> {
     if (busy.value) return false;
-    const app = inApplication();
-    const path = !app ? null : as || file.value === null ? await window.emuHost!.saveBoardDialog(as ? T.saveAs : T.save, file.value ?? undefined) : file.value;
-    if (app && path === null) return false;
+    if (!inApplication()) {
+      const zip = zipName(doc.value.rest.name);
+      saveFile(zip, boardToZip(payload(false), new Date()) as Uint8Array<ArrayBuffer>, 'application/zip');
+      saved.value = doc.value;
+      say(webBoardText.saved(zip));
+      return true;
+    }
+    const path = as || file.value === null ? await window.emuHost!.saveBoardDialog(as ? T.saveAs : T.save, file.value ?? undefined) : file.value;
+    if (path === null) return false;
     busy.value = true;
     const now = doc.value;
-    const r = await emu.boardSave(payload(false), running.value, path ?? undefined);
+    const r = await emu.boardSave(payload(false), running.value, path);
     busy.value = false;
     if (r.error !== null) {
       say(r.error, true);
       return false;
     }
     saved.value = now;
-    if (path !== null) {
-      file.value = path;
-      say(T.saved(path, r.copied?.length ?? 0));
-    } else saveTextFile('board.json', r.text ?? '');
+    file.value = path;
+    say(T.saved(path, r.copied?.length ?? 0));
     return true;
   }
 
@@ -439,6 +472,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   return {
     doc, shown, ready, opened, file, name, dirty, running, images, imageOf, selection, draft, preview, message, busy, waitingMode, waitingPart, history,
+    edited, ofRunning, payload, restoreBoard, close,
     open, restore, keptDraft, answerOpen, edit, add, drag, drop, cancelDrag, rotate, remove, startWire, bend, endWire, cancelWire, rename, nameNet, param, nameBoard, choosePart, confirmPart, openElf, back, forth, backLabel, forthLabel, apply, save, joinedWith,
     problems, shownProblem,
     count, selectPart, selectAll, nudge, align, spread, copyText, pasteText, duplicate,

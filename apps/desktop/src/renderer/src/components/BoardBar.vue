@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useGuideStore } from '../stores/guide';
-import { inApplication } from '../lib/host';
+import { BOARD_PAGE, inApplication } from '../lib/host';
 import { barText as T, busyText, measuredText } from '../lib/strings';
 import { useChipsStore } from '../stores/chips';
 import { useSettingsStore } from '../stores/settings';
 import { parseTheme, THEMES } from '../../../shared/theme';
 import { editorText } from '../../../shared/editorText';
+import { webBoardText } from '../../../shared/webBoardText';
 import PanelToggle from './PanelToggle.vue';
 
 const emu = useEmuStore();
@@ -56,13 +57,16 @@ const stateText = computed(() => {
   return 'paused';
 });
 
-const openEditor = (mode: 'edit' | 'new'): void => window.emuHost?.openEditor(mode);
+/** The page of the site with the editor (M37); on the other pages boards are only looked at. */
+const page = inject(BOARD_PAGE, null);
+const openEditor = (mode: 'edit' | 'new'): void => (page ?? window.emuHost)?.openEditor(mode);
 
 function onBoardFile(e: Event): void {
   const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file || !window.emuHost) return;
-  emu.loadBoard(window.emuHost.pathForFile(file));
+  const files = [...(input.files ?? [])];
+  if (files.length === 0) return;
+  if (page) page.openFiles(files);
+  else if (window.emuHost) emu.loadBoard(window.emuHost.pathForFile(files[0]!));
   input.value = '';
 }
 </script>
@@ -115,10 +119,10 @@ function onBoardFile(e: Event): void {
         <option value="realtime">real time</option>
         <option value="max">max speed</option>
       </select>
-      <button v-if="windowHasHost" type="button" class="secondary" :disabled="!emu.connected || !boardInput" title="Open a board.json (chips, components, nets)" @click="boardInput?.click()">Open board…</button>
-      <input ref="boardInput" type="file" accept=".json,application/json" hidden data-testid="board-input" @change="onBoardFile" />
-      <button type="button" class="secondary" :disabled="!emu.connected" data-testid="save-board" :title="T.saveBoardTitle" @click="emu.saveBoard()">{{ T.saveBoard }}</button>
-      <template v-if="windowHasHost">
+      <button v-if="windowHasHost || page" type="button" class="secondary" :disabled="!emu.connected || !boardInput" data-testid="open-board" :title="page ? webBoardText.openBoardTitle : 'Open a board.json (chips, components, nets)'" @click="boardInput?.click()">Open board…</button>
+      <input ref="boardInput" type="file" :accept="page ? '.zip,.json,.elf,application/zip,application/json' : '.json,application/json'" :multiple="page !== null" hidden data-testid="board-input" @change="onBoardFile" />
+      <button type="button" class="secondary" :disabled="!emu.connected" data-testid="save-board" :title="windowHasHost ? T.saveBoardTitle : webBoardText.saveBoardTitle" @click="emu.saveBoard()">{{ T.saveBoard }}</button>
+      <template v-if="windowHasHost || page">
         <button type="button" class="secondary" :disabled="!emu.connected" data-tour="edit-board" data-testid="edit-board" :title="editorText.editBoardTitle" @click="openEditor('edit')">{{ editorText.editBoard }}</button>
         <button type="button" class="secondary" :disabled="!emu.connected" data-tour="new-board" data-testid="new-board" :title="editorText.newBoardTitle" @click="openEditor('new')">{{ editorText.newBoard }}</button>
       </template>

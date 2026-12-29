@@ -1,0 +1,35 @@
+// Texts of the page with the emulator and the editor on the site (faze/F14-schema-a-web.md, M37), in one place so that they can be translated.
+export const webBoardText = {
+  openBoard: 'Open board…',
+  openBoardTitle: 'Open a board: the ZIP saved here, or a board.json together with the ELF files it names',
+  saveBoardTitle: 'Save the board as a ZIP: board.json with the parts chosen, and the programs of the chips',
+  save: 'Save',
+  saveTitle: 'Save the board as a ZIP: board.json with the drawing, and the programs of the chips',
+  saved: (file: string): string => `Saved as ${file} to your downloads.`,
+  back: '‹ Emulator',
+  backTitle: 'Go back to the emulator; the drawing stays as it is',
+  drop: 'Drop a ZIP, or a board.json with its ELF files',
+  privacy: 'Everything runs in this browser: neither the board nor your program leaves your computer. The source code of your own program is shown only in the application, here you see its disassembly.',
+
+  draftTitle: 'You have a drawing here that you have not finished.',
+  draftDetail: (name: string, when: string): string => `${name}, last changed ${when}.`,
+  continueDraft: 'Continue drawing',
+  startAgain: 'Start again',
+  startAgainDetail: 'Start again deletes it.',
+  draftDamaged: 'The drawing kept in this browser cannot be read.',
+  draftKept: 'This is the drawing you left here. The steps before cannot be undone.',
+  notKept: 'This browser does not keep the drawing: save it before you close the page.',
+
+  zip: {
+    tooLarge: 'The file is too large for a board: at most 32 MB packed and 64 MB unpacked.',
+    damaged: 'The ZIP is damaged: it cannot be unpacked.',
+    encrypted: 'The ZIP is protected by a password.',
+    unsupported: 'The ZIP is packed in a way this browser cannot read. Unpack it and choose board.json together with its ELF files.',
+    notZip: 'This is not a ZIP file.',
+  },
+  noBoard: 'There is no board.json among the files.',
+  moreBoards: (names: readonly string[]): string => `There are several boards: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ', …' : ''}. Open one with its programs.`,
+  badBoard: (why: string): string => `The board cannot be opened: ${why}`,
+  noProgram: (chipId: string, file: string): string => `Chip ${chipId}: its program ${file} is not among the files. The board is open without it; load one with Open ELF….`,
+  noTable: (chipId: string, file: string): string => `Chip ${chipId}: its timing table ${file} is not among the files.`,
+} as const;

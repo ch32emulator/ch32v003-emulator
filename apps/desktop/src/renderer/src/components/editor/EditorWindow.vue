@@ -6,7 +6,9 @@ import { useEditorStore } from '../../stores/editor';
 import type { EditorDraft, EditorMode, NewPart } from '../../stores/editor';
 import { useEmuStore } from '../../stores/emu';
 import { editorText as T } from '../../../../shared/editorText';
+import { webBoardText } from '../../../../shared/webBoardText';
 import { EDITOR_GUIDE, openHelp } from '../../lib/help';
+import { inApplication } from '../../lib/host';
 import { NOTHING_SELECTED } from '../../../../editor/groups';
 import type { Point } from '../../../../editor/geometry';
 import EditorCanvas from './EditorCanvas.vue';
@@ -15,7 +17,10 @@ import PartsList from './PartsList.vue';
 import ProblemsList from './ProblemsList.vue';
 import PropertiesPanel from './PropertiesPanel.vue';
 
-const props = defineProps<{ mode: EditorMode }>();
+/** `page`: it is a part of a page of the site (M37), which has the emulator beside it and looks after the drawing. */
+const props = withDefaults(defineProps<{ mode: EditorMode; page?: boolean }>(), { page: false });
+const emit = defineEmits<{ back: []; applied: [] }>();
+const app = inApplication();
 const emu = useEmuStore();
 const editor = useEditorStore();
 const canvas = ref<InstanceType<typeof EditorCanvas> | null>(null);
@@ -109,7 +114,11 @@ watch(() => editor.keptDraft, (draft) => void (draft !== null && window.emuHost?
 watch([() => editor.name, () => editor.dirty], ([name, dirty]) => window.emuHost?.setEditorState?.({ name, dirty }), { immediate: true });
 
 /** A reload must not lose changes; closing the window asks first (main/editorWindow.ts). */
-const onUnload = (e: BeforeUnloadEvent): void => void (editor.dirty && e.preventDefault());
+const onUnload = (e: BeforeUnloadEvent): void => void (!props.page && editor.dirty && e.preventDefault());
+
+async function apply(): Promise<void> {
+  if (await editor.apply()) emit('applied');
+}
 
 onMounted(() => {
   window.addEventListener('keydown', onKey);
@@ -132,9 +141,10 @@ onUnmounted(() => {
 <template>
   <main class="editor" data-testid="editor">
     <header class="bar row">
-      <button type="button" :disabled="!editor.ready || editor.busy" :title="T.applyTitle" data-tour="editor-apply" data-testid="editor-apply" @click="editor.apply()">{{ T.apply }}</button>
-      <button type="button" class="secondary" :disabled="!editor.ready || editor.busy" :title="T.saveTitle(editor.file)" data-tour="editor-save" data-testid="editor-save" @click="editor.save()">{{ T.save }}</button>
-      <button type="button" class="secondary" :disabled="!editor.ready || editor.busy" :title="T.saveAsTitle" data-testid="editor-save-as" @click="editor.save(true)">{{ T.saveAs }}</button>
+      <button v-if="page" type="button" class="secondary" :title="webBoardText.backTitle" data-testid="editor-back" @click="emit('back')">{{ webBoardText.back }}</button>
+      <button type="button" :disabled="!editor.ready || editor.busy" :title="T.applyTitle" data-tour="editor-apply" data-testid="editor-apply" @click="apply">{{ T.apply }}</button>
+      <button type="button" class="secondary" :disabled="!editor.ready || editor.busy" :title="app ? T.saveTitle(editor.file) : webBoardText.saveTitle" data-tour="editor-save" data-testid="editor-save" @click="editor.save()">{{ T.save }}</button>
+      <button v-if="app" type="button" class="secondary" :disabled="!editor.ready || editor.busy" :title="T.saveAsTitle" data-testid="editor-save-as" @click="editor.save(true)">{{ T.saveAs }}</button>
       <span class="sep" />
       <button type="button" class="secondary" :disabled="editor.backLabel === null" :title="T.undoTitle(editor.backLabel)" data-tour="editor-undo" data-testid="editor-undo" @click="editor.back()">{{ T.undo }}</button>
       <button type="button" class="secondary" :disabled="editor.forthLabel === null" :title="T.redoTitle(editor.forthLabel)" data-testid="editor-redo" @click="editor.forth()">{{ T.redo }}</button>
@@ -195,7 +205,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.editor { height: 100vh; display: grid; grid-template: auto minmax(0, 1fr) auto auto / 230px minmax(0, 1fr) 240px; }
+.editor { height: var(--editor-height, 100vh); display: grid; grid-template: auto minmax(0, 1fr) auto auto / 230px minmax(0, 1fr) 240px; }
 .bar { flex-wrap: nowrap; white-space: nowrap; min-width: 0; grid-column: 1 / -1; padding: 6px 10px; border-bottom: 1px solid var(--border); }
 .cut { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .boardname { flex-shrink: 0; max-width: 34%; }

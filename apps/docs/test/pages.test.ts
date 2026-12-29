@@ -41,7 +41,7 @@ describe('the pages of the site', () => {
   it('the pages the manual asks for are there: getting started, concepts, guides, reference, lessons', () => {
     const names = pages.map((p) => path.relative(docs, p).split(path.sep).join('/'));
     for (const n of [
-      'getting-started.md',
+      'getting-started.md', 'emulator.md',
       'concepts/board-and-nets.md', 'concepts/board-time-and-cuts.md', 'concepts/checkpoints-and-reverse-debugging.md', 'concepts/profiles-and-seeds.md', 'concepts/timing-models.md',
       'guides/draw-a-board.md', 'guides/vscode.md', 'guides/platformio.md', 'guides/emu-run-and-sweep.md', 'guides/measuring-a-chip.md',
       'reference/parts.md', 'reference/board-json.md', 'reference/cli.md', 'reference/monitor-commands.md', 'reference/lesson-format.md', 'reference/panels.md', 'reference/chip-vs-documentation.md',

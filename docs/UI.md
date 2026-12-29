@@ -222,6 +222,16 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 - **Rozložení:** do 6 čipů karty vlevo a schéma vpravo, u víc čipů karty nahoře přes celou šířku, pod 760 px vše pod sebou.
 - **Kotvy lekcí:** `component@…` a `push-button@…` jsou na součástce ve schématu, `chip-tab@…` zůstal na kartě čipu.
 
+### Emulátor a editor na webu (M37)
+
+- **Stránka `/emulator`** (`apps/docs/emulator.md`, `EmulatorPage.vue`): emulátor přes celou stránku, na jeho místě editor. Je za nimi jeden emulátor a běží dál, i když je vidět editor. Stav drží `stores/boardPage.ts` (testovatelný bez prohlížeče), prohlížeč obsluhuje komponenta. Worker spouští `pageEmulator.ts`, společný se stránkami lekcí.
+- **Tlačítka v liště** (*Open board…*, *Edit board…*, *New board*) dostane `BoardBar.vue` přes `BOARD_PAGE` (`lib/host.ts`). Stránky lekcí ho neposkytují, proto je nemají.
+- **Přepínání:** *Edit board…* se vrátí k rozdělané kresbě, pokud patří k desce, která je v emulátoru. Jinak ji otevře znovu a na neuložené změny se zeptá. *Apply to emulator* přepne na emulátor, **‹ Emulator** se vrátí bez použití.
+- **ZIP bez knihovny** (`shared/zip.ts`): ukládá se nezkomprimovaně, aby soubor otevřel každý prohlížeč, čte se i komprimovaný přes `DecompressionStream` (Chrome 103, Firefox 113, Safari 16.4). Starší prohlížeč poradí ZIP rozbalit. Meze: 32 MB před a 64 MB po rozbalení, 5000 souborů, kontrola CRC. Jména se jen porovnávají.
+- **Jména a místa souborů** má aplikace i web z `shared/boardFiles.ts`. Při otevření se z `chip0-blink.elf` ve složce `*.firmware` předpona čipu zase odebere, jinak by jméno s každým uložením rostlo.
+- **Rozdělaná kresba** se 0,3 s po změně uloží do IndexedDB (`lib/keptDraft.ts`) ve formátu desky, ne jako vnitřní stav editoru. Při návratu se stránka zeptá dřív než na cokoli jiného. Bez úložiště editor funguje a prohlížeč se před zavřením zeptá.
+- **Zkouška:** `node apps/docs/scripts/try-page.mjs chrome|firefox [out.zip]` po sestavení webu projde celý postup skutečnou myší.
+
 ## Průvodce, lekce a příklady (M17)
 
 Tlačítko **? Lessons** v liště desky otevře panel s lekcemi a galerií příkladů; zvýraznění „Show me“ kreslí `TourOverlay.vue` kolem prvku s kotvou `data-tour`. Formát lekcí, druhy podmínek a seznam kotev jsou v `docs/LESSONS.md`. Deska se z dat (příklad, lekce) otevírá příkazem `openBoard`; okna po něm dostanou událost `boardReplaced` a zapomenou starou desku (`chips.ts` `resetBoard`, `emu.ts`). V prohlížeči (`?mock`) funguje totéž (`mockHost.ts` používá `BoardHost` jako proces utility).

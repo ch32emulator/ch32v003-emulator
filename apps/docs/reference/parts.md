@@ -1,6 +1,6 @@
 # Parts of a board
 
-What every part of the [board editor](/guides/draw-a-board) is for, how to wire it, and what the emulator makes of it. Every part has an example with a program you can run: **? Lessons → Examples → One part at a time**, in the application or in the live emulator of any [lesson](/lessons/) on this site. In the application, **Edit board…** then shows how the example is wired, and you can change it.
+What every part of the [board editor](/guides/draw-a-board) is for, how to wire it, and what the emulator makes of it. Every part has an example with a program you can run: **? Lessons → Examples → One part at a time**, in the application or in the live emulator of any [lesson](/lessons/) on this site. In the application or on the page [Emulator](/emulator), **Edit board…** then shows how the example is wired, and you can change it.
 
 In the editor, select a part and press **How to use it** to get to its section here.
 

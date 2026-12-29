@@ -1,10 +1,12 @@
 # Draw your own board
 
-The application has an editor for boards: put a chip, LEDs, buttons and devices on an area, join their pins with wires, and run your firmware on it. This guide draws a board with an LED and a button. In the application you can do the same as a lesson that watches what you do: **? Lessons → Draw your own board**. (The editor is in the [application](/getting-started#install-the-application), not on this site.)
+The emulator has an editor for boards, in the application and [on this site](/emulator): put a chip, LEDs, buttons and devices on an area, join their pins with wires, and run your firmware on it. This guide draws a board with an LED and a button. The steps are the same in both. In the application you can also do them as a lesson that watches what you do: **? Lessons → Draw your own board**.
 
 It is an editor of the wiring for the emulator. It does not draw printed circuit boards and computes no currents: see [what the emulator makes of resistors, LEDs and buttons](/reference/board-json#supply-resistors-leds-and-buttons).
 
 ## 1. Open the editor
+
+On this site open the page [Emulator](/emulator) first.
 
 - **New board** in the top bar opens it with one chip and nothing else.
 - **Edit board…** opens the board that is in the emulator now, also one you have opened from a file or from the examples. A board without a drawing gets one.
@@ -43,15 +45,17 @@ Add a **Button**, another **Ground** and a **Pull-up resistor**. Join PD3 with t
 
 ![The finished board: a button with a pull-up on PD3, an LED with a resistor on PC1](/images/editor/finished.png)
 
-**Apply to emulator** builds the board in the emulator. It starts from the time 0 and the programs stay in the chips. Press **Run** in the main window, and the buttons and LEDs of your board are in the *Board* panel.
+**Apply to emulator** builds the board in the emulator. It starts from the time 0 and the programs stay in the chips. Press **Run** in the main window, and press the button in the drawing in the *Board* panel. On the site the emulator takes the place of the editor; **Edit board…** brings you back to your drawing, and **‹ Emulator** leaves it without applying.
 
 Your firmware has to use these pins, of course: here an output on PC1, and an input on PD3.
 
 ## 6. Save it
 
-**Save** writes a [`board.json`](/reference/board-json) with the drawing, and beside it the program of a chip that has no file of its own. **Open board…** in the main window, the [command line](/reference/cli) and the projects for [VS Code](/guides/vscode) read the same file. To give a board to somebody, send them the file with the folder beside it.
+In the application **Save** writes a [`board.json`](/reference/board-json) with the drawing, and beside it the program of a chip that has no file of its own. **Open board…** in the main window, the [command line](/reference/cli) and the projects for [VS Code](/guides/vscode) read the same file. To give a board to somebody, send them the file with the folder beside it.
 
-*Apply to emulator* does not save: the editor says *not saved* until you do, and asks when you close it.
+On this site **Save** downloads a ZIP with the same files: `board.json` and the folder `board.firmware`. **Open board…** opens it here again, also when you drop it on the page. For the application or the command line unpack it and open `board.json`. The other way round works, too: pack a board of the application into a ZIP, or choose its `board.json` together with the ELF files.
+
+*Apply to emulator* does not save: the editor says *not saved* until you do. The application asks when you close it. On this site the drawing with its programs stays in your browser, and the next time the page offers **Continue drawing**. It is only in that one browser, so save what you want to keep.
 
 ::: warning Older versions
 The editor saves boards in the format version 3. The version 1.1.0 of the application and older ones do not read it.

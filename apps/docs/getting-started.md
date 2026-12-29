@@ -72,7 +72,7 @@ pnpm dev
 
 The application opens with a board of one CH32V003F4P6 and nothing wired to it, so there is nothing to set up first: load your firmware with **Open ELF…** in the panel of the chip and press **Run**. The menu next to the name of the chip chooses another part.
 
-Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)). In the application you draw them with the mouse: **New board** opens the board editor with one chip, **Edit board…** with the board that is open now. The guide [Draw your own board](/guides/draw-a-board) leads you through it. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
+Components, wires and more chips are described in a board file, `board.json` ([format](/reference/board-json)). You draw them with the mouse, in the application or on the page [Emulator](/emulator) of this site: **New board** opens the board editor with one chip, **Edit board…** with the board that is open now. The guide [Draw your own board](/guides/draw-a-board) leads you through it. Open a board file with **Open board…**. To start from a board that works, open an example (below) and press **Save board…**: you get the board file and, in a folder beside it, the firmware of the example. Edit the file and open it again.
 
 ## Learn it by doing
 
@@ -96,7 +96,7 @@ Build your program with [ch32fun](https://github.com/cnlohr/ch32fun) or [Platfor
 make build        # in a ch32fun project: build the .elf, do not flash a chip
 ```
 
-In the application choose **Open ELF…** in the panel of the chip that is to run it (click a chip on the Board panel to show its panel). For a source-level view the firmware needs debug information (`-g`); the emulator reads the DWARF line table and shows the current source line.
+In the application, or on the page [Emulator](/emulator) of this site, choose **Open ELF…** in the panel of the chip that is to run it (click a chip on the Board panel to show its panel). The file stays in your browser, it is not sent anywhere. For a source-level view the firmware needs debug information (`-g`); the emulator reads the DWARF line table and shows the current source line.
 
 To write and debug a program in VS Code, download `…-vscode-projects.zip` from the [release](https://github.com/ch32emulator/ch32v003-emulator/releases/latest), unpack it, open its folder `develop` in VS Code and press F5 (with the source code the folder is `examples/vscode/develop`): it builds the program, starts the emulator and stops at `main()`. Its `README.md` leads you through the first session step by step. See [Debugging in VS Code](/guides/vscode), also for connecting a project you already have.
 

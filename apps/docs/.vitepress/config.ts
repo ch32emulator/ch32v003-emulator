@@ -22,6 +22,7 @@ export default defineConfig({
   head: [['link', { rel: 'icon', href: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%232563eb%22/><rect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22white%22/></svg>' }]],
   themeConfig: {
     nav: [
+      { text: 'Emulator', link: '/emulator' },
       { text: 'Getting started', link: '/getting-started' },
       { text: 'Concepts', link: '/concepts/board-and-nets' },
       { text: 'Guides', link: '/guides/vscode' },
@@ -29,7 +30,7 @@ export default defineConfig({
       { text: 'Lessons', link: '/lessons/' },
     ],
     sidebar: [
-      { text: 'Start', items: [{ text: 'Getting started', link: '/getting-started' }] },
+      { text: 'Start', items: [{ text: 'Getting started', link: '/getting-started' }, { text: 'Emulator', link: '/emulator' }] },
       {
         text: 'Concepts',
         items: [
