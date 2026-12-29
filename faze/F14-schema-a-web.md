@@ -1,6 +1,6 @@
 # Fáze F14: Schéma v panelu Board a editor na webu (M35–M37)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh ke schválení.** Rozhodnutí R1 až R5 zadavatel schválil 2026-12-29. Upřesnění U1 až U6 přibyla při psaní a schválení čekají. Kód se do té doby nepíše.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-29**, rozhodnutí R1 až R5 i upřesnění U1 až U6.
 
 **Cíl fáze:** doladit, co už funguje. Panel Source se dá pohodle číst a breakpoint jde dát na každý řádek s kódem. Odpojené okno čipu zůstane tak, jak si ho uživatel nastavil. Panel Board ukáže živé schéma, na které jde klikat. Desku jde nakreslit, spustit a uložit i na webu.
 
@@ -31,9 +31,9 @@ Uživatelé si 2026-12-29 stěžovali na prázdné místo a na to, že není poz
 | R4 | Jak bude vypadat editor na webu? | Samostatná celostránková stránka, kde se přepíná mezi emulátorem a editorem. Deska se ukládá jako ZIP i s programy, rozdělaná kresba zůstává v prohlížeči. Zdrojové soubory vlastního programu web nepřečte, uživatel uvidí Disassembly. |
 | R5 | Doplňky k odpojování čipů | Odpojené okno si pamatuje polohu, velikost a vlastní sbalené panely. Všechny panely čipu mají v záhlaví štítek se jménem čipu. |
 
-## Upřesnění U1 až U6 (čekají na schválení)
+## Upřesnění U1 až U6 (schválená 2026-12-29)
 
-| ID | Otázka | Návrh |
+| ID | Otázka | Rozhodnutí |
 |---|---|---|
 | U1 | Kdy přestane kolečko přibližovat? | Když ukazatel schéma opustí nebo uživatel stiskne Esc. Aktivní schéma má rámeček. Vedle něj jsou tlačítka **+**, **−** a **Fit**, takže přiblížit jde i bez kolečka. |
 | U2 | Mají se dráty barvit podle úrovně? | Ano, ale jen když deska stojí. Za běhu mají jednu barvu, u rychlých signálů by úroveň klamala. |
