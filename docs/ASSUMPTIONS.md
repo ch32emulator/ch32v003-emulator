@@ -481,3 +481,10 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** zjednodušení, ne neznalost čipu.
 - **Ověření na HW:** bez ověření (dohodnuté pravidlo emulátoru).
 - **Výsledek ověření:** dohodnuté pravidlo emulátoru, hlídá ho `wiring.test.ts`.
+
+### A-061: Pásek WS2812 (M38)
+- **Popis:** datasheety WS2812B se liší podle verze (2013, 2016, V6) a neříkají, co LED udělá s délkou pulzu mimo povolený rozsah. Zpoždění z DIN na DOUT udávají jen jako nejvýš 300 ns na jednu LED.
+- **Zvolené chování (F15, R2 a R3):** vysoká úroveň do 550 ns je 0, od 580 ns 1, mezi nimi rozhoduje polovina (565 ns). Délku, kterou nedovoluje žádný datasheet (pod 220 ns a mezi 550 a 580 ns), ohlásí jednou `W-WS2812-BIT`, ale jen u barvy, která přišla celá. Barvy se změní po 50 µs nízké úrovně (`resetNs`); když program po 50 až 280 µs začne další snímek, ohlásí `W-WS2812-GAP`, že novější LED chtějí víc. LED, které nepřišlo všech 24 bitů, drží starou barvu. Bity navíc jdou na `dout` o 300 ns později za celou součástku a se stejnou délkou pulzu; skutečné LED pulzy tvarují znovu a každá přidá vlastní zpoždění. Nízká úroveň mezi bity se nekontroluje.
+- **Zdroj nejistoty:** rozdíly mezi verzemi součástky a mlčení datasheetů.
+- **Ověření na HW:** bez ověření (zadavatel pásek neměřil).
+- **Výsledek ověření:** neověřeno na skutečném pásku; pravidla z datasheetů hlídá `ws2812.test.ts`. Chybějící poslední LED u ovladače z ch32fun souhlasí s hlášením ze skutečného čipu (cnlohr/ch32fun#236).

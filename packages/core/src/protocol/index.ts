@@ -229,7 +229,7 @@ export interface ComponentInfo {
   /** Net of its first terminal (of an LED, a button and a resistor: of the terminal with a chip on it). */
   readonly net: string | null;
   readonly level: number;
-  /** Fraction of the last 50 ms of board time the net was high; of an LED: it was lit (an LED blinking fast looks dimmed). */
+  /** Fraction of the last 50 ms of board time an LED was lit (one that blinks fast looks dimmed); 0 for every other component. */
   readonly duty: number;
 }
 

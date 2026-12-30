@@ -36,8 +36,8 @@ export interface BehaviourHost {
   drive(terminal: string, state: number): void;
   /** Schedule an event of this member at board time `atNs` (≥ now + 1 ns; at `start` ≥ now). */
   schedule(atNs: number, kind: number, arg?: number): void;
-  /** A warning of the board (deduplicated like the warnings of the chips). */
-  warn(id: string, message: string): void;
+  /** A warning of the board (deduplicated like the warnings of the chips; with `subject` once for every subject). */
+  warn(id: string, message: string, subject?: string): void;
 }
 
 /** A component with behaviour (I2C / SPI device, scripted master, …). */
@@ -165,13 +165,15 @@ export class Cluster {
     indices: readonly number[],
     netOf: (member: Behaviour, terminal: string) => Net,
     private readonly nets: NetSet,
-    private readonly warn: (id: string, message: string) => void,
+    private readonly warn: (id: string, message: string, subject?: string) => void,
     /**
      * Time up to which (exclusive) the history of an input driver is final. A sleeping chip claims to change nothing before its next
      * event, but another chip (or a cluster) can wake it earlier: the board bounds that claim by the lower bound of every change still
      * to come on the board (`Board.inputCoveredNs`).
      */
     private readonly coveredOf: (d: NetDriver) => number = (d) => d.coveredUntilNs(),
+    /** Terminals that are there: those of the component and the optional outputs that are wired. */
+    terminalsOf: (member: Behaviour) => readonly string[] = (m) => m.terminals,
   ) {
     this.members = [...members];
     this.index = [...indices];
@@ -179,7 +181,7 @@ export class Cluster {
     this.members.forEach((m) => {
       const tn = new Map<string, Net>();
       const td = new Map<string, ClusterDriver>();
-      for (const term of m.terminals) {
+      for (const term of terminalsOf(m)) {
         tn.set(term, netOf(m, term));
         const d = m.driver(term);
         if (d instanceof ClusterDriver) {
@@ -219,7 +221,7 @@ export class Cluster {
       level: (terminal) => self.levelOf(terminal),
       drive: (terminal, state) => self.driveOut(terminal, state),
       schedule: (atNs, kind, arg = 0) => self.post(self.curM, atNs, kind, arg, self.mode === 1 ? self.curT : self.curT + 1),
-      warn: (id, message) => this.warn(id, message),
+      warn: (id, message, subject) => this.warn(id, message, subject),
     };
   }
 
@@ -469,15 +471,16 @@ export function buildClusters(
   indexOf: (c: Component) => number,
   netOf: (c: Component, terminal: string) => Net,
   nets: NetSet,
-  warn: (id: string, message: string) => void,
+  warn: (id: string, message: string, subject?: string) => void,
   coveredOf?: (d: NetDriver) => number,
+  terminalsOf: (c: Component) => readonly string[] = (c) => c.terminals,
 ): Cluster[] {
   const members = components.filter(isBehaviour);
   const parent = members.map((_, k) => k);
   const find = (k: number): number => (parent[k] === k ? k : (parent[k] = find(parent[k]!)));
   const byNet = new Map<number, number>();
   members.forEach((m, k) => {
-    for (const term of m.terminals) {
+    for (const term of terminalsOf(m)) {
       const id = netOf(m, term).id;
       const other = byNet.get(id);
       if (other === undefined) byNet.set(id, k);
@@ -491,5 +494,5 @@ export function buildClusters(
     if (!g) groups.set(r, (g = []));
     g.push(m);
   });
-  return [...groups.values()].map((g) => new Cluster(g, g.map(indexOf), (m, t) => netOf(m, t), nets, warn, coveredOf));
+  return [...groups.values()].map((g) => new Cluster(g, g.map(indexOf), (m, t) => netOf(m, t), nets, warn, coveredOf, terminalsOf));
 }

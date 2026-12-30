@@ -398,11 +398,14 @@ export class Board {
       (c) => this.chips.length + this.components.indexOf(c),
       (c, t) => this.terminalNets.get(`${c.id}.${t}`)!,
       this.nets,
-      (id, message) => {
+      (id, message, subject) => {
         warnTime = this.nets.batchEndNs === Infinity ? this.time : Math.min(this.nets.batchEndNs, this.time);
-        this.componentWarnings.warn(id, message);
+        if (subject === undefined) this.componentWarnings.warn(id, message);
+        else this.componentWarnings.warnAbout(subject, id, message);
       },
       (d) => this.inputCoveredNs(d),
+      // (a wired supply pin does not count: it would join every device of a supply into one cluster)
+      (c) => this.terminalsOf.get(c)!.filter((t) => c.terminals.includes(t) || c.driver(t) !== null),
     );
     // electrical rules (§6.10): the wiring now, the pins while the firmware runs
     const erc = (this.erc = new BoardErc({ chips: this.chips, nets: this.nets, components: this.components, netOf: (c, t) => this.terminalNets.get(`${c.id}.${t}`)!, terminalsOf: (c) => this.terminalsOf.get(c)!, voltsOf: (c, t) => wiring.components.get(c.id)?.volts?.[t], warn: (subject, id, message) => this.componentWarnings.warnAbout(subject, id, message) }));
@@ -1057,7 +1060,8 @@ export class Board {
         return { ...c.view(), net: net?.name ?? null, level: wired && this.nets.lit(a, k, t, 0, 0) ? 1 : 0, duty: wired ? this.nets.litFraction(a, k, from, t) : 0 };
       }
       const code = net ? this.nets.read(net, t, 0, 0) : 0;
-      return { ...c.view(), net: net ? net.name : null, level: code & 1, duty: net ? this.nets.highFraction(net, from, t) : 0 };
+      // (the brightness only of an LED: a data line has thousands of edges in 50 ms, and the window asks 30 times a second)
+      return { ...c.view(), net: net ? net.name : null, level: code & 1, duty: net && c instanceof Led ? this.nets.highFraction(net, from, t) : 0 };
     });
     return { chips, components };
   }

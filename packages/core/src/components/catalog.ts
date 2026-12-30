@@ -210,6 +210,18 @@ export const COMPONENT_CATALOG: readonly ComponentDesc[] = [
     params: [HEIGHT, HOLD(5), VOLTS],
   },
   {
+    type: 'ws2812', group: 'outputs', name: 'WS2812 strip or matrix', prefix: 'strip', since: 3,
+    description: 'Colour LEDs in a row on one data wire (NeoPixel). DOUT goes to DIN of the next strip.',
+    terminals: [{ name: 'din', title: 'DIN', kind: 'in' }, { name: 'dout', title: 'DOUT', kind: 'out', optional: true, since: 3 }, ...supply],
+    params: [
+      { name: 'count', title: 'Number of LEDs', kind: 'number', min: 1, max: 256, integer: true, unit: 'LEDs', default: 8 },
+      { name: 'columns', title: 'LEDs in a row', kind: 'number', min: 1, max: 256, integer: true, hint: 'For a matrix. Without it all the LEDs are in one row.' },
+      { name: 'serpentine', title: 'Every other row runs back', kind: 'boolean', default: false },
+      { name: 'order', title: 'Order of the colours', kind: 'choice', choices: ['GRB', 'RGB'], default: 'GRB' },
+      { name: 'resetNs', title: 'Pause that shows the colours', kind: 'number', min: 1000, max: 1e9, integer: true, unit: 'ns', default: 50_000, hint: 'The older LEDs need 50 µs, the newer ones 280 µs.' },
+    ],
+  },
+  {
     type: 'generator', group: 'sources', name: 'Signal generator', prefix: 'gen',
     description: 'A square wave or a list of edges in board time.',
     terminals: [{ name: 'out', title: 'OUT', kind: 'out' }],

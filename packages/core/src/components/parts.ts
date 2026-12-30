@@ -9,6 +9,7 @@ import { TouchPad } from './touchpad';
 import { ClusterDriver } from './cluster';
 import { Eeprom24c02, I2cGenericDevice, I2cMaster, Ssd1306I2c } from './i2cdev';
 import { SpiGenericDevice, SpiMaster, Ssd1306Spi } from './spidev';
+import { Ws2812 } from './ws2812';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { StateArchive } from '../snapshot/state';
 
@@ -332,6 +333,8 @@ function createByType(spec: ComponentSpec, env: ComponentEnv): Component {
       return new Ssd1306Spi(spec.id, env, spec);
     case 'spi-master':
       return new SpiMaster(spec.id, env, spec);
+    case 'ws2812':
+      return new Ws2812(spec.id, env, spec);
     case 'gate': {
       const fn = str(spec, 'fn', 'buf');
       if (fn !== 'buf' && fn !== 'not') throw new Error(`gate "${spec.id}": "fn" must be "buf" or "not"`);
