@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-051: Vyzkoušení emulátoru a editoru na webu (M37)
-- **Stav:** zadavatel vyzkoušel 2026-12-30 na Ubuntu i Windows, body 1 až 8 fungují. Podle jeho připomínek přibylo (čeká na jeho potvrzení): lekce *Draw your own board* na webu, tlačítka editoru na stránkách lekcí, šipky u seznamů, dotaz před zavřením karty a zašedlé *force* u výstupů s vysvětlením
+- **Stav:** zadavatel vyzkoušel 2026-12-30 na Ubuntu i Windows, body 1 až 8 fungují. Podle jeho připomínek přibylo a vyzkoušel to týž den („beru to jako hotový“): lekce *Draw your own board* na webu, tlačítka editoru na stránkách lekcí, šipky u seznamů, dotaz před zavřením karty a zašedlé *force* u výstupů s vysvětlením
 - **Kontext:** Celý postup prošel automaticky skutečnou myší v Chrome i Firefoxu na Ubuntu. Safari a Windows nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`: `pnpm --filter @ch32v003/docs build`, potom `pnpm --filter @ch32v003/docs preview` a otevřít `http://localhost:4173/emulator` v Chrome i Firefoxu. Po novém sestavení `preview` spustit znovu.
 - **Postup:**

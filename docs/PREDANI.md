@@ -2,7 +2,7 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M37: emulátor a editor na webu (2026-12-29, web ověřen zadavatelem na Ubuntu i Windows 2026-12-30, opravy z té zkoušky ještě ne, Q-051)
+## M37: emulátor a editor na webu (2026-12-29, ověřeno zadavatelem 2026-12-30, Q-051)
 
 - **Stav:** hotovo ve větvi `f14-schema-web`, nevydané. Tím je F14 hotová celá, čeká na vyzkoušení ve Windows, tagy `m35` až `m37`, sloučení a vydání na slovo zadavatele.
 - **Kde co je:** [UI.md](UI.md) „Emulátor a editor na webu“. Testy `board-zip.test.ts` a `board-page.test.ts`, skutečný Chrome a Firefox `apps/docs/scripts/try-page.mjs` (není v CI).
