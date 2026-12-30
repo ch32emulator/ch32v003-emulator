@@ -163,7 +163,7 @@ Tag `m39`.
 - **1-Wire:** reset a přítomnost, čtení a zápis bitů, příkazy Search, Read, Match a Skip ROM, Alarm Search, Convert T, Write, Read a Copy Scratchpad, Recall E² a Read Power Supply. CRC spočítané, první čtení bez převodu dá 85 °C, převod trvá podle rozlišení. Reset podle R9; bajty 6 a 7 jsou vyhrazené jako u Dallas. Víc čidel na jednom vodiči funguje i s hledáním.
 - **Časy, které datasheet udává rozmezím** (kdy čidlo vzorkuje, jak dlouho drží 0), mají jmenovitou hodnotu a záznam v předpokladech. `static_onewire.h` čte bit těsně u hranice 15 µs; výsledek zapiš do nápovědy.
 - **Kontrola zapojení:** `dq` bez rezistoru k napájení (vnitřní pull-up čipu je na skutečné desce slabý), VDD čidla na zemi (R8), stejné číslo dvou čidel na jednom vodiči.
-- **Programy:** enkodér použije hotový `tim2_encoder`, pro druhý způsob (čtení v přerušení) malý vlastní `firmware/encoder_exti`, na kterém je vidět vliv zákmitů. Pro čidlo `firmware/ds18b20_read` nad `static_onewire.h`.
+- **Programy:** enkodér použije hotový `tim2_encoder`, pro druhý způsob (čtení v přerušení) malý vlastní `firmware/encoder_exti`, na kterém je vidět vliv zákmitů. Pro čidlo `firmware/ds18b20_read` nad `static_onewire.h`, s resetem prodlouženým aspoň na 1 ms, aby fungoval i se skutečným čidlem od UMW a ukázková deska nehlásila upozornění R9.
 - Skupina *I2C and SPI devices* se přejmenuje, aby do ní 1-Wire patřilo.
 
 **Hotovo, když:**
