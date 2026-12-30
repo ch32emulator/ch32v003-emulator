@@ -67,4 +67,4 @@ E-mail: varianta (a), adresa `noreply` GitHubu. Jméno v licenci `ch32emulator`,
 
 ## Další součástky (2026-12-30)
 
-Z položky F zadavatel vybral součástky. Návrh zadání: [../faze/F15-soucastky.md](../faze/F15-soucastky.md) (čeká na schválení). RS-485 a most UARTu do počítače v něm nejsou.
+Z položky F zadavatel vybral součástky. Zadání: [../faze/F15-soucastky.md](../faze/F15-soucastky.md) (schváleno 2026-12-30). RS-485 a most UARTu do počítače v něm nejsou.

@@ -1,6 +1,6 @@
 # Fáze F15: Další součástky (M38–M40)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh 2026-12-30, čeká na schválení zadavatelem** včetně rozhodnutí R1 až R9. Podklad: `docs/NAVRH-PO-F10.md`, položka F.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-30** včetně rozhodnutí R1 až R9. Podklad: `docs/NAVRH-PO-F10.md`, položka F.
 
 **Cíl fáze:** uživatel si na desku přidá barevný pásek, číslicový displej, bzučák, otočný knoflík a teploměr, a vidí je (nebo slyší) pracovat ve schématu. Žádná z těchto součástek nepotřebuje nový hardware ani změnu modelu čipu.
 
@@ -57,9 +57,9 @@ Společné:
 
 Zdroje: [Dallas 2002](https://user-web.icecube.wisc.edu/~kitamura/NK/Datasheets/Dallas_1Wire/DS18B20.pdf), `umw_ds18b20_en.pdf` od zadavatele (www.umw-ic.com; str. 7, 8, 11, 12, 15 a 20). Novější vydání od Analog Devices se nepodařilo stáhnout.
 
-## Rozhodnutí k schválení (R1 až R9)
+## Rozhodnutí R1 až R9 (schválená 2026-12-30)
 
-| ID | Otázka | Návrh |
+| ID | Otázka | Rozhodnutí |
 |---|---|---|
 | R1 | Pořadí | M38 WS2812, M39 sedmisegment a bzučák, M40 enkodér a DS18B20. Každý milník jde vydat samostatně. |
 | R2 | Kdy WS2812 převezme barvy? | Po mezeře **50 µs**, nastavitelné. Když program použije mezeru 50 až 280 µs, pásek svítí a emulátor **jednou upozorní**, že novější LED chtějí přes 280 µs. Kdyby byl výchozí stav 280 µs, příklad `dma_gpio_ws2812` by se ve výchozím nastavení nerozsvítil. |
