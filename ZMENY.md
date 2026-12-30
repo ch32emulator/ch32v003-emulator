@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Návrh fáze F15: další součástky (2026-12-30, verze zadání zůstává 3.0)
+
+Zadavatel vybral z návrhu práce po F10 další součástky a nechal k nim napsat zadání. Přibyl návrh fáze F15 (`faze/F15-soucastky.md`, §14): pásek WS2812, sedmisegment, bzučák, otočný enkodér a teploměr DS18B20. Čeká na schválení včetně R1 až R8.
+
 ## Fáze F14: schéma v panelu Board a editor na webu (2026-12-29, verze zadání zůstává 3.0)
 
 Podnět uživatelů: prázdné místo v okně, nejasné, co patří čipu a co desce, a editor desky na webu. Zadavatel po rozboru odmítl dokování, MDI i profily rozložení (okna umí skládat operační systém) a zvolil doladění: opravu panelu Source, zapamatování odpojených oken, živé needitovatelné schéma v panelu Board a editor na webu. Přibyla fáze F14 (`faze/F14-schema-a-web.md`, §14), schválená zadavatelem 2026-12-29 včetně upřesnění U1 až U6.

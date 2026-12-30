@@ -64,3 +64,7 @@ E-mail: varianta (a), adresa `noreply` GitHubu. Jméno v licenci `ch32emulator`,
 - **D (odkaz s deskou) se teď nedělá**, možná později. Desky se sdílejí jako soubory.
 - **E (úprava desky v okně) je další fáze**, jako vlastní editor v samostatném okně: [../faze/F12-editor-desky.md](../faze/F12-editor-desky.md) (schváleno 2026-12-25). KiCad nejde vložit do aplikace, zůstává jako možný import (J).
 - Projekt je oznámený.
+
+## Další součástky (2026-12-30)
+
+Z položky F zadavatel vybral součástky. Návrh zadání: [../faze/F15-soucastky.md](../faze/F15-soucastky.md) (čeká na schválení). RS-485 a most UARTu do počítače v něm nejsou.
