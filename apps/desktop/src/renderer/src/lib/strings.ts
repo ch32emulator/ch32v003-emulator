@@ -120,6 +120,10 @@ export const netText = {
 
 export const partText = {
   package: (part: string, pkg: string): string => `${part} in the package ${pkg}`,
+  forceHint: '(an input can be forced to 0 or 1 here)',
+  forceTitle: (pin: string): string => `Force ${pin} to 0 or 1, as if something outside drove it; – lets it go`,
+  forceOutput: (pin: string): string => `${pin} is an output now: its level is set by the program, so it cannot be forced from outside`,
+  forcedOutput: (pin: string): string => `${pin} is an output now and is still forced from outside, so two outputs drive it: – lets it go`,
   pinHead: 'no.',
   pinHeadTitle: 'Number of the pin of the package',
   sharedTitle: (lead: string, others: readonly string[]): string => `Pin ${lead} of the package is also ${others.join(' and ')}: they are one net`,

@@ -3,16 +3,20 @@
 // application, and the SAME view as the window of the application (`EmulatorView`: the bar with the recording, the board, every panel of the chip,
 // the logic analyzer), the same lessons panel and the same highlight ("Show me"). What a user learns here is what the application does.
 // One emulator per page (the stores hold one board).
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import { useRouter, withBase } from 'vitepress';
 import BusyQuestion from '@desktop/renderer/src/components/BusyQuestion.vue';
 import EmulatorView from '@desktop/renderer/src/components/EmulatorView.vue';
 import GuidePanel from '@desktop/renderer/src/components/GuidePanel.vue';
 import TourOverlay from '@desktop/renderer/src/components/TourOverlay.vue';
+import { BOARD_PAGE } from '@desktop/renderer/src/lib/host';
 import { useAnalyzerStore } from '@desktop/renderer/src/stores/analyzer';
 import { useChipsStore } from '@desktop/renderer/src/stores/chips';
 import { useEmuStore } from '@desktop/renderer/src/stores/emu';
 import { useGuideStore } from '@desktop/renderer/src/stores/guide';
 import StuckQuestion from './StuckQuestion.vue';
+import { handOver } from './handOver';
+import type { HandOver } from './handOver';
 import { navBottom, until, usePageEmulator } from './pageEmulator';
 
 const props = defineProps<{
@@ -38,10 +42,24 @@ const loadMs = ref<number | null>(null);
 const page = usePageEmulator();
 const { stuck } = page;
 
+// the board editor is on the page Emulator: these buttons go there with the board of this page
+const router = useRouter();
+function leave(what: HandOver): void {
+  handOver(what);
+  void router.go(withBase('/emulator'));
+}
+async function edit(): Promise<void> {
+  const { board, error: why } = await emu.boardGet();
+  if (board === undefined) emu.lastError = why;
+  else leave({ mode: 'edit', lesson: props.lesson, board });
+}
+provide(BOARD_PAGE, { openEditor: (mode) => (mode === 'new' ? leave({ mode }) : void edit()), openFiles: (files) => leave({ mode: 'files', files }) });
+
 onMounted(async () => {
   const t0 = performance.now();
   try {
     await page.start();
+    guide.editorPlace = (id, step) => void router.go(withBase(`/emulator?lesson=${id}&step=${step}`));
     const generation = emu.boardGeneration;
     if (props.guided) {
       await guide.openLesson(props.lesson);
@@ -75,6 +93,7 @@ const stopWatch = watch(
 );
 
 onBeforeUnmount(() => {
+  guide.editorPlace = null;
   stopWatch();
   guide.visible = false;
   page.stop();

@@ -76,7 +76,7 @@ Components, wires and more chips are described in a board file, `board.json` ([f
 
 ## Learn it by doing
 
-Press **? Lessons** at the top of the window. The five lessons teach the emulator on ready-made boards, and every step is checked by the emulator itself:
+Press **? Lessons** at the top of the window. The six lessons teach the emulator on ready-made boards, and every step is checked by the emulator itself:
 
 1. [Blink and printf](/lessons/01-blink-and-printf): run a board, read the console, watch an LED.
 2. [Breakpoints, stepping and registers](/lessons/02-breakpoints-and-registers): stop on a source line, step into and over functions.
@@ -84,9 +84,9 @@ Press **? Lessons** at the top of the window. The five lessons teach the emulato
 4. [Two chips on one board](/lessons/04-two-chips): a breakpoint on one chip stops the whole board.
 5. [Going back in time](/lessons/05-going-back-in-time): step back, continue back, drag the time slider.
 
-The application has one more, **Draw your own board**, with the [board editor](/guides/draw-a-board).
+6. [Draw your own board](/emulator?lesson=07-draw-a-board): wire an LED and a button in the [board editor](/guides/draw-a-board) and see your board run.
 
-The same lessons are on this site, next to a live emulator: see [all lessons](/lessons/). (A sixth lesson, with a chip that has not been measured, is on the page [Experimental: other chips](/concepts/experimental-chips).) The **Examples** tab of the Lessons panel opens ready-made boards (an OLED display, a button with a pull-up, two chips on a UART, …).
+The same lessons are on this site, next to a live emulator: see [all lessons](/lessons/). (One more lesson, with a chip that has not been measured, is on the page [Experimental: other chips](/concepts/experimental-chips).) The **Examples** tab of the Lessons panel opens ready-made boards (an OLED display, a button with a pull-up, two chips on a UART, …).
 
 ## Use your own firmware
 

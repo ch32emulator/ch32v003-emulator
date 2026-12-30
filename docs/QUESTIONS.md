@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-051: Vyzkoušení emulátoru a editoru na webu (M37)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** zadavatel vyzkoušel 2026-12-30 na Ubuntu i Windows, body 1 až 8 fungují. Podle jeho připomínek přibylo (čeká na jeho potvrzení): lekce *Draw your own board* na webu, tlačítka editoru na stránkách lekcí, šipky u seznamů, dotaz před zavřením karty a zašedlé *force* u výstupů s vysvětlením
 - **Kontext:** Celý postup prošel automaticky skutečnou myší v Chrome i Firefoxu na Ubuntu. Safari a Windows nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`: `pnpm --filter @ch32v003/docs build`, potom `pnpm --filter @ch32v003/docs preview` a otevřít `http://localhost:4173/emulator` v Chrome i Firefoxu. Po novém sestavení `preview` spustit znovu.
 - **Postup:**
@@ -24,9 +24,9 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   2. **Přepínání:** *Edit board…*, něco změnit, **‹ Emulator**, znovu *Edit board…*. Změna tam je.
   3. **Uložení:** *Save* v editoru stáhne ZIP. Rozbalit a `board.json` otevřít v aplikaci.
   4. **Otevření:** tentýž ZIP přes *Open board…* a přetažením na stránku. Zkusit i ZIP znovu zabalený ve Windows (pravé tlačítko, *Komprimovat*) nebo na Ubuntu.
-  5. **Návrat:** něco nakreslit bez uložení, zavřít kartu, otevřít stránku znovu. Zeptá se a *Continue drawing* kresbu vrátí i s programem.
+  5. **Návrat:** něco nakreslit bez uložení a zavřít kartu, prohlížeč se zeptá. Přesto zavřít a otevřít stránku znovu. Zeptá se a *Continue drawing* kresbu vrátí i s programem.
   6. **Cizí soubor:** přetáhnout na stránku třeba obrázek. Stránka řekne, že to není deska, a jede dál.
-  7. **Lekce** na webu vypadají a načítají se jako dřív, tlačítka editoru tam nejsou.
+  7. **Lekce** na webu vypadají a načítají se jako dřív. *Edit board…* na stránce lekce otevře její desku v editoru na stránce *Emulator*, *? Lessons* → *Draw your own board* projde celou lekci.
   8. **Telefon:** stránka se jen musí rozumně zobrazit, editor jde posouvat do strany.
 - **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
 - **Doporučení:** (a), pokud vše sedí; potom tagy `m35` až `m37` a na slovo sloučení a vydání.

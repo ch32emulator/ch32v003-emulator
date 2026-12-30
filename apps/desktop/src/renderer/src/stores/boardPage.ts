@@ -29,9 +29,7 @@ export const useBoardPageStore = defineStore('boardPage', () => {
   /** This browser keeps the drawing. */
   const keeps = ref(false);
   /** A change that is not kept yet. */
-  const pending = ref(false);
-  /** Leaving the page would lose something: the drawing has changes and the browser does not have them. */
-  const unsafe = computed(() => editor.dirty && editor.edited && (!keeps.value || pending.value));
+  let pending = false;
   /** The drawing of a page that was left, for a browser that does not keep it. */
   let left: KeptDraft | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -61,7 +59,7 @@ export const useBoardPageStore = defineStore('boardPage', () => {
   }
   /** The page is left inside of the site; the browser closing it is `flush`. */
   function stop(): void {
-    if (editor.edited) left = draftNow();
+    if (editor.edited && editor.dirty) left = draftNow();
     void flush();
     active = false;
     offer.value = null;
@@ -76,10 +74,10 @@ export const useBoardPageStore = defineStore('boardPage', () => {
   }
   /** Keep the last change now. */
   async function flush(): Promise<void> {
-    if (!pending.value || storage === null) return;
+    if (!pending || storage === null) return;
     cancelTimer();
     const draft = draftNow();
-    pending.value = false;
+    pending = false;
     try {
       await storage.write(draft);
       keeps.value = true;
@@ -89,17 +87,19 @@ export const useBoardPageStore = defineStore('boardPage', () => {
   }
   function forget(): void {
     cancelTimer();
-    pending.value = false;
+    pending = false;
     void storage?.remove().catch(() => undefined);
   }
   let restoring = false;
   // another board in the editor: the drawing before it was saved, or the user let it go
   watch(() => editor.opened, () => void (active && !restoring && forget()), { flush: 'sync' });
+  // saved: there is nothing unfinished to come back to
+  watch(() => editor.dirty, (dirty) => void (active && !restoring && editor.ready && !dirty && forget()), { flush: 'sync' });
   watch(
     () => [editor.doc, editor.images] as const,
     () => {
-      if (!active || !editor.edited) return;
-      pending.value = true;
+      if (!active || !editor.edited || !editor.dirty) return;
+      pending = true;
       cancelTimer();
       timer = setTimeout(() => void flush(), KEEP_AFTER_MS);
     },
@@ -167,5 +167,5 @@ export const useBoardPageStore = defineStore('boardPage', () => {
     }
   }
 
-  return { view, mode, offer, offerName, keeps, unsafe, start, stop, flush, answerOffer, openEditor, showEmulator, openFiles };
+  return { view, mode, offer, offerName, keeps, start, stop, flush, answerOffer, openEditor, showEmulator, openFiles };
 });

@@ -1,6 +1,6 @@
 # Draw your own board
 
-The emulator has an editor for boards, in the application and [on this site](/emulator): put a chip, LEDs, buttons and devices on an area, join their pins with wires, and run your firmware on it. This guide draws a board with an LED and a button. The steps are the same in both. In the application you can also do them as a lesson that watches what you do: **? Lessons → Draw your own board**.
+The emulator has an editor for boards, in the application and [on this site](/emulator): put a chip, LEDs, buttons and devices on an area, join their pins with wires, and run your firmware on it. This guide draws a board with an LED and a button. The steps are the same in both. You can also do them as a lesson that watches what you do: **? Lessons → Draw your own board** ([start it here](/emulator?lesson=07-draw-a-board)).
 
 It is an editor of the wiring for the emulator. It does not draw printed circuit boards and computes no currents: see [what the emulator makes of resistors, LEDs and buttons](/reference/board-json#supply-resistors-leds-and-buttons).
 
@@ -55,7 +55,7 @@ In the application **Save** writes a [`board.json`](/reference/board-json) with 
 
 On this site **Save** downloads a ZIP with the same files: `board.json` and the folder `board.firmware`. **Open board…** opens it here again, also when you drop it on the page. For the application or the command line unpack it and open `board.json`. The other way round works, too: pack a board of the application into a ZIP, or choose its `board.json` together with the ELF files.
 
-*Apply to emulator* does not save: the editor says *not saved* until you do. The application asks when you close it. On this site the drawing with its programs stays in your browser, and the next time the page offers **Continue drawing**. It is only in that one browser, so save what you want to keep.
+*Apply to emulator* does not save: the editor says *not saved* until you do. The application asks when you close it. On this site the browser asks before the page closes. If you leave anyway, the drawing with its programs stays in your browser, and the next time the page offers **Continue drawing**. It is only in that one browser, so save what you want to keep.
 
 ::: warning Older versions
 The editor saves boards in the format version 3. The version 1.1.0 of the application and older ones do not read it.

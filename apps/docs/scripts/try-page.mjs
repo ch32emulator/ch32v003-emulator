@@ -1,5 +1,6 @@
 // The page "Emulator" of the BUILT site in a real browser with the real pointer (M37): a board drawn from nothing, a program, run, a press of the button,
-// saved as a ZIP, the drawing after a reload, the ZIP opened again, a file that is none.
+// saved as a ZIP, the drawing after a reload (which the browser asks about), the ZIP opened again, a file that is none; then the lesson with the editor,
+// the way from the page of a lesson to the editor, and the controls the style of the site must not change.
 //   pnpm --filter @ch32v003/docs build && node apps/docs/scripts/try-page.mjs chrome|firefox [out.zip]
 // `OPEN_ZIP=<file>`: open this ZIP instead of the one just saved, for example the same board packed again by another program.
 // Chrome is driven over its debugging port, Firefox by geckodriver; `CHROME` and `GECKODRIVER` name the programs.
@@ -42,8 +43,10 @@ async function chrome() {
   await new Promise((r) => (ws.onopen = r));
   let id = 0;
   const waiting = new Map();
+  let asked = 0;
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
+    if (m.method === 'Page.javascriptDialogOpening') asked += m.params.type === 'beforeunload' ? 1 : 0;
     if (m.method === 'Page.javascriptDialogOpening') void send('Page.handleJavaScriptDialog', { accept: true });
     waiting.get(m.id)?.(m);
     waiting.delete(m.id);
@@ -63,6 +66,7 @@ async function chrome() {
     go: (url) => send('Page.navigate', { url }),
     down: async (p) => (await mouse('mouseMoved', p, 0), await mouse('mousePressed', p, 1)),
     up: (p) => mouse('mouseReleased', p, 0),
+    asked: async () => asked,
     async end() { ws.close(); },
   };
 }
@@ -81,6 +85,8 @@ async function firefox() {
       return r.v;
     },
     go: (url) => json(`${s}/url`, { url }),
+    // WebDriver answers this question itself and does not tell: the page is asked what it would do
+    asked: async () => null,
     down: (p) => pointer([{ type: 'pointerMove', duration: 0, x: p.x, y: p.y }, { type: 'pointerDown', button: 0 }]),
     up: (p) => pointer([{ type: 'pointerMove', duration: 0, x: p.x, y: p.y }, { type: 'pointerUp', button: 0 }]),
     end: () => fetch(s, { method: 'DELETE' }),
@@ -162,7 +168,11 @@ try {
   // the drawing is there after the page was closed
   await click('[data-part-type=analog]');
   await wait(600);
+  const asks = `(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })()`;
+  await until('the question before the page closes', asks);
   await ready();
+  if ((await b.asked()) === 0) throw new Error('the browser did not ask before the page was closed');
+  await until('no question without a drawing', `!${asks}`);
   await until('the question', `${q('[data-testid=draft-continue]')} !== null`);
   await click('[data-testid=draft-continue]');
   await until('the drawing', `document.querySelectorAll('${CANVAS} [data-wire]').length === ${wires.length} && ${q(`${CANVAS} [data-part=pot1]`)} !== null`);
@@ -177,7 +187,38 @@ try {
   await give('[data-testid=board-input]', 'x.zip', Buffer.from('nothing of a ZIP, but long enough for one').toString('base64'));
   await until('the message', `${q('[data-testid=last-error]')}?.textContent === 'This is not a ZIP file.'`);
   await until('the board that was there', `${q('[data-operate=sw1]')} !== null`);
-  console.log(`PAGE ${browser} OK: drawn, run, pressed, saved (${Math.round((zip.length * 3) / 4 / 1024)} KB), kept over a reload, opened again; ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  // the lesson with the editor, started in the panel of the page
+  await click('[data-testid=help-lessons]');
+  await click('[data-testid=start-07-draw-a-board]');
+  await until('the lesson', `${q('[data-testid=guide-step-title]')}?.textContent === 'Draw an LED' && ${q('[data-testid=firmware-name]')}?.textContent === 'lesson_button.elf'`);
+  await click('[data-testid=edit-board]');
+  await until('the question about the drawing before', `${q('[data-testid=editor-discard-yes]')} !== null`);
+  await click('[data-testid=editor-discard-yes]');
+  await until('the bare chip of the lesson', `document.querySelectorAll('${CANVAS} [data-part]').length === 1`);
+  await until('the editor beside the lesson', `${q(`${CANVAS} [data-part=chip0]`)} !== null && ${q('[data-testid=guide-step-title]')} !== null`);
+  await wait(300);
+  for (const type of ['resistor', 'led', 'gnd']) await click(`[data-part-type=${type}]`);
+  await click('[data-testid=editor-fit]');
+  for (const [from, to] of wires.slice(0, 3)) {
+    await click(`${CANVAS} [data-pin="${from}"]`);
+    await click(`${CANVAS} [data-pin="${to}"]`);
+  }
+  await click('[data-testid=editor-apply]');
+  await until('the next step', `${q('[data-testid=guide-step-title]')}.textContent === 'Add a button' && ${q('[data-testid=live-emulator]')}.dataset.view === 'emulator'`);
+  await click('[data-testid=guide-do]');
+  await until('the step after it', `${q('[data-testid=guide-step-title]')}.textContent === 'Run your board'`);
+  // from the page of a lesson to the editor, with its board
+  await b.go(`http://localhost:${PORT}/lessons/03-button-exti-analyzer`);
+  await until('the page of the lesson', `${q('[data-testid=live-emulator]')}?.dataset.state === 'ready' && ${q('[data-testid=edit-board]')} !== null`);
+  const look = await b.js(`return [...document.querySelectorAll('.emu-widget select')].map((s) => getComputedStyle(s).appearance)`);
+  if (look.length < 20 || look.some((a) => a === 'none')) throw new Error(`lists without an arrow: ${look.filter((a) => a === 'none').length} of ${look.length}`);
+  await b.js(`${q('[data-testid=edit-board]')}.click()`);
+  await until('the question about the drawing, or the board', `${q('[data-testid=draft-again]')} !== null || ${q(`${CANVAS} [data-part=sw1]`)} !== null`);
+  if (await b.js(`return ${q('[data-testid=draft-again]')} !== null`)) await click('[data-testid=draft-again]');
+  await until('the board of the lesson in the editor', `${q(`${CANVAS} [data-part=sw1]`)} !== null && ${q(`${CANVAS} [data-part=led1]`)} !== null`);
+  await click('[data-testid=editor-back]');
+  await until('its source', `${q('[data-testid=source]')}?.textContent.includes('Both edges of PD3 raise')`);
+  console.log(`PAGE ${browser} OK: drawn, run, pressed, saved (${Math.round((zip.length * 3) / 4 / 1024)} KB), kept over a reload, opened again; the lesson with the editor; from a lesson to the editor; ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   code = 0;
 } catch (e) {
   console.log(`PAGE ${browser} FAIL: ${e.message}`);

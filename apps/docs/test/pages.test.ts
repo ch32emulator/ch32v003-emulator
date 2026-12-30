@@ -49,12 +49,12 @@ describe('the pages of the site', () => {
     ]) expect(names, n).toContain(n);
   });
 
-  it('every lesson of the application has a page (the paths of the dynamic route are the lessons)', async () => {
+  it('every lesson of the application has a page, the one with the editor on the page Emulator (the paths of the dynamic route are the lessons)', async () => {
     const mod = (await import(pathToFileURL(path.join(docs, 'lessons/[id].paths.ts')).href)) as { default: { paths(): Array<{ params: { id: string; title: string } }> } };
     const paths = mod.default.paths();
-    const inApplication = lessonIds.filter((id) => (JSON.parse(readFileSync(path.join(repo, 'apps/desktop/lessons', id, 'lesson.json'), 'utf8')) as { application?: boolean }).application === true);
-    expect(inApplication).toEqual(['07-draw-a-board']);
-    expect(paths.map((p) => p.params.id).sort()).toEqual(lessonIds.filter((id) => !inApplication.includes(id)).sort());
+    const withEditor = lessonIds.filter((id) => (JSON.parse(readFileSync(path.join(repo, 'apps/desktop/lessons', id, 'lesson.json'), 'utf8')) as { editor?: boolean }).editor === true);
+    expect(withEditor).toEqual(['07-draw-a-board']);
+    expect(paths.map((p) => p.params.id).sort()).toEqual(lessonIds.filter((id) => !withEditor.includes(id)).sort());
     for (const p of paths) expect(p.params.title.length).toBeGreaterThan(3);
   });
 

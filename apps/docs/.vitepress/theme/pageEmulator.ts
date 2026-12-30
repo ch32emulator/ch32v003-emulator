@@ -46,11 +46,11 @@ export function navBottom(): number {
   return bottom;
 }
 
-/** Wait until `ok()` holds (the answers of the Worker change the stores). */
-export function until(ok: () => boolean, timeoutMs: number): Promise<void> {
+/** Wait until `ok()` holds (the answers of the Worker change the stores); without a limit when the user is waited for. */
+export function until(ok: () => boolean, timeoutMs: number | null): Promise<void> {
   return new Promise((resolve, reject) => {
     if (ok()) return resolve();
-    const timer = setTimeout(() => {
+    const timer = timeoutMs === null ? undefined : setTimeout(() => {
       stopIt();
       reject(new Error('the board did not open in time'));
     }, timeoutMs);

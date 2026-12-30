@@ -39,7 +39,7 @@ describe('lessons and examples (P31 a)', () => {
     expect(h.guide.shownExamples.map((e) => e.id)).toContain('j4m6-shared-pins');
     h.settings.setShowUnmeasured(true);
     expect(ids()).toContain('06-mixed-board');
-    expect(h.guide.shownLessons).toHaveLength(h.guide.lessons.filter((l) => !l.application).length);
+    expect(h.guide.shownLessons).toHaveLength(h.guide.lessons.filter((l) => !l.editor).length);
     expect(h.guide.shownExamples.map((e) => e.id)).toEqual(expect.arrayContaining(['mixed-ping', 'mixed-ping-5v']));
     expect(h.guide.shownExamples).toHaveLength(h.guide.examples.length);
   });

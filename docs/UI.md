@@ -225,11 +225,13 @@ Příprava: `NO_SANDBOX=1 EMU_BOARD=$PWD/docs/boards/adc-pot.json pnpm dev`.
 ### Emulátor a editor na webu (M37)
 
 - **Stránka `/emulator`** (`apps/docs/emulator.md`, `EmulatorPage.vue`): emulátor přes celou stránku, na jeho místě editor. Je za nimi jeden emulátor a běží dál, i když je vidět editor. Stav drží `stores/boardPage.ts` (testovatelný bez prohlížeče), prohlížeč obsluhuje komponenta. Worker spouští `pageEmulator.ts`, společný se stránkami lekcí.
-- **Tlačítka v liště** (*Open board…*, *Edit board…*, *New board*) dostane `BoardBar.vue` přes `BOARD_PAGE` (`lib/host.ts`). Stránky lekcí ho neposkytují, proto je nemají.
+- **Tlačítka v liště** (*Open board…*, *Edit board…*, *New board*) dostane `BoardBar.vue` přes `BOARD_PAGE` (`lib/host.ts`). Na stránkách lekcí tatáž tlačítka přejdou na stránku *Emulator* a desku vezmou s sebou v paměti (`handOver.ts`), i se zdrojovými soubory lekce.
 - **Přepínání:** *Edit board…* se vrátí k rozdělané kresbě, pokud patří k desce, která je v emulátoru. Jinak ji otevře znovu a na neuložené změny se zeptá. *Apply to emulator* přepne na emulátor, **‹ Emulator** se vrátí bez použití.
 - **ZIP bez knihovny** (`shared/zip.ts`): ukládá se nezkomprimovaně, aby soubor otevřel každý prohlížeč, čte se i komprimovaný přes `DecompressionStream` (Chrome 103, Firefox 113, Safari 16.4). Starší prohlížeč poradí ZIP rozbalit. Meze: 32 MB před a 64 MB po rozbalení, 5000 souborů, kontrola CRC. Jména se jen porovnávají.
 - **Jména a místa souborů** má aplikace i web z `shared/boardFiles.ts`. Při otevření se z `chip0-blink.elf` ve složce `*.firmware` předpona čipu zase odebere, jinak by jméno s každým uložením rostlo.
-- **Rozdělaná kresba** se 0,3 s po změně uloží do IndexedDB (`lib/keptDraft.ts`) ve formátu desky, ne jako vnitřní stav editoru. Při návratu se stránka zeptá dřív než na cokoli jiného. Bez úložiště editor funguje a prohlížeč se před zavřením zeptá.
+- **Rozdělaná kresba** se 0,3 s po změně uloží do IndexedDB (`lib/keptDraft.ts`) ve formátu desky, ne jako vnitřní stav editoru. Při neuložených změnách se prohlížeč před zavřením vždy zeptá (vlastními slovy, text stránka určit nemůže). Kdo přesto odejde, dostane při návratu nabídku pokračovat. Uložená kresba se už nenabízí. Přechod na jinou stránku webu se neptá, kresba zůstane.
+- **Lekce 7** běží vedle editoru: od šířky 1240 px má vlastní sloupec, jinak zůstane v rohu.
+- **Vzhled ovládacích prvků:** VitePress ruší šipky seznamů, rámeček a šipky číselných polí, obrys pole a odrážky. `widget.css` je uvnitř emulátoru vrací (`revert`), nový druh prvku je potřeba na webu zkontrolovat.
 - **Zkouška:** `node apps/docs/scripts/try-page.mjs chrome|firefox [out.zip]` po sestavení webu projde celý postup skutečnou myší.
 
 ## Průvodce, lekce a příklady (M17)

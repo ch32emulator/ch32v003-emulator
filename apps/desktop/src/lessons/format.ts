@@ -104,8 +104,8 @@ export interface Lesson {
   readonly id: string;
   readonly title: string;
   readonly summary: string;
-  /** The lesson needs a window that only the application has (the board editor): the web does not offer it. */
-  readonly application: boolean;
+  /** The lesson needs the board editor: on the site it runs on the page Emulator, not on a page of its own. */
+  readonly editor: boolean;
   /** The board: the text of a `board.json`; a chip's `firmware` is a file name in `firmware/prebuilt` (the directory does not matter). */
   readonly board: BoardSpec;
   /** The same board as the text of a `board.json` (what `openBoard` carries). */
@@ -316,7 +316,7 @@ function parseAction(raw: unknown, where: string): SolutionAction {
 export function parseLesson(data: unknown): Lesson {
   const raw: unknown = typeof data === 'string' ? JSON.parse(data) : data;
   if (!isObj(raw)) throw new LessonFormatError('the root must be an object');
-  KNOWN(raw, ['formatVersion', 'id', 'title', 'summary', 'application', 'board', 'sources', 'speed', 'steps'], 'lesson');
+  KNOWN(raw, ['formatVersion', 'id', 'title', 'summary', 'editor', 'board', 'sources', 'speed', 'steps'], 'lesson');
   if (raw['formatVersion'] !== LESSON_FORMAT_VERSION) throw new LessonFormatError(`unsupported formatVersion ${String(raw['formatVersion'])} (this version reads ${LESSON_FORMAT_VERSION})`);
   const id = str(raw, 'id', 'lesson');
   if (!ID.test(id)) throw new LessonFormatError(`"id" must be lower-case words and digits joined by - (got "${id}")`);
@@ -346,7 +346,7 @@ export function parseLesson(data: unknown): Lesson {
     if (!Array.isArray(sol) || sol.length === 0) throw new LessonFormatError(`${where}: "solution" must be a non-empty list of actions`);
     return { id: sid, title: str(s, 'title', where), text: str(s, 'text', where), anchor, done: parseCondition(s['done'], `${where}.done`), advance: s['advance'] === undefined ? 'auto' : oneOf(s, 'advance', ['auto', 'manual'], where), solution: sol.map((a, i) => parseAction(a, `${where}.solution[${i}]`)) };
   });
-  return { formatVersion: 1, id, title: str(raw, 'title', 'lesson'), summary: str(raw, 'summary', 'lesson'), application: raw['application'] !== undefined && bool(raw, 'application', 'lesson'), board, boardText: JSON.stringify(raw['board']), sources: sourcesRaw as string[], speed, steps };
+  return { formatVersion: 1, id, title: str(raw, 'title', 'lesson'), summary: str(raw, 'summary', 'lesson'), editor: raw['editor'] !== undefined && bool(raw, 'editor', 'lesson'), board, boardText: JSON.stringify(raw['board']), sources: sourcesRaw as string[], speed, steps };
 }
 
 /** The anchor name without the `@id` part. */

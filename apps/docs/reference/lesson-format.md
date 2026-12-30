@@ -9,7 +9,7 @@ A lesson is data: a JSON file `apps/desktop/lessons/<id>/lesson.json`. The appli
   "title": "2. Breakpoints, stepping and registers",
   "summary": "one line for the list",
   "speed": "realtime",                        // or "max": the speed of the board in the lesson
-  "application": false,                       // true: only in the application (it needs the board editor)
+  "editor": false,                            // true: it needs the board editor; on this site it runs on the page Emulator
   "sources": ["debug_target/debug_target.c"], // source files for the source view (paths below firmware/)
   "board": { "formatVersion": 1, /* a board.json; the firmware of a chip is just a file name */ },
   "steps": [

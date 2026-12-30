@@ -44,6 +44,12 @@
 .emu-widget :where(.badge.sleeping) { color: var(--warn); border-color: var(--warn); }
 .emu-widget :where(.badge.halted) { color: var(--bad); border-color: var(--bad); }
 .emu-widget :where(.ghost) { visibility: hidden; }
+/* VitePress takes the arrow of a list, the frame and the arrows of a number the outline of a field in use and the dots of a list away: here they are as in the application */
+.emu-widget :where(select) { appearance: revert; }
+.emu-widget :where(input[type='number'], textarea) { appearance: revert; border: revert; padding: revert; background: revert; }
+.emu-widget input::-webkit-inner-spin-button, .emu-widget input::-webkit-outer-spin-button { appearance: revert; margin: revert; }
+.emu-widget :where(.text ul, .text ol) { list-style: revert; }
+.emu-widget select:focus, .emu-widget input:focus, .emu-widget textarea:focus { outline: revert; }
 /* elements the page styles (`.vp-doc p`, `.vp-doc table` …): reset with at least the same weight, the components style them further */
 .emu-widget pre, .emu-widget code, .emu-widget :not(pre) > code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
 .emu-widget table { display: table; margin: 0; border-collapse: collapse; }

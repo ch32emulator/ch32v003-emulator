@@ -58,10 +58,7 @@ describe('the drawing in the browser', () => {
     a.editor.add({ type: 'led' }, { x: 40, y: 10 }, false);
     a.editor.nameBoard('my lamp');
     await a.editor.openElf('chip0', new File([prebuilt('blink.elf')], 'blink.elf'));
-    await nextTick();
-    expect(a.page.unsafe).toBe(true); // for a moment
     await settled(a.page);
-    expect(a.page.unsafe).toBe(false);
 
     const b = await visit(kept);
     expect(b.page.offerName).toBe('my lamp');
@@ -109,15 +106,14 @@ describe('the drawing in the browser', () => {
     expect(a.editor.ready).toBe(true);
   });
 
-  it('without a storage the editor works, the page asks before it is closed, and another page of the site does not lose it', async () => {
+  it('without a storage the editor works, and another page of the site does not lose it', async () => {
     const kept = new Kept();
     kept.works = false;
     const a = await visit(kept);
     await a.see('new');
-    expect(a.page.unsafe).toBe(false);
     a.editor.add({ type: 'led' }, { x: 40, y: 10 }, false);
     await settled(a.page);
-    expect([a.page.keeps, a.page.unsafe]).toEqual([false, true]);
+    expect([a.page.keeps, a.editor.dirty]).toEqual([false, true]);
     a.page.stop();
     await a.page.start(kept);
     expect(a.page.offer).not.toBeNull();
@@ -173,14 +169,19 @@ describe('the emulator and the editor on one page', () => {
     expect(h.emu.boardGeneration).toBe(generation + 1);
   });
 
-  it('Save packs the drawing with its programs', async () => {
-    const { h, page, editor, see } = await visit(new Kept());
+  it('Save packs the drawing with its programs; it is not offered again as unfinished', async () => {
+    const kept = new Kept();
+    const { h, page, editor, see } = await visit(kept);
     await page.openFiles([lamp()]);
     await h.settle();
     await see('edit');
     expect(editor.dirty).toBe(false);
     editor.add({ type: 'led' }, { x: 60, y: 60 }, false);
+    await settled(page);
+    expect(kept.draft).not.toBeNull();
     expect(await editor.save()).toBe(true);
+    await settled(page);
+    expect(kept.draft).toBeNull();
     expect([editor.dirty, editor.message!.text]).toEqual([false, T.saved(`${'a-button-with-a-pull-up-resistor-one-LED-to-the-ground-and-one-to-the-supply'.slice(0, 40)}.zip`)]);
   });
 });

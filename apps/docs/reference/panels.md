@@ -100,6 +100,8 @@ After a stop the registers that changed since the previous stop are highlighted.
 
 The pins of the chip shown: the number of the pin on the package (with the other GPIO that share it, or *not brought out*), the mode (input, output, alternate function), the level of the net, which net it is in, and a menu to **force** an input to 0 or 1 (a strong driver on the net, until you set it to `–`). A floating input and a short are marked.
 
+The *force* field of an output is grey, because its level is set by the program: forcing it would only be a short circuit. The mode is that of this moment, so a pin the program has not set up yet is still an input.
+
 ## Peripherals {#peripherals}
 
 The registers of a peripheral (EXTI, TIM1, TIM2, DMA, ADC, USART, I2C, SPI, IWDG, WWDG, PWR, FLASH, …) decoded into their fields. The registers are read without side effects; *live* refreshes them while the chip runs.

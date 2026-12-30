@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "id": "07-draw-a-board",
   "title": "Draw your own board",
-  "application": true,
+  "editor": true,
   "summary": "Open the board editor, wire an LED and a button to a bare chip with the mouse, and see your board run.",
   "speed": "realtime",
   "sources": [
@@ -27,7 +27,7 @@
     {
       "id": "led",
       "title": "Draw an LED",
-      "text": "The board has a bare chip. Its program switches an LED on pin PC1 whenever a button on PD3 is pressed, but nothing is wired to the pins yet.\n\nPress **Edit board…**: the board opens in a window of its own. This panel stays here, so put the windows side by side.\n\n- Drag a **Resistor**, an **LED** and a **Ground** from the list on the left onto the board.\n- Click pin **PC1** and then an end of the resistor: they are joined by a wire. A click on an empty place on the way bends the wire.\n- Join the other end of the resistor with the **left** end of the LED (the anode), and the right end with the ground.\n- Press **Apply to emulator**.\n\nThe list under the drawing names what is missing. Ctrl+Z takes a step back, **?** shows all keys.",
+      "text": "The board has a bare chip. Its program switches an LED on pin PC1 whenever a button on PD3 is pressed, but nothing is wired to the pins yet.\n\nThe button **Edit board…** opens the editor: in the application in a window of its own, so put the two windows side by side; on the site in the place of the emulator, and this panel stays with you.\n\n- Drag a **Resistor**, an **LED** and a **Ground** from the list on the left onto the board.\n- Click pin **PC1** and then an end of the resistor: they are joined by a wire. A click on an empty place on the way bends the wire.\n- Join the other end of the resistor with the **left** end of the LED (the anode), and the right end with the ground.\n- Press **Apply to emulator**.\n\nThe list under the drawing names what is missing. Ctrl+Z takes a step back, **?** shows all keys.",
       "anchor": "edit-board",
       "done": {
         "kind": "componentOn",
@@ -303,7 +303,7 @@
     {
       "id": "run",
       "title": "Run your board",
-      "text": "The board is built again after every **Apply to emulator** and stands at the time 0, with the program still in the chip. Press **Run** here in the main window and wait until the console says `Press the button`.",
+      "text": "The board is built again after every **Apply to emulator** and stands at the time 0, with the program still in the chip. Press **Run** above the board and wait until the console says `Press the button`.",
       "anchor": "run",
       "done": {
         "kind": "console",

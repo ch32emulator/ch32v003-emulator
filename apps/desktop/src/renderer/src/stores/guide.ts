@@ -48,6 +48,12 @@ export const useGuideStore = defineStore('guide', () => {
   const autoAdvanceMs = ref(700);
   let suppressAuto = false;
 
+  /**
+   * Where the board editor is on the site (M37): on this page, or on another one that is opened with the lesson and its step. Null: there is none. (The
+   * application always has it.)
+   */
+  const editorPlace = shallowRef<'here' | ((lessonId: string, step: number) => void) | null>(null);
+
   /** Load the lessons and the examples and the files they use. Called once at the start of the application. */
   function init(a: LessonAssets): void {
     assets = a;
@@ -63,7 +69,7 @@ export const useGuideStore = defineStore('guide', () => {
    * The lessons and the examples the panel offers: those on chips measured on a chip, all of them with the setting "Show unmeasured chips"
    * (ZADANI.md §1.1, P31 a); a lesson about the board editor only where there is one. A lesson that is hidden can still be opened by its id (a page of the documentation does).
    */
-  const shownLessons = computed(() => lessons.value.filter((l) => (settings.showUnmeasured || boardIsMeasured(l.board)) && (!l.application || inApplication())));
+  const shownLessons = computed(() => lessons.value.filter((l) => (settings.showUnmeasured || boardIsMeasured(l.board)) && (!l.editor || inApplication() || editorPlace.value !== null)));
   const shownExamples = computed(() => (settings.showUnmeasured ? examples.value : examples.value.filter((e) => boardIsMeasured(e.board))));
   /** The example of every component of the board editor, and the boards that are not one of them. */
   const partExamples = computed(() =>
@@ -332,6 +338,7 @@ export const useGuideStore = defineStore('guide', () => {
   async function openLesson(id: string, from = 0): Promise<void> {
     const l = lessons.value.find((x) => x.id === id);
     if (l === undefined) return;
+    if (l.editor && typeof editorPlace.value === 'function') return editorPlace.value(id, from);
     message.value = null;
     loading.value = true;
     try {
@@ -415,6 +422,7 @@ export const useGuideStore = defineStore('guide', () => {
   const progressOf = (id: string): { step: number; done: boolean } | null => settings.lessonProgress[id] ?? null;
 
   return {
+    editorPlace,
     lessons, examples, shownLessons, shownExamples, partExamples, boardExamples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
     init, openLesson, openLessonBoard, openExample, closeLesson, next, back, doIt, showMe, hideHighlight, fastForward, resetProgress, progressOf, anchorName,
   };

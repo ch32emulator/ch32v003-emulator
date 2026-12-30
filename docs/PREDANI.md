@@ -2,12 +2,13 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M37: emulátor a editor na webu (2026-12-29, čeká na ruční ověření Q-051)
+## M37: emulátor a editor na webu (2026-12-29, web ověřen zadavatelem na Ubuntu i Windows 2026-12-30, opravy z té zkoušky ještě ne, Q-051)
 
 - **Stav:** hotovo ve větvi `f14-schema-web`, nevydané. Tím je F14 hotová celá, čeká na vyzkoušení ve Windows, tagy `m35` až `m37`, sloučení a vydání na slovo zadavatele.
 - **Kde co je:** [UI.md](UI.md) „Emulátor a editor na webu“. Testy `board-zip.test.ts` a `board-page.test.ts`, skutečný Chrome a Firefox `apps/docs/scripts/try-page.mjs` (není v CI).
 - **Past, velikost stránek lekcí:** VitePress dá do společného skriptu `theme` každý modul `core`, který používá aspoň jedna stránka. `resolveTimingTables` tam přidalo 44 KB tabulek, proto ho `boardFiles.ts` nepoužívá, a ukládání v `emu.ts` se načítá až při použití.
 - **Past, dvě kresby na stránce:** schéma emulátoru je za editorem jen skryté. Hledat součást editoru jde jen uvnitř `[data-testid=editor-canvas]`.
+- **Past, styl VitePressu:** web shodil šipky seznamů a další vzhled ovládacích prvků, zadavatel to našel při zkoušce. `try-page.mjs` teď seznamy hlídá.
 - **Past, `vitepress preview`** si pamatuje seznam souborů. Po novém sestavení ho restartovat, jinak je stránka prázdná.
 - **Past, Firefox ze snapu:** `geckodriver` nejde ukončit z jiného programu, zůstane běžet do odhlášení nebo do `kill` z terminálu.
 - **`core` se neměnilo.**

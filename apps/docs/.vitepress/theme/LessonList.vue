@@ -6,13 +6,15 @@ import { withBase } from 'vitepress';
 import { allLessons } from '@desktop/lessons/registry';
 import { boardIsMeasured } from '@desktop/shared/measured';
 
-const lessons = allLessons().filter((l) => boardIsMeasured(l.board) && !l.application); // (a lesson with the board editor is only in the application)
+const lessons = allLessons().filter((l) => boardIsMeasured(l.board));
+/** A lesson with the board editor runs on the page that has it. */
+const pageOf = (l: { readonly id: string; readonly editor: boolean }): string => withBase(l.editor ? `/emulator?lesson=${l.id}` : `/lessons/${l.id}`);
 </script>
 
 <template>
   <ol class="lesson-list">
     <li v-for="l in lessons" :key="l.id">
-      <a :href="withBase(`/lessons/${l.id}`)"><strong>{{ l.title }}</strong></a>
+      <a :href="pageOf(l)"><strong>{{ l.title }}</strong></a>
       <div>{{ l.summary }}</div>
       <div class="meta">{{ l.steps.length }} steps · {{ l.board.chips.length === 1 ? '1 chip' : `${l.board.chips.length} chips` }}</div>
     </li>

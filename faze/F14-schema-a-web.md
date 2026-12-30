@@ -31,6 +31,7 @@ Uživatelé si 2026-12-29 stěžovali na prázdné místo a na to, že není poz
 | R4 | Jak bude vypadat editor na webu? | Samostatná celostránková stránka, kde se přepíná mezi emulátorem a editorem. Deska se ukládá jako ZIP i s programy, rozdělaná kresba zůstává v prohlížeči. Zdrojové soubory vlastního programu web nepřečte, uživatel uvidí Disassembly. |
 | R5 | Doplňky k odpojování čipů | Odpojené okno si pamatuje polohu, velikost a vlastní sbalené panely (sbalení změnilo R6). Všechny panely čipu mají v záhlaví štítek se jménem čipu. |
 | R6 | Sbalení při odpojení a návratu (po zkoušce M35, 2026-12-29) | Sbalené panely a volby v nich patří čipu a jdou s ním do okna i zpět. |
+| R7 | Web po zkoušce M37 (2026-12-30) | Lekce *Draw your own board* je i na webu, na stránce *Emulator*. Tlačítka editoru jsou i na stránkách lekcí a přejdou tam s deskou lekce. Před zavřením karty s neuloženou kresbou se prohlížeč zeptá. *Force* u výstupů zůstává vidět, ale zašedlé. |
 
 ## Upřesnění U1 až U6 (schválená 2026-12-29)
 
@@ -134,7 +135,7 @@ Editor v prohlížeči už běží (vývojová stránka `?mock&editor=new`) a *A
 
 **Úkoly:**
 - **Stránka** přes celou šířku okna, bez postranní nabídky, odkaz **Emulator** v horní liště webu. Otevře se s výchozí deskou (jeden čip) nebo s rozdělanou kresbou.
-- **Přepínání:** *Edit board…* a *New board* v liště ukážou editor přes celou stránku, *Apply to emulator* se vrátí k emulátoru. Je to jedna stránka s jedním emulátorem. Klávesy a schránka editoru platí, jen když je vidět; emulátor mezitím běží dál jako v aplikaci. Na stránkách lekcí tato tlačítka nejsou, lekce si nechají své pevné rozložení.
+- **Přepínání:** *Edit board…* a *New board* v liště ukážou editor přes celou stránku, *Apply to emulator* se vrátí k emulátoru. Je to jedna stránka s jedním emulátorem. Klávesy a schránka editoru platí, jen když je vidět; emulátor mezitím běží dál jako v aplikaci. Na stránkách lekcí tato tlačítka vedou na stránku *Emulator* (R7), lekce si nechají své pevné rozložení.
 - **Uložení (R4):** *Save* stáhne ZIP s `board.json` a složkou `board.firmware`, se stejnými jmény a cestami jako `saveBoardFile`. Totéž udělá *Save board…* v liště emulátoru. Skládání desky a jmen je společné s aplikací, liší se jen zápis.
 - **Otevření:** *Open board…* a přetažení na stránku vezmou ZIP, nebo `board.json` spolu s ELF soubory. Chybějící program desku nezastaví, čip zůstane prázdný a okno to řekne, jako v aplikaci.
 - **ZIP je cizí vstup:** omezená velikost před i po rozbalení, cesty se jen porovnávají s těmi v `board.json`, vadný soubor je srozumitelná chyba. Musí jít otevřít i ZIP, který uživatel znovu zabalil ve Windows nebo na Linuxu.
@@ -164,6 +165,6 @@ M35 → M36 → M37. M35 je malý a jde vydat samostatně. M37 na M36 nezávisí
 
 - Dokování, MDI, profily rozložení a více stejných panelů v jednom okně.
 - Zhuštění horní lišty a využití šířky nad 1280 px. Prázdné místo zmenší jen schéma v panelu Board.
-- Lekce 7 (*Draw your own board*) na webu, tlačítko „otevřít v editoru“ u obrázků desek na webu.
+- Tlačítko „otevřít v editoru“ u obrázků desek na webu.
 - Otevření ZIP přímo v aplikaci, sdílení desky odkazem, překladač v prohlížeči.
 - Panel připnutý k času, porovnání běhů, zvuk součástek, 3D.

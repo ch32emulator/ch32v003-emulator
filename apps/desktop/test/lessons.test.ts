@@ -55,8 +55,8 @@ describe('the lessons of the application', () => {
     });
   }
 
-  it('the boards that lesson 7 draws are drawn as the editor would draw them, without a problem; the web does not offer the lesson', () => {
-    const lesson = lessons.find((l) => l.application)!;
+  it('the boards that lesson 7 draws are drawn as the editor would draw them, without a problem; the lesson is offered where there is an editor', () => {
+    const lesson = lessons.find((l) => l.editor)!;
     const boards = lesson.steps.flatMap((s) => s.solution.flatMap((a) => (a.do === 'applyBoard' ? [a.board] : [])));
     expect(boards).toHaveLength(2);
     for (const b of boards) {
@@ -65,7 +65,15 @@ describe('the lessons of the application', () => {
       expect(checkDrawing(b)).toEqual([]);
     }
     const h = createHarness();
-    expect(h.guide.shownLessons.map((l) => l.id)).not.toContain(lesson.id);
+    const offered = (): boolean => h.guide.shownLessons.some((l) => l.id === lesson.id);
+    expect(offered()).toBe(false);
+    h.guide.editorPlace = 'here';
+    expect(offered()).toBe(true);
+    // on another page of the site: it is opened there
+    const went: unknown[] = [];
+    h.guide.editorPlace = (...to) => void went.push(to);
+    void h.guide.openLesson(lesson.id, 2);
+    expect([went, h.guide.lessonId]).toEqual([[[lesson.id, 2]], null]);
     (globalThis as { window?: unknown }).window = { emuHost: {} };
     try {
       expect(createHarness().guide.shownLessons.map((l) => l.id)).toContain(lesson.id);

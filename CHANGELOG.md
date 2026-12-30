@@ -6,7 +6,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### New
 
-- The site has the whole emulator with the board editor on the page [Emulator](https://ch32emulator.github.io/ch32v003-emulator/emulator): draw a board, load your program, run it and save it as a ZIP that opens in the application, too. The drawing stays in your browser until you come back. Nothing is sent anywhere.
+- The site has the whole emulator with the board editor on the page [Emulator](https://ch32emulator.github.io/ch32v003-emulator/emulator): draw a board, load your program, run it and save it as a ZIP that opens in the application, too. The browser asks before an unsaved drawing is closed, and keeps it until you come back. The lesson *Draw your own board* is there, too, and **Edit board…** on the page of a lesson takes its board there. Nothing is sent anywhere.
 - The **Board** panel shows the drawing of the board that runs. LEDs light up in it, displays show their picture, and you press buttons and touch pads or set voltages and values right in the drawing, with the mouse or the keyboard. While the board stands, the wires show their level. The boxes of the components are gone. See [Board](https://ch32emulator.github.io/ch32v003-emulator/reference/panels#board).
 - The window of a chip (**detach**) remembers its size, its position, and whether it was maximised. On Linux with Wayland the system chooses the position.
 - Folded panels belong to the chip: they stay folded when the chip goes into its own window and back. So do the file in **Source**, the address in **Memory** and the peripheral shown.
@@ -14,6 +14,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- **Pins**: the field *force* of an output is grey and says why it cannot be used. A pin that was forced before the program made it an output can be let go again.
+- The site: lists have their arrows again, number fields their frame and arrows.
 - **Source**: all lines have the same height, and a breakpoint can be set on every line with code. The margin used to vanish on long lines. **Disassembly** had the same fault in a narrow window.
 - Two windows of the application no longer overwrite each other's settings.
 

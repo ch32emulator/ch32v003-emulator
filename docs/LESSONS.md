@@ -19,7 +19,7 @@ ZADANI.md §12.1. Nový uživatel se naučí emulátor na připravených deskác
 
 ## Lekce jen pro aplikaci (M31)
 
-Lekce s `"application": true` potřebuje okno, které web nemá (editor desky): aplikace ji nabízí, web ne (`guide.shownLessons`, `LessonList.vue`, `[id].paths.ts`). Lekce 7 *Draw your own board* tak učí kreslit desku. Průvodce zůstává v hlavním okně a pozná výsledek po **Apply to emulator** podmínkou `componentOn`; vzorové řešení je akce `applyBoard`.
+Lekce s `"editor": true` potřebuje editor desky. Aplikace ji nabízí vždy, web ji spustí na stránce *Emulator* (`/emulator?lesson=<id>`), vlastní stránku nemá (`guide.editorPlace`, `LessonList.vue`, `[id].paths.ts`). Lekce 7 *Draw your own board* tak učí kreslit desku. Průvodce zůstává v hlavním okně a pozná výsledek po **Apply to emulator** podmínkou `componentOn`; vzorové řešení je akce `applyBoard`.
 
 ## Jak aplikace otevře desku z dat
 

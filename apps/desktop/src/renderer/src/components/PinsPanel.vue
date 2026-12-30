@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
 import { partText } from '../lib/strings';
+import type { PinInfo } from '@ch32v003/core';
 
 const props = defineProps<{ chipId: string }>();
 const emu = useEmuStore();
@@ -17,13 +18,16 @@ const MODE_TEXT: Record<string, string> = {
 };
 const isInput = (mode: string): boolean => mode === 'input' || mode === 'input-pull' || mode === 'analog';
 const levelText = (p: { level: number; floating: boolean; short: boolean }): string => (p.short ? 'short' : p.floating ? `${p.level} (floating)` : String(p.level));
+/** An output has nothing to force; one that was forced while it was an input keeps the field, so that it can be let go. */
+const canForce = (p: PinInfo): boolean => p.lead !== null && (isInput(p.mode) || p.forced !== 'z');
+const forceTitle = (p: PinInfo): string => (p.lead === null ? partText.notOutTitle : isInput(p.mode) ? partText.forceTitle(p.name) : p.forced === 'z' ? partText.forceOutput(p.name) : partText.forcedOutput(p.name));
 const open = usePanelOpen('pins', props.chipId);
 </script>
 
 <template>
   <section class="pins card" data-tour="pins">
     <PanelToggle id="pins" :chip-id="chipId" label="the pins" />
-    <div class="head"><strong>Pins</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">(an input can be forced from here)</span></div>
+    <div class="head"><strong>Pins</strong> <ChipBadge :chip-id="chipId" /> <span class="muted">{{ partText.forceHint }}</span></div>
     <table v-show="open" class="mono" data-testid="pins">
       <thead>
         <tr><th>pin</th><th :title="partText.pinHeadTitle">{{ partText.pinHead }}</th><th>mode</th><th>level</th><th>net</th><th>force</th></tr>
@@ -42,8 +46,8 @@ const open = usePanelOpen('pins', props.chipId);
             {{ levelText(p) }}
           </td>
           <td class="muted">{{ /^chip\d+\./.test(p.net) ? '' : p.net }}</td>
-          <td>
-            <select :disabled="!isInput(p.mode) || p.lead === null" :value="p.forced" :data-force="p.name" @change="emu.setPin(chipId, p.name, ($event.target as HTMLSelectElement).value as 'z' | '0' | '1')">
+          <td :title="forceTitle(p)">
+            <select :disabled="!canForce(p)" :value="p.forced" :data-force="p.name" @change="emu.setPin(chipId, p.name, ($event.target as HTMLSelectElement).value as 'z' | '0' | '1')">
               <option value="z">–</option>
               <option value="0">0</option>
               <option value="1">1</option>
@@ -67,4 +71,5 @@ td { padding: 1px 8px; }
 .dot.fl { border-style: dotted; }
 .dot.sh { background: var(--bad); border-color: var(--bad); }
 select { padding: 0 2px; font-size: 12px; }
+select:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>
