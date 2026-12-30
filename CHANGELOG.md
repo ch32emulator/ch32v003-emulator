@@ -2,7 +2,9 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.4.0 (2026-12-30)
+
+**The board is drawn, run and operated in the browser, too, and the window shows its drawing while it runs.**
 
 ### New
 

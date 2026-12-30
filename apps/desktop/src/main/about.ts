@@ -5,7 +5,7 @@ import type { BrowserWindow } from 'electron';
 
 const PROJECT = 'https://github.com/ch32emulator/ch32v003-emulator';
 
-/** `CH32V003 emulator 1.3.0`: the title of the main window. */
+/** `CH32V003 emulator 1.4.0`: the title of the main window. */
 export const appTitle = (): string => `CH32V003 emulator ${app.getVersion()}`;
 
 /** Help → About: the version, what this program is and is not, and the licenses. */
