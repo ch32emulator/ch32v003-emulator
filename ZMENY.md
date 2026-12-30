@@ -4,7 +4,7 @@ Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Ne
 
 ## Návrh fáze F15: další součástky (2026-12-30, verze zadání zůstává 3.0)
 
-Zadavatel vybral z návrhu práce po F10 další součástky a nechal k nim napsat zadání. Přibyl návrh fáze F15 (`faze/F15-soucastky.md`, §14): pásek WS2812, sedmisegment, bzučák, otočný enkodér a teploměr DS18B20. Čeká na schválení včetně R1 až R8.
+Zadavatel vybral z návrhu práce po F10 další součástky a nechal k nim napsat zadání. Přibyl návrh fáze F15 (`faze/F15-soucastky.md`, §14): pásek WS2812, sedmisegment, bzučák, otočný enkodér a teploměr DS18B20. Čeká na schválení včetně R1 až R9.
 
 ## Fáze F14: schéma v panelu Board a editor na webu (2026-12-29, verze zadání zůstává 3.0)
 

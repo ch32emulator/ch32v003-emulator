@@ -1,6 +1,6 @@
 # Fáze F15: Další součástky (M38–M40)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh 2026-12-30, čeká na schválení zadavatelem** včetně rozhodnutí R1 až R8. Podklad: `docs/NAVRH-PO-F10.md`, položka F.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh 2026-12-30, čeká na schválení zadavatelem** včetně rozhodnutí R1 až R9. Podklad: `docs/NAVRH-PO-F10.md`, položka F.
 
 **Cíl fáze:** uživatel si na desku přidá barevný pásek, číslicový displej, bzučák, otočný knoflík a teploměr, a vidí je (nebo slyší) pracovat ve schématu. Žádná z těchto součástek nepotřebuje nový hardware ani změnu modelu čipu.
 
@@ -39,13 +39,25 @@ Měřeno 2026-12-30 v Node.js na počítači zadavatele, 300 ms času desky, ELF
 
 Společné: pořadí G, R, B od nejvyššího bitu, každá LED si vezme prvních 24 bitů a zbytek pošle dál se zpožděním nejvýš 300 ns. Zdroje: [2013](https://www.cl.cam.ac.uk/teaching/1516/ECAD+Arch/files/pcb/WS2812B.pdf), [2016](https://cdn.shopify.com/s/files/1/0174/1800/files/WS2812B-LED-datasheet.pdf), [V6](https://www.tme.com/Document/f57342b0dc3e7d573aa1f8b6b5942fcf/WS2812B-2020-V6_V1.2_EN.pdf).
 
-**DS18B20** ([Dallas 2002](https://user-web.icecube.wisc.edu/~kitamura/NK/Datasheets/Dallas_1Wire/DS18B20.pdf); novější vydání od Analog Devices se nepodařilo stáhnout, porovnat před M40):
-- po zapnutí je v registru teploty **+85 °C**; rozsah −55 až +125 °C, krok 1/16 °C, záporné hodnoty ve dvojkovém doplňku,
-- převod trvá nejvýš 93,75 / 187,5 / 375 / 750 ms pro 9 / 10 / 11 / 12 bitů; do konce převodu vrací čtení 0,
-- reset ≥ 480 µs, přítomnost po 15 až 60 µs; zápis vzorkuje v okně 15 až 60 µs od začátku slotu; přečtený bit platí 15 µs od začátku slotu,
-- rodina `0x28`, 48bitové číslo, CRC X⁸ + X⁵ + X⁴ + 1, rezistor asi 5 kΩ k napájení (v zapojeních 4,7 kΩ).
+**DS18B20** se liší podle výrobce. Původní čip je od Dallas (dnes Analog Devices), UMW vyrábí vlastní verzi:
 
-## Rozhodnutí k schválení (R1 až R8)
+| | Dallas (2002) | UMW (PDF z let 2020 až 2021) |
+|---|---|---|
+| Reset sběrnice, nejkratší nízká úroveň | **480 µs** | **1 ms** |
+| Nejdelší převod pro 9 / 10 / 11 / 12 bitů | 93,75 / 187,5 / 375 / 750 ms | 50 / 100 / 200 / 400 ms (tabulka AC; tabulka 2 téhož PDF uvádí hodnoty jako Dallas) |
+| Bajty 6 a 7 paměti čidla | vyhrazené, `0C` a `10` | uživatelské, jdou zapsat (Write Scratchpad bere až 5 bajtů) a uložit |
+
+Společné:
+- po zapnutí je v registru teploty **+85 °C**; rozsah −55 až +125 °C, krok 1/16 °C, záporné hodnoty ve dvojkovém doplňku,
+- do konce převodu vrací čtení 0,
+- přítomnost po 15 až 60 µs, trvá 60 až 240 µs; zápis vzorkuje v okně 15 až 60 µs od začátku slotu; přečtený bit platí 15 µs od začátku slotu,
+- rodina `0x28`, 48bitové číslo, CRC X⁸ + X⁵ + X⁴ + 1, stejné příkazy, rezistor asi 5 kΩ k napájení (v zapojeních 4,7 kΩ).
+
+**Past:** knihovna `static_onewire.h` z ch32fun drží reset jen 480 µs. Čidlo od UMW se podle svého datasheetu ozvat nemusí.
+
+Zdroje: [Dallas 2002](https://user-web.icecube.wisc.edu/~kitamura/NK/Datasheets/Dallas_1Wire/DS18B20.pdf), `umw_ds18b20_en.pdf` od zadavatele (www.umw-ic.com; str. 7, 8, 11, 12, 15 a 20). Novější vydání od Analog Devices se nepodařilo stáhnout.
+
+## Rozhodnutí k schválení (R1 až R9)
 
 | ID | Otázka | Návrh |
 |---|---|---|
@@ -57,6 +69,7 @@ Společné: pořadí G, R, B od nejvyššího bitu, každá LED si vezme prvníc
 | R6 | Enkodér a zákmity | Zákmity kontaktů jdou zapnout, výchozí stav je bez nich. Průběh určuje semínko desky, takže se běh dá přesně zopakovat. |
 | R7 | Sedmisegment | Dvě součástky: jedna číslice a čtyři číslice s přepínáním. Společná katoda i anoda. |
 | R8 | Napájení DS18B20 z datového vodiče | Nepodporuje se. Kontrola zapojení to řekne, když je VDD čidla na zemi. |
+| R9 | Který DS18B20 se napodobí? | Původní od Dallas: reset od 480 µs, převod 750 ms při 12 bitech. Když program drží reset kratší než 1 ms, čidlo odpoví a emulátor **jednou upozorní**, že čidla od UMW chtějí aspoň 1 ms. Stejný princip jako R2. |
 
 ## Co musí platit pořád
 
@@ -147,7 +160,7 @@ Tag `m39`.
 - **Otáčení** je posloupnost hran v čase desky, ne skok. Rychlé klikání se řadí za sebe a žádná západka se neztratí. Zákmity losuje `draw` s novým účelem (nové číslo, stará se nemění, §6.8).
 - **Ovládání ve schématu:** dvě šipky (doleva, doprava), podržení opakuje, stisk knoflíku včetně podržení jako u tlačítka, klávesy šipek a mezerník. Kolečko myši zůstává pro přiblížení schématu (F14, R1).
 - **Součástka `ds18b20`:** vývody `dq`, `vdd`, `gnd`; parametry teplota, rozlišení po zapnutí a číslo čidla (výchozí odvozené ze jména součástky, na desce jedinečné). Teplota se mění za běhu posuvníkem ve °C.
-- **1-Wire:** reset a přítomnost, čtení a zápis bitů, příkazy Search, Read, Match a Skip ROM, Alarm Search, Convert T, Write, Read a Copy Scratchpad, Recall E² a Read Power Supply. CRC spočítané, první čtení bez převodu dá 85 °C, převod trvá podle rozlišení. Víc čidel na jednom vodiči funguje i s hledáním.
+- **1-Wire:** reset a přítomnost, čtení a zápis bitů, příkazy Search, Read, Match a Skip ROM, Alarm Search, Convert T, Write, Read a Copy Scratchpad, Recall E² a Read Power Supply. CRC spočítané, první čtení bez převodu dá 85 °C, převod trvá podle rozlišení. Reset podle R9; bajty 6 a 7 jsou vyhrazené jako u Dallas. Víc čidel na jednom vodiči funguje i s hledáním.
 - **Časy, které datasheet udává rozmezím** (kdy čidlo vzorkuje, jak dlouho drží 0), mají jmenovitou hodnotu a záznam v předpokladech. `static_onewire.h` čte bit těsně u hranice 15 µs; výsledek zapiš do nápovědy.
 - **Kontrola zapojení:** `dq` bez rezistoru k napájení (vnitřní pull-up čipu je na skutečné desce slabý), VDD čidla na zemi (R8), stejné číslo dvou čidel na jednom vodiči.
 - **Programy:** enkodér použije hotový `tim2_encoder`, pro druhý způsob (čtení v přerušení) malý vlastní `firmware/encoder_exti`, na kterém je vidět vliv zákmitů. Pro čidlo `firmware/ds18b20_read` nad `static_onewire.h`.
@@ -157,6 +170,7 @@ Tag `m39`.
 - otočení o N západek na obě strany změní `CNT` v `tim2_encoder` přesně podle počtu hran,
 - se zákmity dá stejné semínko stejný běh a jiné semínko jiný; program bez ošetření zákmitů počítá chybně, časovač v režimu enkodéru správně (nebo je v dokumentaci vysvětleno proč ne),
 - `ds18b20_read` vypíše nastavenou teplotu pro −55, −0,5, 0, 25,0625 a 125 °C a najde tři čidla na jednom vodiči,
+- reset kratší než 480 µs čidlo ignoruje, 480 µs až 1 ms přijme s jedním upozorněním a od 1 ms bez něj (test),
 - posunutí teploty během převodu, krok zpět a obnova snímku uprostřed přenosu dají stejný výsledek jako běh vpřed (test),
 - kauzální plánovač = lockstep i s čidlem, které sdílejí dva čipy,
 - zadavatel vyzkoušel v aplikaci i na webu.
