@@ -33,7 +33,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m37`.
 
 ### Q-050: Vyzkoušení živého schématu (M36)
-- **Stav:** na Ubuntu ověřeno zadavatelem 2026-12-29 („je to v pořádku“). Windows vyzkouší, až bude hotová celá F14
+- **Stav:** na Ubuntu ověřeno zadavatelem 2026-12-29 („je to v pořádku“). Windows vyzkouší na vydané verzi 1.4.0
 - **Kontext:** Ve skutečném okně to na Linuxu prošlo automaticky (`smoke`): stisk, hold, klávesnice, kolečko až po kliknutí, posun, Fit, výška, úrovně drátů. Ve Windows to nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít), potom *Open board…* a deska z `docs/boards`.
 - **Postup:**
@@ -49,7 +49,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m36`.
 
 ### Q-049: Vyzkoušení panelů a oken čipů (M35)
-- **Stav:** na Ubuntu ověřeno zadavatelem 2026-12-29 („funguje to dobře“). Windows vyzkouší, až bude hotová celá F14. Přání ze zkoušky, aby se sbalení přenášelo s čipem mezi okny, je hotové (R6) a zadavatel ho ještě neviděl
+- **Stav:** na Ubuntu ověřeno zadavatelem 2026-12-29 („funguje to dobře“). Windows vyzkouší na vydané verzi 1.4.0. Přání ze zkoušky, aby se sbalení přenášelo s čipem mezi okny, je hotové (R6) a zadavatel ho ještě neviděl
 - **Kontext:** Ve skutečném okně to na Linuxu prošlo automaticky (`smoke`): pod X11 včetně polohy, pod Waylandem velikost, maximalizace a sbalené panely. Ve Windows to nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f14-schema-web`, `NO_SANDBOX=1 pnpm dev`, potom *Open board…* a `docs/boards/spi-master-slave.json`.
 - **Postup:**

@@ -1,6 +1,6 @@
 # Fáze F14: Schéma v panelu Board a editor na webu (M35–M37)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-29**, rozhodnutí R1 až R5 i upřesnění U1 až U6.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-29**, rozhodnutí R1 až R5 i upřesnění U1 až U6. **Hotovo a vydáno jako 1.4.0 2026-12-30** (tagy `m35` až `m37`).
 
 **Cíl fáze:** doladit, co už funguje. Panel Source se dá pohodle číst a breakpoint jde dát na každý řádek s kódem. Odpojené okno čipu zůstane tak, jak si ho uživatel nastavil. Panel Board ukáže živé schéma, na které jde klikat. Desku jde nakreslit, spustit a uložit i na webu.
 
