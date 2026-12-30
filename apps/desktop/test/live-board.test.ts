@@ -7,6 +7,7 @@ import { parseBoardJson } from '@ch32v003/core';
 import type { ComponentInfo, EmuEvent, PinInfo } from '@ch32v003/core';
 import { openBoard } from '../src/editor/layout';
 import { drawnParts } from '../src/renderer/src/lib/editorView';
+import { largeLeds, ledHex, ledLook, ledRoom, placeLeds } from '../src/renderer/src/lib/ledMatrix';
 import { isOperable, livePart, pixelPath } from '../src/renderer/src/lib/liveParts';
 import { wireLevels } from '../src/renderer/src/lib/netLevels';
 import { createHarness, repoRoot } from './lessonHarness';
@@ -94,7 +95,7 @@ describe('a part of the board that runs', () => {
     expect(livePart(info('analog', { volts: 1.234, min: 0, max: 3.3 })).lines).toEqual(['1.23 V']);
     expect(livePart(info('i2c-master', { transactions: 3, last: 'ACK 01' })).lines).toEqual(['3 ×', 'ACK 01']);
     const operable = (type: string, props: ComponentInfo['props'] = {}): boolean => isOperable(livePart(info(type, props)));
-    expect(['button', 'touch-pad', 'analog', 'ssd1306-i2c', 'ssd1306-spi'].every((t) => operable(t))).toBe(true);
+    expect(['button', 'touch-pad', 'analog', 'ssd1306-i2c', 'ssd1306-spi', 'ws2812'].every((t) => operable(t))).toBe(true);
     expect(operable('i2c-device', { 'value:temp': 1 })).toBe(true);
     expect(['led', 'resistor', 'pullup', 'gnd', 'vdd', 'gate', 'generator', 'i2c-master', 'i2c-device', 'eeprom-24c02'].some((t) => operable(t))).toBe(false);
   });
@@ -103,6 +104,48 @@ describe('a part of the board that runs', () => {
     // 8 × 2: the first row 1100 0001, the second one full
     expect(pixelPath('c1ff', 8, 2)).toBe('M0 0h2v1h-2zM7 0h1v1h-1zM0 1h8v1h-8z');
     expect(pixelPath('', 8, 2)).toBe('');
+  });
+});
+
+describe('a strip of colour LEDs', () => {
+  const places = (count: number, columns: number, serpentine: boolean, w: number, h: number): number[][] => placeLeds({ count, columns, serpentine }, w, h).cells.map((c) => [c.x, c.y]);
+
+  it('a row, a matrix, and a matrix whose rows alternate', () => {
+    expect(places(4, 4, false, 40, 10)).toEqual([[5, 5], [15, 5], [25, 5], [35, 5]]);
+    expect(new Set(places(8, 8, false, 100, 40).map((p) => p[1])).size).toBe(1); // (two rows would be larger)
+    expect(places(4, 2, false, 20, 20)).toEqual([[5, 5], [15, 5], [5, 15], [15, 15]]);
+    expect(places(4, 2, true, 20, 20)).toEqual([[5, 5], [15, 5], [15, 15], [5, 15]]);
+  });
+  it('a strip too long for one row goes on in the next one, a matrix keeps its rows; all of it is inside', () => {
+    for (const [count, columns] of [[191, 191], [256, 256], [256, 16], [9, 4], [1, 1]] as const) {
+      const { size, cells } = placeLeds({ count, columns, serpentine: true }, 100, 40);
+      expect(cells).toHaveLength(count);
+      for (const c of cells) expect(c.x - size / 2 > -1e-9 && c.x + size / 2 < 100 + 1e-9 && c.y - size / 2 > -1e-9 && c.y + size / 2 < 40 + 1e-9).toBe(true);
+      expect(size).toBeGreaterThan(2);
+      const large = largeLeds({ count, columns, serpentine: true });
+      expect(large.width).toBeLessThanOrEqual(320);
+      expect(large.height).toBeLessThanOrEqual(320);
+    }
+    const wrapped = places(64, 64, true, 100, 40);
+    const second = wrapped.findIndex((p) => p[1] !== wrapped[0]![1]);
+    expect(wrapped[second]![0]).toBe(wrapped[0]![0]); // every row begins on the left
+    expect(largeLeds({ count: 64, columns: 64, serpentine: true })).toMatchObject({ columns: 32, serpentine: false });
+    expect(largeLeds({ count: 64, columns: 8, serpentine: true })).toMatchObject({ columns: 8, serpentine: true });
+    expect(places(9, 4, false, 100, 40)[4]![1]).toBeGreaterThan(places(9, 4, false, 100, 40)[3]![1]!);
+  });
+  it('the room for the LEDs stays inside the symbol however it is turned', () => {
+    for (const rotate of [0, 90, 180, 270]) {
+      const [w, h] = rotate % 180 === 0 ? [192, 48] : [48, 192];
+      const r = ledRoom(w, h, rotate);
+      expect(r.x >= 0 && r.y >= 0 && r.width >= 40 && r.height >= 40 && r.x + r.width <= w && r.y + r.height <= h).toBe(true);
+    }
+  });
+  it('dim colours are seen with their hue, an LED that is off is dark', () => {
+    expect(ledLook('ff8000')).toEqual({ fill: 'rgb(255 128 0)', opacity: 1 });
+    expect(ledLook('100800')).toEqual({ fill: 'rgb(255 128 0)', opacity: 0.28 });
+    expect(ledLook('000000').opacity).toBe(0);
+    expect(ledHex('010203aabbcc', 1)).toBe('aabbcc');
+    expect(ledHex('010203', 1)).toBe('000000');
   });
 });
 

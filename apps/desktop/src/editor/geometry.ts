@@ -88,6 +88,8 @@ const SYMBOLS: Readonly<Record<string, Shape>> = {
   led: { kind: 'led', w: 4, h: 2, pins: [one('a', 'A', 'left', 0, 1), one('k', 'K', 'right', 4, 1)] },
   pullup: { kind: 'pull', w: 2, h: 6, pins: [one('a', 'A', 'bottom', 1, 6)] },
   pulldown: { kind: 'pull', w: 2, h: 6, pins: [one('a', 'A', 'top', 1, 0)] },
+  // (the middle is free for the LEDs, `ledRoom` in lib/ledMatrix.ts)
+  ws2812: { kind: 'box', w: 24, h: 6, pins: [one('din', 'DIN', 'left', 0, 3), one('dout', 'DOUT', 'right', 24, 3), one('vdd', 'VDD', 'top', 4, 0), one('gnd', 'GND', 'bottom', 6, 6)] },
 };
 
 /** A component from the catalog: inputs on the left, outputs on the right, the supply above and the ground below. */

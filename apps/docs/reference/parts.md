@@ -109,6 +109,23 @@ The same display on SPI. CS is low during a transfer, D/C says whether a byte is
 
 <PartGuide type="ssd1306-spi" />
 
+### WS2812 strip or matrix {#ws2812}
+
+Colour LEDs that share one data wire, also known as NeoPixel. The program sends 24 bits for every LED (green, red, blue), and after a pause on the wire all the LEDs change together. One part has 1 to 256 LEDs. For a matrix set *LEDs in a row*; many matrices run every other row back, which has a setting, too. DOUT goes to DIN of the next strip.
+
+A click on the part shows the LEDs larger, with the number and the colour of the LED under the pointer. Dim colours look brighter in the drawing than their numbers say, much as they do to the eye.
+
+What to look out for on a real strip:
+
+- **The pause differs.** The older LEDs change after 50 µs, the newer ones only after 280 µs. The emulator takes 50 µs and warns once when a program would not work with the newer LEDs. Set *Pause that shows the colours* to 280000 ns to see what they do.
+- **The length of the pulses.** Up to 550 ns is a 0, from 580 ns it is a 1. A warning tells you about a length that no datasheet allows.
+- **3.3 V into a strip at 5 V.** The older LEDs ask for 3.5 V as a high level, the newer ones for 2.75 V. Many strips work with 3.3 V all the same, but it is not certain; a level shifter makes it so. The emulator says nothing about it.
+- **Current.** A strip takes much more than a pin or a small regulator gives. The emulator computes no currents.
+
+ch32fun has a library for these LEDs. `ws2812b_dma_spi_led_driver.h` sends by SPI and DMA from PC6, as in this example. It has a known fault: the last LEDs of a strip of 7 to 9, 15 to 17, 23 to 25 and so on get no data, [on a real chip](https://github.com/cnlohr/ch32fun/issues/236) as on the emulator. `#define DMALEDS 12` before the library is included helps with 8 LEDs, as in this example.
+
+<PartGuide type="ws2812" />
+
 ## Signal sources
 
 ### Signal generator {#generator}

@@ -22,6 +22,9 @@ const CASES = {
   blink: { board: () => ({ formatVersion: 1, chips: [{ id: 'chip0', firmware: prebuilt('lesson_blink.elf') }], nets: [] }), speed: 'max', seconds: 10 },
   chips16: { board: () => ({ formatVersion: 1, chips: Array.from({ length: 16 }, (_, k) => ({ id: `c${k}`, firmware: prebuilt('lesson_blink.elf') })), nets: [] }), speed: 'max', seconds: 10 },
   generator: { board: () => shipped('generator-input'), speed: 'realtime', seconds: 10, probe: true },
+  // a strip of 191 LEDs that change every 12 ms (M38), and the same program without it
+  leds: { board: () => strip(191), speed: 'realtime', seconds: 8, probe: true },
+  'leds-off': { board: () => strip(0), speed: 'realtime', seconds: 8, probe: true },
   'generator-slow': { board: () => shipped('generator-input'), speed: 'realtime', seconds: 6, slowMs: 300 },
 };
 /** Cases that are not run without being named. */
@@ -33,6 +36,15 @@ const CHECKS = {
 
 /** How long an answer of the page is waited for. */
 const GIVE_UP_MS = 10_000;
+
+function strip(count) {
+  return {
+    formatVersion: 3,
+    chips: [{ id: 'chip0', firmware: prebuilt('ws2812bdemo.elf') }],
+    components: count > 0 ? [{ id: 'strip1', type: 'ws2812', count }] : [],
+    nets: count > 0 ? [{ id: 'DIN', pins: ['chip0.PC6', 'strip1.din'] }] : [],
+  };
+}
 
 function shipped(name) {
   const file = path.join(repo, 'docs/boards', `${name}.json`);

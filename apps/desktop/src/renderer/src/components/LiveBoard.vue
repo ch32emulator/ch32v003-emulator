@@ -10,6 +10,7 @@ import { useGuideStore } from '../stores/guide';
 import { useSettingsStore } from '../stores/settings';
 import { findAnchor } from '../lib/anchors';
 import { STEP } from '../lib/editorView';
+import { largeLeds } from '../lib/ledMatrix';
 import { livePart } from '../lib/liveParts';
 import { wireLevels } from '../lib/netLevels';
 import type { WireLevel } from '../lib/netLevels';
@@ -17,6 +18,7 @@ import { useZoomView } from '../lib/zoomView';
 import { liveText as T } from '../lib/strings';
 import BoardDrawing from './BoardDrawing.vue';
 import DeviceValueInput from './DeviceValueInput.vue';
+import LedMatrix from './LedMatrix.vue';
 import LivePart from './LivePart.vue';
 import OledDisplay from './OledDisplay.vue';
 
@@ -241,6 +243,7 @@ const boxesOf = (doc: EditorDoc): Array<[string, Box]> => [...viewOf(doc).items.
         </div>
         <DeviceValueInput v-for="v in opened.live.values ?? []" :key="v.name" :name="v.name" :value="v.value" @apply="(x: number) => v.set(emu, x)" />
         <OledDisplay v-if="opened.live.screen" v-bind="opened.live.screen" />
+        <LedMatrix v-if="opened.live.leds" v-bind="{ ...opened.live.leds, ...largeLeds(opened.live.leds) }" large />
       </section>
     </div>
     <div v-if="doc !== null" class="edge" role="separator" aria-orientation="horizontal" tabindex="0" :title="T.edge" :aria-label="T.edge" :aria-valuenow="height" data-testid="live-edge" @pointerdown="onEdgeDown" @pointermove="onEdgeMove" @pointerup="onEdgeUp" @pointercancel="onEdgeUp" @dblclick="settings.setBoardHeight(null)" @keydown.up.prevent="onEdgeKey(-20)" @keydown.down.prevent="onEdgeKey(20)" />

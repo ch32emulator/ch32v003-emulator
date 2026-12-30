@@ -1,0 +1,17 @@
+{
+  "formatVersion": 3,
+  "name": "a rainbow on a strip of eight WS2812 LEDs (PC6)",
+  "chips": [{ "id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/ws2812_strip.elf" }],
+  "components": [
+    { "id": "strip1", "type": "ws2812" },
+    { "id": "r1", "type": "resistor", "ohms": 330 },
+    { "id": "vdd5", "type": "vdd", "volts": 5 },
+    { "id": "gnd1", "type": "gnd" }
+  ],
+  "nets": [
+    { "id": "DATA", "pins": ["chip0.PC6", "r1.a"] },
+    { "id": "DIN", "pins": ["r1.b", "strip1.din"] },
+    { "id": "N1", "pins": ["vdd5.p", "strip1.vdd"] },
+    { "id": "N2", "pins": ["gnd1.p", "strip1.gnd"] }
+  ]
+}

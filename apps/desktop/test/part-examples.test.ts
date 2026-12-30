@@ -129,6 +129,21 @@ describe('the examples do what they say', { timeout: 60_000 }, () => {
     });
   }
 
+  it('WS2812: the rainbow walks and the white dot jumps from LED to LED', async () => {
+    const t = await start('ws2812');
+    const leds = (): string[] => String(t.part('strip1').props['pixels']).match(/.{6}/g) ?? [];
+    const seen: number[] = [];
+    await t.until('the dot was on three LEDs', () => {
+      const at = leds().indexOf('404040');
+      if (at >= 0 && at !== seen[seen.length - 1]) seen.push(at);
+      return seen.length >= 3;
+    });
+    expect(seen.slice(0, 3)).toEqual([0, 1, 2]);
+    expect(new Set(leds()).size).toBe(8); // seven colours of the rainbow and the dot
+    expect(t.console()).toContain('white dot on LED 1');
+    expect(t.chips.warnings ?? []).toEqual([]);
+  });
+
   it('generator: 2.5 presses a second are counted and switch the LED', async () => {
     const t = await start('generator');
     for (const state of [lit, dark]) await t.until('blink', () => state(t.part('led1').duty));

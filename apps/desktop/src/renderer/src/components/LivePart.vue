@@ -6,8 +6,10 @@ import { useChipsStore } from '../stores/chips';
 import { useEmuStore } from '../stores/emu';
 import { STEP, isComponent } from '../lib/editorView';
 import type { DrawnPart } from '../lib/editorView';
+import { ledRoom } from '../lib/ledMatrix';
 import { isOperable, livePart, opensPanel, pixelPath } from '../lib/liveParts';
 import { liveText as T } from '../lib/strings';
+import LedMatrix from './LedMatrix.vue';
 import PartSymbol from './editor/PartSymbol.vue';
 
 const props = defineProps<{ drawn: DrawnPart; opened: boolean }>();
@@ -32,7 +34,7 @@ const chipLines = computed(() => {
 const lines = computed(() => (isChip.value ? chipLines.value.split('\n') : [...(live.value.own === true ? [] : props.drawn.lines), ...(live.value.lines ?? [])]));
 const selected = computed(() => isChip.value && chips.current?.chipId === id.value);
 const operable = computed(() => isChip.value || isOperable(live.value));
-const label = computed(() => (isChip.value ? T.chip : live.value.press ? T.press : live.value.screen ? T.screen : T.open)(id.value));
+const label = computed(() => (isChip.value ? T.chip : live.value.press ? T.press : live.value.screen ? T.screen : live.value.leds ? T.leds : T.open)(id.value));
 const picture = computed(() => (live.value.screen?.on === true ? pixelPath(live.value.screen.pixels, live.value.screen.width, live.value.screen.height) : ''));
 /** The picture of a display in its box, beside the names of the terminals. */
 const screen = computed(() => {
@@ -42,6 +44,8 @@ const screen = computed(() => {
   const scale = Math.min((w.value - left - 4) / s.width, (h.value - 8) / s.height);
   return { x: left + (w.value - left - 4 - s.width * scale) / 2, y: (h.value - s.height * scale) / 2, scale, width: s.width, height: s.height };
 });
+/** Where the LEDs of a strip are in its box: between the names of the terminals. */
+const ledArea = computed(() => ledRoom(w.value, h.value, props.drawn.rotate));
 const holdAt = computed(() => (upright.value ? { x: w.value + 5, y: h.value / 2 + 4 } : { x: w.value / 2 - 14, y: h.value + 4 + lines.value.length * 11 }));
 
 /** Height of what a lesson points at: with the hold mark under it. */
@@ -102,6 +106,7 @@ const hold = (): void => live.value.press?.set(emu, !live.value.press.on);
         <rect :width="screen.width" :height="screen.height" />
         <path :d="picture" data-testid="live-screen" />
       </g>
+      <LedMatrix v-if="live.leds" v-bind="live.leds" :width="ledArea.width" :height="ledArea.height" :transform="`translate(${ledArea.x} ${ledArea.y})`" />
       <rect v-if="operable" class="hit" x="-3" :y="drawn.item.shape.kind === 'button' && !upright ? -6 : -3" :width="w + 6" :height="h + (drawn.item.shape.kind === 'button' && !upright ? 9 : 6)" />
     </g>
     <g v-if="live.press" class="hold" :class="{ on: live.press.on && !held }" :transform="`translate(${holdAt.x} ${holdAt.y})`" role="checkbox" tabindex="0" :aria-checked="live.press.on" :aria-label="T.holdTitle(id)" :data-hold="id" @pointerdown.stop @click="hold" @keydown.space.prevent="hold" @keydown.enter.prevent="hold">
