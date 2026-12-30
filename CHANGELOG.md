@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Not released yet
+
+### New
+
+- A new part of a board: a strip or a matrix of WS2812 colour LEDs (NeoPixel). The drawing shows the colours, a click shows them larger. A warning tells you when a program would not work with the newer LEDs. See [WS2812](https://ch32emulator.github.io/ch32v003-emulator/reference/parts#ws2812).
+
 ## 1.4.0 (2026-12-30)
 
 **The board is drawn, run and operated in the browser, too, and the window shows its drawing while it runs.**

@@ -486,3 +486,24 @@ Sestavený web před M37 (`6b92fb6`) a po něm, Chrome bez okna, stránka lekce 
 
 - **Editor** (`EmulatorPage`, 62 KB před kompresí) se načítá jen se stránkou *Emulator*.
 - **ZIP:** vlastní kód 6 KB před kompresí, bez knihovny.
+
+## M38: pásek WS2812 (2026-12-30)
+
+Rychlost emulace (emulovaný / skutečný čas) bez pásku a s ním. Jádro v Node.js, medián 7 běhů střídavě:
+
+| Program | Bez pásku | S páskem | Zpomalení |
+|---|---|---|---|
+| `ws2812bdemo`, 191 LED | 0,163× | 0,146× | 12 % |
+| `dma_gpio_ws2812`, 160 LED | 0,032× | 0,031× | 5 % |
+| `ws2812_strip`, 8 LED (ukázka) | 0,359× | 0,352× | 2 % |
+
+Okno aplikace (`window-load leds-off` a `leds`, 191 LED, jeden běh po 8 s):
+
+| | Rychlost | Zpráv/s | Potvrzení (medián / nejvíc) |
+|---|---|---|---|
+| bez pásku | 0,160× | 25 | 6 / 108 ms |
+| s páskem, první verze | 0,092× | 26 | 7 / 184 ms |
+| s páskem, po opravě | 0,131× | 26 | 8 / 206 ms |
+
+- **Oprava:** `Board.pinsView` počítal jas (podíl času v 1 za 50 ms) každé součástce, i když ho používá jen LED. U datového vodiče to bylo 21 % času. Teď se počítá jen pro LED.
+- **Pomalý je hlavně program:** jádro v něm nikdy nespí a DMA přenáší tisíce slov za snímek.

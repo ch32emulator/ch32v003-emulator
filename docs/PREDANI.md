@@ -2,6 +2,16 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M38: pásek a matice WS2812 (2026-12-30, čeká na vyzkoušení, Q-052)
+
+- **Stav:** F15 schválená 2026-12-30 (`faze/F15-soucastky.md`, R1 až R9), práce na místní větvi `f15-soucastky`. M38 je hotový v kódu, tag čeká na zadavatele. Další je M39 (sedmisegment, bzučák).
+- **Kde co je:** model `core/src/components/ws2812.ts`, předpoklad A-061, test `ws2812.test.ts`. Rozmístění a vzhled LED `lib/ledMatrix.ts`, kresba `LedMatrix.vue`, ukázka `docs/boards/ws2812-strip.json` s programem `firmware/ws2812_strip`.
+- **`core`:** shluk zná i nepovinný výstup, když je zapojený (`terminalsOf` v `buildClusters`); zapojené napájení součástky do shluku nespojuje. Varování součástky může mít předmět (`host.warn(id, text, subject)`), takže každý pásek má svoje.
+- **Zjištění, ovladač z ch32fun:** `ws2812b_dma_spi_led_driver.h` neodešle poslední LED u pásků se 7 až 9, 15 až 17, 23 až 25 … LED. Emulátor to ukazuje stejně jako skutečný čip v cnlohr/ch32fun#236, chyba emulátoru to není. Ukázka to obchází pomocí `DMALEDS 12`.
+- **Rychlost:** `Board.pinsView` počítá jas (`duty`) už jen pro LED, u datového vodiče s tisíci hran bral pětinu času ([BENCHMARKS.md](BENCHMARKS.md) M38). U M39 stejně hlídat sedmisegment a bzučák.
+- **Kontroly 2026-12-30:** celé sady všech balíčků, `smoke` ve skutečném okně, sestavení webu. Po celé sadě jádra se v něm změnil jen `duty` a komentář, zopakované jsou jen dotčené testy; celá sada znovu před sloučením.
+- **Past, začátek programu:** nastavení SPI udělá na datovém vodiči krátký pulz dřív než první snímek. Součástka ho nesmí počítat jako snímek ani na něj upozornit.
+
 ## M37: emulátor a editor na webu (2026-12-29, ověřeno zadavatelem 2026-12-30, Q-051)
 
 - **Stav:** F14 je hotová celá a vydaná jako **1.4.0** 2026-12-30 na slovo zadavatele: tagy `m35` až `m37` a `v1.4.0`, `main` i web nasazené. Kontroly na GitHubu prošly na Ubuntu i Windows. Zadavatel vydanou verzi vyzkoušel ve Windows týž den bez závady. Další fáze rozhodnutá není.

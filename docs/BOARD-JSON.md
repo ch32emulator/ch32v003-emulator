@@ -86,6 +86,7 @@ Typy, vývody, parametry s mezemi a výchozími hodnotami jsou jako data v katal
 | `i2c-master` | `scl`, `sda` | `clockHz` (100 000), `startNs` (1 000 000), `script` (`[{ "address", "write": [..], "read": n, "delayNs" }]`), `repeat` | skriptovaný master I2C (protistrana čipu jako slave), respektuje natahování hodin |
 | `spi-device` | `sck`, `mosi`, `miso`, `cs` | `mode` (0–3), `size` (≤ 128), `registers`, `values` (jako `i2c-device`), `holdNs` (5) | obecné zařízení SPI (docs/SPI.md): příkazový bajt (bit 7 čtení, bity 6..0 registr) a data; MISO jen při CS = 0 |
 | `ssd1306-spi` | `sck`, `mosi`, `cs`, `dc`, `res` | `height` (32 / 64), `holdNs` | OLED řadič SSD1306 na 4vodičovém SPI (režim 0, D/C# s 8. bitem, RES# nízko = reset); obraz v UI |
+| `ws2812` | `din`, `dout` (nepovinný) | `count` (1–256, výchozí 8), `columns` (LED v řádku matice, bez něj jeden řádek), `serpentine` (každý druhý řádek běží zpátky), `order` (`GRB` / `RGB`), `resetNs` (50 000) | pásek nebo matice barevných LED (verze 3, M38, A-061); bity navíc jdou na `dout`; obraz v UI |
 | `spi-master` | `sck`, `mosi`, `miso`, `cs` | `clockHz` (100 000), `mode`, `startNs`, `script` (`[{ "write": [..], "read": n, "delayNs" }]`), `repeat` | skriptovaný master SPI (protistrana čipu jako slave) |
 
 `generator.waveform`:

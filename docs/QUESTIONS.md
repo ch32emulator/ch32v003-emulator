@@ -15,6 +15,21 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-052: Vyzkoušení pásku WS2812 (M38)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Barvy z obou příkladů ch32fun i z vlastního programu ověřují testy. V prohlížeči prošlo automaticky otevření ukázky, běh a větší obraz ve světlém i tmavém tématu. Skutečný pásek nikdo neměřil.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
+- **Postup:**
+  1. **Ukázka:** *? Lessons* → *Examples* → *WS2812 strip or matrix* → *Open*, potom *Run*. Po osmi LED běží duha a dvakrát za sekundu času desky přeskočí bílá tečka.
+  2. **Větší obraz:** kliknout na pásek. Po najetí na LED je dole její číslo a barva.
+  3. **Editor:** *Edit board…*, u pásku změnit *Number of LEDs* na 64, *LEDs in a row* na 8, *Apply to emulator*. Ve schématu je matice 8 × 8, svítí v ní prvních osm LED.
+  4. **Druhý pásek:** přidat další *WS2812*, spojit DOUT prvního s DIN druhého a u prvního nastavit 4 LED. Barvy pokračují na druhém pásku.
+  5. **Otočení:** pásek v editoru otočit o 90°, LED zůstanou uvnitř.
+  6. **Vlastní program**, pokud nějaký s WS2812 máš: *Open ELF…*.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m38` a M39.
+- **Blokuje:** tag `m38`.
+
 ### Q-051: Vyzkoušení emulátoru a editoru na webu (M37)
 - **Stav:** zadavatel vyzkoušel 2026-12-30 na Ubuntu i Windows, body 1 až 8 fungují. Podle jeho připomínek přibylo a vyzkoušel to týž den („beru to jako hotový“): lekce *Draw your own board* na webu, tlačítka editoru na stránkách lekcí, šipky u seznamů, dotaz před zavřením karty a zašedlé *force* u výstupů s vysvětlením
 - **Kontext:** Celý postup prošel automaticky skutečnou myší v Chrome i Firefoxu na Ubuntu. Safari a Windows nikdo nezkoušel.
