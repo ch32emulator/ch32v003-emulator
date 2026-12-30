@@ -4,7 +4,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 
 ## M37: emulátor a editor na webu (2026-12-29, ověřeno zadavatelem 2026-12-30, Q-051)
 
-- **Stav:** F14 je hotová celá a vydaná jako **1.4.0** 2026-12-30 na slovo zadavatele: tagy `m35` až `m37` a `v1.4.0`, `main` i web nasazené. Kontroly na GitHubu prošly na Ubuntu i Windows. Zadavatel teď zkouší vydanou aplikaci a web, na nálezy bude opravná verze 1.4.x.
+- **Stav:** F14 je hotová celá a vydaná jako **1.4.0** 2026-12-30 na slovo zadavatele: tagy `m35` až `m37` a `v1.4.0`, `main` i web nasazené. Kontroly na GitHubu prošly na Ubuntu i Windows. Zadavatel vydanou verzi vyzkoušel ve Windows týž den bez závady. Další fáze rozhodnutá není.
 - **Kde co je:** [UI.md](UI.md) „Emulátor a editor na webu“. Testy `board-zip.test.ts` a `board-page.test.ts`, skutečný Chrome a Firefox `apps/docs/scripts/try-page.mjs` (není v CI).
 - **Past, velikost stránek lekcí:** VitePress dá do společného skriptu `theme` každý modul `core`, který používá aspoň jedna stránka. `resolveTimingTables` tam přidalo 44 KB tabulek, proto ho `boardFiles.ts` nepoužívá, a ukládání v `emu.ts` se načítá až při použití.
 - **Past, dvě kresby na stránce:** schéma emulátoru je za editorem jen skryté. Hledat součást editoru jde jen uvnitř `[data-testid=editor-canvas]`.
@@ -13,7 +13,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Past, Firefox ze snapu:** `geckodriver` nejde ukončit z jiného programu, zůstane běžet do odhlášení nebo do `kill` z terminálu.
 - **`core` se neměnilo.**
 
-## M36: živé schéma v panelu Board (2026-12-29, na Ubuntu ověřeno, Windows na vydané 1.4.0, Q-050)
+## M36: živé schéma v panelu Board (2026-12-29, ověřeno na Ubuntu i Windows, Q-050)
 
 - **Stav:** vydané v 1.4.0.
 - **Kde co je:** [UI.md](UI.md) „Živé schéma v panelu Board“. Test `live-board.test.ts`, skutečné okno `main/smokeDrawing.ts` (šestá část `smoke`).
@@ -22,7 +22,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Past, Esc:** kliknutí do SVG nikomu nedá fokus, klávesu proto poslouchá dokument, ne schéma.
 - **Past, zkouška v okně:** pohyb se stisknutým tlačítkem potřebuje `modifiers: ['leftbuttondown']`, jinak zkouška kolísala (tlačítko se občas pustilo samo). Po `scrollTo` je potřeba chvíli počkat, prohlížeč hlásí pohyb stránky pod ukazatelem se zpožděním.
 
-## M35: Source, Disassembly a okna čipů (2026-12-29, na Ubuntu ověřeno, Windows na vydané 1.4.0, Q-049)
+## M35: Source, Disassembly a okna čipů (2026-12-29, ověřeno na Ubuntu i Windows, Q-049)
 
 - **Stav:** vydané v 1.4.0. F14 schválil zadavatel 2026-12-29 celou, dál následuje M36.
 - **Kde co je:** [UI.md](UI.md) „Panely a okno čipu“. Test `window-settings.test.ts`, skutečná okna `main/smokePanels.ts` (pátá část `smoke`, aplikace se v ní spustí dvakrát se stejným nastavením). Společné kliknutí a čekání zkoušek je v `main/smokeInput.ts`.
