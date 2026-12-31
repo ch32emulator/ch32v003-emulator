@@ -1,6 +1,6 @@
 # Fáze F15: Další součástky (M38–M40)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-30** včetně rozhodnutí R1 až R9. **Hotovo:** M38 (tag `m38`, 2026-12-31). Podklad: `docs/NAVRH-PO-F10.md`, položka F.
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-30** včetně rozhodnutí R1 až R9. **Hotovo:** M38 a M39 (tagy `m38`, `m39`, 2026-12-31; zvuk bzučáku se vyzkouší ve Windows před vydáním). Podklad: `docs/NAVRH-PO-F10.md`, položka F.
 
 **Cíl fáze:** uživatel si na desku přidá barevný pásek, číslicový displej, bzučák, otočný knoflík a teploměr, a vidí je (nebo slyší) pracovat ve schématu. Žádná z těchto součástek nepotřebuje nový hardware ani změnu modelu čipu.
 

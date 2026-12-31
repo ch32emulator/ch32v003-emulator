@@ -2,9 +2,9 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M39: sedmisegment a bzučák (2026-12-31, čeká na vyzkoušení, Q-053)
+## M39: sedmisegment a bzučák (2026-12-31, na Ubuntu ověřeno, zvuk až ve Windows, Q-053)
 
-- **Stav:** hotový v kódu na místní větvi `f15-soucastky`, tag čeká na zadavatele. Další je M40 (enkodér, DS18B20).
+- **Stav:** místní tag `m39`. Slyšet zvuk zbývá ve Windows (Ubuntu zadavatele běží v Hyper-V bez zvuku). Další je M40 (enkodér, DS18B20).
 - **Kde co je:** modely `core/src/components/observers.ts` (součástky bez stavu, které jen čtou průběhy svých sítí, `Observer`), předpoklad A-062, test `observers.test.ts`. Kreslení `lib/segments.ts` a `SegmentDigits.vue`, zvuk `lib/buzzerSound.ts` (test s náhradou Web Audio `buzzer-sound.test.ts`), ukázky `seven-segment.json`, `seven-segment-4.json`, `buzzer.json`.
 - **`Observer`:** `Board.pinsView` mu dá průběhy sítí za posledních 50 ms, každý jednou. Výsledek přidá k vlastnostem součástky pro okno, do stavu desky ani do snímku nic nejde.
 - **Zapojení:** `ERC-010` a `ERC-014` platí i pro displej a bzučák, displej má vždy jeden nález za všechny segmenty.

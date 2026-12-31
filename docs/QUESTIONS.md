@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-053: Vyzkoušení sedmisegmentu a bzučáku (M39)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („všechno funguje“). **Zvuk zbývá:** Ubuntu běží v Hyper-V a není v něm slyšet, zadavatel ho vyzkouší ve Windows na konci F15, před vydáním
 - **Kontext:** Číslice a frekvence ověřují testy. V prohlížeči prošlo automaticky, že před kliknutím není žádný zvuk, výška tónu souhlasí s deskou a po *Pause* je ticho. Skutečný zvuk z reproduktoru nikdo neslyšel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup:**
