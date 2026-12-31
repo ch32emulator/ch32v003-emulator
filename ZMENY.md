@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Testy jádra jen podle změny (2026-12-31, verze zadání zůstává 3.0)
+
+Zadavatel rozhodl: když se v jádře mění jen součástky, před commitem stačí testy, které je používají. Celá sada jádra běží před commitem jen při zásahu do procesoru, časování, periferií, sběrnice, sítí, snímků nebo plánovače, a vždy před sloučením do `main`. Změněno: `CLAUDE.md`.
+
 ## Fáze F15: další součástky (2026-12-30, verze zadání zůstává 3.0)
 
 Zadavatel vybral z návrhu práce po F10 další součástky a nechal k nim napsat zadání. Přibyla fáze F15 (`faze/F15-soucastky.md`, §14): pásek WS2812, sedmisegment, bzučák, otočný enkodér a teploměr DS18B20. Schválená zadavatelem 2026-12-30 včetně R1 až R9.
