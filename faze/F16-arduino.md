@@ -17,7 +17,7 @@
 
 ## Co jsem zjistil předem (podklad)
 
-Zkouška 2026-12-31, mimo repozitář: oficiální jádro [openwch/arduino_core_ch32](https://github.com/openwch/arduino_core_ch32), commit `885b01d` (verze 1.0.8), 13 malých skic, profily `dev` a `standalone`. **Přeloženo GCC 12.2** od WCH z PlatformIO. Arduino IDE používá GCC 15.2, to jsem **nezkoušel**, stejně jako samotné Arduino IDE.
+Zkouška 2026-12-31, mimo repozitář: oficiální jádro [openwch/arduino_core_ch32](https://github.com/openwch/arduino_core_ch32), commit `885b01d` (verze 1.0.8; ukázky v M43 jsou z vydání 1.0.8, commit `ac5f6d9`), 13 malých skic, profily `dev` a `standalone`. **Přeloženo GCC 12.2** od WCH z PlatformIO. Arduino IDE používá GCC 15.2, to jsem **nezkoušel**, stejně jako samotné Arduino IDE.
 
 | Skica | 48 MHz, `-Os` | Poznámka |
 |---|---|---|

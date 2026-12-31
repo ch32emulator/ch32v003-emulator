@@ -38,7 +38,7 @@ Automatický test téhož (`packages/gdb/test/gdb-batch.test.ts`, jen Linux): `m
 
 ## Hotové projekty (`examples/vscode`)
 
-Pro nové uživatele jsou v [`examples/vscode`](../examples/vscode/README.md) celé projekty s adresářem `.vscode`: `develop` (typický vývojový projekt), `blink`, `two-chips` a `platformio`. V jednom `launch.json` je na výběr Cortex-Debug, Native Debug, C/C++ (cppdbg) a připojení k běžícímu programu; u `blink` a `develop` je navíc úloha „GDB in a terminal“.
+Pro nové uživatele jsou v [`examples/vscode`](../examples/vscode/README.md) celé projekty s adresářem `.vscode`: `develop` (typický vývojový projekt), `blink`, `two-chips`, `platformio` a `arduino` (skica přeložená Arduino CLI; GDB dostává kopii programu bez sekce `.init`, proč viz [PREDANI.md](PREDANI.md), M43). V jednom `launch.json` je na výběr Cortex-Debug, Native Debug, C/C++ (cppdbg) a připojení k běžícímu programu; u `blink` a `develop` je navíc úloha „GDB in a terminal“.
 
 - Každý projekt má anglický `README.md` s postupem po krocích; společné věci (instalace, sandbox, kopie projektu) jsou v `examples/vscode/README.md`.
 - **F5** spustí úlohu *build and start the emulator*: `make build` a pak `scripts/emulator.mjs --board board.json`. Neběží-li emulátor (port prvního čipu je volný), skript spustí aplikaci s deskou projektu jako samostatný proces a počká na port. Běží-li, nahraje do čipů nové sestavení příkazem `monitor elf` (posílá ho přímo skript, ne GDB). Běží-li emulátor spuštěný tímto skriptem s jinou deskou, skončí chybou.

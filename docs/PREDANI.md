@@ -2,6 +2,16 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M43: ukázky Arduina, návod a F5 ve VS Code (2026-12-31, větev `f16-arduino`, čeká na vyzkoušení, Q-058)
+
+- **Kde co je:** skici a `build.sh` v `firmware/arduino`, nástroje mimo repozitář v `~/arduino-ch32` (Arduino CLI 1.6.1, jádro 1.0.8, GCC 15.2; 1,2 GB, smazáním složky zmizí všechno). Desky `docs/boards/arduino-*.json`, seznam ukázek `lessons/arduinoExamples.ts` (z něj je i tabulka návodu `apps/docs/guides/arduino.md`). Přibalené zdroje jádra `firmware/vendor/arduino_core_ch32` (27 souborů, licence v README).
+- **Jádro je commit `ac5f6d9…`** (vydání 1.0.8), ne `885b01d` ze zkoušky; ten je o čtyři commity dál a v použitých souborech se neliší.
+- **Past, GDB a adresa 0:** funkce, které linker vyhodil, mají v ladicích informacích adresu 0. Program na CH32V003 na adrese 0 opravdu začíná, takže je GDB bere za skutečné a uprostřed skici hlásí *no line number information*; krok pak neskončí. Projekt `examples/vscode/arduino` proto dává GDB kopii `build/debug.elf` bez sekce `.init`, emulátor dostává původní `.elf`. `--only-keep-debug` nestačí. Vlastní tabulka řádků emulátoru tím netrpí. Test: `gdb-batch.test.ts`. Platí i pro M44.
+- **GDB od WCH** v Ubuntu nenaběhne (chybí `libpython3.8`), projekt používá `gdb-multiarch`.
+- **S LTO** zmizí `setup` a `loop` (vloží se do `main`), F5 se tam nezastaví. Je to v README projektu.
+- **Nové načtení (R7):** `utility/firmwareWatch.ts` se jednou za sekundu dívá na soubor, `chipState.newerFirmware`, tlačítko v panelu čipu. Sama se nenačte.
+- **Neověřeno:** postup ve skutečném Arduino IDE a nabídka nového načtení ve Windows. Názvy v nabídkách jsou z `boards.txt` jádra a z výpisu Arduino CLI, cesta k `arduino-cli.exe` uvnitř IDE je odhad.
+
 ## M42: sériový monitor (2026-12-31, větev `f16-arduino`, tag `m42`, na Ubuntu ověřeno, Q-057)
 
 - **Kde co je:** `core/src/components/serial.ts` (A-065), společný dekodér `core/src/util/uart.ts` (monitor, logický analyzátor, `uart:` v `emu run`), `utility/serialMonitor.ts` (přidání jedním klikem), `SerialPanel.vue`, `lib/textTail.ts` (společné s konzolí). Program `firmware/serial_echo`, deska `serial-echo.json`.

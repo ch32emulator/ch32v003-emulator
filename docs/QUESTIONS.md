@@ -15,6 +15,23 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-058: Vyzkoušení Arduino ukázek, návodu a F5 (M43)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Skici, jejich překlad, ladění a celý řetěz F5 (překlad, start aplikace, GDB) prošly na Ubuntu. Skutečné Arduino IDE jsem nezkoušel, stejně jako VS Code s rozšířením Cortex-Debug u tohoto projektu.
+- **Postup na Ubuntu** (větev `f16-arduino`, `NO_SANDBOX=1 pnpm dev`):
+  1. **Ukázky:** *? Lessons* → *Examples* → *Arduino sketches*, otevřít dvě až tři (třeba *Serial* a *Melody*) a *Run*.
+  2. **Zdroják:** *Pause*, panel *Source* ukazuje `.ino` nebo soubor Arduino jádra.
+- **Postup ve Windows** podle návodu (`apps/docs/guides/arduino.md`, na webu až po nahrání):
+  3. **Arduino IDE:** přidat desky CH32, nastavit *Tools*, napsat nebo otevřít vlastní skicu, *Sketch → Export Compiled Binary*.
+  4. **Aplikace:** *Open ELF…*, *Run*, případně *Add serial monitor*.
+  5. **Nový překlad:** ve skice něco změnit a znovu exportovat. Aplikace nabídne *Load it*.
+  6. **Web:** tentýž `.elf` otevřít na stránce *Emulator*.
+  7. **VS Code** (nepovinné): projekt `arduino`, do `arduino.cli` v nastavení dát cestu k Arduino CLI, F5.
+- **Pozor:** nabídka z kroku 5 a panel sériového monitoru nejsou ve vydané verzi 1.5.0. Pro Windows je potřeba nový instalátor nebo spuštění ze zdrojů.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak nebo kde návod nestačil.
+- **Doporučení:** nejdřív Ubuntu (kroky 1 a 2), Windows potom.
+- **Blokuje:** tag `m43`.
+
 ### Q-057: Vyzkoušení sériového monitoru (M42)
 - **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („Funguje“). Windows a web před vydáním
 - **Kontext:** Příjem, vysílání, krok zpět, přehrání a přidání jedním klikem ověřují testy; v prohlížeči prošla ukázka, psaní, špatná rychlost i lekce 1. Skutečnou aplikaci zatím nikdo nezkoušel.
@@ -33,7 +50,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m42`.
 
 ### Q-056: Zdrojáky Arduino jádra pro panel Source (M43)
-- **Stav:** zodpovězená 2026-12-31: (a), přibalit a **navázat na commit** Arduino jádra na GitHubu (`openwch/arduino_core_ch32`, `885b01d664effd6a40051c9e7cfbf483ff90f683`)
+- **Stav:** zodpovězená 2026-12-31: (a), přibalit a **navázat na commit** Arduino jádra na GitHubu (`openwch/arduino_core_ch32`, `ac5f6d99f098bc1183b3d6b2b2a294bbb9bff88a`, vydání 1.0.8; opraveno v M43, dřív tu byl o čtyři commity novější `885b01d`)
 - **Kontext:** Vlastní skici uživatele nic nepotřebují: jádro má na disku od Arduino IDE a `.elf` na něj odkazuje. **Přibalené ukázky** ale odkazují na cesty z počítače, kde vznikly. Program v Arduinu tráví většinu času v `delay()` (soubory `wiring_time.c`, `clock.c`), takže *Pause* by skoro vždy skončila v souboru, který panel nenajde. U ch32fun se to řeší kopií v `firmware/vendor/ch32fun`. R6 říká, že se jádro nekopíruje.
 - **Zjištěno:** ukázky ze zkoušky procházejí 26 soubory jádra a knihoven (`Wire`, `SPI`, `Servo`, `SoftwareSerial`, `EEPROM`), dohromady asi 275 kB. Většina je pod LGPL 2.1 nebo BSD 3-Clause, u některých licence v hlavičce chybí a `SPI.cpp` se odkazuje na GPL; to se musí projít soubor po souboru. Ovladače periferií od WCH (`ch32v00x_*.c`) mají vlastní podmínku „jen pro mikrokontroléry WCH“.
 - **Možnosti:** (a) přibalit jen soubory, kterými ukázky procházejí a jejichž licence to dovoluje, s texty licencí, beze změn a mimo kód emulátoru; (b) nepřibalit nic, u chybějícího souboru ukázat strojový kód a vysvětlení; (c) přibalit celé jádro.
