@@ -1,6 +1,6 @@
 # Fáze F16: Programy z Arduino IDE (M41–M44)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh, čeká na schválení zadavatelem** včetně rozhodnutí R1 až R13. Podklad: `docs/NAVRH-PO-F10.md`, položka H, a zkouška z 2026-12-31 (níže).
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: schváleno zadavatelem 2026-12-31** včetně rozhodnutí R1 až R13, přepsání programu v obou deskách (M41) a stažení překladačů (M43). Podklad: `docs/NAVRH-PO-F10.md`, položka H, a zkouška z 2026-12-31 (níže).
 
 **Cíl fáze:** kdo píše programy v Arduino IDE, přeloží svůj program pro CH32V003, otevře ho v emulátoru a vidí ho pracovat, včetně výpisů přes `Serial`. Nepotřebuje k tomu desku ani ch32fun. Zná-li VS Code, má tam stejné F5 jako u ch32fun; v Arduino IDE mu stačí jedno tlačítko.
 
@@ -64,7 +64,7 @@ Příjem přes `Serial` zkoušený není.
 - Celá sada testů, lekce jako testy, `smoke` v okně a kontroly na Ubuntu i Windows před sloučením.
 - Práce je na vlastní větvi. `main` a vydaná verze 1.5.0 zůstávají, jak jsou, dokud zadavatel nový stav nevyzkouší a neschválí. Milník, který se nepovede, se prostě nesloučí.
 
-## Rozhodnutí R1 až R13 (návrh)
+## Rozhodnutí R1 až R13 (schválená 2026-12-31)
 
 | ID | Otázka | Doporučení |
 |---|---|---|

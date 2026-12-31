@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-055: I2C1 po neobsazené adrese, když program nesmaže `AF` (M41)
-- **Stav:** otevřená, čeká na měření zadavatelem (zadání F16 zatím není schválené)
+- **Stav:** otevřená, měří se na deskách zadavatele (souhlas 2026-12-31)
 - **Kontext:** Knihovna `Wire` z Arduino jádra po NACK adresy příznak `AF` v `STAR1` nemaže. Emulátor potom data dalšího přenosu nevyšle (`masterResume` v `peripherals/i2c.ts`) a program uvázne v čekání na `TXE`. TRM (13.11) říká jen, že `AF` maže program nebo `PE` = 0; jestli brzdí další přenos, neuvádí. Sonda `probe_i2c` příznak před dalším přenosem vždy smazala.
 - **Možnosti:** (a) změřit na dvou deskách a řídit se čipem; (b) nechat dnešní chování a jen upozornit; (c) bez měření `AF` z minulého přenosu ignorovat.
 - **Doporučení:** (a), do té doby (b). Možnost (c) by byla hádání.

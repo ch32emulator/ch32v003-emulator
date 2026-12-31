@@ -71,4 +71,4 @@ Z položky F zadavatel vybral součástky. Zadání: [../faze/F15-soucastky.md](
 
 ## Programy z Arduino IDE (2026-12-31)
 
-Položku H zadavatel vybral jako další práci. Zadání: [../faze/F16-arduino.md](../faze/F16-arduino.md) (návrh, čeká na schválení). Proti původnímu odhadu S je větší: k ověření a návodu přibyl sériový monitor a práce na I2C.
+Položku H zadavatel vybral jako další práci. Zadání: [../faze/F16-arduino.md](../faze/F16-arduino.md) (schváleno 2026-12-31). Proti původnímu odhadu S je větší: k ověření a návodu přibyl sériový monitor a práce na I2C.
