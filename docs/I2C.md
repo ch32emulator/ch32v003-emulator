@@ -52,6 +52,7 @@ Ve Fm se v START, opakovaném START i STOP počítá s `T_low`, ne s `T_high` (T
 - `CTLR1` drží bity 0, 4 až 12 a 15; bity 1 až 3 (SMBus) ne. `ACK`, `POS` a `PEC` jen při `PE` = 1. `CKCFGR` nemá bity 12 a 13. Na 0x20 není nic (TRM 13.3 zmiňuje `RTR`). `DATAR` čte, co se do něj naposled zapsalo (`regs.*`).
 - **`BUSY`** sleduje sběrnici při `PE` = 1 i bez vlastní adresy (cizí START i nízké SCL), při `PE` = 0 čte 0 (`busy.*`, `analog`). TRM tvrdí opak.
 - `SB`, `ADDR` (čtení `STAR1` a `STAR2`), `BTF`, `TxE`, `RxNE`, `AF` podle STM32F1 (`txn.*`). `TRA`, `DUALF`, `GENCALL` maže STOP.
+- **Příznak `AF` z dřívějšího přenosu nic nebrzdí** (změřeno 2026-12-31, sonda `firmware/probe_i2c_af`, obě desky, dva běhy, `calibration/2026-12-31/probe-i2c-af-<UID>.log`, Q-055): když ho program po nepotvrzené adrese nesmaže, další zápis (`write`, i 3 ms po NACK a s `FREQ` 48: `late`), čtení (`read1`, `read3`), opakovaný START (`restart`) i přenos bez dat (`scan`) proběhnou stejně jako se smazaným (`cleared`), jen `STAR1` celou dobu čte bit 10. Do M41 emulátor při `AF` = 1 nevysílal a program z Arduina uvázl. CH32V00x podle analogie (neměřeno).
 - `ARLO`: master, který vysílá 1, vidí SDA nízko v celé vysoké fázi → `ARLO`, linky pustí. SDA stažená až uprostřed vysoké fáze (> 22 taktů po náběhu) je `BERR` (chybný START), master pokračuje a skončí `AF` (`arlo.*`).
 - 10bitová adresa, `ENDUAL` (`DUALF`), všeobecné volání (`GENCALL`) fungují; master na vlastní adresu dostane NACK (`addr.*`).
 - `PE` = 0 uprostřed přenosu nic neuvolní (master drží SCL dole, slave drží SCL i ACK), `STAR2` pak čte `BUSY` 0; `PE` = 1 přenos dokončí (`swrst.0`, `swrst.2`). `SWRST` uvolní linky a smaže vše (`swrst.1`).
@@ -92,4 +93,5 @@ Součástky s chováním (Q-013): shluk na sběrnici se dopočítává na požá
 
 - `examples/i2c_oled` (`docs/boards/i2c-oled.json`), `examples/i2c_slave` (`docs/boards/i2c-slave.json`), `firmware/i2c_sensor_read` (`docs/boards/i2c-sensor.json`), `firmware/i2c_eeprom` (`docs/boards/i2c-eeprom.json`), `firmware/multi/i2c_master_slave` (2 čipy; `docs/boards/i2c-bus.gen.mjs`: 1 master a až 16 slave, test v `apps/cli`).
 - `packages/core/test/i2c.test.ts`: framebuffer SSD1306, čip jako slave proti skriptovanému masteru, hodnota z UI, natahování hodin zařízením, NACK na neexistující adrese, 24C02 se zápisem stránky a ACK pollingem, dva čipy (kauzální = lockstep), snímek uprostřed přenosu.
+- `packages/core/test/i2c-af.test.ts` (M41): sonda `probe_i2c_af` proti čipu řádek po řádku, `firmware/i2c_scan` (hledání adres jako knihovna `Wire` z Arduina, potom zápis a čtení 24C02 s nesmazaným `AF`), kauzální = lockstep a počet úseků plánovače.
 - `firmware/multi/i2c_master.h`: jednoduchý master s dotazováním (pro vlastní firmwary).

@@ -112,7 +112,7 @@ Příjem přes `Serial` zkoušený není.
 **Hotovo, když:**
 - test proti protokolu z čipu prochází (bez měření: Q-055 zůstává otevřená, upozornění funguje a milník se tím neblokuje, §5.11.3),
 - skica *hledání adres a potom zápis do 24C02* doběhne stejně jako na čipu,
-- hledání 112 adres trvá nejvýš **15 s** (dnes odhadem 3 až 5 minut). Když to bez změny výsledků nejde, předložím čísla a možnosti a zeptám se,
+- hledání 112 adres trvá nejvýš **15 s** (dnes odhadem 3 až 5 minut; upřesněno v M41: bez souběžné zátěže asi 100 s, po opravě 4,6 s). Když to bez změny výsledků nejde, předložím čísla a možnosti a zeptám se,
 - ostatní scénáře `bench:board` se nezhorší mimo rozptyl, čísla do `docs/BENCHMARKS.md`,
 - projde celá sada `core` (mění se periferie čipu).
 

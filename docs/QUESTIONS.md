@@ -15,8 +15,16 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-056: Zdrojáky Arduino jádra pro panel Source (M43)
+- **Stav:** otevřená, čeká na rozhodnutí zadavatele (dotaz zadavatele 2026-12-31)
+- **Kontext:** Vlastní skici uživatele nic nepotřebují: jádro má na disku od Arduino IDE a `.elf` na něj odkazuje. **Přibalené ukázky** ale odkazují na cesty z počítače, kde vznikly. Program v Arduinu tráví většinu času v `delay()` (soubory `wiring_time.c`, `clock.c`), takže *Pause* by skoro vždy skončila v souboru, který panel nenajde. U ch32fun se to řeší kopií v `firmware/vendor/ch32fun`. R6 říká, že se jádro nekopíruje.
+- **Zjištěno:** ukázky ze zkoušky procházejí 26 soubory jádra a knihoven (`Wire`, `SPI`, `Servo`, `SoftwareSerial`, `EEPROM`), dohromady asi 275 kB. Většina je pod LGPL 2.1 nebo BSD 3-Clause, u některých licence v hlavičce chybí a `SPI.cpp` se odkazuje na GPL; to se musí projít soubor po souboru. Ovladače periferií od WCH (`ch32v00x_*.c`) mají vlastní podmínku „jen pro mikrokontroléry WCH“.
+- **Možnosti:** (a) přibalit jen soubory, kterými ukázky procházejí a jejichž licence to dovoluje, s texty licencí, beze změn a mimo kód emulátoru; (b) nepřibalit nic, u chybějícího souboru ukázat strojový kód a vysvětlení; (c) přibalit celé jádro.
+- **Doporučení:** (a). Ovladače od WCH nepřibalovat, tam platí chování z (b). R6 se tím upřesní na „nekopíruje se celé jádro“.
+- **Blokuje:** část M43 (ukázky v aplikaci a na webu).
+
 ### Q-055: I2C1 po neobsazené adrese, když program nesmaže `AF` (M41)
-- **Stav:** otevřená, měří se na deskách zadavatele (souhlas 2026-12-31)
+- **Stav:** zodpovězená měřením 2026-12-31 (možnost a): čip starý `AF` ignoruje, zápis, čtení i opakovaný START proběhnou. Byla to chyba emulátoru, opraveno v M41 ([I2C.md](I2C.md), test `i2c-af.test.ts`)
 - **Kontext:** Knihovna `Wire` z Arduino jádra po NACK adresy příznak `AF` v `STAR1` nemaže. Emulátor potom data dalšího přenosu nevyšle (`masterResume` v `peripherals/i2c.ts`) a program uvázne v čekání na `TXE`. TRM (13.11) říká jen, že `AF` maže program nebo `PE` = 0; jestli brzdí další přenos, neuvádí. Sonda `probe_i2c` příznak před dalším přenosem vždy smazala.
 - **Možnosti:** (a) změřit na dvou deskách a řídit se čipem; (b) nechat dnešní chování a jen upozornit; (c) bez měření `AF` z minulého přenosu ignorovat.
 - **Doporučení:** (a), do té doby (b). Možnost (c) by byla hádání.

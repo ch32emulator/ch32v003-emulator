@@ -82,6 +82,8 @@ Plánovač, horizonty a zarovnání se nemění.
 
 Během operace řadiče FLASH jádro z flash nečte a stojí ([FLASH.md](FLASH.md)). Pro plánovač je to spící čip (`CpuState.SLEEP` s `cpu.flashWait`): před vlastní událostí (`FLASH_READY`) nic neudělá, jeho periferie ale běží a jejich události ho omezují jako jindy. Probudí ho jen konec operace, přerušení ne. Nic dalšího plánovač nepotřebuje, kauzální = lockstep hlídá `flash-multi.test.ts`.
 
+**Počítadlo taktů na konci úseku:** když úsek skončí u instrukce, která čeká na načtení, může být čekání už v `cycles`, nebo ještě ve `stallStart`, podle toho, kde úsek skončil. Začátek instrukce (`progressNs`) i všechno další je stejné. Dva plánovače se tak v okamžiku pohledu mohou lišit v `cycles` o 1 až 3 takty (zjištěno v M41, platilo i předtím); test to srovná volbou `pendingFetch` v `helpers/compare.ts`.
+
 **Krok** čipu, který na flash čeká, končí až za první instrukcí po operaci. `Machine.step` desce vrátí `flashWait`, deska nechá běžet ostatní čipy a zkusí to znovu. Konec dávky takový krok neukončí (na rozdíl od `wfi`, `W-STEP-SLEEP`).
 
 ## Součástky s chováním: tažené shluky (Q-013, M13)
@@ -92,5 +94,6 @@ Zařízení na I2C / SPI a další součástky s chováním (§6.1) nejsou uzly,
 - **Posun shluku** `advanceTo(T)`: zpracuje změny vstupních sítí od čipů a vlastní události v pořadí klíčů `(t, index, pořadí)` až do `T`, nejvýš ale tam, kam sahají historie vstupních budičů čipů (`coveredUntilNs`). Shluk tak nikdy nepředbíhá své vstupy a sám nepotřebuje rollback kvůli předběhnutí.
 - **Jediné místo napojení je `NetSet`:** před každou odpovědí o síti, kterou shluk budí (čtení, platnost, příští změna, pokrytí, průběh), se shluk posune. Když vstupy ještě nejsou pokryté, čtení je neplatné a stávající `needSync` (pravidlo 1) nechá zaostávající čip doběhnout.
 - **Horizonty:** pokrytí budiče shluku je pokrytí jeho vstupů (konzervativní mez, správná). Lockstep: `hasWatcher` hledá cestu čip → shluk → síť sledovaná jiným čipem.
+- **Vlastní změny čipu (M41):** čip, který sleduje síť buzenou shlukem a sám do něj budí (master I2C s vlastní adresou a paměť na sběrnici), by měl horizont svůj klíč + reakce shluku, tedy pár instrukcí. Smyčka přes sebe sama se proto do jeho horizontu počítá jen změnami, které už **udělal** (`Cluster.earliestNs(…, self)`), a jeho úsek skončí hned po instrukci nebo události, ve které změní pin vedoucí do shluku (`PinDriver.feedsCluster` → `ChipContext.ownChange` → `endSlice`, jen když to horizont předpokládal: `Machine.endsOnOwnChange`). Pak se horizonty spočítají znovu. Smyčky přes jiné čipy zůstávají konzervativní, deska s víc čipy na jedné sběrnici je proto dál pomalá. Hledání adres, 60 ms času desky: z 511 433 úseků na 941, z 13,6 s na 0,8 s.
 - **Rollback (§7.2):** shluk se uloží na začátku fáze; když se obnovuje čip, jehož budič do shluku vede, obnoví se i shluk a jeho historie se zkrátí na čas fáze. Přehrání ho vytvoří znovu identicky.
 - **Řez:** `settle` / `normalizeAtCut` posunou shluky k řezu, takže snímek desky nezávisí na plánovači.

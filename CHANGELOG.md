@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- A program that leaves the acknowledge failure flag (AF) of I2C set after an address nobody answered can go on, as on the chip (measured). The `Wire` library of the Arduino core works that way: a scan of the addresses and a write behind it stopped the program in the emulator.
+
+### Faster
+
+- A program that waits for the I2C bus runs about 20 times faster when the chip has an own address, as with the `Wire` library of the Arduino core.
+
 ## 1.5.0 (2026-12-31)
 
 **Six new parts of a board: a strip of colour LEDs, seven-segment displays, a buzzer, a rotary encoder and a thermometer.**

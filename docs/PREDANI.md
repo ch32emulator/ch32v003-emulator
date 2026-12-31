@@ -2,6 +2,15 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M41: I2C po neobsazené adrese a rychlost čekání (2026-12-31, větev `f16-arduino`)
+
+- **Fáze F16** (programy z Arduino IDE, [../faze/F16-arduino.md](../faze/F16-arduino.md)) schválená 2026-12-31 včetně R1 až R13.
+- **Měření:** dráty mezi deskami zkontrolované (`probe_wires`, shodné s 2026-12-18), sonda `firmware/probe_i2c_af` na obou deskách ve dvou bězích. Čip příznak `AF` z dřívějšího přenosu ignoruje, emulátor ne: opraveno (`mNacked` v `peripherals/i2c.ts`). V obou deskách teď zůstala tahle sonda.
+- **Rychlost:** pravidlo „vlastní změny čipu“ v kauzálním plánovači ([CAUSAL.md](CAUSAL.md)). Pomalé to bylo proto, že knihovna `Wire` nastaví čipu i vlastní adresu a monitor sběrnice pak běží pořád.
+- **Otisk běhu desek:** `node scripts/run-bench.mjs packages/core/bench/fingerprint.bench.ts <out.json> [díl/z]` a `--compare`: 88 běhů desek z `docs/boards` a 197 programů z `prebuilt`, asi půl minuty ve čtyřech procesech. Otisk „před“ se vezme z commitu před změnou; po M41 se nelišil ani jeden. Pouštět po každém milníku F16.
+- **Zkouška s Arduino jádrem** je mimo repozitář. Pasti pro M43: pořadí souborů v archivu jádra (`LC_ALL=C`), jinak `tone` a `Servo` skončí v prázdné obsluze přerušení.
+- **Čeká na rozhodnutí:** Q-056 (zdrojáky jádra pro panel Source), blokuje jen část M43.
+
 ## M40: otočný enkodér a teploměr DS18B20 (2026-12-31, ověřeno na Ubuntu i Windows, Q-054)
 
 - **Stav:** tag `m40`. Tím je F15 hotová celá, vydaná na slovo zadavatele 2026-12-31 jako **1.5.0** (`main`, web i tagy `m38` až `m40` a `v1.5.0` nahrané, kontroly na GitHubu prošly na Ubuntu i Windows). Další fáze rozhodnutá není. Zadavatel ji týž den vyzkoušel ve Windows včetně zvuku bzučáku v aplikaci i na webu, bez závady.

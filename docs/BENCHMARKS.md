@@ -521,3 +521,15 @@ Jeden pohled okna na stav desky (`Board.pinsView`, 26 až 30× za sekundu), jád
 | `buzzer` | 0,031 ms | 0,072 ms |
 
 Čtyřmístný displej stojí stejně jako displej SSD1306. Průběh každé sítě se čte jednou pro všechny segmenty.
+
+## M41: čekání na I2C (2026-12-31)
+
+Kód před M41 a po něm, střídavě na jinak nezatíženém stroji (Node 22, kalibrovaný model, jeden čip a 24C02):
+
+| | před | po |
+|---|---|---|
+| hledání adres jako knihovna `Wire` z Arduina, 60 ms času desky | 13,6 s, 511 433 úseků | 0,80 s, 941 úseků |
+| hledání všech 112 adres (450 ms) | asi 100 s (přepočet) | 4,6 s (0,098×) |
+| `bench:board`, „one chip waiting for the I2C bus“ (`i2c_scan`, 8 ms i s rozběhem V8) | 0,003× | 0,026× |
+
+Ostatní scénáře `bench:board` jsou v rozptylu mezi běhy. Podklad F16 uváděl 3 až 5 minut: odhad vycházel z měření, při kterém běžely čtyři procesy najednou. Deska, kde na jedné sběrnici visí víc čipů s vlastní adresou, se nezrychlila (3 ms času desky asi 57 000 úseků, dřív 62 000).
