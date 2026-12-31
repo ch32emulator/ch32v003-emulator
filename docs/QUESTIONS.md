@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-054: Vyzkoušení enkodéru a teploměru (M40)
-- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje všechno“). Windows vyzkouší na vydané verzi 1.5.0, spolu se zvukem z Q-053
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje všechno“). Ve Windows na vydané verzi 1.5.0 vyzkoušeno týž den bez závady
 - **Kontext:** Počítání západek, zákmity i celý protokol 1-Wire ověřují testy, v prohlížeči prošlo automaticky otáčení šipkami a čtení obou čidel. Skutečný enkodér ani čidlo nikdo neměřil.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup** (*? Lessons* → *Examples*, vždy *Open* a *Run*):
@@ -31,7 +31,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m40`.
 
 ### Q-053: Vyzkoušení sedmisegmentu a bzučáku (M39)
-- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („všechno funguje“). **Zvuk zbývá:** Ubuntu běží v Hyper-V a není v něm slyšet, zadavatel ho vyzkouší ve Windows na vydané verzi 1.5.0; na nález bude opravná verze 1.5.x
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („všechno funguje“). Zvuk ověřen týž den ve Windows na vydané verzi 1.5.0, v aplikaci i na webu (Ubuntu zadavatele běží v Hyper-V bez zvuku)
 - **Kontext:** Číslice a frekvence ověřují testy. V prohlížeči prošlo automaticky, že před kliknutím není žádný zvuk, výška tónu souhlasí s deskou a po *Pause* je ticho. Skutečný zvuk z reproduktoru nikdo neslyšel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup:**
@@ -46,7 +46,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m39`.
 
 ### Q-052: Vyzkoušení pásku WS2812 (M38)
-- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje to perfektně“). Windows a web nikdo nezkoušel, vyzkouší se před vydáním F15
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje to perfektně“). Ve Windows na vydané verzi 1.5.0 vyzkoušeno týž den bez závady
 - **Kontext:** Barvy z obou příkladů ch32fun i z vlastního programu ověřují testy. V prohlížeči prošlo automaticky otevření ukázky, běh a větší obraz ve světlém i tmavém tématu. Skutečný pásek nikdo neměřil.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup:**

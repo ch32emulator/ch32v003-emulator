@@ -2,9 +2,9 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M40: otočný enkodér a teploměr DS18B20 (2026-12-31, na Ubuntu ověřeno, Windows na vydané 1.5.0, Q-054)
+## M40: otočný enkodér a teploměr DS18B20 (2026-12-31, ověřeno na Ubuntu i Windows, Q-054)
 
-- **Stav:** tag `m40`. Tím je F15 hotová celá, vydaná na slovo zadavatele 2026-12-31 jako **1.5.0** (`main`, web i tagy `m38` až `m40` a `v1.5.0` nahrané, kontroly na GitHubu prošly na Ubuntu i Windows). Další fáze rozhodnutá není. Na vydané verzi zadavatel vyzkouší ve Windows nové součástky a hlavně zvuk bzučáku (Q-053); na nálezy bude opravná verze 1.5.x.
+- **Stav:** tag `m40`. Tím je F15 hotová celá, vydaná na slovo zadavatele 2026-12-31 jako **1.5.0** (`main`, web i tagy `m38` až `m40` a `v1.5.0` nahrané, kontroly na GitHubu prošly na Ubuntu i Windows). Další fáze rozhodnutá není. Zadavatel ji týž den vyzkoušel ve Windows včetně zvuku bzučáku v aplikaci i na webu, bez závady.
 - **Kde co je:** `core/src/components/encoder.ts` (A-063) a `onewire.ts` (A-064: sběrnice `OneWireDevice` a čidlo `Ds18b20`; další zařízení 1-Wire přidá jen své příkazy). Testy `encoder.test.ts` a `onewire.test.ts` (master složený z hran generátoru zkouší i příkazy, které program nepoužívá). Ukázky `encoder.json`, `encoder-bounce.json`, `ds18b20.json`.
 - **Vstupy uživatele** jdou dosavadním `setDeviceValue`, deník ani soubor relace se nezměnily. Západky jsou relativní (`cw`, `ccw`), aby se při rychlém klikání žádná neztratila.
 - **Semínko:** součástka ho dostane v `ComponentEnv.seed`, nový účel losování je `bounce` (14).
@@ -12,9 +12,9 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Past, `smoke` na ploše:** pod Waylandem otevírá okna na ploše uživatele i pod `xvfb-run`, a kdo je zavře, zkoušku shodí („Object has been destroyed“, stalo se jednou, zadavatel okno zavřel omylem). Pouštět `env -u WAYLAND_DISPLAY xvfb-run -a node scripts/smoke.mjs`.
 - **Past, knihovna ch32fun:** `static_onewire.h` drží reset 480 µs a makra `ONE_…` z jejího komentáře nejdou použít ve výrazu. Program `ds18b20_read` má vlastní.
 
-## M39: sedmisegment a bzučák (2026-12-31, na Ubuntu ověřeno, zvuk až ve Windows, Q-053)
+## M39: sedmisegment a bzučák (2026-12-31, ověřeno na Ubuntu i Windows včetně zvuku, Q-053)
 
-- **Stav:** místní tag `m39`. Slyšet zvuk zbývá ve Windows (Ubuntu zadavatele běží v Hyper-V bez zvuku). Další je M40 (enkodér, DS18B20).
+- **Stav:** místní tag `m39`. Ubuntu zadavatele běží v Hyper-V bez zvuku, zvuk se proto zkouší ve Windows.
 - **Kde co je:** modely `core/src/components/observers.ts` (součástky bez stavu, které jen čtou průběhy svých sítí, `Observer`), předpoklad A-062, test `observers.test.ts`. Kreslení `lib/segments.ts` a `SegmentDigits.vue`, zvuk `lib/buzzerSound.ts` (test s náhradou Web Audio `buzzer-sound.test.ts`), ukázky `seven-segment.json`, `seven-segment-4.json`, `buzzer.json`.
 - **`Observer`:** `Board.pinsView` mu dá průběhy sítí za posledních 50 ms, každý jednou. Výsledek přidá k vlastnostem součástky pro okno, do stavu desky ani do snímku nic nejde.
 - **Zapojení:** `ERC-010` a `ERC-014` platí i pro displej a bzučák, displej má vždy jeden nález za všechny segmenty.
