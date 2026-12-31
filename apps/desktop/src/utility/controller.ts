@@ -43,6 +43,8 @@ export class BoardController {
   private readonly firmwareNames = new Map<string, string>();
   /** The files of this computer the firmware came from (`saveBoard` refers to them). */
   private readonly firmwareFiles = new Map<string, FirmwareFile>();
+  /** Chips whose file holds another program now, and when it was written (`firmwareWatch.ts`). */
+  private newer: ReadonlyMap<string, number | null> = new Map();
   /** GDB ports per chip once the servers listen (shown by the UI). */
   readonly gdbPorts = new Map<string, number>();
   private lastRunning = false;
@@ -180,6 +182,7 @@ export class BoardController {
       case 'loadBoard':
         throw new Error('loadBoard is handled by the utility process entry');
       case 'openBoard':
+      case 'reloadFirmware':
       case 'addSerialMonitor':
       case 'boardGet':
       case 'boardApply':
@@ -373,8 +376,16 @@ export class BoardController {
     if (name !== undefined) this.firmwareNames.set(chipId, name);
     if (file !== undefined) this.firmwareFiles.set(chipId, { path: file, bytes: bytes.slice() });
     else this.firmwareFiles.delete(chipId);
+    this.newer = new Map([...this.newer].filter(([id]) => id !== chipId));
     this.broadcast(this.chipInfo(chipId));
     this.publish();
+  }
+
+  /** What a look at the files of the programs has found (F16, M43). */
+  setNewerFirmware(newer: ReadonlyMap<string, number | null>): void {
+    const before = this.newer;
+    this.newer = newer;
+    for (const [chipId, t] of newer) if ((before.get(chipId) ?? null) !== t) this.publishChip(chipId);
   }
 
   // -------------------------------------------------------------- state
@@ -534,6 +545,7 @@ export class BoardController {
     const held = this.board.holds().find((h) => h.chipId === chipId);
     const halted = chip.debug.halted;
     const unreadSerial = this.board.unreadSerial(chipId);
+    const newer = this.newer.get(chipId) ?? null;
     return {
       type: 'chipState',
       chipId,
@@ -548,6 +560,7 @@ export class BoardController {
       debuggerAttached: chip.debugmod.debuggerAttached,
       heldBy: held ? held.owner : null,
       ...(unreadSerial !== null ? { unreadSerial } : {}),
+      ...(newer !== null ? { newerFirmware: newer } : {}),
     };
   }
 

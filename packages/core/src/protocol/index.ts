@@ -38,6 +38,8 @@ export type EmuCommand =
   | { readonly type: 'setSpeed'; readonly mode: SpeedMode; readonly factor?: number }
   // --- chip: load a firmware image
   | { readonly type: 'loadElf'; readonly chipId: ChipId; readonly bytes: ArrayBuffer; readonly name?: string; readonly path?: string }
+  /** Load the program of a chip from its file again (`ChipStateEvent.newerFirmware`); a board that runs goes on running. */
+  | { readonly type: 'reloadFirmware'; readonly chipId: ChipId }
   // --- debugging (ZADANI.md §10.2): chip commands carry chipId, board commands do not
   /** Execute one instruction of the chip and hold it. */
   | { readonly type: 'step'; readonly chipId: ChipId }
@@ -270,6 +272,8 @@ export interface ChipStateEvent extends ChipScoped {
   readonly heldBy: 'ui' | 'gdb' | null;
   /** The program sends on a serial line and no serial monitor listens (M42): the pins of its USART. */
   readonly unreadSerial?: { readonly tx: string; readonly rx: string | null };
+  /** The file of the program was written again and holds another program now (F16, M43): when, in ms of the file system. The user may load it. */
+  readonly newerFirmware?: number;
 }
 
 /** Description of a chip and its firmware; sent when the ELF is (re)loaded and on `refresh`. */

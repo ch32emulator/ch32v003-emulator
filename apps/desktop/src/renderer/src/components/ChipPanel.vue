@@ -62,6 +62,9 @@ const table = computed(() => {
   const label = !t.valid ? timingText.invalid : t.custom ? timingText.own : timingText.builtIn;
   return { label, title: timingText.title(t.origin, t.date, t.part, t.tableHash.slice(0, 12)), warn: !t.valid };
 });
+/** The program was built again; "Not now" hides the offer until the next build. */
+const notNow = ref<number | null>(null);
+const newer = computed(() => (st.value?.newerFirmware !== undefined && st.value.newerFirmware !== notNow.value ? st.value.newerFirmware : null));
 const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MHz' : '–'));
 </script>
 
@@ -101,6 +104,11 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
         <span class="grow" />
         <span class="mono muted" data-testid="chip-time" title="Board time of the next instruction of this chip: at a stop of the board all chips stand in the same cut">t {{ st ? (st.timeNs / 1e6).toFixed(4) + ' ms' : '–' }}</span>
         <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
+      </div>
+      <div v-if="newer !== null" class="row newer" data-testid="newer-firmware">
+        <span class="grow-text">{{ chipBarText.newer(view?.info?.firmware ?? '') }}</span>
+        <button type="button" data-testid="reload-firmware" :disabled="!emu.connected" @click="emu.reloadFirmware(chipId)">{{ chipBarText.reload }}</button>
+        <button type="button" class="secondary" data-testid="reload-later" @click="notNow = newer">{{ chipBarText.notNow }}</button>
       </div>
     </div>
     <div class="cols">

@@ -1,6 +1,6 @@
 // Utility process entry: hosts the board and its driver (ZADANI.md §4). Messages from every window
 // arrive over its own MessagePort; board state is broadcast to all of them.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { EmuCommand } from '@ch32v003/core';
 import type { UtilityControl } from '../shared/ipc';
@@ -11,6 +11,7 @@ import { defaultBoard } from './boardData';
 import { BoardHost } from './boardHost';
 import type { BoardWindow } from './boardHost';
 import type { BoardController } from './controller';
+import { FirmwareWatch } from './firmwareWatch';
 import { GdbServers } from './gdbServers';
 import { FileSources } from './sourceFiles';
 import { FallbackSources, LayeredSources } from './layeredSources';
@@ -35,6 +36,7 @@ const gdb = new GdbServers();
 const boardHost = new BoardHost(defaultBoard(), nodeEnv, sources, {
   loadBoardFile,
   saveBoardFile,
+  readFirmware: (file) => new Uint8Array(readFileSync(file)),
   // a new board (a board file, an example, a session): its GDB servers, and every window gets the new state
   onInstall: (c, loaded) => void startGdb(c, loaded.gdbPorts),
   onKept: (kept) => tellMain({ type: 'guard-kept', kept }),
@@ -63,6 +65,19 @@ if (boardPath) {
     void startGdb().then(() => boardHost.broadcast({ type: 'error', message }));
   }
 } else void startGdb();
+
+/** The programs that were built again (F16, M43). */
+const firmwareWatch = new FirmwareWatch({
+  stat: (file) => statSync(file, { throwIfNoEntry: false }) ?? null,
+  read: (file) => new Uint8Array(readFileSync(file)),
+});
+setInterval(() => {
+  try {
+    current().setNewerFirmware(firmwareWatch.look(current().firmware().files));
+  } catch {
+    // (a folder that cannot be read any more: nothing is offered)
+  }
+}, 1000);
 
 setInterval(() => {
   for (const [window, w] of windows) {

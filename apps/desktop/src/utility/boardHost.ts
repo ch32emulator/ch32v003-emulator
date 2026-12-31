@@ -59,6 +59,8 @@ export interface BoardHostOptions {
   readonly saveBoardFile?: (path: string, board: BoardToSave) => string[];
   /** A new board has been installed (the utility process restarts the GDB servers here, a test wraps the board in its fake clock). */
   readonly onInstall?: (controller: BoardController, loaded: LoadedBoard) => void;
+  /** Read the file of a program again (only the application has files). */
+  readonly readFirmware?: (path: string) => Uint8Array;
   /** The board is another one, or its programs, file or speed are: what a new process would need to build it again (M34). */
   readonly onKept?: (kept: KeptBoard) => void;
   /** The window runs in the same thread as the board (the browser mock): it cannot be measured, the user is never asked. */
@@ -302,6 +304,14 @@ export class BoardHost {
         case 'setPart':
           this.install(this.setPart(command.chipId, command.part));
           return;
+        case 'reloadFirmware': {
+          const file = this.controller.firmware().files.get(command.chipId);
+          if (file === undefined || !this.options.readFirmware) throw new Error(`the program of chip "${command.chipId}" has no file to load it from`);
+          const { running } = this.controller.driver.state;
+          this.controller.loadElf(command.chipId, this.options.readFirmware(file.path), baseName(file.path), file.path);
+          if (running) this.controller.run();
+          return;
+        }
         case 'addSerialMonitor': {
           // (the user goes on where they were: the same speed, and a board that ran runs)
           const { mode, factor, running } = this.controller.driver.state;

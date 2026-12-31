@@ -238,6 +238,7 @@ export const useEmuStore = defineStore('emu', () => {
   const setBreakpoint = (chipId: string, addr: number, enabled: boolean): void => send({ type: 'setBreakpoint', chipId, addr, enabled });
   /** `path`: the file on this computer, when the window knows it (`saveBoard` then refers to it). */
   const loadElf = (chipId: string, bytes: ArrayBuffer, name: string, path?: string): void => send({ type: 'loadElf', chipId, bytes, name, ...(path ? { path } : {}) });
+  const reloadFirmware = (chipId: string): void => send({ type: 'reloadFirmware', chipId });
   const clearWarnings = (): void => send({ type: 'clearWarnings' });
   const setButton = (componentId: string, pressed: boolean): void => send({ type: 'setButton', componentId, pressed });
   const setAnalog = (componentId: string, volts: number): void => send({ type: 'setAnalog', componentId, volts });
@@ -309,6 +310,6 @@ export const useEmuStore = defineStore('emu', () => {
     boardGet, boardApply, boardSave, programGeneration,
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, restarts, busy, waitingFor, heldByDebugger, overload, answerOverload,
-    attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, serialInput, addSerialMonitor, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
+    attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, reloadFirmware, consoleInput, serialInput, addSerialMonitor, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });
