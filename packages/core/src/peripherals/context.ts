@@ -57,6 +57,8 @@ export interface ChipContext {
    * the current instruction so that the horizons are computed again (§6.4 pravidlo 2). No effect outside a run of the board.
    */
   endSlice(): void;
+  /** A pin that a cluster of components reads changed: ends the slice when its horizon counted on no such change (docs/CAUSAL.md, own changes). */
+  ownChange(): void;
 }
 
 /** Event kinds in the chip scheduler (numbers are part of snapshots: never renumber). */

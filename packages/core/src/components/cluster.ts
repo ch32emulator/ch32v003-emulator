@@ -17,7 +17,7 @@
 // Horizons (§6.4 pravidlo 2): the earliest change of an output of a cluster is min(its next event, earliest change of an input +
 // reaction time of the watchers of that input), computed with the LBTS values of the chips (`earliestNs`).
 import type { NetDriver } from '../nets/driver';
-import { HistoryDriver } from '../nets/drivers';
+import { HistoryDriver, PinDriver } from '../nets/drivers';
 import type { HistoryState } from '../nets/history';
 import type { Net, NetSet } from '../nets/netset';
 import type { Component } from './component';
@@ -206,6 +206,7 @@ export class Cluster {
           this.watches.push({ net, watchers: [], external });
           for (const d of external) {
             if (!this.external.includes(d)) this.external.push(d);
+            if (d instanceof PinDriver) d.feedsCluster = true;
             this.sources.add(d.source);
           }
         }
@@ -403,9 +404,10 @@ export class Cluster {
 
   /**
    * Lower bound of the time of the next change of any output of the cluster. `chipEarliest(source)` is the earliest possible change of an
-   * output of chip `source` (its key in lockstep, the LBTS value in the causal scheduler); `chips` is the number of chips.
+   * output of chip `source` (its key in lockstep, the LBTS value in the causal scheduler); `chips` is the number of chips. `self`: the chip the
+   * bound is for, when its slice ends at every change of its own pins (`Machine.endsOnOwnChange`): only the changes it has made count.
    */
-  earliestNs(chips: number, chipEarliest: (source: number) => number): number {
+  earliestNs(chips: number, chipEarliest: (source: number) => number, self = -1): number {
     this.advanceMax();
     let e = this.events.length > 0 ? this.events[0]!.t : Infinity;
     for (const watch of this.watches) {
@@ -418,7 +420,7 @@ export class Cluster {
       if (r < 1) r = 1;
       for (const d of watch.external) {
         let b = d.nextChangeAtOrAfter(this.doneNs);
-        const other = d.source < chips ? chipEarliest(d.source) : this.coveredOf(d);
+        const other = d.source === self && d instanceof PinDriver ? Infinity : d.source < chips ? chipEarliest(d.source) : this.coveredOf(d);
         if (other < b) b = other;
         if (b + r < e) e = b + r;
       }

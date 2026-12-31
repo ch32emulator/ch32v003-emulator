@@ -52,6 +52,8 @@ export interface CausalStats {
 export interface Horizons {
   readonly earliest: Float64Array;
   readonly horizon: Float64Array;
+  /** 1: the horizon holds only as long as the chip changes no pin that feeds a cluster it watches; its slice ends at such a change. */
+  readonly ownChange: Uint8Array;
 }
 
 /** Horizons of the whole board (LBTS by Bellman–Ford over the graph of sensitive inputs). */
@@ -61,6 +63,7 @@ export function computeHorizons(chips: readonly Machine[], keys: Float64Array, f
   const horizon = new Float64Array(n).fill(Infinity);
   const sleeping = new Uint8Array(n);
   const own = new Float64Array(n);
+  const ownChange = new Uint8Array(n);
   const inputs = chips.map((c) => c.sensitiveInputs());
   for (let i = 0; i < n; i++) {
     const c = chips[i]!;
@@ -77,10 +80,11 @@ export function computeHorizons(chips: readonly Machine[], keys: Float64Array, f
     let e = Infinity;
     for (const d of net.drivers) {
       if (d.source === except) continue;
-      // a cluster of components with behaviour: its next event, or a reaction to the earliest change of one of its inputs (a self-loop through
-      // the cluster back to `except` included, Q-013)
+      // a cluster of components with behaviour: its next event, or a reaction to the earliest change of one of its inputs (Q-013). The self-loop
+      // through the cluster back to `except` counts only with the changes the chip has made: its slice ends at the next one (M41)
       const c = clusterOf(d);
-      const b = d.source < n ? earliest[d.source]! : c !== null ? c.earliestNs(n, chipE) : d.coveredUntilNs();
+      if (c !== null && c.dependsOn(except)) ownChange[except] = 1;
+      const b = d.source < n ? earliest[d.source]! : c !== null ? c.earliestNs(n, chipE, except) : d.coveredUntilNs();
       if (b < e) e = b;
     }
     return e;
@@ -106,7 +110,7 @@ export function computeHorizons(chips: readonly Machine[], keys: Float64Array, f
     }
     if (!changed) break;
   }
-  return { earliest, horizon };
+  return { earliest, horizon, ownChange };
 }
 
 /**
@@ -204,7 +208,9 @@ export function runCausal(chips: readonly Machine[], cutOrEnd: Cut | number, opt
       const before = chip.cpu.cycles;
       const events = chip.sched.executed;
       opts.beforeRun?.(m, limit);
+      chip.endsOnOwnChange = hz !== null && hz.ownChange[m] === 1;
       const r = chip.runUntilNs(limit, { cutEvents: true });
+      chip.endsOnOwnChange = false;
       onSlice?.(m);
       if (stats) stats.slices++;
       switch (r.reason) {

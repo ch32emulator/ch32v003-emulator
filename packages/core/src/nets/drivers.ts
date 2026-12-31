@@ -12,6 +12,8 @@ export interface ChipProgress {
   keyTimeNs(): number;
   /** Order counter of the chip's next net access. */
   seq(): number;
+  /** The chip changed a pin that a cluster of components reads (`PinDriver.feedsCluster`). */
+  changed?(): void;
 }
 
 /** A driver with a stored history written by its owner. */
@@ -52,6 +54,8 @@ export abstract class HistoryDriver implements NetDriver {
 
 /** A pin of a chip. Valid for a read as far as the chip itself has come. */
 export class PinDriver extends HistoryDriver {
+  /** A cluster of components with behaviour reads this pin (set by the cluster): the chip is told about every change (docs/CAUSAL.md, own changes). */
+  feedsCluster = false;
   constructor(
     name: string,
     source: number,
@@ -61,7 +65,9 @@ export class PinDriver extends HistoryDriver {
   }
   /** Set the driver state at the key of the chip's current access. */
   set(t: number, seq: number, state: number): boolean {
-    return this.history.append(t, this.source, seq, state);
+    const changed = this.history.append(t, this.source, seq, state);
+    if (changed && this.feedsCluster) this.progress.changed?.();
+    return changed;
   }
   get state(): number {
     return this.history.last;

@@ -52,13 +52,27 @@ const scenarios: Scenario[] = [
     build: () => board(['uart_ping_a.elf', 'uart_ping_b.elf'], [{ id: 'AB', pins: ['c0.PD5', 'c1.PD6'] }, { id: 'BA', pins: ['c1.PD5', 'c0.PD6'] }], scheduler),
     emulatedMs: 40,
   },
+  {
+    name: 'one chip waiting for the I2C bus (i2c_scan, EEPROM 24C02)',
+    build: () => {
+      const b = new Board({
+        chips: [{ chipId: 'c0', timing: { model: 'calibrated' as const } }],
+        nets: [{ id: 'SDA', pins: ['c0.PC1', 'ee.sda', 'r1.a'] }, { id: 'SCL', pins: ['c0.PC2', 'ee.scl', 'r2.a'] }],
+        components: [{ id: 'ee', type: 'eeprom-24c02', address: 0x50 }, { id: 'r1', type: 'pullup', ohms: 4700 }, { id: 'r2', type: 'pullup', ohms: 4700 }],
+        ...(scheduler !== undefined ? { scheduler } : {}),
+      } as BoardConfig);
+      b.chips[0]!.loadElf(fw('i2c_scan.elf'));
+      return b;
+    },
+    emulatedMs: 8,
+  },
 ];
 
 console.log(`scheduler: ${scheduler ?? 'default'}`);
 console.log('| scenario | chips | emulated | real | × real time | slices |');
 console.log('|---|---:|---:|---:|---:|---:|');
 for (const s of scenarios) {
-  for (const n of s.name.startsWith('two chips') ? [2] : [1, 2, 10, 20]) {
+  for (const n of s.name.startsWith('two chips') ? [2] : s.name.startsWith('one chip') ? [1] : [1, 2, 10, 20]) {
     const b = s.build(n);
     let slices = 0;
     b.onSlice = () => void slices++;

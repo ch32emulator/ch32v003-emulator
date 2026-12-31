@@ -285,6 +285,8 @@ export class Machine {
   elf: LoadedElf | null = null;
   /** Board-time limit of the running `runUntilNs`, or null. */
   private timeLimitNs: number | null = null;
+  /** Set by the causal scheduler for a slice whose horizon counts on no change of a pin that feeds a cluster the chip itself watches. */
+  endsOnOwnChange = false;
 
   private readonly peripherals: ReadonlyArray<{ key: string; p: Stateful }>;
   private onClock: ReadonlyArray<Pick<Hooks, 'onClockChange'>> = []; // (the RCC sets HCLK before the others exist)
@@ -389,6 +391,12 @@ export class Machine {
         const c = this.cpu.cycles;
         if (c < this.cpu.runLimit) this.cpu.runLimit = c;
         this.cpu.stopAt = -1;
+      },
+      ownChange: () => {
+        if (!this.endsOnOwnChange) return;
+        // (a change of HCLK in the same event would derive the limit again from the time)
+        if (this.timeLimitNs !== null) this.timeLimitNs = Math.min(this.timeLimitNs, this.time.timeOf(this.cpu.cycles));
+        this.ctx.endSlice();
       },
       shortCircuit: (message) => {
         this.warnings.warn('A-016', message, config.chipId, this.cpu.pc);
