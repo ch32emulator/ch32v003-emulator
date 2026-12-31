@@ -6,6 +6,7 @@ export const HELP_PAGES: Readonly<Record<string, string>> = {
   toolbar: '/reference/panels#toolbar',
   board: '/reference/panels#board',
   console: '/reference/panels#console',
+  serial: '/reference/panels#serial',
   source: '/reference/panels#source',
   disasm: '/reference/panels#disasm',
   registers: '/reference/panels#registers',

@@ -99,6 +99,7 @@ const SYMBOLS: Readonly<Record<string, Shape>> = {
   'seven-segment-4': { kind: 'digits', digits: 4, w: 28, h: 18, pins: [...SEGMENT_PINS, ...[1, 2, 3, 4].map((k) => one(`d${k}`, `D${k}`, 'right', 28, 2 + 2 * PITCH * (k - 1)))] },
   encoder: { kind: 'knob', w: 12, h: 8, pins: [one('a', 'A', 'left', 0, 2), one('c', 'C', 'left', 0, 4), one('b', 'B', 'left', 0, 6), one('sw', 'SW', 'right', 12, 4)] },
   ds18b20: { kind: 'box', w: 12, h: 6, pins: [one('dq', 'DQ', 'left', 0, 3), one('vdd', 'VDD', 'top', 6, 0), one('gnd', 'GND', 'bottom', 9, 6)] },
+  'serial-monitor': { kind: 'box', w: 12, h: 8, pins: [one('rx', 'RX', 'left', 0, 2), one('tx', 'TX', 'left', 0, 6)] },
   buzzer: { kind: 'buzzer', w: 6, h: 4, pins: [one('a', '+', 'left', 0, 2), one('k', '−', 'right', 6, 2)] },
   // (the middle is free for the LEDs, `ledRoom` in lib/ledMatrix.ts)
   ws2812: { kind: 'box', w: 24, h: 6, pins: [one('din', 'DIN', 'left', 0, 3), one('dout', 'DOUT', 'right', 24, 3), one('vdd', 'VDD', 'top', 4, 0), one('gnd', 'GND', 'bottom', 6, 6)] },

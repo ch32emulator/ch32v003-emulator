@@ -51,6 +51,26 @@ export const consoleText = {
   skipped: (lines: number, bytes: number): string => (lines > 0 ? `… ${lines} ${lines === 1 ? 'line' : 'lines'} skipped …` : `… ${bytes} characters skipped …`),
 };
 
+/** Texts of the serial monitor (F16, M42). */
+export const serialText = {
+  title: 'Serial monitor',
+  add: 'Add serial monitor',
+  addTitle: (chipId: string): string => `Put a serial monitor on the serial line of ${chipId}, to read what its program sends and to answer it. The board starts again from the time 0 with the same programs.`,
+  /** The program sends and nobody reads. */
+  offer: (chipId: string, tx: string): string => `The program of ${chipId} sends text on its serial line (${tx}), and nothing on the board reads it.`,
+  baud: 'speed',
+  baudTitle: 'The same speed as in the program (Serial.begin), or the text is unreadable',
+  lineEnd: 'line end',
+  lineEndTitle: 'What is sent behind the text',
+  lineEnds: { none: 'nothing', lf: 'new line', cr: 'carriage return', crlf: 'both (CR LF)' },
+  times: 'time',
+  timesTitle: 'Board time at the beginning of every line',
+  placeholder: 'text to the program',
+  listensOnly: 'This monitor only listens: its TX is not wired. When nothing else uses the RX pin of the chip, wire them together in the board editor.',
+  waiting: (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'character waits' : 'characters wait'} to be sent`,
+  wrongSpeed: (baud: number): string => `The program sends at another speed than ${baud} Bd: choose here the speed it uses.`,
+};
+
 const number = (n: number): string => n.toLocaleString('en-US');
 
 /** Texts of the question about a board that is too busy for the window (F13, M33). */

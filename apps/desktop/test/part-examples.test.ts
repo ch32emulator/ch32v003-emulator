@@ -91,6 +91,16 @@ describe('the examples do what they say', { timeout: 60_000 }, () => {
     });
   }
 
+  it('serial-monitor: the program answers, and on and off switch the LED', async () => {
+    const t = await start('serial-monitor');
+    const text = (): string => (t.chips.flushConsole(), t.chips.serial['monitor1'] ?? '');
+    await t.until('ready', () => text() === 'Type on or off.\n');
+    t.emu.serialInput('monitor1', 'on\n');
+    await t.until('on', () => text().endsWith('on\nThe LED is on.\n') && lit(t.part('led1').duty));
+    t.emu.serialInput('monitor1', 'off\n');
+    await t.until('off', () => text().endsWith('off\nThe LED is off.\n') && dark(t.part('led1').duty));
+  });
+
   it('analog: the slider changes the result of the ADC', async () => {
     const t = await start('analog');
     const last = (): number => Number(/adc: (\d+)\s*$/.exec(t.console())?.[1] ?? NaN);

@@ -162,6 +162,20 @@ ch32fun has a library for these LEDs. `ws2812b_dma_spi_led_driver.h` sends by SP
 
 <PartGuide type="ws2812" />
 
+### Serial monitor {#serial-monitor}
+
+Shows the text a chip sends on its serial line, and sends what you type. It is what a USB adapter and a terminal program are on a bench, or the serial monitor of the Arduino IDE. Its [panel](/reference/panels#serial) is under the console of the chip.
+
+- **RX** listens and belongs to the TX pin of the chip (PD5 of the CH32V003), **TX** drives and belongs to its RX pin (PD6). The same names on both sides are the usual mistake; the editor reports it (`ERC-016`).
+- Both are optional. Without TX the monitor only listens, which is right when the program uses PD6 for something else.
+- Any other pins work, too: a serial line made by software, or a wire between two chips that you want to read along.
+
+*Speed* has to be the one of the program, else the text is unreadable, as on a bench. It can be changed in the panel while the program runs. The frame is always 8 data bits, no parity, 1 stop bit.
+
+You do not have to open the editor for it: **Add serial monitor** in the console puts one on the serial line of the chip.
+
+<PartGuide type="serial-monitor" />
+
 ## Signal sources
 
 ### Signal generator {#generator}

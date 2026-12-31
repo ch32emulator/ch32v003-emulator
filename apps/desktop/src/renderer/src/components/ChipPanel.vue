@@ -13,6 +13,7 @@ import DisasmPanel from './DisasmPanel.vue';
 import MemoryPanel from './MemoryPanel.vue';
 import PeripheralPanel from './PeripheralPanel.vue';
 import PinsPanel from './PinsPanel.vue';
+import SerialPanel from './SerialPanel.vue';
 import SourcePanel from './SourcePanel.vue';
 import RegistersPanel from './RegistersPanel.vue';
 
@@ -105,6 +106,7 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
     <div class="cols">
       <div class="col">
         <ConsolePanel :chip-id="chipId" />
+        <SerialPanel v-for="m in chips.monitorsOf(chipId)" :key="m.id" :monitor="m" />
         <SourcePanel :chip-id="chipId" />
         <DisasmPanel :chip-id="chipId" />
       </div>

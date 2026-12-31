@@ -142,6 +142,10 @@ export class BoardController {
       case 'consoleInput':
         b.sendConsoleInput(c.chipId, c.text);
         break;
+      case 'serialInput':
+        b.sendSerial(c.componentId, c.text);
+        this.publishPins();
+        break;
       case 'setBreakpoint':
         if (c.enabled) b.chip(c.chipId).debug.addBreakpoint(c.addr);
         else b.chip(c.chipId).debug.removeBreakpoint(c.addr);
@@ -176,6 +180,7 @@ export class BoardController {
       case 'loadBoard':
         throw new Error('loadBoard is handled by the utility process entry');
       case 'openBoard':
+      case 'addSerialMonitor':
       case 'boardGet':
       case 'boardApply':
       case 'boardSave':
@@ -437,7 +442,8 @@ export class BoardController {
         k += p.length;
       }
       output.set(chipId, { lines: bytes.reduce((n, b) => n + (b === 10 ? 1 : 0), 0), chars: m.size });
-      this.broadcast({ type: 'console', chipId, timeNs: m.timeNs, bytes, parts: m.times });
+      const serial = !this.board.chips.some((c) => c.config.chipId === chipId);
+      this.broadcast({ type: 'console', chipId, ...(serial ? { serial } : {}), timeNs: m.timeNs, bytes, parts: m.times });
     }
     for (const chip of this.board.chips) this.broadcast(this.chipState(chip.config.chipId!));
     this.publishPins();
@@ -527,6 +533,7 @@ export class BoardController {
     const regs = chip.debug.readRegisters();
     const held = this.board.holds().find((h) => h.chipId === chipId);
     const halted = chip.debug.halted;
+    const unreadSerial = this.board.unreadSerial(chipId);
     return {
       type: 'chipState',
       chipId,
@@ -540,6 +547,7 @@ export class BoardController {
       breakpoints: chip.debug.breakpoints(),
       debuggerAttached: chip.debugmod.debuggerAttached,
       heldBy: held ? held.owner : null,
+      ...(unreadSerial !== null ? { unreadSerial } : {}),
     };
   }
 

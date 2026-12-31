@@ -10,6 +10,7 @@ import type { BoardToSave, LoadedBoard } from './boardData';
 import { BoardController } from './controller';
 import type { WindowWatch } from './controller';
 import type { LayeredSources } from './layeredSources';
+import { withSerialMonitor } from './serialMonitor';
 import { CONSOLE_BACKLOG, WindowFeed, merge } from './windowFeed';
 
 /** What a session file knows of its board, as a description to draw it from: the parts and the nets, without a drawing (it has none). */
@@ -178,7 +179,21 @@ export class BoardHost {
     const cur = this.loaded;
     if (cur.spec.chips.length === 0) throw new Error('the part of a chip cannot be changed on a board of a session file');
     if (!cur.spec.chips.some((c) => c.id === chipId)) throw new Error(`no chip "${chipId}"`);
-    const spec = { ...cur.spec, chips: cur.spec.chips.map((c) => (c.id === chipId ? { ...c, part } : c)) };
+    return this.rebuilt({ ...cur.spec, chips: cur.spec.chips.map((c) => (c.id === chipId ? { ...c, part } : c)) });
+  }
+
+  /** A serial monitor on the serial line of a chip (M42, `serialMonitor.ts`). A pin the program uses as an output now is not given a second driver. */
+  private addSerialMonitor(command: Extract<EmuCommand, { type: 'addSerialMonitor' }>): LoadedBoard {
+    const cur = this.loaded;
+    if (cur.spec.chips.length === 0) throw new Error('a part cannot be added to a board of a session file');
+    const pins = this.controller.board.pinsView().chips.find((c) => c.chipId === command.chipId)?.pins ?? [];
+    const driven = pins.filter((p) => p.mode !== 'input' && p.mode !== 'input-pull' && p.mode !== 'analog').map((p) => p.name);
+    return this.rebuilt(withSerialMonitor(cur.spec, command.chipId, { ...(command.tx !== undefined ? { tx: command.tx } : {}), ...(command.rx !== undefined ? { rx: command.rx } : {}), driven }));
+  }
+
+  /** The board built again from another description of it, with what runs on its chips. */
+  private rebuilt(spec: BoardSpec): LoadedBoard {
+    const cur = this.loaded;
     const board = new Board(specToBoardConfig(spec, { reverse: true }));
     // what runs on the chips now (the images of the board of the controller), by the names and files the controller knows
     const now = this.controller.firmware();
@@ -287,6 +302,14 @@ export class BoardHost {
         case 'setPart':
           this.install(this.setPart(command.chipId, command.part));
           return;
+        case 'addSerialMonitor': {
+          // (the user goes on where they were: the same speed, and a board that ran runs)
+          const { mode, factor, running } = this.controller.driver.state;
+          this.install(this.addSerialMonitor(command));
+          this.controller.driver.setSpeed(mode, factor);
+          if (running) this.controller.run();
+          return;
+        }
         case 'saveBoard': {
           const board = this.boardToSave();
           if (command.path === undefined) {

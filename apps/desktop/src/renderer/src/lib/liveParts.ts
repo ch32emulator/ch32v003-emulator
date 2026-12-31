@@ -76,6 +76,8 @@ export function livePart(c: ComponentInfo): LivePart {
     }
     case 'ws2812':
       return { leds: { pixels: String(p['pixels'] ?? ''), count: Number(p['count'] ?? 0), columns: Number(p['columns'] ?? 0), serpentine: p['serpentine'] === true } };
+    case 'serial-monitor':
+      return { lines: [`${String(p['baud'])} Bd`], own: true };
     case 'i2c-master':
     case 'spi-master':
       return { lines: [`${String(p['transactions'])} ×`, ...(p['last'] ? [String(p['last'])] : [])] };

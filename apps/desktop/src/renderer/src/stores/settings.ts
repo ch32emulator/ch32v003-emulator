@@ -7,7 +7,7 @@ import { parseTheme, type Theme } from '../../../shared/theme';
 const LOCAL_KEY = 'ch32v003-emulator-settings';
 
 /** The panels that belong to a chip: they are folded for each chip, not for a window (M35). The others belong to the board. */
-const CHIP_PANELS: ReadonlySet<string> = new Set(['console', 'source', 'disasm', 'registers', 'pins', 'peripherals', 'memory']);
+const CHIP_PANELS: ReadonlySet<string> = new Set(['console', 'serial', 'source', 'disasm', 'registers', 'pins', 'peripherals', 'memory']);
 const FOLDED = 'foldedPanels';
 const FOLDED_OF = `${FOLDED}@`;
 
@@ -21,8 +21,11 @@ export interface PanelView {
   /** Peripherals: the one that is shown, and whether it is read all the time. */
   readonly peripheral?: string;
   readonly live?: boolean;
-  /** Console: all the output. */
+  /** Console, serial monitor (its own name instead of that of the chip): all the output. */
   readonly showAll?: boolean;
+  /** Serial monitor: what ends a line that is sent, and whether every line has its board time. */
+  readonly lineEnd?: 'none' | 'lf' | 'cr' | 'crlf';
+  readonly times?: boolean;
 }
 
 export interface LessonProgress {

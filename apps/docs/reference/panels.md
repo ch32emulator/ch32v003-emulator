@@ -72,6 +72,18 @@ In the application, **detach** opens the panels of the chip in a window of their
 
 What the firmware prints with `printf` through the debug mailbox. The console shows the output of the board time the board stands at: after a step back it hides the output that has not happened yet. The input line sends text to the firmware (it reads it with `handle_debug_input`). Only the last lines are shown while the output is long (*show all* lifts that). `… 950 lines skipped …` stands in the place of output that was too much for the window ([a board that is too busy](#too-busy)).
 
+## Serial monitor {#serial}
+
+There is one for every [serial monitor](/reference/parts#serial-monitor) on the board, under the console of the chip it is wired to. It shows what the program sends with a USART, with `Serial.print` of Arduino for example. The console above is something else: it shows `printf` of ch32fun, which goes through the debug line.
+
+**Add serial monitor** in the console puts one on the board. The board then starts again from the time 0, with the same programs. When a program sends text that nobody reads, the console offers it. If the RX pin of the chip is in use (an LED on PD6), the new monitor only listens.
+
+- **speed** has to be the same as in the program. When the text does not fit it, the panel says so. A single damaged character is shown as `�`.
+- The line at the bottom sends text to the program. The box beside it chooses what ends the line. While the board stands, the text waits.
+- **time** puts the board time in front of every line.
+
+What you send is part of the recording: after a step back, or in a session file, it comes again at the same time.
+
 ## Source {#source}
 
 The source file of the current line, from the DWARF line table of the firmware (build with `-g`). Click in the margin of a line to set a breakpoint on all the instructions of the line; a dot in the margin marks the lines that have code. On a board of several chips one file can be built differently for each chip, and a line that has no code in the chip shown says so.
@@ -133,4 +145,4 @@ Open the example **j4m6-conflict** to see them. They never stop the board; on th
 
 The electrical rule check also looks at voltages and floating inputs: `ERC-005` an input gets more than it takes, `ERC-006` an open-drain output without a pull-up, `ERC-007` an interrupt line or a serial receiver on a net that nothing drives, `ERC-008` a net between chips with different supplies.
 
-Three rules look at what you wired: `ERC-009` a voltage divider (it is not computed), `ERC-010` a button, an encoder, an LED, a display or a buzzer that does nothing (an open terminal, an LED the wrong way round), `ERC-011` a supply pin that is not on its supply. They appear as soon as the board is opened. See [supply, resistors, LEDs and buttons](/reference/board-json#supply-resistors-leds-and-buttons).
+`ERC-016` says that RX and TX of a serial monitor are swapped. Three rules look at what you wired: `ERC-009` a voltage divider (it is not computed), `ERC-010` a button, an encoder, an LED, a display or a buzzer that does nothing (an open terminal, an LED the wrong way round), `ERC-011` a supply pin that is not on its supply. They appear as soon as the board is opened. See [supply, resistors, LEDs and buttons](/reference/board-json#supply-resistors-leds-and-buttons).

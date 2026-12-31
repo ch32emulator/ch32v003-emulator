@@ -230,6 +230,11 @@ export const useEmuStore = defineStore('emu', () => {
   const reset = (cold = false): void => send({ type: 'reset', cold });
   const resetChip = (chipId: string, halt = false): void => send({ type: 'resetChip', chipId, halt });
   const consoleInput = (chipId: string, text: string): void => send({ type: 'consoleInput', chipId, text });
+  /** Text for a serial monitor of the board (M42). */
+  const serialInput = (componentId: string, text: string): void => send({ type: 'serialInput', componentId, text });
+  /** Put a serial monitor on the serial line of a chip: the board starts again from the time 0 with the same programs. */
+  const addSerialMonitor = (chipId: string, line?: { readonly tx: string; readonly rx: string | null }): void =>
+    send({ type: 'addSerialMonitor', chipId, ...(line !== undefined ? { tx: line.tx, ...(line.rx !== null ? { rx: line.rx } : {}) } : {}) });
   const setBreakpoint = (chipId: string, addr: number, enabled: boolean): void => send({ type: 'setBreakpoint', chipId, addr, enabled });
   /** `path`: the file on this computer, when the window knows it (`saveBoard` then refers to it). */
   const loadElf = (chipId: string, bytes: ArrayBuffer, name: string, path?: string): void => send({ type: 'loadElf', chipId, bytes, name, ...(path ? { path } : {}) });
@@ -304,6 +309,6 @@ export const useEmuStore = defineStore('emu', () => {
     boardGet, boardApply, boardSave, programGeneration,
     detached, setDetached, detachChip, readWaveforms, setStopAll, setScheduler,
     connected, pingsSent, pongCount, lastPong, status, board, lastError, notice, boardGeneration, restarts, busy, waitingFor, heldByDebugger, overload, answerOverload,
-    attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
+    attach, send, ping, run, pause, setSpeed, step, stepOver, stepOut, stepBack, reverseContinue, seek, exportSession, importSession, reset, resetChip, consoleInput, serialInput, addSerialMonitor, setBreakpoint, loadElf, clearWarnings, setButton, setAnalog, setTouch, setPart, saveBoard, setDeviceValue, setPin, loadBoard, openBoard, readMemory, readSource, setSourceRoot, sourceRoots, init,
   };
 });

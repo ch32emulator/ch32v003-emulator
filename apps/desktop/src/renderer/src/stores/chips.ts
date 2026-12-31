@@ -45,6 +45,9 @@ export const useChipsStore = defineStore('chips', () => {
   const nets = shallowRef<readonly NetInfo[]>([]);
   /** The description of the board that runs, for its drawing (M36); null until the host has sent it. */
   const spec = shallowRef<BoardSpec | null>(null);
+  /** The text every serial monitor of the board has received, by its name (M42); it goes the same way as the consoles of the chips. */
+  const serial = shallowRef<Readonly<Record<string, string>>>({});
+  const serialIds = new Set<string>();
   const decoders = new Map<string, TextDecoder>();
   const selected = ref<string | null>(null);
 
@@ -100,6 +103,13 @@ export const useChipsStore = defineStore('chips', () => {
     if (!rebuild.has(chipId) && t < displayLimit) pending.set(chipId, (pending.get(chipId) ?? '') + text);
   }
 
+  /** At most `CONSOLE_LIMIT` characters, whole lines. */
+  function keepLines(c: string): string {
+    if (c.length <= CONSOLE_LIMIT) return c;
+    const cut = c.slice(c.length - CONSOLE_LIMIT / 2);
+    return cut.slice(cut.indexOf('\n') + 1);
+  }
+
   /** The text of a chip as of `displayLimit`: the tail (whole lines) of what was output before it. */
   function visibleText(chipId: string): string {
     const log = logs.get(chipId) ?? [];
@@ -119,12 +129,7 @@ export const useChipsStore = defineStore('chips', () => {
     while (from > 0 && n < CONSOLE_LIMIT) n += log[--from]!.text.length;
     let c = '';
     for (let i = from; i < end; i++) c += log[i]!.text;
-    if (c.length > CONSOLE_LIMIT) {
-      c = c.slice(c.length - CONSOLE_LIMIT / 2);
-      const nl = c.indexOf('\n');
-      if (nl >= 0) c = c.slice(nl + 1); // keep whole lines
-    }
-    return c;
+    return keepLines(c);
   }
 
   /** The board stands at `timeNs`; in the past the console shows only the output before it (M15). */
@@ -142,25 +147,51 @@ export const useChipsStore = defineStore('chips', () => {
     flushTimer = null;
     if (pending.size === 0 && rebuild.size === 0) return;
     const next = views.value.slice();
+    const texts = { ...serial.value };
     const touch = new Set<string>([...pending.keys(), ...rebuild]);
     for (const chipId of touch) {
+      if (serialIds.has(chipId)) {
+        texts[chipId] = rebuild.has(chipId) ? visibleText(chipId) : keepLines((texts[chipId] ?? '') + (pending.get(chipId) ?? ''));
+        continue;
+      }
       let i = next.findIndex((v) => v.chipId === chipId);
       if (i < 0) i = next.push(emptyView(chipId)) - 1;
       let c: string;
       if (rebuild.has(chipId)) c = visibleText(chipId);
-      else {
-        c = next[i]!.console + (pending.get(chipId) ?? '');
-        if (c.length > CONSOLE_LIMIT) {
-          c = c.slice(c.length - CONSOLE_LIMIT / 2);
-          const nl = c.indexOf('\n');
-          if (nl >= 0) c = c.slice(nl + 1);
-        }
-      }
+      else c = keepLines(next[i]!.console + (pending.get(chipId) ?? ''));
       if (c !== next[i]!.console) next[i] = { ...next[i]!, console: c };
     }
     pending.clear();
     rebuild.clear();
     views.value = next;
+    serial.value = texts;
+  }
+
+  /**
+   * The end of the text of a serial monitor with the board time (ms) in front of every line, about `chars` characters of it; for the user who wants to see when
+   * a line came (`times` in the panel).
+   */
+  function timedSerial(id: string, chars: number): string {
+    const log = logs.get(id) ?? [];
+    let end = log.length;
+    while (end > 0 && log[end - 1]!.t >= displayLimit) end--;
+    let from = end;
+    for (let n = 0; from > 0 && n < chars; ) n += log[--from]!.text.length;
+    let out = '';
+    // (what is before the first whole line is left out, unless it is the beginning)
+    let atStart = from === 0 || log[from - 1]!.text.endsWith('\n');
+    let skip = !atStart;
+    for (let i = from; i < end; i++) {
+      for (const ch of log[i]!.text) {
+        if (!skip) {
+          if (atStart) out += `${(log[i]!.t / 1e6).toFixed(3).padStart(10)} ms  `;
+          out += ch;
+        }
+        atStart = ch === '\n';
+        if (atStart) skip = false;
+      }
+    }
+    return out;
   }
 
   /** Forget everything of the old board (another board was opened). */
@@ -172,6 +203,8 @@ export const useChipsStore = defineStore('chips', () => {
     rebuild.clear();
     pending.clear();
     decoders.clear();
+    serialIds.clear();
+    serial.value = {};
     displayLimit = Infinity;
     views.value = [];
     warnings.value = [];
@@ -200,6 +233,7 @@ export const useChipsStore = defineStore('chips', () => {
         break;
       }
       case 'console': {
+        if (e.serial === true) serialIds.add(e.chipId);
         if (e.skipped !== undefined) {
           // a line of its own in the place of what the emulator left out (M32); a character cut in two by it is not waited for
           decoders.delete(e.chipId);
@@ -243,7 +277,18 @@ export const useChipsStore = defineStore('chips', () => {
     rebuild.delete(chipId);
     logs.delete(chipId);
     logChars.delete(chipId);
-    update(chipId, (v) => ({ ...v, console: '' }));
+    if (serialIds.has(chipId)) serial.value = { ...serial.value, [chipId]: '' };
+    else update(chipId, (v) => ({ ...v, console: '' }));
+  }
+
+  /** The serial monitors wired to a chip: those of its panel. One that is on no chip belongs to the first chip, so that it can be seen. */
+  function monitorsOf(chipId: string): readonly ComponentInfo[] {
+    return components.value.filter((c) => {
+      if (c.type !== 'serial-monitor') return false;
+      const on = new Set(nets.value.filter((n) => n.members.includes(`${c.id}.rx`) || n.members.includes(`${c.id}.tx`)).flatMap((n) => n.members.map((m) => m.slice(0, m.indexOf('.')))));
+      const wired = chipIds.value.filter((id) => on.has(id));
+      return wired.includes(chipId) || (wired.length === 0 && chipIds.value[0] === chipId);
+    });
   }
 
   /** Wires between chips: nets that join pins of at least two different chips. */
@@ -253,7 +298,7 @@ export const useChipsStore = defineStore('chips', () => {
       .filter((n) => new Set(n.pins.map((p) => p.slice(0, p.indexOf('.')))).size >= 2),
   );
 
-  return { views, warnings, pins, components, nets, spec, wires, selected, chipIds, current, unmeasured, onEvent, clearConsole, flushConsole, setBoardView };
+  return { serial, timedSerial, monitorsOf, views, warnings, pins, components, nets, spec, wires, selected, chipIds, current, unmeasured, onEvent, clearConsole, flushConsole, setBoardView };
 });
 
 /**
