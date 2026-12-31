@@ -375,7 +375,7 @@ export class Board {
     // 3. components: key index N + order (§6.2); their drivers join the nets of their terminals
     specs.forEach((spec, k) => {
       const wired = wiring.components.get(spec.id);
-      const comp = createComponent(spec, { index: this.chips.length + k, batchEnd: () => this.nets.batchEndNs, ...(wired !== undefined ? { wiring: wired } : {}) });
+      const comp = createComponent(spec, { index: this.chips.length + k, batchEnd: () => this.nets.batchEndNs, seed: this.seed, ...(wired !== undefined ? { wiring: wired } : {}) });
       this.components.push(comp);
       // an optional terminal (the cathode of an LED, a supply pin) is there only when it is wired
       const optional = (componentDesc(comp.type)?.terminals ?? []).flatMap((t) => (t.optional === true && memberOfComponent.has(`${comp.id}.${t.name}`) ? [t.name] : []));

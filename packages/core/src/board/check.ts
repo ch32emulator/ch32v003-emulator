@@ -5,6 +5,7 @@
 import { partOf } from '../chips';
 import { componentDesc } from '../components/catalog';
 import { SEGMENTS } from '../components/observers';
+import { oneWireSerial } from '../components/onewire';
 import type { ComponentSpec } from '../components/component';
 import type { BoardSpec } from './boardConfig';
 import { isI2cLine, staticFindings } from './erc';
@@ -73,6 +74,7 @@ export function checkDrawing(spec: BoardSpec): BoardFinding[] {
 
   openTerminals(spec, netOf, warn);
   sameAddresses(spec, netOf, warn);
+  oneWire(spec, netOf, warn);
   bareLeds(spec, warn);
   return out;
 }
@@ -110,6 +112,22 @@ function sameAddresses(spec: BoardSpec, netOf: ReadonlyMap<string, StaticNet>, w
   for (const bus of buses.values()) for (const devices of bus.values()) for (const [address, list] of devices) {
     if (list.length < 2) continue;
     warn('ERC-013', list.flatMap((c) => [`${c.id}.scl`, `${c.id}.sda`]), `${list.map((c) => `"${c.id}"`).join(' and ')} have the same I2C address 0x${address.toString(16).toUpperCase()} on one bus: both answer at once. Give one of them another address`);
+  }
+}
+
+/** ERC-015: a 1-Wire line without a resistor to the supply; ERC-013: two devices with one serial number on it, which a program cannot tell apart. */
+function oneWire(spec: BoardSpec, netOf: ReadonlyMap<string, StaticNet>, warn: Warn): void {
+  const buses = new Map<StaticNet, ComponentSpec[]>();
+  for (const c of spec.components) {
+    if (c.type !== 'ds18b20') continue;
+    const net = netOf.get(`${c.id}.dq`);
+    if (net !== undefined) buses.set(net, [...(buses.get(net) ?? []), c]);
+  }
+  for (const [net, list] of buses) {
+    if (!net.pullUp) warn('ERC-015', list.map((c) => `${c.id}.dq`), `the 1-Wire line "${net.name}" has no pull-up resistor: the devices only pull it low. The pull-up inside the chip is too weak for them on a real board. Put a resistor of about 4.7 kΩ between the line and the supply`);
+    const bySerial = new Map<number, ComponentSpec[]>();
+    for (const c of list) bySerial.set(oneWireSerial(c), [...(bySerial.get(oneWireSerial(c)) ?? []), c]);
+    for (const same of bySerial.values()) if (same.length > 1) warn('ERC-013', same.map((c) => `${c.id}.dq`), `${same.map((c) => `"${c.id}"`).join(' and ')} have the same serial number on one 1-Wire line: both answer at once. Give one of them another number`);
   }
 }
 

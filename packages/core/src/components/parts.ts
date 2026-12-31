@@ -9,7 +9,9 @@ import { TouchPad } from './touchpad';
 import { ClusterDriver } from './cluster';
 import { Eeprom24c02, I2cGenericDevice, I2cMaster, Ssd1306I2c } from './i2cdev';
 import { SpiGenericDevice, SpiMaster, Ssd1306Spi } from './spidev';
+import { RotaryEncoder } from './encoder';
 import { Buzzer, SevenSegment } from './observers';
+import { Ds18b20 } from './onewire';
 import { Ws2812 } from './ws2812';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { StateArchive } from '../snapshot/state';
@@ -339,6 +341,10 @@ function createByType(spec: ComponentSpec, env: ComponentEnv): Component {
       return new SevenSegment(spec.id, spec.type, env, spec);
     case 'buzzer':
       return new Buzzer(spec.id, env, spec);
+    case 'encoder':
+      return new RotaryEncoder(spec.id, env, spec);
+    case 'ds18b20':
+      return new Ds18b20(spec.id, env, spec);
     case 'ws2812':
       return new Ws2812(spec.id, env, spec);
     case 'gate': {

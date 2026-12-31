@@ -11,7 +11,7 @@ export const COMPONENT_GROUPS = [
   { id: 'outputs', name: 'Lights, displays and sound' },
   { id: 'sources', name: 'Signal sources' },
   { id: 'logic', name: 'Logic' },
-  { id: 'devices', name: 'I2C and SPI devices' },
+  { id: 'devices', name: 'Sensors and memories' },
 ] as const;
 
 export type ComponentGroup = (typeof COMPONENT_GROUPS)[number]['id'];
@@ -163,6 +163,21 @@ export const COMPONENT_CATALOG: readonly ComponentDesc[] = [
       { name: 'b', title: 'B', kind: 'passive', optional: true, since: 3 },
     ],
     params: [{ name: 'to', title: 'Other side', kind: 'choice', choices: ['gnd', 'vdd'], unlessWired: 'b', hint: 'Only when terminal B is not wired: what it is joined to.' }, VOLTS],
+  },
+  {
+    type: 'encoder', group: 'inputs', name: 'Rotary encoder', prefix: 'knob', since: 3,
+    description: 'A knob that turns by detents and can be pressed. A and B join the common terminal C in turn; they need pull-ups.',
+    terminals: [
+      { name: 'a', title: 'A', kind: 'passive' },
+      { name: 'c', title: 'C', kind: 'passive' },
+      { name: 'b', title: 'B', kind: 'passive' },
+      { name: 'sw', title: 'SW', kind: 'passive', optional: true, since: 3 },
+    ],
+    params: [
+      { name: 'edges', title: 'Edges for a detent', kind: 'numberChoice', choices: [2, 4], default: 4 },
+      { name: 'stepNs', title: 'Time of a detent', kind: 'number', min: 10_000, max: 1e9, integer: true, unit: 'ns', default: 20_000_000 },
+      { name: 'bounceNs', title: 'Bounce of the contacts', kind: 'number', min: 0, max: 100_000_000, integer: true, unit: 'ns', default: 0, hint: 'Real contacts bounce for up to 5 ms. The seed of the board decides how.' },
+    ],
   },
   {
     type: 'analog', group: 'inputs', name: 'Analog source', prefix: 'pot',
@@ -325,6 +340,16 @@ export const COMPONENT_CATALOG: readonly ComponentDesc[] = [
       HOLD(50),
       STRETCH,
       VOLTS,
+    ],
+  },
+  {
+    type: 'ds18b20', group: 'devices', name: 'Thermometer DS18B20 (1-Wire)', prefix: 'temp', since: 3,
+    description: 'Several of them can be on one data wire, which needs a pull-up of about 4.7 kΩ.',
+    terminals: [{ name: 'dq', title: 'DQ', kind: 'od' }, ...supply],
+    params: [
+      { name: 'temperature', title: 'Temperature', kind: 'number', min: -55, max: 125, unit: '°C', default: 25 },
+      { name: 'resolution', title: 'Resolution (bits)', kind: 'numberChoice', choices: [9, 10, 11, 12], default: 12 },
+      { name: 'serial', title: 'Serial number', kind: 'number', min: 0, max: 2 ** 48 - 1, integer: true, hex: true, hint: 'Without it the number comes from the name of the part.' },
     ],
   },
   {

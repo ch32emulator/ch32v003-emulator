@@ -142,7 +142,8 @@ export function resolveWiring(input: WiringInput): Wiring {
       const rail = rails.get(k);
       if (rail?.kind !== t.name) {
         const where = rail === undefined ? `on the net "${nets[k]!.id}", which has no "${t.name}" symbol` : `on the ${rail.kind === 'gnd' ? 'ground' : 'supply'}`;
-        warn('ERC-011', ref, [ref], `${t.title} of "${c.id}" is ${where}: the emulator treats the component as powered, on a real board it does not work`);
+        const parasite = c.type === 'ds18b20' && t.name === 'vdd' && rail?.kind === 'gnd';
+        warn('ERC-011', ref, [ref], parasite ? `VDD of "${c.id}" is on the ground: power from the data line ("parasite power") is not emulated, the sensor works as if VDD were on the supply` : `${t.title} of "${c.id}" is ${where}: the emulator treats the component as powered, on a real board it does not work`);
       } else if (rail.kind === 'vdd') {
         // the level its outputs drive (ERC-005); an open-drain line has the voltage of its pull-up
         const volts: Record<string, number> = {};
@@ -285,7 +286,16 @@ export function resolveWiring(input: WiringInput): Wiring {
     }
   }
 
-  // 6. displays and buzzers that a supply symbol holds the wrong way round
+  // 6. rotary encoders: the common terminal needs a rail, like one side of a button
+  for (const c of input.components) {
+    if (c.type !== 'encoder') continue;
+    const ref = `${c.id}.c`;
+    const rail = railOf(ref);
+    wiringOf.set(c.id, { common: rail?.kind ?? null, ...(rail?.kind === 'vdd' && rail.volts > 0 ? { volts: { a: rail.volts, b: rail.volts, sw: rail.volts } } : {}) });
+    if (rail === undefined && netOf.has(ref)) warn('ERC-010', c.id, [ref], `the encoder "${c.id}" does nothing: its common terminal C is on neither the ground nor the supply. Wire it to "gnd" or "vdd"`);
+  }
+
+  // 7. displays and buzzers that a supply symbol holds the wrong way round
   for (const c of input.components) {
     const wrong = (terminals: readonly string[], rail: RailKind): string[] => terminals.map((t) => `${c.id}.${t}`).filter((ref) => railOf(ref)?.kind === rail);
     if (c.type === 'seven-segment' || c.type === 'seven-segment-4') {

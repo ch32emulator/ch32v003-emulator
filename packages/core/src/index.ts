@@ -82,6 +82,8 @@ export * from './components/spidev';
 export * from './components/ssd1306';
 export * from './components/ws2812';
 export * from './components/observers';
+export * from './components/encoder';
+export * from './components/onewire';
 export * from './nets/driver';
 export * from './nets/drivers';
 export * from './nets/history';

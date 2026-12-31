@@ -114,6 +114,24 @@ describe('the rules of the drawing', () => {
     expect(found(board([{ ...led, to: 'gnd' }], { A: ['c.PD4', 'led.a'] }))).toEqual([]);
   });
 
+  it('ERC-015 and ERC-013 on a 1-Wire line: no pull-up, one serial number twice; ERC-011: power from the data line', () => {
+    const [t1, t2, pull] = [{ id: 't1', type: 'ds18b20' }, { id: 't2', type: 'ds18b20' }, { id: 'p', type: 'pullup' }];
+    expect(found(board([t1, t2], { DQ: ['c.PD2', 't1.dq', 't2.dq'] }))).toEqual(['ERC-015 t1.dq t2.dq']);
+    expect(found(board([t1, t2, pull], { DQ: ['c.PD2', 't1.dq', 't2.dq', 'p.a'] }))).toEqual([]);
+    expect(found(board([t1, { id: 'r', type: 'resistor', ohms: 4700 }, vdd], { DQ: ['c.PD2', 't1.dq', 'r.a'], V: ['r.b', 'v.p'] }))).toEqual([]);
+    expect(found(board([{ ...t1, serial: 5 }, { ...t2, serial: 5 }, pull], { DQ: ['c.PD2', 't1.dq', 't2.dq', 'p.a'] }))).toEqual(['ERC-013 t1.dq t2.dq']);
+    const parasite = checkDrawing(board([t1, pull, gnd], { DQ: ['c.PD2', 't1.dq', 'p.a'], G: ['t1.vdd', 't1.gnd', 'g.p'] }));
+    expect(parasite.map((f) => [f.id, /parasite power/.test(f.message)])).toEqual([['ERC-011', true]]);
+  });
+
+  it('ERC-010: the common terminal of an encoder needs the ground or the supply', () => {
+    const k = { id: 'k', type: 'encoder' };
+    const ab = { A: ['c.PD3', 'k.a'], B: ['c.PD4', 'k.b'] };
+    expect(found(board([k, gnd], { ...ab, C: ['k.c', 'g.p'] }))).toEqual([]);
+    expect(found(board([k], { ...ab, C: ['k.c', 'c.PD2'] }))).toEqual(['ERC-010 k.c']);
+    expect(found(board([k], ab))).toEqual(['ERC-012 k.c']);
+  });
+
   it('the example boards have none of them', () => {
     const dir = path.join(repo, 'docs/boards');
     for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {

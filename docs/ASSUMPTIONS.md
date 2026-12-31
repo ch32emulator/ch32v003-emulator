@@ -495,3 +495,17 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** zjednodušení, ne neznalost čipu.
 - **Ověření na HW:** bez ověření (dohodnuté pravidlo emulátoru).
 - **Výsledek ověření:** dohodnuté pravidlo emulátoru, hlídá ho `observers.test.ts`.
+
+### A-063: Otočný enkodér (M40)
+- **Popis:** datasheety enkodérů udávají jen nejdelší dobu zákmitů, ne jejich průběh, a rychlost otáčení určuje člověk.
+- **Zvolené chování (F15, R6):** jedna západka jsou 2 nebo 4 hrany rozložené rovnoměrně v době `stepNs` (výchozí 20 ms); doprava se první spíná A. Další západky se řadí za sebe. Zákmity (`bounceNs`, výchozí 0) jsou 2 až 8 změn navíc v zadané době, nejdéle do poloviny času mezi hranami; počet i okamžiky určuje `draw` (účel `bounce`) ze semínka desky. Platí i pro tlačítko.
+- **Zdroj nejistoty:** zjednodušení, skutečné zákmity závisí na kusu a na rychlosti.
+- **Ověření na HW:** bez ověření (dohodnuté pravidlo emulátoru).
+- **Výsledek ověření:** dohodnuté pravidlo emulátoru, hlídá ho `encoder.test.ts`.
+
+### A-064: Teploměr DS18B20 (M40)
+- **Popis:** datasheet udává časy sběrnice 1-Wire jako rozmezí a verze výrobců se liší. Neříká, jaké hodnoty mají TH a TL u nového čidla, ani kdy během převodu se teplota měří.
+- **Zvolené chování (F15, R8 a R9):** čidlo podle datasheetu Dallas z roku 2002. Bit od čipu čte 30 µs po začátku slotu (rozmezí 15 až 60 µs), svou nulu drží 30 µs (platit musí 15 µs), přítomnost hlásí 30 µs po resetu na 120 µs. Reset stačí 480 µs; do 1 ms se jednou ohlásí `W-1WIRE-RESET`, protože čidla od UMW chtějí aspoň 1 ms. Nízká úroveň 240 až 480 µs se ohlásí jako příliš krátký reset. Převod trvá nejdelší dobu z datasheetu a platí teplota na jeho konci, bity pod rozlišením jsou 0. Kopie do EEPROM trvá 10 ms, TH a TL začínají na 75 a 70 °C. Číslo čidla se bez `serial` odvodí ze jména součástky. Napájení z datového vodiče se nenapodobuje (`ERC-011`), čidlo pracuje, jako by bylo napájené.
+- **Zdroj nejistoty:** rozmezí v datasheetu a rozdíly mezi výrobci.
+- **Ověření na HW:** bez ověření (čidlo nikdo neměřil).
+- **Výsledek ověření:** neověřeno na skutečném čidle; datasheety Dallas a UMW, hlídá `onewire.test.ts`.

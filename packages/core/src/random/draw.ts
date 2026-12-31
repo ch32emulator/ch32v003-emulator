@@ -31,6 +31,8 @@ export const Purpose = {
   lsi: 12,
   /** Times of the FLASH operations of a chip (key: the kind). */
   flash: 13,
+  /** Bounces of a contact of a rotary encoder (key: the time it moves, and the ones behind it). */
+  bounce: 14,
 } as const;
 export type PurposeId = (typeof Purpose)[keyof typeof Purpose];
 
