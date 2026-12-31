@@ -36,7 +36,7 @@ pnpm emu sweep --board docs/boards/uart-ring.gen.mjs --param n=2,5,10,20 --profi
 
 | Pravidlo | Splněno, když |
 |---|---|
-| `console:<čip>:<text>[@čas]` | text se objevil v konzoli (debug printf) čipu, nejpozději v čase |
+| `console:<čip>:<text>[@čas]` | text se objevil v konzoli (debug printf) čipu, nejpozději v čase; místo čipu může být sériový monitor (`console:monitor1:text`, M42) |
 | `uart:<čip>:<pin>:<baud>:<text>[@čas]` | text byl vyslán na pinu (dekóduje se **z historie sítě**, 8N1, nezávisle na emulovaném USART) |
 | `var:<čip>.<symbol><op><číslo>[@čas]` | 32bitová proměnná firmwaru (symbol z ELF) splňuje podmínku v čase (výchozí: na konci); `op` je `== != < <= > >=` |
 | `net:<síť>=<0\|1>@<čas>` | úroveň sítě v čase |

@@ -2,6 +2,15 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M42: sériový monitor (2026-12-31, větev `f16-arduino`, čeká na vyzkoušení, Q-057)
+
+- **Kde co je:** `core/src/components/serial.ts` (A-065), společný dekodér `core/src/util/uart.ts` (monitor, logický analyzátor, `uart:` v `emu run`), `utility/serialMonitor.ts` (přidání jedním klikem), `SerialPanel.vue`, `lib/textTail.ts` (společné s konzolí). Program `firmware/serial_echo`, deska `serial-echo.json`.
+- **Přijatý text** jde stejnou cestou jako konzole čipu (`BehaviourHost.output` → `Board.outputs` → událost `console` se `serial: true`), `chipId` je jméno součástky. Zkracování, zahlcení, krok zpět i `console:` v `emu run` proto platí bez další práce.
+- **Text uživatele** jde dosavadním vstupem `deviceValue` (`send`: až 3 bajty v čísle), deník ani soubor relace se nemění. Zadání čekalo vyšší verzi, není potřeba.
+- **Nabídka monitoru:** `Board.unreadSerial` (USART vysílá a nikdo neposlouchá) v události `chipState`. Funguje jen pro hardwarový USART1, `SoftwareSerial` se nepozná.
+- **Opravená starší chyba:** `nets.batchEndNs` zůstávalo po návratu na kontrolní bod v budoucnosti a vstup přesně v čase bodu přišel při přehrání o pár ns později. Projevilo se to až u součástky, která poslouchá i vysílá.
+- **Volitelný sledovaný vývod** součástky, který není zapojený, `Cluster` přeskočí (dřív chyba).
+
 ## M41: I2C po neobsazené adrese a rychlost čekání (2026-12-31, větev `f16-arduino`)
 
 - **Fáze F16** (programy z Arduino IDE, [../faze/F16-arduino.md](../faze/F16-arduino.md)) schválená 2026-12-31 včetně R1 až R13.

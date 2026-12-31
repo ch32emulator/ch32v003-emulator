@@ -56,7 +56,7 @@ Příjem přes `Serial` zkoušený není.
 | Hledání zdrojů | k přibaleným souborům ch32fun přibudou zdroje ukázkových skic |
 | Skupiny registrů | u `tp` text „not used by ch32fun“ zobecnit |
 | *Lessons → Examples* | nový oddíl *Arduino sketches* (R10) |
-| Soubor relace | vyšší verze; relace uložené v 1.5.0 nová verze neotevře (jako dosud při změně stavu) |
+| Soubor relace | beze změny verze, relace uložené v 1.5.0 se otevřou (upřesněno v M42) |
 | `board.json` | beze změny verze, dosavadní desky se otevřou |
 
 **Jak se pozná, že se nic nerozbilo:**
@@ -92,7 +92,7 @@ Příjem přes `Serial` zkoušený není.
 
 - **Dosavadní desky běží bit po bitu stejně.** Výjimka je jen I2C po NACK v M41, pokud měření ukáže rozdíl. Zrychlení nesmí změnit ani jednu hranu.
 - **Kauzální plánovač = lockstep, snímek → pokračování = obnova → pokračování a krok zpět** platí i s monitorem (§6.4, §7).
-- **Text poslaný do čipu jde přes deník** (§7.1). Je to nový druh vstupu, proto se zvýší verze souboru relace (dnes 19) a starší soubor se odmítne srozumitelnou chybou (§1.2 bod 6).
+- **Text poslaný do čipu jde přes deník** (§7.1). **Upřesněno v M42:** stačí dosavadní druh vstupu `deviceValue`, verze souboru relace zůstává 19 a relace z 1.5.0 jdou dál otevřít.
 - **`board.json` zůstává ve verzi 3**, přibývá jen typ součástky.
 - Funguje to **v aplikaci, v editoru, na webu i v `emu run`**. Texty anglicky na jednom místě (§1.2 bod 5).
 - Zjednodušené nebo nezměřené chování má záznam v `docs/ASSUMPTIONS.md` a `assumptions.ts` (volná čísla od A-065).
@@ -141,7 +141,7 @@ Tag `m41`.
 - krok zpět, obnova snímku uprostřed bajtu a přehrání relace dají stejný výsledek jako běh vpřed (test),
 - lekce 1 s připojeným příjmem bliká dál a tlačítko na ní nezpůsobí zkrat na PD6 (test),
 - souvislý výpis při 115200 Bd nevyvolá otázku kvůli zahlcení, čísla do `docs/BENCHMARKS.md`,
-- projde celá sada `core` (mění se deník a soubor relace),
+- projde celá sada `core` (mění se shluky součástek a návrat na kontrolní bod),
 - zadavatel vyzkoušel v aplikaci i na webu.
 
 Tag `m42`.

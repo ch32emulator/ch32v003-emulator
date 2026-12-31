@@ -15,6 +15,23 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-057: Vyzkoušení sériového monitoru (M42)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Příjem, vysílání, krok zpět, přehrání a přidání jedním klikem ověřují testy; v prohlížeči prošla ukázka, psaní, špatná rychlost i lekce 1. Skutečnou aplikaci zatím nikdo nezkoušel.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f16-arduino`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
+- **Postup:**
+  1. **Ukázka:** *? Lessons* → *Examples* → *Serial monitor* → *Open*, *Run*. Pod konzolí je panel *Serial monitor* s textem `Type on or off.`
+  2. **Odpověď:** napsat `on` a Enter. Text se vrátí, program odpoví `The LED is on.` a LED ve schématu svítí. `off` ji zhasne.
+  3. **Rychlost:** přepnout 115200 na 9600 a něco poslat. Text je nečitelný a panel upozorní, že program vysílá jinou rychlostí. Vrátit 115200, další text je zase v pořádku.
+  4. **Čas:** zaškrtnout *time*, před každým řádkem je čas desky.
+  5. **Krok zpět:** *Pause*, posuvníkem času o kus zpět: novější text zmizí. *Run*: stejný text se objeví znovu.
+  6. **Přidání jedním klikem:** *Lessons* → lekce 1, *Run*, v konzoli *Add serial monitor*. LED bliká dál a monitor napíše, že jen poslouchá (PD6 používá LED).
+  7. **Vlastní program** se `Serial` nebo USARTem, pokud nějaký máš: *Open ELF…*, *Run*. Konzole sama nabídne monitor.
+  8. **Editor:** *Edit board…* u ukázky, prohodit dráty RX a TX. Dole se objeví `ERC-016`.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m42` a M43. Web a Windows stačí před vydáním.
+- **Blokuje:** tag `m42`.
+
 ### Q-056: Zdrojáky Arduino jádra pro panel Source (M43)
 - **Stav:** zodpovězená 2026-12-31: (a), přibalit a **navázat na commit** Arduino jádra na GitHubu (`openwch/arduino_core_ch32`, `885b01d664effd6a40051c9e7cfbf483ff90f683`)
 - **Kontext:** Vlastní skici uživatele nic nepotřebují: jádro má na disku od Arduino IDE a `.elf` na něj odkazuje. **Přibalené ukázky** ale odkazují na cesty z počítače, kde vznikly. Program v Arduinu tráví většinu času v `delay()` (soubory `wiring_time.c`, `clock.c`), takže *Pause* by skoro vždy skončila v souboru, který panel nenajde. U ch32fun se to řeší kopií v `firmware/vendor/ch32fun`. R6 říká, že se jádro nekopíruje.

@@ -533,3 +533,15 @@ Kód před M41 a po něm, střídavě na jinak nezatíženém stroji (Node 22, k
 | `bench:board`, „one chip waiting for the I2C bus“ (`i2c_scan`, 8 ms i s rozběhem V8) | 0,003× | 0,026× |
 
 Ostatní scénáře `bench:board` jsou v rozptylu mezi běhy. Podklad F16 uváděl 3 až 5 minut: odhad vycházel z měření, při kterém běžely čtyři procesy najednou. Deska, kde na jedné sběrnici visí víc čipů s vlastní adresou, se nezrychlila (3 ms času desky asi 57 000 úseků, dřív 62 000).
+
+## M42: sériový monitor (2026-12-31)
+
+Program `serial_echo` (čeká ve smyčce na znak), 1 s času desky, kalibrovaný model, Node 22, tři běhy:
+
+| | doba běhu |
+|---|---|
+| bez monitoru | 0,97 až 1,09 s |
+| s monitorem, nic se neposílá | 0,97 až 1,06 s |
+| 115 200 Bd bez přestávky oběma směry (11 500 znaků tam i zpět) | 5,9 až 6,3 s |
+
+Nečinný monitor nic nestojí. Souvislý provoz je pomalý hlavně kvůli úsekům plánovače: každá hrana na lince ukončí úsek (CAUSAL.md, vlastní změny čipu).

@@ -4,8 +4,16 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+**A serial monitor: read what a program sends on its serial line, and answer it.**
+
+### New
+
+- A serial monitor as a part of the board, with a panel under the console: the text the chip sends, a line to type, the speed, the board time of every line. **Add serial monitor** in the console puts one on the serial line of the chip, and the console offers it when a program sends something nobody reads. It works with ch32fun, with `Serial` of Arduino, and between two chips. See [Serial monitor](https://ch32emulator.github.io/ch32v003-emulator/reference/panels#serial).
+- `emu run` can check what the monitor received: `--expect console:monitor1:text`.
+
 ### Fixed
 
+- An input of the user that came at the very time of a checkpoint could reach a part of the board some nanoseconds later when the recording was played again.
 - A program that leaves the acknowledge failure flag (AF) of I2C set after an address nobody answered can go on, as on the chip (measured). The `Wire` library of the Arduino core works that way: a scan of the addresses and a write behind it stopped the program in the emulator.
 
 ### Faster
