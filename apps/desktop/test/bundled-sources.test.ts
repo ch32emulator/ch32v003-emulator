@@ -15,7 +15,8 @@ const nothing: SourceProvider = { read: (p) => ({ text: null, resolved: null, me
 /** Code of the compiler (libgcc): there is no source of it, the Disassembly panel shows it. */
 const toolchain = (p: string): boolean => p.includes('/libgcc/');
 
-const boards = readdirSync(path.join(repoRoot, 'docs/boards')).filter((f) => f.endsWith('.json') && !f.startsWith('ci-'));
+/** (the boards of the Arduino sketches: `arduino-sources.test.ts`, some files of the Arduino core are left out on purpose) */
+const boards = readdirSync(path.join(repoRoot, 'docs/boards')).filter((f) => f.endsWith('.json') && !f.startsWith('ci-') && !f.startsWith('arduino-'));
 
 describe('sources built into the application', () => {
   const firmwareOf = (file: string): string[] => parseBoardJson(readFileSync(path.join(repoRoot, 'docs/boards', file), 'utf8')).chips.flatMap((c) => (c.firmware === undefined ? [] : [path.basename(c.firmware)]));

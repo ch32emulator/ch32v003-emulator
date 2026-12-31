@@ -100,6 +100,18 @@ const canContinue = (id: string): boolean => {
             <div class="muted small">{{ p.wiring }} {{ p.result }}</div>
           </li>
         </ul>
+        <h3 class="group">{{ T.arduino }}</h3>
+        <p class="muted small">{{ T.arduinoIntro }}</p>
+        <ul class="list" data-testid="guide-arduino">
+          <li v-for="a in guide.arduinoExamples" :key="a.board" :data-arduino-example="a.sketch">
+            <div class="row">
+              <strong class="grow">{{ a.name }}</strong>
+              <button type="button" class="secondary" :data-testid="`open-arduino-${a.sketch}`" @click="guide.openExample(a.example)">{{ T.openExample }}</button>
+            </div>
+            <div class="muted small mono">{{ a.uses }}</div>
+            <div class="muted small">{{ a.result }}</div>
+          </li>
+        </ul>
         <h3 class="group">{{ T.wholeBoards }}</h3>
         <ul class="list" data-testid="guide-examples">
           <li v-for="ex in guide.boardExamples" :key="ex.id" :data-example="ex.id">

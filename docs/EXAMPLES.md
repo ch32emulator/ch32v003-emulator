@@ -74,6 +74,7 @@ Stav příkladů z `ch32fun/examples` pro CH32V003 (ZADANI.md §8.7). Stav: `aut
 | `spi_oled` | M13 | auto | `spi.test.ts`: SSD1306 128×64 na SPI (`ssd1306-spi`, jednovodičové vysílání mastera); při každém refreshi je v GDDRAM buffer firmwaru z předchozího refreshe (hra Life), kauzální = lockstep; `docs/boards/spi-oled.json` |
 | `spi_slave` | M13 | auto | `spi.test.ts`: protistrana = skriptovaný master (`spi-master`, protokol z README) i druhý čip (`multi/spi_master_slave`), odpověď `xx yy BE EF`, kauzální = lockstep |
 | `dma_spi` | M13 | auto | `spi.test.ts`: vysílání přes DMA kanál 3, obecné SPI zařízení dostane `00 01 … 07` (registry 0..6 = 1..7) |
+| Arduino skici `firmware/arduino/*` (`arduino_*.elf`) | M43 | auto | `arduino-examples.test.ts` (každá skica na své desce `docs/boards/arduino-*.json`), `arduino-sources.test.ts`; přeložené Arduino CLI s jádrem 1.0.8 |
 | (vlastní) `serial_echo` | M42 | auto | `serial-monitor.test.ts` (9600, 115200 a 230400 Bd, 1000 znaků tam a zpět) a `part-examples.test.ts`: `docs/boards/serial-echo.json` |
 | (vlastní) `i2c_scan` | M41 | auto | `i2c-af.test.ts`: hledání adres jako knihovna `Wire` z Arduina, zápis a čtení 24C02 s nesmazaným `AF`, kauzální = lockstep |
 | (vlastní) `i2c_sensor_read`, `i2c_eeprom`, `multi/i2c_master_slave` | M13 | auto | `i2c.test.ts`; 1 master a 10 slave: `apps/cli` test s `docs/boards/i2c-bus.gen.mjs` |

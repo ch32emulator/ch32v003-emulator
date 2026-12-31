@@ -88,6 +88,9 @@ export default defineConfig({
       thirdPartyLicenses([
         licenseBlock('Inter, the font of the site (OFL-1.1)', path.join(here, 'inter-license.txt')),
         licenseBlock('ch32fun, in the example programs and their firmware (MIT)', path.join(repo, 'firmware/vendor/ch32fun/LICENSE')),
+        licenseBlock('Arduino core for the CH32 1.0.8 (github.com/openwch/arduino_core_ch32), in the example sketches and their firmware: which file has which license', path.join(repo, 'firmware/vendor/arduino_core_ch32/README.md')),
+        licenseBlock('GNU LGPL 2.1, for the files of the Arduino core that name it', path.join(repo, 'firmware/vendor/arduino_core_ch32/LICENSE.LGPL-2.1.txt')),
+        licenseBlock('BSD 3-Clause, for the files of the Arduino core that name it', path.join(repo, 'firmware/vendor/arduino_core_ch32/LICENSE.BSD-3-Clause.txt')),
       ]),
     ],
     resolve: { alias: { '@desktop': desktop } },

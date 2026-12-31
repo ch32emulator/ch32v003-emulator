@@ -1,0 +1,19 @@
+{
+  "formatVersion": 3,
+  "name": "Arduino: SPI, reads the registers of a device",
+  "chips": [
+    {"id":"chip0","part":"CH32V003F4P6","firmware":"../../firmware/prebuilt/arduino_spi_register.elf"}
+  ],
+  "components": [
+    {"id":"monitor1","type":"serial-monitor","baud":115200},
+    {"id":"dev1","type":"spi-device","registers":{"0x00":165},"values":[{"name":"temp","reg":16,"bytes":1,"value":23}]}
+  ],
+  "nets": [
+    {"id":"TXD","pins":["chip0.PD5","monitor1.rx"]},
+    {"id":"RXD","pins":["chip0.PD6","monitor1.tx"]},
+    {"id":"SCK","pins":["chip0.PC5","dev1.sck"]},
+    {"id":"MOSI","pins":["chip0.PC6","dev1.mosi"]},
+    {"id":"MISO","pins":["chip0.PC7","dev1.miso"]},
+    {"id":"CS","pins":["chip0.PC4","dev1.cs"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "formatVersion": 3,
+  "name": "Arduino: tone, a melody on a buzzer",
+  "chips": [
+    {"id":"chip0","part":"CH32V003F4P6","firmware":"../../firmware/prebuilt/arduino_melody.elf"}
+  ],
+  "components": [
+    {"id":"buzzer1","type":"buzzer"},
+    {"id":"gnd1","type":"gnd"}
+  ],
+  "nets": [
+    {"id":"TONE","pins":["chip0.PD4","buzzer1.a"]},
+    {"id":"N1","pins":["buzzer1.k","gnd1.p"]}
+  ]
+}

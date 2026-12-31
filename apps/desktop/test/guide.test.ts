@@ -210,7 +210,7 @@ describe('the guide store', () => {
     await h.guide.openLesson('99-nothing');
     expect(h.guide.lessonId).toBeNull();
     const saved = fsAssets.firmware;
-    h.guide.init({ firmware: () => Promise.reject(new Error('firmware image not found: lesson_blink.elf')), source: fsAssets.source, library: fsAssets.library });
+    h.guide.init({ firmware: () => Promise.reject(new Error('firmware image not found: lesson_blink.elf')), source: fsAssets.source, arduino: async () => [], library: fsAssets.library });
     await h.guide.openLesson('01-blink-and-printf');
     expect(h.guide.message).toMatch(/not found/);
     expect(h.guide.loading).toBe(false);

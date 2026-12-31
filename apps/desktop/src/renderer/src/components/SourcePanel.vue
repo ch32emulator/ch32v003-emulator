@@ -31,6 +31,8 @@ const resolved = ref<string | null>(null);
 const follow = usePanelChoice(props.chipId, 'follow', true);
 /** A window that has just been opened with a file chosen before: the first place of the chip it hears of is not a new stop. */
 let chosen = file.value !== null && !view.value?.info;
+/** A file of the Arduino core of an example that is not in the emulator (firmware/vendor/arduino_core_ch32/README.md). The own sketches of the user have theirs on the disk. */
+const ofArduinoCore = computed(() => file.value?.startsWith('/Arduino15/packages/WCH/hardware/') === true);
 const notice = ref('');
 const mapFrom = ref('');
 const mapTo = ref('');
@@ -84,7 +86,7 @@ watch(
   files,
   (list) => {
     if (!view.value?.info) return; // nothing is known of the firmware yet
-    if (file.value === null || !list.includes(file.value)) file.value = list.find((f) => /\.(c|cpp)$/.test(f) && !/ch32fun\.c$/.test(f)) ?? list[0] ?? null;
+    if (file.value === null || !list.includes(file.value)) file.value = list.find((f) => f.endsWith('.ino')) ?? list.find((f) => /\.(c|cpp)$/.test(f) && !/ch32fun\.c$/.test(f)) ?? list[0] ?? null;
   },
   { immediate: true },
 );
@@ -159,6 +161,10 @@ const open = usePanelOpen('source', props.chipId);
     <div v-if="notice" v-show="open" class="notice" :class="{ warn: noticeWarn }" data-testid="source-notice">{{ notice }}</div>
 
     <div v-if="table === null" v-show="open" class="pad muted">The firmware has no DWARF line information (build with <code>-g</code>).</div>
+    <div v-else-if="text === null && message && ofArduinoCore" v-show="open" class="pad" data-testid="source-missing">
+      <p>{{ T.notShippedCore(base(file ?? '')) }}</p>
+      <p class="muted">{{ T.seeDisasm }}</p>
+    </div>
     <div v-else-if="text === null && message && !canMap" v-show="open" class="pad" data-testid="source-missing">
       <p>{{ T.notInBrowser(base(file ?? '')) }}</p>
       <p class="muted">{{ T.seeDisasm }}</p>

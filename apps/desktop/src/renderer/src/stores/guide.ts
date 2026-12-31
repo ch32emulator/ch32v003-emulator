@@ -6,7 +6,9 @@ import { evaluate, lineAddresses, needsOf, symbolAddress } from '../../../lesson
 import type { ChipFacts, LessonState } from '../../../lessons/conditions';
 import { anchorName, boardFirmware } from '../../../lessons/format';
 import type { Lesson, LessonStep, SolutionAction } from '../../../lessons/format';
+import { sketchOf } from '../../../lessons/assets';
 import type { LessonAssets } from '../../../lessons/assets';
+import { ARDUINO_EXAMPLES } from '../../../lessons/arduinoExamples';
 import { PART_EXAMPLES } from '../../../lessons/partExamples';
 import { allExamples, allLessons } from '../../../lessons/registry';
 import type { Example } from '../../../lessons/registry';
@@ -78,7 +80,14 @@ export const useGuideStore = defineStore('guide', () => {
       return example === undefined ? [] : [{ ...p, name: componentDesc(p.type)!.name, example }];
     }),
   );
-  const boardExamples = computed(() => shownExamples.value.filter((e) => !PART_EXAMPLES.some((p) => p.board === e.id)));
+  /** The examples made from Arduino sketches, a section of their own (F16, R10). */
+  const arduinoExamples = computed(() =>
+    ARDUINO_EXAMPLES.flatMap((a) => {
+      const example = shownExamples.value.find((e) => e.id === a.board);
+      return example === undefined ? [] : [{ ...a, example }];
+    }),
+  );
+  const boardExamples = computed(() => shownExamples.value.filter((e) => ![...PART_EXAMPLES, ...ARDUINO_EXAMPLES].some((p) => p.board === e.id)));
 
   const lesson = computed(() => lessons.value.find((l) => l.id === lessonId.value) ?? null);
   const step = computed<LessonStep | null>(() => (finished.value ? null : (lesson.value?.steps[stepIndex.value] ?? null)));
@@ -330,7 +339,8 @@ export const useGuideStore = defineStore('guide', () => {
     );
     const own = await Promise.all(sourceNames.map(async (name) => ({ name, text: await assets!.source(name) })));
     // the library code (start-up, Delay_Ms, printf) is shown too, on any computer (LessonAssets.library)
-    const sources = [...own, ...(await assets.library())];
+    const sketches = [...new Set(firmware.flatMap((f) => sketchOf(f.name) ?? []))];
+    const sources = [...own, ...(await assets.library()), ...(await Promise.all(sketches.map((s) => assets!.arduino(s)))).flat()];
     return { fw, sources };
   }
 
@@ -423,7 +433,7 @@ export const useGuideStore = defineStore('guide', () => {
 
   return {
     editorPlace,
-    lessons, examples, shownLessons, shownExamples, partExamples, boardExamples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
+    lessons, examples, shownLessons, shownExamples, partExamples, arduinoExamples, boardExamples, visible, view, lessonId, lesson, step, stepIndex, finished, stepDone, highlight, highlightOn, loading, message, autoAdvanceMs,
     init, openLesson, openLessonBoard, openExample, closeLesson, next, back, doIt, showMe, hideHighlight, fastForward, resetProgress, progressOf, anchorName,
   };
 });

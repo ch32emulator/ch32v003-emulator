@@ -29,6 +29,8 @@ export const guideText = {
   openExample: 'Open',
   examplesIntro: 'Boards from the documentation, with their firmware. Opening one replaces the current board.',
   onePart: 'One part at a time',
+  arduino: 'Arduino sketches',
+  arduinoIntro: 'Programs written for the Arduino IDE, built with the CH32 boards of WCH. Everything else in this list uses ch32fun.',
   wholeBoards: 'More boards',
   loading: 'Loading…',
   noLessons: 'No lessons were found.',
@@ -42,6 +44,7 @@ export const sourceText = {
   noCodeHint: 'The same file may be built differently for another chip: select it in the Board panel.',
   movedTo: (line: number, to: number): string => `Line ${line} has no code: the breakpoint is on line ${to}.`,
   notInBrowser: (file: string): string => `The source of ${file} is not part of this page (it comes with the compiler).`,
+  notShippedCore: (file: string): string => `${file} belongs to the Arduino core or to the drivers of WCH. Its license does not let us ship it with the emulator, or it names none. It is on your computer when the Arduino IDE has the CH32 boards.`,
   seeDisasm: 'The Disassembly panel shows its instructions; Step out returns to your code.',
 };
 
@@ -102,7 +105,7 @@ export const registerText = {
   groups: {
     flow: { title: 'Program flow', hint: 'pc: the next instruction; ra: where the current function returns to; sp: top of the stack' },
     saved: { title: 'Saved', hint: 'Keep their value across a call: a function that uses them restores them before it returns. s0 may be the frame pointer.' },
-    fixed: { title: 'Fixed', hint: 'gp: set once at the start, points to the global data; tp: not used by ch32fun; zero: always 0' },
+    fixed: { title: 'Fixed', hint: 'gp: set once at the start, points to the global data; tp: not used; zero: always 0' },
     arguments: { title: 'Arguments, results', hint: 'The arguments of a call, in order; the result comes back in a0 (and a1). A call may change all of them.' },
     temporaries: { title: 'Temporaries', hint: 'Scratch values: a call may change them.' },
   },
@@ -124,6 +127,9 @@ export const barText = {
 
 /** Texts of the bar of a chip. */
 export const chipBarText = {
+  newer: (file: string): string => `${file} was built again. Load the new program?`,
+  reload: 'Load it',
+  notNow: 'Not now',
   openElf: 'Open ELF…',
   openElfTitle: (chipId: string): string => `Load a firmware (.elf) into chip ${chipId}`,
 } as const;

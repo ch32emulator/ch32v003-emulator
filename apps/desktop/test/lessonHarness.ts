@@ -1,7 +1,7 @@
 // Test harness of the guide (M17): a board host with a fake clock behind a port, the Pinia stores of the window attached to it, and the guide
 // store with the files read from the repository. It runs over the SAME protocol as the window (commands to the host, events back), so a lesson is
 // walked through exactly as the user's clicks would, minus the DOM.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPinia, setActivePinia } from 'pinia';
@@ -11,7 +11,7 @@ import { defaultBoard } from '../src/utility/boardData';
 import { BoardHost } from '../src/utility/boardHost';
 import type { BoardHostOptions } from '../src/utility/boardHost';
 import { LayeredSources } from '../src/utility/layeredSources';
-import { LIBRARY_SOURCES } from '../src/lessons/assets';
+import { LIBRARY_SOURCES, arduinoName } from '../src/lessons/assets';
 import type { LessonAssets } from '../src/lessons/assets';
 import type { PortLike } from '../src/renderer/src/emuLink';
 import { useAnalyzerStore } from '../src/renderer/src/stores/analyzer';
@@ -28,6 +28,10 @@ export const repoRoot = path.resolve(here, '../../..');
 export const fsAssets: LessonAssets = {
   firmware: async (name) => new Uint8Array(readFileSync(path.join(repoRoot, 'firmware/prebuilt', name))),
   source: async (name) => readFileSync(path.join(repoRoot, 'firmware', name), 'utf8'),
+  arduino: async (sketch) => {
+    const core = readdirSync(path.join(repoRoot, 'firmware/vendor/arduino_core_ch32'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(c|cpp|h)$/.test(f)).map((f) => `vendor/arduino_core_ch32/${f.split(path.sep).join('/')}`);
+    return [`arduino/${sketch}/${sketch}.ino`, ...core].map((file) => ({ name: arduinoName(file), text: readFileSync(path.join(repoRoot, 'firmware', file), 'utf8') }));
+  },
   library: async () => LIBRARY_SOURCES.map((l) => ({ name: l.name, text: readFileSync(path.join(repoRoot, 'firmware', l.file), 'utf8') })),
 };
 

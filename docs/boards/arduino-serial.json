@@ -1,0 +1,14 @@
+{
+  "formatVersion": 3,
+  "name": "Arduino: Serial, the sketch talks to the serial monitor",
+  "chips": [
+    {"id":"chip0","part":"CH32V003F4P6","firmware":"../../firmware/prebuilt/arduino_serial_echo.elf"}
+  ],
+  "components": [
+    {"id":"monitor1","type":"serial-monitor","baud":115200}
+  ],
+  "nets": [
+    {"id":"TXD","pins":["chip0.PD5","monitor1.rx"]},
+    {"id":"RXD","pins":["chip0.PD6","monitor1.tx"]}
+  ]
+}

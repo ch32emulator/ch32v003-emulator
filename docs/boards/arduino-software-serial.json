@@ -1,0 +1,14 @@
+{
+  "formatVersion": 3,
+  "name": "Arduino: SoftwareSerial, a serial line on PC3 and PC4 at 9600 Bd",
+  "chips": [
+    {"id":"chip0","part":"CH32V003F4P6","firmware":"../../firmware/prebuilt/arduino_software_serial.elf"}
+  ],
+  "components": [
+    {"id":"monitor1","type":"serial-monitor","baud":9600}
+  ],
+  "nets": [
+    {"id":"TXD","pins":["chip0.PC4","monitor1.rx"]},
+    {"id":"RXD","pins":["chip0.PC3","monitor1.tx"]}
+  ]
+}

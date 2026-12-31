@@ -1,0 +1,19 @@
+{
+  "formatVersion": 3,
+  "name": "Arduino: Wire, finds an I2C memory and stores a byte in it",
+  "chips": [
+    {"id":"chip0","part":"CH32V003F4P6","firmware":"../../firmware/prebuilt/arduino_wire_scan.elf"}
+  ],
+  "components": [
+    {"id":"monitor1","type":"serial-monitor","baud":115200},
+    {"id":"eeprom1","type":"eeprom-24c02","address":80},
+    {"id":"pu1","type":"pullup","ohms":4700},
+    {"id":"pu2","type":"pullup","ohms":4700}
+  ],
+  "nets": [
+    {"id":"TXD","pins":["chip0.PD5","monitor1.rx"]},
+    {"id":"RXD","pins":["chip0.PD6","monitor1.tx"]},
+    {"id":"SDA","pins":["chip0.PC1","eeprom1.sda","pu1.a"]},
+    {"id":"SCL","pins":["chip0.PC2","eeprom1.scl","pu2.a"]}
+  ]
+}

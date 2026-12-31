@@ -1,0 +1,22 @@
+{
+  "formatVersion": 3,
+  "name": "Arduino: attachInterrupt, a button on PD2 switches an LED",
+  "chips": [
+    {"id":"chip0","part":"CH32V003F4P6","firmware":"../../firmware/prebuilt/arduino_button_interrupt.elf"}
+  ],
+  "components": [
+    {"id":"monitor1","type":"serial-monitor","baud":115200},
+    {"id":"led1","type":"led","color":"limegreen"},
+    {"id":"r1","type":"resistor","ohms":330},
+    {"id":"gnd1","type":"gnd"},
+    {"id":"sw1","type":"button"}
+  ],
+  "nets": [
+    {"id":"TXD","pins":["chip0.PD5","monitor1.rx"]},
+    {"id":"RXD","pins":["chip0.PD6","monitor1.tx"]},
+    {"id":"PC4","pins":["chip0.PC4","r1.a"]},
+    {"id":"N1","pins":["r1.b","led1.a"]},
+    {"id":"GND","pins":["led1.k","gnd1.p","sw1.b"]},
+    {"id":"BTN","pins":["chip0.PD2","sw1.a"]}
+  ]
+}
