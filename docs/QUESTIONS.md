@@ -15,6 +15,21 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-053: Vyzkoušení sedmisegmentu a bzučáku (M39)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Číslice a frekvence ověřují testy. V prohlížeči prošlo automaticky, že před kliknutím není žádný zvuk, výška tónu souhlasí s deskou a po *Pause* je ticho. Skutečný zvuk z reproduktoru nikdo neslyšel.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
+- **Postup:**
+  1. **Jedna číslice:** *? Lessons* → *Examples* → *Seven-segment digit* → *Open*, *Run*. Číslice počítá, tečka svítí u lichých čísel.
+  2. **Čtyři číslice:** ukázka *Seven-segment display, 4 digits*. Začíná na 123.4 a poslední číslice rychle přibývá.
+  3. **Bzučák:** ukázka *Buzzer*, *Run*. Pod bzučákem se mění frekvence, ale je ticho. Kliknutí na bzučák nebo na *sound* pod ním pustí zvuk: stupnice nahoru a pauza.
+  4. **Ticho:** *Pause* zvuk hned vypne, *Run* ho vrátí. Další kliknutí na bzučák ho vypne úplně. Hlasitost má být příjemná hned napoprvé.
+  5. **Editor:** *Edit board…* u jedné číslice, *Common terminal* přepnout na *anode*. Dole se objeví upozornění `ERC-010`, že displej nikdy nesvítí.
+  6. **Windows:** bzučák a zvuk, stačí na vydané verzi.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m39` a M40.
+- **Blokuje:** tag `m39`.
+
 ### Q-052: Vyzkoušení pásku WS2812 (M38)
 - **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje to perfektně“). Windows a web nikdo nezkoušel, vyzkouší se před vydáním F15
 - **Kontext:** Barvy z obou příkladů ch32fun i z vlastního programu ověřují testy. V prohlížeči prošlo automaticky otevření ukázky, běh a větší obraz ve světlém i tmavém tématu. Skutečný pásek nikdo neměřil.

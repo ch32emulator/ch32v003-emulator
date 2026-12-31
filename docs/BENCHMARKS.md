@@ -507,3 +507,17 @@ Okno aplikace (`window-load leds-off` a `leds`, 191 LED, jeden běh po 8 s):
 
 - **Oprava:** `Board.pinsView` počítal jas (podíl času v 1 za 50 ms) každé součástce, i když ho používá jen LED. U datového vodiče to bylo 21 % času. Teď se počítá jen pro LED.
 - **Pomalý je hlavně program:** jádro v něm nikdy nespí a DMA přenáší tisíce slov za snímek.
+
+## M39: sedmisegment a bzučák (2026-12-31)
+
+Jeden pohled okna na stav desky (`Board.pinsView`, 26 až 30× za sekundu), jádro v Node.js, 400 měření po 300 ms času desky:
+
+| Deska | Medián | 95 % |
+|---|---|---|
+| `spi-oled` (SSD1306) | 0,118 ms | 0,176 ms |
+| `i2c-oled` (SSD1306) | 0,073 ms | 0,132 ms |
+| `seven-segment` | 0,044 ms | 0,121 ms |
+| `seven-segment-4` (přepínání po 1 ms) | 0,107 ms | 0,172 ms |
+| `buzzer` | 0,031 ms | 0,072 ms |
+
+Čtyřmístný displej stojí stejně jako displej SSD1306. Průběh každé sítě se čte jednou pro všechny segmenty.

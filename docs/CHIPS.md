@@ -71,11 +71,11 @@ Hodnota `variant` říká, ve kterém chování je periferie: `v003` = jako CH32
 | `ERC-007` | zapnutá linka EXTI nebo přijímač USART (UE a RE) na pinu, na jehož síti není nic dalšího (součástka ani pin jiného čipu) a který nemá vlastní pull ani ho sám nebudí (výstup, jehož hrany hlídá EXTI, nález nedává); plovoucí vstup čte neurčitou úroveň | dynamické |
 | `ERC-008` | síť spojuje čipy s různým napájením (`vdd`) bez převodníku úrovní (součástka později); i po změně `vdd` z UI | statické i dynamické |
 | `ERC-009` | dělič napětí: na síti je rezistor k napájení i k zemi (A-059) | statické |
-| `ERC-010` | tlačítko nebo LED zapojené tak, že nic nedělají: nezapojený vývod, tlačítko mezi dvěma signály, LED obráceně nebo dvě v sérii (A-060) | statické |
+| `ERC-010` | tlačítko, LED, displej nebo bzučák zapojené tak, že nic nedělají: nezapojený vývod, tlačítko mezi dvěma signály, LED obráceně nebo dvě v sérii (A-060), společný vývod sedmisegmentu na špatném napájení, aktivní bzučák obráceně (A-062) | statické |
 | `ERC-011` | napájecí vývod čipu nebo zařízení není na svém symbolu, nebo `vdd` čipu odporuje zapojení | statické |
 | `ERC-012` | nezapojený vývod součástky, kromě nepovinných a kromě výstupu, který nikdo nečte (LED a tlačítko mají `ERC-010`) | jen kresba |
 | `ERC-013` | dvě zařízení se stejnou adresou na téže sběrnici I2C | jen kresba |
-| `ERC-014` | LED bez rezistoru: na obou stranách je vývod čipu, napájení, výstup nebo tlačítko. LED s `"to": "gnd"` je zkratka i s rezistorem a nález nemá | jen kresba |
+| `ERC-014` | LED nebo segment displeje bez rezistoru (displej má jeden nález za všechny segmenty): na obou stranách je vývod čipu, napájení, výstup nebo tlačítko. LED s `"to": "gnd"` je zkratka i s rezistorem a nález nemá | jen kresba |
 
 **Kontrola kresby (M31):** `checkDrawing` v `board/check.ts` vyhodnotí nad popisem desky všechna statická pravidla a tři pravidla kresby a u každého nálezu řekne vývody. Pravidla `ERC-004`, `ERC-005` a `ERC-008` mají jedinou implementaci (`staticFindings` v `erc.ts`) pro desku i kresbu; shodu hlídá `check.test.ts` na všech deskách z `docs/boards`. Pravidla „jen kresba“ běžící deska ani `apps/cli` nehlásí, aby `--expect noerc` nezačalo padat na zjednodušených deskách. Místo varování běžící desky najde `refsOfWarning`.
 
