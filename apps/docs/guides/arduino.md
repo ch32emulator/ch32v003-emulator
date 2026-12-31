@@ -17,7 +17,7 @@ The boards are made by WCH, the maker of the chip ([openwch/arduino_core_ch32](h
    ```
 
 2. **Tools → Board → Boards Manager…**, search for `CH32` and install **CH32 MCU EVT Boards**. With its compiler it is about 250 MB to download.
-3. **Tools → Board → CH32 MCU EVT Boards → CH32V00x**.
+3. **Tools → Board → CH32 MCU EVT Boards → CH32V00x**, and in **Tools → Board Select** leave *CH32V003F4 EVT*. The next entry in the list, CH32VM00X, is for [other chips](/concepts/experimental-chips).
 
 The pins have the names of the chip: `PC4`, `PD2`, and so on.
 

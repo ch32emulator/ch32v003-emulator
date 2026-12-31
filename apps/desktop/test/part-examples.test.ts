@@ -39,8 +39,8 @@ describe('the list of the parts', () => {
     expect(h.guide.partExamples.map((p) => p.type)).toEqual(types.filter((t) => t !== 'touch-pad'));
     h.settings.setShowUnmeasured(true);
     expect(h.guide.partExamples.map((p) => p.type)).toEqual(types);
-    // every other board is in the second list
-    expect(new Set([...h.guide.partExamples.map((p) => p.example.id), ...h.guide.boardExamples.map((e) => e.id)])).toEqual(new Set(h.guide.shownExamples.map((e) => e.id)));
+    // every other board is in the list of the Arduino sketches or in the last one
+    expect(new Set([...h.guide.partExamples.map((p) => p.example.id), ...h.guide.arduinoExamples.map((a) => a.example.id), ...h.guide.boardExamples.map((e) => e.id)])).toEqual(new Set(h.guide.shownExamples.map((e) => e.id)));
   });
 });
 

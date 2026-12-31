@@ -15,11 +15,11 @@ import { commit, redo, startHistory, undo } from '../src/editor/history';
 import { newBoard, openBoard } from '../src/editor/layout';
 import { repoRoot } from './lessonHarness';
 
-/** Boards under a folder: the board files, and the board inside a lesson. */
+/** Boards under a folder: the board files, and the board inside a lesson. (`build` is what a project of `examples/vscode` made, no source.) */
 function boardsIn(dir: string): Array<{ readonly file: string; readonly board: unknown }> {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const file = path.join(dir, e.name);
-    if (e.isDirectory()) return e.name === 'node_modules' || e.name.startsWith('.') ? [] : boardsIn(file);
+    if (e.isDirectory()) return e.name === 'node_modules' || e.name === 'build' || e.name.startsWith('.') ? [] : boardsIn(file);
     if (!e.name.endsWith('.json')) return [];
     const data = JSON.parse(readFileSync(file, 'utf8')) as { chips?: unknown; board?: unknown };
     return Array.isArray(data.chips) ? [{ file, board: data }] : typeof data.board === 'object' ? [{ file, board: data.board }] : [];
