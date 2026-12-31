@@ -25,12 +25,14 @@ export interface PinShape extends Point {
   readonly twin?: true;
 }
 
-export type SymbolKind = 'chip' | 'box' | 'gnd' | 'vdd' | 'resistor' | 'button' | 'led' | 'pull' | 'source';
+export type SymbolKind = 'chip' | 'box' | 'gnd' | 'vdd' | 'resistor' | 'button' | 'led' | 'pull' | 'source' | 'digits' | 'buzzer';
 export interface Shape {
   readonly kind: SymbolKind;
   readonly w: number;
   readonly h: number;
   readonly pins: readonly PinShape[];
+  /** Of a seven-segment display (`digits`). */
+  readonly digits?: number;
   /** Pads under the body (number 0 of a QFN): nothing to wire, their supply has a pin too. */
   readonly pads?: readonly string[];
 }
@@ -79,6 +81,8 @@ export function chipShape(part: PartDesc): Shape {
 
 const one = (name: string, label: string, side: Side, x: number, y: number): PinShape => ({ names: [name], label, side, x, y });
 
+const SEGMENT_PINS: readonly PinShape[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'].map((name, k) => one(name, name.toUpperCase(), 'left', 0, 2 + PITCH * k));
+
 /** Symbols of schematics by the type of the component; every other component is a box with its terminals (nothing has to be added for it). */
 const SYMBOLS: Readonly<Record<string, Shape>> = {
   gnd: { kind: 'gnd', w: 2, h: 2, pins: [one('p', 'GND', 'top', 1, 0)] },
@@ -88,6 +92,9 @@ const SYMBOLS: Readonly<Record<string, Shape>> = {
   led: { kind: 'led', w: 4, h: 2, pins: [one('a', 'A', 'left', 0, 1), one('k', 'K', 'right', 4, 1)] },
   pullup: { kind: 'pull', w: 2, h: 6, pins: [one('a', 'A', 'bottom', 1, 6)] },
   pulldown: { kind: 'pull', w: 2, h: 6, pins: [one('a', 'A', 'top', 1, 0)] },
+  'seven-segment': { kind: 'digits', digits: 1, w: 16, h: 18, pins: [...SEGMENT_PINS, one('com', 'COM', 'right', 16, 8)] },
+  'seven-segment-4': { kind: 'digits', digits: 4, w: 28, h: 18, pins: [...SEGMENT_PINS, ...[1, 2, 3, 4].map((k) => one(`d${k}`, `D${k}`, 'right', 28, 2 + 2 * PITCH * (k - 1)))] },
+  buzzer: { kind: 'buzzer', w: 6, h: 4, pins: [one('a', '+', 'left', 0, 2), one('k', '−', 'right', 6, 2)] },
   // (the middle is free for the LEDs, `ledRoom` in lib/ledMatrix.ts)
   ws2812: { kind: 'box', w: 24, h: 6, pins: [one('din', 'DIN', 'left', 0, 3), one('dout', 'DOUT', 'right', 24, 3), one('vdd', 'VDD', 'top', 4, 0), one('gnd', 'GND', 'bottom', 6, 6)] },
 };

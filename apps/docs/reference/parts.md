@@ -87,7 +87,7 @@ A capacitive pad for the touch key unit, which the CH32V003 does not have. It wo
 
 <PartGuide type="touch-pad" />
 
-## Lights and displays
+## Lights, displays and sound
 
 ### LED {#led}
 
@@ -96,6 +96,32 @@ Lights while its anode is high **and** its cathode is low, so there are two ways
 Its brightness is the part of the last 50 ms it was lit, so PWM dims it. A pulse of a few microseconds is too short to be seen: use the logic analyzer for it.
 
 <PartGuide type="led" />
+
+### Seven-segment digit {#seven-segment}
+
+One digit with a decimal point. Each of its segments is an LED between its own pin and the common one. With a **common cathode** the common pin is on the ground and a segment lights when its pin is high; with a **common anode** it is on the supply and a low pin lights the segment. The setting *Common terminal* has to match the part you have.
+
+Every segment needs a resistor of its own. One resistor at the common pin also limits the current, but then a 1 is brighter than an 8 on a real board; the emulator computes no currents and shows no difference. The point (DP) may stay unwired.
+
+<PartGuide type="seven-segment" />
+
+### Seven-segment display, 4 digits {#seven-segment-4}
+
+Four digits that share the pins of their segments, so that twelve pins are enough. The program lights one digit after another, a few milliseconds each, and the eye sees all of them. The emulator does the same: it shows how much of the last 50 ms every segment was lit. If the program changes the segments before it turns the last digit off, the numbers shine through into their neighbours, here as on a real display.
+
+On a real board the common pin of a digit carries the current of all its segments, which is more than a pin of the chip takes: put a transistor there. A transistor turns the signal round, so the program then needs the opposite level. In the emulator the part [Buffer or inverter](#gate) does the same.
+
+<PartGuide type="seven-segment-4" />
+
+### Buzzer {#buzzer}
+
+A **passive** buzzer plays the frequency it gets from the program, usually from a timer. An **active** one has a tone of its own and sounds as long as it has a voltage; set its tone to what its datasheet says.
+
+The frequency is written under the part. Click the buzzer, or *sound* under it, to hear it; it is silent until you do. The pitch is right even when the emulator runs slower than the real chip, the tones only last longer. The sound stops with the board. A steady voltage on a passive buzzer is silence.
+
+A small piezo buzzer can be on a pin directly. A magnetic one takes more current than a pin gives and needs a transistor and a diode, which the emulator does not check.
+
+<PartGuide type="buzzer" />
 
 ### OLED display SSD1306, I2C {#ssd1306-i2c}
 

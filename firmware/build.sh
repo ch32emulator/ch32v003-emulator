@@ -68,6 +68,17 @@ build_multi_mcu() {
   make -C "$dir" clean >/dev/null 2>&1 || true
 }
 
+# seven_segment: one source, a program for one digit and one for four (F15, M39)
+build_segments() { # <name in prebuilt/> <digits>
+  local dir="$HERE/seven_segment"
+  echo "== seven_segment -> $1"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+  make -C "$dir" -s EXTRA_CFLAGS="-DDIGITS=$2" seven_segment.elf
+  mkdir -p "$HERE/prebuilt"
+  cp "$dir/seven_segment.elf" "$HERE/prebuilt/$1.elf"
+  make -C "$dir" clean >/dev/null 2>&1 || true
+}
+
 build_dwarf4() {
   local dir="$HERE/debug_target"
   echo "== debug_target (DWARF 4)"
@@ -196,7 +207,11 @@ fi
 for own in lesson_blink lesson_button; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
-for own in i2c_sensor_read i2c_eeprom spi_sensor_read touch_key wdg_margin ws2812_strip; do
+if [ "$WHAT" = all ] || [ "$WHAT" = seven_segment ]; then
+  build_segments seven_segment 1
+  build_segments seven_segment_4 4
+fi
+for own in i2c_sensor_read i2c_eeprom spi_sensor_read touch_key wdg_margin ws2812_strip buzzer_tones; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi

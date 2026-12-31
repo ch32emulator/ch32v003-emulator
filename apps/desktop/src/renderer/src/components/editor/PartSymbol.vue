@@ -5,6 +5,8 @@ import type { LayoutRotation } from '@ch32v003/core';
 import { OUTWARD } from '../../../../editor/geometry';
 import type { PinShape, Shape } from '../../../../editor/geometry';
 import { STEP } from '../../lib/editorView';
+import { freeRoom } from '../../lib/segments';
+import SegmentDigits from '../SegmentDigits.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -20,8 +22,11 @@ const props = withDefaults(
     /** On the board that runs: how much the LED is lit (0 to 1), and the button is pressed. */
     lit?: number;
     pressed?: boolean;
+    /** How much the segments of a display are lit (`SevenSegment.observe`), and a buzzer sounds. */
+    segments?: string;
+    sounding?: boolean;
   }>(),
-  { rotate: 0, name: '', lines: () => [], color: undefined, marks: () => ({}), lit: undefined, pressed: false },
+  { rotate: 0, name: '', lines: () => [], color: undefined, marks: () => ({}), lit: undefined, pressed: false, segments: undefined, sounding: false },
 );
 
 const w = computed(() => props.shape.w * STEP);
@@ -32,7 +37,7 @@ const body = computed(() => {
   const { w: a, h: b } = own.value;
   return { 0: '', 90: `matrix(0 1 -1 0 ${b} 0)`, 180: `matrix(-1 0 0 -1 ${a} ${b})`, 270: `matrix(0 -1 1 0 0 ${a})` }[props.rotate];
 });
-const boxed = computed(() => props.shape.kind === 'chip' || props.shape.kind === 'box' || props.shape.kind === 'source');
+const boxed = computed(() => props.shape.kind === 'chip' || props.shape.kind === 'box' || props.shape.kind === 'source' || props.shape.kind === 'digits');
 const upright = computed(() => props.shape.h > props.shape.w);
 
 /** The mark at pin 1: inside the body, on the side away from pin 2. */
@@ -67,11 +72,14 @@ const outside = (p: PinShape, far: number): { x: number; y: number; anchor: 'sta
       <template v-else-if="shape.kind === 'resistor'"><path d="M0 8H9M39 8H48" /><rect x="9" y="3.5" width="30" height="9" /></template>
       <template v-else-if="shape.kind === 'button'"><path d="M0 8H14M34 8H48" /><path d="M12 1.5H36M24 1.5V-4M19 -4H29" :transform="pressed ? 'translate(0 4.5)' : undefined" /><circle cx="16" cy="8" r="2" /><circle cx="32" cy="8" r="2" /></template>
       <template v-else-if="shape.kind === 'led'"><path d="M0 8H10M22 8H32M22 1V15M17 0L21 -5M18.5 -5H21V-2.5M23 0L27 -5M24.5 -5H27V-2.5" /><path class="fill" :style="{ fill: color, fillOpacity: lit === undefined ? 1 : 0.12 + 0.88 * lit }" d="M10 1V15L22 8Z" /></template>
+      <template v-else-if="shape.kind === 'buzzer'"><path d="M0 16H10M38 16H48" /><circle cx="24" cy="16" r="14" /><circle cx="24" cy="16" r="3" /><path d="M13 16H18M15.5 13.5V18.5" /></template>
       <template v-else-if="shape.kind === 'pull'">
         <template v-if="shape.pins[0]!.y > 0"><path d="M8 48V38M8 14V4M3 9L8 3L13 9" /><rect x="3.5" y="14" width="9" height="24" /></template>
         <template v-else><path d="M8 0V8M8 32V40M1 40H15M4 43.5H12M6.5 47H9.5" /><rect x="3.5" y="8" width="9" height="24" /></template>
       </template>
     </g>
+    <path v-if="sounding" class="waves" :transform="`translate(${w / 2} ${h / 2})`" d="M10.3 -14.7A18 18 0 0 1 16.3 -7.6M12.6 -18A22 22 0 0 1 19.9 -9.3" />
+    <SegmentDigits v-if="shape.digits !== undefined" :digits="shape.digits" :lit="segments" :color="color" v-bind="freeRoom(shape, STEP)" />
     <template v-if="boxed">
       <text v-for="p in shape.pins" :key="p.number ?? p.names[0]" class="pin-label" :x="label(p).x" :y="label(p).y" :text-anchor="label(p).anchor" :transform="label(p).turn" dominant-baseline="central">{{ p.label }}</text>
       <template v-if="shape.kind === 'chip'">
@@ -91,7 +99,8 @@ text { font-family: var(--mono); font-size: 9px; fill: var(--fg); user-select: n
 .body.chip { fill: var(--bg); }
 .first { fill: none; stroke: var(--fg); }
 .lines { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-linejoin: round; }
-.lines rect { fill: var(--card); }
+.lines rect, .lines circle { fill: var(--card); }
+.waves { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 .name { font-weight: 600; font-size: 10px; }
 .value, .number, .mark { fill: var(--muted); font-size: 8px; }
 </style>

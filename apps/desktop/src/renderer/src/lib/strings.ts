@@ -171,6 +171,8 @@ export const liveText = {
   open: (id: string): string => `Set ${id}`,
   screen: (id: string): string => `Show the picture of ${id}`,
   leds: (id: string): string => `Show the LEDs of ${id}`,
+  sound: 'sound',
+  soundTitle: (id: string): string => `Let me hear ${id}`,
   ledsPicture: (count: number): string => `Colours of the ${count} LEDs`,
   led: 'LED',
   chip: (id: string): string => `Show the panels of chip ${id}`,

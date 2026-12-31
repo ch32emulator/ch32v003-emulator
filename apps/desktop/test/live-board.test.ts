@@ -3,12 +3,14 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseBoardJson } from '@ch32v003/core';
+import { componentDesc, parseBoardJson } from '@ch32v003/core';
 import type { ComponentInfo, EmuEvent, PinInfo } from '@ch32v003/core';
+import { componentShape, turned } from '../src/editor/geometry';
 import { openBoard } from '../src/editor/layout';
 import { drawnParts } from '../src/renderer/src/lib/editorView';
 import { largeLeds, ledHex, ledLook, ledRoom, placeLeds } from '../src/renderer/src/lib/ledMatrix';
 import { isOperable, livePart, pixelPath } from '../src/renderer/src/lib/liveParts';
+import { SEGMENT_PATHS, freeRoom, segmentLooks } from '../src/renderer/src/lib/segments';
 import { wireLevels } from '../src/renderer/src/lib/netLevels';
 import { createHarness, repoRoot } from './lessonHarness';
 
@@ -95,9 +97,9 @@ describe('a part of the board that runs', () => {
     expect(livePart(info('analog', { volts: 1.234, min: 0, max: 3.3 })).lines).toEqual(['1.23 V']);
     expect(livePart(info('i2c-master', { transactions: 3, last: 'ACK 01' })).lines).toEqual(['3 ×', 'ACK 01']);
     const operable = (type: string, props: ComponentInfo['props'] = {}): boolean => isOperable(livePart(info(type, props)));
-    expect(['button', 'touch-pad', 'analog', 'ssd1306-i2c', 'ssd1306-spi', 'ws2812'].every((t) => operable(t))).toBe(true);
+    expect(['button', 'touch-pad', 'analog', 'ssd1306-i2c', 'ssd1306-spi', 'ws2812', 'buzzer'].every((t) => operable(t))).toBe(true);
     expect(operable('i2c-device', { 'value:temp': 1 })).toBe(true);
-    expect(['led', 'resistor', 'pullup', 'gnd', 'vdd', 'gate', 'generator', 'i2c-master', 'i2c-device', 'eeprom-24c02'].some((t) => operable(t))).toBe(false);
+    expect(['led', 'resistor', 'pullup', 'gnd', 'vdd', 'gate', 'generator', 'i2c-master', 'i2c-device', 'eeprom-24c02', 'seven-segment', 'seven-segment-4'].some((t) => operable(t))).toBe(false);
   });
 
   it('draws the pixels of a display', () => {
@@ -148,6 +150,28 @@ describe('a strip of colour LEDs', () => {
     expect(ledHex('010203', 1)).toBe('000000');
   });
 });
+
+describe('a seven-segment display and a buzzer', () => {
+  it('the segments of every digit, brighter to the eye than the part of the time they are lit', () => {
+    expect(livePart(info39('seven-segment-4', { digits: 4, lit: 'ff' })).segments).toBe('ff');
+    const looks = segmentLooks('ff40000000000000' + '00000000000000ff', 2);
+    expect(looks).toEqual([[1, 0.53, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1]]);
+    expect(segmentLooks('', 1)).toEqual([[0, 0, 0, 0, 0, 0, 0, 0]]); // (not running yet, or a picture)
+    expect(SEGMENT_PATHS).toHaveLength(7);
+  });
+  it('the digits stay clear of the names of the pins, however the display is turned', () => {
+    for (const type of ['seven-segment', 'seven-segment-4']) for (const rotate of [0, 90, 180, 270] as const) {
+      const shape = turned(componentShape(componentDesc(type)!), rotate);
+      const r = freeRoom(shape, 8);
+      expect(r.x >= 0 && r.y >= 0 && r.width > 50 && r.height > 50 && r.x + r.width <= shape.w * 8 && r.y + r.height <= shape.h * 8, `${type} ${rotate}`).toBe(true);
+    }
+  });
+  it('the buzzer says what it plays', () => {
+    expect(livePart(info39('buzzer', { hz: 523.4, loud: 1 }))).toEqual({ lines: ['523 Hz'], own: true, sound: { hz: 523.4, loud: 1 } });
+    expect(livePart(info39('buzzer', { hz: 0, loud: 0 })).lines).toEqual(['silent']);
+  });
+});
+const info39 = (type: string, props: ComponentInfo['props']): ComponentInfo => ({ id: 'x', type, props, net: null, level: 0, duty: 0 });
 
 describe('the level of a wire', () => {
   const pin = (name: string, change: Partial<PinInfo> = {}): PinInfo => ({ name, mode: 'output', level: 0, floating: false, short: false, net: '', lead: '1', shared: [], forced: 'z', ...change });

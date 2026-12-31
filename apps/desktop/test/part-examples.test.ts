@@ -129,6 +129,25 @@ describe('the examples do what they say', { timeout: 60_000 }, () => {
     });
   }
 
+  it('seven-segment digit: it counts', async () => {
+    const t = await start('seven-segment');
+    for (const segments of ['ffffffffffff0000', '00ffff00000000ff', 'ffff00ffff00ff00']) await t.until(segments, () => t.part('digit1').props['lit'] === segments);
+  });
+
+  it('seven-segment display: four digits at once, 123.4 at first', async () => {
+    const t = await start('seven-segment-4');
+    const on = (): string[] => String(t.part('digits1').props['lit']).match(/.{16}/g)!.map((d) => d.match(/../g)!.map((x) => (parseInt(x, 16) > 0x28 ? 1 : 0)).join(''));
+    await t.until('123.4', () => on().join(' ') === '01100000 11011010 11110011 01100110');
+    await t.until('123.5', () => on().join(' ') === '01100000 11011010 11110011 10110110');
+  });
+
+  it('buzzer: the tones of the scale and the pause', async () => {
+    const t = await start('buzzer');
+    const hz = (): number => Number(t.part('buzzer1').props['hz']);
+    for (const f of [523, 587, 659]) await t.until(`${f} Hz`, () => Math.abs(hz() - f) < f / 100);
+    await t.until('the pause', () => hz() === 0);
+  });
+
   it('WS2812: the rainbow walks and the white dot jumps from LED to LED', async () => {
     const t = await start('ws2812');
     const leds = (): string[] => String(t.part('strip1').props['pixels']).match(/.{6}/g) ?? [];

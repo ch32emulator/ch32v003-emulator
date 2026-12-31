@@ -2,6 +2,7 @@
 // type of component is here: a new one that can be operated gets its entry, one without an entry is only drawn. The commands are those of the
 // journal of inputs (§7.1), so a recording has them.
 import type { ComponentInfo } from '@ch32v003/core';
+import { hertz } from './buzzerSound';
 import type { LedMatrix } from './ledMatrix';
 
 /** The commands of the window (`stores/emu.ts`) a part can use. */
@@ -24,6 +25,10 @@ export interface LivePart {
   readonly slider?: { readonly min: number; readonly max: number; readonly value: number; readonly set: (emu: PartCommands, value: number) => void };
   readonly values?: ReadonlyArray<{ readonly name: string; readonly value: number; readonly set: (emu: PartCommands, value: number) => void }>;
   readonly leds?: LedMatrix;
+  /** How much the segments of a display are lit. */
+  readonly segments?: string;
+  /** What a buzzer plays; a click lets the window play it. */
+  readonly sound?: { readonly hz: number; readonly loud: number };
   readonly screen?: { readonly pixels: string; readonly width: number; readonly height: number; readonly on: boolean; readonly contrast: number };
 }
 
@@ -45,6 +50,13 @@ export function livePart(c: ComponentInfo): LivePart {
     case 'ssd1306-i2c':
     case 'ssd1306-spi':
       return { screen: { pixels: String(p['pixels'] ?? ''), width: Number(p['width'] ?? 128), height: Number(p['height'] ?? 64), on: p['on'] === true, contrast: Number(p['contrast'] ?? 127) } };
+    case 'seven-segment':
+    case 'seven-segment-4':
+      return { segments: String(p['lit'] ?? '') };
+    case 'buzzer': {
+      const hz = Number(p['hz'] ?? 0);
+      return { lines: [hertz(hz)], own: true, sound: { hz, loud: Number(p['loud'] ?? 0) } };
+    }
     case 'ws2812':
       return { leds: { pixels: String(p['pixels'] ?? ''), count: Number(p['count'] ?? 0), columns: Number(p['columns'] ?? 0), serpentine: p['serpentine'] === true } };
     case 'i2c-master':
@@ -58,7 +70,7 @@ export function livePart(c: ComponentInfo): LivePart {
 }
 
 /** Can the user do something with it? */
-export const isOperable = (l: LivePart): boolean => l.press !== undefined || opensPanel(l);
+export const isOperable = (l: LivePart): boolean => l.press !== undefined || l.sound !== undefined || opensPanel(l);
 export const opensPanel = (l: LivePart): boolean => l.slider !== undefined || l.values !== undefined || l.screen !== undefined || l.leds !== undefined;
 
 /** The lit pixels of a display as one path, one unit per pixel (rows of hex, 8 pixels per byte, the highest bit on the left). */
