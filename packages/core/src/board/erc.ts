@@ -42,6 +42,7 @@ export const ERC_RULES: readonly ErcRule[] = [
   { id: 'ERC-013', title: 'Two devices on one I2C bus have the same address, or two on one 1-Wire bus the same serial number', ref: 'datasheet DS18B20, 64-BIT LASERED ROM CODE (every device has a unique number); NXP UM10204 (I2C-bus specification), rev. 7, features of the bus: every device is addressed by a unique address' },
   { id: 'ERC-014', title: 'An LED or a segment of a display has no resistor', ref: 'CH32V003 datasheet table 3-1 (an I/O pin gives and takes at most 20 mA); nothing else limits the current of an LED' },
   { id: 'ERC-015', title: 'A 1-Wire line has no pull-up resistor', ref: 'datasheet DS18B20, HARDWARE CONFIGURATION (the bus needs an external pull-up of about 5 kΩ); the pull-up inside the chip has 35 to 55 kΩ (CH32V003 datasheet table 3-16)' },
+  { id: 'ERC-016', title: 'RX and TX of a serial monitor are swapped', ref: 'RM chapter 12 and 7.3.2.1 (USART1_RM, the pins of the USART): a transmitter belongs to a receiver, two transmitters on one wire work against each other' },
 ];
 
 /** Is this the id of a finding of the rule check? */

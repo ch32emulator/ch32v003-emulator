@@ -79,7 +79,7 @@ describe('catalog of the components', () => {
     // the types are the cases of `createByType`: an unknown one is refused there
     expect(() => createComponent({ id: 'x', type: 'warp-core' }, { index: 1, batchEnd: () => 0 })).toThrow(/unknown component type/);
     expect(COMPONENT_CATALOG.map((d) => d.type).sort()).toEqual(
-      ['analog', 'button', 'buzzer', 'ds18b20', 'eeprom-24c02', 'encoder', 'gate', 'generator', 'gnd', 'i2c-device', 'i2c-master', 'led', 'pulldown', 'pullup', 'resistor', 'seven-segment', 'seven-segment-4', 'spi-device', 'spi-master', 'ssd1306-i2c', 'ssd1306-spi', 'touch-pad', 'vdd', 'ws2812'],
+      ['analog', 'button', 'buzzer', 'ds18b20', 'eeprom-24c02', 'encoder', 'gate', 'generator', 'gnd', 'i2c-device', 'i2c-master', 'led', 'pulldown', 'pullup', 'resistor', 'serial-monitor', 'seven-segment', 'seven-segment-4', 'spi-device', 'spi-master', 'ssd1306-i2c', 'ssd1306-spi', 'touch-pad', 'vdd', 'ws2812'],
     );
   });
 

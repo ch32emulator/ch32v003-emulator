@@ -38,7 +38,12 @@ export interface BehaviourHost {
   schedule(atNs: number, kind: number, arg?: number): void;
   /** A warning of the board (deduplicated like the warnings of the chips; with `subject` once for every subject). */
   warn(id: string, message: string, subject?: string): void;
+  /** Text the member received now (a serial monitor): it goes the way of the console of a chip, under the name of the member. */
+  output(bytes: Uint8Array): void;
 }
+
+/** What a member received (`BehaviourHost.output`). */
+export type MemberOutput = (memberId: string, timeNs: number, bytes: Uint8Array) => void;
 
 /** A component with behaviour (I2C / SPI device, scripted master, …). */
 export interface Behaviour extends Component {
@@ -174,6 +179,7 @@ export class Cluster {
     private readonly coveredOf: (d: NetDriver) => number = (d) => d.coveredUntilNs(),
     /** Terminals that are there: those of the component and the optional outputs that are wired. */
     terminalsOf: (member: Behaviour) => readonly string[] = (m) => m.terminals,
+    output: MemberOutput = () => {},
   ) {
     this.members = [...members];
     this.index = [...indices];
@@ -197,7 +203,10 @@ export class Cluster {
     this.members.forEach((m, k) => {
       for (const term of m.watched) {
         const net = this.termNet[k]!.get(term);
-        if (net === undefined) throw new Error(`component "${m.id}": watched terminal "${term}" does not exist`);
+        if (net === undefined) {
+          if (!m.terminals.includes(term)) continue; // an optional one that is not wired: it never changes
+          throw new Error(`component "${m.id}": watched terminal "${term}" does not exist`);
+        }
         let w = this.watchOf.get(net.id);
         if (w === undefined) {
           w = this.watches.length;
@@ -223,6 +232,7 @@ export class Cluster {
       drive: (terminal, state) => self.driveOut(terminal, state),
       schedule: (atNs, kind, arg = 0) => self.post(self.curM, atNs, kind, arg, self.mode === 1 ? self.curT : self.curT + 1),
       warn: (id, message, subject) => this.warn(id, message, subject),
+      output: (bytes) => output(self.members[self.curM]!.id, self.curT, bytes),
     };
   }
 
@@ -476,6 +486,7 @@ export function buildClusters(
   warn: (id: string, message: string, subject?: string) => void,
   coveredOf?: (d: NetDriver) => number,
   terminalsOf: (c: Component) => readonly string[] = (c) => c.terminals,
+  output?: MemberOutput,
 ): Cluster[] {
   const members = components.filter(isBehaviour);
   const parent = members.map((_, k) => k);
@@ -496,5 +507,5 @@ export function buildClusters(
     if (!g) groups.set(r, (g = []));
     g.push(m);
   });
-  return [...groups.values()].map((g) => new Cluster(g, g.map(indexOf), (m, t) => netOf(m, t), nets, warn, coveredOf, terminalsOf));
+  return [...groups.values()].map((g) => new Cluster(g, g.map(indexOf), (m, t) => netOf(m, t), nets, warn, coveredOf, terminalsOf, output));
 }

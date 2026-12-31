@@ -49,7 +49,7 @@ describe('DS18B20 with the library of ch32fun (firmware/ds18b20_read)', () => {
     b.board.setDeviceValue('t2', 'temperature', (30 + 55) * 16);
     b.board.runUntilTime(480 * MS);
     expect(read(b.text('A'))[serial('t2')]).toBe('30.0000');
-  });
+  }, 60_000); // (half a second of the board: about 5 s of a busy computer)
 
   it('nobody on the bus', () => {
     const b = bus([]);

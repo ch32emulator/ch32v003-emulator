@@ -313,6 +313,12 @@ export class Usart extends Peripheral32 implements SensitiveSource {
     const pin = this.pinOf(signal);
     return pin === undefined ? null : this.ctx.ports[pin[0]].inputNet(pin[1]);
   }
+  /** The pins of the line this USART sends on (and the one it would receive on) by the mapping in force; null while it does not send. */
+  get line(): { readonly tx: Pin; readonly rx: Pin | null } | null {
+    const tx = this.pinOf('TX');
+    if (tx === undefined || !this.clk || (this.ctlr1 & (UE | TE)) !== (UE | TE) || (this.ctlr2 & CLKEN) !== 0 || this.ctx.ports[tx[0]].pinMode(tx[1]) !== 'af') return null;
+    return { tx, rx: (this.ctlr3 & HDSEL) !== 0 ? null : (this.pinOf('RX') ?? null) };
+  }
   /** In half duplex the receiver listens on TX; LIN mode takes RX again (PB lin.half-duplex). */
   private rxSignal(): 'TX' | 'RX' {
     return (this.ctlr3 & HDSEL) !== 0 && (this.ctlr2 & LINEN) === 0 ? 'TX' : 'RX';

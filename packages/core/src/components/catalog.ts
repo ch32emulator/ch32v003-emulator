@@ -269,6 +269,15 @@ export const COMPONENT_CATALOG: readonly ComponentDesc[] = [
     ],
   },
   {
+    type: 'serial-monitor', group: 'outputs', name: 'Serial monitor', prefix: 'monitor', since: 3,
+    description: 'Shows the text a chip sends on a serial line and sends what you type, like the serial monitor of the Arduino IDE. RX belongs to the TX pin of the chip, TX to its RX pin.',
+    terminals: [
+      { name: 'rx', title: 'RX', kind: 'in', optional: true, since: 3 },
+      { name: 'tx', title: 'TX', kind: 'out', optional: true, since: 3 },
+    ],
+    params: [{ name: 'baud', title: 'Speed', kind: 'number', min: 300, max: 3_000_000, integer: true, unit: 'Bd', default: 115_200, hint: 'The same as in the program, or the text is unreadable. 8 data bits, no parity, 1 stop bit.' }, VOLTS],
+  },
+  {
     type: 'generator', group: 'sources', name: 'Signal generator', prefix: 'gen',
     description: 'A square wave or a list of edges in board time.',
     terminals: [{ name: 'out', title: 'OUT', kind: 'out' }],

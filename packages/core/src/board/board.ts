@@ -15,7 +15,8 @@ import { TouchPad } from '../components/touchpad';
 import type { Component, ComponentSpec, ComponentView } from '../components/component';
 import { buildClusters, isBehaviour } from '../components/cluster';
 import type { NetDriver } from '../nets/driver';
-import type { Cluster, ClusterState } from '../components/cluster';
+import type { Behaviour, Cluster, ClusterState } from '../components/cluster';
+import { SERIAL_SEND_MAX, SerialMonitor, packSerial } from '../components/serial';
 import { WarningLog } from '../assumptions';
 import { CpuState, HaltReason } from '../cpu/cpu';
 import type { JournalWrite } from '../debug/chipDebug';
@@ -28,7 +29,7 @@ import type { History } from '../nets/history';
 import { NetSet, historyOf, neededFrom } from '../nets/netset';
 import type { HistoryNeeds, Net } from '../nets/netset';
 import type { PinMode } from '../peripherals/gpio';
-import { partNames, partOf } from '../chips';
+import { partNames, partOf, pinName } from '../chips';
 import { runCausal } from './causal';
 import { BoardErc } from './erc';
 import { WiringError, resolveWiring } from './wiring';
@@ -140,6 +141,7 @@ export interface Hold {
 
 /** Console output of one chip (debug printf), stamped with board time. */
 export interface BoardOutput {
+  /** The chip, or the serial monitor (the names of chips and components differ). */
   readonly chipId: string;
   readonly timeNs: number;
   readonly bytes: Uint8Array;
@@ -406,7 +408,8 @@ export class Board {
       },
       (d) => this.inputCoveredNs(d),
       // (a wired supply pin does not count: it would join every device of a supply into one cluster)
-      (c) => this.terminalsOf.get(c)!.filter((t) => c.terminals.includes(t) || c.driver(t) !== null),
+      (c) => this.terminalsOf.get(c)!.filter((t) => c.terminals.includes(t) || c.driver(t) !== null || (c as Partial<Behaviour>).watched?.includes(t) === true),
+      (id, timeNs, bytes) => this.outputs.push({ chipId: id, timeNs, bytes }),
     );
     // electrical rules (§6.10): the wiring now, the pins while the firmware runs
     const erc = (this.erc = new BoardErc({ chips: this.chips, nets: this.nets, components: this.components, netOf: (c, t) => this.terminalNets.get(`${c.id}.${t}`)!, terminalsOf: (c) => this.terminalsOf.get(c)!, voltsOf: (c, t) => wiring.components.get(c.id)?.volts?.[t], warn: (subject, id, message) => this.componentWarnings.warnAbout(subject, id, message) }));
@@ -589,7 +592,9 @@ export class Board {
     this.nets.moveSource(i, ph.timeNs, this.hwCut.timeNs);
     // a cluster that derived its outputs from what the chip produced since goes back too, it derives them again on demand
     this.clusters.forEach((k, n) => {
-      if (k.dependsOn(i) && k.doneNs > ph.timeNs) k.restore(this.snap, ph.clusters[n]!, ph.timeNs, this.hwCut.timeNs);
+      if (!k.dependsOn(i) || k.doneNs <= ph.timeNs) return;
+      k.restore(this.snap, ph.clusters[n]!, ph.timeNs, this.hwCut.timeNs);
+      this.outputs = this.outputs.filter((o) => o.timeNs < ph.timeNs || !k.members.some((m) => m.id === o.chipId)); // (it receives it again)
     });
     this.outputs = this.outputs.filter((o) => !(o.chipId === chipId && o.timeNs >= ph.timeNs));
     this.stats.rollbacks++;
@@ -955,6 +960,26 @@ export class Board {
     cluster.postInput(componentId, this.time, 100 + k, value);
   }
 
+  /** Text typed for a serial monitor: it is sent on its `tx` from the nearest batch boundary on, behind what still waits (F16, M42). */
+  sendSerial(componentId: string, input: string | Uint8Array): void {
+    const c = this.component(componentId);
+    if (!(c instanceof SerialMonitor)) throw new Error(`component "${componentId}" is not a serial monitor`);
+    if (!c.canSend) throw new Error(`TX of "${componentId}" is not wired: nothing gets the text. Wire it to the RX pin of the chip`);
+    const bytes = typeof input === 'string' ? utf8Encode(input) : input;
+    if (bytes.length > SERIAL_SEND_MAX) throw new Error(`a text of ${bytes.length} bytes is too long for "${componentId}": at most ${SERIAL_SEND_MAX} at once`);
+    for (const v of packSerial(bytes)) this.setDeviceValue(componentId, 'send', v);
+  }
+
+  /** The serial line chip `chipId` sends on, when no serial monitor of the board listens to it: the pins of its USART1; else null. */
+  unreadSerial(chipId: string): { readonly tx: string; readonly rx: string | null } | null {
+    const chip = this.chip(chipId);
+    const { line } = chip.usart;
+    if (line === null) return null;
+    const net = this.nets.pinNet(chip.config.index, pinName(line.tx));
+    if (this.components.some((c) => c instanceof SerialMonitor && this.terminalNets.get(`${c.id}.rx`) === net)) return null;
+    return { tx: pinName(line.tx), rx: line.rx === null ? null : pinName(line.rx) };
+  }
+
   /** Force a pin from the UI (`1` / `0` drive it strongly, `z` lets go), a stimulus that changes at batch boundaries (§6.6, §7.1). */
   forcePin(chipId: string, pin: string, drive: PinDrive): void {
     const chip = this.chip(chipId);
@@ -1016,8 +1041,8 @@ export class Board {
 
   /** The net the UI names at a component: the one of its first terminal, or of the terminal with a chip on it (an LED from the supply to a pin). */
   private shownNet(c: Component): Net | null {
-    const first = this.terminalNets.get(`${c.id}.${c.terminals[0]!}`) ?? null;
     const terminals = this.terminalsOf.get(c)!;
+    const first = this.terminalNets.get(`${c.id}.${terminals[0]!}`) ?? null;
     if (!(c instanceof Led || c instanceof Button || c instanceof Resistor) || terminals.length < 2) return first;
     const nets = terminals.map((t) => this.terminalNets.get(`${c.id}.${t}`)!);
     return nets.find((n) => n.inputs.length > 0) ?? first;
@@ -1343,6 +1368,9 @@ export class Board {
   private restoreCheckpoint(cp: Checkpoint): void {
     const t = cp.cut.timeNs;
     this.dropPhase();
+    // the end of the batch that ran last lies in the future of this cut: a cluster that is asked before the next run must not go there, or an input that
+    // the journal has at this very cut would reach it late (M42)
+    this.nets.batchEndNs = batchEndFor(cp.cut);
     this.chips.forEach((chip, i) => {
       chip.restore(this.snap, cp.chips[i]!);
       chip.restoreElfRef(cp.elfs[i]!);
@@ -1912,6 +1940,7 @@ export class Board {
    * board it was taken from (§7.1). Stimuli of the UI that did not exist then are released.
    */
   loadState(s: BoardSnapshot): void {
+    this.nets.batchEndNs = s.timeNs; // (as in `restoreCheckpoint`)
     this.chips.forEach((c, i) => c.loadState(s.chips[i]!));
     this.components.forEach((c, i) => {
       if (c instanceof Button) c.drv.loadState(s.components[i] as Parameters<BoundaryDriver['loadState']>[0]);

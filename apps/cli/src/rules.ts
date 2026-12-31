@@ -10,7 +10,7 @@
 //   noerc                                 no finding of the electrical rule check (ERC-xxx, M20)
 //   nowatchdogreset                       no chip was reset by the IWDG or the WWDG (M14)
 import type { Board } from '@ch32v003/core';
-import { HaltReason, isErc, utf8Decode } from '@ch32v003/core';
+import { HaltReason, decodeUart, isErc, utf8Decode } from '@ch32v003/core';
 import { parseDuration } from './duration';
 
 export type Op = '==' | '!=' | '<' | '<=' | '>' | '>=';
@@ -191,27 +191,11 @@ export class RunWatch {
   uartText(chip: string, pin: string, baud: number, byNs: number): string {
     const idx = this.board.chip(chip).config.index;
     const net = this.board.nets.pinNet(idx, pin);
-    const bit = 1e9 / baud;
+    // (a line that nothing drives is no signal)
     const wf = this.board.nets.waveform(net, 0, byNs).filter((e) => e.code >> 1 === 0);
-    const levelAt = (t: number): number => {
-      let lv = wf[0]?.code ?? 1;
-      for (const e of wf) {
-        if (e.timeNs > t) break;
-        lv = e.code;
-      }
-      return lv & 1;
-    };
-    const bytes: number[] = [];
-    let until = 0;
-    for (let k = 1; k < wf.length; k++) {
-      const e = wf[k]!;
-      if (e.timeNs < until || (e.code & 1) !== 0) continue;
-      let b = 0;
-      for (let i = 0; i < 8; i++) b |= levelAt(e.timeNs + (1.5 + i) * bit) << i;
-      bytes.push(b);
-      until = e.timeNs + 9.5 * bit;
-    }
-    return utf8Decode(bytes);
+    const level = (code: number): 0 | 1 => (code & 1) as 0 | 1;
+    const frames = decodeUart({ initial: wf.length > 0 ? level(wf[0]!.code) : 1, edges: wf.slice(1).map((e) => [e.timeNs, level(e.code)] as const) }, baud);
+    return utf8Decode(frames.map((f) => f.byte));
   }
 }
 

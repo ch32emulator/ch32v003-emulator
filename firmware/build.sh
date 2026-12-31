@@ -191,6 +191,11 @@ if [ "$WHAT" = all ] || [ "$WHAT" = probe_wires ]; then build_own probe_wires pr
 # the two-board probes (docs/PRUZKUM-PERIFERII.md 9): probe_i2c and probe_spi in two parts, probe_link in parts 1 (USART, ADC trigger), 3 and 5 (standby of
 # board A or B: E4 and E5; E3), 4 (E6, only with the temporary wire 9)
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_i2c ]; then for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_i2c probe_i2c "probe_i2c$part"; done; fi
+# serial_echo: at 115200 Bd for the example board, at 9600 and 230400 Bd for the tests (F16, M42)
+if [ "$WHAT" = all ] || [ "$WHAT" = serial_echo ]; then
+  build_own serial_echo serial_echo
+  for b in 9600 230400; do EXTRA_CFLAGS=-DBAUD=$b build_own serial_echo serial_echo "serial_echo_$b"; done
+fi
 # probe_i2c_af: the transfer behind an address nobody acknowledged, AF left set (M41, Q-055)
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_i2c_af ]; then build_own probe_i2c_af probe_i2c_af; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_spi ]; then for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_spi probe_spi "probe_spi$part"; done; fi

@@ -509,3 +509,10 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** rozmezí v datasheetu a rozdíly mezi výrobci.
 - **Ověření na HW:** bez ověření (čidlo nikdo neměřil).
 - **Výsledek ověření:** neověřeno na skutečném čidle; datasheety Dallas a UMW, hlídá `onewire.test.ts`.
+
+### A-065: Sériový monitor (M42)
+- **Popis:** monitor zastupuje převodník USB–UART a terminál v počítači. Jak přesně převodník vzorkuje a jak rychle za sebou posílá znaky, záleží na jeho typu.
+- **Zvolené chování (F16, R3 až R5):** formát 8N1, rychlost nastavitelná za běhu (platí od dalšího znaku). O každém bitu rozhoduje úroveň v jeho polovině; sestupná hrana kratší než půl bitu znak nezačne. Rámec se špatným stop bitem se ukáže jako U+FFFD. Že rychlost nesedí, se pozná podle nejkratšího pulzu uvnitř znaků (pod 0,7 nebo nad 1,6 bitu) nebo podle množství vadných rámců; správnou rychlost monitor nehádá. Znaky uživatele jdou bez mezer za sebou, klidová úroveň je 1. Vlastní hodiny monitoru jsou přesné.
+- **Zdroj nejistoty:** zjednodušení, skutečné převodníky mají odchylku hodin a vzorkují vícekrát.
+- **Ověření na HW:** bez ověření (dohodnuté pravidlo emulátoru).
+- **Výsledek ověření:** dohodnuté pravidlo emulátoru, hlídá ho `serial-monitor.test.ts`.

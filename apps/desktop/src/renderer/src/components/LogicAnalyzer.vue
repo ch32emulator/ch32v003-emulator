@@ -4,7 +4,7 @@ import { usePanelOpen } from '../lib/panel';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useEmuStore } from '../stores/emu';
 import { useAnalyzerStore } from '../stores/analyzer';
-import { decodeUart } from '../lib/uart';
+import { decodeUart } from '@ch32v003/core';
 import { netText } from '../lib/strings';
 
 /** Logic analyzer (ZADANI.md §12): nets of all chips on the common time axis of the board, a cursor at the stop of the board, optional UART decoder. */

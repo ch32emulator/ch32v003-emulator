@@ -2,7 +2,7 @@
 // find in a description, without building the board, and three rules that are only about the drawing (ERC-012 to ERC-014). Every finding says which pins
 // it is about, so that the editor can show it there. Nothing here keeps a board from being saved. The same rules run in the board, so a finding of the
 // drawing and a warning of the running board never disagree (test `check.test.ts`).
-import { partOf } from '../chips';
+import { partOf, pinName } from '../chips';
 import { componentDesc } from '../components/catalog';
 import { SEGMENTS } from '../components/observers';
 import { oneWireSerial } from '../components/onewire';
@@ -76,6 +76,7 @@ export function checkDrawing(spec: BoardSpec): BoardFinding[] {
   sameAddresses(spec, netOf, warn);
   oneWire(spec, netOf, warn);
   bareLeds(spec, warn);
+  swappedSerial(spec, netOf, warn);
   return out;
 }
 
@@ -87,12 +88,34 @@ function openTerminals(spec: BoardSpec, netOf: ReadonlyMap<string, StaticNet>, w
     if (c.type === 'led' || c.type === 'button') continue; // ERC-010 says what comes of it
     const needed = (componentDesc(c.type)?.terminals ?? []).filter((t) => t.optional !== true);
     const open = needed.filter((t) => !netOf.has(`${c.id}.${t.name}`));
+    if (c.type === 'serial-monitor') {
+      const refs = [`${c.id}.rx`, `${c.id}.tx`];
+      if (!refs.some((r) => netOf.has(r))) warn('ERC-012', refs, `"${c.id}" is not wired: it shows nothing. Wire its RX to the TX pin of a chip`);
+      continue;
+    }
     if (open.length === needed.length) {
       if (needed.length > 0) warn('ERC-012', open.map((t) => `${c.id}.${t.name}`), `"${c.id}" is not wired: it does nothing`);
       continue;
     }
     const missing = open.filter((t) => t.kind !== 'out');
     if (missing.length > 0) warn('ERC-012', missing.map((t) => `${c.id}.${t.name}`), `${missing.map((t) => t.title).join(', ')} of "${c.id}" ${missing.length === 1 ? 'is' : 'are'} not wired`);
+  }
+}
+
+/**
+ * ERC-016: a serial monitor whose RX is on the RX pin of a USART and its TX on the TX pin (at the mapping after a reset): the two transmitters are on one wire.
+ * Said only when both are the wrong way round, because a program may use any pins (a serial line made by software, another mapping).
+ */
+function swappedSerial(spec: BoardSpec, netOf: ReadonlyMap<string, StaticNet>, warn: Warn): void {
+  for (const c of spec.components) {
+    if (c.type !== 'serial-monitor') continue;
+    const on = (terminal: string, signal: 'RX' | 'TX'): StaticNet['pins'][number] | undefined => netOf.get(`${c.id}.${terminal}`)?.pins.find((p) => p.part.chip.peripherals.some((u) => {
+      const pin = u.type === 'usart' ? u.pins[signal]?.[0] : undefined;
+      return pin !== undefined && pinName(pin) === p.name;
+    }));
+    const [rx, tx] = [on('rx', 'RX'), on('tx', 'TX')];
+    if (rx === undefined || tx === undefined) continue;
+    warn('ERC-016', [`${c.id}.rx`, `${c.id}.tx`], `RX and TX of "${c.id}" are swapped: its RX is on ${rx.name}, where chip "${rx.chipId}" receives, and its TX on ${tx.name}, where chip "${tx.chipId}" sends. Wire TX of one side to RX of the other`);
   }
 }
 

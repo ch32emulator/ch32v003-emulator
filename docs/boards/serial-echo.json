@@ -1,0 +1,18 @@
+{
+  "formatVersion": 3,
+  "name": "a serial monitor on USART1 (PD5, PD6): the program sends back what you type, on and off switch the LED",
+  "chips": [{"id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/serial_echo.elf"}],
+  "components": [
+    {"id": "monitor1", "type": "serial-monitor", "baud": 115200},
+    {"id": "led1", "type": "led", "color": "limegreen"},
+    {"id": "r1", "type": "resistor", "ohms": 330},
+    {"id": "gnd1", "type": "gnd"}
+  ],
+  "nets": [
+    {"id": "TXD", "pins": ["chip0.PD5", "monitor1.rx"]},
+    {"id": "RXD", "pins": ["chip0.PD6", "monitor1.tx"]},
+    {"id": "PC4", "pins": ["chip0.PC4", "r1.a"]},
+    {"id": "N1", "pins": ["r1.b", "led1.a"]},
+    {"id": "N2", "pins": ["led1.k", "gnd1.p"]}
+  ]
+}

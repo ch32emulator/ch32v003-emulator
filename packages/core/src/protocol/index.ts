@@ -62,6 +62,13 @@ export type EmuCommand =
   | { readonly type: 'resetChip'; readonly chipId: ChipId; readonly halt?: boolean }
   /** Text from the console input line; reaches the firmware through the input journal (ZADANI.md §7.1). */
   | { readonly type: 'consoleInput'; readonly chipId: ChipId; readonly text: string }
+  /** Text for a serial monitor (F16, M42): it is sent on its `tx`. */
+  | { readonly type: 'serialInput'; readonly componentId: string; readonly text: string }
+  /**
+   * Put a serial monitor on the serial line of a chip (R4): the board is built again with the same programs and starts from the time 0. `tx` and `rx` are the
+   * pins of the chip (absent: those of its USART1 after a reset).
+   */
+  | { readonly type: 'addSerialMonitor'; readonly chipId: ChipId; readonly tx?: string; readonly rx?: string }
   | { readonly type: 'setBreakpoint'; readonly chipId: ChipId; readonly addr: number; readonly enabled: boolean }
   /** Read memory (no side effects); answered by a `memory` event with the same `reqId`. */
   | { readonly type: 'readMemory'; readonly chipId: ChipId; readonly addr: number; readonly len: number; readonly reqId: number }
@@ -261,6 +268,8 @@ export interface ChipStateEvent extends ChipScoped {
   readonly debuggerAttached: boolean;
   /** Is the chip held by a GDB session? */
   readonly heldBy: 'ui' | 'gdb' | null;
+  /** The program sends on a serial line and no serial monitor listens (M42): the pins of its USART. */
+  readonly unreadSerial?: { readonly tx: string; readonly rx: string | null };
 }
 
 /** Description of a chip and its firmware; sent when the ELF is (re)loaded and on `refresh`. */
@@ -310,6 +319,8 @@ export type EmuEvent =
   /** Console output of a chip up to the confirmed time (ZADANI.md §6.5). */
   | ({
       readonly type: 'console';
+      /** The text a serial monitor received: `chipId` is the name of the component (M42). */
+      readonly serial?: true;
       /** Board time of the first piece. */
       readonly timeNs: number;
       readonly bytes: Uint8Array;

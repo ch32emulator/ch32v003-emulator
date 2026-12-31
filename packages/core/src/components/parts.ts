@@ -12,6 +12,7 @@ import { SpiGenericDevice, SpiMaster, Ssd1306Spi } from './spidev';
 import { RotaryEncoder } from './encoder';
 import { Buzzer, SevenSegment } from './observers';
 import { Ds18b20 } from './onewire';
+import { SerialMonitor } from './serial';
 import { Ws2812 } from './ws2812';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { StateArchive } from '../snapshot/state';
@@ -347,6 +348,8 @@ function createByType(spec: ComponentSpec, env: ComponentEnv): Component {
       return new Ds18b20(spec.id, env, spec);
     case 'ws2812':
       return new Ws2812(spec.id, env, spec);
+    case 'serial-monitor':
+      return new SerialMonitor(spec.id, env, spec);
     case 'gate': {
       const fn = str(spec, 'fn', 'buf');
       if (fn !== 'buf' && fn !== 'not') throw new Error(`gate "${spec.id}": "fn" must be "buf" or "not"`);
