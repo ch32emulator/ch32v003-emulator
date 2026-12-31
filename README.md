@@ -15,7 +15,7 @@ Run and debug firmware for the CH32V003 microcontroller on your computer, on a s
 
 - **Runs unchanged firmware:** load the ELF built with [ch32fun](https://github.com/cnlohr/ch32fun) or PlatformIO.
 - **You draw the board with the mouse:** the editor joins chips, LEDs, buttons and devices with wires and says what would not work, in the application and [in the browser](https://ch32emulator.github.io/ch32v003-emulator/emulator) ([guide](https://ch32emulator.github.io/ch32v003-emulator/guides/draw-a-board)).
-- **Simulates a board, not just a chip:** buttons, LEDs, pull-ups, analog sources, I2C and SPI devices, OLED displays, and several chips on one common time axis.
+- **Simulates a board, not just a chip:** buttons, rotary encoders, LEDs, WS2812 strips, pull-ups, analog sources, buzzers, I2C, SPI and 1-Wire devices, OLED and seven-segment displays, and several chips on one common time axis.
 - **Debugs from VS Code:** press F5 and your program is built, the emulator starts and stops at `main()`. Works with Cortex-Debug, Native Debug, C/C++, PlatformIO and plain GDB.
 - **Goes back in time:** step back, continue back to a breakpoint, drag the time slider, save the run to a file.
 - **Runs series of tests** from the command line with many random seeds, to find bugs that appear only sometimes.

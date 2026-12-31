@@ -2,13 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Not released yet
+## 1.5.0 (2026-12-31)
+
+**Six new parts of a board: a strip of colour LEDs, seven-segment displays, a buzzer, a rotary encoder and a thermometer.**
 
 ### New
 
 - A rotary encoder with a button, whose contacts can bounce, and the thermometer DS18B20 on a 1-Wire bus, several on one wire. See [Rotary encoder](https://ch32emulator.github.io/ch32v003-emulator/reference/parts#encoder) and [Thermometer DS18B20](https://ch32emulator.github.io/ch32v003-emulator/reference/parts#ds18b20).
 - A seven-segment digit, a display of four digits, and a buzzer. The digits show what the program lights, also when it takes turns between them. The buzzer writes its frequency, and a click lets you hear it. See [Seven-segment digit](https://ch32emulator.github.io/ch32v003-emulator/reference/parts#seven-segment) and [Buzzer](https://ch32emulator.github.io/ch32v003-emulator/reference/parts#buzzer).
 - A new part of a board: a strip or a matrix of WS2812 colour LEDs (NeoPixel). The drawing shows the colours, a click shows them larger. A warning tells you when a program would not work with the newer LEDs. See [WS2812](https://ch32emulator.github.io/ch32v003-emulator/reference/parts#ws2812).
+
+### Fixed
+
+- A part on a fast signal no longer slows the window down.
 
 ## 1.4.0 (2026-12-30)
 

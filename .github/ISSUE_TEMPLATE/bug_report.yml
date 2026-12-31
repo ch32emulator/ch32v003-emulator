@@ -48,7 +48,7 @@ body:
     attributes:
       label: Version
       description: In the application it is under *Help → About*. For the browser write the name of the browser, for the source code the commit.
-      placeholder: 1.4.0
+      placeholder: 1.5.0
     validations:
       required: true
   - type: input
