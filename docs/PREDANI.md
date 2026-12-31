@@ -2,6 +2,16 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M40: otočný enkodér a teploměr DS18B20 (2026-12-31, čeká na vyzkoušení, Q-054)
+
+- **Stav:** hotový v kódu na místní větvi `f15-soucastky`, tag čeká na zadavatele. Tím je F15 v kódu celá. Zbývá: zvuk a všechny nové součástky ve Windows, celá sada jádra a sloučení do `main` na slovo zadavatele.
+- **Kde co je:** `core/src/components/encoder.ts` (A-063) a `onewire.ts` (A-064: sběrnice `OneWireDevice` a čidlo `Ds18b20`; další zařízení 1-Wire přidá jen své příkazy). Testy `encoder.test.ts` a `onewire.test.ts` (master složený z hran generátoru zkouší i příkazy, které program nepoužívá). Ukázky `encoder.json`, `encoder-bounce.json`, `ds18b20.json`.
+- **Vstupy uživatele** jdou dosavadním `setDeviceValue`, deník ani soubor relace se nezměnily. Západky jsou relativní (`cw`, `ccw`), aby se při rychlém klikání žádná neztratila.
+- **Semínko:** součástka ho dostane v `ComponentEnv.seed`, nový účel losování je `bounce` (14).
+- **Jádro:** plánovač, sítě ani `cluster.ts` se nezměnily, před commitem proto běžely jen dotčené testy.
+- **Past, `smoke` na ploše:** pod Waylandem otevírá okna na ploše uživatele i pod `xvfb-run`, a kdo je zavře, zkoušku shodí („Object has been destroyed“, stalo se jednou, opakování prošlo). Pouštět `env -u WAYLAND_DISPLAY xvfb-run -a node scripts/smoke.mjs`.
+- **Past, knihovna ch32fun:** `static_onewire.h` drží reset 480 µs a makra `ONE_…` z jejího komentáře nejdou použít ve výrazu. Program `ds18b20_read` má vlastní.
+
 ## M39: sedmisegment a bzučák (2026-12-31, na Ubuntu ověřeno, zvuk až ve Windows, Q-053)
 
 - **Stav:** místní tag `m39`. Slyšet zvuk zbývá ve Windows (Ubuntu zadavatele běží v Hyper-V bez zvuku). Další je M40 (enkodér, DS18B20).

@@ -15,6 +15,21 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-054: Vyzkoušení enkodéru a teploměru (M40)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Počítání západek, zákmity i celý protokol 1-Wire ověřují testy, v prohlížeči prošlo automaticky otáčení šipkami a čtení obou čidel. Skutečný enkodér ani čidlo nikdo neměřil.
+- **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
+- **Postup** (*? Lessons* → *Examples*, vždy *Open* a *Run*):
+  1. **Rotary encoder:** klikat na šipky pod knoflíkem. Knoflík se otáčí a konzole píše polohu, jedna západka jsou 4. Podržení šipky otáčí dál, jde to i šipkami na klávesnici.
+  2. **Zákmity:** ukázka *a rotary encoder whose contacts bounce* dole v seznamu. Otočit o pár západek doprava: počet nesedí, protože program zákmity neošetřuje. Stisk knoflíku počet vynuluje.
+  3. **Bez zákmitů:** *Edit board…*, u knoflíku *Bounce of the contacts* na 0, *Apply to emulator*. Počet teď sedí.
+  4. **Thermometer DS18B20:** po chvíli se vypíšou dvě teploty, 21.5 a -5. Kliknout na čidlo, posunout teplotu; další výpis ji má.
+  5. **Editor:** u teploměru smazat rezistor *pu1*. Dole se objeví `ERC-015`.
+  6. **Windows a web:** stačí před vydáním, spolu se zvukem z Q-053.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** (a), pokud vše sedí; potom tag `m40`.
+- **Blokuje:** tag `m40`.
+
 ### Q-053: Vyzkoušení sedmisegmentu a bzučáku (M39)
 - **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („všechno funguje“). **Zvuk zbývá:** Ubuntu běží v Hyper-V a není v něm slyšet, zadavatel ho vyzkouší ve Windows na konci F15, před vydáním
 - **Kontext:** Číslice a frekvence ověřují testy. V prohlížeči prošlo automaticky, že před kliknutím není žádný zvuk, výška tónu souhlasí s deskou a po *Pause* je ticho. Skutečný zvuk z reproduktoru nikdo neslyšel.
