@@ -4,7 +4,7 @@ Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Ne
 
 ## Fáze F16: programy z Arduino IDE (2026-12-31, verze zadání zůstává 3.0)
 
-Zadavatel vybral z návrhu práce po F10 programy z Arduino IDE. Zkouška ukázala, že většina skic běží, ale chybí sériový monitor, čekání na I2C je pomalé a chování I2C po neobsazené adrese není změřené. Přibyl návrh fáze F16 (`faze/F16-arduino.md`, §14) s milníky M41 až M43 a rozhodnutími R1 až R9. Čeká na schválení.
+Zadavatel vybral z návrhu práce po F10 programy z Arduino IDE. Zkouška ukázala, že většina skic běží, ale chybí sériový monitor, čekání na I2C je pomalé a chování I2C po neobsazené adrese není změřené. Přibyl návrh fáze F16 (`faze/F16-arduino.md`, §14) s milníky M41 až M44 a rozhodnutími R1 až R13. Podle dotazů zadavatele přibyly dopady na emulátor, F5 ve VS Code a nahrání tlačítkem z Arduino IDE. Čeká na schválení.
 
 ## Testy jádra jen podle změny (2026-12-31, verze zadání zůstává 3.0)
 

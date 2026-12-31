@@ -1,8 +1,8 @@
-# Fáze F16: Programy z Arduino IDE (M41–M43)
+# Fáze F16: Programy z Arduino IDE (M41–M44)
 
-> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh, čeká na schválení zadavatelem** včetně rozhodnutí R1 až R9. Podklad: `docs/NAVRH-PO-F10.md`, položka H, a zkouška z 2026-12-31 (níže).
+> Zdroj pravdy je `ZADANI.md`. Odkazy `§x.y` míří do `ZADANI.md`. **Stav: návrh, čeká na schválení zadavatelem** včetně rozhodnutí R1 až R13. Podklad: `docs/NAVRH-PO-F10.md`, položka H, a zkouška z 2026-12-31 (níže).
 
-**Cíl fáze:** kdo píše programy v Arduino IDE, přeloží svůj program pro CH32V003, otevře ho v emulátoru a vidí ho pracovat, včetně výpisů přes `Serial`. Nepotřebuje k tomu desku ani ch32fun.
+**Cíl fáze:** kdo píše programy v Arduino IDE, přeloží svůj program pro CH32V003, otevře ho v emulátoru a vidí ho pracovat, včetně výpisů přes `Serial`. Nepotřebuje k tomu desku ani ch32fun. Zná-li VS Code, má tam stejné F5 jako u ch32fun; v Arduino IDE mu stačí jedno tlačítko.
 
 **Slovníček:**
 - **Arduino IDE** je program do počítače, ve kterém se programy píšou, překládají a nahrávají do čipu.
@@ -35,12 +35,40 @@ Příjem přes `Serial` zkoušený není.
 4. **`Serial` dnes není kde číst.** Jde na USART1 (vysílá PD5, přijímá PD6). Konzole ukazuje jen ladicí výpis ch32fun, UART umí jen logický analyzátor a poslat text do čipu nejde vůbec.
 5. **Vstup `Serial` je PD6, na kterém bliká LED** v lekci 1 (`firmware/lesson_blink`). Monitor připojený natrvalo by se s takovým programem přetahoval o vodič.
 6. **Ladicí informace jsou v Arduinu ve výchozím stavu vypnuté** (*Debug: None*). Bez nich emulátor program spustí, ale neukáže zdrojový kód.
+7. **Automatizace jde napojit na to, co už je.** Aplikace umí příkaz `--board <board.json>`: spustí se, nebo do běžící nahraje nový překlad (`scripts/emulator.mjs`, dnešní F5). Arduino k tomu nabízí:
+   - `boards.local.txt` a `platform.local.txt` vedle jádra: přidají vlastní volbu do nabídky *Tools → Upload method* a příkaz, který se při *Upload* spustí s cestou k `.elf` ([popis platformy](https://github.com/arduino/arduino-cli/blob/master/docs/platform-specification.md)),
+   - `debug_custom.json` ve složce skici: přepíše nastavení ladění. IDE ladí doplňkem Cortex-Debug, tedy tím, se kterým emulátor funguje ve VS Code ([zdrojový kód](https://github.com/arduino/vscode-arduino-tools/blob/main/src/debug.ts)). Samotné jádro umí jako server zapsat jen `openocd`.
 
-## Rozhodnutí R1 až R9 (návrh)
+   Oboje je přečtené v dokumentaci a ve zdrojovém kódu, **nevyzkoušené**.
+8. **Emulátor na ch32fun nezávisí.** V `packages/core` o něm mluví jen komentáře a jeden popis předpokladu. V okně jsou čtyři místa, viz „Dopady na emulátor“.
+
+## Dopady na emulátor (rozmyšleno předem)
+
+**Žádný přepínač ch32fun / Arduino nebude**, ani globální, ani na desce. Emulátor vykonává instrukce čipu a neví, čím program vznikl. Na jedné desce proto smí být vedle sebe čip s programem z Arduina a čip s programem z ch32fun.
+
+| Část | Co se změní |
+|---|---|
+| Procesor, časování, paměť, plánovač | nic |
+| I2C1 | podle měření čipu, platí pro **všechny** programy (M41) |
+| *Console* (ladicí výpis ch32fun) | nic; u programu z Arduina zůstane prázdná a odkáže na sériový monitor |
+| *Serial monitor* | nová součástka a panel, pro všechny programy (M42) |
+| Panel *Source* | jako první nabídne `.ino`; dnes hledá jen `.c` a `.cpp` a vynechává `ch32fun.c` |
+| Hledání zdrojů | k přibaleným souborům ch32fun přibudou zdroje ukázkových skic |
+| Skupiny registrů | u `tp` text „not used by ch32fun“ zobecnit |
+| *Lessons → Examples* | nový oddíl *Arduino sketches* (R10) |
+| Soubor relace | vyšší verze; relace uložené v 1.5.0 nová verze neotevře (jako dosud při změně stavu) |
+| `board.json` | beze změny verze, dosavadní desky se otevřou |
+
+**Jak se pozná, že se nic nerozbilo:**
+- **Otisk před a po:** než se v M41 sáhne na jádro, uloží se otisk běhu všech desek z `docs/boards` (hrany sítí, výstupy, konečný stav). Po každém milníku musí sedět bit po bitu. Rozdíl smí být jen v I2C po NACK, vysvětlený měřením.
+- Celá sada testů, lekce jako testy, `smoke` v okně a kontroly na Ubuntu i Windows před sloučením.
+- Práce je na vlastní větvi. `main` a vydaná verze 1.5.0 zůstávají, jak jsou, dokud zadavatel nový stav nevyzkouší a neschválí. Milník, který se nepovede, se prostě nesloučí.
+
+## Rozhodnutí R1 až R13 (návrh)
 
 | ID | Otázka | Doporučení |
 |---|---|---|
-| R1 | Pořadí | M41 I2C, M42 sériový monitor, M43 ukázky a návod. Návod až nakonec, aby lidé hned nenarazili na to, co chybí. |
+| R1 | Pořadí | M41 I2C, M42 sériový monitor, M43 ukázky, návod a F5 ve VS Code, M44 tlačítka v Arduino IDE. Návod až po monitoru, aby lidé hned nenarazili na to, co chybí. |
 | R2 | Které Arduino jádro? | **Oficiální od WCH**, pevně daná verze. Druhé jádro (AlexanderMandera, postavené na ch32fun) nemá změny od listopadu 2024; neověřuje se a v návodu nebude. |
 | R3 | Jak udělat sériový monitor? | **Jako součástku na desce** s vývody `rx` a `tx`, podobně jako převodník USB–UART. Funguje na libovolných pinech (i pro `SoftwareSerial`), mezi víc čipy i pro ch32fun. Špatná rychlost ukáže nesmysly jako ve skutečnosti. |
 | R4 | Co když na desce monitor není? | Přidá se **jedním tlačítkem**, samo se nepřipojí (bod 5 výše). Když program zapne USART1 a monitor chybí, panel ho nabídne. |
@@ -49,11 +77,16 @@ Příjem přes `Serial` zkoušený není.
 | R7 | Nový překlad téže skici | Aplikace si pamatuje otevřený `.elf` a po změně souboru **nabídne nové načtení**, sama ho nenačte. Na webu to nejde, tam se soubor otevře znovu. |
 | R8 | Co slíbíme uživatelům? | Seznam **vyzkoušených** příkazů a knihoven a seznam známých omezení. Ne „běží všechno“. Jen CH32V003; CH32V006 až po změření. |
 | R9 | Chyby v cizí knihovně | Popíšou se v návodu i s obejitím. Nahlášení autorům jen na slovo zadavatele. |
+| R10 | Jak se v příkladech pozná Arduino? | **Vlastní oddíl** *Arduino sketches* v *Lessons → Examples*, u každého název skici a co uvidíš. Soubory desek mají předponu `arduino-`. Příklady s ch32fun zůstanou, kde jsou. |
+| R11 | Kde se bude ladit? | Hlavní cesta je **VS Code** (hotový projekt s F5) a okno emulátoru. Ladění přímo v Arduino IDE se zkusí v M44; když nebude spolehlivé, návod to řekne a zůstane jen *Upload*. |
+| R12 | Automatické nahrání z Arduino IDE | Nová volba *Upload method → Emulator*. **Výchozí volby se nemění**, skutečná deska se nahrává jako dosud. Uživatel zkopíruje dva malé soubory vedle jádra; po aktualizaci jádra je musí zkopírovat znovu a návod to řekne. |
+| R13 | Nové překladače na počítači zadavatele | Do **samostatné složky mimo projekt**, bez `sudo` a bez zásahu do `PATH`. Dosavadní `riscv64-unknown-elf-gcc` a PlatformIO se nemění a dosavadní `.elf` se nepřekládají znovu. |
 
 ## Co budu potřebovat od zadavatele
 
-- **M41:** obě desky s CH32V003 a oba WCH-LinkE. Propojit zem, PC1 s PC1, PC2 s PC2 a rezistory 5,1 kΩ z PC1 a PC2 na V desky A (dráty 1, 4, 5 a R1, R2 v `docs/METODIKA-MERENI.md`, oddíl 4). Sonda přepíše program v obou čipech, před nahráním se zeptám. **Nic se nekupuje.**
-- **M43:** souhlas se stažením Arduino CLI a překladače od WCH do Ubuntu a jedna zkouška návodu ve skutečném Arduino IDE ve Windows.
+- **M41:** nic dalšího k zapojení. Obě desky a oba WCH-LinkE jsou připojené a odpovídají (ověřeno 2026-12-31 čtením, bez nahrávání; deska A `e8f1abcd`, deska B `db0dabcd`). Zapojení podle `docs/METODIKA-MERENI.md`, oddíl 4, bez drátu 9 **zůstává celé**: předchozí měření I2C běželo se stejným. Sonda přepíše program v obou čipech, k tomu potřebuji souhlas.
+- **M43:** souhlas se stažením do Ubuntu: Arduino CLI (od arduino.cc), jádro CH32 1.0.8 (3 MB), GCC 15.2 od WCH (240 MB) a OpenOCD (2 MB), velikosti před rozbalením. Volné místo je 11 GB.
+- **M43 a M44:** jedna zkouška návodu ve skutečném Arduino IDE ve Windows.
 
 ## Co musí platit pořád
 
@@ -115,7 +148,7 @@ Tag `m42`.
 
 ---
 
-## M43: Ukázky, testy a návod
+## M43: Ukázky, testy, návod a F5 ve VS Code
 
 **Studuj:** `platform.txt` a `boards.txt` Arduino jádra, výchozí volby nabídky *Tools*, `firmware/build.sh`, `partExamples.ts`, `apps/docs/guides/platformio.md`, dohledávání zdrojů (`LayeredSources`).
 
@@ -124,6 +157,8 @@ Tag `m42`.
 - **Skici:** blikání, `Serial` tam i zpět, tlačítko, potenciometr s jasem LED, `tone` na bzučák, `Wire` (hledání adres a paměť 24C02), `SPI`, `Servo`, `SoftwareSerial`, `EEPROM`. Každá je zároveň test přes pravidla `emu run`.
 - **Ukázkové desky** se sériovým monitorem pro tři až čtyři z nich, dostupné v aplikaci i na webu.
 - **Ladění:** ověřit se symboly (`-g`), že emulátor najde soubor `.ino`, ukáže správné řádky a zastaví na breakpointu. Co nejde, do návodu.
+- **Projekt `examples/vscode/arduino`:** skica, `board.json` se sériovým monitorem a F5 jako u ostatních projektů. Překládá Arduino CLI, dál běží dosavadní úloha a stejné způsoby ladění. Jde do balíčku projektů pro nainstalovanou aplikaci.
+- **Oddíl *Arduino sketches*** v příkladech (R10) a úpravy panelů podle „Dopady na emulátor“.
 - **Nové načtení** `.elf` podle R7.
 - **Návod *Arduino IDE*** na webu: instalace jádra, volby v nabídce *Tools* (LTO, ladicí informace), kde vzít `.elf`, otevření v aplikaci a na webu, zapojení, sériový monitor, seznam vyzkoušeného a omezení podle R8. Postup se ověří ve skutečném IDE, ne z paměti. Odkaz z *Getting started* a z `README.md`.
 
@@ -137,9 +172,29 @@ Tag `m43`.
 
 ---
 
+## M44: Tlačítka v Arduino IDE
+
+**Studuj:** `scripts/emulator.mjs`, `main/index.ts` (příkaz `--board`), popis platformy (oddíly *Upload*, *Sketch debugging configuration*, `boards.local.txt`), `vscode-arduino-tools/src/debug.ts`, `docs/GDB.md`.
+
+**Úkoly:**
+- **Příkaz `--elf <soubor>`** vedle `--board`: když emulátor neběží, spustí ho s deskou `board.json` ze složky skici, a když tam není, s jedním čipem a sériovým monitorem na PD5 a PD6. Když běží, nahraje do něj nový překlad. Zpráva o výsledku je vidět ve výpisu Arduino IDE.
+- **Dva soubory k jádru** (`boards.local.txt`, `platform.local.txt`) pro Linux i Windows, které přidají *Upload method → Emulator* (R12). *Upload* pak skicu přeloží a pustí v emulátoru.
+- **Ladění z Arduino IDE:** `debug_custom.json`, které připojí Cortex-Debug na `localhost:3333`. Ověřit breakpoint, krok, proměnné a znovuspuštění s překladačem a GDB od WCH.
+- **Návod** doplnit o instalaci, odinstalaci a aktualizaci jádra.
+
+**Hotovo, když:**
+- *Upload* v Arduino IDE spustí skicu v emulátoru a druhý *Upload* do něj nahraje změněnou verzi, na Ubuntu i Windows a s cestou s mezerou a diakritikou,
+- s původní volbou *WCH-SWD* se nahrává do skutečné desky jako předtím,
+- ladění z Arduino IDE funguje, nebo je v návodu napsáno, že ne, a proč,
+- zadavatel vyzkoušel ve Windows.
+
+Tag `m44`.
+
+---
+
 ## Pořadí a vydání
 
-M41 → M42 → M43. Když budou desky k dispozici až později, začne se M42; na M41 nezávisí. M43 potřebuje obojí. Práce poběží na větvi `f16-arduino`, `main` zůstane volný pro opravy 1.5.x. Sloučení, tagy, nahrání na GitHub a vydání jen na slovo zadavatele; doporučuji vydat celou fázi jako **1.6.0**. M42 jde vydat i dřív, hodí se i pro ch32fun.
+M41 → M42 → M43 → M44. M42 na M41 nezávisí, ale oba mění `packages/core` a potřebují celou sadu testů, která by navíc zkreslila měření na deskách. Dělají se proto **po sobě**, i kdyby každý běžel ve vlastní relaci. M43 potřebuje obojí, M44 staví na M43. Práce poběží na větvi `f16-arduino`, `main` zůstane volný pro opravy 1.5.x. Sloučení, tagy, nahrání na GitHub a vydání jen na slovo zadavatele; doporučuji vydat celou fázi jako **1.6.0**. M42 jde vydat i dřív, hodí se i pro ch32fun.
 
 ## Na co myslet kvůli dalším fázím
 
@@ -149,7 +204,7 @@ M41 → M42 → M43. Když budou desky k dispozici až později, začne se M42; 
 ## Mimo F16
 
 - Překlad skic v emulátoru nebo v prohlížeči.
-- Tlačítko *Upload* v Arduino IDE, které by nahrálo program rovnou do emulátoru, a ladění z Arduino IDE. Dává smysl, ale až podle zájmu.
+- Vlastní doplněk do Arduino IDE nebo do jeho správce desek. Stačí dva soubory k jádru (R12).
 - Příjem I2C v režimu slave, `TickTimer`, `WWatchdog` a knihovny třetích stran (displeje, čidla). Do návodu se dostanou, jen když se vyzkouší.
 - Kreslení serva jako součástky.
 - Jiné rámce než 8N1.
