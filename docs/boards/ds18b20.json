@@ -1,0 +1,29 @@
+{
+  "formatVersion": 3,
+  "name": "two thermometers DS18B20 on one wire (PD2)",
+  "chips": [{"id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/ds18b20_read.elf"}],
+  "components": [
+    {"id": "temp1", "type": "ds18b20", "temperature": 21.5},
+    {"id": "temp2", "type": "ds18b20", "temperature": -5},
+    {"id": "pu1", "type": "pullup", "ohms": 4700}
+  ],
+  "nets": [
+    {"id": "DQ", "pins": ["chip0.PD2", "temp1.dq", "temp2.dq", "pu1.a"]}
+  ],
+  "layout": {
+    "items": {
+      "chip0": {"x": 0, "y": 0},
+      "temp1": {"x": 26, "y": 1},
+      "temp2": {"x": 26, "y": 12},
+      "pu1": {"x": 14, "y": -9}
+    },
+    "wires": [
+      {"from": "chip0.PD2", "to": "#j1"},
+      {"from": "pu1.a", "to": "#j1"},
+      {"from": "#j1", "to": "#j2"},
+      {"from": "#j2", "to": "temp1.dq"},
+      {"from": "#j2", "to": "temp2.dq", "points": [[22, 15]]}
+    ],
+    "junctions": {"j1": {"x": 15, "y": 4}, "j2": {"x": 22, "y": 4}}
+  }
+}

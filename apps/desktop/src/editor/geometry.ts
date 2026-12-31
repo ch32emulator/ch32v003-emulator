@@ -25,7 +25,7 @@ export interface PinShape extends Point {
   readonly twin?: true;
 }
 
-export type SymbolKind = 'chip' | 'box' | 'gnd' | 'vdd' | 'resistor' | 'button' | 'led' | 'pull' | 'source' | 'digits' | 'buzzer';
+export type SymbolKind = 'chip' | 'box' | 'gnd' | 'vdd' | 'resistor' | 'button' | 'led' | 'pull' | 'source' | 'digits' | 'buzzer' | 'knob';
 export interface Shape {
   readonly kind: SymbolKind;
   readonly w: number;
@@ -36,6 +36,9 @@ export interface Shape {
   /** Pads under the body (number 0 of a QFN): nothing to wire, their supply has a pin too. */
   readonly pads?: readonly string[];
 }
+
+/** A body with the names of the pins inside; the other symbols are lines, and what is written stands beside them when they are upright. */
+export const isBoxed = (shape: Pick<Shape, 'kind'>): boolean => ['chip', 'box', 'source', 'digits', 'knob'].includes(shape.kind);
 
 /** Distance of neighbouring pins. */
 const PITCH = 2;
@@ -94,6 +97,8 @@ const SYMBOLS: Readonly<Record<string, Shape>> = {
   pulldown: { kind: 'pull', w: 2, h: 6, pins: [one('a', 'A', 'top', 1, 0)] },
   'seven-segment': { kind: 'digits', digits: 1, w: 16, h: 18, pins: [...SEGMENT_PINS, one('com', 'COM', 'right', 16, 8)] },
   'seven-segment-4': { kind: 'digits', digits: 4, w: 28, h: 18, pins: [...SEGMENT_PINS, ...[1, 2, 3, 4].map((k) => one(`d${k}`, `D${k}`, 'right', 28, 2 + 2 * PITCH * (k - 1)))] },
+  encoder: { kind: 'knob', w: 12, h: 8, pins: [one('a', 'A', 'left', 0, 2), one('c', 'C', 'left', 0, 4), one('b', 'B', 'left', 0, 6), one('sw', 'SW', 'right', 12, 4)] },
+  ds18b20: { kind: 'box', w: 12, h: 6, pins: [one('dq', 'DQ', 'left', 0, 3), one('vdd', 'VDD', 'top', 6, 0), one('gnd', 'GND', 'bottom', 9, 6)] },
   buzzer: { kind: 'buzzer', w: 6, h: 4, pins: [one('a', '+', 'left', 0, 2), one('k', '−', 'right', 6, 2)] },
   // (the middle is free for the LEDs, `ledRoom` in lib/ledMatrix.ts)
   ws2812: { kind: 'box', w: 24, h: 6, pins: [one('din', 'DIN', 'left', 0, 3), one('dout', 'DOUT', 'right', 24, 3), one('vdd', 'VDD', 'top', 4, 0), one('gnd', 'GND', 'bottom', 6, 6)] },

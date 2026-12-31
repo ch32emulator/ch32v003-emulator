@@ -1,0 +1,35 @@
+{
+  "formatVersion": 3,
+  "name": "a rotary encoder at the timer TIM2 in the encoder mode (PC5, PC2)",
+  "chips": [{"id": "chip0", "part": "CH32V003F4P6", "firmware": "../../firmware/prebuilt/tim2_encoder.elf"}],
+  "components": [
+    {"id": "knob1", "type": "encoder"},
+    {"id": "gnd1", "type": "gnd"},
+    {"id": "pu1", "type": "pullup", "ohms": 10000},
+    {"id": "pu2", "type": "pullup", "ohms": 10000}
+  ],
+  "nets": [
+    {"id": "A", "pins": ["chip0.PC5", "knob1.a", "pu1.a"]},
+    {"id": "B", "pins": ["chip0.PC2", "knob1.b", "pu2.a"]},
+    {"id": "N1", "pins": ["knob1.c", "gnd1.p"]}
+  ],
+  "layout": {
+    "items": {
+      "chip0": {"x": 0, "y": 0},
+      "knob1": {"x": 28, "y": 8},
+      "pu1": {"x": 13, "y": -1},
+      "pu2": {"x": 21, "y": -1},
+      "gnd1": {"x": 25, "y": 18}
+    },
+    "wires": [
+      {"from": "chip0.PC5", "to": "#j1", "points": [[12, 12], [12, 10]]},
+      {"from": "#j1", "to": "knob1.a"},
+      {"from": "pu1.a", "to": "#j1"},
+      {"from": "chip0.PC2", "to": "#j2", "points": [[16, 18], [16, 14]]},
+      {"from": "#j2", "to": "knob1.b"},
+      {"from": "pu2.a", "to": "#j2"},
+      {"from": "knob1.c", "to": "gnd1.p", "points": [[26, 12]]}
+    ],
+    "junctions": {"j1": {"x": 14, "y": 10}, "j2": {"x": 22, "y": 14}}
+  }
+}

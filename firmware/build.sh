@@ -211,7 +211,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = seven_segment ]; then
   build_segments seven_segment 1
   build_segments seven_segment_4 4
 fi
-for own in i2c_sensor_read i2c_eeprom spi_sensor_read touch_key wdg_margin ws2812_strip buzzer_tones; do
+for own in i2c_sensor_read i2c_eeprom spi_sensor_read touch_key wdg_margin ws2812_strip buzzer_tones encoder_exti ds18b20_read; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi

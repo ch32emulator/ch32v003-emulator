@@ -69,6 +69,16 @@ In the drawing in the Board panel press it with the mouse, as long as you hold t
 
 <PartGuide type="button" />
 
+### Rotary encoder {#encoder}
+
+A knob that turns by detents, with a button in it. The contacts A and B join the common terminal C one after the other: to the right A closes first, to the left B. C belongs on the ground, and A, B and SW need pull-ups (or C on the supply, with pull-downs). SW is closed while the knob is pressed and may stay unwired.
+
+Turn it with the arrows under the part, or with the arrow keys when the part is selected; hold an arrow to go on turning. Hold the mouse button on the knob to press it, or click *hold*. A detent takes 20 ms of board time, and quick clicks wait for their turn, so none is lost. Common encoders have four edges for a detent, some have two: *Edges for a detent* has to match yours, or the program counts twice as much or half.
+
+Real contacts **bounce**: they open and close several times before they stay. Set *Bounce of the contacts*, 2000000 ns for example, to see whether your program copes with it. The seed of the board decides how they bounce, so a run can be repeated. The encoder mode of a timer does not mind, because the edges of a bounce cancel out. A program that counts edges in an interrupt goes wrong; the example `encoder-bounce` shows it.
+
+<PartGuide type="encoder" />
+
 ### Analog source {#analog}
 
 A voltage for an input of the ADC, in the place of a potentiometer or an analog sensor. Click it in the Board panel to get its slider. The ADC reads it against the supply of the chip; an ordinary digital input does not see it and reads 0.
@@ -208,7 +218,7 @@ One input A, one output Y. With the function `buf` Y follows A, with `not` it is
 
 <PartGuide type="gate" />
 
-## I2C and SPI devices
+## Sensors and memories
 
 ### I2C device {#i2c-device}
 
@@ -242,6 +252,20 @@ A memory of 256 bytes. It is empty (every byte `ff`) unless you give it an *Init
 A reset of the board keeps the content. **Apply to emulator** starts with the initial content again.
 
 <PartGuide type="eeprom-24c02" />
+
+### Thermometer DS18B20 {#ds18b20}
+
+A thermometer on a 1-Wire bus: one data wire for any number of sensors, each with a serial number of its own. The wire needs a pull-up of about 4.7 kΩ to the supply; the pull-up inside the chip is too weak on a real board, and the editor reminds you.
+
+Set the temperature with the slider that opens with a click, from −55 to 125 °C. The program gets it with the next conversion, which takes 750 ms at 12 bits and half as long for every bit less. Before the first conversion the sensor says 85 °C, like the real one.
+
+What to look out for:
+
+- **The reset of the bus.** The original DS18B20 needs 480 µs, the one made by UMW asks for at least 1 ms. The library `static_onewire.h` of ch32fun takes 480 µs. The emulator answers, and warns once that the other sensor may not. The example makes the reset longer.
+- **The time of reading.** A bit is valid for 15 µs after the beginning of its slot. The emulator holds it for 30 µs, a real sensor for 15 to 60 µs. The library reads close to the 15 µs.
+- **Power from the data wire** (VDD on the ground) is not emulated: the sensor works as if it had a supply, and a warning says so.
+
+<PartGuide type="ds18b20" />
 
 ### SPI device {#spi-device}
 

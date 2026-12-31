@@ -97,7 +97,7 @@ describe('a part of the board that runs', () => {
     expect(livePart(info('analog', { volts: 1.234, min: 0, max: 3.3 })).lines).toEqual(['1.23 V']);
     expect(livePart(info('i2c-master', { transactions: 3, last: 'ACK 01' })).lines).toEqual(['3 ×', 'ACK 01']);
     const operable = (type: string, props: ComponentInfo['props'] = {}): boolean => isOperable(livePart(info(type, props)));
-    expect(['button', 'touch-pad', 'analog', 'ssd1306-i2c', 'ssd1306-spi', 'ws2812', 'buzzer'].every((t) => operable(t))).toBe(true);
+    expect(['button', 'touch-pad', 'analog', 'ssd1306-i2c', 'ssd1306-spi', 'ws2812', 'buzzer', 'encoder', 'ds18b20'].every((t) => operable(t))).toBe(true);
     expect(operable('i2c-device', { 'value:temp': 1 })).toBe(true);
     expect(['led', 'resistor', 'pullup', 'gnd', 'vdd', 'gate', 'generator', 'i2c-master', 'i2c-device', 'eeprom-24c02', 'seven-segment', 'seven-segment-4'].some((t) => operable(t))).toBe(false);
   });
@@ -172,6 +172,31 @@ describe('a seven-segment display and a buzzer', () => {
   });
 });
 const info39 = (type: string, props: ComponentInfo['props']): ComponentInfo => ({ id: 'x', type, props, net: null, level: 0, duty: 0 });
+
+describe('a knob and a thermometer', () => {
+  it('turning and pressing are inputs of the encoder; the picture follows where it stands', () => {
+    const h = createHarness();
+    h.commands.length = 0;
+    const p = livePart(info39('encoder', { quarters: 10, edges: 4, pressed: false }));
+    expect(p.turn!.angle).toBe(45);
+    p.turn!.set(h.emu, 1);
+    p.turn!.set(h.emu, -2);
+    p.press!.set(h.emu, true);
+    expect(h.commands).toEqual([
+      { type: 'setDeviceValue', componentId: 'x', name: 'cw', value: 1 },
+      { type: 'setDeviceValue', componentId: 'x', name: 'ccw', value: 2 },
+      { type: 'setDeviceValue', componentId: 'x', name: 'press', value: 1 },
+    ]);
+  });
+  it('the slider of the thermometer is in degrees, the board takes sixteenths above −55 °C', () => {
+    const h = createHarness();
+    h.commands.length = 0;
+    const p = livePart(info39('ds18b20', { temperature: -0.5 }));
+    expect([p.lines, p.slider!.min, p.slider!.max]).toEqual([['-0.5 °C'], -55, 125]);
+    for (const v of [-55, 25.0625, 125]) p.slider!.set(h.emu, v);
+    expect(h.commands.map((c) => ('value' in c ? c.value : null))).toEqual([0, 1281, 2880]);
+  });
+});
 
 describe('the level of a wire', () => {
   const pin = (name: string, change: Partial<PinInfo> = {}): PinInfo => ({ name, mode: 'output', level: 0, floating: false, short: false, net: '', lead: '1', shared: [], forced: 'z', ...change });

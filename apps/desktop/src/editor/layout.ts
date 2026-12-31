@@ -4,12 +4,12 @@ import { DEFAULT_PART } from '@ch32v003/core';
 import type { BoardSpec, ChipSpec, ComponentSpec, LayoutItem, LayoutRotation, LayoutWire } from '@ch32v003/core';
 import { keyOf, isJunction, ownerOf, placeItem, shapeOf, viewOf, wireGroups, withNets } from './document';
 import type { EditorDoc, PlacedItem, PlacedPin } from './document';
-import { OUTWARD, overlaps, turned } from './geometry';
+import { isBoxed, OUTWARD, overlaps, turned } from './geometry';
 import type { Box, Point, Shape, Side } from './geometry';
 
 /** The box of a part with the room for its texts: the name above (or beside a part that stands upright), the value or the program below. */
 export function roomOf(shape: Shape, at: Point): Box {
-  const boxed = shape.kind === 'chip' || shape.kind === 'box' || shape.kind === 'source' || shape.kind === 'digits';
+  const boxed = isBoxed(shape);
   const beside = !boxed && shape.h > shape.w ? 9 : 0;
   // (a chip has the numbers of its pins beside it)
   const sides = shape.kind === 'chip' ? 3 : 0;

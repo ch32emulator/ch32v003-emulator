@@ -148,6 +148,23 @@ describe('the examples do what they say', { timeout: 60_000 }, () => {
     await t.until('the pause', () => hz() === 0);
   });
 
+  it('encoder: every detent is four counts', async () => {
+    const t = await start('encoder');
+    const position = (): number => Number(/relative=(-?\d+) absolute=\d+ delta=-?\d+\n$/.exec(t.console())?.[1] ?? NaN);
+    await t.until('ready', () => t.emu.board!.timeNs > 110e6);
+    t.emu.setDeviceValue('knob1', 'cw', 1);
+    await t.until('one to the right', () => position() === 4);
+    t.emu.setDeviceValue('knob1', 'ccw', 3);
+    await t.until('three to the left', () => position() === -8);
+  });
+
+  it('thermometer: both temperatures are printed, a new one with the next reading', async () => {
+    const t = await start('ds18b20');
+    await t.until('both', () => /2 on the bus\n(?=[^]*: 21\.5000 C\n)(?=[^]*: -5\.0000 C\n)/.test(t.console()));
+    t.emu.setDeviceValue('temp1', 'temperature', (30 + 55) * 16);
+    await t.until('the new one', () => t.console().includes(': 30.0000 C'));
+  });
+
   it('WS2812: the rainbow walks and the white dot jumps from LED to LED', async () => {
     const t = await start('ws2812');
     const leds = (): string[] => String(t.part('strip1').props['pixels']).match(/.{6}/g) ?? [];

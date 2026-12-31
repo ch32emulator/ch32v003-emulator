@@ -172,6 +172,7 @@ export const liveText = {
   screen: (id: string): string => `Show the picture of ${id}`,
   leds: (id: string): string => `Show the LEDs of ${id}`,
   sound: 'sound',
+  turnTitle: (id: string, right: boolean): string => `Turn ${id} to the ${right ? 'right' : 'left'} (${right ? '→' : '←'})`,
   soundTitle: (id: string): string => `Let me hear ${id}`,
   ledsPicture: (count: number): string => `Colours of the ${count} LEDs`,
   led: 'LED',

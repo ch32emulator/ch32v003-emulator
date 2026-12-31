@@ -4,6 +4,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useChipsStore } from '../stores/chips';
 import { useEmuStore } from '../stores/emu';
+import { isBoxed } from '../../../editor/geometry';
 import { BuzzerSound } from '../lib/buzzerSound';
 import { STEP, isComponent } from '../lib/editorView';
 import type { DrawnPart } from '../lib/editorView';
@@ -22,7 +23,7 @@ const id = computed(() => props.drawn.item.id);
 const isChip = computed(() => !isComponent(props.drawn.owner));
 const w = computed(() => props.drawn.item.shape.w * STEP);
 const h = computed(() => props.drawn.item.shape.h * STEP);
-const upright = computed(() => props.drawn.item.shape.kind !== 'source' && props.drawn.item.shape.kind !== 'box' && h.value > w.value);
+const upright = computed(() => !isBoxed(props.drawn.item.shape) && h.value > w.value);
 
 const live = computed(() => {
   const c = isChip.value ? undefined : chips.components.find((x) => x.id === id.value);
@@ -86,7 +87,32 @@ function act(): void {
   else if (live.value.sound) hear();
   else if (opensPanel(live.value)) emit('open');
 }
+// a knob: a click is a detent, holding the arrow goes on turning
+const HOLD_MS = 400;
+const REPEAT_MS = 90;
+let repeat: ReturnType<typeof setTimeout> | null = null;
+function turn(detents: number, wait = HOLD_MS): void {
+  live.value.turn?.set(emu, detents);
+  repeat = setTimeout(() => turn(detents, REPEAT_MS), wait);
+}
+function release(): void {
+  if (repeat !== null) clearTimeout(repeat);
+  repeat = null;
+}
+function onTurn(e: PointerEvent, detents: number): void {
+  if (e.button !== 0) return;
+  (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  release();
+  turn(detents);
+}
+onBeforeUnmount(release);
+
 function onKey(e: KeyboardEvent): void {
+  if (live.value.turn && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    if (e.type === 'keydown') live.value.turn.set(emu, e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (e.key !== ' ' && e.key !== 'Enter') return;
   e.preventDefault();
   if (e.repeat) return;
@@ -117,7 +143,7 @@ const hold = (): void => live.value.press?.set(emu, !live.value.press.on);
     >
       <title v-if="operable">{{ label }}</title>
       <rect class="ring" x="-4" y="-4" :width="w + 8" :height="h + 8" rx="6" />
-      <PartSymbol :shape="drawn.item.shape" :rotate="drawn.rotate" :name="drawn.name" :lines="lines" :color="drawn.color" :marks="drawn.marks" :lit="live.lit" :pressed="live.press?.on ?? false" :segments="live.segments" :sounding="(live.sound?.hz ?? 0) > 0" />
+      <PartSymbol :shape="drawn.item.shape" :rotate="drawn.rotate" :name="drawn.name" :lines="lines" :color="drawn.color" :marks="drawn.marks" :lit="live.lit" :pressed="live.press?.on ?? false" :segments="live.segments" :sounding="(live.sound?.hz ?? 0) > 0" :angle="live.turn?.angle" />
       <g v-if="screen" class="screen" :transform="`translate(${screen.x} ${screen.y}) scale(${screen.scale})`">
         <rect :width="screen.width" :height="screen.height" />
         <path :d="picture" data-testid="live-screen" />
@@ -129,6 +155,12 @@ const hold = (): void => live.value.press?.set(emu, !live.value.press.on);
       <title>{{ T.soundTitle(id) }}</title>
       <rect class="mark" width="28" height="11" rx="3" /><text x="14" y="8" text-anchor="middle">{{ T.sound }}</text>
     </g>
+    <template v-if="live.turn">
+      <g v-for="right in [false, true]" :key="String(right)" class="hold turn" :transform="`translate(${holdAt.x + (right ? 32 : -22)} ${holdAt.y})`" role="button" tabindex="0" :aria-label="T.turnTitle(id, right)" :data-turn="right ? 'right' : 'left'" @pointerdown.stop="onTurn($event, right ? 1 : -1)" @pointerup="release" @pointercancel="release" @lostpointercapture="release" @keydown.space.prevent="live.turn.set(emu, right ? 1 : -1)" @keydown.enter.prevent="live.turn.set(emu, right ? 1 : -1)">
+        <title>{{ T.turnTitle(id, right) }}</title>
+        <rect class="mark" width="18" height="11" rx="3" /><path :d="right ? 'M6.5 2.5L12 5.5L6.5 8.5z' : 'M11.5 2.5L6 5.5L11.5 8.5z'" />
+      </g>
+    </template>
     <g v-if="live.press" class="hold" :class="{ on: live.press.on && !held }" :transform="`translate(${holdAt.x} ${holdAt.y})`" role="checkbox" tabindex="0" :aria-checked="live.press.on" :aria-label="T.holdTitle(id)" :data-hold="id" @pointerdown.stop @click="hold" @keydown.space.prevent="hold" @keydown.enter.prevent="hold">
       <title>{{ T.holdTitle(id) }}</title>
       <rect class="mark" width="28" height="11" rx="3" /><text x="14" y="8" text-anchor="middle">{{ T.hold }}</text>
@@ -153,6 +185,9 @@ const hold = (): void => live.value.press?.set(emu, !live.value.press.on);
 .hold { cursor: pointer; outline: none; }
 .mark { fill: var(--card); stroke: var(--muted); }
 .hold text { font-family: var(--mono); font-size: 8px; fill: var(--muted); user-select: none; }
+.turn path { fill: var(--muted); }
+.turn:active .mark { fill: var(--accent); }
+.turn:active path { fill: #fff; }
 .hold:hover .mark, .hold:focus-visible .mark { stroke: var(--accent); }
 .hold.on:not(.hear) .mark { fill: var(--bad); stroke: var(--bad); }
 .hold.on text { fill: #fff; }

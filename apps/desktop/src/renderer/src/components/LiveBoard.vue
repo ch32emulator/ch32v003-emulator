@@ -238,8 +238,8 @@ const boxesOf = (doc: EditorDoc): Array<[string, Box]> => [...viewOf(doc).items.
       <section v-if="opened" ref="panel" class="card panel" role="dialog" :aria-label="opened.id" :style="{ left: `${place.left}px`, top: `${place.top}px` }" data-testid="part-panel">
         <div class="title"><strong>{{ opened.id }}</strong><button type="button" class="secondary close" :title="T.close" :aria-label="T.close" data-testid="part-close" @click="close">×</button></div>
         <div v-if="opened.live.slider" class="line">
-          <input type="range" :min="opened.live.slider.min" :max="opened.live.slider.max" step="0.01" :value="opened.live.slider.value" :aria-label="opened.id" data-testid="analog-slider" @input="opened.live.slider.set(emu, Number(($event.target as HTMLInputElement).value))" />
-          <span class="mono small" data-testid="analog-volts">{{ opened.live.slider.value.toFixed(2) }} V</span>
+          <input type="range" :min="opened.live.slider.min" :max="opened.live.slider.max" :step="opened.live.slider.step" :value="opened.live.slider.value" :aria-label="opened.id" data-testid="analog-slider" @input="opened.live.slider.set(emu, Number(($event.target as HTMLInputElement).value))" />
+          <span class="mono small" data-testid="analog-volts">{{ opened.live.slider.text }}</span>
         </div>
         <DeviceValueInput v-for="v in opened.live.values ?? []" :key="v.name" :name="v.name" :value="v.value" @apply="(x: number) => v.set(emu, x)" />
         <OledDisplay v-if="opened.live.screen" v-bind="opened.live.screen" />

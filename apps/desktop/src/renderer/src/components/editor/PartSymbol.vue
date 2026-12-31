@@ -2,7 +2,7 @@
 // The picture of a chip or a component in the board editor: the body turned with the part, every text upright. One step of the grid is `STEP` pixels.
 import { computed } from 'vue';
 import type { LayoutRotation } from '@ch32v003/core';
-import { OUTWARD } from '../../../../editor/geometry';
+import { OUTWARD, isBoxed } from '../../../../editor/geometry';
 import type { PinShape, Shape } from '../../../../editor/geometry';
 import { STEP } from '../../lib/editorView';
 import { freeRoom } from '../../lib/segments';
@@ -25,8 +25,10 @@ const props = withDefaults(
     /** How much the segments of a display are lit (`SevenSegment.observe`), and a buzzer sounds. */
     segments?: string;
     sounding?: boolean;
+    /** How far a knob is turned (degrees). */
+    angle?: number;
   }>(),
-  { rotate: 0, name: '', lines: () => [], color: undefined, marks: () => ({}), lit: undefined, pressed: false, segments: undefined, sounding: false },
+  { rotate: 0, name: '', lines: () => [], color: undefined, marks: () => ({}), lit: undefined, pressed: false, segments: undefined, sounding: false, angle: 0 },
 );
 
 const w = computed(() => props.shape.w * STEP);
@@ -37,8 +39,13 @@ const body = computed(() => {
   const { w: a, h: b } = own.value;
   return { 0: '', 90: `matrix(0 1 -1 0 ${b} 0)`, 180: `matrix(-1 0 0 -1 ${a} ${b})`, 270: `matrix(0 -1 1 0 0 ${a})` }[props.rotate];
 });
-const boxed = computed(() => props.shape.kind === 'chip' || props.shape.kind === 'box' || props.shape.kind === 'source' || props.shape.kind === 'digits');
+const boxed = computed(() => isBoxed(props.shape));
 const upright = computed(() => props.shape.h > props.shape.w);
+
+const knob = computed(() => {
+  const a = freeRoom(props.shape, STEP);
+  return { x: a.x + a.width / 2, y: a.y + a.height / 2, r: Math.min(a.width, a.height) / 2 - 2 };
+});
 
 /** The mark at pin 1: inside the body, on the side away from pin 2. */
 const first = computed(() => {
@@ -79,6 +86,11 @@ const outside = (p: PinShape, far: number): { x: number; y: number; anchor: 'sta
       </template>
     </g>
     <path v-if="sounding" class="waves" :transform="`translate(${w / 2} ${h / 2})`" d="M10.3 -14.7A18 18 0 0 1 16.3 -7.6M12.6 -18A22 22 0 0 1 19.9 -9.3" />
+    <g v-if="shape.kind === 'knob'" class="knob" :class="{ down: pressed }" :transform="`translate(${knob.x} ${knob.y})`">
+      <circle :r="knob.r" />
+      <circle class="cap" :r="knob.r * 0.72" />
+      <path :d="`M0 ${-knob.r * 0.25}V${-knob.r * 0.95}`" :transform="`rotate(${angle})`" />
+    </g>
     <SegmentDigits v-if="shape.digits !== undefined" :digits="shape.digits" :lit="segments" :color="color" v-bind="freeRoom(shape, STEP)" />
     <template v-if="boxed">
       <text v-for="p in shape.pins" :key="p.number ?? p.names[0]" class="pin-label" :x="label(p).x" :y="label(p).y" :text-anchor="label(p).anchor" :transform="label(p).turn" dominant-baseline="central">{{ p.label }}</text>
@@ -100,6 +112,9 @@ text { font-family: var(--mono); font-size: 9px; fill: var(--fg); user-select: n
 .first { fill: none; stroke: var(--fg); }
 .lines { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-linejoin: round; }
 .lines rect, .lines circle { fill: var(--card); }
+.knob circle { fill: var(--card); stroke: var(--fg); stroke-width: 1.4; }
+.knob path { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.knob.down .cap { fill: var(--border); }
 .waves { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 .name { font-weight: 600; font-size: 10px; }
 .value, .number, .mark { fill: var(--muted); font-size: 8px; }
