@@ -9,6 +9,7 @@ import { TouchPad } from './touchpad';
 import { ClusterDriver } from './cluster';
 import { Eeprom24c02, I2cGenericDevice, I2cMaster, Ssd1306I2c } from './i2cdev';
 import { SpiGenericDevice, SpiMaster, Ssd1306Spi } from './spidev';
+import { Buzzer, SevenSegment } from './observers';
 import { Ws2812 } from './ws2812';
 import type { Behaviour, BehaviourHost } from './cluster';
 import type { StateArchive } from '../snapshot/state';
@@ -333,6 +334,11 @@ function createByType(spec: ComponentSpec, env: ComponentEnv): Component {
       return new Ssd1306Spi(spec.id, env, spec);
     case 'spi-master':
       return new SpiMaster(spec.id, env, spec);
+    case 'seven-segment':
+    case 'seven-segment-4':
+      return new SevenSegment(spec.id, spec.type, env, spec);
+    case 'buzzer':
+      return new Buzzer(spec.id, env, spec);
     case 'ws2812':
       return new Ws2812(spec.id, env, spec);
     case 'gate': {

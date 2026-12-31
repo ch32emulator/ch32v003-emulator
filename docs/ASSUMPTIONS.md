@@ -488,3 +488,10 @@ Nezdokumentované nebo nejisté chování HW, které emulátor řeší po svém 
 - **Zdroj nejistoty:** rozdíly mezi verzemi součástky a mlčení datasheetů.
 - **Ověření na HW:** bez ověření (zadavatel pásek neměřil).
 - **Výsledek ověření:** neověřeno na skutečném pásku; pravidla z datasheetů hlídá `ws2812.test.ts`. Chybějící poslední LED u ovladače z ch32fun souhlasí s hlášením ze skutečného čipu (cnlohr/ch32fun#236).
+
+### A-062: Sedmisegment a bzučák (M39)
+- **Popis:** obě součástky jen sledují svoje sítě. Emulátor nepočítá proudy, takže neví, jak silně segment svítí ani jak hlasitě bzučák hraje.
+- **Zvolené chování (F15, R4 a R7):** každý segment svítí podle pravidla LED (A-060), jas je podíl posledních 50 ms; čtyři číslice s přepínáním jsou proto vidět najednou. Okno jas kreslí s odmocninou, aby čtvrtinový jas byl dobře čitelný. **Pasivní bzučák** hraje frekvenci, kterou dostává mezi svými vývody (i mezi dvěma piny v protifázi); počítá se z period posledního tónu, 2,5 periody po poslední hraně je ticho. Hlasitost je podíl první harmonické, sin(π · střída). **Aktivní bzučák** hraje vlastní tón, dokud má napětí správným směrem. Stálé napětí na pasivním bzučáku je ticho, lupnutí se nepřehrává.
+- **Zdroj nejistoty:** zjednodušení, ne neznalost čipu.
+- **Ověření na HW:** bez ověření (dohodnuté pravidlo emulátoru).
+- **Výsledek ověření:** dohodnuté pravidlo emulátoru, hlídá ho `observers.test.ts`.

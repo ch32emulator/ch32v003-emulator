@@ -35,12 +35,12 @@ export const ERC_RULES: readonly ErcRule[] = [
   { id: 'ERC-007', title: 'An EXTI line or a USART receiver listens to a net that nothing drives', ref: 'RM 7.2 (a floating input reads an undefined level), chapter 6 (EXTI)' },
   { id: 'ERC-008', title: 'A net joins chips with different supply voltages', ref: 'datasheets table 3-1 and 3-2 (VDD, VIN max VDD + 0.3 V)' },
   { id: 'ERC-009', title: 'A net has resistors to the supply and to the ground: voltage dividers are not computed', ref: 'A-059 (a net is a logic level, the emulator computes no currents)' },
-  { id: 'ERC-010', title: 'A button or an LED is wired so that it does nothing', ref: 'A-059, A-060 (what the emulator makes of buttons and LEDs)' },
+  { id: 'ERC-010', title: 'A button, an LED, a display or a buzzer is wired so that it does nothing', ref: 'A-059, A-060, A-062 (what the emulator makes of these parts)' },
   { id: 'ERC-011', title: 'A supply pin is not wired to its supply', ref: 'datasheet table 2-1 (VDD and VSS of the packages), A-059' },
   // found only while a board is drawn (`checkDrawing`, M31): the board runs with them, but on a bench it would not work or would not last
   { id: 'ERC-012', title: 'A terminal of a component is not wired', ref: 'the terminals of the components in the catalog (components/catalog.ts); an open input reads an undefined level (RM 7.2)' },
   { id: 'ERC-013', title: 'Two devices on one I2C bus have the same address', ref: 'NXP UM10204 (I2C-bus specification), rev. 7, features of the bus: every device is addressed by a unique address' },
-  { id: 'ERC-014', title: 'An LED has no resistor', ref: 'CH32V003 datasheet table 3-1 (an I/O pin gives and takes at most 20 mA); nothing else limits the current of an LED' },
+  { id: 'ERC-014', title: 'An LED or a segment of a display has no resistor', ref: 'CH32V003 datasheet table 3-1 (an I/O pin gives and takes at most 20 mA); nothing else limits the current of an LED' },
 ];
 
 /** Is this the id of a finding of the rule check? */

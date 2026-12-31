@@ -71,7 +71,10 @@ export interface NetSetConfig {
 }
 
 /** Is a net with this code of `NetSet.read` held low by something? (Two outputs against each other pull it low as well, A-016.) */
-const isDrivenLow = (code: number): boolean => (code & 1) === 0 && ((code >> 1) & NetFlag.FLOATING) === 0;
+export const isDrivenLow = (code: number): boolean => (code & 1) === 0 && ((code >> 1) & NetFlag.FLOATING) === 0;
+
+/** Is a net with this code held high by something? */
+export const isDrivenHigh = (code: number): boolean => code === 1;
 
 /** For the message about a short circuit: a net that resistors have joined, where the two outputs may be at different ends (Q-044, K1). */
 export function joinedText(net: Net): string {

@@ -4,6 +4,7 @@
 // drawing and a warning of the running board never disagree (test `check.test.ts`).
 import { partOf } from '../chips';
 import { componentDesc } from '../components/catalog';
+import { SEGMENTS } from '../components/observers';
 import type { ComponentSpec } from '../components/component';
 import type { BoardSpec } from './boardConfig';
 import { isI2cLine, staticFindings } from './erc';
@@ -127,7 +128,15 @@ function bareLeds(spec: BoardSpec, warn: Warn): void {
     const kind = componentDesc(type ?? '')?.terminals.find((t) => t.name === nameOf(ref))?.kind;
     return kind === 'out' || kind === 'od';
   };
+  const held = (ref: string): boolean => spec.nets.find((n) => n.pins.includes(ref))?.pins.some(holds) === true;
   for (const c of spec.components) {
+    if (c.type === 'seven-segment' || c.type === 'seven-segment-4') {
+      // one finding for a display: a segment is held on both its sides
+      const refs = (names: readonly string[]): string[] => names.map((t) => `${c.id}.${t}`).filter(held);
+      const bare = refs(SEGMENTS);
+      if (bare.length > 0 && refs(['com', 'd1', 'd2', 'd3', 'd4']).length > 0) warn('ERC-014', bare, `${bare.length === 1 ? 'a segment' : `${bare.length} segments`} of the display "${c.id}" ${bare.length === 1 ? 'has' : 'have'} no resistor: on a real board nothing limits the current and the pin or the segment is overloaded. Put a resistor (about 330 Ω to 1 kΩ) in series with every segment`);
+      continue;
+    }
     if (c.type !== 'led') continue;
     // the nets of the file: a resistor in series has the LED on a net of its own
     const sides = ['a', 'k'].map((t) => spec.nets.find((n) => n.pins.includes(`${c.id}.${t}`)));

@@ -284,5 +284,18 @@ export function resolveWiring(input: WiringInput): Wiring {
       break;
     }
   }
+
+  // 6. displays and buzzers that a supply symbol holds the wrong way round
+  for (const c of input.components) {
+    const wrong = (terminals: readonly string[], rail: RailKind): string[] => terminals.map((t) => `${c.id}.${t}`).filter((ref) => railOf(ref)?.kind === rail);
+    if (c.type === 'seven-segment' || c.type === 'seven-segment-4') {
+      const anode = c['common'] === 'anode';
+      const refs = wrong(['com', 'd1', 'd2', 'd3', 'd4'], anode ? 'gnd' : 'vdd');
+      if (refs.length > 0) warn('ERC-010', c.id, refs, `the display "${c.id}" never lights: it has a common ${anode ? 'anode' : 'cathode'}, which is on the ${anode ? 'ground' : 'supply'}. Wire it to the ${anode ? 'supply' : 'ground'}, or set the common terminal to ${anode ? 'cathode' : 'anode'}`);
+    } else if (c.type === 'buzzer' && c['kind'] === 'active') {
+      const refs = [...wrong(['a'], 'gnd'), ...wrong(['k'], 'vdd')];
+      if (refs.length > 0) warn('ERC-010', c.id, refs, `the active buzzer "${c.id}" never sounds: its plus is on the ground or its minus on the supply. Turn it round`);
+    }
+  }
   return { nets: wired, components: wiringOf, chipVdd, warnings, errors };
 }

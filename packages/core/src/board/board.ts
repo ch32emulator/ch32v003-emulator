@@ -6,6 +6,7 @@
 // M3 adds the debug API of the board (§10.2): holds, halt / resume / step / reset, the confirmed time
 // (§6.5) with the console output and warnings released only up to it, and the input journal (§7.1).
 import type { WarningRecord } from '../assumptions';
+import { isObserver } from '../components/observers';
 import { createComponent } from '../components/parts';
 import { Button, Led, Resistor } from '../components/parts';
 import { componentDesc } from '../components/catalog';
@@ -1058,6 +1059,14 @@ export class Board {
         const k = this.terminalNets.get(`${c.id}.k`);
         const wired = a !== undefined && k !== undefined;
         return { ...c.view(), net: net?.name ?? null, level: wired && this.nets.lit(a, k, t, 0, 0) ? 1 : 0, duty: wired ? this.nets.litFraction(a, k, from, t) : 0 };
+      }
+      if (isObserver(c)) {
+        const seen = c.observe((terminal) => {
+          const n = this.terminalNets.get(`${c.id}.${terminal}`);
+          return n === undefined ? null : this.nets.waveform(n, from, t);
+        }, from, t);
+        const view = c.view();
+        return { ...view, props: { ...view.props, ...seen }, net: net?.name ?? null, level: 0, duty: 0 };
       }
       const code = net ? this.nets.read(net, t, 0, 0) : 0;
       // (the brightness only of an LED: a data line has thousands of edges in 50 ms, and the window asks 30 times a second)

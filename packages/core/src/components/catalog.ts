@@ -8,7 +8,7 @@ export const COMPONENT_GROUPS = [
   { id: 'power', name: 'Power' },
   { id: 'passive', name: 'Resistors' },
   { id: 'inputs', name: 'Inputs' },
-  { id: 'outputs', name: 'Lights and displays' },
+  { id: 'outputs', name: 'Lights, displays and sound' },
   { id: 'sources', name: 'Signal sources' },
   { id: 'logic', name: 'Logic' },
   { id: 'devices', name: 'I2C and SPI devices' },
@@ -93,6 +93,14 @@ export interface ComponentDesc {
   readonly since?: 3;
 }
 
+const segments: readonly TerminalDesc[] = [
+  ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name): TerminalDesc => ({ name, title: name.toUpperCase(), kind: 'passive' })),
+  { name: 'dp', title: 'DP', kind: 'passive', optional: true, since: 3 },
+];
+const SEGMENT_PARAMS: readonly ParamDesc[] = [
+  { name: 'common', title: 'Common terminal', kind: 'choice', choices: ['cathode', 'anode'], default: 'cathode', hint: 'Cathode: a segment lights when its pin is high and the common one low. Anode: the other way round.' },
+  { name: 'color', title: 'Colour', kind: 'color', default: 'red' },
+];
 const supply: readonly TerminalDesc[] = [
   { name: 'vdd', title: 'VDD', kind: 'supply', optional: true, since: 3 },
   { name: 'gnd', title: 'GND', kind: 'supply', optional: true, since: 3 },
@@ -188,6 +196,30 @@ export const COMPONENT_CATALOG: readonly ComponentDesc[] = [
     params: [
       { name: 'color', title: 'Colour', kind: 'color', default: 'red' },
       { name: 'to', title: 'Cathode', kind: 'choice', choices: ['gnd'], unlessWired: 'k', hint: 'Only when the cathode is not wired: it is on the ground.' },
+    ],
+  },
+  {
+    type: 'seven-segment', group: 'outputs', name: 'Seven-segment digit', prefix: 'digit', since: 3,
+    description: 'One digit with a decimal point. Every segment needs a resistor.',
+    terminals: [...segments, { name: 'com', title: 'COM', kind: 'passive' }],
+    params: SEGMENT_PARAMS,
+  },
+  {
+    type: 'seven-segment-4', group: 'outputs', name: 'Seven-segment display, 4 digits', prefix: 'digits', since: 3,
+    description: 'Four digits that share the pins of their segments: the program lights them one after another. Every segment needs a resistor.',
+    terminals: [...segments, ...[1, 2, 3, 4].map((k): TerminalDesc => ({ name: `d${k}`, title: `D${k}`, kind: 'passive' }))],
+    params: SEGMENT_PARAMS,
+  },
+  {
+    type: 'buzzer', group: 'outputs', name: 'Buzzer', prefix: 'buzzer', since: 3,
+    description: 'Passive: it plays the frequency it gets. Active: it has a tone of its own and needs only a voltage.',
+    terminals: [
+      { name: 'a', title: '+', kind: 'passive' },
+      { name: 'k', title: '−', kind: 'passive' },
+    ],
+    params: [
+      { name: 'kind', title: 'Kind', kind: 'choice', choices: ['passive', 'active'], default: 'passive' },
+      { name: 'toneHz', title: 'Tone of an active one (Hz)', kind: 'number', min: 20, max: 20_000, default: 2300 },
     ],
   },
   {
