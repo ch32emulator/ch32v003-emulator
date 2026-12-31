@@ -68,8 +68,8 @@ export function cases(text: string, prefix: string): Map<string, string> {
 }
 
 /** The sections of a capture (one per start of the probe: the `uid=` line), each as cases. */
-export function chipRuns(file: string, prefix: string): Array<Map<string, string>> {
-  const text = readFileSync(path.join(here, '../../../../calibration/2026-12-18', file), 'utf8');
+export function chipRuns(file: string, prefix: string, day = '2026-12-18'): Array<Map<string, string>> {
+  const text = readFileSync(path.join(here, '../../../../calibration', day, file), 'utf8');
   const parts = text.split(new RegExp(`^(?=${prefix} uid=)`, 'm')).filter((p) => p.includes('uid='));
   return parts.map((p) => cases(p, prefix));
 }

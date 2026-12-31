@@ -207,7 +207,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   private mPec = false;
   /** POS: the ACK bit as it was at the acknowledge before (it decides the next byte). */
   private ackLatch = 0;
-  /** The master receiver sent a NACK: no further byte. */
+  /** The byte before was not acknowledged (by the slave, or by this master as the receiver): no further byte until STOP or START. */
   private mNacked = false;
   /** Board time of the byte the master clocks (from its start to its end, −1: none / not ended): a START of another master inside it is a bus error. */
   private mByteFromNs = -1;
@@ -429,6 +429,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
   }
 
   private beginRepeatedStart(cycle: number): void {
+    this.mNacked = false; // the NACK belongs to the transfer before (measured: probe_i2c_af `restart`)
     // SCL is low: release SDA, then SCL T_low later; SDA falls T_low + 1 after SCL is seen high
     this.line(1, false, this.ctx.time.timeOf(cycle));
     this.schedMaster(cycle + this.clockCycles().low, M.RS_RISE);
@@ -608,6 +609,7 @@ export class I2c extends Peripheral32 implements SensitiveSource {
       // the transmitter released SDA for the acknowledge; it stays released while SCL is held
       if (!acked) {
         this.mPhase = M.HOLD;
+        this.mNacked = true;
         this.setFlags1(AF);
         this.pendingStopOrStart(f, true);
         return;
@@ -707,7 +709,9 @@ export class I2c extends Peripheral32 implements SensitiveSource {
     if ((this.star1 & (SB | ADDR | ADD10)) !== 0) return; // still waiting for the clearing sequence
     if ((this.ctlr1 & STOP) !== 0) return this.beginStop(now);
     if ((this.ctlr1 & START) !== 0) return this.beginRepeatedStart(now);
-    if ((this.star1 & AF) !== 0) return; // the software must generate STOP / START (TRM 13.5.2)
+    // the byte was not acknowledged: the software must generate STOP / START (TRM 13.5.2). An AF left over from an earlier transfer does not matter:
+    // the chip sends and receives with it (measured: probe_i2c_af, Q-055)
+    if (this.mNacked && (this.star1 & AF) !== 0) return;
     if ((this.star2 & TRA) !== 0) {
       if (!this.txFull) return; // waits for data (TXE)
       const b = this.txDr;

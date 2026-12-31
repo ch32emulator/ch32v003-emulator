@@ -191,6 +191,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = probe_wires ]; then build_own probe_wires pr
 # the two-board probes (docs/PRUZKUM-PERIFERII.md 9): probe_i2c and probe_spi in two parts, probe_link in parts 1 (USART, ADC trigger), 3 and 5 (standby of
 # board A or B: E4 and E5; E3), 4 (E6, only with the temporary wire 9)
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_i2c ]; then for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_i2c probe_i2c "probe_i2c$part"; done; fi
+# probe_i2c_af: the transfer behind an address nobody acknowledged, AF left set (M41, Q-055)
+if [ "$WHAT" = all ] || [ "$WHAT" = probe_i2c_af ]; then build_own probe_i2c_af probe_i2c_af; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_spi ]; then for part in 1 2; do EXTRA_CFLAGS=-DPART=$part build_own probe_spi probe_spi "probe_spi$part"; done; fi
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_link ]; then
   EXTRA_CFLAGS=-DPART=1 build_own probe_link probe_link probe_link1
@@ -211,7 +213,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = seven_segment ]; then
   build_segments seven_segment 1
   build_segments seven_segment_4 4
 fi
-for own in i2c_sensor_read i2c_eeprom spi_sensor_read touch_key wdg_margin ws2812_strip buzzer_tones encoder_exti ds18b20_read; do
+for own in i2c_sensor_read i2c_eeprom i2c_scan spi_sensor_read touch_key wdg_margin ws2812_strip buzzer_tones encoder_exti ds18b20_read; do
   if [ "$WHAT" = all ] || [ "$WHAT" = "$own" ]; then build_own "$own" "$own"; fi
 done
 if [ "$WHAT" = all ] || [ "$WHAT" = debug_target ]; then build_own debug_target debug_target; fi

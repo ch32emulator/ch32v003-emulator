@@ -2,7 +2,11 @@
 import type { Board } from '../../src/board/board';
 import type { SchedulerState } from '../../src/scheduler/scheduler';
 
-export function describeBoard(b: Board): Record<string, string> {
+/**
+ * `pendingFetch`: a running chip whose instruction waits for its fetch may have the wait in `cycles` or still in `stallStart`, depending on where its slice
+ * ended; the start of the instruction (`progressNs`) is the same (docs/CAUSAL.md). The option compares that start.
+ */
+export function describeBoard(b: Board, pendingFetch = false): Record<string, string> {
   const out: Record<string, string> = {};
   b.nets.nets.forEach((n) => {
     n.drivers.forEach((d) => {
@@ -13,7 +17,7 @@ export function describeBoard(b: Board): Record<string, string> {
     out[`cluster ${i}`] = JSON.stringify(k.saveState());
   });
   b.chips.forEach((c) => {
-    out[`chip ${c.config.chipId} cpu`] = JSON.stringify({ cycles: c.cpu.cycles, pc: c.cpu.pc, state: c.cpu.state, regs: Array.from(c.cpu.regs), mepc: c.cpu.mepc, mcause: c.cpu.mcause });
+    out[`chip ${c.config.chipId} cpu`] = JSON.stringify({ cycles: pendingFetch ? Math.max(c.cpu.cycles, c.cpu.stallStart) : c.cpu.cycles, pc: c.cpu.pc, state: c.cpu.state, regs: Array.from(c.cpu.regs), mepc: c.cpu.mepc, mcause: c.cpu.mcause });
     out[`chip ${c.config.chipId} ram`] = Buffer.from(c.bus.ram8).toString('base64');
     const s = c.saveState();
     out[`chip ${c.config.chipId} peripherals`] = JSON.stringify(s.peripherals, (k, v) => (k === 'histories' ? undefined : v));
@@ -28,9 +32,9 @@ export function describeBoard(b: Board): Record<string, string> {
 }
 
 /** `null` when the boards are identical, else a message with the first difference. */
-export function diffBoards(a: Board, b: Board): string | null {
-  const x = describeBoard(a);
-  const y = describeBoard(b);
+export function diffBoards(a: Board, b: Board, pendingFetch = false): string | null {
+  const x = describeBoard(a, pendingFetch);
+  const y = describeBoard(b, pendingFetch);
   for (const k of Object.keys(x)) {
     if (x[k] !== y[k]) {
       let i = 0;
