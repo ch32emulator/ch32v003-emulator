@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-056: Zdrojáky Arduino jádra pro panel Source (M43)
-- **Stav:** otevřená, čeká na rozhodnutí zadavatele (dotaz zadavatele 2026-12-31)
+- **Stav:** zodpovězená 2026-12-31: (a), přibalit a **navázat na commit** Arduino jádra na GitHubu (`openwch/arduino_core_ch32`, `885b01d664effd6a40051c9e7cfbf483ff90f683`)
 - **Kontext:** Vlastní skici uživatele nic nepotřebují: jádro má na disku od Arduino IDE a `.elf` na něj odkazuje. **Přibalené ukázky** ale odkazují na cesty z počítače, kde vznikly. Program v Arduinu tráví většinu času v `delay()` (soubory `wiring_time.c`, `clock.c`), takže *Pause* by skoro vždy skončila v souboru, který panel nenajde. U ch32fun se to řeší kopií v `firmware/vendor/ch32fun`. R6 říká, že se jádro nekopíruje.
 - **Zjištěno:** ukázky ze zkoušky procházejí 26 soubory jádra a knihoven (`Wire`, `SPI`, `Servo`, `SoftwareSerial`, `EEPROM`), dohromady asi 275 kB. Většina je pod LGPL 2.1 nebo BSD 3-Clause, u některých licence v hlavičce chybí a `SPI.cpp` se odkazuje na GPL; to se musí projít soubor po souboru. Ovladače periferií od WCH (`ch32v00x_*.c`) mají vlastní podmínku „jen pro mikrokontroléry WCH“.
 - **Možnosti:** (a) přibalit jen soubory, kterými ukázky procházejí a jejichž licence to dovoluje, s texty licencí, beze změn a mimo kód emulátoru; (b) nepřibalit nic, u chybějícího souboru ukázat strojový kód a vysvětlení; (c) přibalit celé jádro.

@@ -9,7 +9,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Rychlost:** pravidlo „vlastní změny čipu“ v kauzálním plánovači ([CAUSAL.md](CAUSAL.md)). Pomalé to bylo proto, že knihovna `Wire` nastaví čipu i vlastní adresu a monitor sběrnice pak běží pořád.
 - **Otisk běhu desek:** `node scripts/run-bench.mjs packages/core/bench/fingerprint.bench.ts <out.json> [díl/z]` a `--compare`: 88 běhů desek z `docs/boards` a 197 programů z `prebuilt`, asi půl minuty ve čtyřech procesech. Otisk „před“ se vezme z commitu před změnou; po M41 se nelišil ani jeden. Pouštět po každém milníku F16.
 - **Zkouška s Arduino jádrem** je mimo repozitář. Pasti pro M43: pořadí souborů v archivu jádra (`LC_ALL=C`), jinak `tone` a `Servo` skončí v prázdné obsluze přerušení.
-- **Čeká na rozhodnutí:** Q-056 (zdrojáky jádra pro panel Source), blokuje jen část M43.
+- **Rozhodnuto:** Q-056 (a): vybrané zdrojáky jádra se přibalí v M43, navázané na commit.
 
 ## M40: otočný enkodér a teploměr DS18B20 (2026-12-31, ověřeno na Ubuntu i Windows, Q-054)
 

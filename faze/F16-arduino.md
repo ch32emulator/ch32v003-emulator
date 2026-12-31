@@ -73,7 +73,7 @@ Příjem přes `Serial` zkoušený není.
 | R3 | Jak udělat sériový monitor? | **Jako součástku na desce** s vývody `rx` a `tx`, podobně jako převodník USB–UART. Funguje na libovolných pinech (i pro `SoftwareSerial`), mezi víc čipy i pro ch32fun. Špatná rychlost ukáže nesmysly jako ve skutečnosti. |
 | R4 | Co když na desce monitor není? | Přidá se **jedním tlačítkem**, samo se nepřipojí (bod 5 výše). Když program zapne USART1 a monitor chybí, panel ho nabídne. |
 | R5 | Rychlost monitoru | Výchozí **115200 Bd**, mění se za běhu jako v Arduino IDE. Formát jen 8N1. |
-| R6 | Co bude v repozitáři? | Zdroje skic, přeložené `.elf` a skript, který stáhne danou verzi jádra. **Jádro samotné se nekopíruje.** Jeho části jsou pod LGPL 2.1, proto bude u `.elf` napsáno, z čeho vznikly, pod jakou licencí a jak je přeložit znovu. |
+| R6 | Co bude v repozitáři? | Zdroje skic, přeložené `.elf` a skript, který stáhne danou verzi jádra. **Celé jádro se nekopíruje**, jen soubory, kterými ukázky procházejí a jejichž licence to dovoluje, kvůli panelu *Source* (Q-056). Skript, `.elf` i přibalené soubory jsou ze stejného commitu a commit je u nich napsaný. Části jádra jsou pod LGPL 2.1, proto bude u `.elf` napsáno, z čeho vznikly, pod jakou licencí a jak je přeložit znovu. |
 | R7 | Nový překlad téže skici | Aplikace si pamatuje otevřený `.elf` a po změně souboru **nabídne nové načtení**, sama ho nenačte. Na webu to nejde, tam se soubor otevře znovu. |
 | R8 | Co slíbíme uživatelům? | Seznam **vyzkoušených** příkazů a knihoven a seznam známých omezení. Ne „běží všechno“. Jen CH32V003; CH32V006 až po změření. |
 | R9 | Chyby v cizí knihovně | Popíšou se v návodu i s obejitím. Nahlášení autorům jen na slovo zadavatele. |
@@ -158,6 +158,7 @@ Tag `m42`.
 - **Ukázkové desky** se sériovým monitorem pro tři až čtyři z nich, dostupné v aplikaci i na webu.
 - **Ladění:** ověřit se symboly (`-g`), že emulátor najde soubor `.ino`, ukáže správné řádky a zastaví na breakpointu. Co nejde, do návodu.
 - **Projekt `examples/vscode/arduino`:** skica, `board.json` se sériovým monitorem a F5 jako u ostatních projektů. Překládá Arduino CLI, dál běží dosavadní úloha a stejné způsoby ladění. Jde do balíčku projektů pro nainstalovanou aplikaci.
+- **Přibalené zdroje jádra** (Q-056): skript je bere z daného commitu a test hlídá, že odpovídají přeloženým `.elf`. Licence projít soubor po souboru; ovladače periferií od WCH nepřibalovat, u nich panel ukáže strojový kód a vysvětlení.
 - **Oddíl *Arduino sketches*** v příkladech (R10) a úpravy panelů podle „Dopady na emulátor“.
 - **Nové načtení** `.elf` podle R7.
 - **Návod *Arduino IDE*** na webu: instalace jádra, volby v nabídce *Tools* (LTO, ladicí informace), kde vzít `.elf`, otevření v aplikaci a na webu, zapojení, sériový monitor, seznam vyzkoušeného a omezení podle R8. Postup se ověří ve skutečném IDE, ne z paměti. Odkaz z *Getting started* a z `README.md`.
