@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-054: Vyzkoušení enkodéru a teploměru (M40)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje všechno“). Windows vyzkouší na vydané verzi 1.5.0, spolu se zvukem z Q-053
 - **Kontext:** Počítání západek, zákmity i celý protokol 1-Wire ověřují testy, v prohlížeči prošlo automaticky otáčení šipkami a čtení obou čidel. Skutečný enkodér ani čidlo nikdo neměřil.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup** (*? Lessons* → *Examples*, vždy *Open* a *Run*):
@@ -31,7 +31,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 - **Blokuje:** tag `m40`.
 
 ### Q-053: Vyzkoušení sedmisegmentu a bzučáku (M39)
-- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („všechno funguje“). **Zvuk zbývá:** Ubuntu běží v Hyper-V a není v něm slyšet, zadavatel ho vyzkouší ve Windows na konci F15, před vydáním
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („všechno funguje“). **Zvuk zbývá:** Ubuntu běží v Hyper-V a není v něm slyšet, zadavatel ho vyzkouší ve Windows na vydané verzi 1.5.0; na nález bude opravná verze 1.5.x
 - **Kontext:** Číslice a frekvence ověřují testy. V prohlížeči prošlo automaticky, že před kliknutím není žádný zvuk, výška tónu souhlasí s deskou a po *Pause* je ticho. Skutečný zvuk z reproduktoru nikdo neslyšel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup:**
