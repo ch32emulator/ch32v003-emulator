@@ -2,7 +2,7 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M42: sériový monitor (2026-12-31, větev `f16-arduino`, čeká na vyzkoušení, Q-057)
+## M42: sériový monitor (2026-12-31, větev `f16-arduino`, tag `m42`, na Ubuntu ověřeno, Q-057)
 
 - **Kde co je:** `core/src/components/serial.ts` (A-065), společný dekodér `core/src/util/uart.ts` (monitor, logický analyzátor, `uart:` v `emu run`), `utility/serialMonitor.ts` (přidání jedním klikem), `SerialPanel.vue`, `lib/textTail.ts` (společné s konzolí). Program `firmware/serial_echo`, deska `serial-echo.json`.
 - **Přijatý text** jde stejnou cestou jako konzole čipu (`BehaviourHost.output` → `Board.outputs` → událost `console` se `serial: true`), `chipId` je jméno součástky. Zkracování, zahlcení, krok zpět i `console:` v `emu run` proto platí bez další práce.

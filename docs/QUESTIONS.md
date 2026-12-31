@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-057: Vyzkoušení sériového monitoru (M42)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („Funguje“). Windows a web před vydáním
 - **Kontext:** Příjem, vysílání, krok zpět, přehrání a přidání jedním klikem ověřují testy; v prohlížeči prošla ukázka, psaní, špatná rychlost i lekce 1. Skutečnou aplikaci zatím nikdo nezkoušel.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f16-arduino`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup:**
