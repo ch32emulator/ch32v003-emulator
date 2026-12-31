@@ -15,6 +15,13 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-055: I2C1 po neobsazené adrese, když program nesmaže `AF` (M41)
+- **Stav:** otevřená, čeká na měření zadavatelem (zadání F16 zatím není schválené)
+- **Kontext:** Knihovna `Wire` z Arduino jádra po NACK adresy příznak `AF` v `STAR1` nemaže. Emulátor potom data dalšího přenosu nevyšle (`masterResume` v `peripherals/i2c.ts`) a program uvázne v čekání na `TXE`. TRM (13.11) říká jen, že `AF` maže program nebo `PE` = 0; jestli brzdí další přenos, neuvádí. Sonda `probe_i2c` příznak před dalším přenosem vždy smazala.
+- **Možnosti:** (a) změřit na dvou deskách a řídit se čipem; (b) nechat dnešní chování a jen upozornit; (c) bez měření `AF` z minulého přenosu ignorovat.
+- **Doporučení:** (a), do té doby (b). Možnost (c) by byla hádání.
+- **Blokuje:** opravu I2C v M41, ne milník (§5.11.3).
+
 ### Q-054: Vyzkoušení enkodéru a teploměru (M40)
 - **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje všechno“). Ve Windows na vydané verzi 1.5.0 vyzkoušeno týž den bez závady
 - **Kontext:** Počítání západek, zákmity i celý protokol 1-Wire ověřují testy, v prohlížeči prošlo automaticky otáčení šipkami a čtení obou čidel. Skutečný enkodér ani čidlo nikdo neměřil.

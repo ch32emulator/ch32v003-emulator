@@ -68,3 +68,7 @@ E-mail: varianta (a), adresa `noreply` GitHubu. Jméno v licenci `ch32emulator`,
 ## Další součástky (2026-12-30)
 
 Z položky F zadavatel vybral součástky. Zadání: [../faze/F15-soucastky.md](../faze/F15-soucastky.md) (schváleno 2026-12-30). RS-485 a most UARTu do počítače v něm nejsou.
+
+## Programy z Arduino IDE (2026-12-31)
+
+Položku H zadavatel vybral jako další práci. Zadání: [../faze/F16-arduino.md](../faze/F16-arduino.md) (návrh, čeká na schválení). Proti původnímu odhadu S je větší: k ověření a návodu přibyl sériový monitor a práce na I2C.

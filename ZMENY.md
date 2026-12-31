@@ -2,6 +2,10 @@
 
 Informativní přehled pro zadavatele. Zdrojem pravdy zůstává `ZADANI.md`. Nejnovější verze je nahoře.
 
+## Fáze F16: programy z Arduino IDE (2026-12-31, verze zadání zůstává 3.0)
+
+Zadavatel vybral z návrhu práce po F10 programy z Arduino IDE. Zkouška ukázala, že většina skic běží, ale chybí sériový monitor, čekání na I2C je pomalé a chování I2C po neobsazené adrese není změřené. Přibyl návrh fáze F16 (`faze/F16-arduino.md`, §14) s milníky M41 až M43 a rozhodnutími R1 až R9. Čeká na schválení.
+
 ## Testy jádra jen podle změny (2026-12-31, verze zadání zůstává 3.0)
 
 Zadavatel rozhodl: když se v jádře mění jen součástky, před commitem stačí testy, které je používají. Celá sada jádra běží před commitem jen při zásahu do procesoru, časování, periferií, sběrnice, sítí, snímků nebo plánovače, a vždy před sloučením do `main`. Změněno: `CLAUDE.md`.
