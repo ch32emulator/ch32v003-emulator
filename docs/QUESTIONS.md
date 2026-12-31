@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-052: Vyzkoušení pásku WS2812 (M38)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** ověřeno zadavatelem 2026-12-31 na Ubuntu („funguje to perfektně“). Windows a web nikdo nezkoušel, vyzkouší se před vydáním F15
 - **Kontext:** Barvy z obou příkladů ch32fun i z vlastního programu ověřují testy. V prohlížeči prošlo automaticky otevření ukázky, běh a větší obraz ve světlém i tmavém tématu. Skutečný pásek nikdo neměřil.
 - **Jak spustit:** Ubuntu ve složce projektu, větev `f15-soucastky`, `NO_SANDBOX=1 pnpm dev` (starou aplikaci předtím zavřít).
 - **Postup:**

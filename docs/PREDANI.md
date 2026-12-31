@@ -2,9 +2,9 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M38: pásek a matice WS2812 (2026-12-30, čeká na vyzkoušení, Q-052)
+## M38: pásek a matice WS2812 (2026-12-30, na Ubuntu ověřeno 2026-12-31, Q-052)
 
-- **Stav:** F15 schválená 2026-12-30 (`faze/F15-soucastky.md`, R1 až R9), práce na místní větvi `f15-soucastky`. M38 je hotový v kódu, tag čeká na zadavatele. Další je M39 (sedmisegment, bzučák).
+- **Stav:** F15 schválená 2026-12-30 (`faze/F15-soucastky.md`, R1 až R9), práce na místní větvi `f15-soucastky`. M38 má místní tag `m38`. Další je M39 (sedmisegment, bzučák).
 - **Kde co je:** model `core/src/components/ws2812.ts`, předpoklad A-061, test `ws2812.test.ts`. Rozmístění a vzhled LED `lib/ledMatrix.ts`, kresba `LedMatrix.vue`, ukázka `docs/boards/ws2812-strip.json` s programem `firmware/ws2812_strip`.
 - **`core`:** shluk zná i nepovinný výstup, když je zapojený (`terminalsOf` v `buildClusters`); zapojené napájení součástky do shluku nespojuje. Varování součástky může mít předmět (`host.warn(id, text, subject)`), takže každý pásek má svoje.
 - **Zjištění, ovladač z ch32fun:** `ws2812b_dma_spi_led_driver.h` neodešle poslední LED u pásků se 7 až 9, 15 až 17, 23 až 25 … LED. Emulátor to ukazuje stejně jako skutečný čip v cnlohr/ch32fun#236, chyba emulátoru to není. Ukázka to obchází pomocí `DMALEDS 12`.
