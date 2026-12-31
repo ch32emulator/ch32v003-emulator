@@ -25,6 +25,8 @@ const CASES = {
   // a strip of 191 LEDs that change every 12 ms (M38), and the same program without it
   leds: { board: () => strip(191), speed: 'realtime', seconds: 8, probe: true },
   'leds-off': { board: () => strip(0), speed: 'realtime', seconds: 8, probe: true },
+  // text at 115200 Bd without a pause in a serial monitor (M42)
+  serial: { board: () => ({ formatVersion: 3, chips: [{ id: 'chip0', firmware: prebuilt('serial_flood.elf') }], components: [{ id: 'monitor1', type: 'serial-monitor' }], nets: [{ id: 'TXD', pins: ['chip0.PD5', 'monitor1.rx'] }] }), speed: 'realtime', seconds: 15, probe: true },
   'generator-slow': { board: () => shipped('generator-input'), speed: 'realtime', seconds: 6, slowMs: 300 },
 };
 /** Cases that are not run without being named. */

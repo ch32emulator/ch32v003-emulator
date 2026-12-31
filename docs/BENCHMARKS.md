@@ -545,3 +545,5 @@ Program `serial_echo` (čeká ve smyčce na znak), 1 s času desky, kalibrovaný
 | 115 200 Bd bez přestávky oběma směry (11 500 znaků tam i zpět) | 5,9 až 6,3 s |
 
 Nečinný monitor nic nestojí. Souvislý provoz je pomalý hlavně kvůli úsekům plánovače: každá hrana na lince ukončí úsek (CAUSAL.md, vlastní změny čipu).
+
+Skutečné okno (`window-load serial`, program `serial_flood` píše 115 200 Bd bez přestávky, 15 s): deska běží 0,28× skutečného času, okno potvrzuje v mediánu za 6 ms (nejdéle 119 ms), fronta nejvýš 1, stránka odpovídá do 5 ms. Pro srovnání `blink`: 0,38×, 5 ms, nejdéle 158 ms. K otázce kvůli zahlcení má tak provoz daleko.

@@ -41,6 +41,9 @@ int main()
 	USART1->BRR = ( FUNCONF_SYSTEM_CORE_CLOCK + BAUD / 2 ) / BAUD;
 	USART1->CTLR1 = USART_CTLR1_TE | USART_CTLR1_RE | USART_CTLR1_RXNEIE | USART_CTLR1_UE;
 	NVIC_EnableIRQ( USART1_IRQn );
+#ifdef FLOOD
+	for ( ;; ) text( "The quick brown fox jumps over the lazy dog.\n" ); // a line without a pause (the load of the window, docs/BENCHMARKS.md)
+#endif
 	text( "Type on or off.\n" );
 
 	char line[8];

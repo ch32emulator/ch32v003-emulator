@@ -195,6 +195,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = probe_i2c ]; then for part in 1 2; do EXTRA_
 if [ "$WHAT" = all ] || [ "$WHAT" = serial_echo ]; then
   build_own serial_echo serial_echo
   for b in 9600 230400; do EXTRA_CFLAGS=-DBAUD=$b build_own serial_echo serial_echo "serial_echo_$b"; done
+  EXTRA_CFLAGS=-DFLOOD build_own serial_echo serial_echo serial_flood
 fi
 # probe_i2c_af: the transfer behind an address nobody acknowledged, AF left set (M41, Q-055)
 if [ "$WHAT" = all ] || [ "$WHAT" = probe_i2c_af ]; then build_own probe_i2c_af probe_i2c_af; fi
