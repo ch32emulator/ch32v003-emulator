@@ -1,7 +1,7 @@
 // Real GDB (gdb-multiarch) against the stub over TCP (ZADANI.md §10.3, M5): the criteria of faze/F2 — `monitor reset halt`,
 // `load`, a breakpoint on a C line, `next` / `step` / `finish`, a global and a local variable and a struct, `continue` and
 // Ctrl-C. Linux only (the Windows CI has no gdb-multiarch; the GDB protocol itself is covered by session.test.ts).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -31,12 +31,12 @@ async function start(elf: string, model: 'instruction' | 'calibrated' = 'instruc
 }
 
 /** Run gdb in batch mode with a command script; `afterMs` + `signal` lets the test interrupt it (Ctrl-C). */
-function gdb(elf: string, commands: string[], opts: { interruptAfterMs?: number } = {}): Promise<string> {
+function gdb(elf: string, commands: string[], opts: { interruptAfterMs?: number; symbols?: string } = {}): Promise<string> {
   const dir = mkdtempSync(path.join(tmpdir(), 'gdbtest-'));
   const script = path.join(dir, 'script.gdb');
   writeFileSync(script, ['set pagination off', 'set confirm off', 'set remotetimeout 30', 'set style enabled off', ...commands, ''].join('\n'));
   return new Promise((resolve, reject) => {
-    const child = spawn(GDB!, ['-q', '-nx', '-batch', '-x', script, prebuilt(elf)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(GDB!, ['-q', '-nx', '-batch', '-x', script, opts.symbols ?? prebuilt(elf)], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (d: Buffer) => (out += d.toString()));
     child.stderr.on('data', (d: Buffer) => (out += d.toString()));
@@ -175,5 +175,40 @@ describe.skipIf(!enabled)('gdb-multiarch against the stub (examples/blink, -Os -
     const lines = [...out.matchAll(/^(2\d)\t/gm)].map((m) => Number(m[1]));
     // `next` moves on line by line through the loop body
     expect(lines.slice(0, 4)).toEqual([23, 24, 25, 26]);
+  }, 120_000);
+});
+
+// What F5 does with a sketch of the Arduino IDE (examples/vscode/arduino, F16 M43): built by the compiler of WCH (GCC 15.2) with "Symbols Enabled (-g)"
+describe.skipIf(!enabled || spawnSync('riscv64-unknown-elf-objcopy', ['--version']).status !== 0)('gdb-multiarch against the stub (an Arduino sketch)', () => {
+  it('stops at setup(), at a line of the .ino, steps by lines, shows a variable, steps into the Arduino core and back', async () => {
+    // the copy for the debugger that the project makes, without the vector table (its README, "Two programs in the folder build"): with a loaded section at
+    // address 0 GDB takes the functions the linker has thrown away, whose addresses are 0, for the ones that are there
+    const dir = mkdtempSync(path.join(tmpdir(), 'gdbtest-'));
+    const symbols = path.join(dir, 'debug.elf');
+    expect(spawnSync('riscv64-unknown-elf-objcopy', ['-R', '.init', prebuilt('arduino_serial_echo.elf'), symbols]).status).toBe(0);
+    const { port } = await start('arduino_serial_echo.elf', 'calibrated');
+    const out = await gdb('arduino_serial_echo.elf', [
+      'set mem inaccessible-by-default off',
+      'set arch riscv:rv32',
+      `target extended-remote 127.0.0.1:${port}`,
+      'monitor reset halt',
+      'tbreak setup',
+      'continue',
+      'next',
+      'break serial_echo.ino:17', // last += 1000; one second after the start
+      'continue',
+      'print last',
+      'next',
+      'print last',
+      'step', // into Serial.print of the core
+      'bt 2',
+      'detach',
+    ], { symbols });
+    if (process.env['GDB_TEST_DEBUG']) console.log(out);
+    expect(out).toMatch(/Temporary breakpoint 1, setup \(\) at .*serial_echo\.ino:[67]/);
+    expect(out).toMatch(/Breakpoint 2, loop \(\) at .*serial_echo\.ino:17/);
+    expect([...out.matchAll(/^\$\d = (\d+)$/gm)].map((m) => Number(m[1]))).toEqual([0, 1000]);
+    expect(out).toMatch(/#1 .* loop \(\) at .*serial_echo\.ino:18/);
+    expect(out).toMatch(/#0 .*Print/);
   }, 120_000);
 });

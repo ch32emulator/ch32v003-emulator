@@ -19,6 +19,7 @@ Open the folder of one of them in VS Code and press F5: the project is built, **
 | `blink` | the smallest project, to compare the ways to debug |
 | `two-chips` | two chips on a UART, a debug session for each |
 | `platformio` | the blink program built by PlatformIO |
+| `arduino` | a sketch of the [Arduino IDE](/guides/arduino), built by the Arduino CLI; the debugger stops in `setup()` |
 
 *Run and Debug* offers Cortex-Debug, Native Debug, the C/C++ extension of Microsoft, and joining a program that already runs. Each project has a `README.md` with the steps; what to install (on Linux and Windows) and how to copy a project elsewhere is in the `README.md` beside them. The installed application needs no Node.js. With the source code VS Code has to use Node.js 22.12 or newer; when it finds an older one, F5 stops and says so, and the setting `emulator.node` of the project can name another.
 

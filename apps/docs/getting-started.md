@@ -90,7 +90,7 @@ The same lessons are on this site, next to a live emulator: see [all lessons](/l
 
 ## Use your own firmware
 
-Build your program with [ch32fun](https://github.com/cnlohr/ch32fun) or [PlatformIO](/guides/platformio) and load the `.elf`:
+Build your program with [ch32fun](https://github.com/cnlohr/ch32fun), the [Arduino IDE](/guides/arduino) or [PlatformIO](/guides/platformio) and load the `.elf`:
 
 ```bash
 make build        # in a ch32fun project: build the .elf, do not flash a chip

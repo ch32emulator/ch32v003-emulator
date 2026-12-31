@@ -8,6 +8,7 @@ Complete projects with a ready `.vscode` folder. Open the folder of **one projec
 | [`blink`](blink/README.md) | The smallest project: one file, one LED. Good for comparing the ways to debug. |
 | [`two-chips`](two-chips/README.md) | Two chips on a UART, one debug session for each. A breakpoint on one chip stops the whole board. |
 | [`platformio`](platformio/README.md) | The blink program built by PlatformIO. |
+| [`arduino`](arduino/README.md) | A sketch of the Arduino IDE, built by the Arduino CLI. |
 
 ## What F5 does
 

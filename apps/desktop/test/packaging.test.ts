@@ -11,7 +11,7 @@ import { repoRoot } from './lessonHarness';
 
 describe('the projects for the installed application (scripts/package-projects.mjs)', () => {
   const files = projectFiles();
-  const projects = ['blink', 'develop', 'platformio', 'two-chips'];
+  const projects = ['arduino', 'blink', 'develop', 'platformio', 'two-chips'];
   const source = (name: string): Buffer => readFileSync(path.join(repoRoot, 'examples/vscode', name));
 
   it('are the projects of the repository: only the settings and the tasks differ', () => {

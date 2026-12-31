@@ -74,7 +74,7 @@ for (const project of projects) {
 
 describe('examples/vscode', () => {
   it('the emulator starts with the Node.js of the setting, and the C/C++ extension finds the compiler of each system', () => {
-    for (const project of [...projects, 'platformio']) {
+    for (const project of [...projects, 'platformio', 'arduino']) {
       expect(read<Record<string, unknown>>(project, 'settings.json')['emulator.node'], project).toBe('node');
       const task = read<{ tasks: Array<{ label: string; command?: string }> }>(project, 'tasks.json').tasks.find((t) => t.label === 'emulator');
       expect(task?.command, project).toBe('${config:emulator.node}');
@@ -87,7 +87,7 @@ describe('examples/vscode', () => {
   });
 
   it('every project has a README, its links lead somewhere and the configurations it names exist', () => {
-    for (const project of ['.', ...projects, 'platformio']) {
+    for (const project of ['.', ...projects, 'platformio', 'arduino']) {
       const dir = path.join(root, project);
       const text = readFileSync(path.join(dir, 'README.md'), 'utf8');
       for (const [, link] of text.matchAll(/\]\((?!https?:)([^)#]*)(?:#[^)]*)?\)/g)) if (link !== '') expect(existsSync(path.join(dir, link!)), `${project}: ${link}`).toBe(true);
@@ -104,6 +104,28 @@ describe('examples/vscode', () => {
   it('the PlatformIO project has the program of blink', () => {
     expect(readFileSync(path.join(root, 'platformio/src/main.c'), 'utf8')).toBe(readFileSync(path.join(root, 'blink/blink.c'), 'utf8'));
     expect(chipsOf(board('platformio'))[0]!.firmware).toBe(path.join(root, 'platformio/.pio/build/emulator/firmware.elf'));
+  });
+
+  it('the Arduino project: F5 builds the program of the board and a copy for the debugger, and stops in setup()', () => {
+    const dir = path.join(root, 'arduino');
+    // (the Arduino tools want the sketch named like its folder)
+    expect(existsSync(path.join(dir, 'arduino.ino'))).toBe(true);
+    expect(chipsOf(board('arduino')).map((c) => [c.port, c.firmware])).toEqual([[3333, path.join(dir, 'build/arduino.ino.elf')]]);
+    expect(parseBoardJson(readFileSync(board('arduino'), 'utf8')).components.map((c) => c.type)).toContain('serial-monitor');
+    const { tasks } = read<{ tasks: Array<{ label: string; command?: string; args?: string[]; dependsOn?: string[] }> }>('arduino', 'tasks.json');
+    const build = tasks.find((t) => t.label === 'build')!;
+    expect(build.command).toBe('${config:arduino.cli}');
+    expect(build.args!.at(-1)).toBe('${workspaceFolder}');
+    expect(build.args!.join(' ')).toMatch(/--build-path \$\{workspaceFolder\}\/build .*-R \.init "\{build\.path\}\/\{build\.project_name\}\.elf" "\{build\.path\}\/debug\.elf"/);
+    expect(read<Record<string, string>>('arduino', 'settings.json')['arduino.board']).toMatch(/^WCH:ch32v:CH32V00x_EVT:.*dbg=enable_sym/);
+    const { configurations } = read<Launch>('arduino', 'launch.json');
+    expect([...new Set(configurations.map((c) => c.type))].sort()).toEqual(['cortex-debug', 'cppdbg', 'gdb']);
+    for (const c of configurations) {
+      expect(c.executable ?? c.program, c.name).toBe('${workspaceFolder}/build/debug.elf');
+      if (c.preLaunchTask !== undefined) expect(tasks.map((t) => t.label)).toContain(c.preLaunchTask);
+      expect(JSON.stringify(c)).not.toContain('tbreak main');
+    }
+    expect((configurations[0] as unknown as { runToEntryPoint: string }).runToEntryPoint).toBe('setup');
   });
 
   const deps = path.join(repoRoot, 'firmware/.deps/ch32fun');

@@ -13,7 +13,7 @@ Run and debug firmware for the CH32V003 microcontroller on your computer, on a s
 
 ## What it does
 
-- **Runs unchanged firmware:** load the ELF built with [ch32fun](https://github.com/cnlohr/ch32fun) or PlatformIO.
+- **Runs unchanged firmware:** load the ELF built with [ch32fun](https://github.com/cnlohr/ch32fun), the [Arduino IDE](https://ch32emulator.github.io/ch32v003-emulator/guides/arduino) or PlatformIO.
 - **You draw the board with the mouse:** the editor joins chips, LEDs, buttons and devices with wires and says what would not work, in the application and [in the browser](https://ch32emulator.github.io/ch32v003-emulator/emulator) ([guide](https://ch32emulator.github.io/ch32v003-emulator/guides/draw-a-board)).
 - **Simulates a board, not just a chip:** buttons, rotary encoders, LEDs, WS2812 strips, pull-ups, analog sources, buzzers, I2C, SPI and 1-Wire devices, OLED and seven-segment displays, and several chips on one common time axis.
 - **Debugs from VS Code:** press F5 and your program is built, the emulator starts and stops at `main()`. Works with Cortex-Debug, Native Debug, C/C++, PlatformIO and plain GDB.
@@ -52,6 +52,7 @@ With the installed application download also `…-vscode-projects.zip` from the 
 | [`blink`](examples/vscode/blink/README.md) | the smallest project, to compare the ways to debug |
 | [`two-chips`](examples/vscode/two-chips/README.md) | two chips on a UART, both debugged at once |
 | [`platformio`](examples/vscode/platformio/README.md) | the blink program built by PlatformIO |
+| [`arduino`](examples/vscode/arduino/README.md) | a sketch of the Arduino IDE |
 
 ## Documentation
 

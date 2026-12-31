@@ -46,6 +46,7 @@ export default defineConfig({
         items: [
           { text: 'Draw your own board', link: '/guides/draw-a-board' },
           { text: 'Debugging in VS Code', link: '/guides/vscode' },
+          { text: 'Arduino IDE', link: '/guides/arduino' },
           { text: 'PlatformIO', link: '/guides/platformio' },
           { text: 'Series of runs: emu run and emu sweep', link: '/guides/emu-run-and-sweep' },
           { text: 'Calibrating the timing with your chip', link: '/guides/calibration' },

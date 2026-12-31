@@ -1,0 +1,13 @@
+{
+  // Where the repository of the emulator is, relative to this folder or absolute. Change it when you copy the project elsewhere.
+  "emulator.root": "../../..",
+  // The Node.js that starts the emulator, 22.12 or newer. When your default one is older, put the path of a newer one here.
+  "emulator.node": "node",
+  // Linux only: true starts the emulator without the sandbox of Electron (see README.md of the examples, "Linux: the sandbox of Electron")
+  "emulator.noSandbox": false,
+  // The Arduino CLI, which builds the sketch like the Arduino IDE. The Arduino IDE has one inside, too (README.md, "The Arduino CLI").
+  "arduino.cli": "arduino-cli",
+  // The settings of the menu Tools of the Arduino IDE: the board, 48 MHz, the smallest code, the debug symbols.
+  "arduino.board": "WCH:ch32v:CH32V00x_EVT:pnum=CH32V003F4,clock=48MHz_HSI,opt=osstd,dbg=enable_sym",
+  "files.associations": { "*.ino": "cpp" }
+}
