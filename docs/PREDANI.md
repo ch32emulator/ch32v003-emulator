@@ -4,7 +4,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 
 ## M40: otočný enkodér a teploměr DS18B20 (2026-12-31, na Ubuntu ověřeno, Windows na vydané 1.5.0, Q-054)
 
-- **Stav:** tag `m40`. Tím je F15 hotová celá, vydává se na slovo zadavatele jako **1.5.0**. Na vydané verzi zadavatel vyzkouší ve Windows nové součástky a hlavně zvuk bzučáku (Q-053); na nálezy bude opravná verze 1.5.x.
+- **Stav:** tag `m40`. Tím je F15 hotová celá, vydaná na slovo zadavatele 2026-12-31 jako **1.5.0** (`main`, web i tagy `m38` až `m40` a `v1.5.0` nahrané, kontroly na GitHubu prošly na Ubuntu i Windows). Další fáze rozhodnutá není. Na vydané verzi zadavatel vyzkouší ve Windows nové součástky a hlavně zvuk bzučáku (Q-053); na nálezy bude opravná verze 1.5.x.
 - **Kde co je:** `core/src/components/encoder.ts` (A-063) a `onewire.ts` (A-064: sběrnice `OneWireDevice` a čidlo `Ds18b20`; další zařízení 1-Wire přidá jen své příkazy). Testy `encoder.test.ts` a `onewire.test.ts` (master složený z hran generátoru zkouší i příkazy, které program nepoužívá). Ukázky `encoder.json`, `encoder-bounce.json`, `ds18b20.json`.
 - **Vstupy uživatele** jdou dosavadním `setDeviceValue`, deník ani soubor relace se nezměnily. Západky jsou relativní (`cw`, `ccw`), aby se při rychlém klikání žádná neztratila.
 - **Semínko:** součástka ho dostane v `ComponentEnv.seed`, nový účel losování je `bounce` (14).
