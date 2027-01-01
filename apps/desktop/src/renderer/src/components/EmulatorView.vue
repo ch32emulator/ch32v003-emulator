@@ -3,6 +3,7 @@
 // window of the application and the documentation site show the same view (M18), so that what a user learns on the web is what the application does.
 import { useEmuStore } from '../stores/emu';
 import { useChipsStore } from '../stores/chips';
+import { useTimelineKeys } from '../lib/useTimelineKeys';
 import BoardBar from './BoardBar.vue';
 import BoardView from './BoardView.vue';
 import ChipPanel from './ChipPanel.vue';
@@ -11,6 +12,7 @@ import WarningsPanel from './WarningsPanel.vue';
 
 const emu = useEmuStore();
 const chips = useChipsStore();
+useTimelineKeys();
 </script>
 
 <template>

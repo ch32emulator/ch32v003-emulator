@@ -129,7 +129,7 @@ function onBoardFile(e: Event): void {
       <!-- the last thing in the row: the buttons stay where they are when it comes and goes -->
       <span v-if="held" class="badge warn" data-testid="held-by-debugger" :title="T.heldByDebuggerTitle">{{ held }}</span>
     </div>
-    <div class="row" data-testid="timeline-row">
+    <div class="row line" data-testid="timeline-row">
       <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled || atStart" data-tour="reverse-continue" data-testid="reverse-continue" title="Continue back (Shift+F8): go back to the last hit of a breakpoint of any chip (or to the beginning of the recording)" @click="emu.reverseContinue()">◀︎◀︎ Continue back</button>
       <input
         type="range"
@@ -141,13 +141,16 @@ function onBoardFile(e: Event): void {
         :value="sliderNs"
         step="1"
         :disabled="!emu.connected || !tl.enabled"
-        title="Time of the board within the recording: release to go there"
+        :title="T.timelineTitle"
         @input="onSlider"
         @change="onSliderRelease"
       />
+    </div>
+    <!-- what grows while the board runs has a row of its own and a place of a fixed width: neither the slider nor the buttons move -->
+    <div class="row" data-testid="timeline-info">
       <span class="mono small tltext" data-testid="timeline-text">{{ (sliderNs / 1e6).toFixed(3) }} ms of {{ (tl.startNs / 1e6).toFixed(1) }} … {{ (tl.endNs / 1e6).toFixed(3) }} ms</span>
       <span class="badge halted" :class="{ ghost: !tl.inPast }" data-testid="in-past" title="The board stands in the past of the recording: Run replays it, an input (button, console, a write) starts another future">in the past</span>
-      <span class="muted small" data-testid="timeline-memory" :title="`${tl.checkpoints} checkpoints and the net histories kept for them`">{{ tl.checkpoints }} checkpoints, {{ mib(tl.bytes) }} MiB</span>
+      <span class="muted small memory" data-testid="timeline-memory" :title="`${tl.checkpoints} checkpoints and the net histories kept for them`">{{ tl.checkpoints }} checkpoints, {{ mib(tl.bytes) }} MiB</span>
       <button type="button" class="secondary" :disabled="!emu.connected || !tl.enabled" data-tour="export-session" data-testid="export-session" title="Save the recording (configuration, firmware, start snapshot, inputs) as a session file" @click="emu.exportSession()">Export session…</button>
       <button type="button" class="secondary" :disabled="!emu.connected" data-testid="import-session" title="Open a session file: the board replays the recording" @click="sessionInput?.click()">Import session…</button>
       <input ref="sessionInput" type="file" accept=".json,application/json" hidden data-testid="session-input" @change="onSessionFile" />
@@ -158,6 +161,7 @@ function onBoardFile(e: Event): void {
       <span data-testid="boardtime">{{ emu.board ? (emu.board.timeNs / 1e6).toFixed(3) + ' ms' : '–' }}</span>
       <span class="muted">emulated / real</span>
       <span data-testid="ratio">{{ emu.board ? emu.board.ratio.toFixed(2) + '×' : '–' }}</span>
+      <span class="muted small keys" :title="T.timelineTitle" data-testid="timeline-keys">{{ T.timelineKeys }}</span>
     </div>
     <div class="row errline">
       <span style="color: var(--bad)" data-testid="last-error">{{ emu.lastError ?? '' }}</span>
@@ -169,6 +173,11 @@ function onBoardFile(e: Event): void {
 <style scoped>
 .bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 36px 8px 12px; }
 .timeline { flex: 1 1 200px; min-width: 120px; }
-.tltext { min-width: 30ch; white-space: nowrap; }
+.line { flex-wrap: nowrap; }
+.line button { flex: none; }
+/* enough for a recording of a day */
+.tltext { min-width: 46ch; white-space: nowrap; }
+.keys { margin-left: auto; font-family: system-ui, sans-serif; }
+.memory { margin-left: auto; min-width: 27ch; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .errline { min-height: 1.5em; }
 </style>

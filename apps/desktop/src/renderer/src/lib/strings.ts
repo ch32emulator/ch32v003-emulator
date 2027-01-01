@@ -120,6 +120,9 @@ export const barText = {
   /** Beside Run while a GDB session keeps chips stopped (ZADANI.md §10.4: Run does not take a chip from the session). */
   heldByDebugger: (chipIds: readonly string[]): string => `The debugger holds ${chipIds.join(', ')}: press Continue in VS Code`,
   heldByDebuggerTitle: 'While a debugger is connected, it decides when the program runs. Run works here again when you stop debugging.',
+  timelineTitle: 'Time of the board within the recording: release to go there. Keys, while the board is paused (no click needed): ← and → one instruction, with Shift 1 ms, with Ctrl 100 ms',
+  /** In the row under the slider. */
+  timelineKeys: '← → one instruction, Shift 1 ms, Ctrl 100 ms',
   saveBoard: 'Save board…',
   saveBoardTitle: 'Save the board as a board.json, with the parts chosen and the firmware of the chips',
   boardSaved: (path: string, copied: number): string => `Board saved to ${path}${copied > 0 ? ` (${copied} firmware file${copied > 1 ? 's' : ''} written beside it)` : ''}`,

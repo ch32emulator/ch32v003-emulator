@@ -10,7 +10,17 @@ The bar at the top has **Run**, **Pause**, **Reset** (the board is reset, the RA
 
 **Open ELF…**, which loads your firmware, is not in this bar: every chip has its own in its panel, next to the name of the firmware it runs.
 
-The line below it belongs to the recording: **Continue back**, the **time slider** and the session file buttons (see [Going back in time](/concepts/checkpoints-and-reverse-debugging)).
+The two lines below it belong to the recording: **Continue back** and the **time slider**, and under them the time, the checkpoints and the session file buttons (see [Going back in time](/concepts/checkpoints-and-reverse-debugging)).
+
+While the board is paused, the arrow keys move it in the recording. You need not click the slider first:
+
+| Keys | The board goes back or forward by |
+|---|---|
+| ← → | one instruction of the chip shown, the smallest step there is |
+| Shift + ← → | 1 ms |
+| Ctrl + ← → | 100 ms |
+
+Hold a key to go on. Forward they stop at the end of the recording. In a text field, a menu or another slider, and on a knob of the board, the arrows do what they do there.
 
 **? Lessons** opens the lessons panel. In the application, **Show unmeasured chips (CH32V00x, experimental)** (off at first) adds the chips that have not been measured on a real chip to the parts menu, with their lesson and example boards ([Experimental: other chips](/concepts/experimental-chips)); a board that has such a chip names it in a line of the bar, whatever the setting. The *theme* menu switches the colours of every window, the documentation included: *system* follows the setting of the operating system, *light* and *dark* keep their colours. On this site the switch in the navigation bar does the same.
 

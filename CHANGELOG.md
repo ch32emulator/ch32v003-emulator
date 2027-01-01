@@ -11,6 +11,8 @@ Versions follow [semantic versioning](https://semver.org).
 - Ten sketches of the Arduino IDE among the examples, with their source code, and the guide [Arduino IDE](https://ch32emulator.github.io/ch32v003-emulator/guides/arduino): how to add the CH32V003 to the IDE, build a sketch and open it here, and what was tried.
 - An example project for VS Code with an Arduino sketch: F5 builds it, starts the emulator and stops in `setup()`.
 - When a program is built again, the application offers to load it.
+- The arrow keys move a paused board in its recording, without a click on the time slider: ← and → by one instruction, with Shift by 1 ms, with Ctrl by 100 ms.
+- The time slider has a row of its own and keeps its width while the time and the number of checkpoints grow.
 - A serial monitor as a part of the board, with a panel under the console: the text the chip sends, a line to type, the speed, the board time of every line. **Add serial monitor** in the console puts one on the serial line of the chip, and the console offers it when a program sends something nobody reads. It works with ch32fun, with `Serial` of Arduino, and between two chips. See [Serial monitor](https://ch32emulator.github.io/ch32v003-emulator/reference/panels#serial).
 - `emu run` can check what the monitor received: `--expect console:monitor1:text`.
 

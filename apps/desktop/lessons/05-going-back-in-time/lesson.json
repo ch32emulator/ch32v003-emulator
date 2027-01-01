@@ -58,7 +58,7 @@
     {
       "id": "slider",
       "title": "Drag the time slider",
-      "text": "The **time slider** moves the board to any moment of the recording. Drag it all the way to the right, the present of the recording, and release.",
+      "text": "The **time slider** moves the board to any moment of the recording. Drag it all the way to the right, the present of the recording, and release.\n\nFor small moves use the keys **←** and **→**: one instruction, with **Shift** 1 ms, with **Ctrl** 100 ms.",
       "anchor": "timeline",
       "done": { "kind": "timeline", "atEnd": true },
       "solution": [{ "do": "seek", "fraction": 1 }]
