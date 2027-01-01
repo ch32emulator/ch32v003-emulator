@@ -2,7 +2,7 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M44: tlačítka Upload a Debug v Arduino IDE (2027-01-01, větev `f16-arduino`, čeká na vyzkoušení, Q-059)
+## M44: tlačítka Upload a Debug v Arduino IDE (2027-01-01, tag `m44`, ověřeno na Ubuntu i ve Windows, Q-059)
 
 - **Kde co je:** příkaz `--elf` ve `scripts/emulator.mjs` (`upload`, `sketchFolder`), deska skici bez `board.json` v `utility/sketchBoard.ts`, soubory pro uživatele `examples/arduino-ide/boards.local.txt` a `platform.local.txt`; návod je vkládá přímo z repozitáře. Testy `arduino-ide.test.ts`, v CI navíc `package-trial.mjs`.
 - **Složka skici:** Arduino překládá do své mezipaměti, složku skici si emulátor přečte z `build.options.json` vedle `.elf`.
@@ -10,9 +10,9 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **Volba *Optimize → Debug, line by line (-Og)*** je navíc: `-Og -mno-save-restore`, aby F10 neskákal do pomocného kódu. Dosavadní volby se nemění; `compile --show-properties` i `debug --info` jsou pro *WCH-SWD* shodné před přidáním souborů i po něm.
 - **IDE si nabídku desky pamatuje:** po přidání souborů je potřeba *Tools → Reload Board Data*, restart nestačí.
 - **Dvě tlačítka *Start Debugging*:** horní si nastavení vytvoří podle zvolené *Upload method*, zelená šipka v panelu *Debug* spustí položku ze seznamu vedle, třeba starší ladění skutečné desky (`openocd`, hláška *Request 2 cancelled on connection close*). Návod to vysvětluje.
-- **Past, přípona systému v `debug.cortex-debug.custom.*`:** klíč `gdbPath.linux` se na Windows nezahodí, v `launch.json` z něj bude objekt `{"linux": …}` a ladění skončí stejnou hláškou (našel zadavatel 2027-01-01). Cesta ke GDB je proto v `platform.local.txt` (`tools.ch32_emulator.gdb`, tam přípony fungují) a `boards.local.txt` na ni odkazuje. Hlídá to test. GDB od WCH ve Windows jsem nespustil.
+- **Past, přípona systému v `debug.cortex-debug.custom.*`:** klíč `gdbPath.linux` se na Windows nezahodí, v `launch.json` z něj bude objekt `{"linux": …}` a ladění skončí stejnou hláškou (našel zadavatel 2027-01-01). Cesta ke GDB je proto v `platform.local.txt` (`tools.ch32_emulator.gdb`, tam přípony fungují) a `boards.local.txt` na ni odkazuje. Hlídá to test. GDB od WCH ve Windows funguje (ověřil zadavatel).
 - **Hláška *Could not detect the port after the upload*** přijde, když v IDE není vybraný port. Nevadí, je v návodu.
-- **Windows:** IDE spouští přímo `.exe` (ne `.cmd`, který by s mezerou v cestě selhal), cesta je odvozená od složky `Arduino15`. Výstup jde rourou. Na Windows nevyzkoušeno.
+- **Windows:** IDE spouští přímo `.exe` (ne `.cmd`, který by s mezerou v cestě selhal), cesta je odvozená od složky `Arduino15`. Výstup jde rourou. Ověřeno ve Windows 10.
 - **Starší nainstalovaný emulátor** (do 1.5.0) `--elf` nezná a otevře se jako běžná aplikace.
 - **Zkouška se skutečným IDE bez zásahu do uživatelova:** vlastní `HOME` s `.arduinoIDE/arduino-cli.yaml`, kopie jádra, Xvfb, `--remote-debugging-port`. Emulátor spuštěný z takového IDE zdědí jeho ladicí port, proto ho pro ladění spouštět zvlášť.
 

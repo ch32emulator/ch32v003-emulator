@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-059: Vyzkoušení tlačítek Upload a Debug v Arduino IDE (M44)
-- **Stav:** čeká na ruční ověření zadavatelem; **Upload ve Windows 2027-01-01 funguje** (první nahrání podle výpisu). *Debug* skončil na *Request 2 cancelled on connection close*: chyba v `boards.local.txt` (cesta ke GDB jen pro Linux), opraveno a na Ubuntu zopakováno i ověřeno, ve Windows čeká na nové vyzkoušení s opravenými soubory
+- **Stav:** ověřeno zadavatelem 2027-01-01 ve Windows („funguje to správně“): *Upload* i *Debug* v Arduino IDE; tag `m44`. *Debug* napoprvé skončil na *Request 2 cancelled on connection close*, chyba byla v `boards.local.txt` (cesta ke GDB jen pro Linux), opraveno
 - **Kontext:** Na Ubuntu prošlo ve skutečném Arduino IDE 2.3.11 (oddělené nastavení): *Upload* do zavřeného i otevřeného emulátoru, cesta s mezerou a diakritikou, *Debug* se zastavením v `setup()`, krok, breakpoint, restart. Ve Windows nic z toho neběželo.
 - **Postup:** podle návodu *Arduino IDE → Upload from the Arduino IDE* (v aplikaci *Help → Documentation*). Je potřeba instalátor `1.6.0-test.2`, starší verze příkaz `--elf` neznají.
   1. Dva soubory do složky desek CH32, v IDE *Tools → Reload Board Data*, *Upload method → Emulator*.
