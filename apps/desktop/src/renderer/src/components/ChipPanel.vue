@@ -83,6 +83,12 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
         <button type="button" class="secondary" title="Reset and stop before the first instruction" @click="emu.resetChip(chipId, true)">Reset &amp; halt</button>
         <button v-if="app" type="button" class="secondary" data-testid="detach" :disabled="inWindow || emu.detached.includes(chipId)" title="Open the panel of this chip in a window of its own" @click="emu.detachChip(chipId)">⧉ detach</button>
       </div>
+      <!-- above the line of the program, where the smallest window shows it, too; the buttons above it stay -->
+      <div v-if="newer !== null" class="row newer" data-testid="newer-firmware">
+        <span class="grow-text">{{ chipBarText.newer(view?.info?.firmware ?? '') }}</span>
+        <button type="button" data-testid="reload-firmware" :disabled="!emu.connected" @click="emu.reloadFirmware(chipId)">{{ chipBarText.reload }}</button>
+        <button type="button" class="secondary" data-testid="reload-later" @click="notNow = newer">{{ chipBarText.notNow }}</button>
+      </div>
       <div class="row info">
         <strong>{{ chipId }}</strong>
         <select v-if="view?.info" class="part-select" data-testid="part-select" data-tour="part-select" :value="view.info.part" :disabled="!emu.connected" :title="partText.selectTitle" @change="onPart(($event.target as HTMLSelectElement).value)">
@@ -104,11 +110,6 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
         <span class="grow" />
         <span class="mono muted" data-testid="chip-time" title="Board time of the next instruction of this chip: at a stop of the board all chips stand in the same cut">t {{ st ? (st.timeNs / 1e6).toFixed(4) + ' ms' : '–' }}</span>
         <span class="mono muted">HCLK {{ mhz }} · {{ st?.cycles ?? 0 }} cycles</span>
-      </div>
-      <div v-if="newer !== null" class="row newer" data-testid="newer-firmware">
-        <span class="grow-text">{{ chipBarText.newer(view?.info?.firmware ?? '') }}</span>
-        <button type="button" data-testid="reload-firmware" :disabled="!emu.connected" @click="emu.reloadFirmware(chipId)">{{ chipBarText.reload }}</button>
-        <button type="button" class="secondary" data-testid="reload-later" @click="notNow = newer">{{ chipBarText.notNow }}</button>
       </div>
     </div>
     <div class="cols">
@@ -133,6 +134,8 @@ const mhz = computed(() => (st.value ? (st.value.hclkHz / 1e6).toFixed(3) + ' MH
 .top { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
 .buttons { gap: 6px; }
 .grow { flex: 1; }
+/* it must be noticed: the program on the chip is not the one that was built last */
+.newer { padding: 5px 8px; border: 1px solid var(--bad); border-radius: 6px; background: color-mix(in srgb, var(--bad) 14%, var(--card)); }
 .cols { display: grid; grid-template-columns: minmax(360px, 1.3fr) minmax(300px, 1fr); gap: 8px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* a narrow place (a page of the documentation, a small window): one column */
