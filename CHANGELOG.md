@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.6.0 (2027-01-01)
 
 **Sketches of the Arduino IDE run in the emulator, and a serial monitor shows what they print.**
 
