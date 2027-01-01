@@ -35,6 +35,10 @@ Projekty jsou jedny (`examples/vscode`). `scripts/package-projects.mjs` z nich v
 xvfb-run -a node apps/desktop/scripts/vscode-trial.mjs /snap/code/current/usr/share/code/code "<složka projektů ze ZIPu>" <složka s rozšířením Cortex-Debug>
 ```
 
+## Zkušební instalátor pro Windows z Ubuntu
+
+Běžně se staví v CI ve Windows a tam se i vyzkouší. Místně (bez nahrání na GitHub) `electron-builder --win nsis` skončí na `spawn wine ENOENT`: kvůli odinstalátoru chce spustit mezikrok ve `wine`. Jde to i bez něj vlastní třídou balíčku `UninstallerReader` (`app-builder-lib/out/targets/nsis/nsisUtil.js`), kterou používá na macOS: krátký skript přes API `electron-builder` přepíše v paměti `isMacOsCatalina` na `() => true`. Verze se dává jen v `extraMetadata.version` (`1.6.0-test.1`), aby se nepletla s vydanou. Takový instalátor CI nezkouší, pro vydání platí jen ten z CI.
+
 ## Verze, ikona, licence, nastavení
 
 - Verze je v titulku okna a v *Help → About* (`src/main/about.ts`), bere se z `apps/desktop/package.json`. Mění se ve všech `package.json` naráz.

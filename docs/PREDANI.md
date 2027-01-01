@@ -11,7 +11,8 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **S LTO** zmizí `setup` a `loop` (vloží se do `main`), F5 se tam nezastaví. Je to v README projektu.
 - **Nové načtení (R7):** `utility/firmwareWatch.ts` se jednou za sekundu dívá na soubor, `chipState.newerFirmware`, tlačítko v panelu čipu. Sama se nenačte.
 - **Úpravy okna podle zkoušky (2027-01-01):** nabídka *Load it* má červené pozadí a je nad řádkem programu. Časová osa má vlastní řádek a stálou šířku, rostoucí texty jsou pod ní. Šipky ← → posouvají pozastavenou desku v záznamu bez kliknutí na osu (`lib/timelineKeys.ts`, posluchač okna v `useTimelineKeys.ts`, tedy i na webu): instrukce, se Shift 1 ms, s Ctrl 100 ms. Za běhu fungují jen s fokusem na ose, aby omylem stisknutá klávesa desku nezastavila.
-- **Neověřeno:** postup ve skutečném Arduino IDE a nabídka nového načtení ve Windows. Názvy v nabídkách jsou z `boards.txt` jádra a z výpisu Arduino CLI, cesta k `arduino-cli.exe` uvnitř IDE je odhad.
+- **Ověřeno na Ubuntu** se skutečným Arduino IDE 2.3.11 (2027-01-01, Q-058). **Neověřeno:** návod a nabídka nového načtení ve Windows, otevření na webu; cesta k `arduino-cli.exe` uvnitř IDE ve Windows je odhad.
+- **Zkušební instalátor pro Windows** `1.6.0-test.1` sestavený 2027-01-01 na Ubuntu z `8afcfac` (`apps/desktop/dist`, mimo git), ve Windows zatím nespuštěný. Postup bez `wine`: [BALENI.md](BALENI.md).
 
 ## M42: sériový monitor (2026-12-31, větev `f16-arduino`, tag `m42`, na Ubuntu ověřeno, Q-057)
 

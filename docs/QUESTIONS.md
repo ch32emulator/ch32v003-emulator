@@ -27,7 +27,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   5. **Nový překlad:** ve skice něco změnit a znovu exportovat. Aplikace nabídne *Load it*.
   6. **Web:** tentýž `.elf` otevřít na stránce *Emulator*.
   7. **VS Code** (nepovinné): projekt `arduino`, do `arduino.cli` v nastavení dát cestu k Arduino CLI, F5.
-- **Pozor:** nabídka z kroku 5 a panel sériového monitoru nejsou ve vydané verzi 1.5.0. Pro Windows je potřeba nový instalátor nebo spuštění ze zdrojů.
+- **Pozor:** nabídka z kroku 5 a panel sériového monitoru nejsou ve vydané verzi 1.5.0. Pro Windows je zkušební instalátor `apps/desktop/dist/ch32v003-emulator-1.6.0-test.1-win-x64.exe` (2027-01-01). Nahradí nainstalovanou 1.5.0 a smaže všechno v její složce. Návod je v aplikaci v *Help → Documentation*. Krok 6 (web) půjde až po nahrání.
 - **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak nebo kde návod nestačil.
 - **Doporučení:** nejdřív Ubuntu (kroky 1 a 2), Windows potom.
 - **Blokuje:** tag `m43`.
