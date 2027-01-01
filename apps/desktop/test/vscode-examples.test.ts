@@ -151,7 +151,8 @@ describe('examples/vscode', () => {
       expect(asked).toMatch(/asked: compile --fqbn "?A:b:C:x=1,y=2"? --build-path "?.*\/build"? --build-property "?compiler\.c\.extra_flags=-mno-save-restore"? --build-property "?compiler\.cpp\.extra_flags=-mno-save-restore"? --build-property /);
       expect(asked).toContain('pattern="{compiler.path}{compiler.objcopy.cmd}" -R .init "{build.path}/{build.project_name}.elf" "{build.path}/debug.elf"');
       // nowhere to be found: says what to do
-      const none = run({ ARDUINO_CLI: '', HOME: dir, LOCALAPPDATA: dir, ProgramFiles: dir, ...(windows ? { Path: '', PATH: '' } : { PATH: dir }) });
+      const system = path.join(process.env['SystemRoot'] ?? '', 'System32'); // (cmd.exe itself)
+      const none = run({ ARDUINO_CLI: '', HOME: dir, LOCALAPPDATA: dir, ProgramFiles: dir, PATH: windows ? system : dir, ...(windows ? { Path: system } : {}) });
       if (!existsSync('/opt/arduino-ide')) {
         expect(none.status).toBe(1);
         expect(none.stdout).toContain('The Arduino CLI was not found');
