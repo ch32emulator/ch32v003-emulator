@@ -16,13 +16,13 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-059: Vyzkoušení tlačítek Upload a Debug v Arduino IDE (M44)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** čeká na ruční ověření zadavatelem; **Upload ve Windows 2027-01-01 funguje** (první nahrání podle výpisu). *Debug* skončil na *Request 2 cancelled on connection close*, protože se spustilo starší ladění skutečné desky (`openocd`); podle zkoušky na Ubuntu to dělá zelená šipka v panelu *Debug*, návod opraven
 - **Kontext:** Na Ubuntu prošlo ve skutečném Arduino IDE 2.3.11 (oddělené nastavení): *Upload* do zavřeného i otevřeného emulátoru, cesta s mezerou a diakritikou, *Debug* se zastavením v `setup()`, krok, breakpoint, restart. Ve Windows nic z toho neběželo.
 - **Postup:** podle návodu *Arduino IDE → Upload from the Arduino IDE* (v aplikaci *Help → Documentation*). Je potřeba instalátor `1.6.0-test.2`, starší verze příkaz `--elf` neznají.
   1. Dva soubory do složky desek CH32, v IDE *Tools → Reload Board Data*, *Upload method → Emulator*.
   2. *Upload*: otevře se emulátor a skica běží. Změnit skicu a *Upload* znovu: běží nová.
   3. Nakreslit desku, uložit jako `board.json` do složky skici, emulátor zavřít, *Upload*: otevře se s deskou.
-  4. *Debug* podle návodu: zastaví v `setup()`, *Step Over* jde po řádcích.
+  4. *Debug* podle návodu, tlačítkem v horní liště: zastaví v `setup()`, *Step Over* jde po řádcích.
   5. Kdo má po ruce desku: *Upload method → WCH-SWD* nahrává do čipu jako dřív.
 - **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
 - **Doporučení:** nejdřív Windows, tam je nejvíc nevyzkoušeného.

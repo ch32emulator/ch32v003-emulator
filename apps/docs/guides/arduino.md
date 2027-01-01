@@ -80,8 +80,12 @@ With two small files the button **Upload** sends the sketch into the emulator, a
 **Debug.**
 
 1. **Tools → Optimize → Debug, line by line (-Og)** and **Tools → Debug symbols and core logs → Symbols Enabled (-g)**.
-2. Press **Upload**, then **Debug**. The sketch stops in `setup()`; breakpoints, *Step Over* and *Restart* work.
+2. Press **Upload**, then **Start Debugging** in the bar at the top, the third round button, beside *Upload*. The sketch stops in `setup()`; breakpoints, *Step Over* and *Restart* work.
 3. To see a variable, type `print` and its name in the *Debug Console*. The list *Variables* of the IDE leaves some of them out.
+
+::: warning Request 2 cancelled on connection close
+The IDE has a second button *Start Debugging*: the green arrow in the panel *Debug* on the left. It starts what the list beside it shows, and that can be the debugging of a real chip from before. The IDE then looks for a programmer (`openocd` in the panel *gdb-server*) and ends with this message. Use the button at the top, or choose **CH32V00x (upload_method=emulator)** in the list.
+:::
 
 On Linux it uses `gdb-multiarch` (`sudo apt install gdb-multiarch`), because the GDB of the CH32 boards does not start on a current Ubuntu.
 
