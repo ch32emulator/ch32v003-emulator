@@ -2,7 +2,7 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
-## M43: ukázky Arduina, návod a F5 ve VS Code (2026-12-31, větev `f16-arduino`, čeká na vyzkoušení, Q-058)
+## M43: ukázky Arduina, návod a F5 ve VS Code (2026-12-31, větev `f16-arduino`, tag `m43`, ověřeno na Ubuntu, ve Windows i na webu, Q-058)
 
 - **Kde co je:** skici a `build.sh` v `firmware/arduino`, nástroje mimo repozitář v `~/arduino-ch32` (Arduino CLI 1.6.1, jádro 1.0.8, GCC 15.2; 1,2 GB, smazáním složky zmizí všechno). Desky `docs/boards/arduino-*.json`, seznam ukázek `lessons/arduinoExamples.ts` (z něj je i tabulka návodu `apps/docs/guides/arduino.md`). Přibalené zdroje jádra `firmware/vendor/arduino_core_ch32` (27 souborů, licence v README).
 - **Jádro je commit `ac5f6d9…`** (vydání 1.0.8), ne `885b01d` ze zkoušky; ten je o čtyři commity dál a v použitých souborech se neliší.
@@ -13,7 +13,7 @@ Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md]
 - **S LTO** zmizí `setup` a `loop` (vloží se do `main`), F5 se tam nezastaví. Je to v README projektu.
 - **Nové načtení (R7):** `utility/firmwareWatch.ts` se jednou za sekundu dívá na soubor, `chipState.newerFirmware`, tlačítko v panelu čipu. Sama se nenačte.
 - **Úpravy okna podle zkoušky (2027-01-01):** nabídka *Load it* má červené pozadí a je nad řádkem programu. Časová osa má vlastní řádek a stálou šířku, rostoucí texty jsou pod ní. Šipky ← → posouvají pozastavenou desku v záznamu bez kliknutí na osu (`lib/timelineKeys.ts`, posluchač okna v `useTimelineKeys.ts`, tedy i na webu): instrukce, se Shift 1 ms, s Ctrl 100 ms. Za běhu fungují jen s fokusem na ose, aby omylem stisknutá klávesa desku nezastavila.
-- **Ověřeno na Ubuntu** se skutečným Arduino IDE 2.3.11 (2027-01-01, Q-058). **Ve Windows** zadavatel týž den potvrdil návod, otevření `.elf` i nabídku nového načtení (`1.6.0-test.1`). F5 ve VS Code tam potvrdil s balíčkem projektů `1.6.0-test.3`. **Neověřeno:** otevření na webu.
+- **Ověřeno na Ubuntu** se skutečným Arduino IDE 2.3.11 (2027-01-01, Q-058). **Ve Windows** zadavatel týž den potvrdil návod, otevření `.elf` i nabídku nového načtení (`1.6.0-test.1`). F5 ve VS Code tam potvrdil s balíčkem projektů `1.6.0-test.3`. Otevření na webu také (místní náhled).
 - **Zkušební instalátor pro Windows** `1.6.0-test.1` sestavený 2027-01-01 na Ubuntu z `8afcfac` (`apps/desktop/dist`, mimo git), ve Windows nainstalovaný a funkční. Postup bez `wine`: [BALENI.md](BALENI.md).
 
 ## M42: sériový monitor (2026-12-31, větev `f16-arduino`, tag `m42`, na Ubuntu ověřeno, Q-057)

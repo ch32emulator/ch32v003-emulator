@@ -69,6 +69,7 @@ These are properties of the CH32 boards and of the chip, not of the emulator. A 
 - **`analogWrite` takes 0 to 4095**, not 0 to 255 as on an Arduino Uno. A sketch written for the Uno lights an LED sixteen times weaker. `analogWriteResolution(8)` in `setup()` puts it right.
 - **`SoftwareSerial` damages the first characters**, because the line is not set high in time. `pinMode(txPin, OUTPUT)` before `begin()` helps.
 - **`EEPROM` has 26 bytes** and needs `EEPROM.commit()` after a write.
+- **The `.elf` file is much larger than the program.** Most of it describes the program to a debugger and never gets to the chip. The IDE writes the real size when it has built the sketch: *Sketch uses 5892 bytes (35%)* for a blinking LED, whose `.elf` has 25 KB, or 300 KB with the debug symbols.
 - **The memory is small:** 16 KB for the program, 2 KB of RAM. `Wire`, `Serial` and one more library take about two thirds of the program memory.
 - **An I2C address nobody has costs about 3 ms.** Looking through all of them takes 0.4 s on a chip and a few seconds in the emulator.
 
