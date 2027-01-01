@@ -11,14 +11,16 @@ An LED on PC4 blinks and the serial monitor counts. The sketch `arduino.ino` is 
 
 1. **The emulator**, the extension **Cortex-Debug** and a **GDB**: [What you need](../README.md#what-you-need). Of the tools there only GDB is needed here (`gdb-multiarch` on Linux, the xPack on Windows), no compiler and no `make`.
 2. **The CH32 boards of WCH** in the Arduino IDE: [Arduino IDE](https://ch32emulator.github.io/ch32v003-emulator/guides/arduino) says how to add them.
-3. **The Arduino CLI**, see below.
+3. **The Arduino CLI.** It is inside the Arduino IDE 2, see below.
 
 ### The Arduino CLI
 
-VS Code builds with it, with the same settings as the Arduino IDE. Either install it ([arduino.github.io/arduino-cli](https://arduino.github.io/arduino-cli/latest/installation/)), or use the one inside the Arduino IDE 2. Put its full path in `"arduino.cli"` in `.vscode/settings.json`; on Windows the one of the IDE is usually
+VS Code builds with it, with the boards and libraries of the Arduino IDE. You need not install it: the Arduino IDE 2 has one inside, and the project finds it there. When you have installed the Arduino CLI itself, the project uses that one.
+
+When it finds neither, for example because the Arduino IDE is in another folder or is an AppImage, put the full path in `"arduino.cli"` in `.vscode/settings.json`, on Windows with `/` in place of `\`:
 
 ```json
-"arduino.cli": "${env:LOCALAPPDATA}/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe"
+"arduino.cli": "D:/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe"
 ```
 
 It finds the boards you have added in the Arduino IDE by itself.
@@ -46,15 +48,17 @@ Copy this folder and give the folder and the `.ino` file the same new name; the 
 
 ## Two programs in the folder build
 
-`arduino.ino.elf` is the program, as the Arduino IDE builds it. `debug.elf` is the same without the table of interrupt vectors, and only the debugger reads it. The linker leaves out the functions a sketch does not use, but their debug information stays, with the address 0. On this chip the program begins at the address 0, so GDB would mix them up and say *no line number information* in the middle of the sketch. Without a section at that address it knows that they are gone.
+`arduino.ino.elf` is the program. It is built for debugging, so that **Step Over** goes through the sketch line by line: with *Optimize: Debug (-Og)* of the menu *Tools* and without the helper functions the compiler saves space with (`-mno-save-restore`). That makes it about a quarter larger than the one the Arduino IDE builds with its usual settings.
+
+`debug.elf` is the same without the table of interrupt vectors, and only the debugger reads it. The linker leaves out the functions a sketch does not use, but their debug information stays, with the address 0. On this chip the program begins at the address 0, so GDB would mix them up and say *no line number information* in the middle of the sketch. Without a section at that address it knows that they are gone.
 
 ## When something does not work
 
 | You see | Do this |
 |---|---|
-| *The terminal process failed to launch … "arduino-cli"* | The Arduino CLI is not found: put its full path in `"arduino.cli"` in `.vscode/settings.json`. |
+| *The Arduino CLI was not found* | Install the Arduino IDE 2, or put the full path of `arduino-cli` in `"arduino.cli"` in `.vscode/settings.json` ([The Arduino CLI](#the-arduino-cli)). |
 | *Platform 'WCH:ch32v' not found* | The CH32 boards are not installed in the Arduino IDE. |
 | *Main file missing from sketch* | The folder and the `.ino` file have different names. |
-| *text section exceeds available space* | The sketch does not fit into 16 KB. In `"arduino.board"` change `opt=osstd` to `opt=oslto`; stepping then jumps more, and `setup()` may not stop. |
+| *text section exceeds available space* | The sketch does not fit into 16 KB. In `"arduino.board"` in `.vscode/settings.json` change `opt=ogstd` to `opt=osstd`, the usual setting of the Arduino IDE: Step Over then jumps between the lines. Still too large: `opt=oslto`; then `setup()` may not stop. |
 | *the emulator is running with another board* | Close the window of the emulator and press F5 again. |
 | *This Linux does not let Electron use its sandbox* | In `.vscode/settings.json` set `"emulator.noSandbox": true` and press F5 again ([why](../README.md#linux-the-sandbox-of-electron)). |

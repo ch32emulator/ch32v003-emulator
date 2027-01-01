@@ -114,10 +114,15 @@ describe('examples/vscode', () => {
     expect(parseBoardJson(readFileSync(board('arduino'), 'utf8')).components.map((c) => c.type)).toContain('serial-monitor');
     const { tasks } = read<{ tasks: Array<{ label: string; command?: string; args?: string[]; dependsOn?: string[] }> }>('arduino', 'tasks.json');
     const build = tasks.find((t) => t.label === 'build')!;
-    expect(build.command).toBe('${config:arduino.cli}');
-    expect(build.args!.at(-1)).toBe('${workspaceFolder}');
-    expect(build.args!.join(' ')).toMatch(/--build-path \$\{workspaceFolder\}\/build .*-R \.init "\{build\.path\}\/\{build\.project_name\}\.elf" "\{build\.path\}\/debug\.elf"/);
-    expect(read<Record<string, string>>('arduino', 'settings.json')['arduino.board']).toMatch(/^WCH:ch32v:CH32V00x_EVT:.*dbg=enable_sym/);
+    expect(build).toMatchObject({
+      command: 'sh',
+      args: ['.vscode/build.sh'],
+      windows: { command: 'cmd.exe', args: ['/d', '/c', '.vscode\\build.cmd'] },
+      options: { cwd: '${workspaceFolder}', env: { ARDUINO_CLI: '${config:arduino.cli}', ARDUINO_BOARD: '${config:arduino.board}' } },
+    });
+    // empty: the script looks for the Arduino CLI itself
+    expect(read<Record<string, string>>('arduino', 'settings.json')['arduino.cli']).toBe('');
+    expect(read<Record<string, string>>('arduino', 'settings.json')['arduino.board']).toMatch(/^WCH:ch32v:CH32V00x_EVT:.*opt=ogstd,dbg=enable_sym/);
     const { configurations } = read<Launch>('arduino', 'launch.json');
     expect([...new Set(configurations.map((c) => c.type))].sort()).toEqual(['cortex-debug', 'cppdbg', 'gdb']);
     for (const c of configurations) {
@@ -126,6 +131,34 @@ describe('examples/vscode', () => {
       expect(JSON.stringify(c)).not.toContain('tbreak main');
     }
     expect((configurations[0] as unknown as { runToEntryPoint: string }).runToEntryPoint).toBe('setup');
+  });
+
+  it('the Arduino project: the script of this system calls the Arduino CLI with the board, the folder build and the copy for the debugger', () => {
+    // a folder with a space, and a CLI that only says what it was asked for
+    const dir = mkdtempSync(path.join(tmpdir(), 'arduino cli '));
+    const windows = process.platform === 'win32';
+    const cli = path.join(dir, windows ? 'fake cli.cmd' : 'fake cli');
+    writeFileSync(cli, windows ? '@echo asked: %*\r\n@exit /b 7\r\n' : '#!/bin/sh\necho "asked: $*"\nexit 7\n', { mode: 0o755 });
+    const script = path.join(root, 'arduino/.vscode', windows ? 'build.cmd' : 'build.sh');
+    copyFileSync(script, path.join(dir, path.basename(script)));
+    const run = (env: Record<string, string>) =>
+      spawnSync(windows ? 'cmd.exe' : '/bin/sh', windows ? ['/d', '/c', 'build.cmd'] : ['build.sh'], { cwd: dir, encoding: 'utf8', env: { ...process.env, ARDUINO_BOARD: 'A:b:C:x=1,y=2', ...env } });
+    try {
+      const r = run({ ARDUINO_CLI: cli });
+      // the result of the CLI is the result of the task: F5 does not go on with an old program
+      expect(r.status, r.stderr).toBe(7);
+      const asked = r.stdout.replaceAll('\\"', '"').replaceAll('\\', '/');
+      expect(asked).toMatch(/asked: compile --fqbn "?A:b:C:x=1,y=2"? --build-path "?.*\/build"? --build-property "?compiler\.c\.extra_flags=-mno-save-restore"? --build-property "?compiler\.cpp\.extra_flags=-mno-save-restore"? --build-property /);
+      expect(asked).toContain('pattern="{compiler.path}{compiler.objcopy.cmd}" -R .init "{build.path}/{build.project_name}.elf" "{build.path}/debug.elf"');
+      // nowhere to be found: says what to do
+      const none = run({ ARDUINO_CLI: '', HOME: dir, LOCALAPPDATA: dir, ProgramFiles: dir, ...(windows ? { Path: '', PATH: '' } : { PATH: dir }) });
+      if (!existsSync('/opt/arduino-ide')) {
+        expect(none.status).toBe(1);
+        expect(none.stdout).toContain('The Arduino CLI was not found');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   const deps = path.join(repoRoot, 'firmware/.deps/ch32fun');

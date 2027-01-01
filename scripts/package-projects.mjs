@@ -1,7 +1,7 @@
 // The example projects of VS Code for users of the installed application, made from examples/vscode (faze/F11-zverejneni.md, M27: there is one set of
 // projects, this is not a second one). Only the settings and the task that start the emulator differ; every other file is the same.
 //
-//   node scripts/package-projects.mjs <folder>     writes ch32v003-emulator-<version>-vscode-projects.zip and the same unpacked
+//   node scripts/package-projects.mjs <folder> [version]     writes ch32v003-emulator-<version>-vscode-projects.zip and the same unpacked
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -80,8 +80,9 @@ export function zip(files, date = new Date()) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = process.argv[2];
-  if (out === undefined) throw new Error('usage: node scripts/package-projects.mjs <folder>');
-  const { version } = JSON.parse(readFileSync(path.join(repo, 'apps/desktop/package.json'), 'utf8'));
+  if (out === undefined) throw new Error('usage: node scripts/package-projects.mjs <folder> [version]');
+  // (another version: a trial package)
+  const version = process.argv[3] ?? JSON.parse(readFileSync(path.join(repo, 'apps/desktop/package.json'), 'utf8')).version;
   const name = `ch32v003-emulator-${version}-vscode-projects`;
   const files = new Map([...projectFiles()].map(([file, content]) => [`${name}/${file}`, content]));
   for (const [file, content] of files) {

@@ -52,7 +52,7 @@ After a change export the sketch again. The application notices the new file and
 
 ## Press F5 in VS Code
 
-The project `arduino` of the [ready-made projects](/guides/vscode#ready-made-projects) does all of it with one key: it builds the sketch with the Arduino CLI, starts the emulator with a board and stops in `setup()`. The same folder opens in the Arduino IDE. Its `README.md` has the steps.
+The project `arduino` of the [ready-made projects](/guides/vscode#ready-made-projects) does all of it with one key: it builds the sketch with the Arduino CLI, which it finds inside the Arduino IDE, starts the emulator with a board and stops in `setup()`. The same folder opens in the Arduino IDE. Its `README.md` has the steps.
 
 If you use another debugger with an `.elf` of the Arduino IDE and it says *no line number information* inside your sketch: GDB confuses it with functions the linker has left out. Give GDB a copy without the table of interrupt vectors, `riscv-none-elf-objcopy -R .init sketch.ino.elf debug.elf`; the emulator gets the original.
 

@@ -5,17 +5,25 @@
       "label": "build",
       "detail": "Build the sketch with the Arduino CLI into the folder build, and a copy of the program for the debugger",
       "type": "process",
-      "command": "${config:arduino.cli}",
+      "command": "sh",
       "args": [
-        "compile",
-        "--fqbn",
-        "${config:arduino.board}",
-        "--build-path",
-        "${workspaceFolder}/build",
-        "--build-property",
-        "recipe.hooks.objcopy.postobjcopy.1.pattern=\"{compiler.path}{compiler.objcopy.cmd}\" -R .init \"{build.path}/{build.project_name}.elf\" \"{build.path}/debug.elf\"",
-        "${workspaceFolder}"
+        ".vscode/build.sh"
       ],
+      "windows": {
+        "command": "cmd.exe",
+        "args": [
+          "/d",
+          "/c",
+          ".vscode\\build.cmd"
+        ]
+      },
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "ARDUINO_CLI": "${config:arduino.cli}",
+          "ARDUINO_BOARD": "${config:arduino.board}"
+        }
+      },
       "group": {
         "kind": "build",
         "isDefault": true

@@ -5,9 +5,11 @@
   "emulator.node": "node",
   // Linux only: true starts the emulator without the sandbox of Electron (see README.md of the examples, "Linux: the sandbox of Electron")
   "emulator.noSandbox": false,
-  // The Arduino CLI, which builds the sketch like the Arduino IDE. The Arduino IDE has one inside, too (README.md, "The Arduino CLI").
-  "arduino.cli": "arduino-cli",
-  // The settings of the menu Tools of the Arduino IDE: the board, 48 MHz, the smallest code, the debug symbols.
-  "arduino.board": "WCH:ch32v:CH32V00x_EVT:pnum=CH32V003F4,clock=48MHz_HSI,opt=osstd,dbg=enable_sym",
+  // The Arduino CLI, which builds the sketch like the Arduino IDE. Empty: the one you have installed, else the one inside the Arduino IDE 2.
+  // When it is not found, put its full path here (README.md, "The Arduino CLI").
+  "arduino.cli": "",
+  // The settings of the menu Tools of the Arduino IDE: the board, 48 MHz, Optimize "Debug (-Og)", the debug symbols.
+  // A sketch too large for the 16 KB of the chip: opt=osstd makes it smaller, but Step Over then jumps between the lines (README.md).
+  "arduino.board": "WCH:ch32v:CH32V00x_EVT:pnum=CH32V003F4,clock=48MHz_HSI,opt=ogstd,dbg=enable_sym",
   "files.associations": { "*.ino": "cpp" }
 }
