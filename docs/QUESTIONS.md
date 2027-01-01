@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-058: Vyzkoušení Arduino ukázek, návodu a F5 (M43)
-- **Stav:** čeká na ruční ověření zadavatelem; **na Ubuntu částečně ověřeno 2027-01-01** („Všechno funguje“): Arduino IDE 2.3.11, desky CH32, export vlastní skici, *Open ELF…*, nabídka *Load it* a následné úpravy okna (červená nabídka, stálá časová osa, šipky). **Ve Windows ověřeno 2027-01-01** s `1.6.0-test.1`: návod, *Open ELF…*, nabídka *Load it* (kroky 3 až 5, „funguje to v pořádku“). Krok 7 (F5) skončil na nenalezeném Arduino CLI, opraveno, čeká na nové vyzkoušení. Zbývá i web (krok 6); kroky 1 a 2 zadavatel výslovně nezmínil
+- **Stav:** čeká na ruční ověření zadavatelem; **na Ubuntu částečně ověřeno 2027-01-01** („Všechno funguje“): Arduino IDE 2.3.11, desky CH32, export vlastní skici, *Open ELF…*, nabídka *Load it* a následné úpravy okna (červená nabídka, stálá časová osa, šipky). **Ve Windows ověřeno 2027-01-01** s `1.6.0-test.1`: návod, *Open ELF…*, nabídka *Load it* (kroky 3 až 5, „funguje to v pořádku“). Krok 7 (F5) dvakrát skončil na nenalezeném Arduino CLI (IDE je v `E:\Arduino IDE`), opraveno, čeká na nové vyzkoušení. Zbývá i web (krok 6); kroky 1 a 2 zadavatel výslovně nezmínil
 - **Kontext:** Skici, jejich překlad, ladění a celý řetěz F5 (překlad, start aplikace, GDB) prošly na Ubuntu. Skutečné Arduino IDE jsem nezkoušel, stejně jako VS Code s rozšířením Cortex-Debug u tohoto projektu.
 - **Postup na Ubuntu** (větev `f16-arduino`, `NO_SANDBOX=1 pnpm dev`):
   1. **Ukázky:** *? Lessons* → *Examples* → *Arduino sketches*, otevřít dvě až tři (třeba *Serial* a *Melody*) a *Run*.
@@ -26,7 +26,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   4. **Aplikace:** *Open ELF…*, *Run*, případně *Add serial monitor*.
   5. **Nový překlad:** ve skice něco změnit a znovu exportovat. Aplikace nabídne *Load it*.
   6. **Web:** tentýž `.elf` otevřít na stránce *Emulator*.
-  7. **VS Code** (nepovinné): projekt `arduino` z balíčku `1.6.0-test.2`, F5. Arduino CLI si najde sám.
+  7. **VS Code** (nepovinné): projekt `arduino` z balíčku `1.6.0-test.3`, F5. Arduino CLI si najde sám.
 - **Pozor:** nabídka z kroku 5 a panel sériového monitoru nejsou ve vydané verzi 1.5.0. Pro Windows je zkušební instalátor `apps/desktop/dist/ch32v003-emulator-1.6.0-test.1-win-x64.exe` (2027-01-01). Nahradí nainstalovanou 1.5.0 a smaže všechno v její složce. Návod je v aplikaci v *Help → Documentation*. Krok 6 (web) půjde až po nahrání.
 - **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak nebo kde návod nestačil.
 - **Doporučení:** nejdřív Ubuntu (kroky 1 a 2), Windows potom.

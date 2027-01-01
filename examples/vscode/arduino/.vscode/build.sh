@@ -20,4 +20,7 @@ if [ -z "$cli" ]; then
   exit 1
 fi
 echo "Arduino CLI: $cli"
-exec "$cli" compile --fqbn "$ARDUINO_BOARD" --build-path "$PWD/build" --build-property compiler.c.extra_flags=-mno-save-restore --build-property compiler.cpp.extra_flags=-mno-save-restore --build-property 'recipe.hooks.objcopy.postobjcopy.1.pattern="{compiler.path}{compiler.objcopy.cmd}" -R .init "{build.path}/{build.project_name}.elf" "{build.path}/debug.elf"' "$PWD"
+# the folders of the boards and libraries, when they were changed in the Arduino IDE
+config="$HOME/.arduinoIDE/arduino-cli.yaml"
+if [ -f "$config" ]; then set -- --config-file "$config"; else set --; fi
+exec "$cli" compile --fqbn "$ARDUINO_BOARD" --build-path "$PWD/build" --build-property compiler.c.extra_flags=-mno-save-restore --build-property compiler.cpp.extra_flags=-mno-save-restore --build-property 'recipe.hooks.objcopy.postobjcopy.1.pattern="{compiler.path}{compiler.objcopy.cmd}" -R .init "{build.path}/{build.project_name}.elf" "{build.path}/debug.elf"' "$@" "$PWD"

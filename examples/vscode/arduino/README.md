@@ -17,7 +17,7 @@ An LED on PC4 blinks and the serial monitor counts. The sketch `arduino.ino` is 
 
 VS Code builds with it, with the boards and libraries of the Arduino IDE. You need not install it: the Arduino IDE 2 has one inside, and the project finds it there. When you have installed the Arduino CLI itself, the project uses that one.
 
-When it finds neither, for example because the Arduino IDE is in another folder or is an AppImage, put the full path in `"arduino.cli"` in `.vscode/settings.json`, on Windows with `/` in place of `\`:
+On Windows it finds the Arduino IDE also when you have installed it in another folder. When it finds neither, for example because the Arduino IDE is an AppImage, put the full path in `"arduino.cli"` in `.vscode/settings.json`, on Windows with `/` in place of `\`:
 
 ```json
 "arduino.cli": "D:/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe"
