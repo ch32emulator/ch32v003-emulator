@@ -72,6 +72,11 @@ describe('the files for the Arduino IDE (examples/arduino-ide)', () => {
     // the server of the platform would win over the emulator
     expect(board.get(`${choice}.debug.server`)).toBe('');
     expect(board.get(`${choice}.debug.cortex-debug.custom.gdbTarget`)).toBe('localhost:3333');
+    // on the other systems a key with the name of a system becomes an object in launch.json, and the debugger ends with "Request 2 cancelled on connection close"
+    for (const key of board.keys()) expect(key).not.toMatch(/\.custom\..*\.(linux|windows|macosx)$/);
+    expect(board.get(`${choice}.debug.cortex-debug.custom.gdbPath`)).toBe('{tools.ch32_emulator.gdb}');
+    expect(platform.get('tools.ch32_emulator.gdb.windows')).toBe('{compiler.path}riscv32-wch-elf-gdb.exe');
+    expect(platform.get('tools.ch32_emulator.gdb.linux')).toBe('/usr/bin/gdb-multiarch');
     expect(board.get(`${choice}.debug.executable`)).toBe('{build.path}/debug.elf');
     expect(board.get(`${choice}.recipe.hooks.objcopy.postobjcopy.1.pattern`)).toContain('-R .init');
   });

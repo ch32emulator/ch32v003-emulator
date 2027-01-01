@@ -23,5 +23,5 @@ CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideLaunc
 CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideLaunchCommands.1=set arch riscv:rv32
 CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideLaunchCommands.2=monitor reset halt
 CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideRestartCommands.0=monitor reset halt
-# Linux: the GDB of WCH does not start on a current Ubuntu (sudo apt install gdb-multiarch)
-CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.gdbPath.linux=/usr/bin/gdb-multiarch
+# (which GDB: platform.local.txt; a path for one system only, .linux or .windows, does not work in this line)
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.gdbPath={tools.ch32_emulator.gdb}

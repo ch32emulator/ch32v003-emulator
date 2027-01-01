@@ -11,3 +11,9 @@ tools.ch32_emulator.cmd.windows={runtime.platform.path}/../../../../../../Progra
 tools.ch32_emulator.upload.params.verbose=
 tools.ch32_emulator.upload.params.quiet=
 tools.ch32_emulator.upload.pattern="{cmd}" --elf "{build.path}/{build.project_name}.elf"
+
+# The GDB for the button Debug: the one of the CH32 boards.
+tools.ch32_emulator.gdb={compiler.path}riscv32-wch-elf-gdb
+tools.ch32_emulator.gdb.windows={compiler.path}riscv32-wch-elf-gdb.exe
+# Linux: that one does not start on a current Ubuntu (sudo apt install gdb-multiarch)
+tools.ch32_emulator.gdb.linux=/usr/bin/gdb-multiarch
