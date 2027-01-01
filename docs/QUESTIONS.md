@@ -16,7 +16,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 ## Otevřené otázky
 
 ### Q-058: Vyzkoušení Arduino ukázek, návodu a F5 (M43)
-- **Stav:** čeká na ruční ověření zadavatelem
+- **Stav:** čeká na ruční ověření zadavatelem; **na Ubuntu částečně ověřeno 2027-01-01** („Všechno funguje“): Arduino IDE 2.3.11, desky CH32, export vlastní skici, *Open ELF…*, nabídka *Load it* a následné úpravy okna (červená nabídka, stálá časová osa, šipky). Zbývá Windows a web (kroky 3 až 6); kroky 1 a 2 zadavatel výslovně nezmínil
 - **Kontext:** Skici, jejich překlad, ladění a celý řetěz F5 (překlad, start aplikace, GDB) prošly na Ubuntu. Skutečné Arduino IDE jsem nezkoušel, stejně jako VS Code s rozšířením Cortex-Debug u tohoto projektu.
 - **Postup na Ubuntu** (větev `f16-arduino`, `NO_SANDBOX=1 pnpm dev`):
   1. **Ukázky:** *? Lessons* → *Examples* → *Arduino sketches*, otevřít dvě až tři (třeba *Serial* a *Melody*) a *Run*.
