@@ -31,9 +31,16 @@ The pins have the names of the chip: `PC4`, `PD2`, and so on.
 
 ## Open the sketch in the emulator
 
-1. **Sketch → Export Compiled Binary**. The IDE puts the program into the folder of the sketch: `build/WCH.ch32v.CH32V00x_EVT/` and in it `<sketch>.ino.elf`.
-2. In the emulator press **Open ELF…** in the panel of the chip and choose that file. On this site it works too, on the page [Emulator](/emulator); the file stays in your browser.
-3. Press **Run**.
+1. **File → Save As…** and give the sketch a name. The IDE keeps a new sketch in a temporary folder until you save it, and the program would end up there, too.
+2. **Sketch → Export Compiled Binary**. The IDE puts the program into the folder of the sketch: `build/WCH.ch32v.CH32V00x_EVT/` and in it `<sketch>.ino.elf`.
+3. In the emulator press **Open ELF…** in the panel of the chip and choose that file. On this site it works too, on the page [Emulator](/emulator); the file stays in your browser.
+4. Press **Run**.
+
+::: details I cannot find the .elf file
+- **Was it *Verify*?** The button with the check mark builds the sketch as well, but leaves the program in a hidden folder of the IDE. Use *Export Compiled Binary*.
+- **Is the sketch saved?** **Sketch → Show Sketch Folder** opens its folder. When that is a temporary one, with `.arduinoIDE-unsaved` in its path, save the sketch and export it again.
+- **Where do saved sketches go?** Unless you choose another folder, to `Arduino` in your home folder (Linux) or in *Documents* (Windows). A sketch `blink` has its program in `Arduino/blink/build/WCH.ch32v.CH32V00x_EVT/blink.ino.elf`.
+:::
 
 After a change export the sketch again. The application notices the new file and asks **Load it**. On the web open the file once more.
 

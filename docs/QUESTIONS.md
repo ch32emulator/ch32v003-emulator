@@ -22,7 +22,7 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
   1. **Ukázky:** *? Lessons* → *Examples* → *Arduino sketches*, otevřít dvě až tři (třeba *Serial* a *Melody*) a *Run*.
   2. **Zdroják:** *Pause*, panel *Source* ukazuje `.ino` nebo soubor Arduino jádra.
 - **Postup ve Windows** podle návodu (`apps/docs/guides/arduino.md`, na webu až po nahrání):
-  3. **Arduino IDE:** přidat desky CH32, nastavit *Tools*, napsat nebo otevřít vlastní skicu, *Sketch → Export Compiled Binary*.
+  3. **Arduino IDE:** přidat desky CH32, nastavit *Tools*, napsat nebo otevřít vlastní skicu, uložit ji (*File → Save As…*), *Sketch → Export Compiled Binary*. (Uložení v návodu chybělo, doplněno 2027-01-01 podle zkoušky v Arduino IDE 2.3.11 na Ubuntu.)
   4. **Aplikace:** *Open ELF…*, *Run*, případně *Add serial monitor*.
   5. **Nový překlad:** ve skice něco změnit a znovu exportovat. Aplikace nabídne *Load it*.
   6. **Web:** tentýž `.elf` otevřít na stránce *Emulator*.
