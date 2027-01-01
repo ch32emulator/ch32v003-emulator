@@ -9,6 +9,7 @@ Versions follow [semantic versioning](https://semver.org).
 ### New
 
 - Ten sketches of the Arduino IDE among the examples, with their source code, and the guide [Arduino IDE](https://ch32emulator.github.io/ch32v003-emulator/guides/arduino): how to add the CH32V003 to the IDE, build a sketch and open it here, and what was tried.
+- The buttons Upload and Debug of the Arduino IDE work with the emulator, with two small files beside the CH32 boards. See [Upload from the Arduino IDE](https://ch32emulator.github.io/ch32v003-emulator/guides/arduino#upload-from-the-arduino-ide). Or from a terminal: `ch32v003-emulator --elf program.elf`.
 - An example project for VS Code with an Arduino sketch: F5 builds it, starts the emulator and stops in `setup()`.
 - When a program is built again, the application offers to load it.
 - The arrow keys move a paused board in its recording, without a click on the time slider: ← and → by one instruction, with Shift by 1 ms, with Ctrl by 100 ms.

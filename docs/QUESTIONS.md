@@ -15,6 +15,19 @@ Položky „čeká na ruční ověření zadavatelem“ blokují tag milníku, �
 
 ## Otevřené otázky
 
+### Q-059: Vyzkoušení tlačítek Upload a Debug v Arduino IDE (M44)
+- **Stav:** čeká na ruční ověření zadavatelem
+- **Kontext:** Na Ubuntu prošlo ve skutečném Arduino IDE 2.3.11 (oddělené nastavení): *Upload* do zavřeného i otevřeného emulátoru, cesta s mezerou a diakritikou, *Debug* se zastavením v `setup()`, krok, breakpoint, restart. Ve Windows nic z toho neběželo.
+- **Postup:** podle návodu *Arduino IDE → Upload from the Arduino IDE* (v aplikaci *Help → Documentation*). Je potřeba instalátor `1.6.0-test.2`, starší verze příkaz `--elf` neznají.
+  1. Dva soubory do složky desek CH32, v IDE *Tools → Reload Board Data*, *Upload method → Emulator*.
+  2. *Upload*: otevře se emulátor a skica běží. Změnit skicu a *Upload* znovu: běží nová.
+  3. Nakreslit desku, uložit jako `board.json` do složky skici, emulátor zavřít, *Upload*: otevře se s deskou.
+  4. *Debug* podle návodu: zastaví v `setup()`, *Step Over* jde po řádcích.
+  5. Kdo má po ruce desku: *Upload method → WCH-SWD* nahrává do čipu jako dřív.
+- **Možnosti:** (a) potvrdit; (b) vypsat, co je jinak.
+- **Doporučení:** nejdřív Windows, tam je nejvíc nevyzkoušeného.
+- **Blokuje:** tag `m44`.
+
 ### Q-058: Vyzkoušení Arduino ukázek, návodu a F5 (M43)
 - **Stav:** ověřeno zadavatelem 2027-01-01 na Ubuntu, ve Windows 10 i na webu (místní náhled stránky); tag `m43`. **Na Ubuntu** („Všechno funguje“): Arduino IDE 2.3.11, desky CH32, export vlastní skici, *Open ELF…*, nabídka *Load it* a následné úpravy okna (červená nabídka, stálá časová osa, šipky). **Ve Windows ověřeno 2027-01-01** s `1.6.0-test.1`: návod, *Open ELF…*, nabídka *Load it* (kroky 3 až 5, „funguje to v pořádku“). Krok 7 (F5) dvakrát skončil na nenalezeném Arduino CLI (IDE je v `E:\Arduino IDE`), opraveno a **s balíčkem `1.6.0-test.3` ve Windows 10 potvrzeno 2027-01-01** („Funguje to“). **Web** (krok 6): „Web funguje“; kroky 1 a 2 zadavatel výslovně nezmínil
 - **Kontext:** Skici, jejich překlad, ladění a celý řetěz F5 (překlad, start aplikace, GDB) prošly na Ubuntu. Skutečné Arduino IDE jsem nezkoušel, stejně jako VS Code s rozšířením Cortex-Debug u tohoto projektu.

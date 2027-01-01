@@ -35,6 +35,8 @@ ch32v003-emulator --board board.json
 
 When the emulator does not run, it opens with the board and the command ends as soon as the debugger can connect. When it runs, its chips get the new builds that `board.json` names. On Windows the command is `%LOCALAPPDATA%\Programs\ch32v003-emulator\ch32v003-emulator.cmd`, with the source code `node scripts/emulator.mjs --board board.json`.
 
+`ch32v003-emulator --elf program.elf` runs one program: with `board.json` from its folder, or on a chip with a serial monitor. The Arduino IDE [uploads](/guides/arduino#upload-from-the-arduino-ide) with it.
+
 The rest of this page is for a project you set up yourself.
 
 ## F5: build, load, debug

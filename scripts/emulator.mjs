@@ -1,12 +1,17 @@
-// Makes the emulator ready for a debugger: the task that runs before F5 in the projects of examples/vscode.
+// Makes the emulator ready for a debugger: the task that runs before F5 in the projects of examples/vscode. And runs a sketch: the Upload of the Arduino IDE.
 //
 //   node scripts/emulator.mjs --board <board.json> [--no-sandbox=true]
+//   node scripts/emulator.mjs --elf <program.elf> [--no-sandbox=true]
 //
+// With --board:
 // 1. The emulator does not run (nothing listens on the GDB port of the first chip): start the application with the board, wait for the port.
 //    It is a process of its own: it stays open when the task ends and when the debugging ends.
 // 2. It runs: load the firmware the board file names into its chips again (`monitor elf`, docs/GDB.md), so that the chip and the window have the new
 //    build. The path goes to the emulator from here and not from launch.json: Cortex-Debug sends commands to GDB without escaping `\`, which breaks a
 //    Windows path.
+//
+// With --elf (faze/F16-arduino.md, M44) the program runs at once, as on a chip after an upload. The board is `board.json` in the folder of the sketch; without
+// one it is a chip with a serial monitor. An emulator that runs keeps its board and gets the program into the first chip.
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -110,22 +115,37 @@ function lives(pid) {
   }
 }
 
-/**
- * Null when the emulator that runs was started in another way (`pnpm dev`, the menu of the system): nothing is known about its board. The process has to
- * live: the file outlives the emulator, and another one may have the port now.
- */
-export function startedBoard(port) {
+function startedState(port) {
   try {
-    const { board, pid } = JSON.parse(readFileSync(stateFile(port), 'utf8'));
-    return lives(pid) ? board : null;
+    const state = JSON.parse(readFileSync(stateFile(port), 'utf8'));
+    return lives(state.pid) ? state : null;
   } catch {
     return null;
   }
 }
 
+/**
+ * Null when the emulator that runs was started in another way (`pnpm dev`, the menu of the system): nothing is known about its board. The process has to
+ * live: the file outlives the emulator, and another one may have the port now.
+ */
+export const startedBoard = (port) => startedState(port)?.board ?? null;
+
+/** The folder of the sketch an .elf of the Arduino tools was built from: they build in a folder of their own and note the sketch there. */
+export function sketchFolder(elf) {
+  const folder = path.dirname(elf);
+  try {
+    const { sketchLocation } = JSON.parse(readFileSync(path.join(folder, 'build.options.json'), 'utf8'));
+    if (typeof sketchLocation === 'string' && existsSync(sketchLocation)) return sketchLocation;
+  } catch {
+    // built by something else
+  }
+  return folder;
+}
+
 const SANDBOX_HELP = `This Linux does not let Electron use its sandbox. To start the emulator without it set
   "emulator.noSandbox": true
-in .vscode/settings.json of the project (README.md, "Linux: the sandbox of Electron").`;
+in .vscode/settings.json of the project (README.md, "Linux: the sandbox of Electron"). In the Arduino IDE add --no-sandbox=true to
+tools.ch32_emulator.upload.pattern in platform.local.txt.`;
 
 /** How to start the application: the installed one, or the one of the repository by its build tool. */
 function application(noSandbox) {
@@ -156,11 +176,15 @@ function startOnWindows(command, args, cwd, env) {
   return pid;
 }
 
-async function start(boardFile, port, noSandbox) {
+/** `what`: the board file, or the program, or both (the program is for the first chip). */
+async function start({ board: boardFile = null, elf = null, sketch = null }, port, noSandbox) {
   const { command, args, cwd } = application(noSandbox);
-  const env = { ...process.env, EMU_BOARD: boardFile };
+  const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE; // set by some terminals inside Electron applications; the emulator would not open a window
-  delete env.EMU_ELF;
+  for (const k of ['EMU_BOARD', 'EMU_ELF', 'EMU_SERIAL_MONITOR']) delete env[k];
+  if (boardFile !== null) env.EMU_BOARD = boardFile;
+  if (elf !== null) env.EMU_ELF = elf;
+  if (boardFile === null) env.EMU_SERIAL_MONITOR = '1';
   if (noSandbox) env.NO_SANDBOX = '1';
   const log = path.join(os.tmpdir(), `ch32v003-emulator-${os.userInfo().username}-${port}.log`);
   const out = openSync(log, 'w');
@@ -176,7 +200,7 @@ async function start(boardFile, port, noSandbox) {
     pid = child.pid;
   }
   closeSync(out);
-  say(`starting with ${boardFile} (log: ${log})`);
+  say(`starting with ${boardFile ?? 'a chip and a serial monitor'} (log: ${log})`);
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!(await portTaken(port))) {
     if (failed === null && pid !== undefined && !lives(pid)) failed = 'it ended';
@@ -187,8 +211,29 @@ async function start(boardFile, port, noSandbox) {
     }
     await sleep(200);
   }
-  writeFileSync(stateFile(port), JSON.stringify({ board: boardFile, pid }));
+  writeFileSync(stateFile(port), JSON.stringify({ board: boardFile, sketch, pid }));
   say(`ready, GDB server on ${HOST}:${port}`);
+}
+
+/** Upload of the Arduino IDE: the program runs when this ends. */
+async function upload(elf, noSandbox) {
+  if (!existsSync(elf)) throw new Error(`there is no program ${elf}`);
+  const sketch = sketchFolder(elf);
+  const own = path.join(sketch, 'board.json');
+  const board = existsSync(own) ? own : null;
+  const port = board === null ? DEFAULT_PORT : chipsOf(board)[0].port;
+  if (!(await portTaken(port))) {
+    await start({ board, elf, sketch }, port, noSandbox);
+    await monitor(port, 'resume');
+    return say(`${path.basename(elf)} runs${board === null ? '. For parts on the board draw one in the emulator (Edit board...) and save it as board.json in the folder of the sketch' : ''}`);
+  }
+  const other = startedState(port);
+  if (board !== null && other !== null && other.board !== board && other.sketch !== sketch) {
+    throw new Error(`the emulator is running with another board${other.board === null ? '' : ` (${other.board})`}. Close its window and upload again: it opens with ${board}.`);
+  }
+  // (the chip goes on when the connection ends)
+  await monitor(port, `elf ${elf}`);
+  say(`${path.basename(elf)} runs in the open emulator`);
 }
 
 async function main() {
@@ -197,13 +242,15 @@ async function main() {
     const problem = nodeProblem(process.versions.node, engines.node, process.execPath);
     if (problem !== null) throw new Error(problem);
   }
-  const { values } = parseArgs({ options: { board: { type: 'string' }, 'no-sandbox': { type: 'string', default: 'false' } } });
-  if (!values.board) throw new Error(`usage: ${installed ? 'ch32v003-emulator' : 'node scripts/emulator.mjs'} --board <board.json> [--no-sandbox=true]`);
+  const { values } = parseArgs({ options: { board: { type: 'string' }, elf: { type: 'string' }, 'no-sandbox': { type: 'string', default: 'false' } } });
+  const noSandbox = values['no-sandbox'] === 'true';
+  if (values.elf && !values.board) return upload(path.resolve(values.elf), noSandbox);
+  if (!values.board || values.elf) throw new Error(`usage: ${installed ? 'ch32v003-emulator' : 'node scripts/emulator.mjs'} (--board <board.json> | --elf <program.elf>) [--no-sandbox=true]`);
   const boardFile = path.resolve(values.board);
   const chips = chipsOf(boardFile);
   for (const c of chips) if (c.firmware !== null && !existsSync(c.firmware)) throw new Error(`the firmware of chip ${c.id} is not built: ${c.firmware}`);
   const port = chips[0].port;
-  if (!(await portTaken(port))) return start(boardFile, port, values['no-sandbox'] === 'true');
+  if (!(await portTaken(port))) return start({ board: boardFile }, port, noSandbox);
 
   const other = startedBoard(port);
   if (other !== null && other !== boardFile) throw new Error(`the emulator is running with another board (${other}). Close its window and press F5 again.`);

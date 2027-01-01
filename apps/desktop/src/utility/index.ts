@@ -18,6 +18,7 @@ import { FallbackSources, LayeredSources } from './layeredSources';
 import { BUNDLED_SOURCES } from './bundledSources';
 import { loadBoardFile } from './loadBoard';
 import { saveBoardFile } from './saveBoard';
+import { sketchBoard } from './sketchBoard';
 
 const host = `utility:${process.pid}`;
 const ports = new Set<Electron.MessagePortMain>();
@@ -51,19 +52,24 @@ async function startGdb(c: BoardController = current(), ports: ReadonlyMap<strin
   for (const e of c.snapshotEvents()) boardHost.broadcast(e);
 }
 
-// Development aids: EMU_ELF=<firmware .elf> for the default board, EMU_BOARD=<board.json>
+// EMU_BOARD=<board.json>; EMU_ELF=<firmware .elf> for the default board, or for the first chip of EMU_BOARD; with EMU_SERIAL_MONITOR=1 the default board
+// gets a serial monitor (scripts/emulator.mjs sets them, M44)
 const elfPath = process.env['EMU_ELF'];
-if (elfPath) current().loadElf('chip0', new Uint8Array(readFileSync(elfPath)), path.basename(elfPath), path.resolve(elfPath));
+const withMonitor = process.env['EMU_SERIAL_MONITOR'] === '1';
+if (elfPath && !process.env['EMU_BOARD'] && !withMonitor) current().loadElf('chip0', new Uint8Array(readFileSync(elfPath)), path.basename(elfPath), path.resolve(elfPath));
 const boardPath = process.env['EMU_BOARD'];
 if (boardPath) {
   // a board file that cannot be read must not kill the utility process: the windows would wait for a board for ever
   try {
-    boardHost.install(loadBoardFile(boardPath));
+    boardHost.install(loadBoardFile(boardPath, elfPath));
   } catch (err) {
     const message = `EMU_BOARD ${boardPath}: ${err instanceof Error ? err.message : String(err)}`;
     console.error(message);
     void startGdb().then(() => boardHost.broadcast({ type: 'error', message }));
   }
+} else if (elfPath && withMonitor) {
+  const bytes = new Uint8Array(readFileSync(elfPath));
+  boardHost.install(sketchBoard(path.basename(elfPath), { path: path.resolve(elfPath), bytes }));
 } else void startGdb();
 
 /** The programs that were built again (F16, M43). */

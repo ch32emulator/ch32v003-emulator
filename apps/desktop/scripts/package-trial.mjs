@@ -36,6 +36,12 @@ function run(what, args, expected) {
 run('starts the application with the board', ['--board', 'board.json', ...more], /ready, GDB server on 127\.0\.0\.1:3333/);
 run('gives the running one the new build', ['--board', 'board.json', ...more], /chip chip0: loaded app\.elf/);
 run('says what is wrong', ['--board', 'missing.json', ...more], /ENOENT/);
+// Upload of the Arduino IDE reads the output from a pipe; on Windows it starts the program itself, not the .cmd (examples/arduino-ide)
+const program = windows ? path.join(path.dirname(command), 'ch32v003-emulator.exe') : command;
+const upload = spawnSync(program, ['--elf', path.join(dir, 'app.elf'), ...more], { cwd: dir, env, encoding: 'utf8', timeout: 90_000 });
+const uploaded = upload.status === 0 && /app\.elf runs in the open emulator/.test(upload.stdout);
+console.log(`${uploaded ? 'OK  ' : 'FAIL'} runs a program from the Arduino IDE (exit ${upload.status})\n${upload.stdout}${upload.stderr}`);
+if (!uploaded) process.exitCode = 1;
 if (process.exitCode === 1) process.exit();
 console.log(`the GDB server answers: ${(await monitor(3333, 'help')).split('\n')[0]}`);
 process.exit();

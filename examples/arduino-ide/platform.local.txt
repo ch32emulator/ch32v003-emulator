@@ -1,0 +1,13 @@
+# The CH32V003 emulator in the Arduino IDE: https://ch32emulator.github.io/ch32v003-emulator/guides/arduino
+# This file and boards.local.txt belong beside platform.txt of the CH32 boards.
+
+# What Upload starts with Tools -> Upload method -> Emulator.
+# Linux: the command of the .deb package. For the AppImage put its full path here.
+tools.ch32_emulator.cmd=ch32v003-emulator
+# Windows: the emulator where its installer puts it, AppData\Local\Programs\ch32v003-emulator, seen from this folder in AppData\Local\Arduino15.
+# When you have moved the folder Arduino15, put the full path here, with / in place of \.
+tools.ch32_emulator.cmd.windows={runtime.platform.path}/../../../../../../Programs/ch32v003-emulator/ch32v003-emulator.exe
+
+tools.ch32_emulator.upload.params.verbose=
+tools.ch32_emulator.upload.params.quiet=
+tools.ch32_emulator.upload.pattern="{cmd}" --elf "{build.path}/{build.project_name}.elf"

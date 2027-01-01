@@ -10,3 +10,5 @@ export function packet(text: string): string;
 export function monitor(port: number, command: string, timeoutMs?: number): Promise<string>;
 export function stateFile(port: number): string;
 export function startedBoard(port: number): string | null;
+/** The folder of the sketch an .elf of the Arduino tools was built from, else the folder of the .elf. */
+export function sketchFolder(elf: string): string;

@@ -2,6 +2,18 @@
 
 Návrh dalšího postupu, který čeká na souhlas zadavatele: [NAVRH-PO-F10.md](NAVRH-PO-F10.md).
 
+## M44: tlačítka Upload a Debug v Arduino IDE (2027-01-01, větev `f16-arduino`, čeká na vyzkoušení, Q-059)
+
+- **Kde co je:** příkaz `--elf` ve `scripts/emulator.mjs` (`upload`, `sketchFolder`), deska skici bez `board.json` v `utility/sketchBoard.ts`, soubory pro uživatele `examples/arduino-ide/boards.local.txt` a `platform.local.txt`; návod je vkládá přímo z repozitáře. Testy `arduino-ide.test.ts`, v CI navíc `package-trial.mjs`.
+- **Složka skici:** Arduino překládá do své mezipaměti, složku skici si emulátor přečte z `build.options.json` vedle `.elf`.
+- **Ladění bez `debug_custom.json`** (odchylka od zadání, jednodušší pro uživatele): nastavení Cortex-Debug je v `boards.local.txt` u volby *Emulator*, takže platí jen pro ni a v každé skice se nic nezakládá. Prázdné `debug.server` je nutné, jinak IDE přepíše `servertype` na `openocd`. GDB čte `debug.elf` (past s adresou 0, viz M43).
+- **Volba *Optimize → Debug, line by line (-Og)*** je navíc: `-Og -mno-save-restore`, aby F10 neskákal do pomocného kódu. Dosavadní volby se nemění; `compile --show-properties` i `debug --info` jsou pro *WCH-SWD* shodné před přidáním souborů i po něm.
+- **IDE si nabídku desky pamatuje:** po přidání souborů je potřeba *Tools → Reload Board Data*, restart nestačí.
+- **Hláška *Could not detect the port after the upload*** přijde, když v IDE není vybraný port. Nevadí, je v návodu.
+- **Windows:** IDE spouští přímo `.exe` (ne `.cmd`, který by s mezerou v cestě selhal), cesta je odvozená od složky `Arduino15`. Výstup jde rourou. Na Windows nevyzkoušeno.
+- **Starší nainstalovaný emulátor** (do 1.5.0) `--elf` nezná a otevře se jako běžná aplikace.
+- **Zkouška se skutečným IDE bez zásahu do uživatelova:** vlastní `HOME` s `.arduinoIDE/arduino-cli.yaml`, kopie jádra, Xvfb, `--remote-debugging-port`. Emulátor spuštěný z takového IDE zdědí jeho ladicí port, proto ho pro ladění spouštět zvlášť.
+
 ## M43: ukázky Arduina, návod a F5 ve VS Code (2026-12-31, větev `f16-arduino`, tag `m43`, ověřeno na Ubuntu, ve Windows i na webu, Q-058)
 
 - **Kde co je:** skici a `build.sh` v `firmware/arduino`, nástroje mimo repozitář v `~/arduino-ch32` (Arduino CLI 1.6.1, jádro 1.0.8, GCC 15.2; 1,2 GB, smazáním složky zmizí všechno). Desky `docs/boards/arduino-*.json`, seznam ukázek `lessons/arduinoExamples.ts` (z něj je i tabulka návodu `apps/docs/guides/arduino.md`). Přibalené zdroje jádra `firmware/vendor/arduino_core_ch32` (27 souborů, licence v README).

@@ -7,7 +7,8 @@ import type { FirmwareFile, LoadedBoard } from './boardData';
 
 export type { LoadedBoard } from './boardData';
 
-export function loadBoardFile(file: string): LoadedBoard {
+/** `program`: the firmware of the first chip in place of the one the file names (Upload of the Arduino IDE, M44). */
+export function loadBoardFile(file: string, program?: string): LoadedBoard {
   const dir = path.dirname(path.resolve(file));
   // the tables of `timing.table` files become data of the board: it is self-contained from here on (Save board, session files)
   const spec = resolveTimingTables(parseBoardJson(readFileSync(file, 'utf8')), (table) => readFileSync(path.resolve(dir, table), 'utf8'));
@@ -17,8 +18,9 @@ export function loadBoardFile(file: string): LoadedBoard {
   const files = new Map<string, FirmwareFile>();
   const problems: string[] = [];
   for (const chip of spec.chips) {
-    if (chip.firmware === undefined) continue;
-    const elf = path.resolve(dir, chip.firmware);
+    const named = chip === spec.chips[0] && program !== undefined ? program : chip.firmware;
+    if (named === undefined) continue;
+    const elf = path.resolve(dir, named);
     let bytes: Uint8Array;
     try {
       bytes = new Uint8Array(readFileSync(elf));
@@ -26,7 +28,7 @@ export function loadBoardFile(file: string): LoadedBoard {
       // the board opens without it: its components and wiring are there, and the firmware can be chosen in the window
       const why = (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'was not found' : `cannot be read (${e instanceof Error ? e.message : String(e)})`;
       // the warning is part of the state of the board (and of a session file): it names the file as the board file does, not by its full path
-      board.chip(chip.id).warnings.warnLoad('W-ELF', `firmware "${chip.firmware}" of the board file ${why} (a path in board.json is relative to the board file): the chip has no firmware, load one with "Open ELF…" in its panel`, chip.id);
+      board.chip(chip.id).warnings.warnLoad('W-ELF', `firmware "${named}" of the board file ${why} (a path in board.json is relative to the board file): the chip has no firmware, load one with "Open ELF…" in its panel`, chip.id);
       problems.push(`chip ${chip.id}: firmware ${elf} ${why}; the board is open without it`);
       files.set(chip.id, { path: elf, bytes: null });
       continue;

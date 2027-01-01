@@ -38,6 +38,8 @@ Automatický test téhož (`packages/gdb/test/gdb-batch.test.ts`, jen Linux): `m
 
 ## Hotové projekty (`examples/vscode`)
 
+Ladění přímo z Arduino IDE (M44): [PREDANI.md](PREDANI.md) a `examples/arduino-ide`.
+
 Pro nové uživatele jsou v [`examples/vscode`](../examples/vscode/README.md) celé projekty s adresářem `.vscode`: `develop` (typický vývojový projekt), `blink`, `two-chips`, `platformio` a `arduino` (skica přeložená Arduino CLI; GDB dostává kopii programu bez sekce `.init`, proč viz [PREDANI.md](PREDANI.md), M43). V jednom `launch.json` je na výběr Cortex-Debug, Native Debug, C/C++ (cppdbg) a připojení k běžícímu programu; u `blink` a `develop` je navíc úloha „GDB in a terminal“.
 
 - Každý projekt má anglický `README.md` s postupem po krocích; společné věci (instalace, sandbox, kopie projektu) jsou v `examples/vscode/README.md`.

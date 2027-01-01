@@ -222,6 +222,7 @@ export class EmulatorProcess {
     const env = { ...process.env };
     delete env['EMU_BOARD'];
     delete env['EMU_ELF'];
+    delete env['EMU_SERIAL_MONITOR'];
     this.fork(env);
     if (kept !== null) this.send({ type: 'guard-restore', kept });
     for (const w of this.windows.values()) if (!w.win.webContents.isLoading() && !w.win.webContents.isCrashed()) this.connect(w, kept !== null ? 'restarted' : 'lost');

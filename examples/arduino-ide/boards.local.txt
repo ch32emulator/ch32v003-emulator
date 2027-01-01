@@ -1,0 +1,27 @@
+# The CH32V003 emulator in the Arduino IDE: https://ch32emulator.github.io/ch32v003-emulator/guides/arduino
+# This file and platform.local.txt belong beside boards.txt of the CH32 boards. They only add choices to the menu Tools.
+
+# Tools -> Upload method -> Emulator
+CH32V00x_EVT.menu.upload_method.emulator=Emulator
+CH32V00x_EVT.menu.upload_method.emulator.upload.protocol=
+CH32V00x_EVT.menu.upload_method.emulator.upload.options=
+CH32V00x_EVT.menu.upload_method.emulator.upload.tool=ch32_emulator
+
+# Tools -> Optimize: for debugging line by line. Debug (-Og) without the helper functions in which Step Over would stop
+CH32V00x_EVT.menu.opt.emulator=Debug, line by line (-Og)
+CH32V00x_EVT.menu.opt.emulator.build.flags.optimize=-Og -mno-save-restore
+
+# The button Debug, with Upload method -> Emulator only: the debugger connects to the emulator, which has the program from the last Upload.
+# It reads a copy of the program without the table of interrupt vectors: a section at the address 0 confuses GDB with functions the linker left out.
+CH32V00x_EVT.menu.upload_method.emulator.recipe.hooks.objcopy.postobjcopy.1.pattern="{compiler.path}{compiler.objcopy.cmd}" -R .init "{build.path}/{build.project_name}.elf" "{build.path}/debug.elf"
+CH32V00x_EVT.menu.upload_method.emulator.debug.executable={build.path}/debug.elf
+CH32V00x_EVT.menu.upload_method.emulator.debug.server=
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.servertype=external
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.gdbTarget=localhost:3333
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.runToEntryPoint=setup
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideLaunchCommands.0=set mem inaccessible-by-default off
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideLaunchCommands.1=set arch riscv:rv32
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideLaunchCommands.2=monitor reset halt
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.overrideRestartCommands.0=monitor reset halt
+# Linux: the GDB of WCH does not start on a current Ubuntu (sudo apt install gdb-multiarch)
+CH32V00x_EVT.menu.upload_method.emulator.debug.cortex-debug.custom.gdbPath.linux=/usr/bin/gdb-multiarch

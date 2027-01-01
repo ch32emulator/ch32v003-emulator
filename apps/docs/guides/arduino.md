@@ -36,6 +36,8 @@ The pins have the names of the chip: `PC4`, `PD2`, and so on.
 3. In the emulator press **Open ELF…** in the panel of the chip and choose that file. On this site it works too, on the page [Emulator](/emulator); the file stays in your browser.
 4. Press **Run**.
 
+Or let the button **Upload** do it: [Upload from the Arduino IDE](#upload-from-the-arduino-ide).
+
 ::: details I cannot find the .elf file
 - **Was it *Verify*?** The button with the check mark builds the sketch as well, but leaves the program in a hidden folder of the IDE. Use *Export Compiled Binary*.
 - **Is the sketch saved?** **Sketch → Show Sketch Folder** opens its folder. When that is a temporary one, with `.arduinoIDE-unsaved` in its path, save the sketch and export it again.
@@ -49,6 +51,43 @@ After a change export the sketch again. The application notices the new file and
 **Serial.** When a sketch uses `Serial`, the console offers **Add serial monitor**. It is the serial monitor of the Arduino IDE: the text of `Serial.print`, a line to type, and the speed, which has to be the one of `Serial.begin`. See [Serial monitor](/reference/panels#serial). `Serial` is on the pins PD5 (TX) and PD6 (RX).
 
 **Source.** With the debug symbols the panel *Source* shows your `.ino` file, and a click in its margin sets a breakpoint. The application finds the files on your computer. A web page cannot read them, so there you see the instructions instead.
+
+## Upload from the Arduino IDE
+
+With two small files the button **Upload** sends the sketch into the emulator, as if it were a board: the emulator opens, and the sketch runs. The button **Debug** works, too. It needs the emulator 1.6.0 or newer, installed.
+
+**Once:**
+
+1. Close the Arduino IDE and open the folder of the CH32 boards:
+   - Windows: `%LOCALAPPDATA%\Arduino15\packages\WCH\hardware\ch32v\1.0.8` (paste it into the address bar of the Explorer),
+   - Linux: `~/.arduino15/packages/WCH/hardware/ch32v/1.0.8`.
+2. Make two files there, beside `boards.txt`, with the texts below: `boards.local.txt` and `platform.local.txt`.
+3. Open the Arduino IDE, choose the board **CH32V00x**, and then **Tools → Reload Board Data**. The IDE remembers the old menu otherwise.
+4. **Tools → Upload method → Emulator**.
+
+::: details boards.local.txt
+<<< ../../../examples/arduino-ide/boards.local.txt{ini}
+:::
+
+::: details platform.local.txt
+<<< ../../../examples/arduino-ide/platform.local.txt{ini}
+:::
+
+**Then** press **Upload**. The first time the emulator opens with a chip and a serial monitor; every other time the open emulator gets the new sketch and runs it. The IDE needs no port. When none is chosen, it says *Could not detect the port after the upload*; the sketch runs all the same.
+
+**A board of your own.** Draw it in the emulator with **Edit board…** and save it with **Save board…** as `board.json` in the folder of the sketch. When the emulator is closed, the next Upload opens it with that board.
+
+**Debug.**
+
+1. **Tools → Optimize → Debug, line by line (-Og)** and **Tools → Debug symbols and core logs → Symbols Enabled (-g)**.
+2. Press **Upload**, then **Debug**. The sketch stops in `setup()`; breakpoints, *Step Over* and *Restart* work.
+3. To see a variable, type `print` and its name in the *Debug Console*. The list *Variables* of the IDE leaves some of them out.
+
+On Linux it uses `gdb-multiarch` (`sudo apt install gdb-multiarch`), because the GDB of the CH32 boards does not start on a current Ubuntu.
+
+**A real chip** is uploaded as before: **Tools → Upload method → WCH-SWD**. The files change nothing about it.
+
+**After an update of the CH32 boards** there is a new folder in place of `1.0.8`: copy the two files there. To remove them, delete them and use *Reload Board Data* once more.
 
 ## Press F5 in VS Code
 

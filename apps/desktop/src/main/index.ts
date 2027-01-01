@@ -17,20 +17,24 @@ import { smokePanels } from './smokePanels';
 import { fitPlace, placeOf, placePatch } from './windowPlaces';
 
 /**
- * `ch32v003-emulator --board <board.json>`: the installed application as a command for the task of VS Code. The work is done by the same script the
+ * `ch32v003-emulator --board <board.json>` (the task of VS Code) and `--elf <program>` (Upload of the Arduino IDE): the installed application as a command. The work is done by the same script the
  * repository uses (scripts/emulator.mjs, `resources/cli`), run by this executable as Node.js; no window opens in this process.
- * (Windows has `ch32v003-emulator.cmd` for it: a program with a window has no output in a terminal there.)
+ * (Windows has `ch32v003-emulator.cmd` for a terminal, where a program with a window has no output. The Arduino IDE reads the output from a pipe, which works,
+ * and a .cmd in a folder with a space would not.)
  */
-const isCommand = app.isPackaged && process.argv.includes('--board');
+const isCommand = app.isPackaged && process.argv.some((a) => a === '--board' || a === '--elf');
 if (isCommand) {
   const args = process.argv.slice(1).filter((a) => a !== '--no-sandbox');
   if (process.argv.includes('--no-sandbox')) args.push('--no-sandbox=true');
-  const child = spawn(process.execPath, [path.join(process.resourcesPath, 'cli', 'emulator.mjs'), ...args], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'inherit' });
+  const child = spawn(process.execPath, [path.join(process.resourcesPath, 'cli', 'emulator.mjs'), ...args], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', (d) => process.stdout.write(d));
+  child.stderr.on('data', (d) => process.stderr.write(d));
   child.once('error', (e) => {
     console.error(`emulator: ${e.message}`);
     app.exit(1);
   });
-  child.once('exit', (code) => app.exit(code ?? 1));
+  // (the end of both pipes, and what was written has left this process)
+  child.once('close', (code) => process.stdout.write('', () => process.stderr.write('', () => app.exit(code ?? 1))));
 }
 
 const smoke = process.env['EMU_SMOKE'] === '1';
